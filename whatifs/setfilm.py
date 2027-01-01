@@ -6,7 +6,7 @@ from __future__ import annotations
 import datetime as dt, hashlib, json, math, os, re, subprocess, tempfile, zipfile
 
 from whatifs.core import GoogleSignInDead, S, WORK, _swallowed, iso, log, now_utc, our_fault, parse_iso, quiet, scrub, set_setting, store
-from whatifs import setjudge as SJ, setplan as SPL, storypics as PICS, storyrun as STR, storyshort as ST, storysound as SS, storytake as TAKE
+from whatifs import setjudge as SJ, setplan as SPL, storypics as PICS, storyrun as STR, storyshort as ST, storysound as SS, storytake as TAKE, truecolour as TC
 
 KIND, MADE = SJ.KIND, "setmade"
 W, H, FPS = 1920, 1080, 30
@@ -270,7 +270,7 @@ def moved(img, out, secs, view, k):
     """A picture that is not filmed: the camera goes from one view of it to the other, slowly, or breathes on one; nobody in it is moved."""
     import cv2, numpy as np
     im = cv2.imread(img); h, w = im.shape[:2]; n = max(2, round(secs * FPS)); (za, xa), (zb, xb) = (ZOOM[v] for v in view); fit = max(W / w, H / h)
-    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", *CODE, out], stdin=subprocess.PIPE)
+    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-vf", TC.CODED, *CODE, out], stdin=subprocess.PIPE)
     for i in range(n):
         u = i / (n - 1); e = u * u * (3 - 2 * u); z = za + (zb - za) * e + 0.05 * (e if k % 2 else 1 - e); b = fit * z; half = W / 2 / b; x = min(w - half, max(half, w * (xa + (xb - xa) * e)))
         y = min(h - H / 2 / b, max(H / 2 / b, h * (0.5 - 0.06 * (z - 1))))
@@ -291,15 +291,15 @@ def beside(p, wd, ks):
     for k in ks:
         a, b = (got.get(ref) for ref in pair(k)); out = os.path.join(wd, f"c{k:03d}.mp4")
         if not (a and b): gone.append(k); continue
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", a, "-i", b, "-filter_complex", f"[0:v]{half},pad=966:1080:0:0:color=0xF3E3C8[l];[1:v]{half}[r];[l][r]hstack=shortest=1[v]", "-map", "[v]", *CODE, out], check=True, timeout=300)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", a, "-i", b, "-filter_complex", f"[0:v]{half},pad=966:1080:0:0:color=0xF3E3C8[l];[1:v]{half}[r];[l][r]hstack=shortest=1,{TC.CODED}[v]", "-map", "[v]", *CODE, out], check=True, timeout=300)
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", out, "-frames:v", "1", os.path.join(wd, f"p{k:03d}.png")], check=True, timeout=60)
     return gone
 
-CODE = ("-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(FPS), "-video_track_timescale", "15360", "-an")      # every piece alike, so they are joined without another loss
+CODE = ("-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(FPS), "-video_track_timescale", "15360", *TC.TAGS, "-an")      # every piece alike, so they are joined without another loss
 
 def _norm(src, out, n, slow=1.0, back=False, swell=""):
     """A piece of the film to its very frame, in one shape with all the others (CODE), so that they are joined without another loss."""
-    vf = ",".join(t for t in ("reverse" if back else "", f"setpts={slow:.4f}*(PTS-STARTPTS)", f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1,fps={FPS},tpad=stop_mode=clone:stop_duration=6,trim=end_frame={n}", swell) if t)
+    vf = ",".join(t for t in ("reverse" if back else "", f"setpts={slow:.4f}*(PTS-STARTPTS)", f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1,fps={FPS},tpad=stop_mode=clone:stop_duration=6,trim=end_frame={n}", swell, TC.CODED) if t); vf = TC.lead(src) + "," + vf
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-vf", vf, *CODE, out], check=True, timeout=600); return out
 
 def _pic(wd, k):

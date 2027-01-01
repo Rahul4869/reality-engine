@@ -492,6 +492,7 @@ def _files(fields, sheets=(), wd=None):
             if box:
                 info["box"] = box; info["wh"] = list(PP._pic_wh(os.path.join(wd, str(f["pic"]))))      # RULES 57: how tall its field is
             if isinstance(f.get("face"), (list, tuple)):      # RULES 64: the faces of a painted moment, named by its one look: the camera may come close, never through a head
+                if f.get("eyes"): info["eyes"] = f["eyes"]
                 info["faces"] = [list(q)[:2] for q in (f.get("face"), f.get("face2")) if isinstance(q, (list, tuple)) and len(q) >= 2]
                 wh = PP._pic_wh(os.path.join(wd, str(f["pic"]))); info["wh"] = list(wh) if wh else None
         out[name] = info
@@ -1341,7 +1342,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     for name in PP._moment_fields(ready):
         if name in fields: fields[name]["moment"] = True      # the upright cut reads it (paintcut): never swapped for another field, never under a cutout
     for f in [f for s in ready for f in s.get("fields") or [] if isinstance(f, dict) and f.get("face")]:
-        if str(f.get("name")) in fields: fields[str(f["name"])].update({k: f[k] for k in ("face", "face2") if f.get(k)})      # RULES 58
+        if str(f.get("name")) in fields: fields[str(f["name"])].update({k: f[k] for k in ("face", "face2", "eyes") if f.get(k)})      # RULES 58
     fps = _fps(script)
     script["out_fps"] = fps
     files = _files(fields, sheets, wd)
@@ -1759,7 +1760,7 @@ def segments(script, v=None):
     for i, plan in enumerate(plans[:max(0, len(bounds) - 2)]):      # a cut that moved (paintalive._retime): this shot ends so much sooner, the next one begins then
         if isinstance(plan, dict) and plan.get("early"): bounds[i + 1] = max(bounds[i], bounds[i + 1] - int(round(float(plan["early"]) * fps)))
     out = []
-    from whatifs import paintalive as PA
+    from whatifs import paintalive as PA, paintplan as PP
     for i, plan in enumerate(plans):
         if i >= len(bounds) - 1:
             break
@@ -1790,25 +1791,33 @@ def segments(script, v=None):
                 continue
             out.append({"shot": i, "seg": j, "view": j, "from": a + offs[j], "to": a + offs[j + 1], "frames": offs[j + 1] - offs[j],
                         "shot_from": a, "fps": fps, "start_s": round((a + offs[j]) / fps, 3), "plan": plan if isinstance(plan, dict) else {}})
-    return _sub_ask(_held_for(out, breaths(script, v), fps), script)
+    out = _sub_ask(PP.loud_words(_held_for(out, breaths(script, v), fps), script, v), script)
+    from whatifs import finish as FIN
+    from whatifs import facewhole as FW
+    out = [{**g, "plan": P} for g, P in zip(out, FW.known([g["plan"] for g in out], [g["shot"] for g in out], script))]
+    return [{**g, "plan": P} for g, P in zip(out, FIN.first_light([g["plan"] for g in out], [g["from"] / fps for g in out], script))]
 
 
-SUB_ASK_S = 3.5                         # the seconds the one small ask stands over a long film's last picture
+SUB_ASK_S = 3.5                         # the seconds a line of small writing stands over a long film's last picture
 SUB_BOX = (0.27, 0.80, 0.73, 0.875)      # where, as parts of the picture: low in the middle, the corners left to the end screen
+NEXT_BOX = (0.14, 0.80, 0.86, 0.875)     # ... a film's whole title
 
 
 def _sub_ask(out, script):
-    """31 Dec 2026 (C1-1): the story writer's one small ask over the last picture, in the film's own lettering (paintlive.letters): light letters on a dark edge. No such line, or cell SMALL_WRITING_ON off: the plans as they are."""
+    """The small writing over the last picture, in the film's own lettering (paintlive.letters), light letters on a dark edge: the story writer's one small ask (31 Dec 2026, C1-1), then, to the end, the film to watch next
+    (paper "next_film", 1 Jan 2027: a film's end leads somewhere). Without such lines, or cell SMALL_WRITING_ON off: the plans as they are."""
     from whatifs import comicwrite as CW
-    words = CW.sub_ask_of(((script or {}).get("paper") or {}).get("sub_ask")) if out and S("SMALL_WRITING_ON", bool) else ""
-    if not words: return out
-    fps = out[-1]["fps"]; cut = out[-1]["to"] - int(round(SUB_ASK_S * fps)); x0, y0, x1, y1 = SUB_BOX
-    for i, seg in enumerate(out):
-        if seg["to"] <= cut: continue
-        t0 = round(max(0, cut - seg["shot_from"]) / fps - (seg["plan"].get("span") or [0])[0], 3)      # the drawer counts from where a plan's span begins
-        marks = [{"text": words, "quad": [[x0 + dx, y0 + dy], [x1 + dx, y0 + dy], [x1 + dx, y1 + dy], [x0 + dx, y1 + dy]], "ink": ink, "t0": t0, "t1": 1e9, "ask": 1}
-                 for dx, dy, ink in [(a, b, [20, 12, 16]) for a in (-.0022, .0022) for b in (-.004, .004)] + [(0, 0, [244, 244, 244])]]
-        out[i] = dict(seg, plan=dict(seg["plan"], letters=list(seg["plan"].get("letters") or []) + marks))
+    paper = (script or {}).get("paper") or {}; small = bool(out) and S("SMALL_WRITING_ON", bool); title = " ".join(str(paper.get("next_film") or "").split())
+    said = [(CW.sub_ask_of(paper.get("sub_ask")), SUB_BOX, {"ask": 1}), (f"Watch next: {title}" if title else "", NEXT_BOX, {"next": 1})] if small else []
+    said = [x for x in said if x[0]]
+    for n, (words, box, mark) in enumerate(said):
+        after = len(said) - 1 - n; fps = out[-1]["fps"]; stand = int(round(SUB_ASK_S * fps)); upto = out[-1]["to"] - after * stand; cut = upto - stand; x0, y0, x1, y1 = box
+        for i, seg in enumerate(out):
+            if seg["to"] <= cut or seg["from"] >= upto: continue
+            at = lambda frame: round(max(0, frame - seg["shot_from"]) / fps - (seg["plan"].get("span") or [0])[0], 3)      # the drawer counts from where a plan's span begins
+            marks = [{"text": words, "quad": [[x0 + dx, y0 + dy], [x1 + dx, y0 + dy], [x1 + dx, y1 + dy], [x0 + dx, y1 + dy]], "ink": ink, "t0": at(cut), "t1": at(upto) if after else 1e9, **mark}
+                     for dx, dy, ink in [(a, b, [20, 12, 16]) for a in (-.0022, .0022) for b in (-.004, .004)] + [(0, 0, [244, 244, 244])]]
+            out[i] = dict(seg, plan=dict(seg["plan"], letters=list(seg["plan"].get("letters") or []) + marks))
     return out
 
 
@@ -1829,7 +1838,7 @@ def _pics_of(plan):
 
 def _drawer_fp():
     h = hashlib.md5()
-    for name in ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "paintfilm", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5", "eyelaws"):      # every module that draws
+    for name in ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "paintfilm", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5", "eyelaws", "truecolour", "wordplace", "facewhole"):      # every module that draws
         try:
             with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py"), "rb") as f:
                 h.update(name.encode() + b"\0" + f.read() + b"\0")
@@ -1844,7 +1853,7 @@ def segment_name(seg, idx):
     plan = seg.get("plan") or {}
     payload = {"plan": {k: plan.get(k) for k in ("layers", "cam", "sweep", "sparks", "shut", "rain", "shade", "w", "h", "secs", "bridge", "bridge_out", "letters", "sweep_under")},
                "fps": seg.get("fps"), "frames": seg.get("frames"), "at": seg.get("from", 0) - seg.get("shot_from", 0),
-               "pics": _pics_of(plan), "drawer": _drawer_fp(), **({"finish": FIN.version()} if FIN.on() else {}), **({"breath": plan["breath"]} if plan.get("breath") else {})}
+               "pics": _pics_of(plan), "drawer": _drawer_fp(), **({"finish": FIN.version()} if FIN.on() else {}), **({"breath": plan["breath"]} if plan.get("breath") else {}), **{k: plan[k] for k in ("light", "faces", "edge") if plan.get(k)}}
     return f"pscene{idx:03d}_" + hashlib.md5(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()[:12] + ".mp4"
 
 
@@ -1958,14 +1967,18 @@ def _draw_segment(seg, dest, wd, voice=None):
         except _NoFinish as e: log(f"a scene goes in without its finish ({scrub(e)[:120]})", "WARN")
         finally:
             if os.path.exists(cube): os.remove(cube)
-    _draw_raw(seg, dest, wd, voice)
+    from whatifs import truecolour as TC
+    try: _draw_raw(seg, dest, wd, voice)
+    except RuntimeError as e:
+        if not TC.cannot(e): raise
+        log(f"a scene goes in {TC.NO_COLOURS} ({scrub(e)[-160:]})", "WARN"); _draw_raw(seg, dest, wd, voice, plain=True)
 
 
 class _NoFinish(RuntimeError):
     """The finish's filter failed, not the drawing."""
 
 
-def _draw_raw(seg, dest, wd, voice=None, cube=""):
+def _draw_raw(seg, dest, wd, voice=None, cube="", plain=False):
     """One segment as its own file, in the one shape all film pieces have (comicstage.code_words): its raw pictures piped to ffmpeg as they are drawn (no frame files), written beside, then put in its place."""
     from whatifs import comicstage as CG, paintlive as PL, paintshot as PS
     from whatifs import paintalive as PA
@@ -1973,6 +1986,9 @@ def _draw_raw(seg, dest, wd, voice=None, cube=""):
     plan["fps"] = int(seg.get("fps") or plan.get("fps") or 30)
     PS.check(plan)
     layers = PL.stage({**plan, "w": int(plan.get("w") or 1920), "h": int(plan.get("h") or 1080)}, wd)      # the same stage a single picture is drawn on: staged at the plain size, every being in poses stood too high and too small wherever the camera came near (29 Dec 2026)
+    from whatifs import facewhole as FW, wordplace as WP
+    FW.settle(plan, layers)      # every face whole or out of the picture
+    WP.settle(plan, lambda n: PL.draw(plan, layers, n))      # a loud word finds the empty place of these pictures
     part = str(dest) + ".part.mp4"
     base = int(seg.get("from", 0)) - int(seg.get("shot_from", 0))
     fps = int(seg.get("fps") or plan["fps"]); code = CG.code_words(fps)
@@ -1980,6 +1996,7 @@ def _draw_raw(seg, dest, wd, voice=None, cube=""):
         from whatifs import finish as FIN
         cube = FIN.scene(plan, lambda n: PL.draw(plan, layers, n), max(base + int(seg["frames"]), int(round(float(plan.get("secs") or 0) * fps))), wd, cube)
         if cube: code = FIN.words(code, cube, int(plan.get("w") or 1920), int(plan.get("h") or 1080))
+    if plain: from whatifs import truecolour as TC; code = TC.plain(code)
     errf = tempfile.TemporaryFile()
     proc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24",
                              "-s", f"{int(plan.get('w') or 1920)}x{int(plan.get('h') or 1080)}", "-r", f"{fps:g}", "-i", "pipe:0",
@@ -1995,8 +2012,10 @@ def _draw_raw(seg, dest, wd, voice=None, cube=""):
             raise (_NoFinish if cube else RuntimeError)(f"its file could not be written: {errf.read().decode('utf-8', 'replace').strip()[-400:]}")
         os.replace(part, dest)
     except (BrokenPipeError, OSError) as e:
-        if proc.poll() is None: proc.kill()
-        raise (_NoFinish if cube else RuntimeError)(f"its file could not be written: {scrub(e)[:200]}")
+        try: proc.wait(5)      # it ended by itself: what it said is the reason, not the broken pipe
+        except subprocess.TimeoutExpired: proc.kill()
+        errf.seek(0); own = errf.read().decode("utf-8", "replace").strip()[-400:]
+        raise (_NoFinish if cube else RuntimeError)(f"its file could not be written: {scrub(e)[:200]}" + (f": {scrub(own)}" if own else ""))
     finally:
         if proc.poll() is None: proc.kill(); proc.wait()
         try: proc.stdin.close()
@@ -2266,14 +2285,8 @@ def strikes(script, v=None):
     return sorted(set(out))
 
 
-def _on_strike(mine, plan, a, b, lines):
-    """A shot's sounds with the first one, its deed's blow, on the second the deed strikes in the moving picture (paintalive.struck). Not under a climax or a big moment: there the silence before the blow is measured from its word."""
-    from whatifs import paintalive as PA
-    if not mine or any(l.get("climax") or l.get("moment") for l in lines): return mine
-    s = PA.struck(plan); mine = sorted(mine)
-    if s is None or not PA.STRIKE_SAME_S < abs(a + s - mine[0][0]) <= PA.STRIKE_MOVE_S: return mine
-    return sorted([(round(min(b, a + s), 3), mine[0][1])] + mine[1:])
-
+EDGE_S = 0.6      # a blow so near its shot belongs to it: it is laid on the shot's edge, not dropped
+def _at_edge(t, a, b): return a if a - EDGE_S <= t < a else max(a, b - 0.04) if b < t <= b + EDGE_S else t
 
 def hits(script, v=None):
     """The shots' hits in the film's seconds, [[seconds, sound]] sorted: a clock hit stands in the film's seconds under "t" with "what" and is never moved again; an older hit (a second, or "at" with "sound") stands in its shot. A hit outside its shot is dropped with a log line. Where a shot gives no hits, its first covered line's row sound lands on its hit frame (where the stage's deeds went)."""
@@ -2299,6 +2312,7 @@ def hits(script, v=None):
                         continue
                     if not name:
                         continue
+                    t = _at_edge(t, a, b)
                     if not (a - 1e-9 <= t <= b + 1e-9):
                         log(f"a painted hit '{name}' at {t:g} s is outside its shot ({a:g} to {b:g} s): it is dropped", "WARN")
                         continue
@@ -2319,6 +2333,7 @@ def hits(script, v=None):
                         continue
                 if not name:
                     continue
+                t = _at_edge(t, a, b)
                 if not (a - 1e-9 <= t <= b + 1e-9):
                     log(f"a painted hit '{name}' at {t:g} s is outside its shot ({a:g} to {b:g} s): it is dropped", "WARN")
                     continue
@@ -2331,7 +2346,7 @@ def hits(script, v=None):
             except Exception:
                 at = None
             mine = [(round(a + (at if at is not None else dur * 0.45), 3), str(row["sound"]).strip())]
-        out += _on_strike(mine, plans[i], a, b, [lines[k] for k in idxs if 0 <= k < len(lines) and isinstance(lines[k], dict)])
+        out += mine
     return sorted(out)
 
 

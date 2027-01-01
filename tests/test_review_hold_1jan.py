@@ -25,14 +25,6 @@ def test_the_card_that_says_apply_opens_the_review_by_itself_and_it_ends_by_itse
     assert YPP.in_review(NOW) and YPP.in_review(NOW + 40 * D) and not YPP.in_review(NOW + 43 * D)
 
 
-def test_a_card_that_comes_again_every_two_weeks_does_not_hold_for_ever():
-    """notify._afresh writes a new day on a card only he can answer: the review is counted from the day the card was made, which its id carries."""
-    born = NOW - 2 * D; row = {"id": "A" + born.strftime("%Y%m%d%H%M%S%f") + "07", "created": core.iso(born), "kind": "ypp_tier", "dedupe_key": "ypp_tier_500", "status": "OPEN", "text": "t"}
-    core.store().append("Owner_Actions", [row])
-    for d in (15, 30, 45): core.store().update("Owner_Actions", "id", row["id"], {"created": core.iso(born + d * D)})
-    assert YPP.in_review(born + 10 * D) and YPP.in_review(born + 44 * D) and not YPP.in_review(born + 46 * D)
-
-
 def test_his_cell_says_it_better_than_the_card(setting):
     _card("ypp_tier_500", NOW - 3 * D)
     setting("YPP_REVIEW", "NO"); assert not YPP.in_review(NOW)

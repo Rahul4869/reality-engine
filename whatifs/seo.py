@@ -216,9 +216,9 @@ LONG_STAGE, LONG_TRIES = "long_list", 3
 def long_list(now=None):
     """Row 36: every public long film joins the ONE playlist of the long films once (publish.yt_playlist makes it by its name when it is not there). One film a call; a refused one is asked again a day later, LONG_TRIES times
     at most. Kept on tab Feature_Ledger. Returns the film added, "" = none."""
-    from whatifs import shown as SHOWN, publish as PUB, drift as DR, longlearn as LL
+    from whatifs import shown as SHOWN, publish as PUB, drift as DR
     from whatifs.manage import paused
-    now = now or now_utc(); films = [(r, t) for r, t in SHOWN.long_films(now) if LL._mine(r.get("format"))]      # a film joined of others in the list would play the same stories twice
+    now = now or now_utc(); films = SHOWN.long_films(now)
     if not films or paused() or not DR.yt_allowed("playlist"): return ""
     kept = [x for x in store().rows("Feature_Ledger") if x.get("stage") == LONG_STAGE]
     for r, _t in films:
@@ -264,20 +264,17 @@ def best_next(target, pool):
     return max((c for _n, c in scored), key=lambda c: c["when"]) if scored else None
 
 def public_films(now=None):
-    """[{id, yt, when, kind, title, premise}] of what is public, oldest first: shown.films' own list, its words joined from the film's row, and a Ladder Short shown.films does not list once more. A film joined of others is left out: no
-    viewer is sent from a film to one that shows it again."""
-    from whatifs import shown as SHOWN, longlearn as LL
-    now = now or now_utc(); texts, joined = {}, set()
+    """[{id, yt, when, kind, title, premise}] of what is public, oldest first: shown.films' own list, its words joined from the film's row, and a Ladder Short shown.films does not list once more."""
+    from whatifs import shown as SHOWN
+    now = now or now_utc(); texts = {}
     for tab, kc in (("Specials", "id"), ("Ladder", "id"), ("Episodes", "episode_id")):
         try: rows = store().rows(tab)
         except Exception: rows = []
         for r in rows or []:
             k = str(r.get(kc) or "")
-            if tab == "Specials" and not LL._mine(r.get("format")): joined.add(k)
             if k: texts[k] = (" ".join(str(r.get("title") or "").split()), " ".join(str(r.get("premise") or "").split()))
     out, seen = [], set()
     for fid, vid, when, kind in SHOWN.films(now):
-        if str(fid) in joined: continue
         t, p = texts.get(str(fid), ("", "")); out.append({"id": str(fid), "yt": str(vid), "when": when, "kind": kind, "title": t, "premise": p}); seen.add(str(vid))
     try: from whatifs import lifetime as LIFE
     except Exception: LIFE = None

@@ -13,7 +13,7 @@ DEBUGGER = "https://developers.facebook.com/tools/debug/accesstoken/"
 BUSINESS = "https://business.facebook.com/latest/settings"
 STEPS = {
     PAGE: f"Open Meta's Graph API Explorer ({EXPLORER}). Select your app, then Get Token > Get User Access Token. "
-          "Select pages_show_list, pages_read_engagement, pages_manage_posts, read_insights, instagram_basic, instagram_content_publish and instagram_manage_insights. "
+          "Select pages_show_list, pages_read_engagement, pages_manage_posts, instagram_basic, instagram_content_publish and instagram_manage_insights. "
           "Tap Generate Access Token and allow access to your Page and its Instagram account. "
           f"In Meta's Access Token Debugger ({DEBUGGER}), paste that key, tap Debug, then Extend Access Token. "
           "Back in the Explorer, paste the extended key in Access Token, choose GET, enter /me/accounts in the request box and tap Submit. "

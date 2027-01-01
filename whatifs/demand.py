@@ -14,11 +14,9 @@ def _views_for(query):
     r = requests.get(YT + "search", params={"part": "snippet", "q": query, "type": "video", "order": "viewCount", "publishedAfter": after,
                                             "maxResults": 10, "relevanceLanguage": "en", "safeSearch": "strict"}, headers=gheaders(), timeout=30).json()
     DR.yt_seen(r, "search")
-    if r.get("error"): raise RuntimeError("YouTube did not answer the search")      # a refusal is no search that found nothing: a title would pass as free
     ids = [i["id"]["videoId"] for i in r.get("items", []) if i.get("id", {}).get("videoId")]
     if not ids: return []
     v = requests.get(YT + "videos", params={"part": "statistics", "id": ",".join(ids)}, headers=gheaders(), timeout=30).json()
-    if v.get("error"): raise RuntimeError("YouTube did not say how often the films found were seen")
     return [int(x.get("statistics", {}).get("viewCount") or 0) for x in v.get("items", [])]
 
 REACHED = 1_000_000      # a typed line, the topic road's own (topicroad.BIG)

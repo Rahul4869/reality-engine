@@ -24,17 +24,6 @@ KINDS = {
     "clip_omni_tall_5s":   {"bound": 0.38,  "provider": "google", "model": "gemini-omni-1.2-flash",               "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},
     "clip_omni_wide_8s":   {"bound": 0.60,  "provider": "google", "model": "gemini-omni-1.2-flash",               "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},      # a flowing film's greatest scenes (30 Dec 2026): Google's page, $0.07 a second at 720p
     "clip_omni_tall_8s":   {"bound": 0.60,  "provider": "google", "model": "gemini-omni-1.2-flash",               "max_refs": 0, "start": True,  "voice": False, "ext": "mp4"},      # ... and its Short's first one
-    # THE NEXT MAKERS of a painted scene, five seconds each: fal's own pages, read 1 Jan 2027. Mischief 1 is made in one shape only, wide: an upright painting would be cut to a strip
-    "clip_mischief480_wide_5s": {"bound": 0.025, "provider": "fal", "model": "tbc/mischief/mischief-1/image-to-video",          "max_refs": 0, "start": True, "voice": False, "ext": "mp4"},      # 832x480, $0.005 a second asked for
-    "clip_longcat480_wide_5s":  {"bound": 0.0275, "provider": "fal", "model": "fal-ai/longcat-video/distilled/image-to-video/480p", "max_refs": 0, "start": True, "voice": False, "ext": "mp4"},    # $0.005 a made second of 15 pictures, 75 of them
-    "clip_longcat480_tall_5s":  {"bound": 0.0275, "provider": "fal", "model": "fal-ai/longcat-video/distilled/image-to-video/480p", "max_refs": 0, "start": True, "voice": False, "ext": "mp4"},
-    "clip_mischief1_wide_5s": {"bound": 0.05,  "provider": "fal", "model": "tbc/mischief/mischief-1/image-to-video",            "max_refs": 0, "start": True, "voice": False, "ext": "mp4"},      # 720p, $0.01 a second asked for, 16 pictures a second
-    "clip_longcat_wide_5s":   {"bound": 0.055, "provider": "fal", "model": "fal-ai/longcat-video/distilled/image-to-video/720p", "max_refs": 0, "start": True, "voice": False, "ext": "mp4"},      # $0.01 a made second of 30 pictures, 150 of them; the bound holds a grid that rounds them up
-    "clip_longcat_tall_5s":   {"bound": 0.055, "provider": "fal", "model": "fal-ai/longcat-video/distilled/image-to-video/720p", "max_refs": 0, "start": True, "voice": False, "ext": "mp4"},
-    "clip_mischief2_wide_5s": {"bound": 0.10,  "provider": "fal", "model": "tbc/mischief/mischief-2/image-to-video",            "max_refs": 0, "start": True, "voice": False, "ext": "mp4"},      # 768p, $0.02 a second asked for, 24 pictures a second, with or without sound
-    "clip_mischief2_tall_5s": {"bound": 0.10,  "provider": "fal", "model": "tbc/mischief/mischief-2/image-to-video",            "max_refs": 0, "start": True, "voice": False, "ext": "mp4"},
-    "clip_heygen480_wide_5s": {"bound": 0.10,  "provider": "fal", "model": "heygen/heygen-video/image-to-video",                "max_refs": 0, "start": True, "voice": False, "ext": "mp4"},      # 480p, $0.02 a second; its page has no field for the sound
-    "clip_heygen480_tall_5s": {"bound": 0.10,  "provider": "fal", "model": "heygen/heygen-video/image-to-video",                "max_refs": 0, "start": True, "voice": False, "ext": "mp4"},
     "voice_el_v4":         {"bound": 0.04,  "provider": "fal",    "model": "elevenlabs/tts/eleven-v4",            "max_refs": 0, "start": False, "voice": True,  "ext": "wav"},
     "voice_el_turbo":      {"bound": 0.02,  "provider": "fal",    "model": "elevenlabs/tts/eleven-v4-turbo",      "max_refs": 0, "start": False, "voice": True,  "ext": "wav"},
     "voice_google":        {"bound": 0.05,  "provider": "google", "model": "gem_tts",                             "max_refs": 0, "start": False, "voice": True,  "ext": "wav"},      # the Models tab's role: picked live (_voice_model), never typed (K11)
@@ -52,9 +41,7 @@ PICTURE_TEXT_MOST = 2400         # Google's picture maker reads whole pages: a s
 WIDE_TEXT_MOST = 8000            # the wide kinds: a painted sheet's order has 3,200 to 4,500 letters and was refused at 2,400 on both roads (30 Dec 2026)
 SONG_TEXT_MOST = 4000            # a piece of music: the composer's paper for its part, in plain musical words and seconds
 
-MISCHIEF_TEXT_MOST = 2000        # its page: 1 to 2,000 letters
-
-def text_most(kind): return SONG_TEXT_MOST if kind == "music_made" else MISCHIEF_TEXT_MOST if "mischief" in kind else VOICE_TEXT_MOST if KINDS[kind]["voice"] else WIDE_TEXT_MOST if kind.startswith(("pic_google_wide", "pic_gpt_wide")) else PICTURE_TEXT_MOST if kind.startswith("pic_google") or kind.endswith(("_wide_5s", "_tall_5s", "_8s")) else TEXT_MOST
+def text_most(kind): return SONG_TEXT_MOST if kind == "music_made" else VOICE_TEXT_MOST if KINDS[kind]["voice"] else WIDE_TEXT_MOST if kind.startswith(("pic_google_wide", "pic_gpt_wide")) else PICTURE_TEXT_MOST if kind.startswith("pic_google") or kind.endswith(("_wide_5s", "_tall_5s", "_8s")) else TEXT_MOST
 VOICE_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ._-")
 GOOGLE_HOST = "generativelanguage.googleapis.com"      # the only host a link from a Google answer is fetched from: the key already goes there
 LINK_MOST = 60 * 1024 * 1024    # the most read from such a link (Omni answers with a link instead of the clip above 4 MB)
@@ -135,27 +122,13 @@ BODY = {
     "clip_omni_tall_5s": lambda t, s, r, v, n, m: _gem_body(m, [_img(s), {"type": "text", "text": t}], {"type": "video", "aspect_ratio": "9:16", "resolution": "720p", "duration": "5s"}),
     "clip_omni_wide_8s": lambda t, s, r, v, n, m: _gem_body(m, [_img(s), {"type": "text", "text": t}], {"type": "video", "aspect_ratio": "16:9", "resolution": "720p", "duration": "8s"}),
     "clip_omni_tall_8s": lambda t, s, r, v, n, m: _gem_body(m, [_img(s), {"type": "text", "text": t}], {"type": "video", "aspect_ratio": "9:16", "resolution": "720p", "duration": "8s"}),
-    # the next makers: our words as they stand (each one's own rewriting off), the sound off where there is a field for it; Mischief takes a seed below 2 to the 31st
-    "clip_mischief1_wide_5s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "resolution": "720p", "duration": 5, "prompt_processing": "original", "seed": n & 0x7FFFFFFF},
-    "clip_mischief480_wide_5s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "resolution": "480p", "duration": 5, "prompt_processing": "original", "seed": n & 0x7FFFFFFF},
-    "clip_longcat480_wide_5s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "num_frames": 75, "fps": 15, "enable_prompt_expansion": False, "seed": n},
-    "clip_longcat480_tall_5s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "num_frames": 75, "fps": 15, "enable_prompt_expansion": False, "seed": n},
-    "clip_longcat_wide_5s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "num_frames": 150, "fps": 30, "enable_prompt_expansion": False, "seed": n},
-    "clip_longcat_tall_5s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "num_frames": 150, "fps": 30, "enable_prompt_expansion": False, "seed": n},
-    "clip_mischief2_wide_5s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "duration": 5, "aspect_ratio": "16:9", "audio": False, "prompt_processing": "original", "seed": n & 0x7FFFFFFF},
-    "clip_mischief2_tall_5s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "duration": 5, "aspect_ratio": "9:16", "audio": False, "prompt_processing": "original", "seed": n & 0x7FFFFFFF},
-    "clip_heygen480_wide_5s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "duration": 5, "resolution": "480p", "prompt_enhancement": "disabled", "seed": n},
-    "clip_heygen480_tall_5s": lambda t, s, r, v, n, m: {"prompt": t, "image_url": _uri(s), "duration": 5, "resolution": "480p", "prompt_enhancement": "disabled", "seed": n},
     "voice_google": lambda t, s, r, v, n, m: _voice_google(t, v, m),
     # Google's page "Generate and edit music with Lyria" (read 31 Dec 2026): the words, and one purely instrumental clip as a style reference; MP3 unless asked otherwise
     "music_made": lambda t, s, r, v, n, m: {"model": m, "input": [{"type": "audio", "mime_type": x[1], "data": base64.b64encode(x[0]).decode("ascii")} for x in r] + [{"type": "text", "text": t}]},
 }
 OMNI = ("clip_omni_720_3s", "clip_omni_wide_3s", "clip_omni_wide_5s", "clip_omni_tall_5s", "clip_omni_wide_8s", "clip_omni_tall_8s")
-NEXT_MAKERS = tuple(k for k in KINDS if k.startswith(("clip_mischief", "clip_longcat", "clip_heygen480")))
-UNKEPT = {"X-Fal-Store-IO": "0"}      # sent with their orders: fal keeps no copy of our words and paintings in its request history (else 90 days)
 RATE = {"voice_el_v4": 0.08, "voice_el_turbo": 0.04}      # USD per 1,000 characters (eleven.py:480, the price cells)
-FIXED_USD = {"pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "music_1min": 0.6, "music_made": 0.10, "clip_mischief480_wide_5s": 0.025, "clip_longcat480_wide_5s": 0.025, "clip_longcat480_tall_5s": 0.025, "clip_mischief1_wide_5s": 0.05, "clip_longcat_wide_5s": 0.05, "clip_longcat_tall_5s": 0.05,
-             "clip_mischief2_wide_5s": 0.10, "clip_mischief2_tall_5s": 0.10, "clip_heygen480_wide_5s": 0.10, "clip_heygen480_tall_5s": 0.10}      # still_usd(720, 1280); 5 s x 0.035; one started minute; one song whatever its length
+FIXED_USD = {"pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "music_1min": 0.6, "music_made": 0.10}      # still_usd(720, 1280); 5 s x 0.035; one started minute; one song whatever its length
 
 
 def _out(kind, state, why, usd=None, data=None, extra=None, model=None):
@@ -188,11 +161,11 @@ def _refused(kind, text, start, refs, voice, seed=None):
     return ""
 
 
-def _fal(model, args, http, more=None):
-    """ONE fal job: submit, status, result (media.py:9-48 without steward or retries of the submit). -> (state, reply, why). more = headers of this order beside the usual two.
+def _fal(model, args, http):
+    """ONE fal job: submit, status, result (media.py:9-48 without steward or retries of the submit). -> (state, reply, why).
     R2: a refused submit (4xx) or no connection = failed; anything after that which is not a readable finished result = unsettled."""
     h = {"Authorization": "Key " + _key("fal"), "Content-Type": "application/json"}
-    try: r = http.post(FAL + model, headers={**h, **(more or {})}, json=args, timeout=(10, 60))
+    try: r = http.post(FAL + model, headers=h, json=args, timeout=(10, 60))
     except requests.exceptions.ConnectTimeout: return "failed", None, "fal: no connection"
     except Exception as e: return "unsettled", None, "fal submit unanswered (%s): it may be queued and billed" % type(e).__name__
     if 400 <= r.status_code < 500: return "failed", None, "fal refused the job (%d)" % r.status_code
@@ -419,7 +392,7 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stab
     except Exception as e: return _out(kind, "failed", "the request could not be built (%s)" % type(e).__name__, model=mid)
     if stability is not None: body["stability"] = stability
     try:
-        state, j, why = _fal(k["model"], body, http or requests, *([UNKEPT] if kind in NEXT_MAKERS else [])) if k["provider"] == "fal" else _gem(body, http or requests)
+        state, j, why = _fal(k["model"], body, http or requests) if k["provider"] == "fal" else _gem(body, http or requests)
         if state != "paid": return _out(kind, state, why, model=mid)
         sent = [p[0] for p in ([start] if start is not None else []) + list(refs)]
         if k["provider"] == "fal":

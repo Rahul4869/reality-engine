@@ -87,13 +87,11 @@ def _swap(fid):
     return True, ((at or begun).date() if (at or begun) else None)
 
 def _curve(row, yt):
-    """(ret30 in 100, the worst fall in 15 s after the opening in 100, its line, its second, the line of most viewers lost, the opening's own (line, second)) of the leaving curve: kept by learning.long_curves on the film's row, else tab Analytics, else tab Line_Marks. None = not read."""
+    """(ret30 in 100, the worst fall in 15 s in 100, its line, its second) of the leaving curve: kept by learning.long_curves on the film's row, else tab Analytics, else tab Line_Marks. None = not read."""
     from whatifs import longlearn as LL
     c = LL.curve_of(row) or {}
     ret30, drop, line, at = _n(c.get("ret30")), _n(c.get("drop15")), str(c.get("line15") or c.get("line") or ""), _n(c.get("s15"))
-    span_line = str(c.get("line") or ""); door = (line, at)
-    if "open_s" in c: door = (str(c.get("open_line") or ""), _n(c.get("open_s")))
-    elif span_line: line = span_line      # read before 1 January 2027: line15 was the film's first line, whatever its second
+    span_line = str(c.get("line") or "")
     if ret30 is None or drop is None:
         for r in store().rows("Analytics"):
             if str(r.get("yt_id") or "") == yt or str(r.get("episode_id") or "") == str(row.get("id")):
@@ -107,8 +105,8 @@ def _curve(row, yt):
             s, e, rate = _n(r.get("start")), _n(r.get("end")), _n(r.get("rate"))
             if None in (s, e, rate) or not 0 < e - s <= 16: continue
             if best is None or rate * (e - s) > best[0]: best = (rate * (e - s), str(r.get("text") or ""), s)
-        if best: drop, line, at = round(100 * best[0], 1), best[1], best[2]; door = door if "open_s" in c else (line, at)
-    return ret30, drop, line, at, span_line, door
+        if best: drop, line, at = round(100 * best[0], 1), best[1], best[2]
+    return ret30, drop, line, at, span_line
 
 def _metric(row, pub, now):
     """One film's figures, each None when not read (never 0 for missing)."""
@@ -139,10 +137,10 @@ def _metric(row, pub, now):
     if watched is None and isinstance(days_l, list) and days_l:
         tot = sum(LIFE._n(d[1]) for d in days_l if isinstance(d, list) and len(d) > 3); got = sum(LIFE._n(d[3]) for d in days_l if isinstance(d, list) and len(d) > 3)
         watched = 100 * got / tot if tot > 0 else None
-    ret30, drop15, line, at, span_line, door = _curve(row, yt)
+    ret30, drop15, line, at, span_line = _curve(row, yt)
     return {"id": fid, "line": span_line or line, "yt": yt, "pub": pub, "age": (now - pub).total_seconds() / 86400, "impressions4": imp4,
             "impressions8": imp8, "ctr8": ctr8, "cover_turned": turned, "views": views, "views7": views7,
-            "ret30": ret30, "drop15": drop15, "line15": line, "s15": at, "open_line": door[0], "open_s": door[1], "watched": watched,
+            "ret30": ret30, "drop15": drop15, "line15": line, "s15": at, "watched": watched,
             "stopped": (str(life.get("state") or "") == "stopped") if life else None, "made": str(row.get("ts") or ""),
             "title": " ".join(str(row.get("title") or "").split())}
 
@@ -217,8 +215,8 @@ def _judge(mets, keys=None):
     for f in mets:
         if f["winner"] and f["id"] not in winners: winners.append(f["id"])
         if f["door"] is None and not _any_judged(f): continue      # no figure read yet: counts for no run and resets none
-        if f["door"] == 2: steepest.append({"film": f["id"], "line": f.get("open_line", f["line15"]), "s": f.get("open_s", f["s15"])})
-        if f["door"] == 3: middle.append({"film": f["id"], "line": f["line15"] or f.get("line"), "s": f["s15"], "lost": f["drop15"]})
+        if f["door"] == 2: steepest.append({"film": f["id"], "line": f["line15"], "s": f["s15"]})
+        if f["door"] == 3: middle.append({"film": f["id"], "line": f.get("line") or f["line15"], "s": f["s15"], "lost": f["drop15"]})
         if f["door"] is not None and f["door"] == run_door: run.append(f)
         elif f["door"] is not None: run_door, run = f["door"], [f]
         else: run_door, run = None, []

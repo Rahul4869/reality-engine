@@ -144,12 +144,14 @@ def smooth(v, big, secs_counted):
         HELD["rough"] = f"not smoothed ({type(e).__name__})"[:40]; return None, HELD["rough"]
 
 
+# coded by the numbers of high definition, and it says so (whatifs/truecolour.py, which does not lie on this machine): silent and coded the old way, a scene changed its colours where its painting began to move
+COLOURS = ["-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709", "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
 def _mp4(v, crf="12", fps=FPS):
     import tempfile
     import imageio.v2 as imageio
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, "clip.mp4")
-        with imageio.get_writer(p, fps=fps, codec="libx264", quality=None, macro_block_size=1, pixelformat="yuv420p", output_params=["-crf", crf, "-preset", "fast"]) as wr:
+        with imageio.get_writer(p, fps=fps, codec="libx264", quality=None, macro_block_size=1, pixelformat="yuv420p", output_params=[*COLOURS, "-crf", crf, "-preset", "fast"]) as wr:
             for f in v: wr.append_data(f)
         with open(p, "rb") as f: return f.read()
 
@@ -223,7 +225,7 @@ def _sift(v, still, j, drop, path, big=None, between=None):
     try:
         with open(path, "wb") as f: f.write(mp4)
         import takepick
-        r = takepick.code(path, {"words": j.get("words") or "", **(j.get("kind") or {})}); said = {"fault": "", "ok": bool(r["ok"]), "why": [str(x) for x in r["why"]], "mp4": mp4}
+        r = takepick.code(path, j["kind"]); said = {"fault": "", "ok": bool(r["ok"]), "why": [str(x) for x in r["why"]], "mp4": mp4}
     except Exception as e: said = {"fault": "", "ok": True, "why": [f"not sifted ({type(e).__name__})"], "mp4": mp4}
     if between:
         try: said["mp4"] = _mp4(between, "20", SMOOTH_FPS)

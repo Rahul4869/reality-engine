@@ -59,26 +59,6 @@ def test_a_clip_of_one_start_lies_in_its_place_when_the_job_is_killed(free, tmp_
     assert got == ["SHKILL-clip-1__a_s1.mp4"] and rows[0]["state"] == "open", (got, rows)
 
 
-@pytest.mark.parametrize("no", [True, False])
-def test_the_first_clip_is_looked_at_while_the_machine_works_and_a_no_ends_its_order(free, tmp_path, no):
-    """1 Jan 2027: one start for a whole film. Who looks at its first clips gets them while the next are made; a no closes the machine there, and the row says what it really cost."""
-    free.on(meter=1.0); jobs = [_clip(tmp_path, "a", tries=1, looked=True)] + [_clip(tmp_path, k, *(["SLOWCLIP"] if no else []), tries=1, looked=True) for k in "bcde"]; seen, t = [], time.time()
-    got = FM.takes("clip", jobs, "SHLOOK", film=4.0, watch=lambda made: seen.append({k: [os.path.isfile(f) for f in v] for k, v in made.items()}) or no); r = [x for x in _rows() if x["ep"] == "SHLOOK"]
-    assert seen[0].get("a") == [True] and len(_starts(free)) == 1 and len(r) == 1 and r[0]["state"] == "closed", (seen, r)
-    if no: assert len(seen) == 1 and "a" in got and len(got) < 5 and r[0]["why"] == "look" and float(r[0]["usd"]) < float(r[0]["usd_most"]) and time.time() - t < 40, (got, r)
-    else: assert sorted(got) == list("abcde") and r[0]["why"] == "", (got, r)
-
-
-@pytest.mark.parametrize("look_s", [0.0, 4.0])
-def test_a_no_ends_the_machine_at_once_and_no_further_scene_is_begun(free, tmp_path, look_s):
-    """1 Jan 2027 (the desk: the brake must really save money). Each clip takes this machine three seconds: while the look lasts it goes on, at the no it is ended, its scene in hand with it; what it cost stands in the one row."""
-    begun = tmp_path / "begun.txt"; free.on(meter=1.0, begun=str(begun)); jobs = [_clip(tmp_path, k, "SLOWCLIP " + k, tries=1, looked=True) for k in "abcdefgh"]; at_no = []; count = lambda: len(begun.read_text().splitlines())
-    def watch(made): time.sleep(look_s); at_no.append(count()); return True
-    got = FM.takes("clip", jobs, "SHEND", film=4.0, watch=watch); after = count(); time.sleep(5); r = [x for x in _rows() if x["ep"] == "SHEND"]
-    assert len(at_no) == 1 and at_no[0] <= after <= at_no[0] + 1 and after <= 2 + look_s / 3 + 1 < len(jobs) and count() == after, (at_no, after, count())      # five seconds later it has begun nothing more: the machine is gone
-    assert list(got)[0] == "a" and len(_starts(free)) == 1 and len(r) == 1 and r[0]["state"] == "closed" and r[0]["why"] == "look" and (3 + look_s) * CM.RATE <= float(r[0]["usd"]) < float(r[0]["usd_most"]), (got, r)      # the first clip's three seconds and the look's are in the count
-
-
 @pytest.fixture
 def tabbed(free, monkeypatch, tmp_path):
     """A film's machines with a Sheet and a short wait."""

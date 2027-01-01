@@ -99,8 +99,6 @@ def lately(now):
 
 def shut(now):
     """Is it before the day in the cell HOUR_NOT_BEFORE? Then no joined film of any kind is made or sent (an application to the Partner Programme is being decided). A cell that holds something else than a date shuts too: a film that went public in the wrong week cannot be taken back."""
-    from whatifs import ypp as YPP
-    if YPP.in_review(now): return True      # 1 Jan 2027: a film joined of films already public is what a reviewer calls repetitious; the review ends by itself (ypp.in_review)
     raw = str(S("HOUR_NOT_BEFORE") or "").strip()
     if not raw: return False
     try: day = dt.date.fromisoformat(raw[:10])
@@ -140,7 +138,6 @@ def ready(now):
     from whatifs import shown as SHOWN
     if lately(now) or long_in_hand(now): return []
     mine = _ours(); gone = used() | set(goes_on())      # a part that goes on from another film is no story of its own
-    gone |= {f for r, d in papers() if d.get("kind") == STORY and str(r.get("short_id") or "").startswith("made") for f in d.get("films") or []}      # nor is one shown a third time after its FULL STORY
     least = max(S("SET_PARTS_MIN", int), S("HOUR_FILMS", int))      # never fewer than the chapters its check asks (setjudge.chapters)
     got = [r for r, t in SHOWN.long_films(now) if r.get("format") == CF.FORMAT and r["id"] in mine and r["id"] not in gone and now - t >= dt.timedelta(days=AGE_DAYS)]
     got = _public(got) if len(got) >= least else []
@@ -360,8 +357,9 @@ def _picture_piece(src, out, frames, fps=FPS, fade=0.0):
     """So many frames of a film or a new picture, in the one shape every piece of the joined film has."""
     from whatifs import comicshots as CS
     w, h = SIZE
-    _ff("-i", src, "-an", "-vf", f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},tpad=stop_mode=clone:stop_duration=10,"
-        + (f"fade=t=out:st={frames / fps - fade:.3f}:d={fade:.3f}," if fade else "") + "format=yuv420p", "-frames:v", str(frames), *CS._code(fps), out)
+    from whatifs import truecolour as TC
+    _ff("-i", src, "-an", "-vf", f"{TC.lead(src)},scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},tpad=stop_mode=clone:stop_duration=10,"
+        + (f"fade=t=out:st={frames / fps - fade:.3f}:d={fade:.3f}," if fade else "") + TC.CODED, "-frames:v", str(frames), *CS._code(fps), out)
 
 def _sound_piece(src, out, frames, fast=1.0, *, pad=False, fps=FPS, fade=0.0, night=False):
     """Its sound to the sample, at the loudness the films have (storysound.loud, then shortab.master); for the night film by _soft."""
@@ -546,8 +544,9 @@ def _card(pic, words, out, frames, fps, light=1.0, close=False):
     from whatifs import comicshots as CS
     w, h = SIZE; W, H_ = round(w * 1.2), round(h * 1.2); base = np.ascontiguousarray(np.asarray(_wide(pic, W, H_)))
     let = np.asarray(lettered((w, h), words), np.float32); ink, a = let[..., :3], let[..., 3:] / 255
+    from whatifs import truecolour as TC
     err = open(out + ".log", "w+b")
-    pr = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", *CS._code(fps), out], stdin=subprocess.PIPE, stderr=err)
+    pr = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-vf", TC.CODED, *CS._code(fps), out], stdin=subprocess.PIPE, stderr=err)
     try:
         for n in range(frames):
             u = n / max(1, frames - 1); t, left = n / fps, (frames - 1 - n) / fps; s = (1.0 + 0.10 * u) / 1.2; cx, cy = W * (0.5 + 0.03 * (u - 0.5) * u), H_ / 2      # it begins with the whole painting and goes slowly in
@@ -706,6 +705,69 @@ def _chapters(films, starts, lengths, kind):
             out.append([round(t + s, 2), f"Part {k}: {name}" if not i else str(name)])
     return out
 
+JOIN_S, JOINS_MOST, SOFT_S, JOIN_OUT = 3.0, 9, 1.2, (400, 1200)      # so much of each side of a join is shown, so many joins; a join that hurts is made so soft; the look's answer and thinking in tokens
+JOIN_ASK = ("You see and hear the JOINS of one long film made of finished films that follow each other%s. Each join is shown with the last seconds of the one and the first seconds of the next. You are a viewer who is %s. "
+            "For each join say what would hurt you there: cut (a sentence is cut off), loud (the next one begins far too loud), sudden (picture or sound break off hard), lost (one does not understand that another %s begins), "
+            'or none. Most joins are none.\nAnswer ONLY with this JSON: {"joins": [{"n": <the join, from 1>, "fault": "none|cut|loud|sudden|lost"}]}')
+
+def joins_seen(p, seq, wd, fps, ask=None):
+    """A joined film's joins are looked at ONCE by a viewer, before the pieces are laid together: every film in it was judged, their joins by code alone. A join that is sudden or loud is made softer, once; a sentence cut off
+    or a join nobody understands is a note. {"joins": n, "faults": {join: fault}, "softer": [..]} or {"unjudged": why}. It holds nothing and raises nothing."""
+    from whatifs import governor as G, models as M
+    if not S("LAST_MENDS_ON", bool): return {}
+    try:
+        films = [i for i, x in enumerate(seq) if x["kind"] == "film"]; at = list(zip(films, films[1:]))[:JOINS_MOST]
+        if not at: return {}
+        if (was := p.get("joins")) is not None: return _mend_joins(was["faults"], at, seq, fps) if "faults" in was else {"unjudged": "a job was cut while they were looked at"}      # built anew by a later job: nothing is asked twice
+        parts, secs = [], 0.0
+        def small(x, k, head, tail):
+            """The first or last seconds of a piece, small, with its sound."""
+            nonlocal secs
+            n = x["frames"] / fps; a = 0.0 if head or not tail else max(0.0, n - JOIN_S); d = min(n, JOIN_S) if head or tail else n; out = os.path.join(wd, f"join{k}.mp4"); secs += d
+            _ff("-ss", f"{a:.3f}", "-i", x["video"], "-ss", f"{a:.3f}", "-i", x["sound"], "-t", f"{d:.3f}", "-map", "0:v", "-map", "1:a", "-vf", "scale=360:-2,fps=10,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "32", "-c:a", "aac", "-b:a", "48k", "-ac", "1", "-ar", "24000", out); parts.append(out)
+        rows = []
+        for j, (i, k) in enumerate(at, 1):
+            t = secs; small(seq[i], f"{j}a", False, True)
+            for q in range(i + 1, k): small(seq[q], f"{j}b{q}", False, False)
+            small(seq[k], f"{j}c", True, False); rows.append(f"join {j}: from {t:.0f} to {secs:.0f} s")
+        lst, whole = os.path.join(wd, "joins.txt"), os.path.join(wd, "joins.mp4")
+        with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write("".join(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") for x in parts))
+        _ff("-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", whole)
+        for x in parts: os.remove(x)
+        inr = join_inr(secs); ok, why = G.extras_allowed(inr, kind="film", ref=p["id"])
+        if not ok: return {"unjudged": "no room in the month's money"}
+        p["joins"] = {}; _keep(p)      # written down before the money goes
+        night = p.get("kind") == NIGHT; system = JOIN_ASK % ((", to fall asleep to", "falling asleep in the dark", "story") if night else (": the parts of one story", "in the middle of the story", "part") if p.get("kind") == STORY else ("", "watching on", "story"))
+        got = (ask or (lambda s, t, f: M.ask_video(s, t, f, episode=p["id"], role="gem_flash", fake={"joins": []}, max_tokens=JOIN_OUT[0], think=JOIN_OUT[1], low=True)))(system, "\n".join(rows), whole); os.remove(whole)
+        if not isinstance(got, dict) or not isinstance(got.get("joins"), list): return {"unjudged": "no answer"}
+        p["joins"]["faults"] = faults = {str(x["n"]): str(x.get("fault")).strip().lower() for x in got["joins"] if isinstance(x, dict) and type(x.get("n")) is int and 1 <= x["n"] <= len(at) and str(x.get("fault")).strip().lower() in ("cut", "loud", "sudden", "lost")}; _keep(p)
+        return _mend_joins(faults, at, seq, fps)
+    except Exception as e: log(f"joined film {p.get('id')}: its joins were not looked at ({type(e).__name__}: {scrub(e)[:100]})", "WARN", p.get("id")); return {"unjudged": type(e).__name__}
+
+def _mend_joins(faults, at, seq, fps):
+    softer = []
+    for j, fault in sorted(faults.items()):
+        if fault not in ("loud", "sudden") or not 1 <= int(j) <= len(at): continue
+        i, k = at[int(j) - 1]
+        if fault == "sudden": _softer(seq[i], fps, True)
+        _softer(seq[k], fps, False); softer.append(int(j))
+    return {"joins": len(at), "faults": dict(faults), "softer": softer}
+
+def join_inr(secs):
+    """The most one look at the joins costs: small pictures and their sound in, a short answer and a little thinking out (the watcher's price cells)."""
+    from whatifs import models as M
+    i, o = M._flash_cells(); return round((secs * S("STRANGER_VIDEO_TOK_S", float) * i + sum(JOIN_OUT) * o) / 1e6 * S("USD_INR", float), 2)
+
+def _softer(x, fps, out):
+    """One side of a join made softer in place: the sound slides out at a film's end, or in at the next one's beginning; an end's picture goes to black with it. As long as it was."""
+    import numpy as np, soundfile as sf
+    a, r = sf.read(x["sound"], dtype="float32", always_2d=True); k = min(len(a) // 2, int(SOFT_S * r)); ramp = np.linspace(0.0, 1.0, k, dtype=np.float32)[:, None]
+    if out: a[len(a) - k:] *= ramp[::-1]
+    else: a[:k] *= 0.25 + 0.75 * ramp      # its first words stay to be heard
+    sf.write(x["sound"], a, r)
+    if out:
+        v = x["video"] + ".soft.mp4"; _picture_piece(x["video"], v, x["frames"], fps, min(SOFT_S, x["frames"] / fps / 2)); os.replace(v, x["video"])
+
 def _build_cards(p, wd, now):
     """A joined film out of what we have: no word is written, no voice and no picture bought. The films, each softly gone after its last word; between two of them the next one's widest painting with its title question
     (in a full story only a breath of dark); at the end of the night film a good night. Everything is made again by a job that comes after a killed one: it costs only minutes."""
@@ -732,6 +794,7 @@ def _build_cards(p, wd, now):
             if got: lines.append({"say": say}); marks.append({"first": len(words), "last": len(words) + len(got) - 1, "who": ""}); words.extend(got)
         seq.append({"kind": "film", "video": v, "sound": a, "frames": frames}); t += frames; os.remove(f["path"])      # this machine's copy only: nine films and their pieces fill its disk
     if night: card(n, pics[-1], "Good night", NIGHT_END_S, close=True)
+    seen = joins_seen(p, seq, wd, fps)
     fid = p["id"]; path = os.path.join(wd, f"{fid}.mp4"); join(seq, path, night=night); sec = float(_probe(path)); titles = [str(f["row"].get("title") or "") for f in films]; chapters = _chapters(films, starts, lengths, kind)
     had = [r.get("title") for r in store().rows("Specials") if r.get("format") == FORMAT and str(r.get("id")) != fid]
     name = night_title(sec, had) if night else story_title(titles[0], n) if kind == STORY else f"{span(sec)} of What If Stories"
@@ -741,7 +804,7 @@ def _build_cards(p, wd, now):
         json.dump({"id": fid, "title": name, "wish": "", "seconds": sec, "chapters": chapters, "lines": lines, "clock": {"words": words, "lines": marks}, "desc": describe(sec, chapters, films, kind), **({"tags": list(NIGHT_TAGS)} if night else {})}, h)
     SF._store(p, "rec", wd, ["comic.json"]); kept = SH._keep_master(fid, path, cv[0], now)
     if not kept.get("file"): raise Waits("Drive did not keep the finished film: the next job tries again")
-    rec = {"kind": kind, "fps": fps, "films": p["films"], "parts": [[x["kind"], x["frames"]] for x in seq], "chapters": chapters}
+    rec = {"kind": kind, "fps": fps, "films": p["films"], "parts": [[x["kind"], x["frames"]] for x in seq], "chapters": chapters, **({"joins": seen} if seen else {})}
     _row({"ts": iso(now), "id": fid, "kind": KIND, "format": FORMAT, "title": name, "status": DOOR.NO_VERDICT, "checks": "code: size, length, sound, chapters, title", "premise": "the parts of one story, joined" if kind == STORY else "our own long films, joined into one",
           "sec": round(sec, 1), "script": "\n".join(titles), "line_map": SPL._js(rec), "yt_id": "", **kept})
 

@@ -174,16 +174,6 @@ def test_before_the_day_in_the_cell_neither_kind_is_made_or_sent(night, tmp_path
     assert HF.due(dt.datetime(2027, 2, 1, 1, 0, tzinfo=dt.timezone.utc)) == "send"
 
 
-def test_while_youtube_may_be_reading_the_channel_no_joined_film_is_made_or_sent(night, tmp_path, setting, monkeypatch):
-    from whatifs import comicfilm as CF, hourfilm as HF, ypp as YPP
-    monkeypatch.setattr(YPP, "in_review", lambda now=None: False)
-    for k in range(5): painted_film(tmp_path, k, days=10 - k, goes_on="SCpaint00" if k == 1 else "")
-    setting("HOUR_NOT_BEFORE", ""); assert HF.whole_story(NOW) and HF.due(NOW) == "film"
-    monkeypatch.setattr(YPP, "in_review", lambda now=None: True); assert HF.due(NOW) == "" and not HF.run(NOW)["ok"] and hour_rows() == []
-    monkeypatch.setattr(YPP, "in_review", lambda now=None: False); send = CF.send; monkeypatch.setattr(CF, "send", lambda *a: {"status": "waits"}); assert HF.run(NOW)["ok"]; monkeypatch.setattr(CF, "send", send)
-    assert HF.due(NOW) == "send"; monkeypatch.setattr(YPP, "in_review", lambda now=None: True); assert HF.due(NOW) == "" and not night.up, "a film that is made waits too"
-
-
 def test_the_cells():
     C = core.DEFAULTS; assert (C["HOUR_FILMS"][0], C["HOUR_NIGHT_ON"][0], C["FULL_STORY_ON"][0], C["HOUR_MAX_INR"][0]) == ("5", "TRUE", "TRUE", "90") and all(len(C[k][1]) > 40 for k in ("HOUR_NIGHT_ON", "FULL_STORY_ON", "HOUR_NOT_BEFORE"))
 
@@ -217,8 +207,8 @@ def test_a_full_story_does_not_count_against_the_night_film(night, tmp_path):
     for k in (2, 3, 4): painted_film(tmp_path, k)
     assert HF.run(NOW)["ok"] and rec_of(hour_rows()[0])["kind"] == "story"
     then = NOW + 4 * D; assert HF.due(then) == "", "a second part is no story of its own: four stand"
-    painted_film(tmp_path, 5); assert HF.due(then) == "", "the first part stands on the channel twice already: it is not shown a third time"
-    painted_film(tmp_path, 6); assert HF.due(then) == "film" and sorted(r["id"] for r in HF.ready(then)) == [f"SCpaint{k:02d}" for k in (2, 3, 4, 5, 6)]
+    painted_film(tmp_path, 5); assert HF.due(then) == "film" and HF.run(then)["ok"]
+    rec = rec_of(hour_rows()[1]); assert rec["kind"] == "night" and sorted(rec["films"]) == [f"SCpaint{k:02d}" for k in (0, 2, 3, 4, 5)]
 
 
 def test_three_parts_make_one_film_and_a_part_that_is_gone_makes_none(night, tmp_path, monkeypatch, setting):

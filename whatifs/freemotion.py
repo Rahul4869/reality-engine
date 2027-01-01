@@ -1,7 +1,7 @@
 """FREE MOTION: a form-D Short's clips from an open model on Modal's monthly free credit; today's maker makes every shot it does not bring home. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import atexit, base64, datetime as dt, hashlib, io, json, os, re, shutil, signal, subprocess, sys, tempfile, time, types, zlib
-from whatifs.core import FAKE, S, WORK, cost, iso, log, now_utc, parse_iso, set_setting, store
+from whatifs.core import FAKE, S, WORK, cost, iso, log, now_utc, set_setting, store
 from whatifs import cloud_motion as CM, cloud_pictures as CP
 
 TAB = "Free_Motion"
@@ -53,18 +53,6 @@ def used_usd(rows=None): return sum(_n(r.get("usd"), CM.USD_RUN_MOST) for r in (
 def booked_usd(but=""):
     """The month's dollars that are in the books: an open row is only a reservation, its paid part is booked when it is shut."""
     return used_usd([r for r in _rows() if r.get("state") != "open" and str(r.get("run")) != but])
-
-DEAD_H, KILLED = 7, "its job was killed"      # longer than any job lives (GitHub ends one after six hours): a row still open then is nobody's any more
-def settle_dead():
-    """The rows of killed jobs, which nobody else ever closes: each stood at its order's most for good, and a film lost its machine money to it. It is closed at what the account's own meter has beyond the
-    closed rows: never less than the run can have cost, never more than its most. Its paid part goes into the books. A meter nobody can read leaves them open."""
-    try:
-        gone = [r for r in _rows() if r.get("state") == "open" and str(r.get("month")) == month() and (t := parse_iso(r.get("ts"))) and (now_utc() - t).total_seconds() >= DEAD_H * 3600]
-        if not gone or (m := _meter()) is None: return
-        for r in gone:
-            was = booked_usd(); usd = round(min(_n(r.get("usd"), CM.TAKES_USD_MOST), max(0.0, m - was)), 4)
-            if store().update(TAB, "run", r["run"], {"state": "closed", "usd": usd, "why": KILLED, "closed": iso()}): _money(was, usd, r.get("ep"))
-    except Exception as e: log(f"the rows of killed machine jobs were not closed ({type(e).__name__}): they stay at their most", "WARN")
 
 def spent_usd(ep, rows=None): return sum(_n(r.get("usd"), CM.TAKES_USD_MOST) for r in (_rows() if rows is None else rows) if str(r.get("ep")) == str(ep))      # of every month
 
@@ -123,16 +111,13 @@ def _lay(d):
     for f in (CM.__file__, CP.__file__, SIFT, SMOOTH):                                      # the sift (part P) runs inside the clip machine; not in this tree = nothing is thrown out there
         if os.path.isfile(f): shutil.copy(f, os.path.join(d, os.path.basename(f)))
 
-ENDS_S = 30      # so long a client that was told to end may take to let go of its machine
 def _child(d, limit, allow, script="cloud_motion.py", tick=None):
     """The client in a process of its own: alone in its folder, with the two keys only, and all it prints goes nowhere (its lines hold the name of his
-    workspace, and this repository's logs are public). True = it ended by itself in its time; else it was interrupted, then ended. tick = called while it works; where it answers True the client is told to end now, and has its time to close the machine and count it."""
+    workspace, and this repository's logs are public). True = it ended by itself in its time; else it was interrupted, then ended. tick = called while it works."""
     _lay(d); no = subprocess.DEVNULL; p = subprocess.Popen([_py(), script, d], cwd=d, env=dict(_env(), FREE_MOTION_ALLOW=f"{allow:.4f}"), stdin=no, stdout=no, stderr=no, start_new_session=True)
     try:
         end = time.time() + limit
-        while tick and p.poll() is None and time.time() < end:
-            if tick(): _interrupt(p); p.wait(ENDS_S); return False
-            time.sleep(0.1)
+        while tick and p.poll() is None and time.time() < end: tick(); time.sleep(0.1)
         p.wait(max(0.0, end - time.time())); return True
     except subprocess.TimeoutExpired: return False
     finally:
@@ -332,10 +317,10 @@ def _shape(path, what):
     cap.release(); return (w, h, n) if n else (0, 0, 0)
 
 def _bring(what, jobs, keys, came, d, to, name, home=None):
-    """The takes that lie in `d` as the machine sent them, looked at and moved to `to` as <name>__<key>_s<take>: ({key: [whole files, the lowest seed first, those the sift said no to last]}, ["key:fault"]). A faulty one is kept beside the
+    """The takes that lie in `d` as the machine sent them, looked at and moved to `to` as <name>__<key>_s<take>: ({key: [whole files, lowest seed first]}, ["key:fault"]). A faulty one is kept beside the
     others under its fault's name and not handed on. home = {(shot, take): (its file in `to` or "", fault)} of those already brought: each is brought once."""
     home = {} if home is None else home; got, bad, ext = {}, [], "mp4" if what == "clip" else "jpg"
-    for x in sorted(came, key=lambda x: (x["i"], x.get("ok") is False, x["take"])):
+    for x in sorted(came, key=lambda x: (x["i"], x["take"])):
         j, key, m = jobs[x["i"]], keys[x["i"]], (x["i"], x["take"])
         if m not in home:
             src = os.path.join(d, f"t{x['i']}_{x['take']}.{ext}"); fault, at = x["fault"], ""
@@ -356,9 +341,8 @@ def _early(what, jobs, keys, report, d, to, name, home, order=None):
         if r.get("n") == order: _bring(what, jobs, keys, r.get("takes") or [], d, to, name, home)
     except Exception: pass
 
-def _takes_run(what, jobs, files, keys, ep, run, room, limit, top=None, watch=None):
-    """One start: its row at its MOST before a machine is asked for, the client's process, the takes that came home whole, the row at the count. ({key: [files]}, why, the row).
-    watch = asked with {key: [its whole files]} of every scene that was made so far, each time one more is home, while the machine goes on; its True ends the order there (paintalive: THE BRAKE)."""
+def _takes_run(what, jobs, files, keys, ep, run, room, limit, top=None):
+    """One start: its row at its MOST before a machine is asked for, the client's process, the takes that came home whole, the row at the count. ({key: [files]}, why, the row)."""
     M = CP if what != "clip" else CM; rate = CP.MODELS[what]["usd_s"] if what != "clip" else CM.RATE; secs = (lambda t: CP.pictures_s(what, jobs, t)) if what != "clip" else (lambda t: CM.takes_s(jobs, t))
     most = round(min(room, CP.MODELS[what]["most"] if what != "clip" else top or CM.TAKES_USD_MOST, secs(True) * 1.2 * rate), 4)
     if limit < secs(False): return {}, "late", {}
@@ -370,22 +354,14 @@ def _takes_run(what, jobs, files, keys, ep, run, room, limit, top=None, watch=No
         store().append(TAB, [{"run": run, "month": month(), "ts": iso(), "ep": ep, "state": "open", "asked": len(jobs), "used": 0, "usd_most": most, "usd": most, "freed_inr": 0}])
         if not any(str(r.get("run")) == run for r in _rows()): raise RuntimeError("the run's row is not in the Sheet")
         log(f"free takes: {len(jobs)} {WHAT[what]}, {sum(j['tries'] for j in jobs)} tries, asked of one machine, at most USD {most:.2f} (this month's stop: USD {stop_usd():g})", "INFO", ep)
-        t0, home, seen, cut = time.time(), {}, [0], []
-        def look():
-            _early(what, jobs, keys, os.path.join(d, "report.json"), d, to, _safe(run), home)
-            if not watch or len(home) == seen[0]: return False
-            seen[0] = len(home); made = {}
-            for (i, _take), (at, fault) in sorted(home.items()): made.setdefault(keys[i], []).extend([at] if at and not fault else [])
-            if watch(made): cut.append(1)
-            return bool(cut)
+        t0, home = time.time(), {}; look = lambda: _early(what, jobs, keys, os.path.join(d, "report.json"), d, to, _safe(run), home)
         whole = _child(d, limit, most, os.path.basename(M.__file__), look); r = {"closed": True, "usd": 0.0, "why": "crash"}
         try:
             with open(os.path.join(d, "report.json")) as f: r = json.load(f)
         except (OSError, ValueError): pass
         came = r.get("takes") or []; got, bad = _bring(what, jobs, keys, came, d, to, _safe(run), home)
-        why = str(r.get("why") or ("" if whole else "look" if cut else "time")) or " ".join(bad)[:120]; usd = round(float(r["usd"]), 4) if r.get("closed") else most
+        why = str(r.get("why") or ("" if whole else "time")) or " ".join(bad)[:120]; usd = round(float(r["usd"]), 4) if r.get("closed") else most
         row = {"state": "closed", "used": len(got), "usd": usd, "freed_inr": round(len(got) * _clip_inr(), 2) if what == "clip" else 0, "why": why, "closed": iso()}
-        if cut and not r.get("closed"): row = {"state": "open", "used": len(got), "usd": usd}      # ended at the look, and its client did not say in time what it cost: it stands at its most until the meter tells (settle_dead)
         try: done = store().update(TAB, "run", run, row)
         except Exception: done = False
         if not done: log("free takes: the run's row was not closed; it stays at its most", "WARN", ep)
@@ -396,10 +372,10 @@ def _takes_run(what, jobs, files, keys, ep, run, room, limit, top=None, watch=No
         return got, why, row
     finally: shutil.rmtree(d, ignore_errors=True)
 
-def takes(what, jobs, ep, proof=False, film=None, watch=None):
+def takes(what, jobs, ep, proof=False, film=None):
     """{key: [files, lowest seed first]} of one order of `what` (scene, edit, clip) from one start of one machine; {} = the free road is shut and the caller buys as before. It never raises, waits for no
     machine longer than BUSY_S, and asks first: the switch and the proof, the month's stop, the film's, then (in the client's process) the account's own meter."""
-    # film = the dollars its caller gives this film: a painted film's own switch and share (paintalive, RULES 81), under the same month's stop; watch = who looks at the first scenes while the machine makes the next ones (_takes_run)
+    # film = the dollars its caller gives this film: a painted film's own switch and share (paintalive, RULES 81), under the same month's stop
     if not jobs or not (on() or proof or film): return {}
     try:
         rows = _rows(); mine = [r for r in rows if str(r.get("ep")) == str(ep)]
@@ -408,8 +384,8 @@ def takes(what, jobs, ep, proof=False, film=None, watch=None):
         else:
             send, files, keys = _order(what, jobs, ep)
             if not send: return {}
-            got, why, row = _takes_run(what, send, files, keys, ep, f"{ep} {what} {len(mine) + 1}", room, PROOF_MIN * 60.0 if proof else _limit_s() if film is None else _film_limit_s(), None if film is None else CM.WHOLE_USD_MOST, **({"watch": watch} if watch else {}))
-        if row and row.get("state") != "open": _money(used_usd(rows), float(row.get("usd") or 0), ep)      # an open one is booked when it is settled
+            got, why, row = _takes_run(what, send, files, keys, ep, f"{ep} {what} {len(mine) + 1}", room, PROOF_MIN * 60.0 if proof else _limit_s() if film is None else _film_limit_s(), None if film is None else CM.WHOLE_USD_MOST)
+        if row: _money(used_usd(rows), float(row.get("usd") or 0), ep)
         if not row: log(f"free takes: no machine is asked for {len(jobs)} {WHAT[what]} ({why}): bought as before", "INFO", ep)
         if not proof and film is None: _tell("" if got else why or "crash")
         return got

@@ -3564,20 +3564,30 @@ def _log_cam_mend(msgs):
     if msgs: log("painted cameras mended: " + "; ".join(msgs[:4]) + (" ..." if len(msgs) > 4 else ""), "INFO")
 
 
+GOLD_INK = [63, 210, 255]      # #FFD23F, the gold of every word of ours
+
+
 def _power_ink(colour):
     c = str(colour or "").strip().lower()
     if c.startswith("#") and len(c) == 7:
         try: return [int(c[5:7], 16), int(c[3:5], 16), int(c[1:3], 16)]
         except Exception: pass
-    for w, ink in (("red", [40, 40, 220]), ("crimson", [50, 30, 200]), ("orange", [40, 140, 245]), ("yellow", [40, 230, 240]), ("gold", [40, 190, 240]),
+    for w, ink in (("red", [40, 40, 220]), ("crimson", [50, 30, 200]), ("orange", [40, 140, 245]), ("yellow", [40, 230, 240]), ("gold", GOLD_INK),
                    ("green", [60, 180, 70]), ("emerald", [70, 160, 50]), ("cyan", [220, 220, 50]), ("teal", [160, 150, 40]), ("blue", [220, 90, 40]),
                    ("azure", [230, 120, 40]), ("white", [245, 245, 235]), ("black", [25, 20, 20]), ("silver", [200, 200, 200]), ("grey", [140, 140, 140]),
                    ("gray", [140, 140, 140]), ("pink", [180, 130, 250]), ("violet", [210, 70, 150]), ("purple", [200, 60, 140]), ("brown", [50, 90, 140])):
         if w in c: return ink
-    return [40, 40, 220]
+    return GOLD_INK
 
 
-def _power_letters(shot, sheets_list=None):
+def loud_quad(faces=()):
+    """Where a loud word stands (four corners, parts of the picture): the upper middle, large; beside a face that would lie under it."""
+    y0, y1 = .07, .42; under = lambda a, b: [f for f in faces or () if a - .04 < f[0] < b + .04 and f[1] < y1 + .06]
+    x0, x1 = (.22, .78) if not under(.22, .78) else min(((.53, .97), (.03, .47)), key=lambda s: (len(under(*s)), -min((abs(f[0] - sum(s) / 2) for f in faces), default=0)))
+    return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+
+
+def _power_letters(shot, sheets_list=None, faces=()):
     """The film's one spoken power word as loud letters: only on a shot where it flies (a carries layer) and only when this shot's own words say it; other capitals are never lettered (29 Dec 2026)."""
     look = _power_look_shape((shot or {}).get("power_look")) or film_power_look(sheets_list)
     if not look: return []
@@ -3590,8 +3600,38 @@ def _power_letters(shot, sheets_list=None):
     times = [float(t) for t, _x, _y in _track_data(_carry_data(flying[0])) if t is not None]
     t0 = min(times) if times else 0.0
     t1 = (max(times) if times else float(shot.get("secs") or 3)) + .8
-    return [{"text": word.upper(), "quad": [[.14, .12], [.86, .12], [.86, .25], [.14, .25]], "t0": round(t0, 3), "t1": round(t1, 3),
+    return [{"text": word.upper(), "quad": loud_quad(faces), "free": True, "faces": [[float(v) for v in f[:2]] for f in faces or ()], "t0": round(t0, 3), "t1": round(t1, 3), **({"hit": round(max(times), 3)} if times else {}),
              "ink": _power_ink(look.get("colour")), "colour": look.get("colour"), "what": look.get("what"), "sheet": look.get("sheet"), "by": "code"}]
+
+
+LOUD_NEAR_S, LOUD_LETTERS = 1.5, 9      # a deed that lands so soon after the hero's order belongs to it; an order longer than so many letters is read slower than it is said
+
+
+def loud_words(out, script, v):
+    """1 Jan 2027: in a film whose hero's word does the deed, his order of one word (NO, SIT) stands large on the picture from the word until LOUD_AFTER_S after the deed, eyelaws.LOUD_MOST times at most: a scene painted whole has no layer that carries the word (_power_letters), and so never showed it. Laid on the finished segments (paintfilm.segments), never
+    on the plan: a plan with letters is not brought into motion (paintalive.stands), and flowplan.marked takes them off. A film that already letters such a word in its plans stays as it is. Never raises, never holds."""
+    try:
+        from whatifs import eyelaws as EY, paintfilm as PF, stagesound as SO
+        if not out or not SO._power_film(script) or any(q.get("by") == "code" for s in out for q in s["plan"].get("letters") or []): return out
+        lines, rows, painted = script.get("lines") or [], script.get("rows") or [], script.get("painted") or {}; shots, fps = painted.get("shots") or [], out[0]["fps"]; found = []
+        for o in SO._power_orders(script, PF._clock_of(v)):
+            word = "".join(c for c in str(lines[o["line"]].get("say") or "") if c.isalnum() or c in " '-").strip()
+            if word and " " not in word and len(word) <= LOUD_LETTERS: found.append((o["t0"], bool(lines[o["line"]].get("climax")) or any(r.get("climax") for r in rows if isinstance(r, dict) and r.get("line") == o["line"]), (word.upper(), o["t1"])))
+        if not found: return out
+        blows = PF.strikes(script, v); film_look = film_power_look((painted.get("sheets") or ()), script.get("paper"), script) or {}
+        for a, _climax, (word, end) in EY.loudest(found):
+            b = max([end] + [t for t in blows if a <= t <= end + LOUD_NEAR_S]) + EY.LOUD_AFTER_S; ink = None
+            for i, seg in enumerate(out):
+                if seg["to"] <= a * fps or seg["from"] >= b * fps: continue
+                shot = shots[seg["shot"]] if seg["shot"] < len(shots) and isinstance(shots[seg["shot"]], dict) else {}
+                view = ((shot.get("cuts") or [])[seg["view"]:] or [shot])[0]; at = [(painted.get("fields") or {}).get(str(l.get("place"))) or {} for l in view.get("layers") or [] if isinstance(l, dict) and l.get("place")]
+                near = [[float(v) for v in q[:3]] for f in at for q in (f.get("eyes") or f.get("faces") or [f.get("face"), f.get("face2")]) if isinstance(q, (list, tuple)) and len(q) >= 2]      # each view has faces of its own; the drawer finds the empty place (wordplace.settle)
+                flow = shot.get("flow") or {}; low = len(near) < len(flow.get("who") or []) + len(flow.get("also") or [])      # somebody of this scene has a face the look did not name: the word keeps to the low third
+                if ink is None: ink = _power_ink(((shot.get("flow") or {}).get("power_look") or film_look).get("colour"))
+                off = seg["shot_from"] / fps + (seg["plan"].get("span") or [0])[0]      # the drawer counts from where a plan's span begins
+                out[i] = seg = dict(seg, plan=dict(seg["plan"], letters=list(seg["plan"].get("letters") or []) + [{"text": word, "quad": loud_quad(near), "free": "low" if low else True, "faces": near, "t0": round(a - off, 3), "t1": round(b - off, 3), "ink": ink, "by": "code"}]))
+    except Exception as e: log(f"the hero's order was not written on the picture ({type(e).__name__}: {scrub(e)[:100]})", "WARN")
+    return out
 
 
 _CROWDS = r"(?:crowds?|army|armies|mob|throng|multitudes?|hordes?|procession|audience|ranks|giants?|giantess|titans?)"
@@ -4080,7 +4120,7 @@ def plan(shot, files, sheets_list=None):
     if isinstance(shot.get("hits"), list): P["hits"] = copy_layers(shot["hits"])
     if isinstance(shot.get("t0"), (int, float)): P["t0"] = float(shot["t0"])
     if cause_on():
-        letters = _power_letters(shot, sheets_list)
+        letters = _power_letters(shot, sheets_list, faces + heads)
         if letters: P["letters"] = letters
     PS.check(P, words=_texts(shot))
     return P

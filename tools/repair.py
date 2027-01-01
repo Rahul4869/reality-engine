@@ -30,7 +30,7 @@ PROTECTED = ("whatifs/qc.py", "whatifs/reachhelps.py", "whatifs/storyclear.py", 
              "whatifs/comiccheck.py", "whatifs/comicfig.py", "whatifs/comicfilm.py", "whatifs/hourfilm.py", "whatifs/ideaproof.py", "whatifs/makingof.py", "whatifs/comicidea.py", "whatifs/comicshots.py", "whatifs/comicstage.py", "whatifs/comicwrite.py", "whatifs/ownscene.py", "whatifs/storylife.py", "whatifs/stagejob.py", "whatifs/stagerows.py", "whatifs/stagewrite.py",
              "whatifs/coldstart.py", "whatifs/community.py", "whatifs/dash.py", "whatifs/doctor.py", "whatifs/enforce.py",
              "whatifs/engage.py", "whatifs/facts_watch.py", "whatifs/fakes.py", "whatifs/feeling.py", "whatifs/firstrun.py", "whatifs/format_engine.py", "whatifs/freemotion.py", "whatifs/googleprices.py",
-             "whatifs/hooks.py", "whatifs/hours.py", "whatifs/joinfilm.py", "whatifs/judgejob.py", "whatifs/leavelook.py", "whatifs/lifetime.py", "whatifs/living.py", "whatifs/lookfirst.py", "whatifs/looks.py", "whatifs/media.py", "whatifs/notdone.py",
+             "whatifs/hooks.py", "whatifs/hours.py", "whatifs/joinfilm.py", "whatifs/judgejob.py", "whatifs/leavelook.py", "whatifs/lifetime.py", "whatifs/living.py", "whatifs/looks.py", "whatifs/media.py", "whatifs/notdone.py",
              "whatifs/notify.py", "whatifs/observatory.py", "whatifs/occasions.py", "whatifs/org/appetite.py", "whatifs/org/audit.py", "whatifs/org/craftbook.py", "whatifs/org/duties.py",
              "whatifs/org/exam.py", "whatifs/org/learning.py", "whatifs/outbook.py", "whatifs/outlier_lab.py", "whatifs/owner_brief.py", "whatifs/packaging.py", "whatifs/reach.py",
              "whatifs/remake.py", "whatifs/render.py", "whatifs/replan.py", "whatifs/research.py", "whatifs/room2.py", "whatifs/scout.py", "whatifs/seedbook.py", "whatifs/seo.py", "whatifs/setfilm.py", "whatifs/setjudge.py", "whatifs/setplan.py",
@@ -39,7 +39,7 @@ PROTECTED = ("whatifs/qc.py", "whatifs/reachhelps.py", "whatifs/storyclear.py", 
              "whatifs/storywords.py", "whatifs/topicroad.py", "whatifs/touches.py", "whatifs/turns.py", "whatifs/unwatched.py", "whatifs/paintbuy.py", "whatifs/earlylook.py", "whatifs/paintalive.py", "whatifs/paintplan.py", "whatifs/cloud_paint.py", "whatifs/paintcut.py", "whatifs/paintfilm.py", "whatifs/worlds.py", "whatifs/yardstick.py", "whatifs/viewer.py", "whatifs/viewers.py", "whatifs/voiceheard.py", "whatifs/voice.py",
              "whatifs/voice_lab.py", "whatifs/voice_trial.py", "whatifs/wa.py", "whatifs/storypiece.py",
              # 26 Dec 2026: the ten laws a film's paper is held to, and every drawing file of our own stage (it makes the film the public sees)
-             "whatifs/musicmade.py", "whatifs/scenedirector.py",      # K38 (31 Dec 2026): a film's own music is bought from Google; its scene director's money rule
+             "whatifs/musicmade.py", "whatifs/scenedirector.py", "whatifs/stagesound.py",      # K38 (31 Dec 2026): a film's own music is bought from Google; its scene director's money rule
              "whatifs/supervisor.py",      # K52 (31 Dec 2026): the script supervisor's one paid ask and its sum
              "whatifs/filmlaws.py", "whatifs/longlearn.py", "whatifs/scenecut.py",
              # 29 Dec 2026, the last update: each asks or reads a price, a judge or the Sheet (test_job63_repairs computes it from PAYS): first-try book, what a thing costs today, the retelling ask, the viewers' names (one judge ask), the real bill, the sellers' prices, the seven-day follow

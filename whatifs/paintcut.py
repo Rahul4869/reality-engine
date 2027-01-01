@@ -1663,7 +1663,7 @@ def upright(plans, shots, fields, first, last, folder=None, dry=False):
 def draw(plans, folder, wd, out):
     """The upright plans drawn (paintlive) to one silent mp4 at their own 30 a second: frames in wd, joined by ffmpeg."""
     import cv2
-    from whatifs import finish as FIN, paintalive as PA, paintlive as PL
+    from whatifs import facewhole as FW, finish as FIN, paintalive as PA, paintlive as PL, wordplace as WP
     os.makedirs(wd, exist_ok=True)
     frames = os.path.join(wd, "paint_frames"); os.makedirs(frames, exist_ok=True)
     n = 0
@@ -1693,7 +1693,7 @@ def draw(plans, folder, wd, out):
                         q.pop("green", None); q.pop("magenta", None)
                 if isinstance(q, dict) and isinstance(q.get("mask"), str): q["mask"] = _resolve(q["mask"], folder)
         def lay(Q, k0, said=None):
-            layers = PL.stage(Q, folder)
+            layers = PL.stage(Q, folder); FW.settle(Q, layers); WP.settle(Q, lambda n: PL.draw(Q, layers, n))
             for k in range(count):
                 if said is not None: PF._apply_mouth(layers, voice, said + k / fps_)
                 cv2.imwrite(os.path.join(frames, f"f{n + k:05d}.jpg"), PL.draw(Q, layers, k0 + k), [cv2.IMWRITE_JPEG_QUALITY, 95])
@@ -1714,9 +1714,15 @@ def draw(plans, folder, wd, out):
         import shutil
         shutil.rmtree(frames, ignore_errors=True); raise lost[0]
     fps = plans[0].get("fps", FPS) if plans else FPS
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{fps:g}", "-i", os.path.join(frames, "f%05d.jpg"),
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out],
-                   check=True, timeout=1800)
+    from whatifs import truecolour as TC
+    words = ["-vf", TC.CODED, *TC.TAGS, "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+    made = lambda w: subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{fps:g}", "-i", os.path.join(frames, "f%05d.jpg"), *w, out], check=True, timeout=1800, stderr=subprocess.PIPE)
+    try: made(words)
+    except subprocess.CalledProcessError as e:
+        said = (e.stderr or b"").decode("utf-8", "replace") if isinstance(e.stderr, (bytes, type(None))) else str(e.stderr)
+        from whatifs.core import log, scrub
+        if not TC.cannot(said): log(f"the pictures of a Short could not be joined ({scrub(said)[-160:]})", "WARN"); raise
+        log(f"a Short goes in {TC.NO_COLOURS} ({scrub(said)[-160:]})", "WARN"); made(TC.plain(words))
     import shutil
     shutil.rmtree(frames, ignore_errors=True)
     return out

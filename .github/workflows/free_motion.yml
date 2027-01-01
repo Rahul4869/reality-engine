@@ -50,7 +50,7 @@ jobs:
         env:
           WI_FAKE: "1"
         run: |
-          F=tests/test_proof_run.py; for t in tests/test_decision_proof_1jan.py tests/test_voiceear_1jan.py; do case "${{ inputs.what }}:$t" in decision:*decision*|ear:*voiceear*) [ -f $t ] && F="$F $t";; esac; done
+          F=tests/test_proof_run.py; for t in tests/test_decision_proof_1jan.py tests/test_voiceear_1jan.py tests/test_measure_1jan.py; do case "${{ inputs.what }}:$t" in decision:*decision*|ear:*voiceear*|listener:*measure*) [ -f $t ] && F="$F $t";; esac; done
           python -m pytest -q -p no:cacheprovider --tb=line $F 2>&1 | grep -E "passed|failed|error|^(FAILED|ERROR)" | cut -c1-160; exit ${PIPESTATUS[0]}
       - name: The parcel, locked for this machine alone
         env:

@@ -107,7 +107,7 @@ def rehearsed(module, args):
 def summary(name, text):
     """What of the tool's words may stand in the public log: its closing figures alone."""
     pats = {"deed": r"faults caught (\d+) of (\d+), sound ones refused (\d+) of (\d+)", "told": r"(planted scene named: (?:True|False|NO ANSWER)|a good scene passes: (?:True|False|NO ANSWER)|the smear found: (?:True|False|NO ANSWER)|cost Rs [\d.]+|NO ANSWER)",
-            "ear": r"(planted faults named: \d+ of 3|good passages named beside them: \d+|in the good take: (?:\d+|no answer)|PASSED|NOT PASSED)", "listener": r"(?m)^(\d\. [a-z ]+: (?:yes|NO ANSWER|NO)|\d+ of \d+ as they should be|IT HOLDS|IT DOES NOT HOLD|NO VERDICT)", "decision": r"(?m)^((?:PASSED|FAILED|NO VERDICT): real faults called clean [\w ,()]+|no answer three times|its own stop)"}
+            "ear": r"(planted faults named: \d+ of 3|good passages named beside them: \d+|in the good take: (?:\d+|no answer)|PASSED|NOT PASSED)", "listener": r"(?m)^(\d\. [a-z ]+: (?:yes|NO ANSWER|NO)|untouched \d of 3, planted \d of 3: (?:HOLDS|DOES NOT HOLD|NO VERDICT)|nobody is asked)", "decision": r"(?m)^((?:PASSED|FAILED|NO VERDICT): real faults called clean [\w ,()]+|no answer three times|its own stop)"}
     said = ["/".join(x) if isinstance(x, tuple) else x for x in re.findall(pats[name], text)]
     if name == "deed":      # the planted and the real faults apart, as the rule counts them
         rows = [json.loads(m) for m in re.findall(r"(?m)^\d+ (\{.*\})$", text)]
@@ -132,6 +132,12 @@ def main(name, mode):
         from whatifs import governor as G
         say("the month has room for this stop:", "yes" if G.fits(stop) else "NO")
         if name in ("ear", "deed"): say("the paid form walked with stand-ins, no key and no net behind it: exit", rehearsed(module, given.get("paid", [])))
+        if name == "listener":      # the paid form with a listener who says nothing: would the live cells, the two stories and the measure let it ask?
+            from tools import listener_proof as LP
+            ids = [a for a in given.get("paid", []) if not a.startswith("--")]; sent = []
+            try: got = LP.run(*ids, True, lambda *a, **k: sent.append(1) or "")
+            except Exception as e: got = type(e).__name__; traceback.print_exc()
+            say("the paid form with a mute listener: asks", len(sent), "ends", got)
         if name == "ear":
             from whatifs import storyvoice as SV, voiceheard as VH
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=d=2", "-ar", "16000", "out/tone.wav"], check=True); say("the free reader stands here:", "yes" if VH.on() and VH._whisper_words("out/tone.wav") is not None else "NO", "; rubberband:", "yes" if SV.has_rubberband() else "NO")

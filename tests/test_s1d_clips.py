@@ -8,8 +8,7 @@ from whatifs import clips as CL, core, formats as FMT, looks as LK, models as M,
 from tests import test_s1d_look as LT
 from tests.test_s1d_look import SC, _make, _png, _rows
 
-KINDS = ("clip_heygen_768_5s", "clip_h3max_768_3s", "clip_h3turbo_768_3s", "clip_h3turbo_768_2s", "clip_omni_720_3s", "clip_omni_wide_3s", "clip_omni_wide_5s", "clip_omni_tall_5s", "clip_omni_wide_8s", "clip_omni_tall_8s",      # the plan's five (m0's table)
-         "clip_mischief480_wide_5s", "clip_longcat480_wide_5s", "clip_longcat480_tall_5s", "clip_mischief1_wide_5s", "clip_longcat_wide_5s", "clip_longcat_tall_5s", "clip_mischief2_wide_5s", "clip_mischief2_tall_5s", "clip_heygen480_wide_5s", "clip_heygen480_tall_5s")      # the next makers (1 Jan 2027)
+KINDS = ("clip_heygen_768_5s", "clip_h3max_768_3s", "clip_h3turbo_768_3s", "clip_h3turbo_768_2s", "clip_omni_720_3s", "clip_omni_wide_3s", "clip_omni_wide_5s", "clip_omni_tall_5s", "clip_omni_wide_8s", "clip_omni_tall_8s")      # the plan's five (m0's table)
 
 
 def _d_run(monkeypatch, tmp_path, setting, judge="pass"):

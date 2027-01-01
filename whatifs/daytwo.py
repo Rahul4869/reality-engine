@@ -240,9 +240,6 @@ def _climbing(life):
         for d in (days if isinstance(days, list) else [])
         if isinstance(d, list) and len(d) > 1 and _n(d[0]) is not None and _n(d[1]) is not None
     )
-    big = S("FOLLOW_DAY_VIEWS", float)
-    if big > 0 and pairs and pairs[-1][1] >= big:      # a film YouTube is showing at this rate runs, however few of so many showings are clicked: nothing on it is touched
-        return True
     if len(pairs) >= 2 and pairs[-1][0] - pairs[-2][0] == 1:
         prev_v, cur_v = pairs[-2][1], pairs[-1][1]
         if prev_v > 0 and cur_v >= 2.0 * prev_v:
@@ -394,17 +391,10 @@ def _apply(fid, vid, title="", cover=""):
         log(f"daytwo {fid}: its {'title' if title else 'cover'} was not changed ({scrub(e)[:120]})", "WARN", fid); return False
 
 
-def _in_two_parts(fid, vid):
-    """Is the film a part of a story in two parts? Part 2 carries the title of part 1 with "Part 2" behind it, and its description sends the viewer to part 1: another title on either breaks the pair."""
-    from whatifs import hourfilm as HF, longlearn as LL
-    on = HF.goes_on(); return bool({str(fid), str(vid)} & {*on, *on.values(), *(str(d.get("goes_on")) for _r, d in LL.goes_on_rows())})
-
-
 def _change(fid, vid, row_s, cc, rec, what, door, nums, days, now):
     """ONE change, the title or the cover: put on YouTube, then written down. (what was done, or None; the film's record)."""
     old_title = " ".join(str(row_s.get("title") or "").split()); ch = {"at": iso(now), "door": door, "what": what, "old_title": old_title, "numbers": nums, "days": days}
     if what == "title":
-        if _in_two_parts(fid, vid): log(f"daytwo {fid}: it is a part of a story in two parts, its title stays", "INFO", fid); return None, rec
         tried = {str(x["change"].get(k) or "").lower() for x in _steps(rec) for k in ("old_title", "new_title")} | {old_title.lower()}      # a title that was on the film is never its next one
         fresh = lambda t: t if t and t.lower() not in tried else ""; new = _second_title(row_s, cc, old_title, tried); src = "second"
         if not new: new = fresh(str(rec.get("wrote") or "")); src = "writer"

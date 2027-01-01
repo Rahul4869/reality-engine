@@ -32,9 +32,9 @@ def _load(r, col="json"):
 
 # ------------------------------------------------------------------ our best film goes on: a true Part 2 (1 Jan 2027)
 # A second kind of follow-up beside hit(): the same hero and people, his first win brings the bigger enemy. Its idea row says "goes_on": the id of part 1 (whatifs/hourfilm joins both by it) and "hit": the same id, so
-# every road that knows a follow-up knows it too. A film that breaks out may get BOTH: at once, while people are hot, a sister (sisters: the same wish, another opponent, place and outcome) or at the old lines the same kind, bigger (hit);
-# and at PART2_H hours its true Part 2. One that still waits then gives way to Part 2; one in the making is made and sent first, and Part 2 begins after it: never both in the making (_in_hand, _part2_turn).
-PART2_HOLD_D = 3      # the hold of a Part 2 behind the other follow-up, made new by every tick while that one is in hand: should no tick come any more, it ends by itself
+# every road that knows a follow-up knows it too. One film gets ONE follow-up: its Part 2, or a sister (sisters: the same wish, another opponent, place and outcome), or at the old lines the same kind, bigger (hit). Part 2 rules:
+# until it is decided the other one waits, and one that still waits gives way to it.
+PART2_LATE_H = 6      # the tick comes every few hours: so long after that hour the other follow-up still waits for the decision
 PART2_END, PART2_H = "Part 2", 72      # the title's end; so many hours after a film went public it is asked for the first time
 PART2_LOST_D = 45                      # a Part 2 that was made and is not public so many days after its order is held for good: it keeps no other from being ordered
 PART2_SAID = 900                       # so many letters of part 1's last words stand in the idea; the whole story is read where the new one is told (part1_told)
@@ -72,38 +72,6 @@ def second_parts():
     """{the id of part 1: the id of the film that goes on with it}, by the papers of our films; a made one before one that was given up."""
     from whatifs import storyshort as ST
     return {str(on): str(r.get("id")) for r in sorted(ST.rows("comicfilm"), key=lambda r: str(r.get("short_id") or "").startswith("made")) if (on := (_load(r).get("plan") or {}).get("goes_on"))}
-
-
-def _in_hand(fid, now):
-    """Is the other follow-up of this film being made, or made and not sent yet (or does it wait with paid things of its own)? One lost for PART2_LOST_D days holds nothing."""
-    from whatifs import storyshort as ST
-    sent = {str(r.get("id")) for r in store().rows("Specials") if str(r.get("yt_id") or "").strip()}
-    for r in ST.rows(IDEA):
-        d = _load(r)
-        if str(d.get("hit") or "") != str(fid) or d.get("goes_on") or d.get("state") not in ("waiting", "taken"): continue
-        made = _made_of(r.get("id")); t = parse_iso(d.get("ordered") or r.get("ts"))
-        if t and (now - t).days > PART2_LOST_D: continue
-        if d.get("kept") or d["state"] == "taken" and not made or any((not how or how.startswith("made")) and str(p.get("id")) not in sent for how, p in made): return True
-    return False
-
-
-def _give_way(fid, now):
-    """The other follow-up of this film that still waits, with nothing paid, leaves the list: its Part 2 takes its place."""
-    from whatifs import setplan as SPL, storyshort as ST
-    for r in ST.rows(IDEA):
-        d = _load(r)
-        if str(d.get("hit") or "") == str(fid) and not d.get("goes_on") and d.get("state") == "waiting" and not d.get("kept"): SPL._row(IDEA, r["id"], now, json=SPL._js(dict(d, state="replaced")))
-
-
-def _part2_turn(now):
-    """The tick: a Part 2 that waits is held while the other follow-up of its film is in hand, and is free as soon as that one is sent or given up."""
-    from whatifs import setplan as SPL
-    for r, d in goes_on_rows():
-        if d.get("state") != "waiting" or d.get("kept"): continue
-        if _in_hand(d["goes_on"], now): put = dict(d, not_before=iso(now + dt.timedelta(days=PART2_HOLD_D)))
-        elif d.get("not_before"): put = {k: v for k, v in d.items() if k != "not_before"}; _give_way(d["goes_on"], now)
-        else: continue
-        SPL._row(IDEA, r["id"], now, json=SPL._js(put))
 
 
 def part2_free(best, went, now):
@@ -154,12 +122,13 @@ def _part1_short(fid):
 
 
 def part2(fid, yt, views, now=None):
-    """ONE waiting idea that goes on with our best film, first among those that wait. The other follow-up of the same film gives way while it still waits; one in the making is sent first and holds this one until then (_part2_turn). No money: it takes the
+    """ONE waiting idea that goes on with our best film, first among those that wait. The old follow-up of the same film gives way while it still waits; one that was taken stands, and then there is no Part 2. No money: it takes the
     place of a planned film. Returns the idea's id, or None."""
     from whatifs import setplan as SPL, storyshort as ST
     now = now or now_utc(); fid = str(fid); row = films().get(fid) or {}; ideas = ST.rows(IDEA); iid = "CIP" + hashlib.sha1(fid.encode()).hexdigest()[:10]
     if not row or any(_load(r).get("goes_on") == fid for r in ideas): return None
-    held = _in_hand(fid, now)
+    old = next((r for r in ideas if _load(r).get("hit") == fid), None)
+    if old and _load(old).get("state") != "waiting" or old and _load(old).get("kept"): return None      # its film is in the making, or has paid things of its own
     said, kind = _part1_short(fid)
     if not said: log(f"long film {fid}: it is our best and gets no Part 2: its own story cannot be read", "WARN"); return None
     plan = _load(next((r for r in ST.rows("comicfilm") if r.get("id") == fid), {})).get("plan") or {}
@@ -169,13 +138,12 @@ def part2(fid, yt, views, now=None):
                       "What the hero won there is exactly what brings the BIGGER ENEMY now: stronger than anything in part 1, and with more to lose. The new danger is there in the first seconds. "
                       "ONE sentence near the start says what happened before, so that somebody who never saw part 1 understands everything. No scene of part 1 is told a second time. "
                       "This film has a WHOLE ENDING of its own: the fight is decided and its price is paid; nothing is kept back for another film. " + said)}
-    if held: idea["not_before"] = iso(now + dt.timedelta(days=PART2_HOLD_D))
-    else: _give_way(fid, now)
+    if old: SPL._row(IDEA, old["id"], now, json=SPL._js(dict(_load(old), state="replaced")))
     waiting = [t for t in (parse_iso(r.get("ts")) for r in ideas if _load(r).get("state") == "waiting") if t]
     SPL._row(IDEA, iid, now, ts=iso(min(waiting) - dt.timedelta(seconds=1) if waiting else now), title=idea["title"], json=SPL._js(idea))
     try:
         from whatifs import notify as NT
-        NT.send("breakout", f"Your long film '{title}' is the best of ours so far: {int(views):,} views. Its Part 2, the same hero against a bigger enemy, {'is made next, once the film that follows it now is sent' if held else 'now stands first among the ideas that wait for a long film'}. Nothing to do; no money is added. https://youtu.be/{yt}",
+        NT.send("breakout", f"Your long film '{title}' is the best of ours so far: {int(views):,} views. Its Part 2, the same hero against a bigger enemy, now stands first among the ideas that wait for a long film. Nothing to do; no money is added. https://youtu.be/{yt}",
                 tier="now", urgent=True, default="the idea waits its turn", expires_h=72, dedupe_key=f"part2|{yt}")
     except Exception as e: log(f"long film {fid}: its Part 2 was not told: {scrub(e)[:100]}", "WARN")
     log(f"long film {fid} is our best ({int(views)} views): its Part 2 waits first")
@@ -307,10 +275,10 @@ def hit(fid, yt, views, now=None, sister=False):
     now = now or now_utc(); row = films().get(str(fid)) or {}
     if not row or row.get("format") in ("joined", "alone", "hour") or LIFE.judged(views, row.get("ts"), "long") == "old": return None      # a joined film is our Shorts again: no kind of its own
     ideas = ST.rows(IDEA); iid = "CIH" + hashlib.sha1(str(fid).encode()).hexdigest()[:10]
-    if any(r.get("id") == iid or _load(r).get("goes_on") == str(fid) for r in ideas): return None      # one such follow-up a film, and none after its Part 2
+    if any(r.get("id") == iid or _load(r).get("goes_on") == str(fid) for r in ideas): return None      # one follow-up a film
     paper = next((r for r in ST.rows("comicfilm") if r.get("id") == str(fid)), {}); plan = _load(paper).get("plan") or {}
     title = " ".join(str(row.get("title") or "").split()) or "What If You Did It Again"; wish = str(plan.get("wish") or row.get("premise") or title)[:300]
-    idea = {**{k: plan[k] for k in ("engine", "palette", "opening", "ending", "world", "form", "new_world") if plan.get(k)}, "title": _next_title(title, [r.get("title") for r in (*store().rows("Specials"), *ideas)]), "wish": wish, "state": "waiting", "hit": str(fid), "first": True, "ordered": iso(now),
+    idea = {**{k: plan[k] for k in ("engine", "palette", "opening", "ending", "world", "form", "new_world") if plan.get(k)}, "title": _next_title(title, [r.get("title") for r in (*store().rows("Specials"), *ideas)]), "wish": wish, "state": "waiting", "hit": str(fid), "first": True,
             "pitch": (f"THE SAME KIND, BIGGER. Viewers took to our film '{title}'. Keep its kind: the same wish ('{wish}') and the same sort of power. Make what it costs and what can be lost bigger. "
                       "Nothing that happened in it happens again, and whoever never saw it understands this one alone." + _again_for(row))}
     if sister:
@@ -319,6 +287,7 @@ def hit(fid, yt, views, now=None, sister=False):
                     "Three things are new: ANOTHER OPPONENT, ANOTHER PLACE and ANOTHER OUTCOME. The hero is another person with another name, and there is more to lose. "
                     "Nothing that happened in that film happens again, and whoever never saw it understands this one alone." + _again_for(row))
     waiting = [t for t in (parse_iso(r.get("ts")) for r in ideas if _load(r).get("state") == "waiting") if t]
+    if until := _part2_may(fid, views, now): idea["not_before"] = iso(until + dt.timedelta(hours=PART2_LATE_H))      # our best film in its first three days: its Part 2 is decided first (part2), else this one goes on then
     SPL._row(IDEA, iid, now, ts=iso(min(waiting) - dt.timedelta(seconds=1) if waiting else now), title=idea["title"], json=json.dumps(idea, separators=(",", ":")))      # the oldest ts = first in the queue
     try:
         from whatifs import notify as NT
@@ -329,6 +298,14 @@ def hit(fid, yt, views, now=None, sister=False):
     return iid
 
 
+def _part2_may(fid, views, now):
+    """The hour at which a film's Part 2 is decided, while it is still to come and the film leads; None = nothing to wait for."""
+    if S("PART2_VIEWS", float) <= 0: return None
+    best, went, out = _counts(); fid = str(fid); t = parse_iso(out.get(fid)); until = t + dt.timedelta(hours=PART2_H) if t else None
+    best[fid] = (max(int(views or 0), best.get(fid, (0, ""))[0]), "")
+    return until if until and until > now and _leads(fid, best, went, out) and part2_free(best, went, now) else None
+
+
 def _far_above(k, best, went):
     """Does film k stand OWN_X times over the middle views of our own last OWN_N other films, with OWN_LEAST views of its own? best = {id: (views, yt)}, went = our films, the newest first."""
     others = [best[o][0] for o in went if o != k and o in best][:OWN_N]; v = best[k][0]
@@ -337,10 +314,7 @@ def _far_above(k, best, went):
 
 def pushed(vids, views, now=None):
     """The tick (breakout.monitor): a long film at PUSHED public views, or far above our own films (_far_above), by this tick's count or by what tab Lifetime holds, is a hit at any age. vids, views = the monitor's."""
-    now = now or now_utc()
-    try: _part2_turn(now)
-    except Exception as e: log(f"long films: the turn of a Part 2 was not looked at: {scrub(e)[:120]}", "WARN")
-    best, went, out = _counts(vids, views)
+    now = now or now_utc(); best, went, out = _counts(vids, views)
     if not best: return []
     try: _part2_due(best, went, out, now)
     except Exception as e: log(f"long films: our best film was not looked at for its Part 2: {scrub(e)[:120]}", "WARN")
@@ -383,7 +357,7 @@ def _most(read, k):
 
 def _ours(now):
     from whatifs import lifetime as LIFE
-    mine = {k: r for k, r in films().items() if _mine(r.get("format"))}; life = {str(r.get("video_key")): r for r in safe_rows(LIFE.TAB)}; out = []      # a film joined of others teaches no story: its numbers are of films already read
+    mine = films(); life = {str(r.get("video_key")): r for r in safe_rows(LIFE.TAB)}; out = []
     went = sorted(((str(pub), str(key)) for key, _y, pub, _kind in LIFE._public() if str(key) in mine and LIFE.judged(0, pub, "long") != "old"), reverse=True)
     worked = S("LEARN_WORKED_ON", bool)
     top = {k: _most([(key, curve_of(mine[key])) for _pub, key in went[:FILMS_N]], k) if worked else "" for k in ("shares", "subs")}      # among our own last films alone

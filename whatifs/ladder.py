@@ -812,9 +812,7 @@ def _older_tail(r, when, now):
     from whatifs import seo as SEO
     target = {"id": str(r.get("id") or ""), "yt": str(r.get("yt_id") or ""), "when": when, "kind": "short",
               "title": str(r.get("title") or ""), "premise": str(r.get("premise") or "")}
-    try: inside = set(map(str, json.loads(r.get("line_map") or "{}").get("films") or []))      # a film joined of others never sends its viewer to one he has just seen in it
-    except (TypeError, ValueError, AttributeError): inside = set()
-    best = SEO.best_next(target, [f for f in SEO.public_films(now) if f["when"] < when and f["id"] not in inside])
+    best = SEO.best_next(target, [f for f in SEO.public_films(now) if f["when"] < when])
     return f"\n\nWatch this one next: https://youtu.be/{best['yt']}" if best else ""
 
 def own_comment(now=None):
@@ -831,8 +829,8 @@ def own_comment(now=None):
     try: state = [a for a in json.loads(S("OWN_COMMENT_STATE") or "[]") if isinstance(a, dict)]
     except (TypeError, ValueError): state = []
     done, n = {str(a.get("short")) for a in state if a.get("cid") or a.get("sending") or int(a.get("tries") or 0) >= OWN_TRIES}, 0
-    from whatifs import shown as SHOWN, names as NM, longlearn as LL
-    for r, film in [(r, False) for r in rows()] + [(dict(f, posted=iso(t)), True) for f, t in SHOWN.long_films(now) if LL._mine(f.get("format"))]:      # a film joined of others asks nothing of its own
+    from whatifs import shown as SHOWN, names as NM
+    for r, film in [(r, False) for r in rows()] + [(dict(f, posted=iso(t)), True) for f, t in SHOWN.long_films(now)]:
         t = parse_iso(r.get("posted")); sid = str(r.get("id") or "")
         if not sid or not r.get("yt_id") or not t or sid in done or (now - t).total_seconds() > OWN_HOURS * 3600: continue
         deal = film and _deal(_rec_of(sid)); nxt = _coming(r, now) if film and not deal else {}

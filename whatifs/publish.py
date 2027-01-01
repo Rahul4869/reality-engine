@@ -1512,14 +1512,7 @@ def ig_poll(mid):
     try: r = requests.get(gv() + f"{mid}/poll_attachment", headers=MH(), timeout=30).json()
     except Exception as e: return None, f"Instagram did not answer: {scrub(e)[:120]}"
     if not isinstance(r, dict) or r.get("error") or "poll_attachment" not in r: return None, f"Instagram did not say: {scrub((r.get('error') or {}).get('message') if isinstance(r, dict) else '')[:120]}"
-    got = r["poll_attachment"] if isinstance(r["poll_attachment"], dict) else {}
-    return (dict(got, expiration_timestamp=_meta_time(got["expiration_timestamp"])) if got.get("expiration_timestamp") else got), ""
-
-def _meta_time(s):
-    """Meta's time ("2027-01-20T12:00:00+0000") as every time of ours is written ("...Z"); "" = it could not be read."""
-    import datetime as dt
-    try: return iso(dt.datetime.strptime(str(s), "%Y-%m-%dT%H:%M:%S%z").astimezone(dt.timezone.utc))
-    except ValueError: return ""
+    return (r["poll_attachment"] if isinstance(r["poll_attachment"], dict) else {}), ""
 
 def ig_reel_params(caption, cover_url=None, thumb_offset_ms=None, audio_name="", trial="", ai=None, poll=None):
     """v12 V2c-b2: the parameters of an Instagram Reel container, built WITHOUT a network call (the upload sends exactly these). cover_url wins over
@@ -1666,9 +1659,7 @@ def ig_newest(n=10):
     try: r = requests.get(gv() + f"{S('IG_USER_ID')}/media", headers=MH(), params={"fields": "id,timestamp,caption,media_product_type", "limit": 2 * n}, timeout=30).json()
     except Exception: return None
     if r.get("error") or not isinstance(r.get("data"), list): return None
-    got = [{"id": str(x["id"]), "ts": _meta_time(x.get("timestamp")), "caption": str(x.get("caption") or "")} for x in r["data"] if x.get("id") and x.get("media_product_type") == "REELS"][:n]
-    if bad := [x["id"] for x in got if not x["ts"]]: log(f"the time of {len(bad)} Reel(s) on Instagram could not be read: they are not judged", "WARN")
-    return got
+    return [{"id": str(x["id"]), "ts": str(x.get("timestamp") or ""), "caption": str(x.get("caption") or "")} for x in r["data"] if x.get("id") and x.get("media_product_type") == "REELS"][:n]
 
 def fb_plays(vid):
     """1 Jan 2027: (how often one Reel of ours was played on Facebook, replays too, "") or (None, why), as ig_plays. Meta's page "Video Insights", Reels metrics: fb_reels_total_plays; its Page key needs the right read_insights."""

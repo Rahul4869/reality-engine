@@ -81,50 +81,27 @@ def test_a_part_2_never_gets_a_third_part(monkeypatch):
 
 
 # ------------------------------------------------------------------ beside the old kind
-def test_the_old_kind_goes_at_once_and_gives_way_while_it_still_waits(monkeypatch):
+def test_the_old_kind_waits_for_the_decision_and_gives_way(monkeypatch):
     film("SF1", 50 * H, 0); tick(monkeypatch, {"yt_SF1": 4000}); (_r, d), = ideas().values()
-    assert "BIGGER" in d["pitch"] and not d.get("goes_on") and "not_before" not in d and CF.ideas(NOW)      # people are hot now: nothing holds it back
+    assert "BIGGER" in d["pitch"] and not d.get("goes_on") and CF.ideas(NOW) == [] and CF.ideas(NOW + 23 * H) == [] and CF.ideas(NOW + 29 * H)      # it is held for the hours to come, then it would go on alone
     tick(monkeypatch, {"yt_SF1": 5600}, NOW + 23 * H)
     assert len(parts()) == 1 and sorted(d["state"] for _r, d in ideas().values()) == ["replaced", "waiting"]
     tick(monkeypatch, {"yt_SF1": 30000}, NOW + 24 * H); assert len(ideas()) == 2      # at the old line nothing more is ordered
 
 
-def _followup(short, **sp):
-    SPL._row("comicfilm", "SFQ", NOW, short_id=short, json=json.dumps({"id": "SFQ", "idea": "CIH1", "plan": {"hit": "SF1"}}))
-    if sp: core.store().append("Specials", [{"ts": core.iso(NOW), "id": "SFQ", "kind": "setfilm", "format": "comic", "title": "x", **sp}])
-
-
-def test_a_follow_up_in_the_making_shuts_no_part_2_out_and_part_2_begins_when_it_is_sent(monkeypatch):
-    film("SF1", 73 * H, 21000); core.store().append("Stories", [{"ts": core.iso(NOW - D), "kind": "comicidea", "id": "CIH1", "title": "x", "json": '{"state":"taken","hit":"SF1"}'}]); _followup("")
-    tick(monkeypatch); d, = parts(); assert d["goes_on"] == "SF1" and d["state"] == "waiting" and ideas()["CIH1"][1]["state"] == "taken"
-    card = [r["text"] for r in core.store().rows("Owner_Actions") if "Part 2" in r["text"]]; assert len(card) == 1 and "once the film" in card[0]
-    for k in range(20):      # it is held for as long as the other one is made, however long that takes
-        now = NOW + k * D; tick(monkeypatch, now=now); assert CF.ideas(now) == [] and CF.ideas(now + 12 * H) == []
-    _followup("made: x", status="", yt_id=""); tick(monkeypatch, now=NOW + 20 * D); assert CF.ideas(NOW + 20 * D) == [], "made and not yet sent"
-    core.store().update("Specials", "id", "SFQ", {"status": "POSTED", "yt_id": "yt_SFQ"}); tick(monkeypatch, now=NOW + 21 * D)
-    assert CF.ideas(NOW + 21 * D)[0][1]["goes_on"] == "SF1" and len(parts()) == 1
-
-
-@pytest.mark.parametrize("how", ["broken: x", "gaveway: x"])
-def test_part_2_goes_on_when_the_follow_up_is_given_up_and_the_follow_up_does_not_come_beside_it(monkeypatch, how):
-    film("SF1", 73 * H, 21000); core.store().append("Stories", [{"ts": core.iso(NOW - D), "kind": "comicidea", "id": "CIH1", "title": "x", "json": '{"state":"taken","hit":"SF1"}'}]); _followup(""); tick(monkeypatch); assert CF.ideas(NOW) == []
-    _followup(how); SPL._row("comicidea", "CIH1", NOW, json=json.dumps({"state": "waiting" if how[0] == "g" else "taken", "hit": "SF1"})); tick(monkeypatch, now=NOW + H)
-    assert [d.get("goes_on") for _r, d in CF.ideas(NOW + H)] == ["SF1"]
-
-
-def test_a_part_2_held_by_a_tick_that_never_comes_again_is_free_by_itself(monkeypatch):
-    film("SF1", 73 * H, 21000); core.store().append("Stories", [{"ts": core.iso(NOW - D), "kind": "comicidea", "id": "CIH1", "title": "x", "json": '{"state":"taken","hit":"SF1"}'}]); _followup(""); tick(monkeypatch)
-    assert CF.ideas(NOW + 2 * D) == [] and CF.ideas(NOW + 4 * D)
+def test_an_old_kind_that_was_taken_stands_alone(monkeypatch):
+    film("SF1", 6 * D, 21000); core.store().append("Stories", [{"ts": core.iso(NOW - D), "kind": "comicidea", "id": "CIH1", "title": "x", "json": '{"state":"taken","hit":"SF1"}'}])
+    tick(monkeypatch); assert parts() == []
 
 
 # ------------------------------------------------------------------ a film that rises
 def snaps(fid, *seen): core.store().append("Snapshots", [{"ts": core.iso(NOW), "yt_id": "yt_" + fid, "video_key": fid, "kind": "long", "age_min": h * 60, "views": v} for h, v in seen])
 
-def test_a_film_that_rises_gets_a_sister_at_once_and_one_that_still_waits_gives_way(monkeypatch, setting):
+def test_a_film_that_rises_gets_a_sister_which_waits_until_its_part_2_is_decided(monkeypatch, setting):
     setting("WORLDS_ON", "TRUE"); film("SF1", 46 * H); snaps("SF1", (8, 100), (16, 300), (22, 700), (30, 1500), (38, 2300)); tick(monkeypatch, {"yt_SF1": 3200})
     (_r, d), = ideas().values(); t = d["pitch"]; assert d["sister"] and d["hit"] == "SF1" and all(x in t for x in ("A SISTER", "ANOTHER OPPONENT", "ANOTHER PLACE", "ANOTHER OUTCOME", "the role its hero has")) and d["world"] not in ("", "nature") and d["wish"] == "to stop the wind" and "goes_on" not in d
-    assert CF.ideas(NOW)[0][1]["sister"]      # it is the next free film while people are hot
-    tick(monkeypatch, {"yt_SF1": 6000}, NOW + 27 * H); assert len(parts()) == 1 and sorted(d["state"] for _r, d in ideas().values()) == ["replaced", "waiting"]      # it still waits: the true Part 2 takes its place
+    assert CF.ideas(NOW) == [] and CF.ideas(NOW + 33 * H)      # Part 2 rules: until hour 72 it is held, then it is the next free film
+    tick(monkeypatch, {"yt_SF1": 6000}, NOW + 27 * H); assert len(parts()) == 1 and sorted(d["state"] for _r, d in ideas().values()) == ["replaced", "waiting"]      # one of the two, never both
 
 
 def test_a_film_that_is_not_our_best_gets_its_sister_at_once(monkeypatch):
