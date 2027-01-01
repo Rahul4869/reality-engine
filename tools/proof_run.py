@@ -120,7 +120,7 @@ def summary(name, text):
 def main(name, mode):
     paid = mode == "paid"; ep, stop, module = NAMES[name]; say = lambda *a: print(*a, file=PUBLIC, flush=True); os.makedirs("out", exist_ok=True)
     given = json.load(open("private/args.json", encoding="utf-8")) if os.path.exists("private/args.json") else {}
-    if name == "ear": os.makedirs("out/tmp", exist_ok=True); os.environ["TMPDIR"] = os.path.abspath("out/tmp"); tempfile.tempdir = None      # both takes come back with the locked answer
+    if name in ("ear", "listener"): os.makedirs("out/tmp", exist_ok=True); os.environ["TMPDIR"] = os.path.abspath("out/tmp"); tempfile.tempdir = None      # the takes, and the listener's whole answers, come back locked
     shut(name, paid)
     from whatifs import core, outbook as OB
     core.JOB.update(name="proof", episode=ep); st = core.store()
