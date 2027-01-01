@@ -108,12 +108,12 @@ def learned_short(now=None, rows=None):
     return short
 
 
-def went(key, rows):
+def went(key, rows, specials=None):
     """How many went on from this Short to its film: the film's views through the link in the Shorts player (SHORTS_CONTENT_LINKS, read day by day for every film already), from this Short's public day to the next Short of the
     same film, at most WENT_DAYS days. None = the film's sources are not read, or it has none. YouTube counts that link only where it is set on the Short in Studio: without it this is 0, whatever the teaser does."""
     from whatifs import brain as BR, scenecut as SC
     from whatifs.core import safe_rows
-    sp = {str(r.get("id")): r for r in safe_rows("Specials")}; lid = SC.scene_of(sp.get(str(key)) or {}); day = lambda r: BR.pacific_date(parse_iso(r.get("published")))
+    sp = {str(r.get("id")): r for r in (specials if specials is not None else safe_rows("Specials"))}; lid = SC.scene_of(sp.get(str(key)) or {}); day = lambda r: BR.pacific_date(parse_iso(r.get("published")))
     film = next((r for r in rows if lid and str(r.get("video_key")) == lid), None); own = next((r for r in rows if str(r.get("video_key")) == str(key)), None)
     if not film or not own or not str(film.get("sources") or "").strip() or not parse_iso(film.get("published")) or not parse_iso(own.get("published")): return None
     a = (day(own) - day(film)).days; later = [(day(r) - day(film)).days for r in rows if r is not own and r.get("kind") == "short" and parse_iso(r.get("published")) and SC.scene_of(sp.get(str(r.get("video_key"))) or {}) == lid]
@@ -129,7 +129,7 @@ def end_reading(rows, specials=None):
     """JOB 116: per last row (turns tease_end), of 1,000 views of its read Shorts how many went on to the film (went: the film's views through the Shorts player's link) and how many subscribed
     (subscribersGained of that Short, day by day in its Lifetime row's days): {end: {"n", "went" (None = no film's sources read), "subs"}}."""
     from whatifs.core import safe_rows
-    turn = {str(r.get("id")): str(r.get("turns") or "") for r in (specials if specials is not None else safe_rows("Specials"))}; got = {}
+    specials = specials if specials is not None else safe_rows("Specials"); turn = {str(r.get("id")): str(r.get("turns") or "") for r in specials}; got = {}
     for r in rows:
         m = re.search(r"(?:^|;)tease_end=(\w+)", turn.get(str(r.get("video_key")), ""))
         if not m or r.get("kind") not in (None, "", "short"): continue
@@ -138,7 +138,7 @@ def end_reading(rows, specials=None):
             n = json.loads(r.get("held") or "{}").get("went")
         except (ValueError, TypeError, AttributeError, IndexError): continue
         if n is None:
-            try: n = went(r.get("video_key"), rows)
+            try: n = went(r.get("video_key"), rows, specials)
             except Exception: n = None
         if v: got.setdefault(m[1], []).append((n, subs, v))
     out = {}
@@ -149,7 +149,7 @@ def end_reading(rows, specials=None):
 
 
 def better_pointer(reading):
-    """The pointer that sends more viewers on to the film once LEARN_EACH Shorts of each are read (fewer subscribers break a tie), None = not yet or alike."""
+    """The pointer that sends more viewers on to the film once LEARN_EACH Shorts of each are read (more subscribers break a tie), None = not yet or alike."""
     a, b = reading.get("p1"), reading.get("p2")
     if not a or not b or min(a["n"], b["n"]) < LEARN_EACH: return None
     key = lambda e: (e["went"] or 0.0, e["subs"])
@@ -457,7 +457,7 @@ def _arrow(px, m):
 
 def _letters(text, a, b, y=WORDS_Y, most=WORDS_PX, arrow=False, cut=""):
     """Words over the teaser's scene, as scenecut.captions takes a small writing: ((from, to, words, x, y, anchor), the rows' height). Each row stays inside the free width: the right 15 per cent holds the apps' buttons.
-    A question longer than ASK_ROW letters, or a row that would be set under the size a phone can read (READ_PX), stands in two rows; arrow = a drawn arrow down before the last row."""
+    A question longer than ASK_ROW letters, or a row that would be set under the size a phone can read (read_px), stands in two rows (three if need be); arrow = a drawn arrow down before the last row."""
     from whatifs import scenecut as SC, shortab as AB
     W, H = SC.SIZE; m = AB.measure(H); room = W - 2 * SC.EDGE; most = max(most, read_px(m)); extra = _arrow(most, m)[1] if arrow else 0      # JOB 116: never designed under what a phone reads
     fit = lambda rows: min(AB._fit(r, most, room - (extra if k == len(rows) - 1 else 0), W, H, m) for k, r in enumerate(rows))
