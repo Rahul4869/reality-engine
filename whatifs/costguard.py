@@ -747,6 +747,15 @@ def month_plan(n_long=20, n_short=20, top=None, now=None):
             "n_long": int(n_long), "n_short": shorts, "cuts": cuts, "market_inr": round(market, 2), "retry_inr": round(retry, 2),
             "short_usual_inr": round(short_one, 2), "long_usual_inr": round(by["long_films"]["usual_inr"] / max(1, n_long), 2)}
 
+SMALL = ("whatsapp", "topic_kinds", "told_lessons", "market_pair", "checks")      # the month's small jobs that go on to its last day; a repair has the month's reserve
+def small_left_inr(now=None):
+    """What the month's small jobs still ask to its last day, as the month's page counts them (month_lines): their part of the days left, less what the organisation's own money keeps for them already."""
+    import calendar
+    from whatifs import governor as G
+    from whatifs.core import now_utc
+    now = now or now_utc(); days = calendar.monthrange(now.year, now.month)[1]
+    return round(max(0.0, sum(x["usual_inr"] for x in month_lines(0, 0, now) if x["key"] in SMALL) * (days - now.day + 1) / days - G.org_left_inr()), 2)
+
 def month_counted(top=None, now=None):
     """The month the plan really runs, for the page: the count of long films is the planner's own (governor.long_kept) at its price of a painted, moving film (governor.long_price), their paid machine
     as it sums it (paintalive.month_inr), the Shorts from the films' scenes, and the month's other lines. Never over the top: the Shorts give way first, then a film."""

@@ -1,0 +1,37 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "pip install -q pytest-xdist pyyaml python-docx; cp whatifs/scenecut.py /tmp/new.py; cp tests/zz_before_scenecut.txt whatifs/scenecut.py; echo RED ON THE RULE OF BEFORE; python -m pytest -q -p no:cacheprovider --tb=line tests/test_filmfirst_1jan.py 2>&1 | tail -16; cp /tmp/new.py whatifs/scenecut.py; echo GREEN; python -m pytest -q -p no:cacheprovider --tb=short tests/test_filmfirst_1jan.py tests/test_secondshort_1jan.py 2>&1 | tail -60; python tools/plan_guard.py 2>&1 | tail -12; echo MONTH; python -m pytest -q -s -n 0 -p no:cacheprovider --tb=short tests/test_secondshort_month_1jan.py 2>&1 | grep -E 'JANUARY|passed|failed|^E ' | tail -30; echo NEIGHBOURS; timeout 2400 python -m pytest -q -n 4 -p no:cacheprovider --tb=short tests/test_alreadywritten_25dec.py tests/test_blows_27dec.py tests/test_checker4_29dec.py tests/test_checker7b_30dec.py tests/test_clipwords_22dec.py tests/test_cover_middle_27dec.py tests/test_director_24dec.py tests/test_evenjan_23dec.py tests/test_first14_30dec.py tests/test_first_ten_days_27dec.py tests/test_first_year_27dec.py tests/test_follow7_29dec.py tests/test_format_c.py tests/test_hookwords_27dec.py tests/test_hunt_money_24dec.py tests/test_igsearch_28dec.py tests/test_job67_handback.py tests/test_k23_second_pass.py tests/test_k24b_second_30dec.py tests/test_k26_named_30dec.py tests/test_k26_titles.py tests/test_k2_losses.py tests/test_k32_nothing_stale.py tests/test_k32_retired_week.py tests/test_k32_titles.py tests/test_k38e_money.py tests/test_k45_followup.py tests/test_k56_31dec.py tests/test_k61_31dec.py tests/test_k62_31dec.py tests/test_last86_29dec.py tests/test_life6_28dec.py tests/test_long_road.py tests/test_longcold.py tests/test_longlife_26dec.py tests/test_longmoney_26dec.py tests/test_lures2_29dec.py tests/test_m6_people_29dec.py tests/test_m_p1_owed.py tests/test_m_rc_lost_late.py tests/test_monday_1jan.py tests/test_money_screen.py tests/test_monthcount_24dec.py tests/test_monthmoney_27dec.py tests/test_movelaw_27dec.py tests/test_noultra_25dec.py tests/test_nowait_29dec.py tests/test_onecount_29dec.py tests/test_onedirection_29dec.py tests/test_outside_27dec.py tests/test_ownplug_27dec.py tests/test_p1_share.py tests/test_paintbuy_27dec.py tests/test_paintcut_28dec.py tests/test_paintfilm_28dec.py tests/test_q1_29dec.py tests/test_rate_27dec.py tests/test_rft1_22dec.py tests/test_roles_b3.py tests/test_rules_24dec.py tests/test_s1f_f9_subject.py tests/test_scenecut_26dec.py tests/test_scenelearn_27dec.py tests/test_scenemend_1jan.py tests/test_sceneshort_27dec.py tests/test_sends_2jan.py tests/test_sham_29dec.py tests/test_slate_22dec.py tests/test_small_writing_31dec.py tests/test_smooth_27dec.py tests/test_stage_25dec.py tests/test_storygate_30dec.py tests/test_switch_on_audit.py tests/test_technique_hints_31dec.py tests/test_tells_27dec.py tests/test_tendays_28dec.py tests/test_threefinds_27dec.py tests/test_travelwords_1jan.py tests/test_upright_27dec.py tests/test_v12_v5_6.py tests/test_viewerstep_27dec.py tests/test_walk_30dec.py tests/test_wordlevel_29dec.py  2>&1 | tail -70"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
