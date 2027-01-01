@@ -38,7 +38,7 @@ def compose(kind="daily", demo=False, now=None):
     return "\n\n".join(parts), chart
 
 def due(kind, now=None):
-    if not S("DIGEST_WA_ON", bool): return False
+    if not S("DIGEST_WA_ON", bool) or kind == "daily" and not S("DAILY_BRIEF_ON", bool): return False      # 1 Jan 2027 (his item 1882): no morning message; Sunday's goes on
     now = (now or now_utc()).astimezone(IST)
     if now.hour < S("DIGEST_DAILY_HOUR_IST", int): return False
     if kind == "daily": return str(S("DIGEST_DAILY_SENT") or "")[:10] != now.date().isoformat()
@@ -229,12 +229,77 @@ def own_lines(now=None):
         except Exception as e: log(f"the weekly mail's line of {name} was not built: {scrub(e)[:120]}", "WARN")
     return out
 
+WEEK_LINES, WEEK_CHARS = 8, 640      # the Sunday message: what one WhatsApp template carries whole
+
+def week_text(now=None):
+    """THE ONE MESSAGE OF THE WEEK (1 Jan 2027, his item 1882), at most WEEK_LINES lines: what went up, whether people stayed, the road to 1,000 subscribers, what it learned, what comes next, rupees spent and left, what waits
+    for him. Every figure comes from the same functions as his dashboard's first screen (whatifs/face.py). A line that could not be read is left out, never guessed."""
+    from whatifs import dash as DS, face as FACE, notify as NT
+    now = now or now_utc(); lines = [f"Your week, {now.astimezone(IST):%a %d %b}"]
+    def add(name, fn):
+        try: lines.extend(x for x in [fn()] if x)
+        except Exception as e: log(f"the week's line of {name} was not built: {scrub(e)[:120]}", "WARN")
+    def went():
+        films = NT._week_public(now)
+        return "Went up: " + NT.week_line(now) if films else "N" + NT.week_line(now)[1:]
+    def road():
+        b = {x["id"]: x for x in (DS._goal().get("bars") or [])}; s, h = b.get("subs") or {}, b.get("hours") or {}
+        if s.get("v") is None: return ""
+        more = s.get("change_7d"); return f"Channel: {s['v']:,} of {s['of']:,} subscribers" + (f" ({more:+,.0f} this week)" if more else "") + (f", {h['v']:,.0f} of {h['of']:,} watch hours." if h.get("v") is not None else ".")
+    def rupees(): m = FACE.money(now); return f"{m['month']}: Rs {m['spent']:,} spent, Rs {m['left']:,} left."
+    def next_(): r = (FACE.coming(now)["rows"] or [None])[0]; return f"Next: {r['what'].lower()} '{NT.subject(r['title'], 60)}'. {r['say']}" if r else ""
+    def waits(): n = len(NT.waiting(now)); first = NT.first_card(now, weekly=True) if n else ""; return f"Waits for you: {n}" + (f" - first: {first}." if first else ".") if n else "Nothing waits for you."
+    add("what went up", went); add("who stayed", lambda: " ".join(r["say"] for r in FACE.stay(now)["rows"])); add("the channel", road)
+    add("what was learned", lambda: "Learned: " + NT.subject(FACE.learned(now)["rows"][0], 130) if FACE.learned(now)["rows"] else ""); add("what comes next", next_); add("the money", rupees)
+    add("what waits", waits); last = lines.pop() if lines[-1].startswith(("Waits for you", "Nothing waits")) else ""
+    for head in ("Learned: ", "People watch ", "Next: ", "Went up: "):      # too long for one template: whole lines go, the least pressing first; rupees and what waits for him never
+        if len("\n".join(lines + [last])) > WEEK_CHARS: lines = [x for x in lines if not x.startswith(head)]
+    return "\n".join(lines[:WEEK_LINES - 1] + ([last] if last else []))
+
+def _stamp(now, top="", week=False):
+    """What he was shown is stamped: the decisions, the time it went, and (weekly) the not-done lines that stood in it. Each in its own try."""
+    if week:
+        try:
+            from whatifs import notdone as ND; ND.told([(l, g) for l, g in ND.week_lines(now) if not top or l in top], now)
+        except Exception as e: log(f"the not-done lines were not stamped told: {scrub(e)[:120]}", "WARN")
+    try:
+        from whatifs.org import strategy as STR; STR.briefed(now)
+    except Exception as e: log(f"the message's rows were not stamped: {scrub(e)[:120]}", "WARN")
+    try:
+        from whatifs.org import desk as DK9; DK9.went(now)
+    except Exception as e: log(f"the message's time was not kept: {scrub(e)[:120]}", "WARN")
+
+def board_told(now=None):
+    """No morning message (DAILY_BRIEF_ON FALSE): the dashboard carries what it carried. Once a day, when the dashboard really took a new reading (dash.publish), at the first one after DIGEST_DAILY_HOUR_IST, everything that
+    waited for that message's stamp is stamped, so nothing piles up and no card says that nobody told him. The not-done lines stand on the board from Sunday to Sunday."""
+    from whatifs import notify as NT
+    if not NT.few_on() or S("DAILY_BRIEF_ON", bool): return False
+    now = now or now_utc(); loc = now.astimezone(IST)
+    if loc.hour < S("DIGEST_DAILY_HOUR_IST", int) or str(S("DIGEST_DAILY_SENT") or "")[:10] == loc.date().isoformat(): return False
+    _stamp(now, week=loc.strftime("%a") == str(S("DIGEST_WEEKLY_DAY") or "Sun")[:3]); set_setting("DIGEST_DAILY_SENT", loc.date().isoformat()); return True
+
+def _send_week(now):
+    """The Sunday message: WhatsApp, and by mail only when WhatsApp did not take it."""
+    from whatifs import wa as WA, publish as PUB
+    top = week_text(now); took = mailed = ""
+    try: took = WA.push("morning", now=now, text=top, label=WA.OPEN_LABELS["week"])
+    except Exception as e: log(f"the week's message was not pushed: {scrub(e)[:120]}", "WARN")
+    if not took:
+        try: mailed = PUB.email("Reality Engine: your week", "<p>" + top.replace("<", "&lt;").replace("\n", "<br>") + "</p>")
+        except Exception as e: log(f"the week's mail failed: {scrub(e)[:120]}", "WARN")
+    loc = now.astimezone(IST); sent = "whatsapp" if took else "email" if mailed else "none"
+    if sent == "none": log("the week's message went neither on WhatsApp nor by mail: the next tick tries again", "WARN"); return {"kind": "weekly", "via": sent, "chars": len(top), "chart": False}
+    _stamp(now, week=True); set_setting("DIGEST_DAILY_SENT", loc.date().isoformat()); set_setting("DIGEST_WEEKLY_SENT", f"{loc.isocalendar()[0]}-W{loc.isocalendar()[1]:02d}")
+    log(f"weekly message sent ({sent})"); return {"kind": "weekly", "via": sent, "chars": len(top), "chart": False}
+
 def _send_new(kind="daily", now=None):
     """The morning message: ONE WhatsApp push (`wa.push("morning")`: the head and the eight groups' list, or the one template outside the window) and
     the mail of the WHOLE message. What it showed is stamped only when WhatsApp took the push or the mail went (V4's rule). The weekly message
     replaces the morning message of its day (Sunday): both clocks are stamped."""
     from whatifs import wa as WA, publish as PUB, notify as NT
-    now = now or now_utc(); top = head(kind, now); took = ""
+    now = now or now_utc()
+    if kind == "weekly" and NT.few_on(): return _send_week(now)
+    top = head(kind, now); took = ""
     try: took = WA.push("morning", now=now, text=top)
     except Exception as e: log(f"the {kind} message was not pushed: {scrub(e)[:120]}", "WARN")
     mailed = False
@@ -245,16 +310,7 @@ def _send_new(kind="daily", now=None):
     try: mailed = bool(PUB.email(NT.mail_subject(f"{kind} brief", now), "<pre style='font-family:inherit;white-space:pre-wrap'>" + text.replace("<", "&lt;") + "</pre>"))
     except Exception as e: log(f"{kind} message e-mail failed: {scrub(e)[:120]}", "WARN")
     if took or mailed:
-        if kind == "weekly":                                                      # UPDATE 1 U11: a not-done line that WENT leaves; one the head's cut left out waits for next week
-            try:
-                from whatifs import notdone as ND; ND.told([(l, g) for l, g in ND.week_lines(now) if l in top], now)
-            except Exception as e: log(f"the not-done lines were not stamped told: {scrub(e)[:120]}", "WARN")
-        try:
-            from whatifs.org import strategy as STR; STR.briefed(now)
-        except Exception as e: log(f"the message's rows were not stamped: {scrub(e)[:120]}", "WARN")
-        try:                                                                      # FIX-B9a (CR-B9 item 9): the time it went is kept in its own try - a failed write never skips the stamp above
-            from whatifs.org import desk as DK9; DK9.went(now)
-        except Exception as e: log(f"the message's time was not kept: {scrub(e)[:120]}", "WARN")
+        _stamp(now, top, week=kind == "weekly")      # UPDATE 1 U11: a not-done line that WENT leaves; one the head's cut left out waits for next week
     loc = now.astimezone(IST); set_setting("DIGEST_DAILY_SENT", loc.date().isoformat())
     if kind == "weekly": set_setting("DIGEST_WEEKLY_SENT", f"{loc.isocalendar()[0]}-W{loc.isocalendar()[1]:02d}")
     sent = "whatsapp" if took else ("email" if mailed else "none")
@@ -269,8 +325,9 @@ def _due_again(rows, now, day):
     def why(r):
         own = parse_iso(r.get("delivered_at")); last = said.get(k(r)) or (own and own.astimezone(IST).date().isoformat())      # 24 Dec 2026: a card that had its own mail or push was told that day
         end = parse_iso(r.get("expires_at")); alarm = NT.klass(r.get("kind")) == NT.ALARM      # an alarm is said by its own push and its own reminders, never a second time by this list
+        if NT.few_on() and NT.road(r) == NT.BOARD and r.get("kind") in NT.KINDS: return False      # the law: it stands on the dashboard only
         if not last and not alarm or (end and now <= end <= now + dt.timedelta(hours=24)): return True
-        return not alarm and NT.stops(r) and (day - dt.date.fromisoformat(last)).days >= NT.AGAIN_DAYS
+        return not NT.few_on() and not alarm and NT.stops(r) and (day - dt.date.fromisoformat(last)).days >= NT.AGAIN_DAYS
     go = any([why(r) for r in rows])
     return go, ",".join(f"{k(r)}={day.isoformat() if go else said[k(r)]}" for r in rows if go or k(r) in said)
 
@@ -295,7 +352,7 @@ def needs_tick(now=None):
         txt = NT.whole(str(r.get("text") or ""), 300).replace("<", "&lt;")
         dflt = f" - if you do nothing: {str(r['default_action']).replace('<', '&lt;')}" if r.get("default_action") else ""
         return f"<li>{txt}{dflt}" + (f" {btns}" if btns else "") + "</li>"
-    try: went = recent or bool(PUB.email(f"Reality Engine: {n} decision{'s' if n != 1 else ''} need you", "<ul>" + "".join(_item(r) for r in rows) + "</ul>")) or went
+    try: went = went and NT.few_on() or recent or bool(PUB.email(f"Reality Engine: {n} decision{'s' if n != 1 else ''} need you", "<ul>" + "".join(_item(r) for r in rows) + "</ul>")) or went
     except Exception as e: log(f"the needs list e-mail failed: {scrub(e)[:120]}", "WARN")
     if not went: log("the needs list went out neither on WhatsApp nor by e-mail: nothing counts as said, the next tick tries again", "WARN"); return False
     keep(); set_setting("NEEDS_SENT", loc.date().isoformat()); return True

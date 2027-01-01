@@ -453,7 +453,8 @@ SCOUT_DAYS = 28                                                  # a model's pag
 def _fal_ids(page):
     """F9: every image-to-video endpoint on fal's listing - the link form (MODEL_RX; a model's /api, /playground and /requests links are no models) plus the bare-text form, deduplicated, sorted."""
     t = str(page or "")
-    return sorted({m.group(1) for m in MODEL_RX.finditer(t)} | {m.group(1) for m in MODEL_BARE_RX.finditer(t)})
+    ids = {m.group(1) for m in MODEL_RX.finditer(t)} | {m.group(1) for m in MODEL_BARE_RX.finditer(t)}
+    return sorted(i for i in ids if not any(j.endswith("/" + i) for j in ids))      # 1 Jan 2027: the listing prints a model's name without its maker beside its whole address: the half one has no page (5 of 5 looks a week were "404")
 
 def _fal_read(mid, fetch, now=None):
     """One candidate as (row, why): the row in the shape of a CLIP_MODELS row from fal's own page, schema and licence, or (None, the reason). R4: the free page first (WITH the id), then schema and licence."""

@@ -162,17 +162,20 @@ CALLS = {"refused": "Your pipeline stands still: GitHub does not take its starts
          "silent": "Your pipeline stands still: for 3 hours none of its runs has ended well, so no film is made or posted now. The outside clock starts it again by itself. "
                    "Only if this message comes again tomorrow: open the pipeline on github.com, page Actions; the newest red line says why."}
 
-def clock_letter(kv):
-    """What the outside clock calls him with when nothing here runs any more (worker.js, callHim): finished words for both cases and the roads, WhatsApp and e-mail. It is encrypted with the relay key both sides hold, and written
+def clock_letter(kv, ver=0):
+    """1 Jan 2027: while the pipeline is paused on purpose no film stands still, and the clock as it was before its mend (`ver` under 2, read from its own row wd_status) takes an old answer of GitHub for a stop and called him 13 times in
+    four days: its letter then holds no words for that case. The refused starts stay in it; at Resume the whole letter is written again.
+    What the outside clock calls him with when nothing here runs any more (worker.js, callHim): finished words for both cases and the roads, WhatsApp and e-mail. It is encrypted with the relay key both sides hold, and written
     only when a word or a key changed. What lies there can be read by whoever gets into the clock's account, so it holds only keys that send a message: WhatsApp's, and G_REFRESH_MAIL, which sends mail and does nothing
     else. Without that key there is no mail road: G_REFRESH opens his channel and his Sheet and is never put in (help desk 4, 24 Dec 2026)."""
     from whatifs import dash as DS, publish as PUB, wa as WA
     from whatifs.core import TK, google_form, S
     if not env("WA_RELAY_KEY"): return
     how = next((r.get("renew") for r in store().rows("Expiry_Calendar") if r.get("item") == RELAY), "") or next(r for n, _d, r in EXPIRY_SEED if n == RELAY)
-    say = {"refused": CALLS["refused"] + how.rstrip(".") + ".", "silent": CALLS["silent"]}; to = S("OPERATOR_EMAIL"); roads = {}
+    say = {"refused": CALLS["refused"] + how.rstrip(".") + ".", "silent": CALLS["silent"]}; quiet = ver < 2 and __import__("whatifs.manage", fromlist=["paused"]).paused(); to = S("OPERATOR_EMAIL"); roads = {}
     if WA.configured(): roads["wa"] = {"url": f"https://graph.facebook.com/{S('WA_GRAPH_VERSION')}/{env('WA_PHONE_ID')}/messages", "auth": env("WA_TOKEN")}
     if to and env("G_REFRESH_MAIL"): roads["mail"] = {"at": f"https://oauth2.googleapis.com/{TK}", "form": google_form(env("G_REFRESH_MAIL")), "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"}
+    if quiet: say.pop("silent")
     sha = hashlib.sha256(json.dumps([say, roads, to, env("OWNER_WA"), env("WA_RELAY_KEY")], sort_keys=True).encode()).hexdigest()[:16]
     if not roads or S("CLOCK_LETTER_SHA") == sha: return
     letter = dict(roads, **{k: {"wa": {"messaging_product": "whatsapp", "to": env("OWNER_WA"), **WA.open_body(WA.OPEN_LABELS["alarm"], t, "OPEN|alarms")},
@@ -223,7 +226,9 @@ def clock_check():
     try: mail_key_alive()
     except Exception as e: log(f"the mail key's weekly refresh was not done ({type(e).__name__})", "WARN")      # never the clock's own check
     kv = DS._kv(); was = json.loads((kv.get("wd_status") if kv else "") or "{}"); seen = str(was.get("seen") or ""); key = f"expiry|{RELAY}|ended"
-    if kv: clock_letter(kv)
+    try: ver = int(was.get("v") or 0)
+    except (TypeError, ValueError): ver = 0
+    if kv: clock_letter(kv, ver)
     at = parse_iso(re.sub(r"\.\d+Z$", "Z", str(was.get("at") or ""))); quiet = (now_utc() - at).total_seconds() / 3600 if at else 0.0
     if at and quiet <= CLOCK_SILENT_H: NT.close_key("pipeline_stop|clock_silent", "the outside clock looks again")
     elif at:
