@@ -53,23 +53,36 @@ jobs:
       - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
         timeout-minutes: 30
         uses: ./.github/actions/ffmpeg
-      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"          # as Checks'
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"; }          # as Checks'
+        id: libs
       - name: "Tools (the render job's retrying font step, for the rehearsal)"
         run: |
           mkdir -p fonts
           [ -s fonts/Anton-Regular.ttf ] || { { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/anton/Anton-Regular.ttf; } && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; }
           [ -s fonts/Inter-Bold.ttf ] || { { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/inter/Inter%5Bopsz,wght%5D.ttf"; } && mv fonts/Inter-Bold.part fonts/Inter-Bold.ttf; }
+      - name: The exact versions can still be had      # constraints.txt (1 Jan 2027): one that its makers took back would quietly put every machine on the newest one instead
+        if: ${{ !cancelled() && steps.libs.outcome == 'success' }}
+        run: |
+          set +e
+          grep -v "^torch==" constraints.txt > "$RUNNER_TEMP/list.txt"
+          for k in 1 2 3; do
+            { pip install -q --dry-run --ignore-installed --no-deps -r "$RUNNER_TEMP/list.txt" && pip install -q --dry-run --ignore-installed --no-deps "$(grep "^torch==" constraints.txt)" --index-url https://download.pytorch.org/whl/cpu; } 2> "$RUNNER_TEMP/had.txt" && exit 0
+            sleep 60
+          done
+          cat "$RUNNER_TEMP/had.txt"; { echo "LOOK AHEAD $(date +%F)"; echo "FAILED a library of constraints.txt can no longer be had: $(grep -oE "No matching distribution found for [A-Za-z0-9_.=-]+" "$RUNNER_TEMP/had.txt" | head -n 1)"; } > last_error.txt; exit 1
       - id: clock
+        if: ${{ !cancelled() && steps.libs.outcome == 'success' }}
         uses: ./.github/actions/clock
         with:
           at: edge
       - name: The tests on that day
+        if: ${{ !cancelled() && steps.clock.outputs.day }}
         env:
           DAY: ${{ steps.clock.outputs.day }}
         run: |
           set +e
           python -m pytest $BITTEN -q 2>&1 | tee "$RUNNER_TEMP/unit.log"; rc=${PIPESTATUS[0]}
-          [ "$rc" = 0 ] || { echo "LOOK AHEAD $DAY"; grep -oE "^(FAILED|ERROR) [^ ]+" "$RUNNER_TEMP/unit.log" || echo "ERROR the tests did not run"; } > last_error.txt
+          [ "$rc" = 0 ] || { grep -qs "^LOOK AHEAD " last_error.txt || echo "LOOK AHEAD $DAY"; grep -oE "^(FAILED|ERROR) [^ ]+" "$RUNNER_TEMP/unit.log" || echo "ERROR the tests did not run"; } >> last_error.txt
           exit "$rc"
       - name: The free rehearsal on that day
         if: ${{ !cancelled() && steps.clock.outputs.day }}

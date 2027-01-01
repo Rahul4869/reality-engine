@@ -10,6 +10,7 @@ GATE_KEYS = {"SHEET_ID", "G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH"}
 BUY_KEYS = {"FAL_KEY", "GEMINI_KEY"}
 SEND_KEYS = {"G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH_DRIVE"}
 PIP = 'pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"'
+PIP = PIP + ' --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; ' + PIP + "; }"      # 1 Jan 2027: the proven versions, and a way out when one of them is withdrawn (tests/test_lock_1jan.py)
 SHA, ONE = "${{ github.sha }}", "github.run_attempt == '1'"
 
 

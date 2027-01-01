@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install -q python-docx
+      - run: pip install -q python-docx --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q python-docx; }
       - name: Turn every Word copy back into its code file (exact text, line by line)
         run: |
           python - <<'EOF'
