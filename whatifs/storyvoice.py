@@ -459,14 +459,14 @@ def _passages(be, units, ep="", kind=""):
     for i, u in enumerate(units): runs.setdefault(u.passage, []).append(i)
     waves, words, cuts = [], [], []
     for run in runs.values():
-        rests = []
-        def take(run=run, rests=rests):
-            xs, ws, at = [], [], [0.0]; rests.clear()
+        def take(run=run):
+            xs, ws, at = [], [], [0.0]
             for i in run:
-                if ws and getattr(units[i], "lands", False): rests.append(len(ws) - 1)
                 a, w = be.take(i, units[i]); xs.append(a); ws += [(x["w"], at[-1] + x["s"], at[-1] + x["e"]) for x in w]; at.append(at[-1] + len(a) / V.SR)
             return np.concatenate(xs), ws, at
-        x, ws, at = _said_once(be, units, run, take, ep); x, ws, at = BR.tighten(x, V.SR, ws, at, kind, rests); x, lead = V._trim(x, info=True); total = len(x) / V.SR; inside = lambda t: min(max(t - lead, 0.0), total)
+        x, ws, at = _said_once(be, units, run, take, ep)
+        rests = [n - 1 for j, i in enumerate(run) if getattr(units[i], "lands", False) and (n := sum((s + e) / 2 < at[j] for _w, s, e in ws))]      # the word before each landing, counted in the take that stays
+        x, ws, at = BR.tighten(x, V.SR, ws, at, kind, rests); x, lead = V._trim(x, info=True); total = len(x) / V.SR; inside = lambda t: min(max(t - lead, 0.0), total)
         waves.append(x); words.append([(w, inside(s), inside(e)) for w, s, e in ws]); cuts.append([0.0] + [inside(t) for t in at[1:-1]] + [total])
     return list(runs.values()), waves, words, cuts
 

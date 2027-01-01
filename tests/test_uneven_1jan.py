@@ -4,7 +4,10 @@ import numpy as np
 import pytest
 import soundfile as sf
 from whatifs import breath as BR, comicfilm as CF, core, eleven as EL, storyvoice as SV, tellkind as TK
+from types import SimpleNamespace as NS
+from tests import test_k30_mends as K30
 from tests import test_k43d_31dec as K43
+from tests import test_phonevoice_1jan as PV
 from tests import test_telling_29dec as T1
 from tests.test_telling_29dec import line, quiet_between, requests      # noqa: F401  (a fixture)
 
@@ -187,3 +190,45 @@ def test_the_new_reading_costs_no_more_than_a_few_letters():
     st = CF._story(FILM * 6, (), {"Tom": "HE"}); n = lambda on: sum(len(EL.say(u)) + 1 for u, _s in SV._units(dict(st, uneven=on, power="DANGER")))
     passages = len({u.take for u, _s in SV._units(dict(st, uneven=True)) if u.speaker == SV.ST.NARRATOR})
     assert passages > 6 and n(True) - n(False) <= 24 * passages      # a second mark and a little longer first one; a real film of 270 lines came out 1 in 100 cheaper
+
+
+def _taken(gap, lands=True, extra=False):
+    """A passage of two lines with a pause of `gap` seconds between them, as the seller's pieces; extra = the first take also says three words nobody wrote, and a new one comes."""
+    first, second = K30._voice(1.4, (.1, 1.0)), K30._voice(.8 + gap - .4, (gap - .4, gap + .3))
+    be = K30.Be([first, second], [K30._w(("one", .1, .5), ("two.", .5, 1.0)), K30._w(("three.", gap - .4, gap + .3))])
+    return be, [NS(passage=0, mark="", text="One two.", direction="", lands=False), NS(passage=0, mark="", text="Three.", direction="", lands=lands)]
+
+
+def _pause(be, units):
+    _r, _x, words, _c = SV._passages(be, units); w = words[0]; return w[2][1] - w[1][2]
+
+
+def test_the_stop_before_a_landing_stays_on_the_whole_road():
+    assert _pause(*_taken(1.0)) == pytest.approx(BR.LAND_REST_S, abs=.05) and _pause(*_taken(1.0, lands=False)) <= .25
+
+
+def test_the_stop_stands_before_the_landing_in_the_take_that_stays_not_in_the_one_refused(monkeypatch):
+    be, units = _taken(1.0); real = SV._said_once
+    def once(b, u, run, take, ep):      # a second take with fewer words is heard, and the first one stays
+        kept = dict(b.words); got = real(b, u, run, take, ep); b.words[0] = b.words[0][:1]; take(); b.words.update(kept); return got
+    monkeypatch.setattr(SV, "_said_once", once); assert _pause(be, units) == pytest.approx(BR.LAND_REST_S, abs=.05)
+
+
+def test_only_sentences_that_begin_alike_run_on():
+    L = [item("He tried the key twice."), item("She tried the old knife."), item("The clock in the hall did not seem to care about any of it at all.")]
+    assert BR.weighed(L, ["", "", ""])[1] == set()
+    L[1] = item("He tried the old knife."); assert BR.weighed(L, ["", "", ""])[1] == {0}
+
+
+def test_his_landings_make_nobody_else_softer():
+    low = PV._voice(2) * 10 ** (-4 / 20); parts = [("NARRATOR", "", PV._voice(2)), ("NARRATOR", "", low), ("GIRL", "", PV._voice(2, f=230)), ("NARRATOR", "", low)]
+    x, u, L = PV._film(parts); plain = PV._film([p for p in parts if p[2] is not low]); girl = lambda y, q: SV._speaking_db(PV._of(y, q)); want = girl(BR.other_voices(*plain, PV.R), plain[1][1])
+    for i in (1, 3): u[i]["lands"] = True
+    assert girl(BR.other_voices(x, u, L, PV.R), u[2]) == pytest.approx(want, abs=.3)
+    x, u, L = PV._film([("NARRATOR", "", PV._voice(2)), ("NARRATOR", "", low), ("GIANT", "", PV._voice(2, f=70, dull=5.0))]); u[1]["lands"] = True; y = BR.other_voices(x, u, L, PV.R)
+    assert BR._over_350(PV._of(x, u[0]), PV.R) - BR._over_350(PV._of(y, u[2]), PV.R) <= 6.3      # the thin voice is lifted beside his plain line, not beside his landing
+
+
+def test_the_heros_great_word_stands_as_high_as_before_his_landings():
+    low = PV._voice(2) * 10 ** (-4 / 20); parts = [("NARRATOR", "", PV._voice(2)), ("NARRATOR", "", low), ("NARRATOR", "", low), ("YOU", "", PV._voice(1))]
+    x, u, _L = PV._film(parts); u[1]["lands"] = u[2]["lands"] = True; y = BR.great_words(x, u, {3}, PV.R); assert PV._all(PV._of(y, u[3])) - PV._all(PV._of(x, u[0])) == pytest.approx(BR.GREAT_WORD_DB, abs=.6)
