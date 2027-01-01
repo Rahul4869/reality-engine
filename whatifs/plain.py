@@ -39,7 +39,7 @@ TABLE = {
     "end_screen": (APPROVE, "{video}: its end screen", "do the steps it names, then tap {labels}", FREE, "{default}"),
     "shorts_kept": (APPROVE, "A Short is kept back", "Post it sends it out; Keep it keeps it back", FREE, "it stays kept back"),
     # money that will stop videos
-    "recharge": (MONEY, "A balance needs you", "open the page, recharge there, then type the new balance under Money; Seen only puts the card away", "what you add", "{default}"),
+    "recharge": (MONEY, "A balance needs you", "recharge it on its own page, then type the new balance under Money{seen}", "what you add", "{default}"),
     "drive_full": (MONEY, "Your Google Drive is full", "make room in Drive", FREE, "no new Short is started until there is room"),
     "sheet_full": (DEADLINE, "Your Google Sheet is nearly full", "copy the Sheet, then delete the oldest rows of its fullest tab", FREE, "you are reminded next month"),
     "backup_bad": (DEADLINE, "A backup of your Google Sheet is not whole", "make a copy of the Sheet by hand: File, then Make a copy", FREE, "the next weekly backup is tested"),
@@ -189,7 +189,7 @@ def words(row, now=None, **vals):
     v = {"stop": NT.headline(row), "video": NT.title_of(row.get("episode_id"), start=True) if row.get("episode_id") else "A video",
          "default": (f"at {NT.his_time(t)}: {default}" if t and default else default or ("it closes " + NT.his_time(t) if t else WAITS)),
          "parts": str(row.get("text") or "").partition(". ")[2],                       # MONEY SCREEN (his item 1014): the Rs 20,000 card's own parts, after its first sentence
-         "when": NT.his_time(t) if t else "", "labels": " or ".join(lab) if lab else "open it and read it", **vals}
+         "when": NT.his_time(t) if t else "", "seen": "; Seen only puts the card away" if "Seen" in lab else "; then tap Done" if "Done" in lab else "", "labels": " or ".join(lab) if lab else "open it and read it", **vals}
     if rank == DEADLINE and not t: rank = OPEN
     out = {k: _fill(x, v).strip() for k, x in (("title", title), ("tap", tap), ("cost", cost), ("leave", leave))}
     if kind == "recharge" and default and not vals: out["leave"] = default      # it happens when the balance ends, not when the card does
