@@ -67,3 +67,22 @@ def test_a_short_that_rests_holds_no_other_films_short_up_and_a_second_free_one_
     setting("FREE_SHORTS_FILM", "2"); monkeypatch.setattr(SC, "views", lambda *_: 0); monkeypatch.setattr(SC, "_shared_machine", lambda: True); day = NOW + dt.timedelta(days=SC.SECOND_AFTER_D + 1)
     for lid in (LID, other): SC._keep(lid, dict(SC._state(lid), now=None, rest="", made=[{"ep": "SH" + lid, "scene": 1, "at": core.iso(NOW)}]), NOW)
     assert SC.due(day) in (LID, other); setting("FREE_SHORTS_FILM", "1"); assert SC.due(day) == ""
+
+
+def test_a_short_with_a_few_new_pictures_begins_once_the_machine_has_the_dollars_for_those(gate, setting, monkeypatch):
+    from whatifs import ownview as OV
+    for k, v in {"PAINT_FLOW_ON": "TRUE", "PAINT_ALIVE_ON": "TRUE"}.items(): setting(k, v)
+    part = {"own": {"2": [.3, .3], "3": [.3, .3]}, "new": [1, 4], "new_s": {"1": 4.0, "4": 4.0}}; setting("OWN_SCENES_ON", "TRUE"); usd = OV.price(part)["usd"]; assert 0 < usd < PA.SHORT_USD - .05
+    for have, begins in ((usd + .01, True), (usd - .01, False)): monkeypatch.setattr(PA, "short_usd", lambda shorts=1: have); r, st, _a = gate(**part); assert ("tries" in str(r.get("why"))) is begins and SC._rests(st, NOW) is (not begins)
+    monkeypatch.setattr(PA, "short_usd", lambda shorts=1: usd + .01); assert gate()[0]["skipped"] == "no room"      # nothing chosen: a whole new Short's price
+    setting("OWN_SCENES_ON", "FALSE"); r, st, _a = gate(**part); assert r["skipped"] == "no room" and not st.get("rest")      # off = as before
+
+
+def test_a_short_that_could_not_ask_for_want_of_money_keeps_its_try(gate, setting, monkeypatch):
+    from whatifs import ownview as OV
+    for k, v in {"PAINT_FLOW_ON": "TRUE", "PAINT_ALIVE_ON": "TRUE"}.items(): setting(k, v)
+    monkeypatch.setattr(PA, "short_usd", lambda shorts=1: 99.0); monkeypatch.setattr(PA, "ready", lambda: True); monkeypatch.setattr(SC, "_painted", lambda s: True); monkeypatch.setattr(SC.SF, "_rows", lambda p: {}); monkeypatch.setattr(OV, "choose", lambda *a: None)
+    monkeypatch.setattr(SC, "_upright_views", lambda *a: ([], [])); monkeypatch.setattr(FP, "short", lambda lid, s, p, ups, *a: (ups, []))
+    for word, asked, tries in (("TRUE", False, 0), ("TRUE", True, 1), ("FALSE", False, 1)):
+        setting("OWN_SCENES_ON", word); monkeypatch.setattr(PA, "phone", lambda p, *a, **k: p.update(alive_asked=True) or .3 if asked else .3)
+        r, st, _a = gate(tries=0, words_done=True, hook="x", new=[1], own={"2": [.3, .3]}, new_s={}); assert "really moves" in r["waits"] and st["now"]["tries"] == tries and bool(st.get("rest")) is (word == "TRUE" and not asked)

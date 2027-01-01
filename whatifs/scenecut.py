@@ -27,6 +27,7 @@ SECOND_BY_S = 2.0                      # a second person or creature is in the p
 AGAIN_VIEWS = 1500                     # the first scene of a film passed: a second one may be cut early (lifetime.STEP_PASSED)
 LEARN_MIN, LEARN_SIDE, FREE_EVERY = 6, 3, 4      # shown scene Shorts before the choice leans, Shorts a side a lean needs, every fourth pick stays free
 TURN_N, TURN_MAX_S = 5, 32.0                     # five shown and none passed: the next five cut the other way, the consequence way at most so many seconds
+BETWEEN_D = 6      # the last day on which a film's second Short still waits for another post between the two
 FIRST_AFTER_D, SECOND_AFTER_D = 1, 3   # posting schedule after the long film goes public: first +1 day, second +3 days
 NOT_PUBLIC = "its film is not public yet"
 TRIES = 3                              # so many tries to draw and finish one scene
@@ -1543,7 +1544,16 @@ def post_wait(row, now=None):
     ready_at = pub + dt.timedelta(days=need_d)
     if now < ready_at:
         return f"scene Short #{nth} waits until {ready_at:%d %b %H:%M} UTC ({need_d}d after long film)"
+    from whatifs import ownview as OV
+    if nth > 1 and OV.on() and now < pub + dt.timedelta(days=BETWEEN_D) and _in_a_row(sibs, now): return f"scene Short #{nth} waits for another film or Short between it and the one before, at most {BETWEEN_D} days after its film"
     return ""
+
+def _in_a_row(sibs, now):
+    """Would two Shorts of one film stand next to each other on the channel: has nothing else gone out since its last one?"""
+    from whatifs import publish as PUB
+    when = {str(r.get("yt_id")): t for r in store().rows(PUB.LEDGER) if r.get("yt_id") and (t := parse_iso(r.get("public_at")) or parse_iso(r.get("ts"))) and t <= now}; ours = {str(r.get("yt_id")) for r in sibs if r.get("yt_id")}
+    last = max((when[y] for y in ours if y in when), default=None)
+    return last is not None and not any(t > last for y, t in when.items() if y not in ours)
 
 def due(now=None, but=()):
     """The long film a scene job would work on now, "" = none. Respects SCENE_SHORTS (0..2).
@@ -1761,13 +1771,17 @@ def _run(lid, now):
     ep = p["ep"]
     made_row = next((r for r in store().rows("Specials") if str(r.get("id")) == ep), None)
     if made_row and made_row.get("made"): return _closed(lid, st, p, now, {"ok": True, "id": ep, "did": "was made"}, wd=wd)      # its row stands: Publishing and shorts2.hand_again have it from here
+    from whatifs import ownview as OV
+    try: OV.choose(lid, script, voice, p, src, {int(k) for x in st["made"] if not x.get("failed") for k in x.get("own") or ()}); _keep(lid, st, now)      # which of its pictures the film itself gives is known before anything is asked for
+    except Exception as e: log(f"scene of {lid}: its film was not looked through for it ({type(e).__name__}: {scrub(e)[:100]}): it is made anew", "WARN", ep)
     ok, why = DOOR.may_start("short", now, form=STR.FORM, scene=True)
     own = free_short(p)
     if ok: ok, why = SH._budget_ok(G.SHORT_ASKS_INR, now, free=True) if own else SH._budget_ok(0.0, now)      # a scene costs no rupee of its own; the month's room for a Short is asked as for every Short
     if ok and not own and free_most() and not p.get("alive_asked") and not p.get("follow_up") and len(good) >= _room_new(now) + F7.extra(lid): ok, why = False, "it needs new pictures, and the month has no second Short of that kind for this film"; _no_dollars(lid, st, now)
     if ok and not own and not p.get("alive_asked"):      # fewer Shorts, never still ones: none is begun whose pictures the machine could not move
         from whatifs import onestart as ONE, paintalive as PA
-        if PA.by_machine() and G.long_first() and PA.short_usd() < PA.SHORT_USD - 1e-9 and not ONE.waiting(p): ok, why = False, "the month's machine money is the long films': no moving Short today"; _waits(lid, ep, long_); _no_dollars(lid, st, now)
+        if PA.by_machine() and G.long_first() and PA.short_usd() < min(PA.SHORT_USD, OV.price(p)["usd"] if OV.on() else PA.SHORT_USD) - 1e-9 and not ONE.waiting(p): ok, why = False, "the month's machine money is the long films': no moving Short today"; _waits(lid, ep, long_); _no_dollars(lid, st, now)
+    if ok and OV.no_time(p): ok, why = False, "this job has no time to cut the views its film gives"
     if not ok: log(f"scene of {lid}: no room for a Short now: {scrub(why)[:200]}", "INFO", lid); return {"ok": False, "skipped": "no room", "why": str(why)[:200], "id": ep}
     if p["tries"] >= TRIES: return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": f"{TRIES} tries did not finish it"}, failed=True, wd=wd)
     p["tries"] += 1; _keep(lid, st, now)
@@ -1795,6 +1809,7 @@ def _run(lid, now):
         plain = copy.deepcopy(ups)      # phone() tells a view without a clip by the one beside it: a second try starts from the views as they were staged
         moved = PA.phone(p, ups, script, src, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9, film=lid)      # every view moves here too, staged for the phone and not cut out of the wide film
         if PA.on() and PA.ready() and moved < PA.MOVING_LEAST:
+            if OV.on() and not p.get("alive_asked"): p["tries"] = max(0, p["tries"] - 1); _no_dollars(lid, st, now)      # nobody was asked, for want of money or time: that is no try of the Short
             p.pop("alive_asked", None); _keep(lid, st, now); return {"ok": False, "waits": f"only {moved:.0%} of the phone version really moves", "id": ep}      # no slideshow goes out as a Short: the next job asks again, TRIES times
         if PA.on() and PA.ready() and moved < 1.0 and not p.get("alive_again"):      # K37: before the worse views go out, the better way once more
             p["alive_again"] = True; _keep(lid, st, now)
@@ -1844,7 +1859,8 @@ def _refused(st):
 
 def _no_dollars(lid, st, now):
     """A Short that needs new pictures and finds no dollars rests NO_DOLLARS_H hours: one that is begun goes before every other, so it would hold up the other films' Shorts that need none. No try is counted."""
-    if free_most(): st["rest"] = iso(now + dt.timedelta(hours=NO_DOLLARS_H)); _keep(lid, st, now)
+    from whatifs import ownview as OV
+    if free_most() or OV.on(): st["rest"] = iso(now + dt.timedelta(hours=NO_DOLLARS_H)); _keep(lid, st, now)
 
 def _waits(lid, ep, long_):
     """The long films come first: this Short is not given up and no try is counted; it waits for machine dollars no film needs, and its owner sees that once."""
@@ -1865,6 +1881,7 @@ def _closed(lid, st, p, now, out, failed=False, wd=None):
     rec = {"ep": p["ep"], "scene": p["scene"], "at": iso(now), "lid": lid}      # its record of what the scene is (and how it was leaned/turned) stays with it, for learn_rows
     if isinstance(p.get("about"), dict): rec["about"] = p["about"]
     if p.get("lean"): rec["lean"] = p["lean"]
+    if p.get("own"): rec["own"] = sorted(p["own"])      # no other Short of this film shows the same scene of it again
     if len(p.get("scenes") or []) > 1: rec["scenes"] = list(p["scenes"])
     st["made"].append({**rec, **({"failed": str(out.get("why"))[:120]} if failed else {})}); st["now"] = None; _keep(lid, st, now)
     try: SF.clean(p["ep"])

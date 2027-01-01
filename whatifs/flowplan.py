@@ -1229,11 +1229,29 @@ def short_inr(usual=False):
     return 3 * 1.2 * (PB.sheet_inr() + float(STR.look_inr())) + PA.looks_inr(1, True, usual)
 
 
+def short_price(new=None):
+    """What a Short costs by its pictures that are really painted and moved ANEW: {"usd": the machine's dollars, "inr": the rupees of its painting pages and of the look at its clips, "moves", "pages"}.
+    new = {"secs": [the seconds of each view that gets a clip of its own], "scenes": how many scenes are painted again, "rides": True where its clips are made in a start that is paid already}.
+    Not chosen yet, or not readable: a whole new Short, as the month's cell and short_inr say, and then moves and pages are None."""
+    from whatifs import cloud_motion as CM, paintalive as PA, paintbuy as PB, storyrun as STR
+    try:
+        secs = [float(x) for x in new["secs"]]; n = int(new["scenes"])
+        if n < 0 or not all(0 <= x < math.inf for x in secs): raise ValueError("no number of a picture")
+    except (TypeError, ValueError, KeyError): return {"usd": PA.SHORT_USD, "inr": round(short_inr(), 2), "moves": None, "pages": None}
+    clips = sum(CM.take_s({"n": CM.grid(max(PA.LEAST_S, min(MOST_S, x) + PA.BREATH_S)), "w": PA.CLIP_H, "h": PA.CLIP_W, "sharp": True}) for x in secs)
+    start = 0.0 if new.get("rides") is True else CM.takes_s([], False)      # the machine's start is paid once, for one picture as for eight
+    pages = math.ceil(n / 4)      # four scenes a page (scene_sheets)
+    return {"usd": round((start + clips * (1 + PA.AGAIN_SHARE)) * CM.RATE, 3) if secs else 0.0,
+            "inr": round(pages * 1.2 * (PB.sheet_inr() + float(STR.look_inr())) + (PA.looks_inr(1, True) if secs else 0.0), 2), "moves": len(secs), "pages": pages}
+
+
 def _short(lid, script, p, ups, src, lost, keep, fits, buy, look):
     from whatifs import paintbuy as PB, paintfilm as PF, paintshot as PS, scenerules as SR, sellers as SL, skins as SK, storyrun as STR, tellkind as TK
     flow, shots_ = of(script), (script.get("painted") or {}).get("shots") or []
     if not on() or not flow: return ups, lost
-    views = [(i, P, shots_[P["at"]]) for i, P in enumerate(ups) if isinstance(P, dict) and isinstance(P.get("at"), int) and 0 <= P["at"] < len(shots_) and isinstance(shots_[P["at"]].get("flow"), dict)]
+    from whatifs import ownview as OV
+    theirs = OV.lay_in(lid, script, p, ups, src, keep)      # what stands whole in the film itself is shown again: not painted
+    views = [(i, P, shots_[P["at"]]) for i, P in enumerate(ups) if i not in theirs and isinstance(P, dict) and isinstance(P.get("at"), int) and 0 <= P["at"] < len(shots_) and isinstance(shots_[P["at"]].get("flow"), dict)]
     begin_ = {}      # one painting a scene, in the pose from which the part that is shown begins
     for _i, P, s in views:
         skip = float((P.get("trim") or {}).get("skip") or 0); begin_[s["n"]] = min(begin_.get(s["n"], (skip, s))[0], skip), s
@@ -1241,7 +1259,8 @@ def _short(lid, script, p, ups, src, lost, keep, fits, buy, look):
     for n, (skip, s) in begin_.items():
         f = s["flow"]; now = steps(s, skip, max(1.0, s["secs"] - skip))[0]["does"]
         scenes.append({"n": n, "place": f["place"], "view": f["view"], "who": [x["name"] for x in f["who"]], **({"worn": f["worn"]} if f.get("worn") else {}), **({"power": f["power"]} if f.get("power") else {}), **({"also": f["also"]} if f.get("also") else {}), "first": f["first"] if skip < 1.0 else f"{f['first']} It is painted a moment later, as this begins: {now}"})
-    if not scenes: return ups, lost
+    still_lost = lambda done: [x for x in lost if not (re.match(r"shot (\d+):", x) and int(re.match(r"shot (\d+):", x)[1]) - 1 in done)]
+    if not scenes: return ups, still_lost(theirs)
     ep, up = p["ep"], p.setdefault("flow_up", {"fields": {}, "tried": {}}); sheets = scene_sheets(scenes, flow["people"], pre="up_", tall=True, power=flow.get("power_look")); one = PB.sheet_inr() + float(STR.look_inr())
     SR.apart(sheets, flow); of_kind(sheets, script.get("paper"))
     pay = buy or (lambda kind, text, _ep, path, refs=(): SL.buy(kind, text, lid, path, refs=refs))      # booked on the film: its stop is the one that is asked
@@ -1287,4 +1306,4 @@ def _short(lid, script, p, ups, src, lost, keep, fits, buy, look):
         if P.get("trim"): Q["trim"] = copy.deepcopy(P["trim"])
         ups[i] = Q; done.add(i)
     log(f"phone version {ep}: {len(done)} of its {len(ups)} views have an upright painting of their own", "INFO" if len(done) == len(views) else "WARN", ep)
-    return ups, [x for x in lost if not (re.match(r"shot (\d+):", x) and int(re.match(r"shot (\d+):", x)[1]) - 1 in done)]
+    return ups, still_lost(done | theirs)

@@ -228,11 +228,18 @@ class _One:
         try: self._paint()
         except Exception as e: self.full = True; log(f"one start: no Short goes with the film ({type(e).__name__}: {scrub(e)[:100]})", "WARN", self.p["id"])
 
+    def _marks(self, fid):
+        """The film's little stories, where its Shorts are cut by them (scenecut.marks_kept): a Short that goes with its film is the same whole story as one made on its own day."""
+        import inspect
+        from whatifs import scenecut as SC
+        if "marks" not in inspect.signature(SC.pick_scenes).parameters or not hasattr(SC, "marks_kept"): return {}
+        return {"marks": SC.marks_kept(self.script, self.v, fid, str(self.p.get("title") or "")) or None}
+
     def _choose(self):
         from whatifs import paintalive as PA, scenecut as SC
         fid, now = str(self.p["id"]), now_utc(); self.st = SC._state(fid); most = _most(self.p, now)
         if most < 1 or self.st["made"] or self.st["now"] or self.st["plan"] or self.st["no"] or PA.short_usd() < PA.SHORT_USD - 1e-9: return []      # painted by an earlier job: each has its own start
-        cands = SC.pick_scenes(self.script, self.v, taken=[], n=3, now=now); got = SC.look_pick(self.script, self.v, cands, fid, limit=most, long_title=str(self.p.get("title") or ""), **_boards(SC.look_pick, self.script, cands[:3], self.wd)) if cands else []
+        cands = SC.pick_scenes(self.script, self.v, taken=[], n=3, now=now, **self._marks(fid)) or SC.pick_scenes(self.script, self.v, taken=[], n=3, now=now); got = SC.look_pick(self.script, self.v, cands, fid, limit=most, long_title=str(self.p.get("title") or ""), **_boards(SC.look_pick, self.script, cands[:3], self.wd)) if cands else []
         got = sorted(got or [], key=lambda x: (not x.get("send"), x.get("alone") is False, not x.get("loops")))      # the order in which the Short's own job takes them (scenecut._run)
         for k, c in enumerate(got): c["early"] = {"id": f"{fid}-up{k + 1}", "at": _at(self.v, c), "sign": _sign(self.script, c)}; c["flow_up"] = {"fields": {}, "tried": {}}
         if got: self.st["plan"] = got; SC._keep(fid, self.st, now)

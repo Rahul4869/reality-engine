@@ -914,7 +914,7 @@ def wanted_up(ups):
     out = {}
     for i, j, x in views(ups):
         secs = float(x.get("secs") or 0)
-        if secs >= VIEW_LEAST_S and whole(x): out[name_of(x)] = max(out.get(name_of(x), (0,))[0], span(x, secs)), (i, j, x)
+        if secs >= VIEW_LEAST_S and whole(x) and not x.get("own_view"): out[name_of(x)] = max(out.get(name_of(x), (0,))[0], span(x, secs)), (i, j, x)
     return [("view", n, s, at) for n, (s, at) in out.items()]
 
 
@@ -1503,7 +1503,8 @@ def phone_beside(film):
 
 def phone(p, ups, script, wd, keep, fits, take=None, ask=None, film=None, again=False):
     """A phone Short's own views really move, each as it is staged for the phone: asked once a Short (p = its record: its mark is kept before the machine is asked). Every no is a view as it was. The answer: how much of the Short really moves."""
-    from whatifs import freemotion as FM, onestart as ONE, setfilm as SF, shorts2 as SH
+    from whatifs import freemotion as FM, onestart as ONE, ownview as OV, setfilm as SF, shorts2 as SH
+    film_s = OV.clips(ups, script); new = not film_s or any(not x.get("own_view") for _i, _j, x in views(ups)); need = min(_n("SHORT_USD"), OV.price(p)["usd"]) if film_s else _n("SHORT_USD")      # the film's own views are there: only the others are asked for, and only they are paid
     if not p.get("alive_asked"): ONE.home(p, wd)
     one, known, had = {"id": p["ep"], **({"alive_brakes": dict(p["alive_brakes"])} if p.get("alive_brakes") else {})}, None, None      # a maker whose brake fell at this Short's first try is not asked again at its second
     if again:      # K37: the second try asks only for what still stands; what came home stays
@@ -1512,7 +1513,7 @@ def phone(p, ups, script, wd, keep, fits, take=None, ask=None, film=None, again=
     if p.get("alive_asked") and not again:
         try: known = json.loads((SF._rows(one).get("alive") or {}).get("json") or "{}").get("alive"); known and SF._back(one, wd, "alive")
         except Exception as e: log(f"the moving pictures of {p['ep']} did not come down ({type(e).__name__})", "WARN", p["ep"])
-    elif on() and (SH.time_left_min() is None or SH.time_left_min() >= PHONE_MIN) and ((mine := (take is not None or (all(os.environ.get(k) for k in FM.KEYS) and FM._py())) and (short_usd() >= _n("SHORT_USD") - 1e-9 or ONE.lies(p) > 0)) or phone_beside(film)):      # the long films first; a Short moves whole or is not made
+    elif on() and new and (SH.time_left_min() is None or SH.time_left_min() >= PHONE_MIN) and ((mine := (take is not None or (all(os.environ.get(k) for k in FM.KEYS) and FM._py())) and (short_usd() >= need - 1e-9 or ONE.lies(p) > 0)) or phone_beside(film)):      # the long films first; a Short moves whole or is not made
         try:
             from whatifs import flowplan as FP
             looks = looks_inr(1, all(FP.flows(x) for _i, _j, x in views(ups))); room = max(0.0, min(PHONE_USD * max(1, int(p.get("tries") or 1)) - FM.spent_usd(p["ep"]), FM.credit_left(), short_usd()), ONE.lies(p)) if mine else 0.0      # its machine is the month plan's own line (governor.shorts_carried), not its film's stop
@@ -1523,6 +1524,7 @@ def phone(p, ups, script, wd, keep, fits, take=None, ask=None, film=None, again=
                 if one.get("alive_brakes"): p["alive_brakes"] = one["alive_brakes"]; keep()
         except Exception as e: log(f"the phone version of {p['ep']} is drawn without clips of its own ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["ep"])
     if had: known = {**had, **(known or {}), "views": {**(had.get("views") or {}), **((known or {}).get("views") or {})}}
+    if film_s: known = {**(known or {}), "views": {**((known or {}).get("views") or {}), **film_s}}
     own = (known or {}).get("views") or {}      # only a view whose own clip was asked for and failed may borrow the film's wide scene
     borrowed = lent(ups, script, wd, film, {name_of(x) for _i, _j, x in views(ups)} - set(own)) if p.get("alive_asked") else {}
     if borrowed: known = {**(known or {}), "views": {**borrowed, **own}}
