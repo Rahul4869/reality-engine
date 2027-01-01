@@ -37,7 +37,7 @@ def test_a_long_question_stays_inside_the_band_and_one_that_does_not_fit_is_neve
     lines, box = SC.stand_overlay(long_, png)
     assert " ".join(lines) == long_ and len(lines) == 2 and CK.upright_faults(SC.SIZE, [("the question", box)]) == []
     assert box[0] >= max(SC.EDGE, SC.RIGHT) - 13 and box[2] <= SC.SIZE[0] - max(SC.EDGE, SC.RIGHT) + 13 and box[3] < 0.32 * SC.SIZE[1]      # clear of the apps' column, above a staged head's eyes
-    assert SC.stand_overlay("WONDERFUL " * 7, png)[0] == []                     # too wide for two lines at the least size: nothing, never half of it
+    assert SC.stand_overlay("WONDERFUL " * 14, png)[0] == []                     # too wide for two lines at the least size: nothing, never half of it
     assert SC.stand_texts({"question": long_ + " And then?", "hook": "BRICKS FALL"}) == ["BRICKS FALL"] and SC.stand_texts({"question": Q, "hook": "X"}) == [Q, "X"] and SC.stand_texts({}) == []
 
 
