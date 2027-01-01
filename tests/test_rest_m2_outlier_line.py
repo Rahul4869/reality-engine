@@ -20,6 +20,7 @@ def test_no_production_total_reads_the_line(setting):
 
 
 def test_a_watch_is_booked_under_the_lab_and_the_money_view_and_the_allowance_read_it(setting, monkeypatch):
+    from whatifs import face as FACE      # since 1 Jan 2027 (97480c67) the page's groups have one list, in his words
     setting("ORCHESTRA_RELEASE_GUARD_H", "0"); setting("OBS_LAB_ENDS_ON", "FALSE")
     def watch(*a, **k):                                                                                   # what models._gemini books: the thread's task as the role
         core.cost("gemini_flash", "google", 900, 0.05, None, role=getattr(MD._CUR, "task", ""), basis="measured"); return None
@@ -33,6 +34,6 @@ def test_a_watch_is_booked_under_the_lab_and_the_money_view_and_the_allowance_re
         assert row["role"] == "outlier_lab", row
         assert (MD._CUR.task, MD._CALL.task) == ("research", "research")                                  # the tags are put back
         assert G.month_spend_of(G._prefixes("GROWTH_ITEMS")) > allowance0                                   # the growth allowance counts it
-        assert any(l["label"] == "Research and ideas" and l["inr"] > 0 for l in DS._money()["lines"])      # the money view shows it
+        assert any(l["label"] == FACE.group("outlier_lab gemini_flash") != "Other" and l["inr"] > 0 for l in DS._money()["lines"])      # the money view shows it
     finally:
         MD._CUR.__dict__.pop("task", None); MD._CALL.__dict__.pop("task", None)

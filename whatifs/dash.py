@@ -810,6 +810,7 @@ def build_snapshot():
     snap.update({"needs": needs, "info": info or [], "settled": (_settled_list(on, older) if needs is not None else None) or []})      # off: needs is null and the page draws the older Home; every field the page reads exists (test_v94b)
     opt = _section(_optional_list, on); snap["optional"] = opt if isinstance(opt, list) else []      # CARDS 6
     snap.update(panel(snap))                                                                 # the phone panel's sections (dashboard redesign)
+    snap["home"] = {}
     if not on: return snap
     from whatifs import face; snap["home"] = face.home(snap.get("videos"))                    # 1 Jan 2027 (his item 1882): the first screen's answers
     bad = unsourced(snap)

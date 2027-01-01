@@ -172,9 +172,11 @@ def test_no_money_for_the_new_telling_of_a_copy_stops_no_film(tmp_path):
 
 # ------------------------------------------------------------------ 5. a telling that came with its idea
 def test_a_telling_that_came_with_its_idea_is_shown_no_example_and_stands_word_for_word(tmp_path):
-    row("CI-A", KETTLE); ask = Ask(); book = CW.Book("G1", str(tmp_path / "G1"))
-    got = TL.first(dict(FILM, told=STAIRS), [], CW.Purse("G1", lambda ep: 0.0, 0, 1e9), ask, book)
-    assert got == STAIRS and ask.steps() == [] and not book.has("example")
+    row("CI-A", KETTLE)
+    for fid, as_is, asked in (("G1", True, []), ("G3", False, ["telling_reader"])):      # since 1 Jan 2027 a given telling takes the listener's road once, unless it came "as it is" (telling.first)
+        ask = Ask(); book = CW.Book(fid, str(tmp_path / fid))
+        got = TL.first(dict(FILM, told=STAIRS, as_is=as_is), [], CW.Purse(fid, lambda ep: 0.0, 0, 1e9), ask, book)
+        assert got == STAIRS and ask.steps() == asked and not book.has("example"), fid
 
 
 def test_a_refused_given_telling_is_never_shown_to_itself(tmp_path):

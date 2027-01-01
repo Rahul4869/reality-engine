@@ -42,7 +42,7 @@ def test_off_the_inputs_have_no_clock_key(setting):
 def test_the_page_shows_the_clock():
     page = (pathlib.Path(__file__).resolve().parents[1] / "mission_control" / "mission_control.html").read_text(encoding="utf-8")
     assert '${i.clock ? " - " + esc(i.clock) : ""}' in page
-    assert '${esc((S.desk || {}).line || "Kept word for word")}' in page and "esc(S.desk.memos)" in page
+    assert '"Kept word for word" : S.desk.line)}' in page      # 1 Jan 2027 (97480c67): his own line alone stands there, the count of the memos is off the page
 
 def test_the_page_gets_the_desks_line_and_the_memos_line(setting):
     _row(1, due="2026-11-28T04:30:00Z")
