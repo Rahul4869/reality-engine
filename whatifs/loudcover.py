@@ -22,8 +22,8 @@ FIRST = 3                     # ideas bought and looked at together before anoth
 TEMPLATE = ("{OURS} {PEOPLE} Take the people and the painting quality from the attached film picture: {LOOKS}. Create one new image, 16:9 landscape: the thumbnail of our own animated film {TITLE}, which every grown-up of 18 to 34 has to click. "
             "THE SITUATION: {SITUATION}. {BUILD} PLACE: {PLACE}, small and out of focus. "
             "AT MOST THREE THINGS are sharp: the hero, the one who reacts, the one impossible thing. Everything else is one soft mass: no rain streaks, no rows of lit windows, no crowd, no flying drops. "
-            "PAINTING: key visual of an expensive animated film for grown-ups: clean dark ink line, painted shading, real materials, five fingers on every hand, deep space with foreground, middle and far background, volumetric light, {LIGHT}, "
-            "a muted background with one warm accent, never black: even its darkest part shows its colour. NOT flat, NOT clip-art, NOT childish, not ugly, no wide-open grin, no plain background, no speed lines. {TEXT} Nothing important in the lower right corner.")
+            "PAINTING: key visual of an expensive animated film for grown-ups: clean dark ink line, painted shading, real materials, five fingers on every hand, deep space with foreground, middle and far background, {LIGHT}, "
+            "a muted background with one warm accent, never black: even its darkest part shows its colour. NOT flat, NOT clip-art, NOT childish, not ugly, no wide-open grin, no speed lines. {TEXT} Nothing important in the lower right corner.")
 # 30 Dec 2026: "cinematic" alone made the painter slide into realistic people as soon as the attached ones were not in the new picture
 OURS = (f"The attached picture shows how OUR DRAWN PEOPLE look: {TK.DRAWN}, a neck, shoulders, long limbs, a clear jaw, a nose of one short ink line, thick brows; {TK.EYES}, the same for everybody. "
         "Draw everybody in exactly this way. NOBODY realistic, nobody round-headed, never a giant head on a stubby body, never big eyes, never cute. Gods, giants, animals may be rich in detail. "
@@ -375,7 +375,7 @@ def _light(kind, word_colour):
     """The loud glow and the kind's light, without the hue that belongs to the word alone."""
     taken = _hues(word_colour)      # the word's hue leaves the edge; the kind's other one stays, a spare only when none is left
     glow = [h for h in GLOW.get(kind, OWN_GLOW) if not _hues(h) & taken] or [next(h for h in ("cold white", "deep violet", "cold blue") if not _hues(h) & taken)]
-    edge = f"a loud neon glow, {glow[0]} from one side and {glow[1]} from the other, along every edge" if len(glow) > 1 else f"a loud neon glow of {glow[0]} along every edge"
+    edge = f"strong painted light, {glow[0]} from one side and {glow[1]} from the other, along every edge" if len(glow) > 1 else f"strong painted light of {glow[0]} along every edge"
     light = KINDS.get(kind, OWN_LIGHT)
     for hue, old, new in (("green", " and green", ""), ("orange", "fire orange", "white fire")):
         if hue in taken: light = light.replace(old, new)
