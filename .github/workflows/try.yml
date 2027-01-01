@@ -1,0 +1,37 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p out; export WI_FAKE=1 PYTHONUTF8=1; t() { python -m pytest -q --tb=short \"$@\" > out/t_all.txt 2>&1; grep \"^FAILED\\|^ERROR\\|^E  \\|passed\\|failed\" out/t_all.txt | cut -c1-260 | tail -30; }; echo \"next month's films:\"; t tests/test_aheadnext_2jan.py; echo \"the line, sixty days, half direct, films first:\"; t tests/test_ahead_1jan.py tests/test_ahead_60days_1jan.py tests/test_halfdirect_1jan.py tests/test_filmsfirst_1jan.py tests/test_freeshorts_1jan.py tests/test_comicfilm.py; plant() { cp $2 /tmp/keep.py; python -c 'import sys; f,a,b=sys.argv[1:]; t=open(f,encoding=\"utf-8\").read(); print(\"laid\" if t.count(a)==1 else \"PLANT NOT LAID\"); open(f,\"w\",encoding=\"utf-8\",newline=\"\\n\").write(t.replace(a,b))' \"$2\" \"$3\" \"$4\"; echo \"planted $1 (must fail):\"; t tests/test_aheadnext_2jan.py | tail -3; cp /tmp/keep.py $2; }; plant january whatifs/comicfilm.py \"or not all(there(d) for d in mine[:max(0, most)])\" \"or len(mine) > 99\"; plant month whatifs/governor.py \"if not CF.next_month(d)]\" \"]\"; plant whole whatifs/comicfilm.py \"G.next_month_holds(n) if next_month(p) else \" \"\"; plant voice whatifs/org/finance.py '\"\" < _rday(r) < first or ' ''; true"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
