@@ -2186,6 +2186,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     said = units(script, voice, p); said = MEND.captions_anew(said) if p.get("anew") else said; parts = pieces(voice, p); total = sum(n for _a, _b, n in parts)
     mix = cut_sound(os.path.join(src, "film.mp4"), parts, os.path.join(wd, "mix.wav"), loud=True)
     voices = cut_sound(os.path.join(src, "voice.wav"), parts, os.path.join(wd, "voice.wav"))
+    from whatifs import filmteaser as FT; silent, mix, voices, said, total = FT.add(lid, st, p, long_, script, voice, wd, src, silent, mix, voices, said, parts, total, keep=None if joined else (lambda: _keep(lid, st, now)), now=now)      # JOB 109: after the story's own end, the film's teaser
     from whatifs import voiceheard as VH
     VH.duck_file(mix, voices, said); chk = VH.check_file(mix, voices, said)      # the scene as cut, held to the same law as the film it came from
     if chk and chk["fail"]:
@@ -2200,7 +2201,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     if p.get("hook"):
         hook_png = os.path.join(wd, "hook.png")
         hook_on(p["hook"], silent, hook_png)
-    ass = captions(said, os.path.join(wd, "captions.ass"), small=small_writing(script, ep, str(long_.get("title") or ""), silent, total, MEND.last_words(script, p, long_.get("title"))), hero=hero_names(script), hook=p.get("hook") or "")
+    ass = captions(said, os.path.join(wd, "captions.ass"), small=small_writing(script, ep, str(long_.get("title") or ""), silent, total, MEND.last_words(script, p, long_.get("title"))) + FT.small(p), hero=hero_names(script), hook=p.get("hook") or "")
     stand_png = None
     if S("SCENE_QUESTION_ON", bool) and any(stand_overlay(q, os.path.join(wd, "stand.png"))[0] for q in stand_texts(p)): stand_png = os.path.join(wd, "stand.png")      # Job 96: what this is about stands to the last picture
     out = join(silent, mix, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png, back=not p.get("loops"), stand_png=stand_png)
@@ -2214,7 +2215,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     cov = cover(shot, p.get("hook") or long_["title"], os.path.join(wd, "cover.jpg"))
     text = "\n".join(u["text"] for u in said)
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": title, "format": STR.FORM, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "", "premise": str(long_["title"])[:300], "hook": "story",
-           "script": text, "sec": round(total, 2), "slate": f"{ST.MARK}{lid}.{p['scene']}", "turns": turns_of(lid, p),
+           "script": text, "sec": round(total, 2), "slate": f"{ST.MARK}{lid}.{p['scene']}", "turns": turns_of(lid, p) + FT.turns(p),
            "line_map": _line_map(said)}
     g = STR.gate(ep, "short", [("story_script", "", f"a scene of the public film {lid}, lines {p['i']} to {p['j']}, in the words its voices spoke", "a scene of ours that is whole and cut once")])
     from whatifs import handback as HB

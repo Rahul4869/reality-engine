@@ -57,7 +57,7 @@ def _sources(yt_id, t, now):
     for day, src, views, engaged in a.get("rows") or []: out.setdefault(str(src), []).append([(dt.date.fromisoformat(str(day)[:10]) - day0).days, int(views), int(engaged)])
     return out
 
-def _points(yt_id, t, sec, turn, now):
+def _points(yt_id, t, sec, turn, now, tease=0.0):
     """Row 26: ONE call: of 100 who began a Short, how many were there at its seconds 1, 3 and 5, at the story's turn (turn = its second, 0 = none known) and at its end, from YouTube's own watching curve (each point
     against its first, for who sees it twice counts twice): {"1", "3", "5": share, "turn": [second, share], "end": share}. {} = no answer; a point the film does not reach is not there."""
     if core.FAKE: k = 45 + sum(map(ord, str(yt_id))) % 40; return {"1": round(k * 1.1, 1), "3": round(k, 1), "5": round(k * 0.9, 1), **({"turn": [round(turn), round(k * 0.6, 1)]} if turn else {}), "end": round(k * 0.5, 1)}
@@ -71,6 +71,7 @@ def _points(yt_id, t, sec, turn, now):
     if not c or c[0][1] <= 0: return {}
     share = lambda s: next((round(100 * b / c[0][1], 1) for a, b in c if a * sec >= s - 1e-6), None)
     got = {str(s): share(s) for s in (1, 3, 5)}; got["end"] = round(100 * c[-1][1] / c[0][1], 1); last = share(turn) if turn else None
+    if tease and tease + 1 <= sec: got["tease"] = [round(tease, 2), share(tease), share(tease + 1)]      # JOB 109: who reached the film's teaser, and who was still there a second later (filmteaser.learned_short)
     return {k: v for k, v in dict(got, turn=[round(turn), last] if last is not None else None).items() if v is not None}
 
 def push_line(kind, rows, yt_id):
@@ -183,8 +184,8 @@ def _read(row, marks, t, now, rows):
         if who: words = f"{words}. {who}"
         if row.get("kind") == "short":                                                       # row 26: the second half of the stand-in for "who stayed" (standin); a refused request changes nothing
             try:
-                from whatifs import storyshort as ST
-                sec = _n(next((r.get("sec") for r in core.safe_rows("Specials") if str(r.get("id")) == str(row.get("video_key"))), 0)); at = _points(y, t, sec, round(sec * ST.turn_of(row.get("video_key")), 1), now)
+                from whatifs import filmteaser as FT, storyshort as ST
+                sec = _n(next((r.get("sec") for r in core.safe_rows("Specials") if str(r.get("id")) == str(row.get("video_key"))), 0)); at = _points(y, t, sec, round(sec * ST.turn_of(row.get("video_key")), 1), now, tease=FT.start(row.get("video_key")))
             except Exception as e: at = {}; log(f"lifetime: where the viewers of {y} were at second 3 was not read: {scrub(e)[:120]}", "WARN")
             if at: out["held"] = json.dumps(at)
             if at.get("3") is not None: out["at3"] = at["3"]
