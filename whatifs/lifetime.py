@@ -185,7 +185,7 @@ def _read(row, marks, t, now, rows):
         if row.get("kind") == "short":                                                       # row 26: the second half of the stand-in for "who stayed" (standin); a refused request changes nothing
             try:
                 from whatifs import filmteaser as FT, storyshort as ST
-                sec = _n(next((r.get("sec") for r in core.safe_rows("Specials") if str(r.get("id")) == str(row.get("video_key"))), 0)); at = _points(y, t, sec, round(sec * ST.turn_of(row.get("video_key")), 1), now, tease=FT.start(row.get("video_key")))
+                sec = _n(next((r.get("sec") for r in core.safe_rows("Specials") if str(r.get("id")) == str(row.get("video_key"))), 0)); at = _points(y, t, sec, round(sec * ST.turn_of(row.get("video_key")), 1), now, **({"tease": tz} if (tz := FT.start(row.get("video_key"))) else {}))
             except Exception as e: at = {}; log(f"lifetime: where the viewers of {y} were at second 3 was not read: {scrub(e)[:120]}", "WARN")
             if at: out["held"] = json.dumps(at)
             if at.get("3") is not None: out["at3"] = at["3"]

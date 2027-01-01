@@ -1939,7 +1939,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     said = units(script, voice, p); said = MEND.captions_anew(said) if p.get("anew") else said; parts = pieces(voice, p); total = sum(n for _a, _b, n in parts)
     mix = cut_sound(os.path.join(src, "film.mp4"), parts, os.path.join(wd, "mix.wav"), loud=True)
     voices = cut_sound(os.path.join(src, "voice.wav"), parts, os.path.join(wd, "voice.wav"))
-    from whatifs import filmteaser as FT; silent, mix, voices, said, total = FT.add(lid, st, p, long_, script, voice, wd, src, silent, mix, voices, said, parts, total, keep=None if joined else (lambda: _keep(lid, st, now)), now=now)      # JOB 109: after the story's own end, the film's teaser
+    from whatifs import filmteaser as TEASE; silent, mix, voices, said, total = TEASE.add(lid, st, p, long_, script, voice, wd, src, silent, mix, voices, said, parts, total, keep=None if joined else (lambda: _keep(lid, st, now)), now=now)      # JOB 109: after the story's own end, the film's teaser
     from whatifs import voiceheard as VH
     VH.duck_file(mix, voices, said); chk = VH.check_file(mix, voices, said)      # the scene as cut, held to the same law as the film it came from
     if chk and chk["fail"]:
@@ -1951,7 +1951,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     if p.get("hook"):
         hook_png = os.path.join(wd, "hook.png")
         hook_overlay(p["hook"], hook_png)
-    ass = captions(said, os.path.join(wd, "captions.ass"), small=small_writing(script, ep, str(long_.get("title") or ""), silent, total, MEND.last_words(script, p, long_.get("title"))) + FT.small(p))
+    ass = captions(said, os.path.join(wd, "captions.ass"), small=small_writing(script, ep, str(long_.get("title") or ""), silent, total, MEND.last_words(script, p, long_.get("title"))) + TEASE.small(p))
     out = join(silent, mix, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png, back=not p.get("loops"))
     if joined:
         text = "\n".join(u["text"] for u in said); lost = CF.missed(out, voices, said)
@@ -1963,7 +1963,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     cov = cover(shot, p.get("hook") or long_["title"], os.path.join(wd, "cover.jpg"))
     text = "\n".join(u["text"] for u in said)
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": title, "format": STR.FORM, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "", "premise": str(long_["title"])[:300], "hook": "story",
-           "script": text, "sec": round(total, 2), "slate": f"{ST.MARK}{lid}.{p['scene']}", "turns": f"story_scene_of={lid};story_scene={p['scene']}" + (f";follow_up={p['follow_up']}" if p.get("follow_up") else "") + FT.turns(p),
+           "script": text, "sec": round(total, 2), "slate": f"{ST.MARK}{lid}.{p['scene']}", "turns": f"story_scene_of={lid};story_scene={p['scene']}" + (f";follow_up={p['follow_up']}" if p.get("follow_up") else "") + TEASE.turns(p),
            "line_map": _line_map(said)}
     g = STR.gate(ep, "short", [("story_script", "", f"a scene of the public film {lid}, lines {p['i']} to {p['j']}, in the words its voices spoke", "a scene of ours that is whole and cut once")])
     from whatifs import handback as HB

@@ -316,7 +316,8 @@ def unit(t, voice, script, total):
 def words_line(t, total):
     """The one line on screen, as scenecut.captions takes a small writing: (from, to, words, x, y, anchor)."""
     name = " ".join(str(S("CHANNEL_NAME") or "").split()); text = f"FULL FILM: {name.upper()}" if name else "FULL FILM ON YOUTUBE"
-    px = max(56, min(WORDS_PX, int(WORDS_PX * 22 / max(22, len(text)))))
+    from whatifs import scenecut as SC, shortab as AB
+    W, H = SC.SIZE; px = AB._fit(text, WORDS_PX, W - 2 * SC.EDGE, W, H, AB.measure(H))      # one line inside the free width: the right 15 per cent holds the apps' buttons
     return (round(total, 3), round(total + t["s"], 3), f"{{\\fs{px}\\b1\\1a&H00&\\3a&H00&\\bord5}}{text}", 540, WORDS_Y, 2)
 
 
