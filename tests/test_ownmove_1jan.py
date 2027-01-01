@@ -143,15 +143,18 @@ def test_acting_in_name_only_is_refused_and_every_report_says_how_far_they_acted
     """1 Jan 2027: a clip in which only the camera, a blink or the breath moves is no acting: it goes to the next maker."""
     d, n = room; _run(d, "auto.py", d, n, os.path.join(d, "act.mp4")); rep = json.load(open(os.path.join(d, "act.report.json"))); a = next(q for q in rep["acted"] if q["does"]); assert not rep["refused"] and a["face"] > .15 and a["turn"] > .1 and os.path.getsize(os.path.join(d, "act.mp4")) > 1000
     e = eye("still")
-    for p in e["people"]: p.update(eyes=[], brows=[], mouth=None, feels="calm", becomes="calm")
+    for p in e["people"]: p.update(brows=[], mouth=None, feels="calm", becomes="calm")      # eyes alone: they look about and blink, and no face changes
     rep = _again(d, n, "own_dull", "The wind is quiet.", e); assert rep["act"] == "still", rep["why"]
-    _run(d, "auto.py", d, "own_dull", os.path.join(d, "dull.mp4")); rep = json.load(open(os.path.join(d, "dull.report.json"))); assert "nobody's face would change" in rep["refused"] and not rep["movement"] and not os.path.exists(os.path.join(d, "dull.mp4")), rep["acted"]
+    _run(d, "auto.py", d, "own_dull", os.path.join(d, "dull.mp4")); rep = json.load(open(os.path.join(d, "dull.report.json"))); assert "nobody would act" in rep["refused"] and not rep["movement"] and not os.path.exists(os.path.join(d, "dull.mp4")), rep["acted"]
 
 
-def test_a_deed_too_small_for_a_phone_is_refused(room):
-    """1 Jan 2027: a fist that was up already and went a finger's breadth, children who were drawn no closer: the deed has its own measure."""
-    d, n = room; e = eye("draw_close", (380, 230)); rep = _again(d, n, "own_far", "One draws the other closer.", e); assert rep["act"] == "draw_close", rep["why"]
-    _run(d, "auto.py", d, "own_far", os.path.join(d, "far.mp4")); rep = json.load(open(os.path.join(d, "far.report.json"))); assert "too small to be seen" in rep["refused"] and not os.path.exists(os.path.join(d, "far.mp4"))      # nobody is in the arms of the one who draws
+def test_a_body_that_cannot_do_the_deed_says_it_with_the_head_and_is_not_folded(room):
+    """1 Jan 2027: one who kneels with both hands on the ground cannot rise: the head goes up, the face opens. And every body does the largest deed it bears (Person.fit)."""
+    d, n = room; e = eye("rise", (380, 60)); p = e["people"][0]; p["low"] = "kneels"
+    for a in p["arms"]: a.update(free=False, holds="the ground")
+    rep = _again(d, n, "own_kneel", "One of them slowly rises.", e); assert rep["act"] == "rise", rep["why"]
+    _run(d, "auto.py", d, "own_kneel", os.path.join(d, "kneel.mp4")); rep = json.load(open(os.path.join(d, "kneel.report.json"))); b = rep["bears"][0]; a = next(q for q in rep["acted"] if q["does"])
+    assert b["head_says_it"] and not rep["refused"] and a["face"] >= .05 and max(t["stretch"] for t in rep["tries"]) < .05 and os.path.getsize(os.path.join(d, "kneel.mp4")) > 1000, rep
 
 
 def test_a_joint_outside_the_outline_is_a_no(room):

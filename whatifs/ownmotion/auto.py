@@ -7,8 +7,8 @@ import numpy as np, cv2, math; from puppet import *; import puppet, fx, find
 A_ = np.float64; VC = A_((VW / 2, VH / 2)); GW, GH = (428, 241) if VW > VH else (241, 428); FPS = 24; AMT = [1.]      # AMT: the self-check lessens the movement when a picture is not as beautiful as the painting
 FULL, NEAR, FACE, LONG = 2.0, 1.6, 2.0, 2.5      # the crop law: the whole painting for two seconds; then up to 1.6 times; up to 2.0 only for a face or a hand and 2.5 seconds at most
 # what a feeling does to a face, in shares of the head's half width: brow inside, outside, both (up +), lid, size of the eyes, corners of the mouth, a shut mouth opens, width and height of the mouth
-FACE_LEAST = .08      # in radii of the head (Person.acted): under it no face has changed
-NEED = dict(look=("turn", .12), nod=("turn", .10), shake_head=("turn", .12), lean_in=("go", .35), lean_back=("go", .35), rise=("go", .26), sink=("go", .26), raise_hand=("arm", .90), lower_hand=("arm", .80), plead=("arm", .55), laugh=("go", .16), sob=("go", .12), talk=("face", .12), chew=("face", .08), hold=("go", .12), swing=("go", .70), draw_close=("near", .22))      # and so far must the deed itself go
+SEEN = dict(path=.45, face=.05, arm=.20, go=.20, turn=.08, small=.03)      # in radii of the head (Person.acted): a hand or the head goes this far, or the face changes this much; or two small acts at once. Set anew from the judge's answers
+HEADUP = dict(rise=-1., raise_hand=-1., lean_back=-1., laugh=-1., sink=1., lower_hand=1., sob=1., lean_in=.6, draw_close=.8, plead=-.6, hold=.7, swing=-.8)      # the same meaning with the head alone, for a body that cannot do the deed: up (-) or down (+)
 MO = dict(angry=dict(bi=-.085, bo=.03, by=-.015, lid=.22, mc=-.05, mw=.95, mh=1.25), afraid=dict(bi=.09, bo=-.01, by=.05, big=1.12, mc=-.05, mo=.13, mw=.9, mh=1.25), amazed=dict(bi=.03, bo=.04, by=.10, big=1.15, mo=.17, mw=.84, mh=1.35), sad=dict(bi=.10, bo=-.05, by=.01, lid=.25, mc=-.08, mw=.9, mh=.85), happy=dict(by=.06, bo=.01, lid=.10, mc=.11, mw=1.2, mh=1.15), strain=dict(bi=-.09, by=-.03, lid=.34, mc=-.06, mw=1.15, mh=1.05), calm=dict(by=.05, mc=.04, big=1.04))
 MZ = dict(bi=0., bo=0., by=0., lid=0., big=1., mc=0., mo=0., mw=1., mh=1.); WIDE = ("swing",)
 def ease(t, at, dur, wind=.16, over=.07):
@@ -20,6 +20,7 @@ class Bare(Face):      # the face was already emptied by cut.py
 class Person:
     def __init__(s, n, i, p, act, T, seed, tgt, actor, plan):
         s.p, s.i, s.act, s.T, s.tgt, s.actor, s.plan = p, i, act, T, None if tgt is None else A_(tgt), actor, plan; h = p["head"]; s.r = r = p["size"]; s.c = A_(((h[0] + h[2]) / 2, (h[1] + h[3]) / 2)); s.half = A_(((h[2] - h[0]) / 2, (h[3] - h[1]) / 2)); b = p["box"]; R = rnd(seed * 31 + i * 7 + 1); s.ph = R.random(8) * TAU; neck, hip = A_(p["neck"]), A_(p["hip"])
+        s.sunk = p["low"] in ("water", "edge") and b[3] - max(hip[1], neck[1] + .8 * r) < 1.2 * r      # no leg is seen: the whole of him goes, water or the picture's edge hides where he ends
         hip[1] = max(hip[1], neck[1] + .8 * r); low = A_((hip[0], max(b[3], hip[1] + 30))); J = dict(hip=hip, neck=neck, head=s.c, low=low); wide = float(np.clip((b[2] - b[0]) / 2, .8 * r, 2.2 * r)); B = [("body", "hip", "neck", wide, 1), ("legs", "hip", "low", wide, 1), ("head", "neck", "head", r, 1)]; s.arms = []
         s.grip = None; s.carry = p["low"] in ("edge", "sits") and any(not a.get("free") and a.get("holds") and not find.FIXED.search(str(a["holds"])) for a in p["arms"])
         if s.carry: B = [b for b in B if b[0] != "legs"]; B[0] = ("body", "hip", "neck", 9999., 1)      # what both hands carry goes with the body as one piece
@@ -47,7 +48,7 @@ class Person:
                 if not ok.all() or z.mean() < .94: break
                 f["rise"] = d_
             e = min((q for q in s.feat if q["kind"] == "eye"), key=lambda q: abs(q["c"][0] - f["c"][0]), default=None); f["fall"] = max(.02 * r, (e["c"][1] - e["h"]) - (f["c"][1] + f["h"]) + .12 * e["h"]) if e else .03 * r
-        s.d = .5; s.open = bool(p.get("open"))
+        s.d = .5; s.open = bool(p.get("open")); s.bear = [1., 1.]; s.headup = 0.      # the share of the deed that the body and the hand bear (fit)
     # ---- what the body does at the moment t
     def sig(s, t):
         """all signals of the moment: v the deed, look (x, y) of head and eyes, lean, rise, tremble"""
@@ -71,25 +72,26 @@ class Person:
         elif k == "swing": o["sw"] = 9. * s.plan["dir"] * (1 - math.cos(TAU * max(0, t - at + .3) / 2.9)) / 2 * float(sm((t - at + .3) / .5)) * 1.25; o["sl"] = 7. * s.plan["dir"] * math.sin(TAU * max(0, t - at + .3) / 2.9 - .5) * float(sm((t - at + .2) / .6))
         elif k == "draw_close": o["lean"] = 4. * v * np.sign((s.tgt - s.c)[0] if s.tgt is not None else 1); o["up"] = -.26 * v; o["hy"] += .8 * v
         elif k.endswith("_hand"): o["hand"] = v; o["lean"] = 1.6 * v * np.sign((s.tgt - s.c)[0] if s.tgt is not None else 1)
+        if s.headup: o["hy"] += s.headup * (.75 * v + .25 * o["v2"]); o["tr"] = max(o["tr"], .25 * v)
         if s.actor: b = spring(t, s.b2, 1.6, 3.); o["hy"] += .55 * b; o["lean"] += (2.0 * b + 1.6 * o["v2"]) * (1 if s.c[0] > s.f.J["hip"][0] else -1); o["hand"] -= .22 * b * (o["hand"] > 0); o["acc"] = .62 * v + .38 * o["v2"] - .30 * float(sm((t - at - 1.1) / .5)) * (1 - float(sm((t - s.b2) / .15))) + .2 * b; o["side"] = .06 * v - .10 * o["v2"]      # the deed has an echo: nobody does one thing and freezes
         elif s.p.get("touches") and s.plan["act"] == "draw_close" and s.tgt is not None: w = ease(t, at + .12, s.plan["dur"]); g = np.clip((s.tgt - s.c) / (2 * r), -1, 1); o["side"] = .30 * np.sign(g[0]) * min(1., 2.5 * abs(g[0])) * w; o["up"] = .10 * w; o["lean"] = 5. * np.sign(g[0]) * w
         else: w = ease(t, s.b1, .5); o["lean"] += 1.6 * w * np.sign(s.c[0] - s.f.J["hip"][0] or 1) * (-1 if s.p.get("becomes", s.p.get("feels")) in ("afraid", "amazed") else 1); o["up"] += .035 * w * quiet
-        a = on * (1 - .5 * min(1, abs(v) * (abs(v) < .98))); o["up"] += a * .018 * math.sin(TAU * t / 2.5) * 1.6; o["breath"] = on * math.sin(TAU * t / 2.5); o["lean"] += a * .55 * noise(t, .55, 20 + s.i); o["hx"] += a * .10 * noise(t, .8, 40 + s.i); o["hy"] += a * .09 * noise(t, .7, 60 + s.i) + .05 * o["breath"]; o["tilt"] = a * 1.5 * noise(t, .6, 80 + s.i) + 3.5 * o["hx"] * (1 if s.p.get("seen") != "side" else .6); o["tr"] *= quiet; z = AMT[0]
+        a = on * (1 - .5 * min(1, abs(v) * (abs(v) < .98))); o["up"] += a * .018 * math.sin(TAU * t / 2.5) * 1.6; o["breath"] = on * math.sin(TAU * t / 2.5); o["lean"] += a * .55 * noise(t, .55, 20 + s.i); o["hx"] += a * .10 * noise(t, .8, 40 + s.i); o["hy"] += a * .09 * noise(t, .7, 60 + s.i) + .05 * o["breath"]; o["tilt"] = a * 1.5 * noise(t, .6, 80 + s.i) + 3.5 * o["hx"] * (1 if s.p.get("seen") != "side" else .6); o["tr"] *= quiet; z = AMT[0] * s.bear[0]
         if s.carry: o["lean"] *= .15; o["side"] = 0.; o["up"] *= .8
         for k_ in ("lean", "up", "side", "hx", "hy", "tilt", "acc"): o[k_] *= z
         o["ex"] += a * .18 * noise(t, .9, 100 + s.i) * (1 if int(t * 1.7 + s.i) % 2 else .2); return o
     def pose(s, t):
         f, r, o = s.f, s.r, s.sig(t); P = f.rest(); hold = {a["z"]: P["wr" + a["z"]].copy() for a in s.arms if a["fast"]}; q = o["tr"] * r * .012; sh = A_((noise(t, 11, 7 + s.i), noise(t, 11, 17 + s.i))) * q; up = [k for k, v in f.par.items() if v == "hip" and k != "low"]
-        if s.grip is not None: rot(f, P, "grip", o["sw"] * AMT[0]); rot(f, P, "hip", o["sl"] * AMT[0], only=["low"]); rot(f, P, "neck", .5 * o["sl"] * AMT[0], only=["head"])
-        if o["side"] and s.grip is None: shift(f, P, "hip", o["side"] * r, 0, keep=["low"])
-        if s.grip is None: rot(f, P, "hip", o["lean"], only=up); shift(f, P, "hip" if s.carry else "neck", sh[0], -o["up"] * r + sh[1]); rot(f, P, "neck", o["tilt"] - .45 * o["lean"] + o["hy"] * 2.5 * np.sign(s.c[0] - P["neck"][0] or 1) * (s.p.get("seen") == "side") + 2.4 * q / max(r * .012, 1e-6) * .2 * noise(t, 13, 27 + s.i), only=["head"]); P["head"] = P["head"] + (.05 * r * o["hx"], .05 * r * o["hy"])
+        if s.grip is not None: rot(f, P, "grip", o["sw"] * AMT[0] * s.bear[0]); rot(f, P, "hip", o["sl"] * AMT[0] * s.bear[0], only=["low"]); rot(f, P, "neck", .5 * o["sl"] * AMT[0] * s.bear[0], only=["head"])
+        if o["side"] and s.grip is None: shift(f, P, "hip", o["side"] * r, 0, keep=[] if s.sunk else ["low"])
+        if s.grip is None: rot(f, P, "hip", o["lean"], only=up); shift(f, P, "hip" if s.carry or s.sunk else "neck", sh[0], -o["up"] * r + sh[1]); rot(f, P, "neck", o["tilt"] - .45 * o["lean"] + o["hy"] * 2.5 * np.sign(s.c[0] - P["neck"][0] or 1) * (s.p.get("seen") == "side") + 2.4 * q / max(r * .012, 1e-6) * .2 * noise(t, 13, 27 + s.i), only=["head"]); P["head"] = P["head"] + (.05 * r * o["hx"], .05 * r * o["hy"])
         for a in s.arms:      # a hand that holds or leans stays: the body rises only as far as the arm is long
             if a["fast"]: z = a["z"]; v = P["sh" + z] - hold[z]; L = np.hypot(*v); m = 1.03 * max(np.hypot(*(f.J["sh" + z] - f.J["wr" + z])), .985 * (np.hypot(*(f.J["sh" + z] - f.J["el" + z])) + a["L"])); d = v / max(L, 1e-6) * min(0., m - L); shift(f, P, "neck", *d)
         for a in s.arms:
             z = a["z"]
             if a["fast"]: ik(f, P, "sh" + z, "el" + z, "wr" + z, hold[z], ("ha" + z,), 1.10)
             elif a["mine"] and s.tgt is not None:
-                g = s.tgt - f.J["ha" + z]; L = np.hypot(*g); u_ = g / max(L, 1e-6); g = g * min(1., .9 * a["L"] / max(L, 1e-6)); at, du = s.plan["at"], min(s.plan["dur"], .34); back = float(np.clip(1.25 * r - np.hypot(*g), 0, .85 * a["L"])) * AMT[0] * max(float(sm((t - at + .40) / .30)) * (1 - ease(t, at, du)), .8 * float(sm((t - s.b2 + .42) / .32)) * (1 - ease(t, s.b2, du))); w = o["hand"] if not s.plan.get("pump") else o["hand"] * (.55 + .45 * math.cos(TAU * 1.5 * (t - s.plan["at"] - s.plan["dur"]))) if t > s.plan["at"] + s.plan["dur"] else o["hand"]; side = A_((-g[1], g[0])) * .18 * math.sin(math.pi * float(np.clip(w, 0, 1))); w0 = P["wr" + z] + g * w + side - u_ * back; ik(f, P, "sh" + z, "el" + z, "wr" + z, w0, (), 1.08); d = P["wr" + z] - P["el" + z]; d0 = f.J["wr" + z] - f.J["el" + z]; th = math.atan2(d[1], d[0]) - math.atan2(d0[1], d0[0]) - 6 * math.sin(math.pi * float(np.clip(w, 0, 1))) * .02; h = f.J["ha" + z] - f.J["wr" + z]; P["ha" + z] = P["wr" + z] + (math.cos(th) * h[0] - math.sin(th) * h[1], math.sin(th) * h[0] + math.cos(th) * h[1])
+                g = s.tgt - f.J["ha" + z]; L = np.hypot(*g); u_ = g / max(L, 1e-6); g = g * min(1., .9 * a["L"] / max(L, 1e-6)) * s.bear[1]; at, du = s.plan["at"], min(s.plan["dur"], .34); back = float(np.clip(1.25 * r - np.hypot(*g), 0, .85 * a["L"])) * AMT[0] * s.bear[1] * max(float(sm((t - at + .40) / .30)) * (1 - ease(t, at, du)), .8 * float(sm((t - s.b2 + .42) / .32)) * (1 - ease(t, s.b2, du))); w = o["hand"] if not s.plan.get("pump") else o["hand"] * (.55 + .45 * math.cos(TAU * 1.5 * (t - s.plan["at"] - s.plan["dur"]))) if t > s.plan["at"] + s.plan["dur"] else o["hand"]; side = A_((-g[1], g[0])) * .18 * math.sin(math.pi * float(np.clip(w, 0, 1))); w0 = P["wr" + z] + g * w + side - u_ * back; ik(f, P, "sh" + z, "el" + z, "wr" + z, w0, (), 1.08); d = P["wr" + z] - P["el" + z]; d0 = f.J["wr" + z] - f.J["el" + z]; th = math.atan2(d[1], d[0]) - math.atan2(d0[1], d0[0]) - 6 * math.sin(math.pi * float(np.clip(w, 0, 1))) * .02; h = f.J["ha" + z] - f.J["wr" + z]; P["ha" + z] = P["wr" + z] + (math.cos(th) * h[0] - math.sin(th) * h[1], math.sin(th) * h[0] + math.cos(th) * h[1])
             else:
                 m = o["on"] * (1.4 * noise(t, .7, 200 + s.i * 3 + ord(z)) + 1.1 * o["breath"]) + 5. * o.get("beat", 0.) - .6 * o.get("sl", 0.); rot(f, P, "sh" + z, m - .4 * o["lean"]); rot(f, P, "el" + z, .9 * m)
                 if z == s.acc and abs(o["acc"]) > .01:      # the one limb that says it too: the hand comes up on the word, falls a little, comes again
@@ -111,6 +113,21 @@ class Person:
         f = s.f; P, o = s.pose(t); V, _ = s.verts(t, P, o); T_ = f.T
         if not hasattr(s, "_M"): U = f.V[T_]; s._M = np.linalg.inv(np.stack([U[:, 1] - U[:, 0], U[:, 2] - U[:, 0]], -1))
         U = V[T_]; G = np.stack([U[:, 1] - U[:, 0], U[:, 2] - U[:, 0]], -1) @ s._M; w = np.linalg.svd(G, compute_uv=False); return float(((w[:, 0] > 1.7) | (w[:, 1] < .45)).mean() + 10 * (np.linalg.det(G) < .03).mean())      # a piece that is folded over shows as a torn edge: ten times as bad
+    def far(s): return max(s.stretch(i / 12.) for i in range(0, int(s.T * 12), 2))
+    def fit(s):
+        """the largest deed this body bears without a fold: first the body, then the hand. A body that can go nowhere says it with the head, and the face says it stronger"""
+        for k in (0, 1) if any(a["mine"] for a in s.arms) else (0,):
+            if k == 0: s.bear[1] = 0. if any(a["mine"] for a in s.arms) else 1.
+            for a in (1., .85, .7, .55, .4, .28, .18):
+                s.bear[k] = a
+                if s.far() < .05: break
+            else: return False
+        if s.actor and s.act in HEADUP:
+            q = s.acted(s.T)
+            if max(q["go"], q["arm"]) < SEEN["path"]:
+                s.headup = HEADUP[s.act]
+                if s.far() >= .05: s.headup = 0.
+        return True
     def draw(s, st, t, td, n):
         P, o = s.pose(td); V, g = s.verts(td, P, o)
         if s.actor and s.act.endswith("_hand") and td > 1 / 12:
@@ -120,7 +137,7 @@ class Person:
     # ---- the face: the painted eyes, brows and mouth themselves, moved; a shut mouth opens as the painting draws open ones
     def mood(s, t, o):
         """from the painted feeling to the next one, on the word; stronger again on the second beat"""
-        a, b = s.p.get("feels"), s.p.get("becomes") or s.p.get("feels"); a, b = a if a in MO else "calm", b if b in MO else "calm"; v = ease(t, s.b1, .26, .10, .18); w = (.68 * v + .34 * o["v2"]) * (1 if s.actor else .8) + .05 * o["breath"] + .18 * o["tr"] * noise(t, 6, 300 + s.i) * o["on"]; M = {}
+        a, b = s.p.get("feels"), s.p.get("becomes") or s.p.get("feels"); a, b = a if a in MO else "calm", b if b in MO else "calm"; v = ease(t, s.b1, .26, .10, .18); w = (.68 * v + .34 * o["v2"]) * (1.25 if s.headup else 1.) * (1 if s.actor else .8) + .05 * o["breath"] + .18 * o["tr"] * noise(t, 6, 300 + s.i) * o["on"]; M = {}
         for q, z in MZ.items(): A, B = MO[a].get(q, z), MO[b].get(q, z); M[q] = z + ((B - z) - (.55 * (A - z) if a != b else 0)) * w
         return M
     def parts(s, t, o, g):
@@ -324,6 +341,7 @@ def main():
     D, n, out = sys.argv[1:4]; t0 = time.time(); s = Scene(D, n); rp = f"{os.path.splitext(out)[0]}.report.json"; rep = dict(name=n, movement=s.act, refused=s.why)
     if not s.act: json.dump(rep, open(rp, "w"), indent=1); print(n, "REFUSED:", s.why); return
     st = Stage(*[int(v) for v in os.environ.get("SIZE", "1920x1080" if VW > VH else "1080x1920").split("x")]); rep["seconds"] = s.T; rep["cut"] = s.cut; rep["lands"] = round(s.plan["at"] + .72 * s.plan["dur"], 2) if find.blow(s.act, s.words) else None      # where a sound belongs
+    fits = all([q.fit() for q in s.P])
     if out.endswith(".jpg"):
         F = [cv2.resize(s.frame(st, float(t)), (VW // 2, VH // 2), interpolation=cv2.INTER_AREA) for t in sys.argv[4:]]
         while len(F) % 3: F.append(F[0] * 0)
@@ -339,17 +357,16 @@ def main():
             r = beauty.ratio(im, ref); B.append(dict(t=round(i / FPS, 2), **{q: round(v, 3) for q, v in r.items()}))
         return B
     def dull():
-        """acting in name only. Somebody's face must change, and the deed itself must go far enough to be read on a phone (NEED). A thing that glides and the view in a glass are their own deed"""
+        """acting in name only: a phone would show nobody do anything (SEEN), however large the deed is that the body bears (Person.fit). A thing that glides and the view in a glass are their own deed"""
         rep["acted"] = A = [dict(who=q.p.get("who"), does=q.actor, **q.acted(s.T)) for q in s.P]
         if not s.P or s.act in ("glide", "aim"): return ""
-        if max(q["face"] for q in A) < FACE_LEAST: return "nobody's face would change"
-        if s.act == "still": return ""
-        k, least = NEED.get(s.act, ("go", .30)); d = next((q for q in A if q["does"]), A[0])
-        if s.act == "draw_close": w = next(q for q in s.P if q.actor); T_ = s.plan["at"] + s.plan["dur"] + .3; d["near"] = round(max([0., *(float(np.hypot(*(q.c - w.c)) - np.hypot(*(q.pose(T_)[0]["head"] - w.pose(T_)[0]["head"]))) / w.r for q in s.P if q is not w and q.p.get("touches"))]), 3)
-        return "" if d.get(k, 0.) >= least else f"the deed would be too small to be seen ({s.act}: {d.get(k, 0.)} of {least})"
+        d = next((q for q in A if q["does"]), A[0]) if s.act != "still" else max(A, key=lambda q: q["face"]); w = next((q for q in s.P if q.actor), s.P[0]); rep["bears"] = [dict(who=q.p.get("who"), body=q.bear[0], hand=q.bear[1], head_says_it=bool(q.headup)) for q in s.P]
+        if s.act == "draw_close": T_ = s.plan["at"] + s.plan["dur"] + .3; d["near"] = round(max([0., *(float(np.hypot(*(q.c - w.c)) - np.hypot(*(q.pose(T_)[0]["head"] - w.pose(T_)[0]["head"]))) / w.r for q in s.P if q is not w and q.p.get("touches"))]), 3)
+        if max(d["arm"], d["go"]) >= SEEN["path"] or d["face"] >= SEEN["face"] or sum((d["arm"] >= SEEN["arm"], d["go"] >= SEEN["go"], d["turn"] >= SEEN["turn"], d["face"] >= SEEN["small"])) >= 2: return ""
+        return f"nobody would act so that a phone shows it ({s.act}: hand {d['arm']}, head {d['go']}, turn {d['turn']}, face {d['face']} radii of the head)"
     for a in (1., .8, .6, .45):
-        AMT[0] = a; far = max(q.stretch(i / 12.) for q in s.P for i in range(0, int(s.T * 12), 2)) if s.P else 0.
-        if far >= .05: rep.setdefault("tries", []).append(dict(amount=a, stretch=round(far, 3))); low = []; continue
+        AMT[0] = a; far = max(q.far() for q in s.P) if s.P else 0.; low = []
+        if not fits or far >= .05: rep.setdefault("tries", []).append(dict(amount=a, stretch=round(far, 3))); continue
         B = look(10); low = [b for b in B if min(b["detail"], b["light"], b["colour"]) < .90]; rep.setdefault("tries", []).append(dict(amount=a, low=len(low), of=len(B), stretch=round(far, 3)))
         if len(low) <= .04 * len(B) and far < .05: break
     else: rep["movement"], rep["refused"] = "", "the moved picture does not stay as beautiful as the painting" if low else "a body would be pulled out of its shape"; json.dump(rep, open(rp, "w"), indent=1); print(json.dumps(rep)); return
