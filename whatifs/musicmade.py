@@ -612,6 +612,7 @@ def _buy(p, k, order, wd, ref, reader):
     from whatifs import comicfilm as CF, firsttry as FT, governor as G, sellers as SL, setfilm as SF, shorts2 as SH
     fid = p["id"]; kept = p["music"]; path = os.path.join(wd, f"music_{k + 1}.mp3"); one = price_usd(); want = order["secs"]
     bought = kept.setdefault("bought", {}); row = f"musicbought{k + 1}"      # a paid piece nobody has judged yet: its file, in his Drive, on the paper
+    if kept["asked"].get(str(k), 0) and os.path.isfile(path) and str(k) not in (kept.get("heard") or {}): bought.setdefault(str(k), os.path.basename(path))      # Job 125 (7): paid by a job that was killed before it was written down: heard first, never deleted
     while str(k) in bought or kept["asked"].get(str(k), 0) < TRIES:
         if str(k) in bought:
             if not os.path.isfile(path):
@@ -627,7 +628,6 @@ def _buy(p, k, order, wd, ref, reader):
         if left is not None and left < NEED_MIN: kept["faults"].append("no time left in this job"); return LATER
         if not CF._fits(p, inr + _looks_most_inr(p), "pictures") or not G.extras_allowed(inr, kind="film", ref=fid)[0]: kept["faults"].append("no room for it under the film's stop or the month"); return ""
         kept["asked"][str(k)] = kept["asked"].get(str(k), 0) + 1; kept["usd"] = round(kept["usd"] + one, 4); CF._keep(p)      # written down before the money goes: a killed job does not ask for ever
-        if os.path.exists(path): os.remove(path)
         words = order["words"] + (f"\n{said}" if (said := FT.taught("music")) else "")      # what came back before, this film's own first try with it
         try: SL.buy(KIND, words, fid, path, refs=[ref] if ref else ())
         except SL.Declined as e:
