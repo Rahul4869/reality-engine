@@ -77,6 +77,32 @@ def test_remarks_on_a_strong_story_count_only_where_it_holds_him_half(tmp_path):
         ask = Ask(answer, {}, place={"old": at(9), "new": "The kettle sang for him alone."}); told(tmp_path, ask, name); prompt = ask.of("telling_mend")["prompt"]; assert said in prompt and "STRETCH 6" not in prompt, name
 
 
+SOUND = ((8, 8, 8, 7, 8, 8, 8, 9, 8, 9, 10, 9, 9, 9, 10, 9, 8, 7, 6), (8, 8, 7, 6, 8, 8, 8, 9, 8, 9, 9, 9, 9, 10, 10, 9, 7, 6, 6), (8, 8, 8, 6, 8, 8, 8, 9, 7, 9, 9, 9, 9, 9, 10, 9, 7, 7, 6))      # what the real listener gave two sound stories, half minute by half minute (paid proof of 1 Jan 2027)
+
+
+def heard(pulls, **said): return {"stop": "", "why": "", "stay": True, "clear": True, "promise": 11, "turn": 15, "stretches": {}, "me": "", "kids": "", "told_early": "", "opens": "", "pulls": {str(k): v for k, v in enumerate(pulls, 1)}, **said}
+
+
+def half_minutes(): return [f"Kettle {k} sang for the baker." + " Then it was quiet." * 20 for k in range(1, 20)]
+
+
+def test_what_he_names_in_the_first_half_minute_counts_up_to_seven_and_later_up_to_five():
+    halves = half_minutes(); text = "\n\n".join(halves); assert TL._stretches(text) == halves; at = lambda k: f"Kettle {k} sang for the baker."; cost = "I kept waiting for the other story"
+    first = lambda v, k=1: [v if n == k else 8 for n in range(1, 20)]; said = lambda read: TL._named(read, text)[0]
+    lines = said(heard(first(6), opens=at(1), costs={"opens": cost})); assert any("promise another story" in l and cost in l for l in lines), "the first seconds decide the click and the stay: he named it and held it at 6, and our code threw it away"
+    for key in ("me", "told_early", "opens"):
+        for v, k, counts in ((7, 1, True), (8, 1, False), (5, 2, True), (6, 2, False), (6, 9, False)): assert bool(said(heard(first(v, k), **{key: at(k), "costs": {key: cost}}))) is counts, (key, v, k)
+    assert said(heard(first(7), stop=at(1), why="another film cut in")) and not said(heard(first(7, 2), stop=at(2), why="slow"))
+    both = heard(first(6), opens=at(1), costs={"opens": cost}, stop="Then it was quiet.", why="another film cut in"); one = TL._one_passage(both, halves); assert one["opens"] == at(1) and not one["stop"], "where the strange beginning sent him away at once, the beginning is mended, not the sentence he tripped over"
+
+
+def test_the_sound_stories_of_the_proof_are_still_left_alone():
+    halves = half_minutes()
+    for pulls in SOUND: assert TL._named(heard(pulls), "\n\n".join(halves))[:2] == ([], {}), pulls
+    named = {k: f"Kettle {n} sang for the baker." for k, n in (("me", 1), ("told_early", 18), ("opens", 1))}      # ... also if he had remarked on them
+    for pulls in SOUND: assert TL._named(heard(pulls, **named, costs={k: "I no longer fear for him" for k in named}), "\n\n".join(halves))[:2] == ([], {}), pulls
+
+
 # ------------------------------------------------------------------ both ways, without names
 def test_both_ways_stand_in_the_whole_story_and_every_word_of_each_can_be_had_back():
     ps = parts(); new = " ".join(sung("tea", 7) if k == 3 else p for k, p in enumerate(ps)); shown, n = TL._two_ways(L.STORY, new)

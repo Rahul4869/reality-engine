@@ -101,6 +101,7 @@ def _stretches(text):
 def _marked(text): return "\n".join(f"[{k}] {s}" for k, s in enumerate(_stretches(text), 1))
 NO_WANT = "nothing wanted next, after: "
 WEAK_PULL = "the wish to hear the next was only "
+FIRST_LEAST = 7      # of ten: in the first half minute what he names counts up to this pull: there the click and the stay are decided, and a wrong promise can hold him and still lose him (1 Jan 2027: the real listener named a strange opening and gave it 6)
 PULL_LEAST = 4      # of ten: a stretch that pulls no harder is where a viewer of a long film goes, in its tenth minute as in its first
 def _pull(x):
     try: return max(0, min(10, int(float(x["pull"]))))
@@ -187,14 +188,15 @@ def _at(place, parts):
     return 0
 
 def _backed(read, parts):
-    """What counts of an answer with pulls: a remark on one place counts only where he said what it took from him AND that half minute holds him half or less (settled 1 Jan 2027 before its proof; before it every stand-in listener found a place, also in our best story).
+    """What counts of an answer with pulls: a remark on one place counts only where he said what it took from him AND that half minute holds him half or less, the first one 7 or less (settled 1 Jan 2027; before it every stand-in listener found a place, also in our best story).
     What he would leave for and what is made for children count always. An answer without pulls counts as before."""
     pulls = read.get("pulls") if isinstance(read, dict) else None
     if not pulls: return read
     weak = (read.get("weak") or {}); said = {"stop": read.get("stop") if read.get("why") else "", "me": read.get("me"), "weak": weak.get("place") if weak.get("felt") else "", "told_early": read.get("told_early"), "opens": read.get("opens")}; at = {k: _at(v, parts) for k, v in said.items() if v}
     counts = lambda k: pulls.get(str(k), 10) <= PULL_LEAST + 1
-    out = dict(read, **{k: "" for k in ("stop", "me", "told_early", "opens") if read.get(k) and not counts(at.get(k)) and not (k == "stop" and "stay" in _noes(read))})
-    if said["weak"] and not counts(at.get("weak")): out["weak"] = dict(weak, felt=False)
+    remark = lambda k: counts(k) or k == 1 and pulls.get("1", 10) <= FIRST_LEAST
+    out = dict(read, **{k: "" for k in ("stop", "me", "told_early", "opens") if read.get(k) and not remark(at.get(k)) and not (k == "stop" and "stay" in _noes(read))})
+    if said["weak"] and not remark(at.get("weak")): out["weak"] = dict(weak, felt=False)
     if read.get("stretches"): out["stretches"] = {k: v for k, v in read["stretches"].items() if counts(int(k))}
     if _late(read) and not counts(1): out["promise"] = 1
     return out
@@ -223,6 +225,7 @@ def _one_passage(read, parts):
     """Of an answer about a story that came ready only the ONE passage that weighs most: one he would leave at or that is not for grown-ups, else the half minute that held him least, else one he named, else the first or the last ones."""
     of = _backed(read, parts); said = {k: of.get(k) for k in ("stop", "kids", "told_early", "opens", "me") if of.get(k)}; weak = (of.get("weak") or {}) if (of.get("weak") or {}).get("felt") else {}
     bare = {k: v for k, v in of.items() if k not in ("stop", "kids", "told_early", "opens", "me", "weak", "stretches", "promise", "turn")}; keep = {"stop": "", **bare}
+    if "opens" in said and "stop" in said and _at(said["stop"], parts) == _at(said["opens"], parts): return dict(keep, opens=said["opens"])      # a strange beginning sent him away at once: the beginning is mended, not the sentence he tripped over
     for k in ("stop", "kids"):
         if k in said and (at := str(_at(said[k], parts))) in (of.get("stretches") or {}): return dict(keep, stretches={at: of["stretches"][at]})      # the whole half minute is empty: it is told anew, not its one sentence
         if k in said: return dict(keep, **{k: said[k]})
