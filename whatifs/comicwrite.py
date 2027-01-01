@@ -1643,14 +1643,14 @@ def _prompt(*parts): return "\n\n".join(p for p in parts if p)
 
 ROOM = """You write the words of a story film of %s to %s minutes, %s
 THE LAW of these films follows. Every point of it is a rule for you, above all the section THE ARC AND THE ENDS."""
-SPINE = """STEP: THE SPINE. Find in the idea below the ONE great moment nobody forgets; every scene drives to it. Answer ONLY with this JSON:
+SPINE = """STEP: THE SPINE. Find in the idea the ONE great moment nobody forgets; every scene drives to it. Answer ONLY with this JSON:
 {"want": "what the hero wants", "secret": "what he hides, from whom", "rule": "the ONE rule of the power, one sentence",
  "bill": "what the power's own logic takes from the hero", "reasons": {"funny": "the first reason", "true": "the later, deeper one"},
  "scenes": [{"what": "one or two sentences", "join": "BUT or SO (first: empty)", "has": {"name": "what he has after the scene"}, "s": seconds, 15 to 50,
-  "seen": "what its picture shows", "clash": "from scene 3 on: two things the hero started that get in each other's way"}],
+  "seen": "what its picture shows", "clash": "from scene 3 on: two things the hero started that collide"}],
  "planted": [{"id": "one word", "plant": scene number, "pay": later scene number}],
  "first": "the first picture", "last": "it again, one thing changed",
- "first_again": "what it shows, back in the middle, that we could not know before",
+ "first_again": "what it shows, back in the middle, we could not know before",
  "gives_up": {"what": "what he loses for good, at most 12 words, with its number", "kind": "%(losses)s", "scene": its scene, "gets": "the person he gets instead"},
  "choice": {"could": "what would give him everything", "instead": "what he does", "own": "why the loss is his own"},
  "ways_out": [{"way": "how a viewer gets round the rule", "shut": "the picture that shuts it", "at": its second, at most 50}],
@@ -1660,15 +1660,15 @@ SPINE = """STEP: THE SPINE. Find in the idea below the ONE great moment nobody f
  "uses": [{"wish": "at most 12 words", "does": "what he does", "result": "SEEN at once", "scene": its scene, "place": "one word", "seen_by": "one|few|crowd|city"}],
  "send_on": {"line": "THE SEND-ON MOMENT: its one line, as said, at most 16 words", "who": "who does what then", "why": "why one sends it on", "answers": "what a friend types that this line answers, at most 12 words"},
  "mirror": "whom we all know, by a habit one sees, at most 14 words, no name",
- "carrier": "ONE plain word: a thing one can draw that carries the idea (a note, a number)",
- "dare": {"claim": "at most 14 words, bold, true in the film, a viewer would argue", "ask": "at most 14 words, asks the viewer about himself; it names nobody of the film, nor does the claim", "a": "one answer, at most 25 letters", "b": "the other", "for": "why a, as seen, never how it ends", "against": "why b"},
+ "carrier": "ONE plain word: a thing one can draw that carries the idea",
+ "dare": {"claim": "at most 14 words, bold, true in the film, a viewer would argue", "ask": "at most 14 words, asks the viewer about himself; it names nobody of the film, nor does the claim", "a": "one answer, at most 25 letters", "b": "the other", "for": "why a, as seen in the first half, never how it ends", "against": "why b, the same way"},
  "desc_hook": ["one", "two"]}
 9 to 20 scenes; each changes who has what; 3 to 4 people, everyone who speaks among them; 2 or 3 ways out; at least 3 carries.
 The first deed of the power, or the first impossible event without a power, is done by second 5; no line before it may explain, except who he is. Right (two lines): "the god's eyes are open", "the god's first deed is done". Wrong (two lines): "the rule is ...", "what happened before ...".
 6 to 12 uses: each grants an everyday wish the viewer has had, seen within five seconds, bigger than the last, before more people, the first by second 5; never a thing a phone call could settle.
 A use, made up: a pencil draws a boat, it floats.
 FRIEND TO FRIEND, never an advert. For one day he hears what people think: mirror "You know who says 'I'm fine' with both fists shut."; answers "All good, don't worry" (line "Third time today."); dare, splits friends, both sides cost: ask "Would you switch it off again?", a "leave it on", b "switch it off", for "One of them meant every kind word.", against "Only one did." / A way out, made up: "I'll wear headphones"; at 40 s he hears his own name.
-Only if the idea shuts all into one place: "one_place": true, "one_place_why": "the reason"; else neither.""" % {"voices": "|".join(VOICE_KEYS), "losses": "|".join(LOSSES)}
+Only if the idea shuts all into one place: "one_place": true, "one_place_why": "the reason".""" % {"voices": "|".join(VOICE_KEYS), "losses": "|".join(LOSSES)}
 PLOT_WORDS = (("6 to 12 uses: each grants an everyday wish the viewer has had, seen within five seconds, bigger than the last, before more people, the first by second 5; never a thing a phone call could settle.",
                "6 to 12 uses: each grants a wish the viewer really has, at a size nobody has ever seen, against something that should win; its result is seen at once, each is bigger than the last and before more people, the first is done by second 5; never a household chore, never a thing a phone call could settle."),
               ("A use, made up: a pencil draws a boat, it floats.", "A use, made up: the flood stands at the last street; he says one word, and a mountain rises under the whole town."),
@@ -1875,7 +1875,7 @@ def _shown_windows(lines, W, ks):
 
 
 DESC_ASK = "desc_hook: two sentences to open the text under the film, 60 to 150 letters each: the situation and what can be lost; never how it ends, never the title."      # 27 Dec 2026: beside the spine, not in SPINE (its letters are capped)
-SPINE_GOOD = " A spine stands when he gives up after the middle scene and no later scene holds the lost thing; the uses begin by scene 2, in 4 places or more, half of them seen by a crowd or a city, at most two seen by one, the widest audience again in the last third, no two wishes alike, never three scenes in a row without one; a stranger who reads only the scenes can tell the rule and the loss."
+SPINE_GOOD = " A spine stands when he gives up after the middle scene and no later scene holds the lost thing; the uses begin by scene 2, in 4 places or more, half of them seen by a crowd or a city, at most two seen by one, the widest audience again in the last third, no two wishes alike, never three scenes in a row without one; from the scenes alone a stranger tells the rule and the loss."
 DESC_ASK += SPINE_GOOD      # Q1: with DESC_ASK it reaches the spine's writer and its mender
 PIECES_ASK = ('\nIn the spine JSON also "pieces": the THREE little stories of the film, chosen NOW, before its scenes are ordered, each [{"scenes": [its first scene, its last scene], "who": "who it is about", "can": "what he can do",'
               ' "deed": "what he does", "turn": "what turns", "ends": "how it ends", "end_kind": "laugh|shock|reversal", "last_line": "its last line, at most 16 words, as it will be said"}]: each of 25 to 45 seconds of the film,'
