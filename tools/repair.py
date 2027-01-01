@@ -271,6 +271,9 @@ def _ahead(err):
     """THE CALENDAR (22 Dec 2026): the monthly look (lookahead.yml) found a day still to come on which our own checks fail. He is told, once for each day and
     find, and nothing is bought: a repair is proven on today's clock, which does not show this fault. A look that could not be made is told the second time."""
     job = os.environ.get("WF_NAME", ""); day = re.search(r"^LOOK AHEAD (\d{4})-(\d\d)-(\d\d)$", err, re.M); bad = re.findall(r"^(?:FAILED|ERROR) (.+)$", err, re.M)
+    if bad and (gone := [b for b in bad if b.startswith("a library of constraints.txt")]):      # 1 Jan 2027: nothing stands still, the machines take the newest one inside our bounds meanwhile
+        main_failed(f"{gone[0]}. The machines take the newest one in its place meanwhile, which nobody has proven. tools/lock.py make writes the list anew", key=f"ahead|{gone[0]}"); bad = [b for b in bad if b not in gone]
+        if not bad: return
     if day and bad:
         import calendar
         main_failed(f"the pipeline tried its own checks on a day still to come, {int(day[3])} {calendar.month_name[int(day[2])]} {day[1]}, and {len(bad)} of them failed there (first: {bad[0]}). "
