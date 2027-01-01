@@ -546,6 +546,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/filmjudge.py | The film judge: the code half and the model half of one judge of a finished Short, and the run that proves it on named top Shorts. |
 | whatifs/filmlaws.py | THE TEN LAWS OF A FILM'S PAPER (26 Dec 2026): faults(paper, kind) says what a paper breaks, one plain sentence each. |
 | whatifs/filmmodels.py | Every paid model a story film cannot be made without, and what the pipeline does the day its maker ends one. |
+| whatifs/filmteaser.py | THE FILM'S TEASER: every upright Short cut out of a long film ends with 3 to 5 seconds that make a stranger want that whole film. |
 | whatifs/finish.py | The finishing look of a painted scene: one light for the whole scene, colour, depth, glow and crisp lines, in the pass that encodes it. |
 | whatifs/firstrun.py | v12 B10 step 10: the first-run verification is code (issues 18, 92, 117, 212, 214; 01 section 12). |
 | whatifs/firsttry.py | The long film's first-try book: one row a finished or given-up film, the steps right at their first go, what was made again and what its second goes cost. |
@@ -598,6 +599,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/meta_keys.py | Meta renewal instructions and the last known state of the two publishing keys. |
 | whatifs/microscope.py | Retention Microscope: second-by-second retention turns shot types into boosters or killers for the writer's brief. |
 | whatifs/models.py | Model discovery (names never typed in code), Claude and Gemini calls with prompt caching and routing, JSON repair, fallback and fake mode. |
+| whatifs/monday.py | Monday's choice: every paper carries a wish label and once a week the next four films are chosen out of what lies ready. |
 | whatifs/motion.py | The motion ladder (Visual Production, D6): the moving seconds of a video as a budget - placed by code on lines that can show a whole clip, cut by one rule the renderer and the checks share, and found again on the finished file. |
 | whatifs/movers.py | WHO MOVES A PAINTED SCENE (cell MOVERS): when the film machine refuses, is empty or is shut, the next maker on the list takes the scene in the same visit, inside the film's own money. |
 | whatifs/moves.py | THE MOVE LAW's measure (27 Dec 2026): the share of the picture that moves by itself in a finished silent film, the camera taken out - oc/motion_beside.py as a function, per row and for the film. |
@@ -670,6 +672,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/samples.py | The desk's sample runs (workflow Sample): the gate, the books and his private copy, on main's own prices and stops. |
 | whatifs/scenecut.py | THE UPRIGHT SCENE: a Short, an Instagram reel and a Facebook reel are one scene of a public film of our stage, drawn again by an upright camera, never cut out of the wide picture. |
 | whatifs/scenedirector.py | WHO DIRECTS A FLOWING FILM'S SCENES: the strongest writer (cell SCENE_DIRECTOR_ROLE), the second reader where the money or the model does not carry it, and what that costs a film more. |
+| whatifs/scenemend.py | A Short out of a long film: told back before it is chosen, mended once after a no of the film judge. |
 | whatifs/scenerules.py | THE VIEWERS' RULES ON A FILM'S SCENES, checked by code before a picture is bought, and one question more in the look at every painting. |
 | whatifs/scenes.py | Drawn by code (D6): which explaining moments of a long video carry a drawn scene - the arm, the writer's one call, the check that every word, number, pair and arrow is the script's own, the plan's report. |
 | whatifs/score.py | THE MUSIC FOLLOWS THE STORY: a long film's score, part by part (borders, moods, pieces, joins, tension, one silence, the bed's level). |
@@ -862,6 +865,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/stage_frames.py | Three standard frames of the stage, drawn and compared with the kept ones, so that a change which alters every picture is red by itself. |
 | tools/staircase.py | THE STAIRCASE: how many long films and Shorts a month carries, step upon step, asked of the planner itself (governor.long_kept, costguard.month_counted). python tools/staircase.py [OUT.md]; one walk alone: --one LADDER MONTH STEP. |
 | tools/sweep.py | Episode-id sweep: runs the whole fake pipeline once per FIXED episode id (the fake pipeline is seeded by the id) and writes one RESULT line per id; every hold, crash or warning class it shows is a fault to trace. |
+| tools/told_proof.py | By hand only, paid (about Rs 4, never over Rs 15): does the real chooser name a scene nobody can follow without the film, and is a smeared hand found? |
 | tools/tree_seen.py | Tree seen: answers whether a successful Checks run already tested this commit's exact tree, so a commit on main is not tested twice. |
 | tools/ugly_film.py | The ugly film of a story as a silent film to watch. |
 | tools/yearlife.py | A coarse year of the pipeline with the real commands, a moved clock and stand-ins (WI_FAKE=1), a visit every six hours, no network. |
