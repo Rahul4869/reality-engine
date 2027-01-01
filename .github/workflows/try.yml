@@ -1,0 +1,43 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p out fonts; pip install -q -c constraints.txt numpy opencv-python-headless; export WI_FAKE=1 PYTHONUTF8=1; echo aW1wb3J0IHN1YnByb2Nlc3MsIG51bXB5IGFzIG5wLCBjdjIKZnJvbSB3aGF0aWZzIGltcG9ydCByZW5kZXIgYXMgUk4sIGJyZWFrb3V0IGFzIEJSSywgdHJ1ZWNvbG91ciBhcyBUQwpkZWYgdGVzdF96KHRtcF9wYXRoLCBzZXR0aW5nLCBtb25rZXlwYXRjaCk6CiAgICBtb25rZXlwYXRjaC5zZXRhdHRyKFJOLCAid29ya19zaXplIiwgbGFtYmRhOiAoMTkyMCwgMTA4MCkpOyBtb25rZXlwYXRjaC5zZXRhdHRyKFJOLCAib3V0X3NpemUiLCBsYW1iZGE6ICgxOTIwLCAxMDgwKSkKICAgIGltZyA9IHN0cih0bXBfcGF0aCAvICJzLnBuZyIpOyBzdWJwcm9jZXNzLnJ1bihbImZmbXBlZyIsICItdiIsICJlcnJvciIsICIteSIsICItZiIsICJsYXZmaSIsICItaSIsICJ0ZXN0c3JjMj1zaXplPTE5MjB4MTA4MDpkdXJhdGlvbj0xIiwgIi1mcmFtZXM6diIsICIxIiwgaW1nXSwgY2hlY2s9VHJ1ZSkKICAgIHNldHRpbmcoIkxJRkVfTEFZRVJfT04iLCAiRkFMU0UiKTsgc2V0dGluZygiUEFSVElDTEVTX09OIiwgIkZBTFNFIik7IHNldHRpbmcoIkNBTUVSQV9NT1RJT04iLCAiZHluYW1pYyIpOyBvdXQgPSBvcGVuKCJvdXQvYWxpdmUudHh0IiwgInciKTsgbWluZSA9IEJSSy5fZnJhbWVzCiAgICBkZWYgdmFyaWFudCh2ZiwgbGltKToKICAgICAgICBkZWYgZihwYXRoLCBmcHM9Miwgd2lkdGg9MzIwLCBvbGRfZ3JleT1GYWxzZSk6CiAgICAgICAgICAgIHcwLCBoMCA9IFtpbnQoeCkgZm9yIHggaW4gc3VicHJvY2Vzcy5ydW4oWyJmZnByb2JlIiwgIi12IiwgImVycm9yIiwgIi1zZWxlY3Rfc3RyZWFtcyIsICJ2OjAiLCAiLXNob3dfZW50cmllcyIsICJzdHJlYW09d2lkdGgsaGVpZ2h0IiwgIi1vZiIsICJjc3Y9cD0wIiwgcGF0aF0sIGNhcHR1cmVfb3V0cHV0PVRydWUsIHRleHQ9VHJ1ZSkuc3Rkb3V0LnN0cmlwKCkuc3BsaXQoIiwiKVs6Ml1dOyBoID0gaW50KHJvdW5kKGgwICogd2lkdGggLyB3MCAvIDIpICogMik7IGcgPSB2Zi5lbmRzd2l0aCgiZ3JheSIpOyBjID0gMSBpZiBnIGVsc2UgMwogICAgICAgICAgICByYXcgPSBzdWJwcm9jZXNzLnJ1bihbImZmbXBlZyIsICItdiIsICJlcnJvciIsICItaSIsIHBhdGgsICItdmYiLCB2Zi5mb3JtYXQoZj1mcHMsIHc9d2lkdGgsIGg9aCksICItZiIsICJyYXd2aWRlbyIsICItIl0sIGNhcHR1cmVfb3V0cHV0PVRydWUpLnN0ZG91dDsgbiA9IGxlbihyYXcpIC8vICh3aWR0aCAqIGggKiBjKTsgcCA9IG5wLmZyb21idWZmZXIocmF3WzpuICogd2lkdGggKiBoICogY10sIG5wLnVpbnQ4KS5yZXNoYXBlKChuLCBoLCB3aWR0aCkgaWYgZyBlbHNlIChuLCBoLCB3aWR0aCwgMykpCiAgICAgICAgICAgIGlmIGc6IHJldHVybiBwCiAgICAgICAgICAgIHJldHVybiBucC5zdGFjayhbbnAucmludChjdjIuY3Z0Q29sb3IoeCwgY3YyLkNPTE9SX1JHQjJHUkFZKSAqICgyMTkgLyAyNTUgaWYgbGltIGVsc2UgMSkgKyAoMTYgaWYgbGltIGVsc2UgMCkpLmFzdHlwZShucC51aW50OCkgZm9yIHggaW4gcF0pCiAgICAgICAgcmV0dXJuIGYKICAgIFYgPSAoKCJuZXcgY29kZSIsIG1pbmUpLCAoInBsYWluIGdyZXkiLCB2YXJpYW50KCJmcHM9e2Z9LHNjYWxlPXt3fTp7aH0sZm9ybWF0PWdyYXkiLCAwKSksICgiY29sb3VycyBmaXJzdCwgZnVsbCIsIHZhcmlhbnQoImZwcz17Zn0sZm9ybWF0PXJnYjI0LHNjYWxlPXt3fTp7aH0iLCAwKSksICgiNjAxIGZpcnN0LCBncmV5IiwgdmFyaWFudCgiZnBzPXtmfSxzY2FsZT1pbl9jb2xvcl9tYXRyaXg9YnQ3MDk6b3V0X2NvbG9yX21hdHJpeD1idDYwMSxmb3JtYXQ9eXV2NDQ0cCxzY2FsZT17d306e2h9LGZvcm1hdD1ncmF5IiwgMCkpKQogICAgZm9yIHRhZ2dlZCBpbiAoVHJ1ZSwgRmFsc2UpOgogICAgICAgIGlmIG5vdCB0YWdnZWQ6IFJOLlRDLkNPREVELCBSTi5UQy5UQUdTID0gImZvcm1hdD15dXY0MjBwIiwgKCkKICAgICAgICBmb3Igb24sIHcgaW4gKCgiRkFMU0UiLCAiY291cnQiKSwgKCJUUlVFIiwgImNvdXJ0IiksICgiVFJVRSIsICJsYWIiKSwgKCJUUlVFIiwgIm9mZmljZSIpLCAoIlRSVUUiLCAib3V0ZG9vciIpKToKICAgICAgICAgICAgc2V0dGluZygiUEFSVElDTEVTX09OIiwgb24pOyBwID0gc3RyKHRtcF9wYXRoIC8gZiJme3RhZ2dlZH17b259e3d9Lm1wNCIpOyBSTi5fTEFTVFsibW92ZSJdID0gTm9uZTsgUk4ucGFyYWxsYXhfc2VnbWVudChpbWcsIHAsIDQgKiBSTi5mcHMoKSwgc2VlZD03LCBkZXB0aD1ucC5mdWxsKCgxMDgwLCAxOTIwKSwgMC41LCBucC5mbG9hdDMyKSwgbW92ZT0icHVzaF9pbiIsIHdvcmxkPXcpCiAgICAgICAgICAgIGdvdCA9IFtdCiAgICAgICAgICAgIGZvciBuYW1lLCB2IGluIFY6IEJSSy5fZnJhbWVzID0gdjsgZ290LmFwcGVuZChmIntuYW1lfSB7QlJLLmFsaXZlbmVzcyhwKVsnYWxpdmVfc2hhcmUnXX0iKQogICAgICAgICAgICBncmF5ID0gW1Zba11bMV0ocClbM10ubWVhbigpIGZvciBrIGluICgwLCAxLCAyKV07IG91dC53cml0ZShmInRhZ2dlZCB7dGFnZ2VkfSBwYXJ0aWNsZXMge29ufSB7d306IHtnb3R9OyBtZWFuIGdyZXkgbmV3L3BsYWluL2Z1bGwge1tyb3VuZChmbG9hdCh4KSwgMSkgZm9yIHggaW4gZ3JheV19CiIpOyBvdXQuZmx1c2goKQogICAgQlJLLl9mcmFtZXMgPSBtaW5lCg== | base64 -d > tests/test_zz_alive.py; python -m pytest -q --tb=short tests/test_zz_alive.py > out/t.txt 2>&1; rm tests/test_zz_alive.py; cat out/alive.txt; python -m pytest -q --tb=short tests/test_air_1jan.py tests/test_rule39_29dec.py tests/test_storyproof_24dec.py > out/own.txt 2>&1; tail -8 out/own.txt'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
