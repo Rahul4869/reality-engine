@@ -101,6 +101,7 @@ def test_the_films_real_sound_road_gives_the_great_blow_its_body(monkeypatch, tm
     setting("PHONE_BLOW_ON", "FALSE"); assert "phone_blows" not in _sound(monkeypatch, tmp_path, "OFF")
 
 
-def test_the_two_switches_ship_on_and_their_books_hold_them():
+def test_what_the_two_switches_ship_as_and_their_books_hold_them():
     from whatifs import decided as DEC
-    assert core.DEFAULTS["DEEP_VOICE_ON"][0] == core.DEFAULTS["PHONE_BLOW_ON"][0] == "TRUE" and {"DEEP_VOICE_ON", "PHONE_BLOW_ON"} <= set(DEC.NO_TRACE_NEEDED)
+    assert core.DEFAULTS["DEEP_VOICE_ON"][0] == "TRUE" and core.DEFAULTS["PHONE_BLOW_ON"][0] == "FALSE"      # heard blind on 1 Jan 2027: the body under a blow sounds false
+    assert {"DEEP_VOICE_ON", "PHONE_BLOW_ON"} <= set(DEC.NO_TRACE_NEEDED)

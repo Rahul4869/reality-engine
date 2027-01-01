@@ -28,7 +28,7 @@
  "TELL_KINDS_ON": "the kind stands on the film's paper (tell_kind) and in the narrator's mark (whatifs/tellkind.py); it is no law of the paper this check counts",
  "LAST_MENDS_ON": "the film's own paper keeps what was changed before its voice (last_mends, whatifs/beforevoice.py), a joined film's record its joins; it is no law of the paper this check counts",
  "DEEP_VOICE_ON": "K91: it lifts the middle of a thin line of a film's own voice; it is no law of the paper this check counts",
- "PHONE_BLOW_ON": "K91: its trace is the numbers on each film's own paper (phone_blows); it adds a body under a blow the paper already holds and is no law of the paper this check counts",
+ "PHONE_BLOW_ON": "K91, ships FALSE: two blind listeners called the added body false (hollow drum, wooden clunk, second knock), 1 Jan 2027. Where it is on, its trace is the numbers on each film's own paper (phone_blows); it adds a body under a blow the paper already holds and is no law of the paper this check counts",
  "VOICE_SAME_ON": "the film's own paper keeps the measure (voice_measure, whatifs/sameman.py) and what is other in it; it changes no film and is no law of the paper this check counts",
  "VOICE_EAR_ON": "the film's own paper keeps what was heard, named and which take stayed (voice_ear, whatifs/voiceear.py); it is no law of the paper this check counts",
  "VOICE_BREATH_ON": "it is how the narrator's one take is laid (whatifs/breath.py), heard by the sound checks of every film; it is no law of the paper this check counts",
