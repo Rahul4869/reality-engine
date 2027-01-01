@@ -64,7 +64,7 @@ def _retell_walk(p, kind, spent, setting, monkeypatch, wd):
     return [x for x, _p, _r in say.log]
 
 
-def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear=0, mended=False, held=False, retell="", kill="", paid=None, die_at=0, each_wait=None, fine=None):
+def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear=0, mended=False, held=False, retell="", kill="", paid=None, die_at=0, each_wait=None, fine=None, watcher=True):      # watcher=False: the stand-in check has no stranger
     from whatifs import besidehit as BH, comicfilm as CF, comicwrite as CW, models as M, paintfilm as PF, storyvoice as SV, viewer as VW
     monkeypatch.setattr(core, "WORK", os.path.join(road.wd, "work"))      # a walk of its own: the answers an earlier walk's film of the same name was given lie in its book and were not asked again
     stop = 500 if mended else 450      # 1 Jan 2027: Rs 450 was the stop of this resting road; the cell stands at Rs 1,500 and what ships stops at Rs 1,050 (comicfilm.cap_inr). A mended film with the reader of its changed scenes and the look beside a hit needs Rs 17 more
@@ -296,7 +296,7 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
     monkeypatch.setattr(cc, "verdict", verdict)
     # 1 Jan 2027 (4a44e2f0): the beside-hit look is asked in the stranger's one mend round (eyemend._beside), so the stand-in check has a stranger who stays and finds nothing wrong
     monkeypatch.setattr(cc, "viewer_inr", REAL_CC.viewer_inr, raising=False); monkeypatch.setattr(cc, "VOICE_NOTED", (), raising=False)
-    monkeypatch.setattr(cc, "stranger", lambda *a, **k: {"viral": True, "moments": [], "leave": [], "gone": None}, raising=False)
+    if watcher and cc is not REAL_CC: monkeypatch.setattr(cc, "stranger", lambda *a, **k: {"viral": True, "moments": [], "leave": [], "gone": None}, raising=False)
     from whatifs import storyrun as STR      # this is the road before the flowing scenes (PAINT_FLOW_ON FALSE, it does not ship), reckoned at the look's size of its day: measured at 3,540 tokens out on 1 Jan 2027 (92be4deb) its 14 sheets no longer fit under Rs 450. What ships is walked in tests/test_walk_30dec.py
     monkeypatch.setattr(STR, "LOOK_TOK", (6000, 300))
     lines = CG.paid_steps("long", seconds=sec, two_plots=True, ahead=True, half=True)
@@ -381,7 +381,7 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
     assert len([x for x in p.get("loud_paid") or [] if not x.endswith("b")]) >= (1 if at_most else 2) and door, (p.get("loud_paid"), door)
     for name in ("door", "loud cover look", "voice", "master_acting", "master_light", "paint_sheets", "picture paint", "paint_shots", "master_sound", "viewer tired", "viewer strips", "beside-hit"):
         if name.replace("master_", "") + " master" in left: continue
-        if name == "beside-hit" and stop == 450 and (sec > 510 or retell or fine is not None): continue      # an addition of the stranger's round (eyemend._beside): under this old stop it yields to the film itself; a usual film has it
+        if name == "beside-hit" and (not watcher or stop == 450 and (sec > 510 or retell or fine is not None)): continue      # an addition of the stranger's round (eyemend._beside): under this old stop it yields to the film itself; a usual film has it
         assert any(c == name or c.startswith(name) for c in calls), (name, sorted(calls))
     assert not [w for w in warns if "not paid for" in w or ("is left out" in w and not any(f"the {x} is left out" in w for x in left))], warns
 

@@ -440,7 +440,7 @@ def test_no_money_is_asked_where_there_is_no_stranger_to_ask(road, setting, monk
     booked = []
     real = CF._pays
     monkeypatch.setattr(CF, "_pays", lambda p, what, need, after: (booked.append(what), real(p, what, need, after))[1])
-    _film_walk(road, setting, monkeypatch, sec, mended=mended)
+    _film_walk(road, setting, monkeypatch, sec, mended=mended, watcher=False)
     assert "the stranger's look" not in booked, booked
 
 
