@@ -582,6 +582,7 @@ PICTURE_WRONG = GRAVE_WRONG + ("slides like a cutout", "hangs in the air", "stil
 SOUND_WRONG = ("silent blow", "too quiet", "too loud", "wrong mood", "words not understood", "sound at the wrong moment", "sounds made for children", "voice breaks off", "voice without the feeling", "wrong word", "voice of the wrong person")      # JOB 119 (6): the last one, a man for a girl, a child too old, is spoken again once (eyemend.voice_again)
 VOICE_NOTED = ("voice without the feeling", "wrong word")      # mend 5, VOICE-V4: after the pictures nothing is spoken again, so these are noted for this film and the next: no picture, no softer music
 PAINTING_WRONG = ("extra head or arm", "wrong person", "adult as child", "torn face", "wrong letters", "looks cheap", "looks made for children")      # what a new movement of the same painting does not take out (mend 7)
+PETTY_WRONG = ("looks cheap",)      # K83: nothing is painted or told anew for it
 MOMENTS_MOST, SOUNDS_LEAST = 4, 2      # so many moments of one answer; so many places the sound has in it, whatever the pictures fill
 STRANGER_Q = ("You are a stranger who found this video by chance; you watch it once, with its sound. Retell its story in one plain sentence. Then name at most four moments that would make you leave, and at most two more for the sound or the voice alone: "
               "the second, what looks or sounds wrong, and what you should see or hear instead in a few words. For the picture say one of (the first seven before all others): " + ", ".join(PICTURE_WRONG) + ". For the sound say one of: "
@@ -984,7 +985,10 @@ def _second_look(path, t, still, what, fid, d, k, again, painted=False):
 COVERED_Q = ("These are stretches of one drawn comic film, one after another, with their sound, {s} s in all. Looks said of them before they were covered: '{what}'. Is any of that still there, or anything else broken? "
              'Name ONLY what is broken, and at which second of THIS file. Answer ONLY with this JSON: {{"broken": [{{"second": 0, "what": "<a few words>"}}]}}; an empty list when nothing is.')
 
-def covered_look(path, what, fid, seconds, again=None, painted=False):
+WHERE_Q = ("This is one finished drawn film with its sound, {s} s. A look said of it, without naming a second: '{what}'. At which seconds of THIS file is that to be seen or heard? "
+           'Name ONLY the seconds where it plainly is. Answer ONLY with this JSON: {{"broken": [{{"second": 0, "what": "<a few words>"}}]}}; an empty list when it is at no one place.')
+
+def covered_look(path, what, fid, seconds, again=None, painted=False, ask=COVERED_Q):
     """The one small look at the covered stretches of a film, joined (badsecond): the seconds of what is still broken, [] = nothing; None = nobody could look."""
     from whatifs import governor as G
     try:
@@ -992,7 +996,7 @@ def covered_look(path, what, fid, seconds, again=None, painted=False):
         if not (float(G.production_room_inr()) >= need and (SURE_ROOM is None or SURE_ROOM(need))): return None
         road = again or (lambda s, prompt, ep: _watch(s, prompt, seconds, ep))
         for _try in range(2):
-            broken = read_look(road(path, _named(COVERED_Q, painted).format(s=f"{seconds:.0f}", what=what), fid), "second", seconds + 1)
+            broken = read_look(road(path, _named(ask, painted).format(s=f"{seconds:.0f}", what=what), fid), "second", seconds + 1)
             if broken is not None: return [t for t, _w in broken]
     except Exception as e: log(f"comic check: {fid}: its covered stretches were not looked at ({scrub(str(e))[:100]})", "WARN", fid)
     return None

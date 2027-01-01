@@ -236,7 +236,7 @@ def read_all(p, script, wd, made, rows, clock, ask, system, prompt, room, kept, 
     if left := kept["unread"]: say(f"looked at scenes {ns[0]} to {kept['seen']} and not at scenes {left[0]} to {left[-1]}: these stand unjudged, as the director told them" if kept["seen"] else "looked at no scene: all stand unjudged, as the director told them")
 
 
-def supervise(p, script, wd, made, rows, clock, ask, turn=0):
+def supervise(p, script, wd, made, rows, clock, ask, turn=0, doubts=()):
     """The director's answer (flowplan.direct) read through once and mended. No answer, no money or an unreadable answer: it stands as it came, with one line in the log. No scene is asked for twice:
     that it was asked is written on the paper before the call leaves, and what was answered is kept there for a second job."""
     if not on(): return made
@@ -245,7 +245,9 @@ def supervise(p, script, wd, made, rows, clock, ask, turn=0):
     try:
         painted = script["painted"]; kept = painted.get("supervisor"); told = _sign(made)
         if not kept:
-            prompt = prompt_of(made, rows, clock); n = len(made["scenes"]); system = order(); room = answer_room(system, prompt, n)
+            prompt = prompt_of(made, rows, clock); n = len(made["scenes"])
+            if doubts: prompt += "\nSETTLE THESE TOO, each in its scene: " + "; ".join(f"scene {k}: {d}" for k, d in doubts)[:1200]      # K83: what code could not settle of clothes and things; no asking of its own
+            system = order(); room = answer_room(system, prompt, n)
             if not room or not affords(p, math.ceil(n / 4) + min(FP.CASTS_MOST, math.ceil(len(made["people"]) / 4))):
                 say("was not asked: no money for it inside its own sum and the film's stop: the director's scenes stand"); return made
             painted["supervisor"] = kept = {"asked": True, "told": told, "unread": [s["n"] for s in made["scenes"]]}; PF._dump(p, script, wd)      # written down before it leaves

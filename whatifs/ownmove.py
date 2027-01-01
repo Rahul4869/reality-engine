@@ -65,13 +65,13 @@ def sign(j):
     h.update(json.dumps([round(float(j["secs"]), 3), bool(j.get("tall")), j.get("scene"), bool(j.get("plainly")), *([j["again"]] if j.get("again") else [])], sort_keys=True, default=str).encode()); return h.hexdigest()[:14]
 
 
-def planned(jobs, folder):
+def planned(jobs, folder, fid=""):
     """{scene key: its plan} for these scenes in film order; each holds the painting's file in `folder`. A scene whose telling breaks gets the plain one; only a painting nobody can open gets none."""
-    from whatifs import recipes as R
+    from whatifs import firsttry as FT, recipes as R
     out, last, ways = {}, [], []
     for j in jobs:
         try:
-            pic = _pic(j["first"], folder); sc = {**(j.get("scene") or {}), "scene": j["key"], "pic": pic, "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall"))}; wide = _wide(os.path.join(folder, pic)); sc.update(pic_w=SHARPER * wide, image=os.path.join(folder, pic))
+            pic = _pic(j["first"], folder); sc = {**(j.get("scene") or {}), "scene": j["key"], "pic": pic, "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall"))}; wide = _wide(os.path.join(folder, pic)); sc.update(pic_w=SHARPER * wide, image=os.path.join(folder, pic), dull=FT.dull(FT.scene_kind(sc), fid))
             try: plan = R.plan(sc, None if j.get("plainly") else j.get("eye"), last, ways)
             except Exception as e: log(f"a scene's telling could not be planned ({type(e).__name__}: {scrub(e)[:80]}): it gets the plain one", "WARN"); plan = R.plan(sc, None, last, ways)
             plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"], **({"cut": True} if j.get("cut") else {})); unlit(plan, (j.get("eye") or {}).get("lights")); mended(plan, wide); steady(plan, lines(os.path.join(folder, pic))); ways = [R.cam_direction(s["cam"]) for s in plan["shots"]][-2:]; last = (last + [plan.get("recipe") or ""])[-2:]; out[j["key"]] = plan
@@ -240,7 +240,7 @@ def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time, h
     for j in jobs:
         try: signs[j["key"]] = sign(j)
         except OSError as e: log(f"a painting of {p['id']} is not there ({type(e).__name__})", "WARN", p["id"])
-    new = [j for j in jobs if j["key"] in signs and (of.get(j["key"]) or [""])[0] != signs[j["key"]]]; plans = planned([j for j in jobs if j["key"] in signs], d) if new else {}
+    new = [j for j in jobs if j["key"] in signs and (of.get(j["key"]) or [""])[0] != signs[j["key"]]]; plans = planned([j for j in jobs if j["key"] in signs], d, p["id"]) if new else {}
     for j in new:
         if j["key"] not in plans: continue
         n = "own_" + hashlib.sha256((signs[j["key"]] + json.dumps(plans[j["key"]], sort_keys=True)).encode()).hexdigest()[:14]; of[j["key"]] = [signs[j["key"]], n]
@@ -264,9 +264,19 @@ def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time, h
         try:
             got = json.loads((rows.get(n) or {}).get("json") or "{}"); f = os.path.join(d, n + ".mp4")
             if got.get("file") and not os.path.isfile(f): SF._back(p, wd, n)
+            if got.get("plain"): _counted(p, d, n, next(j for j in jobs if j["key"] == key), got["plain"])
             if os.path.isfile(f) and os.path.getsize(f) > 0: out[key] = [f]; p.setdefault("own_marks", {})[key] = got.get("marks") or []; p.setdefault("own_faces", {})[key] = got.get("faces") or []; p.setdefault("own_bare", {})[key] = bool(got.get("bare"))
         except Exception as e: log(f"a moved scene of {p['id']} did not come home ({type(e).__name__})", "WARN", p["id"])
     log(f"our own movement of {p['id']}: {len(out)} of {len(jobs)} scenes are home", "INFO" if len(out) == len(jobs) else "WARN", p["id"]); return out
+
+
+def _counted(p, d, name, job, why):
+    """K83: what a look said of a moved scene goes to the book with the recipe its plan used."""
+    from whatifs import firsttry as FT
+    try:
+        with open(os.path.join(d, name + ".json"), encoding="utf-8") as f: recipe = json.load(f).get("recipe")
+    except (OSError, ValueError): return
+    FT.moved(p["id"], job["key"], recipe, FT.scene_kind(job.get("scene")), why)
 
 
 def _here(p, wd, names, draw=None, without=()):

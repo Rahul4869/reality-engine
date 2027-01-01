@@ -43,18 +43,17 @@ def room_names(of):
 def read_rooms(d, want):
     """The writer's picks: every place of the words once, each in a set the stage has; a ValueError says what is wrong. A set used again is marked here, whatever the writer says."""
     got, same, sets = {}, {}, SR.catalogue()
-    for r in d["rooms"]:
+    for r in d["rooms"]:      # K83: a slip in the list is mended by code, never asked for again: a strange or doubled row is left out, a place without a set gets the square
         p = str(r.get("place") or "")
-        if p not in want: raise ValueError(f"'{p}' is no place of the words")
-        if p in got or p in same: raise ValueError(f"the place '{p}' is there twice")
+        if p not in want or p in got or p in same: continue
         if r.get("same_as"): same[p] = str(r["same_as"]); continue
-        if str(r.get("set") or "") not in sets: raise ValueError(f"'{p}': set '{r.get('set')}' is not one of {', '.join(sets)}")
-        got[p] = dict({"place": p, "set": r["set"]}, **({"far": True} if r.get("far") else {}))
-    miss = [p for p in want if p not in got and p not in same]
-    if miss: raise ValueError(f"no room for {', '.join(miss)}")
-    for p, to in same.items():
-        if to not in got: raise ValueError(f"'{p}' is the same room as '{to}', which is no room of the list")
-        got[to].setdefault("also", []).append(p)
+        got[p] = dict({"place": p, "set": r["set"] if str(r.get("set") or "") in sets else "square"}, **({"far": True} if r.get("far") or str(r.get("set") or "") not in sets else {}))
+    if not got: raise ValueError("no room of the list is a place of the words")
+    for p, to in list(same.items()):
+        if to in got: got[to].setdefault("also", []).append(p)
+        else: same.pop(p)
+    for p in want:
+        if p not in got and p not in same: got[p] = {"place": p, "set": "square", "far": True}
     out = [got[p] for p in want if p in got]
     for i, r in enumerate(out):
         if any(x["set"] == r["set"] for x in out[:i]): r["again"] = True

@@ -343,6 +343,100 @@ def called_now(called, outfit):
     return f"{base} in the {re.sub(r'^(?:a|an|the)[ ]+', '', item)}" if item else base
 
 
+# ------------------------------------------------------------------ K83: clothes are settled before the first brush
+_KINDS = (("outer", "life ?jacket|coat|jacket|cloak|cape|robe|shawl|poncho|parka|vest|hoodie|sweater|jumper|overalls|apron|uniform|suit|gown"), ("body", "shirt|blouse|dress|skirt|trousers|jeans|leggings"),
+          ("head", "hat|cap|helmet|crown|turban"), ("neck", "scarf|tie"), ("feet", "boots|shoes|sandals"), ("hands", "gloves"), ("face", "mask|glasses"),
+          ("thing", "backpack|bag|satchel|suitcase|umbrella|lantern|lamp|book|letter|key|staff|stick|rope|basket|ball|camera|map|sword|shield|bucket|violin|drum|broom|axe|hammer|net|torch|doll|crutch|cane"))
+_NOUN = "|".join(x for _k, x in _KINDS)
+_ITEM = re.compile(rf"\b({_NOUN})(?:es|s)?\b", re.I)
+_ADJ = r"(?:(?!(?:and|or|but|while|as|to|of|at|on|in|with|from|near|beside|over|under)\b)[\w-]+ ){0,3}?"
+_COLOUR = frozenset("red blue green yellow black white grey gray brown orange purple pink gold golden silver teal navy crimson scarlet olive tan beige cream maroon violet turquoise".split())
+
+
+def _item(text):
+    """(kind, noun, colours) of the first garment or thing a few words name, or None."""
+    m = _ITEM.search(text)
+    if not m: return None
+    noun = m[1].lower().replace("life jacket", "lifejacket"); kind = next(k for k, x in _KINDS if re.fullmatch(x, m[1], re.I))
+    return kind, noun, frozenset(w for w in re.findall(r"[a-z]+", text[:m.start()].lower()) if w in _COLOUR)
+
+
+def _owned(outfit):
+    """[(kind, noun, colours, the words)] of what an outfit names as worn or carried."""
+    out = []
+    for part in re.split(r",|\band\b|\bwith\b", str(outfit or "")):
+        if re.search(r"\b(no|without|lost)\b", part, re.I): continue
+        if got := _item(part): out.append((*got, re.sub(r"^\s*(?:(?:holding|carrying|carries|holds|wearing)\s+)?(?:a|an|the|his|her|its)\s+", "", part).strip()))
+    return out
+
+
+def _same(a, b): return a[1] == b[1] and (not a[2] or not b[2] or bool(a[2] & b[2]))
+
+
+def _base(called): return re.split(r"\s+(?:in|with|wearing)\s+", called, maxsplit=1)[0]
+
+
+def _labels(person):
+    """The words a scene's order may point at somebody with, the longest first. Words that two people share (person["shared"]) point at neither."""
+    called = person["called"]; base = _base(called)
+    return sorted({called, plainly(called), *(() if person.get("shared") else (base, plainly(base))), person["name"]}, key=len, reverse=True)
+
+
+def _put_right(text, person, mine, others, lost, doubts):
+    """One text of one scene: a garment or a thing in the hand named for `person` who does not own it. Where the cast list says plainly what they have, it is put in; else the doubt is noted."""
+    label = "(?:" + "|".join(re.escape(x) for x in _labels(person)) + ")"
+    rx = re.compile(rf"\b{label}(?P<link>(?:'s|\u2019s)\s+|,?\s+(?:now\s+)?(?:in|wearing|wears|holds|holding|carries|carrying|grips|gripping|clutches|clutching)\s+(?:a|an|the|his|her|its)\s+)(?P<what>{_ADJ}(?:{_NOUN})(?:es|s)?)\b", re.I)
+    def one(m):
+        got = _item(m["what"]); verb = m["link"].split()[-2] if len(m["link"].split()) > 1 else ""
+        if not got or any(_same(got, x) for x in mine): return m[0]
+        theirs = next((n for n, have in others.items() if any(_same(got, x) and x[2] == got[2] for x in have)), "")
+        if got[0] == "thing":
+            if theirs or any(_same(got, x) for x in lost): doubts.append(f"{person['name']} is named with the {got[1]}" + (f" that {theirs} has" if theirs else " they gave away"))
+            return m[0]
+        if re.match(r"\s*(?:holds|holding|carries|carrying|grips|gripping|clutches|clutching)\b", m["link"].lstrip(", "), re.I): return m[0]      # a garment held out in the hand is not worn
+        like = [x for x in mine if x[0] == got[0]]
+        if len(like) == 1: return m[0][:m.start("what") - m.start()] + like[0][3]
+        if not like and any(_same(got, x) for x in lost) and m["link"].strip(", ").lower().startswith(("in ", "now in ", "wearing ", "wears ", "now wearing ", "now wears ")):
+            return m[0][:m.start("link") - m.start()]      # given away: the words that put it on are left out
+        doubts.append(f"{person['name']} is named with a {m['what'].lower()} that is not theirs" + (f" ({theirs} has it)" if theirs else ""))
+        return m[0]
+    return rx.sub(one, text)
+
+
+def clothed(made):
+    """Free, over the whole film's scene orders in their order: (made with every garment and thing at its owner, [doubts for the supervisor as (scene, words)]). Who owns what: the cast list, then each scene's "wears"."""
+    made = copy.deepcopy(made); people = {x["name"]: x for x in made["people"]}; doubts = []
+    bases = [_base(x["called"]).casefold() for x in made["people"]]; shared = {x["name"] for x, b in zip(made["people"], bases) if bases.count(b) > 1}
+    have = {n: _owned(f"{x.get('clothes')}, " + (x.get("look", "")[m.start():] if (m := _CARRIES.search(x.get("look", ""))) else "")) for n, x in people.items()}
+    lost, given = {n: [] for n in people}, []      # given: (from, to, item)
+    for s in made["scenes"]:
+        wears = s.get("wears") or {}; was = dict(have)
+        for n, outfit in wears.items():
+            if n in have: have[n] = _owned(outfit)
+        for n in wears:
+            if n not in have: continue
+            gone = [x for x in was[n] if not any(_same(x, y) for y in have[n])]; lost[n] += gone
+            lost[n] = [x for x in lost[n] if not any(_same(x, y) for y in have[n]) or any(g[0] == n and _same(g[2], x) for g in given)]
+            given += [(n, m, x) for x in gone for m in have if m != n and any(x[1:3] == y[1:3] for y in have[m]) and not any(x[1:3] == y[1:3] for y in was[m])]
+        for n, outfit in list(wears.items()):      # what was given away and is still with the other is not painted a second time
+            back = [g for g in given if g[0] == n and any(g[2][1:3] == y[1:3] for y in have[n]) and any(g[2][1:3] == y[1:3] for y in have.get(g[1], ()))]
+            if not back: continue
+            parts = [p.strip() for p in outfit.split(",") if not any((i := _item(p)) and i[1:3] == g[2][1:3] for g in back)]
+            s["wears"][n] = ", ".join(parts); have[n] = _owned(s["wears"][n])
+        for n in s.get("who") or []:
+            if n not in people or people[n].get("creature"): continue
+            x = people[n]; outfit = ", ".join(i[3] for i in have[n]); now = called_now(x["called"], outfit) if have[n] != _owned(x.get("clothes")) else x["called"]
+            def fix(t):
+                if now != x["called"]:      # how they are pointed out names what they have no longer
+                    for old, new in ((x["called"], now), (plainly(x["called"]), plainly(now))): t = re.sub(re.escape(old) + r"(?![\w-])", lambda m, c=new: c[0].upper() + c[1:] if m[0][0].isupper() else c, t, flags=re.I)
+                found = []
+                t = _put_right(t, dict(x, called=now, shared=n in shared), have[n], {m: v for m, v in have.items() if m != n}, lost[n], found)
+                doubts.extend((s["n"], d) for d in found)
+                return t
+            s["first"] = fix(s["first"]); s["goes"] = [dict(g, does=fix(g["does"])) for g in s["goes"]]
+    return {**made, "scenes": dress(made["scenes"], made["people"])}, list(dict.fromkeys(doubts))
+
+
 CROWD = re.compile(r"\b(crowds?|everybody|everyone|people|villagers|passengers|onlookers)\b", re.I)      # it belongs to the place: nobody to ask about
 
 
@@ -578,10 +672,10 @@ def direct(rows, times, clock, money, ask, notes="", keep=None, power=False, lon
         if hasattr(money, "keep_for"): money.keep_for(max(0, math.ceil((len(scenes) - a) / PART) - 1))
         first_of = f"{keep.tag}first|{part[0]['n']}" if keep is not None else ""      # the first answer as it would be settled: it is paid, and it stands when nobody brings better
         nothing = f"{keep.tag}strong|{part[0]['n']}" if keep is not None else ""      # the strong director was paid for this part and brought nothing readable: it is not paid for it again
-        stands = []; mine = {**order, "slot": f"{order['slot']}|{part[0]['n']}-{part[-1]['n']}"} if order else None
+        mine = {**order, "slot": f"{order['slot']}|{part[0]['n']}-{part[-1]['n']}"} if order else None
         out = lambda who, asks=(0, 1): bool(mine) and any(M.later_state(f"{mine['slot']}|{who}|{k}") in M.LATER_LIVE for k in asks)      # is an order of this part out or answered?
         def attempt(who):      # one director's two asks
-            purse = PP._PaintPurse(money, mine) if mine else PP._PaintPurse(money); asks, first = [], []; door = purse.door(ask) if mine else ask; asker = SD.counting(money, len(part), door) if who else door
+            purse = PP._PaintPurse(money, mine) if mine else PP._PaintPurse(money); asks = []; door = purse.door(ask) if mine else ask; asker = SD.counting(money, len(part), door) if who else door
             counted = lambda *a, **k: (asks.append(1), asker(*a, **k))[1]
             def take(d):
                 later = len(asks) >= 2      # the second answer: a he or she is mended by code, a scene or two may be told from the neighbour
@@ -589,16 +683,11 @@ def direct(rows, times, clock, money, ask, notes="", keep=None, power=False, lon
                     kw = dict(spare=done if mend else None, cast=cast)
                     return with_power(d, part, rows, clock, people, look, again, **kw) if power else (*read(d, part, rows, clock, people, again, **kw), None)
                 try: return one(not later, later)
-                except (Doubt, _OtherSex):
-                    if not later:
-                        first.append(one(False, True))
-                        if first_of and not stands: keep.store[first_of] = {"first": list(first[0]), "cut": _cut_of(part)}; keep.save()      # a job killed in the second ask finds it here
-                    raise
+                except (Doubt, _OtherSex): return one(False, True)      # K83: code settles who is meant and the he or she: no second ask for it
             try: return list(CW.ask_read(purse, counted, PP.SHOTS_STEP, system, prompt, take, **({"role": who} if who else {})))
             except CW.Held:
                 if len(asks) >= 2: purse.spoiled(who or PP.PAINT_ROLE)
                 raise
-            finally: stands.extend(first[:1])
         def gave_up():
             if nothing: keep.store[nothing] = {"cut": _cut_of(part)}; keep.save()
         def go():
@@ -607,11 +696,7 @@ def direct(rows, times, clock, money, ask, notes="", keep=None, power=False, lon
             if was and [tuple(x) for x in was.get("cut") or []] == _cut_of(part) and not out(SD.STRONG if strong_out else PP.PAINT_ROLE, (1,)): return was["first"]      # a second answer that is ordered is waited for and read
             no = keep.store.get(nothing) if keep is not None else None
             strong_here = i < strong and not (no and [tuple(x) for x in no.get("cut") or []] == _cut_of(part))
-            try: return SD.directed(money, len(part), attempt, gave_up, lambda: bool(stands), strong_out) if strong_out or strong_here and not reader_out else attempt(None)
-            except M.BatchLater: raise
-            except Exception as e:
-                if stands and not isinstance(e, GoogleSignInDead): return list(stands[0])      # nobody brought better: the first answer that was paid and can be read stands
-                raise
+            return SD.directed(money, len(part), attempt, gave_up, lambda: False, strong_out) if strong_out or strong_here and not reader_out else attempt(None)
         had_ = next((v for v in _answered(keep) if _cut_of(v[1]) == _cut_of(part)), None)      # paid already, under an older key too
         people, got, look = had_ or (keep.ask(f"flow{part[0]['n']}-{part[-1]['n']}", part, go, out(SD.STRONG) or out(PP.PAINT_ROLE)) if keep is not None else go()); done += got
         if "KIND: TIME." in notes:
@@ -774,7 +859,7 @@ def great_sheets(sheets, scenes, rows):
 
 def order(sheet, cast=()):
     """The whole order for one sheet in plain words: how it is drawn, who is in it and how they are dressed, and its four pictures. cast = the sheets of the people that go with it as pictures."""
-    from whatifs import paintbuy as PB, paintpage as PG, scenerules as SR, tellkind as TK
+    from whatifs import firsttry as FT, paintbuy as PB, paintpage as PG, scenerules as SR, tellkind as TK
     how = PB.style_picture(sheet); nth = ("first", "second", "third", "fourth")[1 if how else 0:]      # flow.jpg is always the first attached picture
     look = LOOK_LOVE if isinstance(sheet.get("grown"), list) else LOOK      # one kind of eyes in an order: a love sheet asks for the lovers' own
     more = [TK.GROWN] if isinstance(sheet.get("grown"), list) else []      # one cast for all kinds, its lovers said by tellkind
@@ -803,6 +888,7 @@ def order(sheet, cast=()):
     fields = [f for f in sheet.get("fields") or []][:len(spots)]; room = max(300, (ORDER_MOST * max(4, len(fields)) // 4 - len("\n".join(L))) // max(1, len(fields)) - 40)      # a long order shortens every picture alike: none of them is ever cut away
     hidden = lambda f: HIDE.format(f["hidden"]) if f.get("hidden") else ""
     L += [f"field {k + 1} ({spots[k]}): {_t(f['text'], max(120, room - len(f.get('in') or '') - len(f.get('worn') or '') - len(hidden(f)) - len(f.get('again') or '') - 2))} {f.get('in') or ''}".rstrip() + (f" {f['worn']}" if f.get("worn") else "") + hidden(f) + (f.get("again") or "") for k, f in enumerate(fields)]      # the names and what has changed are never what is shortened
+    if said := FT.taught("sheets"): L.append(f"{FT.SEE} {said}")      # K83: what came back to the painter before; after the fields, so that no field's words are shortened for it
     return "\n".join(L) + "\n" + NONE
 
 
@@ -943,8 +1029,11 @@ def begin(p, script, v, wd, paper, ask=None):
             with PP.carried(PF.sheets_carried(p)): purse = PF._sheet_purse(p)      # gated on the sheets its money carries, not on all the cell allows: has and most below fit them
             with PF._booked_as(PP.SHOTS_STEP): made = direct(paper, T, clock, purse, ask or CW._door, told(script, p.get("trial_lessons") or []), PF._answers(p, script, wd, "flow|"), CW.is_power(script.get("paper")) is True, turn=turn_of(p["id"]), cast=cast_of, scenes=scenes, order=order, **({"had": part1["people"]} if part1 else {}))
         finally: CF._back_in(p)
-        made = SUP.supervise(p, script, wd, made, paper, clock, ask or CW._door, turn_of(p["id"]))      # K52: all scenes read one after the other, before any sheet is ordered
+        made, doubts = clothed(made)      # K83: free, before the one reading and before the first brush; what code cannot settle goes into that reading
+        made = SUP.supervise(p, script, wd, made, paper, clock, ask or CW._door, turn_of(p["id"]), doubts)      # K52: all scenes read one after the other, before any sheet is ordered
         made = SR.checked(p, made, (painted.get("supervisor") or {}).get("facts"), paper, clock)      # the viewers' rules, by code, before a picture is ordered
+        made, doubts = clothed(made)      # his mends read by the same check
+        if doubts: log(f"comic film {p['id']}: clothes or things that nobody could settle: " + "; ".join(f"scene {n}: {d}" for n, d in doubts)[:300], "WARN", p["id"])
         cast, buys = cast_with(felt(made["people"], paper, cast_of, script.get("paper")), made["scenes"], part1); most = room(len(made["scenes"]), buys); own = painted_ones(made["scenes"], each * (most - buys))
         if part1: painted.setdefault("fields", {}).update({f["name"]: part1["fields"][f["name"]] for s in cast if s.get("part1") for f in s["fields"] if f["name"] in part1["fields"]})
         if len(own) < PAINTED_LEAST * len(made["scenes"]): raise CF.Held(f"money: {most} painter sheets, room for the first pictures of {len(own)} of its {len(made['scenes'])} scenes")
@@ -1251,6 +1340,8 @@ def again(p, script, idxs, extra, v, wd, ask=None, keep=0.0, only=None):
         go = lambda who: CW.ask_read(PP._PaintPurse(money), SD.counting(money, len(part), ask or CW._door) if who else ask or CW._door, PP.SHOTS_STEP, system, prompt, lambda d: read(whole(d), part, rows, clock, flow["people"]), **({"role": who} if who else {}))      # who is who stands: only the deeds are taken
         with PF._booked_as(PP.SHOTS_STEP): _people, new = SD.directed(money, len(part), go)      # the mend is the scene director's too
     except Exception as e: log(f"comic film {p['id']}: its scenes were not told again ({type(e).__name__}: {scrub(e)[:120]})", "WARN", p["id"]); return []
+    told_ = {s["n"]: s["goes"] for s in new}; right = {s["n"]: s["goes"] for s in clothed(dict(flow, scenes=[dict(y, goes=told_.get(y["n"], y["goes"])) for y in flow["scenes"]]))[0]["scenes"]}      # K83: the new deeds read by the same check of who has what
+    new = [dict(s, goes=right.get(s["n"], s["goes"])) for s in new]
     changed = set()
     for k, s in zip(todo, new):
         shot = painted["shots"][k]

@@ -180,6 +180,9 @@ def _spelled(t, said):
     """Does the word stand there as it is spelled?"""
     plain = lambda x: " ".join(re.findall(r"[A-Z0-9']+", str(x).upper())); return not t["word"] or f" {plain(t['word'])} " in f" {plain(said['cover']['word'])} "
 
+PETTY = ("its one thing is not large", "its one thing is cut off")
+
+
 def _wrong(t, said):
     """What is wrong with a cover that was looked at, [] = it is good."""
     from whatifs import storypics as PICS
@@ -256,6 +259,8 @@ def finish(st, ep, wd, now):
             pic, had = film(t["shot"]), PICS._count(ep)["picture"].get(t["shot"], ("", {}))[1]; said = had if had.get("cover") and not ST.laid(st, t["shot"]) else _look(pic, _alone(st, t, a=a), None, ep)
             if said is None: why.append("nobody looked at it: the cut stands as the paper has it"); return done(pic, a, "not looked at")
         bad = _wrong(t, said) if said else ["nobody looked at it" if pic else "no maker gave a picture"]
+        if bad and said and all(x in PETTY for x in bad):      # K83: a thing that is only not large, or cut off: a nearer or wider cut by code, and no second look and no new picture
+            why.append(", ".join(bad)); return done(pic, _nearer(t, said) or a, "kept with a note")
         if bad and said:
             from whatifs import firsttry as FT
             FT.refused("cover", bad[0], ep)
