@@ -1,6 +1,6 @@
 """find.py: is this scene one for us, and where exactly are the painted eyes, brows and mouths? The answer of ask.py is never believed: numbers are checked against each other, features against the ink of the painting. Any doubt is a no, with its reason."""
 import re, math, numpy as np, cv2
-VW, VH = 1280, 720; ACTS = ("look", "lean_in", "lean_back", "rise", "sink", "raise_hand", "lower_hand", "hold", "talk", "still", "laugh", "sob", "nod", "shake_head", "plead", "chew", "draw_close", "swing", "glide", "aim"); FREE = ("still", "glide", "aim"); TOUCH = ("draw_close", "swing")
+ACTS = ("look", "lean_in", "lean_back", "rise", "sink", "raise_hand", "lower_hand", "hold", "talk", "still", "laugh", "sob", "nod", "shake_head", "plead", "chew", "draw_close", "swing", "glide", "aim"); FREE = ("still", "glide", "aim"); TOUCH = ("draw_close", "swing")
 # whole words only, in the forms of a verb: a stem alone takes "huge" for a hug and "fallen" for a fall (1 Jan 2027: 13 good scenes of one paper were lost to it)
 NEVER = re.compile(r"\b(?:(?:throw|hurl|toss|sprint|walk|wade|strid|stride|march|climb|jump|leap|fall|collapse|collaps|tumbl|tumble|embrac|embrace|drag|wrestl|wrestle|punch|strik|strike|kick|catch|snatch|whirl|stagger|stumbl|stumble|crawl|swim|danc|dance|charge|charg|plung|plunge)(?:s|es|ing)?|runs?|running|drops?|dropping|hugs?|hugging|carry|carries|carrying|hits?|hitting|grabs?|grabbing|swimming|spins?|spinning|hands over|handing over|turn(?:s|ing)? (?:round|around|away)|sit(?:s|ting)? down|stand(?:s|ing)? up|push(?:es|ing)? (?:him|her|them|the (?:man|woman|boy|girl))|pull(?:s|ing)? (?:him|her|them|both|the (?:man|woman|boy|girl|child)))\b", re.I)
 PLAIN = re.compile(r"\b(?:like|as if|as though) (?:a|an|the|it|on|in|he|she|they)\b[^,.;]*|\b(?:mouths?|jaws?|lips) (?:falls?|drops?) open\b|\bjaws? drops?\b|\b(?:grins?|smiles?|faces?|voices?|shoulders|eyelids?) (?:falls?|drops?)\b|\bfalls? (?:silent|quiet|asleep)\b|\blets? (?:his|her|its|their|both|the) (?:\w+ )?(?:heads?|arms?|hands?|eyes) (?:fall|drop)\b|\b(?:throws?|throwing|kicks?|kicking) up\b|\b(?:breath|smoke|steam|mist|fog|sparks?|dust) (?:\w+ )?(?:climbs?|runs?|drops?|falls?|rolls?)\b|\b(?:snow|rain|light|leaves) (?:\w+ )?falls?\b", re.I)
@@ -15,9 +15,9 @@ def deed_words(words):
 def blow(act, words):
     """does this deed land with a knock that is heard? Only a hand or body that goes down, and only when the words say so: a look, a nod, a hug, a soft sinking has no second for a thud"""
     return act in ("lower_hand", "sink") and bool(re.search(r"\b(slam|slap|thump|thud|bang|knock|pound|hammer|stamp|smack|crash)(?:s|es|ing)?\b", deed_words(words), re.I))
-def check(e, words):
-    """-> (name of the movement, "") or ("", why not)"""
-    P = e.get("people") or []; d = e.get("deed") or {}; k = d.get("kind")
+def check(e, words, view=(1280, 720)):
+    """view: the painting in units, 1280 x 720 or 720 x 1280 for an upright one -> (name of the movement, "") or ("", why not)"""
+    (VW, VH), P = view, e.get("people") or []; d = e.get("deed") or {}; k = d.get("kind")
     if k not in ACTS: return "", "no tested movement carries the deed: " + str(d.get("why") or k)[:160]
     said = deed_words(words); m = NEVER.search(plain(said))
     if m and k not in FREE and not (k == "draw_close" and re.match(r"hug|embrac|pull", m.group(0), re.I)): return "", f'the order asks for a body that goes or handles somebody ("{m.group(0)}")'

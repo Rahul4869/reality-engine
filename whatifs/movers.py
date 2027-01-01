@@ -84,6 +84,11 @@ def maker_of(path, own=""):
 def own_stands(): return OWN in list_() and _own() is not None
 
 
+def own_up():
+    """Does it stand for the phone's upright paintings too? Not before the blind look has passed them (ownmove.UPRIGHT)."""
+    return own_stands() and bool(getattr(_own(), "UPRIGHT", False))
+
+
 def shape(name, up):
     """The kind in which this maker is bought for a wide scene (up: for an upright one); None = it makes none of that shape."""
     from whatifs import samplekinds as SK
