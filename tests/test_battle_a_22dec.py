@@ -84,7 +84,7 @@ def test_the_quiet_ends_at_the_first_thing_with_a_time(quiet):
     QD.after("idle", T0, M(1)); assert core.S("TICK_QUIET_UNTIL") == core.iso(M(40))
     _row("Owner_Actions", id="A1", kind="creative_review", status="OPEN", created=core.iso(M(-60)), expires_at=core.iso(M(25)))      # his silence decides in 25 minutes
     QD.after("idle", T0, M(1)); assert core.S("TICK_QUIET_UNTIL") == core.iso(M(25))
-    quiet("DIGEST_WA_ON", "TRUE"); quiet("DIGEST_DAILY_HOUR_IST", "12")                             # his morning message, at 12:00 in India here
+    quiet("DIGEST_WA_ON", "TRUE"); quiet("DIGEST_DAILY_HOUR_IST", "12"); quiet("DAILY_BRIEF_ON", "TRUE")                             # his morning message, at 12:00 in India here
     core.store().update("Owner_Actions", "id", "A1", {"status": "ANSWERED"}); core.store().update("Specials", "id", "S1", {"ts": core.iso(M(-60 * 100)), "made": core.iso(M(-60 * 100))})
     QD.after("idle", T0, M(1)); assert core.S("TICK_QUIET_UNTIL") == core.iso(M(30))
 

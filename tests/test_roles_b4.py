@@ -96,5 +96,6 @@ def test_the_first_tier_told_last_week_does_not_hold_the_full_gate_back():
 
 def test_the_500_card_says_that_ads_do_not_pay_yet_and_where_the_steps_are(monkeypatch):
     from whatifs import ypp as YPP
-    core.set_setting("STRATEGY_ON", "FALSE"); core.set_setting("YPP_WATCH_ON", "TRUE"); monkeypatch.setattr(YPP, "progress", lambda now=None: {"subs": 620, "hours": 3100.0, "shorts_views_90d": 0, "uploads_90d": 6, "at": core.iso()})
-    YPP.check(); t = cards()[0]["text"]; assert "not yet money from ads" in t and "docs/OWNER_MONEY_DAY.md" in t and "Hype" not in t
+    core.set_setting("STRATEGY_ON", "FALSE"); core.set_setting("YPP_WATCH_ON", "TRUE"); core.set_setting("SMALL_STEP_FROM", ""); monkeypatch.setattr(YPP, "progress", lambda now=None: {"subs": 620, "hours": 3100.0, "shorts_views_90d": 0, "uploads_90d": 6, "at": core.iso()})
+    YPP.check(); t = cards()[0]["text"]      # job 95: the card waits for the day in SMALL_STEP_FROM (empty = at once)
+    assert "not yet money from ads" in t and "docs/OWNER_MONEY_DAY.md" in t and "Hype" not in t
