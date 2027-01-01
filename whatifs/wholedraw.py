@@ -6,6 +6,7 @@ import math, os, random, subprocess
 
 import cv2, numpy as np
 
+from whatifs import greatdeeds as GD
 from whatifs.paintmove import ease, view
 
 SHARP_FILE, DEPTH_FILE = "realesr-animevideov3.pth", "depth_anything_v2_small.onnx"      # ownmove.WEIGHTS brings them, checked; without them a scene is softer and flatter, and still acts
@@ -118,6 +119,19 @@ def bend(gx, gy, acts, t, A, heads=()):
     return gx,gy
 
 
+EDGE_MOST = .02      # so much of the painting's height may lie open at its edge while a body moves away from it
+
+
+def inside(gx, gy, bx, by, A, heads=()):
+    """A body that moves away from the painting's edge opens a strip that was never painted. It stays narrow, narrower still where a face touches that edge, and it is filled from the painting's own last row, never mirrored: a second head stood there on 1 January 2027."""
+    share = 1.0
+    for far, side in ((-float(by.min()), lambda x, y, r: y - r), (float(by.max()) - A, lambda x, y, r: A - y - r), (-float(bx.min()), lambda x, y, r: x - r), (float(bx.max()) - 1, lambda x, y, r: 1 - x - r)):
+        most = A * (.004 if any(side(x, y * A, r) < .1 * r for x, y, r in heads) else EDGE_MOST)
+        if far > most: share = min(share, most / far)
+    if share < 1: bx, by = gx + (bx - gx) * share, gy + (by - gy) * share
+    return np.clip(bx, 0, 1), np.clip(by, 0, A)
+
+
 def birds(o, fx, seen, v, t, W, A):
     """A few birds fly across a light: dark, small, each with its own beat."""
     for f in fx:
@@ -131,12 +145,33 @@ def birds(o, fx, seen, v, t, W, A):
     return o
 
 
+def open_of(w, t):
+    """How wide a drawn mouth is open at second t: 0 shut, 1 wide. Shut outside its words and between them."""
+    if not w[1]<=t<w[2]: return 0.0
+    env=sm1((t-w[1]+.04)/.06)*sm1((w[2]-t)/.08)
+    if w[0]=="said": return env*min(1.0,max(0.0,1-k_of(w,t)/max(.02,env)))
+    return env*(.5+.5*math.sin(t*2*math.pi*4.3+math.sin(t*9.1)*1.4))
+
+
+def said_open(im, A, at, wide):
+    """A mouth that was painted shut, drawn open over its own line: ink, a dark inside, a tongue. wide = 0 to 1. Gives back what stood there, so that the painting is whole again after the picture."""
+    w = im.shape[1]; x, y, r = at[0] * w, at[1] * w * A, max(3.0, at[2] * w); rx, ry = r * (.62 + .25 * wide), r * (.22 + .78 * wide); ink = max(1.5, r * .17)
+    x0, x1, y0, y1 = (int(v) for v in (max(0, x - r * 1.5), min(w, x + r * 1.5) + 1, max(0, y - r * 1.5), min(im.shape[0], y + r * 1.5) + 1)); part = im[y0:y1, x0:x1]; was = part.copy()
+    if part.size == 0: return None
+    f = 16; c = (int((x - x0) * f), int((y + ry * .35 - y0) * f)); ax = lambda a, b: (max(1, int(a * f)), max(1, int(b * f)))
+    cv2.ellipse(part, c, ax(rx + ink, ry + ink), 0, 0, 360, (14, 10, 16), -1, cv2.LINE_AA, 4); cv2.ellipse(part, c, ax(rx, ry), 0, 0, 360, (30, 18, 26), -1, cv2.LINE_AA, 4)
+    if wide > .3:
+        m = np.zeros(part.shape[:2], np.uint8); cv2.ellipse(m, c, ax(rx, ry), 0, 0, 360, 255, -1, cv2.LINE_AA, 4); t = np.zeros_like(m); cv2.ellipse(t, (c[0], c[1] + int(ry * .75 * f)), ax(rx * .72, ry * .6), 0, 0, 360, 255, -1, cv2.LINE_AA, 4)
+        m = (np.minimum(m, t).astype(np.float32) / 255)[..., None]; part[:] = (part * (1 - m) + np.float32([100, 92, 248]) * m).astype(np.uint8)
+    return y0, y1, x0, x1, was
+
+
 class Drawing:
     """One scene's drawing: its size, its pictures a second, its painting and who stands in it."""
     gr = 2      # the places are reckoned for every second point and filled in between
 
     def __init__(self, folder, own, heads, W, H, FP, weights):
-        self.folder, self.own, self.heads, self.W, self.H, self.FP, self.A, self.weights, self.pics = folder, own, heads, W, H, FP, H / W, weights, {}
+        self.folder, self.own, self.heads, self.W, self.H, self.FP, self.A, self.weights, self.pics = folder, own, heads, W, H, FP, H / W, weights, {}; self.parts = {}
         self.big = (SHARP_WIDE if W > H else SHARP_TALL) if max(W, H) > 400 else 0      # the very small drawings that only measure need no larger copy
         gr = self.gr; Y, X = np.mgrid[0:H // gr, 0:W // gr].astype(np.float32); self.X2, self.Y2 = (X * gr + gr / 2 - W / 2) / W, (Y * gr + gr / 2 - H / 2) / W
 
@@ -232,6 +267,12 @@ class Drawing:
             elif k=="bolt":                                                                          # lightning that lives: a new crooked way every other picture
                 if t0<=t<=t1:
                     rs=random.Random(n//2*7+i); a,b=seen(v,*f["a0"]),seen(v,*f["b0"]); m=14; P=[(a[0]+(b[0]-a[0])*z/m+(rs.random()-.5)*f.get("w",90)*K*v["z"]*(0<z<m),a[1]+(b[1]-a[1])*z/m+(rs.random()-.5)*f.get("w",90)*K*v["z"]*(0<z<m)) for z in range(m+1)]; l=np.zeros_like(o); cv2.polylines(l,[np.int32(P)],False,c,max(2,int(f.get("th",9)*K)),cv2.LINE_AA); g=cv2.GaussianBlur(cv2.resize(l,(W//q,H//q),interpolation=cv2.INTER_AREA),(0,0),6*K); cv2.polylines(l,[np.int32(P)],False,(255,255,255),max(1,int(f.get("th",9)*.45*K)),cv2.LINE_AA); o=cv2.add(o,l); L+=g.astype(np.float32)*3; used=True
+            elif k=="gauge":                                                                       # the thing the voice names changes: its number, its level, its hands
+                o,g=GD.gauge(o,f,v,t,seen,A)
+                if g: L+=np.float32((g[4][2],g[4][1],g[4][0]))*(g[3]*np.exp(-((xx*q-g[0])**2+(yy*q-g[1])**2)/(2*g[2]**2)))[...,None]; used=True
+            elif k=="run":                                                                         # a force runs round somebody, behind and before him, or along a way
+                o,g=GD.run(o,f,v,t,seen,W,A)
+                if g is not None: L+=g; used=True
             elif k=="dark":                                                                        # the light goes; "keep" stays lit
                 a=f["a"]*sm1((t-t0)/max(.01,f.get("in",.1)))*sm1((t1-t)/max(.01,f.get("out",.2)))
                 if a>0:
@@ -255,6 +296,14 @@ class Drawing:
                         an=rs.random()*6.2832; w2=.004+rs.random()*.013; r0=(.34+.2*rs.random())*W; ca,sa=math.cos(an),math.sin(an)*tall; r0=max(r0,.72*min(((W if ca>0 else 0)-x)/ca if abs(ca)>1e-6 else 1e9,((H if sa>0 else 0)-y)/sa if abs(sa)>1e-6 else 1e9)); cv2.fillPoly(l,[np.int32([(x+math.cos(an)*r0,y+math.sin(an)*r0*tall),(x+math.cos(an-w2)*A2,y+math.sin(an-w2)*A2),(x+math.cos(an+w2)*A2,y+math.sin(an+w2)*A2)])],(255,255,255),cv2.LINE_AA)
                     o=cv2.addWeighted(l,f.get("a",.55),o,1-f.get("a",.55),0)
         return self.light(o,L if used else None)
+    def part(self,k,great,width):
+        """The great thing of a painting taken out of it, once a scene: the ground and its own outline at this width, or None."""
+        key=(k,tuple(great["at"]))
+        if key not in self.parts: self.parts[key]={0:GD.parted(self.read(k),great,self.heads,great.get("hands",()))}
+        P=self.parts[key]
+        if P[0] is None: return None
+        if width not in P: hh=round(width*self.A); P[width]=tuple(cv2.resize(m,(width,hh),interpolation=cv2.INTER_CUBIC) for m in P[0])
+        return P[width]
     def frame(self,x,n,N):
         W,H,FP,A,pic,grid=self.W,self.H,self.FP,self.A,self.pic,self.grid
         """picture n of N of shot x"""
@@ -264,21 +313,33 @@ class Drawing:
             u=min(1,max(0,tt*FP/max(1,N-1))); v=view(s,u,tt,n,W/H); e=o.get("hand",1)*.0022/v["z"]**.5; v["cx"]+=e*noise(tt*.9,3); v["cy"]+=e*noise(tt*.9,8); v["r"]+=.12*o.get("hand",1)*noise(tt*.7,5); return v
         H_=[float(h[0]) for h in o.get("hits") or []]; lo,hi=max([h for h in H_ if h<=t+1e-6],default=-9),min([h for h in H_ if h>t+1e-6],default=1e9); within=lambda q:min(hi-1e-4,max(lo,q))      # a picture never mixes the moment before a blow with the moment after it: brows and mouth would stand double
         v=at(t); w=at(within(t+.5/FP)); w0=at(within(t-.5/FP)); fast=max(abs(w["cx"]-w0["cx"])*v["z"]*W,abs(w["cy"]-w0["cy"])*v["z"]*W,abs(w["z"]/w0["z"]-1)*W/2); sub=1 if fast<5 else min(24,math.ceil(fast*.5/(2*W/1920)));  # as many copies as the speed needs: never two more than 2 pixels apart, or a viewer sees double lines
-        acc=None; to=o.get("to")
+        acc=None; to=o.get("to"); mouths=[]
+        for q in o.get("say",[]) if not(to and t>=to["t"]) else []:
+            tq=n//2*2/FP; wide=open_of(q["w"],tq)      # a drawn mouth changes every second picture
+            if wide>.12: mouths.append(said_open(im,A,q["at"],wide))
         for i in range(sub):
-            tt=within(t+(i-(sub-1)/2)/sub*.5/FP); vv=at(tt) if sub>1 else v; gx,gy=grid(vv,d); bx,by=bend(gx,gy,o.get("acts",[]),tt,A,self.heads); up=lambda m,s:cv2.resize(m,(W,H),interpolation=cv2.INTER_LINEAR)*s
-            g=cv2.remap(im,up(bx,im.shape[1]),up(by,im.shape[1]),cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT)
+            tt=within(t+(i-(sub-1)/2)/sub*.5/FP); vv=at(tt) if sub>1 else v; gx,gy=grid(vv,d); bx,by=inside(gx,gy,*bend(gx,gy,o.get("acts",[]),tt,A,self.heads),A,self.heads); up=lambda m,s:cv2.resize(m,(W,H),interpolation=cv2.INTER_LINEAR)*s
+            go=o.get("leaves"); P=self.part(k,go,im.shape[1]) if go else None
+            if go and P is None: bx,by=inside(gx,gy,*bend(gx,gy,[*o.get("acts",[]),*go.get("else",[])],tt,A,self.heads),A,self.heads)      # it cannot be taken out cleanly: it only comes nearer, or draws back
+            g=cv2.remap(im if P is None else P[0],up(bx,im.shape[1]),up(by,im.shape[1]),cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
+            if P is not None:
+                dx,dy,line=GD.where(go,tt); mx,my=up(bx-dx,im.shape[1]),up(by-dy*A,im.shape[1]); a=cv2.remap(P[1],mx,my,cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT,borderValue=0)
+                if line is not None: a=a*up(1-sm((by/A-line)/.012),1).astype(np.float32)
+                if a.max()>.004: g=(g*(1-a[...,None])+cv2.remap(im,mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)*a[...,None]).astype(np.uint8)
             if to and tt>=to["t"]:                                                                    # the second painting of the same view comes: at once, or running out from one place, or from one side
-                u=(tt-to["t"])/to.get("dur",.5); L2,_=pic(to["pic"],lid); j=next((i for i in reversed(L2) if i.shape[1]>=W*z*.98),L2[0]); cx,cy=bend(gx,gy,to.get("acts",[]),tt,A,()); g2=cv2.remap(j,up(cx,j.shape[1]),up(cy,j.shape[1]),cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT)
+                u=(tt-to["t"])/to.get("dur",.5); L2,_=pic(to["pic"],lid); j=next((i for i in reversed(L2) if i.shape[1]>=W*z*.98),L2[0]); cx,cy=inside(gx,gy,*bend(gx,gy,to.get("acts",[]),tt,A,()),A); g2=cv2.remap(j,up(cx,j.shape[1]),up(cy,j.shape[1]),cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
                 if u>=1 or to.get("how","ring")=="now": g=g2
                 else:
                     if to.get("how","ring")=="ring": e=np.hypot(gx-to["at"][0],gy-to["at"][1]*A)-to.get("r1",1.05)*sm1(u)**1.2
                     else: e=gx+.18*gy-1.25*u+.02*np.sin(gy*60+tt*20)
                     m=1-sm((e+.012)/.024); g=(g*(1-up(m,1)[...,None])+g2*up(m,1)[...,None]).astype(np.uint8); rim=np.exp(-(e/.016)**2)*(1-u*.5); c=to.get("col",(255,226,150)); g=cv2.add(g,np.clip(up(rim,1)[...,None]*np.float32([c[2],c[1],c[0]]),0,255).astype(np.uint8))
             acc=g.astype(np.float32) if acc is None else acc+g
+        for y0,y1,x0,x1,was in [q for q in mouths[::-1] if q]: im[y0:y1,x0:x1]=was
         g=(acc/sub).astype(np.uint8) if sub>1 else g; w=o.get("whip",0)
         if w and t<.17: l=int(w*W/1920*(1-t/.17))|1; g=cv2.blur(g,(l,1) if o.get("dir","x")=="x" else (1,l)) if l>2 else g
         fx=list(o.get("fx",[]))
+        for i,f in enumerate(fx):
+            if f["k"]=="gauge" and not f.get("drawn"): a,b=np.float32([[f["at"][0]]]),np.float32([[f["at"][1]*A]]); c,d2=bend(a,b,o.get("acts",[]),t,A,self.heads); fx[i]={**f,"at":[float(2*a-c),float(2*b-d2)/A,*f["at"][2:]]}      # it goes with the hand that holds it
         if not fx: return g
         fly=[f for f in fx if f["k"]=="birds"]; return birds(self.lit(g,[f for f in fx if f["k"]!="birds"],v,t,n),fly,self.seen,v,t,W,A)
 

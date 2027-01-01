@@ -106,3 +106,70 @@ def test_a_ring_opens_round_a_face_and_never_over_it():
     for f in rings:
         for h in p["heads"]:
             if np.hypot(h["at"][0] - f["at"][0], (h["at"][1] - f["at"][1]) * 9 / 16) < h["r"]: assert f["r0"] >= 1.1 * h["r"]
+
+
+def test_the_camera_is_on_its_way_and_never_too_fast_to_read():
+    heads = [{"who": "A", "at": [.3, .5], "r": .05, "mouth": None}]; shot = lambda at, a, b: {"at": at, "cam": [[0.0, *a, 0.0, "io"], [1.0, *b, 0.0, "lin"]], "fx": [], "acts": []}; near = lambda s: np.log(s["cam"][1][3] / s["cam"][0][3])
+    S = [shot(0.0, (.5, .5, 1.0), (.5, .5, 1.0)), shot(1.5, (.35, .5, 1.8), (.35, .5, 1.8))]; R._going(S, 3.0, {"heads": heads}, 16 / 9, 2.9, False)
+    for s in S: assert abs(near(s)) > .1 or abs(s["cam"][1][1] - s["cam"][0][1]) > .05
+    F = [shot(0.0, (.5, .5, 2.6), (.5, .5, 1.0))]; R._going(F, .9, {"heads": []}, 16 / 9, 2.9, False); assert abs(near(F[0])) < .33
+    for s in S:
+        for k in s["cam"]: assert not R._cut_heads_count(k, heads, 16 / 9)
+
+
+def test_no_crowd_stands_there_without_its_faces():
+    crowd = [.17, .19, .34, .13]; low = [0, .335, .47, 2.0, 0, "io"]
+    assert R._faceless(low, crowd) > .4 and not R._faceless([0, .5, .5, 1.0, 0, "io"], crowd) and not R._faceless([0, .7, .6, 2.9, 0, "io"], crowd) and not R._faceless(low, None)
+    item = R._clean_item({"id": "a", "ok": True, "heads": [], "recipe": "stare", "crowd": crowd}, {"scene": "a"}); assert item["crowd"] == crowd
+    assert "crowd" not in R._clean_item({"id": "a", "ok": True, "heads": [], "recipe": "stare", "crowd": None}, {"scene": "a"})
+    worst = lambda c: max(R._faceless(k, crowd) for s in R.plan(scene(), eye(recipe="blow", second="blow", **({"crowd": c} if c else {})))["shots"] for k in (s["cam"][0], s["cam"][-1])); assert worst(crowd) <= worst(None)
+
+
+def test_a_mouth_painted_shut_opens_when_its_man_speaks():
+    from whatifs import wholedraw as WD
+    assert '\\"lips\\"' in R.ORDER or '"lips"' in R.ORDER      # the reader is asked for it in the same look
+    shut = [{"who": "A", "at": [.3, .35], "r": .07, "mouth": None, "lips": [.31, .41, .012]}]
+    item = R._clean_item({"id": "s1", "ok": True, "heads": shut, "recipe": "stare"}, {"scene": "s1"}); assert item["heads"][0]["lips"] == [.31, .41, .012]
+    for h in ({"mouth": [.31, .41, .015]}, {"lips": [.8, .9, .012]}): assert not R._clean_item({"id": "s1", "ok": True, "heads": [{**shut[0], **h}], "recipe": "stare"}, {"scene": "s1"})["heads"][0].get("lips")      # open already, or not on this face
+    said = [(s["at"] + q["w"][1], s["at"] + q["w"][2]) for s in R.plan(scene(), eye(heads=shut))["shots"] for q in s.get("say", [])]
+    assert said and min(a for a, _b in said) >= .19 and max(b for _a, b in said) <= 1.51
+    assert not [1 for s in R.plan(scene(), eye())["shots"] if s.get("say")]                     # a mouth painted open is pressed shut and opened, as before
+    assert WD.open_of(["said", 0.0, 1.0, "9" * 25], .5) == 1 and WD.open_of(["said", 0.0, 1.0, "0" * 25], .5) < .05 and WD.open_of(["said", 0.0, 1.0, "9" * 25], 1.2) == 0
+    im = np.full((450, 800, 3), 180, np.uint8); y0, y1, x0, x1, was = WD.said_open(im, 450 / 800, [.31, .41, .012], 1.0); assert im[int(.41 * 450) - 2, int(.31 * 800)].max() < 60 and (im != 180).any(axis=2).sum() < 1500
+    im[y0:y1, x0:x1] = was; assert (im == 180).all()                                            # the painting itself is never spoiled
+
+
+def test_no_strange_hand_hangs_in_from_the_edge():
+    heads = [{"who": "A", "at": [.43, .475], "r": .046, "mouth": None}, {"who": "B", "at": [.71, .58], "r": .044, "mouth": None}]; does = [{"who": "A", "how": "raise", "hand": [.54, .655, .032], "joint": [.44, .6]}]
+    P = R._clean_places({"heads": heads, "does": does}); near = lambda x, z=2.8: [[0, x, .58, z, 0, "io"], [1, x, .58, z, 0, "io"]]
+    assert R._stray(near(.71), P, 16 / 9) == 1 and R._stray(near(.78), P, 16 / 9) == 0 and R._stray(near(.57, 1.5), P, 16 / 9) == 0      # aside, or so wide that its man is there
+    giant = R._clean_places({"heads": [{**heads[0], "r": .09}, heads[1]], "does": does}); assert R._stray(near(.71), giant, 16 / 9) == 0      # the hand of a giant is a threat
+    for name in R.RECIPES:
+        for tall in (False, True):
+            p = R.plan(scene(tall=tall), eye(heads=heads, does=does, lights=[], recipe=name, second=name, speaks=[])); S = p["shots"]
+            bad = [i for i, s in enumerate(S) if R._stray(s["cam"], P, 9 / 16 if tall else 16 / 9) and (S[i + 1]["at"] if i + 1 < len(S) else 5) - s["at"] > .5]; assert not bad, (name, tall, bad)
+
+
+def test_no_painting_stands_longer_than_four_seconds_without_something_new():
+    words = [{"w": w, "t": t, "e": t + .3, "who": ""} for w, t in (("it", .2), ("hangs", 4.0), ("there", 8.0))]
+    for great in (None, {"at": [.5, .12, .4, .2], "goes": "presses", "word": ""}):
+        for air in ("rain", "dust"):
+            for tall in (False, True):
+                p = R.plan({"scene": "s1", "secs": 9.0, "tall": tall, "words": words}, eye(recipe="quiet_talk", second="stare", land="", speaks=[], air=air, **({"great": great} if great else {})))
+                assert p["stands"] <= (R.HOLD_MOST_TALL if tall else R.HOLD_MOST) + .35, (great, air, tall, p["stands"]); assert any(s.get("event") for s in p["shots"])
+                T = [*R._news(p["shots"], {"heads": []}, True), 9.0]; assert max(b - a for a, b in zip(T, T[1:])) <= (R.HAPPENS_TALL if tall else R.HAPPENS) + .35      # something moves somebody or the light: a new view alone is a still being zoomed
+                if great and not tall: assert [a for s in p["shots"] for a in s["acts"] if a.get("great")]      # the great thing itself comes nearer
+    assert "stands" in R.plan(scene(), eye()) and R._clean_great({"at": [.5, .1, .4, .2], "goes": "flies"})["goes"] == "stays" and R._clean_great({"at": [.5, .1]}) is None
+
+
+def test_no_second_head_stands_at_the_edge_of_the_painting():
+    from whatifs import wholedraw as WD
+    A = 9 / 16; gy, gx = np.mgrid[0:90, 0:160].astype(np.float32); gx, gy = (gx + .5) / 160, (gy + .5) / 160; head = (.3, .245, .125)
+    down = [{"k": "pull", "at": [.3, .245], "r": [.3, .3], "core": .6, "d": [0, .12], "w": ["on"]}]
+    for heads, most in (([head], .021), ([(.3, .2, .125)], .005)):      # a face near the edge, and one that touches it
+        bx, by = WD.bend(gx, gy, down, 0, A, heads); assert by.min() < -.05 * A      # so far it would have opened
+        x, y = WD.inside(gx, gy, bx, by, A, heads); assert y.min() >= 0 and x.min() >= 0
+        moved = gy - y; assert 0 < moved.max() <= most * A + .01 and ((by < 0).sum() > 3 * (y <= 0).sum() or most < .01)
+    bx, by = WD.bend(gx, gy, [{**down[0], "d": [0, .01]}], 0, A, [head]); x, y = WD.inside(gx, gy, bx, by, A, [head]); assert abs(y - np.clip(by, 0, A)).max() < 1e-6      # a small movement is left as it is
+    from pathlib import Path
+    assert "BORDER_REFLECT" not in Path(WD.__file__).read_text(encoding="utf-8")
