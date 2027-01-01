@@ -25,7 +25,10 @@ CUT_GREY, CUT_SHARE, CUT_GAP_S = 24, 0.15, 0.3      # a picture change: more tha
 CHANGES_LEAST = 17              # picture changes in any minute at least (comicshots.CHANGES_LEAST asks the same of the rows)
 SILENT_DB, SILENT_S = -50, 1.0  # a silence: under this level for this long or longer
 HOLE_S, HOLE_STEP_S, HOLE_UNDER_DB = 1.5, 0.1, 20.0  # a hole: each tenth of a second lies more than 20 dB under the film's loudness
+SHORT_HOLE_S = 0.8  # on a Short a hole counts from 0.8 s instead of 1.5 s
 HOLE_FILL_UNDER_DB, HOLE_JOIN_S = 13.0, 0.15  # fill a hole with its place recording about 13 dB under loudness, 0.15 s joins
+HOLE_PHONE_HZ, HOLE_PHONE_LO_DB, HOLE_PHONE_HI_DB, HOLE_PHONE_ADJUST_DB = 250.0, 22.0, 14.0, 6.0  # phone band target: 14 to 22 dB under loudness, adjust by at most 6 dB
+ANNOUNCE_SILENCE = re.compile(r"\b(?:silence|quiet|no sound|not a sound|without a sound)\b", re.I)
 TEXT_PX, TEXT_CONTRAST, TEXT_FLOOR = 40, 4.5, 0.8      # words on a picture: at least so many pixels high at 1080, at least this contrast, never below this share of the height (the lowest fifth is the captions')
 TEXT_FIND = 0.7                 # the words are found where their drawing (drawn.font, at any size) matches the grey frame at least this well; else code cannot read them
 TURNS = (-4, -2, 0, 2, 4)       # the degrees a board or a sign is tried at
@@ -217,13 +220,13 @@ def silences(path):
     return [(max(0.0, x), y) for x, y in zip(a, d + [None] * (len(a) - len(d)))]
 
 
-def holes(samples, rate, loud):
-    """Pure: [(from s, s long)] where each tenth of a second lies more than HOLE_UNDER_DB under loud for HOLE_S or longer."""
+def holes(samples, rate, loud, least_s=HOLE_S):
+    """Pure: [(from s, s long)] where each tenth of a second lies more than HOLE_UNDER_DB under loud for least_s or longer."""
     import numpy as np
     if samples is None or not rate or float(rate) <= 0 or loud is None: return []
-    try: loud_db = float(loud)
+    try: loud_db = float(loud); min_s = float(HOLE_S if least_s is None else least_s)
     except (TypeError, ValueError): return []
-    if not math.isfinite(loud_db): return []
+    if not math.isfinite(loud_db) or not math.isfinite(min_s) or min_s <= 0: return []
     a = np.asarray(samples, dtype=np.float64)
     if a.ndim > 1: a = a.mean(axis=1)
     n = len(a); step = max(1, int(round(HOLE_STEP_S * float(rate))))
@@ -235,13 +238,48 @@ def holes(samples, rate, loud):
         if quiet and start is None: start = i
         elif not quiet and start is not None:
             dur = (i - start) / float(rate)
-            if dur >= HOLE_S - 1e-9: out.append((round(start / float(rate), 3), round(dur, 3)))
+            if dur >= min_s - 1e-9: out.append((round(start / float(rate), 3), round(dur, 3)))
             start = None
     if start is not None:
-        end = ((n - 0) // step) * step
+        end = (n // step) * step
         dur = (end - start) / float(rate)
-        if dur >= HOLE_S - 1e-9: out.append((round(start / float(rate), 3), round(dur, 3)))
+        if dur >= min_s - 1e-9: out.append((round(start / float(rate), 3), round(dur, 3)))
     return out
+
+
+def _highpass_250(x, sr, hz=HOLE_PHONE_HZ):
+    """2nd-order Butterworth high-pass in frequency domain (numpy only, mono float64)."""
+    import numpy as np
+    n = len(x)
+    if n < 2: return x
+    f = np.fft.rfftfreq(n, 1.0 / float(sr))
+    gain = 1.0 / np.sqrt(1.0 + (float(hz) / np.maximum(f, 1e-6)) ** 4)
+    return np.fft.irfft(np.fft.rfft(x) * gain, n)
+
+
+def _announced_silence(a_s, units, script, clock):
+    """True when the spoken line ending just before a_s announces silence/quiet/no sound/not a sound/without a sound."""
+    prev = None
+    for u in units or ():
+        if not isinstance(u, dict): continue
+        try: en = float(u.get("end"))
+        except (TypeError, ValueError):
+            ws = u.get("words") or []
+            if not ws: continue
+            try: en = float(ws[-1].get("e", ws[-1].get("t1")))
+            except (TypeError, ValueError): continue
+        if en <= a_s + 0.25 and (prev is None or en > prev[0]):
+            txt = str(u.get("text") or " ".join(str(w.get("w") or "") for w in u.get("words") or []))
+            prev = (en, txt)
+    if prev is None and isinstance(script, dict) and isinstance(clock, dict):
+        lines = script.get("lines") or []; cl = clock.get("lines") or []; cw = clock.get("words") or []
+        for i, l in enumerate(lines[:len(cl)]):
+            try: en = float(cw[int(cl[i]["last"])]["t1"])
+            except (KeyError, IndexError, TypeError, ValueError): continue
+            if en <= a_s + 0.25 and (prev is None or en > prev[0]):
+                txt = str((l or {}).get("say") or "") if isinstance(l, dict) else str(l or "")
+                prev = (en, txt)
+    return bool(prev and ANNOUNCE_SILENCE.search(prev[1]))
 
 
 def _read_audio_mono(path):
@@ -286,9 +324,10 @@ def _hole_words_mask(n, sr, units):
     return m
 
 
-def fill_holes(path, script, clock, rows=None, spans=None, units=None, quiet=(), seed="hole", loud=None, fps=25):
+def fill_holes(path, script, clock, rows=None, spans=None, units=None, quiet=(), seed="hole", loud=None, fps=25, least_s=HOLE_S):
     """Fill every unordered hole in `path` with the recording of the place on screen (or last place's) at about HOLE_FILL_UNDER_DB under loudness,
-    with HOLE_JOIN_S joins, never louder under spoken words, and leaving every sample outside the holes untouched. Returns filled [(from s, s long)]."""
+    with HOLE_JOIN_S joins, phone-band levelled to 14-22 dB under loudness (at most 6 dB move), never louder under spoken words,
+    skipping ordered/pre-blow/announced silences, and leaving every sample outside the holes untouched. Returns filled [(from s, s long)]."""
     import numpy as np, soundfile as sf
     from whatifs import comicshots as CS, stagesound as SO, storysound as SS
     info = sf.info(str(path)); x, sr = sf.read(str(path), dtype="float64", always_2d=True); n = len(x)
@@ -298,7 +337,7 @@ def fill_holes(path, script, clock, rows=None, spans=None, units=None, quiet=(),
         act = mono[np.abs(mono) > 0.02 * pk] if pk > 1e-9 else mono[:0]
         if not len(act): return []
         loud = 20.0 * math.log10(float(np.sqrt(np.mean(act ** 2))) + 1e-12)
-    found = holes(mono, sr, loud)
+    found = holes(mono, sr, loud, least_s=least_s)
     if not found: return []
     rows = rows if rows is not None else ((script or {}).get("rows") or [])
     if spans is None and rows and clock:
@@ -310,6 +349,7 @@ def fill_holes(path, script, clock, rows=None, spans=None, units=None, quiet=(),
     last_place = None; filled = []; changed = False
     for a_s, d_s in found:
         if any(p0 - QUIET_SLACK_S <= a_s and a_s + d_s <= p1 + QUIET_SLACK_S for p0, p1 in skip): continue
+        if _announced_silence(a_s, units, script, clock): continue
         i = max(0, int(round(a_s * sr))); j = min(n, int(round((a_s + d_s) * sr))); m = j - i
         if m < 2: continue
         t_mid = a_s + d_s * 0.5
@@ -345,6 +385,20 @@ def fill_holes(path, script, clock, rows=None, spans=None, units=None, quiet=(),
             fade[-join:] = np.linspace(1.0, 0.0, join)
         z = z * fade * word_mask[i:j]
         if not np.any(z): continue
+        # Check filled stretch on phone band (mono, high-pass 250 Hz): target 14..22 dB under loudness, at most 6 dB change.
+        sel = (fade >= 0.99) & (word_mask[i:j] > 0.0)
+        if not np.any(sel): sel = word_mask[i:j] > 0.0
+        if np.any(sel):
+            zp = _highpass_250(z, sr, HOLE_PHONE_HZ)
+            p_db = 20.0 * math.log10(float(np.sqrt(np.mean(zp[sel] ** 2))) + 1e-12)
+            lo_db = float(loud) - HOLE_PHONE_LO_DB
+            hi_db = float(loud) - HOLE_PHONE_HI_DB
+            if p_db < lo_db:
+                adj = min(HOLE_PHONE_ADJUST_DB, lo_db - p_db)
+                z = z * (10.0 ** (adj / 20.0))
+            elif p_db > hi_db:
+                adj = max(-HOLE_PHONE_ADJUST_DB, hi_db - p_db)
+                z = z * (10.0 ** (adj / 20.0))
         x[i:j] += z[:, None]
         filled.append((a_s, d_s)); changed = True
     if changed:

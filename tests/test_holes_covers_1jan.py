@@ -212,3 +212,154 @@ def test_sound_new_on_settled_text_and_value_false():
     assert "1 January 2027" in text
     assert "two listeners" in text and "two rounds" in text
     assert "rings like metal" in text and "stays FALSE" in text
+
+
+# ------------------------------------------------------------------ AG5 tests
+def test_short_hole_threshold_0_8s_and_long_stays_1_5s(tmp_path, monkeypatch):
+    monkeypatch.setattr(SS, "room", lambda words, n, rng: _place_noise(n / SS._SR, seed=11)[:n])
+    monkeypatch.setattr(SO, "_recorded", lambda word, room_set="": ("forest", 0.0, False))
+    monkeypatch.setattr(SO, "_room", lambda r: "forest")
+    x = np.concatenate([_tone(1.5, -14.0), _tone(1.0, -42.0), _tone(1.5, -14.0)])
+    assert CC.holes(x, R, -14.0) == []
+    found = CC.holes(x, R, -14.0, least_s=0.8)
+    assert len(found) == 1 and abs(found[0][1] - 1.0) <= 0.15
+    p_long = str(tmp_path / "long.wav"); p_short = str(tmp_path / "short.wav")
+    sf.write(p_long, x, R, subtype="DOUBLE"); sf.write(p_short, x, R, subtype="DOUBLE")
+    rows = [{"kind": "scene", "place": "forest", "set": ""}]; spans = [(0, int(4.0 * 25))]
+    assert CC.fill_holes(p_long, {"rows": rows}, {"words": [], "lines": []}, rows=rows, spans=spans, loud=-14.0, seed="l") == []
+    assert len(CC.fill_holes(p_short, {"rows": rows}, {"words": [], "lines": []}, rows=rows, spans=spans, loud=-14.0, seed="s", least_s=CC.SHORT_HOLE_S)) == 1
+    assert "least_s=CC.SHORT_HOLE_S" in inspect.getsource(SC._finish)
+
+
+@pytest.mark.parametrize("phrase", [
+    "Then there was silence.",
+    "The hall went quiet.",
+    "No sound came from inside.",
+    "Not a sound moved the air.",
+    "He walked without a sound.",
+])
+def test_announced_silence_stays_untouched(tmp_path, monkeypatch, phrase):
+    monkeypatch.setattr(SS, "room", lambda words, n, rng: _place_noise(n / SS._SR, seed=13)[:n])
+    monkeypatch.setattr(SO, "_recorded", lambda word, room_set="": ("forest", 0.0, False))
+    monkeypatch.setattr(SO, "_room", lambda r: "forest")
+    x = np.concatenate([_tone(2.0, -14.0), _tone(1.8, -44.0), _tone(1.5, -14.0)])
+    p = str(tmp_path / "ann.wav"); sf.write(p, x, R, subtype="DOUBLE")
+    rows = [{"kind": "scene", "place": "forest", "set": ""}]; spans = [(0, int(5.3 * 25))]
+    units = [_unit(0, "narrator", phrase, 0.2, 1.95)]
+    filled = CC.fill_holes(p, {"rows": rows}, {"words": [], "lines": []}, rows=rows, spans=spans, units=units, loud=-14.0, seed="ann", least_s=0.8)
+    y, _ = sf.read(p, dtype="float64")
+    assert filled == []
+    assert np.array_equal(y, x)
+
+
+def test_spoken_cover_prefers_line_near_cover_second_else_falls_back():
+    said = [
+        _unit(0, "hero", "Stop!", 0.2, 0.8),
+        _unit(1, "other", "Not here.", 6.0, 6.8),
+        _unit(2, "narrator", "And the door closed behind them both without another word.", 8.0, 10.0),
+    ]
+    assert SC.spoken_cover(said, hero=("hero",), at=6.4) == "Not here."
+    assert SC.spoken_cover(said, hero=("hero",), at=9.5) == "Stop!"
+    assert "at=mid" in inspect.getsource(SC._finish)
+
+
+def _phone_db(x, sr=R):
+    n = len(x); f = np.fft.rfftfreq(n, 1.0 / sr)
+    g = 1.0 / np.sqrt(1.0 + (250.0 / np.maximum(f, 1e-6)) ** 4)
+    hp = np.fft.irfft(np.fft.rfft(x) * g, n)
+    return _rms_db(hp)
+
+
+def test_fill_holes_adjusts_phone_band_into_14_to_22_under_loudness_capped_at_6db(tmp_path, monkeypatch):
+    # Case A: sub-heavy rumble (90 Hz + tiny 600 Hz air) -> phone band too quiet, raised at most 6 dB
+    t = np.arange(int(3.0 * R), dtype=np.float64) / R
+    low_heavy = np.sin(2.0 * np.pi * 90.0 * t) + 0.08 * np.sin(2.0 * np.pi * 600.0 * t)
+    monkeypatch.setattr(SS, "room", lambda words, n, rng: low_heavy[:n].copy())
+    monkeypatch.setattr(SO, "_recorded", lambda word, room_set="": ("cave", 0.0, False))
+    monkeypatch.setattr(SO, "_room", lambda r: "cave")
+    x = np.concatenate([_tone(1.5, -14.0), _tone(2.0, -55.0), _tone(1.5, -14.0)])
+    p_low = str(tmp_path / "low.wav"); sf.write(p_low, x, R, subtype="DOUBLE")
+    rows = [{"kind": "scene", "place": "cave", "set": ""}]; spans = [(0, int(5.0 * 25))]
+    CC.fill_holes(p_low, {"rows": rows}, {"words": [], "lines": []}, rows=rows, spans=spans, loud=-14.0, seed="pl")
+    y_low, _ = sf.read(p_low, dtype="float64")
+    # Unadjusted interior fill at -27 dB with 0.08 ratio has phone band well under -36 dB (-22 below -14).
+    # With +6 dB cap, phone band must rise relative to unadjusted low_heavy scaled to -27 dB.
+    raw_ref = low_heavy[:int(1.6 * R)]
+    raw_ref = raw_ref / (np.sqrt(np.mean(raw_ref ** 2)) + 1e-12) * 10.0 ** (-27.0 / 20.0)
+    got_db = _phone_db(y_low[int(1.8 * R):int(3.2 * R)])
+    ref_db = _phone_db(raw_ref[:int(1.4 * R)])
+    assert got_db > ref_db + 3.0 and got_db <= ref_db + 6.5, (got_db, ref_db)
+
+    # Case B: moderately quiet phone band (150 Hz + 600 Hz) lands squarely inside [-36, -28] dB (22 to 14 under -14)
+    mid_mix = np.sin(2.0 * np.pi * 150.0 * t) + 0.35 * np.sin(2.0 * np.pi * 600.0 * t)
+    monkeypatch.setattr(SS, "room", lambda words, n, rng: mid_mix[:n].copy())
+    p_ok = str(tmp_path / "ok.wav"); sf.write(p_ok, x, R, subtype="DOUBLE")
+    CC.fill_holes(p_ok, {"rows": rows}, {"words": [], "lines": []}, rows=rows, spans=spans, loud=-14.0, seed="po")
+    y_ok, _ = sf.read(p_ok, dtype="float64")
+    ok_db = _phone_db(y_ok[int(1.8 * R):int(3.2 * R)])
+    assert -36.5 <= ok_db <= -27.5, ok_db
+
+    # Case C: bright high tone (> -28 dB phone band at -27 dB fill) gets pulled down into [-36, -28] dB
+    bright = np.sin(2.0 * np.pi * 1200.0 * t)
+    monkeypatch.setattr(SS, "room", lambda words, n, rng: bright[:n].copy())
+    p_hi = str(tmp_path / "hi.wav"); sf.write(p_hi, x, R, subtype="DOUBLE")
+    CC.fill_holes(p_hi, {"rows": rows}, {"words": [], "lines": []}, rows=rows, spans=spans, loud=-14.0, seed="ph")
+    y_hi, _ = sf.read(p_hi, dtype="float64")
+    hi_db = _phone_db(y_hi[int(1.8 * R):int(3.2 * R)])
+    assert -36.5 <= hi_db <= -27.5, hi_db
+
+
+def test_end_fade_and_end_bed_ringing_tone_and_word_at_end(tmp_path, monkeypatch):
+    # Deterministic, flat place recording (distinct frequency so we can verify the last 0.1 s holds only it).
+    t_pl = np.arange(int(10.0 * SS._SR), dtype=np.float64) / SS._SR
+    place_sig = 0.05 * np.sin(2.0 * np.pi * 880.0 * t_pl)
+    monkeypatch.setattr(SS, "room", lambda words, n, rng: place_sig[:n].copy())
+    monkeypatch.setattr(SO, "_recorded", lambda word, room_set="": ("forest", 0.0, False))
+    monkeypatch.setattr(SO, "_room", lambda r: "forest")
+    monkeypatch.setattr(SC, "_ordered_hush", lambda script, voice, p: False)
+
+    # Case 1: ringing 220 Hz tone to the last sample, last word ends 1.0 s before end.
+    dur = 4.0
+    x = _tone(dur, -14.0, f=220.0)
+    p1 = str(tmp_path / "ring.wav")
+    sf.write(p1, x, R, subtype="DOUBLE")
+    said = [_unit(0, "hero", "Wait here.", 0.5, 3.0)]
+    script = {"rows": [{"kind": "scene", "place": "forest", "set": ""}]}
+    p_meta = {"s": 0}
+    assert SC.end_fade(p1, said, script, {"clock": {}}, p_meta) is True
+    y_fade, _ = sf.read(p1, dtype="float64")
+    # Every sample before the last 0.35 s is bit-for-bit unchanged by the fade.
+    cut = len(x) - int(round(0.35 * R))
+    assert np.array_equal(y_fade[:cut], x[:cut])
+    # Now end_bed lays the place recording on top of the faded tail.
+    assert SC.end_bed(p1, said, script, {"clock": {}}, p_meta, seed="ef", faded=True) == ""
+    y_final, _ = sf.read(p1, dtype="float64")
+    tail = y_final[-int(round(0.1 * R)):]
+    tail_mono = tail if tail.ndim == 1 else tail.mean(axis=1)
+    # In the last 0.1 s, energy at 220 Hz (ringing tone) is gone and energy at 880 Hz (place recording) stands.
+    spec = np.abs(np.fft.rfft(tail_mono))
+    freqs = np.fft.rfftfreq(len(tail_mono), 1.0 / R)
+    e_220 = float(spec[np.argmin(np.abs(freqs - 220.0))])
+    e_880 = float(spec[np.argmin(np.abs(freqs - 880.0))])
+    assert e_220 < 1e-4 and e_880 > 0.1, (e_220, e_880)
+
+    # Case 2: a word spoken into the last 0.1 s -> file unchanged.
+    p2 = str(tmp_path / "late_word.wav")
+    sf.write(p2, x, R, subtype="DOUBLE")
+    raw_before = open(p2, "rb").read()
+    said_late = [_unit(0, "hero", "Wait here.", 0.5, 3.95)]
+    assert SC.end_fade(p2, said_late, script, {"clock": {}}, p_meta) is False
+    assert SC.end_bed(p2, said_late, script, {"clock": {}}, p_meta, seed="ef", faded=False) == ""
+    assert open(p2, "rb").read() == raw_before
+
+    # Case 3: ordered hush -> file unchanged.
+    monkeypatch.setattr(SC, "_ordered_hush", lambda script, voice, p: True)
+    p3 = str(tmp_path / "hush.wav")
+    sf.write(p3, x, R, subtype="DOUBLE")
+    raw_hush = open(p3, "rb").read()
+    assert SC.end_fade(p3, said, script, {"clock": {}}, p_meta) is False
+    assert open(p3, "rb").read() == raw_hush
+
+    # Wiring check: end_fade is called right before end_bed in scenecut._finish.
+    src = inspect.getsource(SC._finish)
+    assert "end_fade(" in src and src.index("end_fade(") < src.index("end_bed(")
