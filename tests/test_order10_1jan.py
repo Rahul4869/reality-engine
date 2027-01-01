@@ -110,9 +110,8 @@ def test_the_huge_voice_is_lower_as_long_and_as_loud():
 def test_the_one_look_over_the_film_names_scenes_that_look_alike_and_nothing_is_held(tmp_path, monkeypatch, setting, capsys):
     from tests.test_k52_31dec import Desk, made
     from whatifs import supervisor as SUP
-    assert '"alike"' in SUP.ORDER and "You do not mend these" in SUP.ORDER
     desk = Desk(); desk.answer = {**desk.answer, "alike": [[4, 5, 6], [1, 2], [2, 5, 7], "x", [7, 8, 99]]}; _p, got, S_, bought = made(tmp_path, monkeypatch, setting, desk); out = capsys.readouterr().out
-    assert "3 scenes in a row that look alike: scenes 4 to 6, from second" in out and out.count("look alike") == 1 and "5 mended" in out and len(S_) == 8 and bought and got["painted"]["sheets"]
+    assert "3 scenes in a row that look alike: scenes 4 to 6, from second" in out and SUP.ALIKE in desk.asks[0]["prompt"] and out.count("look alike") == 1 and "5 mended" in out and len(S_) == 8 and bought and got["painted"]["sheets"]
     assert SUP.parse({"mends": []}) == {"book": {}, "mends": []}      # an answer without it, and one kept by the older code: as before
 
 

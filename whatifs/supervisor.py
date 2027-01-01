@@ -16,8 +16,8 @@ ORDER = """You are the script supervisor of an animated film. You stand beside t
 First keep the book: for every scene one short line of what is true in it. Say who is there and who holds whom, what carries or stands under each of them, what is torn, lost, hurt, lit or open, and where the big thing is and how far gone. Write only what the words and the scenes before make true. Part the facts with semicolons.
 Then find these five faults and no others. Somebody is missing who must be there, or is in two places at once. A thing that is broken, lost or worn is whole again, or the other way round. The answer is shown before its words: what saves, betrays or surprises them already stands in an earlier picture. The place or the big thing jumps with no way there. The picture shows another deed than the words of its own scene tell. What the words call a memory or an imagined picture is no fault.
 Mend each fault in its scene. Give only the fields you change, each one whole, in the director's way. "who" is a list of names. "wears" is {name: all they wear and carry from that scene on}, and {} takes a change out. "place" says where it is, its light, and what stands near and far. "first" is the painting, caught at the same moment of the deed as before. "goes" is [{"on": the word of that scene on which the step begins, "does": one or two sentences}], the first with "on": "". In "first" and "goes", name people by their "called" words. Say only what is seen, because whatever you name gets painted. Change no word of the narrator, and add or drop no scene.
-Answer with JSON only: {"book": {"1": "...", "2": "..."}, "mends": [{"n": 2, "fault": "...", "first": "..."}]}. Leave "mends" empty where the story holds.
-Beside them, only where it is so: "alike": [[4, 5, 6]], three or more scenes in a row that would look alike on the screen, the same place from the same distance with the same people doing much the same. You do not mend these."""
+Answer with JSON only: {"book": {"1": "...", "2": "..."}, "mends": [{"n": 2, "fault": "...", "first": "..."}]}. Leave "mends" empty where the story holds."""
+ALIKE = ('Beside your "mends" answer, only where it is so, with "alike": [[4, 5, 6]]: three or more scenes in a row that would look alike on the screen, the same place from the same distance with the same people doing much the same. You do not mend these.')      # order 10 of 1 Jan 2027: said with the scenes, his order stays short
 
 
 def on():
@@ -60,7 +60,7 @@ def prompt_of(made, rows, clock):
                **({"wears": s["wears"]} if s.get("wears") else {}), "first": s["first"], "goes": [g["does"] for g in s["goes"]], **({"power": s["power"]} if s.get("power") else {})}
         was = s["place"]; out.append(json.dumps(row))
     power = FP.power_seen(made.get("power_look"))
-    return ("PEOPLE\n" + "\n".join(f"{x['name']}: {x['called']}. Wears at first: {x['clothes']}." for x in made["people"])
+    return (ALIKE + "\n\nPEOPLE\n" + "\n".join(f"{x['name']}: {x['called']}. Wears at first: {x['clothes']}." for x in made["people"])
             + (f"\n{power} A scene marked \"power\" keeps it in its \"first\" and its \"goes\"." if power else "")
             + "\n\"as before\" means the same place words as the scene above.\nSCENES\n" + "\n".join(out))
 
