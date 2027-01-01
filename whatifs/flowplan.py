@@ -692,7 +692,7 @@ def hide(paper, scenes, sheets):
     """The paper's hidden thing goes into the painting the scene of its line shows (its own, else the one it borrows: shots), and into no other. -> that scene's n; None = nothing to hide."""
     from whatifs import packaging as PKG
     x = (paper or {}).get("find"); x = x if isinstance(x, dict) else {}
-    what = _t(x.get("what"), 120).rstrip("."); line = x.get("where_line", x.get("told"))      # the line counted from 0, a scene's lines from 1
+    what = _t(x.get("figure") or x.get("what"), 120).rstrip("."); line = x.get("where_line", x.get("told"))      # Job 116: a figure of an earlier film that comes back is painted as its sentence says      # the line counted from 0, a scene's lines from 1
     if not what or not isinstance(line, int) or PKG.ad_risk(what): return None
     at = next((s for s in scenes if line + 1 in (s.get("lines") or [])), None)
     named = {f.get("name"): f for sh in sheets for f in sh.get("fields") or []}; have = [s for s in scenes if field(s["n"]) in named]

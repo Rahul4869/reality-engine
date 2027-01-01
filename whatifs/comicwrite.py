@@ -1125,6 +1125,16 @@ def sub_ask_of(said):
     return "" if WC.hard({"title": "", "beats": [{"line": s}]}) else s
 
 
+def comes_back_now():
+    """Job 116: the cell COMES_BACK (who of an earlier film of ours comes back, one sentence for the painter) while it is filled and this is an even film of ours (the 2nd, 4th, ...: an odd number of films made before it); "" = today's hidden thing."""
+    from whatifs import comicidea as CI
+    from whatifs.core import S
+    who = " ".join(str(S("COMES_BACK") or "").split())
+    if not who: return ""
+    made = len({str(r.get("id") or "") for r, _d in CI.newest(CI.REC)})
+    return who if made % 2 == 1 else ""
+
+
 def sub_lines(paper):
     """Job 116: (sub_joke, sub_ask) of a paper, each through sub_ask_of and its bans; a joke that only says the last ask again is no joke. "" = that one is not written: never a second call, never a held film."""
     p = paper if isinstance(paper, dict) else {}; ask = sub_ask_of(p.get("sub_ask")); joke = sub_ask_of(p.get("sub_joke"))
@@ -2581,7 +2591,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
     lines, gone = drop_sounds(lines); paper = FL.named(lines)
     from whatifs import saidseen as SSD
     mk = SSD.makes(lines) if SSD.on() else []      # SAID IS SEEN: the moments we cannot show yet, heaviest first; another part of the program will draw them
-    spine = dict(spine, moments=paper["moments"], find=(paper["find"] or [{}])[0], guessed=guessed, **({"dropped": gone} if gone else {}), **({"reading": found} if found else {}), **({"makes": mk} if mk else {}), **({"yardstick": yard} if yard else {}))      # K2 I: what the readers named, mended and cut; guessed (27 Dec 2026): the ending guesses and the answer, beside how many stayed
+    spine = dict(spine, moments=paper["moments"], find=FL.came_back((paper["find"] or [{}])[0], lines, comes_back_now()), guessed=guessed, **({"dropped": gone} if gone else {}), **({"reading": found} if found else {}), **({"makes": mk} if mk else {}), **({"yardstick": yard} if yard else {}))      # K2 I: what the readers named, mended and cut; guessed (27 Dec 2026): the ending guesses and the answer, beside how many stayed
     lines = [dict({k: v for k, v in l.items() if k not in ("moment", "find", "dare")}, **({"big": True} if l.get("moment") else {})) for l in lines]
     lines = DIR.mark_send(lines, DIR.moment(spine))      # V1: the script carries the send-on moment to the shots, the Short and the thumbnail
     return spine, lines, chapters, book, purse

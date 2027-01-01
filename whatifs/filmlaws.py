@@ -70,6 +70,21 @@ def _num(v): return float(v) if isinstance(v, (int, float)) and not isinstance(v
 def _word(w): return re.sub(r"[^a-z0-9']+", "", str(w).lower())
 
 
+CAME_BACK_ASK = "Somebody from one of our earlier films is hiding in this one. Where did you see them?"      # Job 116: the first comment of a film whose hidden thing came back
+_CLAUSE = re.compile(r",|;|\s(?:of|who|that|from|still|doing|with|in|on|at)\s", re.I)
+
+
+def came_back(find, lines, who):
+    """Job 116 (cell COMES_BACK, L7 stays ONE thing): the paper's one hidden thing becomes the figure of an earlier film of ours: "figure" = who, one sentence for the painter ("word: sentence" names its one
+    word, else the last word before its first clause); it keeps the writer's line, and the first comment asks where it was seen. The find as it is where who is empty, the paper told no hidden line, or the word is spoken in the film."""
+    x = find if isinstance(find, dict) else {}; who = " ".join(str(who or "").split())
+    if not who or not isinstance(x.get("where_line"), int) or isinstance(x.get("where_line"), bool): return find
+    head, sep, rest = who.partition(": "); sentence = rest.strip() if sep and _word(head) == head.strip().lower() else who
+    word = _word(head) if sep and sentence != who else _word((_CLAUSE.split(sentence, 1)[0].split() or [""])[-1])
+    if not word or not sentence or any(word == _word(w) for l in lines or [] for w in _say(l).split()): return find
+    return dict(x, what=word, figure=sentence, first_comment=CAME_BACK_ASK)
+
+
 def _climb_out_line(lines):
     """The line of the last climb's "out": the first "out" of the biggest danger (as _tension finds it) at or after that danger's first mark in the last third; None = no such mark."""
     marks = [(i, l["loss"].get("what"), _num(l["loss"].get("size")), str(l["loss"].get("way") or "").strip().lower())

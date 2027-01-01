@@ -114,3 +114,39 @@ def test_the_end_card_and_the_description_say_whose_idea_it_was(setting):
     assert "IDEA." not in CF.describe(rec, "", words)
     setting("WHO_ASKED_ON", "FALSE"); assert "IDEA." not in CF.describe(dict(rec, asked_by="PENCIL_FAN"), "", words)
     s["plan"] = {"asked_by": "PENCIL_FAN"}; assert not any("IDEA." in q["text"] for g in PF.segments(s) for q in g["plan"].get("letters") or [])
+
+
+from whatifs import filmlaws as FL
+
+FIND = {"what": "key", "where_line": 2, "first_comment": "Did you find the key?"}
+WHO = "the small grey cat of the kite film, still chasing the paper kite"
+
+
+@pytest.mark.parametrize("who, word", [(WHO, "cat"), ("robot: a tiny robot waving goodbye from a rooftop", "robot"), ("a tiny robot, still waving goodbye", "robot")])
+def test_the_one_hidden_thing_becomes_the_figure_that_comes_back_and_the_first_comment_asks_where(who, word):
+    lines = [{"say": "the door is shut"}, {"say": "he knocks"}, {"say": "it opens"}]
+    got = FL.came_back(FIND, lines, who)
+    assert got["what"] == word and got["where_line"] == 2 and got["figure"] == who.split(": ", 1)[-1] and got["first_comment"] == FL.CAME_BACK_ASK and "Where" in FL.CAME_BACK_ASK
+    assert not FL._hidden_thing(type("F", (), {"p": {"find": [got]}, "i": staticmethod(lambda x: x), "T": [(0, 1), (1, 2), (2, 3)], "end": 30, "kind": "long", "lines": lines, "at": staticmethod(lambda i: f"line {i}")})())      # still ONE thing by L7
+
+
+@pytest.mark.parametrize("who, lines, find", [("", [{"say": "x"}], FIND), (WHO, [{"say": "the cat sleeps"}], FIND), (WHO, [{"say": "x"}], {}), ("   ", [{"say": "x"}], FIND), (WHO, [{"say": "x"}], {"what": "key"})])
+def test_empty_cell_a_spoken_word_or_no_hidden_line_is_exactly_today(who, lines, find):
+    assert FL.came_back(find, lines, who) == find
+
+
+def test_every_second_film_while_the_cell_is_filled(setting, monkeypatch):
+    films = []; monkeypatch.setattr(CI, "newest", lambda kind: [({"id": f"CF{i}"}, {}) for i in films] if kind == CI.REC else [])
+    setting("COMES_BACK", WHO)
+    seen = []
+    for n in range(5): seen.append(CW.comes_back_now()); films.append(n)
+    assert seen == ["", WHO, "", WHO, ""]
+    setting("COMES_BACK", ""); assert CW.comes_back_now() == ""
+    import inspect; assert "comes_back_now()" in inspect.getsource(CW.write) and "FL.came_back(" in inspect.getsource(CW.write)
+
+
+def test_the_painter_paints_the_figure_not_the_word():
+    from whatifs import flowplan as FP
+    scenes = [{"n": 1, "lines": [1, 2, 3], "place": "a kitchen"}]; sheets = [{"fields": [{"name": FP.field(1)}]}]
+    assert FP.hide({"find": dict(FIND, what="cat", figure=WHO)}, scenes, sheets) == 1 and sheets[0]["fields"][0]["hidden"] == WHO
+    sheets = [{"fields": [{"name": FP.field(1)}]}]; assert FP.hide({"find": FIND}, scenes, sheets) == 1 and sheets[0]["fields"][0]["hidden"] == "key"
