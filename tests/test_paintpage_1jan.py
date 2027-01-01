@@ -162,5 +162,5 @@ def test_a_film_directed_before_the_trial_is_laid_by_its_answer_when_its_paintin
 
 def test_one_bad_trial_page_does_not_take_back_a_yes(setting):
     """Two films try at once: the later page's fault goes to its mending page, the yes stands (a whole film that is bad still takes it back: mend)."""
-    setting("PAINT_SHEET_KIND", PB.FINE_KIND); setting("PAINT_PAGE_SAID", word := "6 yes SC1 " + core.iso(core.now_utc())); sheet = {"id": "flow_04", "layout": "page6", "trial": 6, "ready": True, "mend": [{"name": "a"}, {"name": "b"}], "fields": []}
+    setting("PAINT_SHEET_KIND", PB.FINE_KIND); setting("PAINT_PAGE_SAID", word := "6 yes SC1 " + core.iso(core.now_utc())); sheet = {"id": "flow_04", "layout": "page6", "trial": 6, "ready": True, "mend": [{"name": "a", "lost": True}, {"name": "b", "lost": True}], "fields": []}
     assert PG.settle({"id": "SC2"}, {"painted": {"sheets": [sheet]}}) is False and core.S("PAINT_PAGE_SAID", str) == word and sheet["judged"]
