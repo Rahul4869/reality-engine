@@ -9,6 +9,12 @@ from whatifs import core, notify as NT, digests as DG
 from tools import sweep as SW
 from tests.test_v12_owner import _wire, _window, _mailbox
 
+@pytest.fixture(autouse=True)
+def before_the_law(monkeypatch):
+    """These tests were written for each kind's roads of before (MESSAGES_FEW_ON FALSE) and the morning message (DAILY_BRIEF_ON TRUE). Since 1 Jan 2027 (item 1882) the law of few messages ships: tests/test_messages_1jan.py."""
+    for k, v in (("MESSAGES_FEW_ON", "FALSE"), ("DAILY_BRIEF_ON", "TRUE")): monkeypatch.setitem(core.DEFAULTS, k, (v, *core.DEFAULTS[k][1:]))
+
+
 WORDS = "the owner's road held: 2 rows, all registered; WhatsApp, by the two planted ticks: 1 morning, 1 needs; 0 alarm in the run"
 NO_NEEDS = "no \"Needs you\" list went out at the planted 18:05 with a decision open"
 BOTH = "no morning message went out at the planted 09:05; " + NO_NEEDS

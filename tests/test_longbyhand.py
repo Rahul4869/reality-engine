@@ -7,6 +7,12 @@ from whatifs import core, handback as HB, manage as MG, notify as NT, publicdoor
 from whatifs import comicfilm as CF, spinoff as SPO
 from tests.test_comicfilm import NOW, bought_drawings, road      # noqa: F401 - fixtures
 
+@pytest.fixture(autouse=True)
+def before_the_law(monkeypatch):
+    """These tests were written for each kind's roads of before (MESSAGES_FEW_ON FALSE) and the morning message (DAILY_BRIEF_ON TRUE). Since 1 Jan 2027 (item 1882) the law of few messages ships: tests/test_messages_1jan.py."""
+    for k, v in (("MESSAGES_FEW_ON", "FALSE"), ("DAILY_BRIEF_ON", "TRUE")): monkeypatch.setitem(core.DEFAULTS, k, (v, *core.DEFAULTS[k][1:]))
+
+
 H = lambda h: dt.timedelta(hours=h)
 TITLE = "The Kettle That Flew"
 

@@ -259,13 +259,19 @@ def screens_of(core, ids=()):
     from whatifs import notify as NT, digests as DG, wa as WA
     ep = str((list(ids) or [""])[0] or "")
     sent = lambda: {k: sum(1 for r in core.store().rows("WA_Outbox") if r.get("kind") == k and r.get("wamid")) for k in ("morning", "needs")}
-    card = NT.send("budget", "A decision planted by the sweep: the evening list must carry it.", [("Pick A", "PICK A")], episode=ep or None,
+    few = NT.few_on()      # 1 Jan 2027, the law of his messages (item 1882): a kind of the dashboard alone ("budget") is on no list, and the morning message is the week's one: a kind that may reach him is planted, and the planted day is the week's day
+    card = NT.send("repair_waiting" if few else "budget", "A decision planted by the sweep: the evening list must carry it.", [("Pick A", "PICK A")], episode=ep or None,
             default="A is used", expires_h=72, dedupe_key=f"sweep|planted|{ep}")
     core.store().update("Owner_Actions", "id", card, {"delivered_at": ""})      # its own push did not reach him: the evening list says only what nothing told him yet (24 Dec 2026, digests._due_again)
     day = (core.now_utc().astimezone(NT.IST) + dt.timedelta(days=1)).date(); before = sent()
     stamped = all(str(core.S(k) or "")[:10] == day.isoformat() for k in ("DIGEST_DAILY_SENT", "NEEDS_SENT"))      # RUL-U1g 3: read BEFORE the ticks - a tick that stamps and sends nothing never vouches for itself
-    DG.tick(now=dt.datetime(day.year, day.month, day.day, 9, 5, tzinfo=NT.IST))
-    DG.needs_tick(now=dt.datetime(day.year, day.month, day.day, 18, 5, tzinfo=NT.IST))
+    week = str(core.S("DIGEST_WEEKLY_DAY") or "Sun")
+    if few: core.set_setting("DIGEST_WEEKLY_DAY", day.strftime("%a"))
+    try:
+        DG.tick(now=dt.datetime(day.year, day.month, day.day, 9, 5, tzinfo=NT.IST))
+        DG.needs_tick(now=dt.datetime(day.year, day.month, day.day, 18, 5, tzinfo=NT.IST))
+    finally:
+        if few: core.set_setting("DIGEST_WEEKLY_DAY", week)
     st = core.store(); rows = st.rows("Owner_Actions"); out = st.rows("WA_Outbox"); bad = []
     tot = {k: sum(1 for r in out if r.get("kind") == k and r.get("wamid")) for k in WA.PUSH_KINDS}
     n = {k: tot[k] - before[k] for k in ("morning", "needs")}; key = (ep, str(getattr(st, "path", "") or getattr(st, "id", "")))

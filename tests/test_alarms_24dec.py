@@ -5,6 +5,12 @@ from whatifs import cli, core, governor as G, notify as NT, publish as PUB, rele
 from tests.test_story_run import NOW, go, quick, road      # noqa: F401 - fixtures
 from tests.channel_mark import mark_our_channel
 
+@pytest.fixture(autouse=True)
+def before_the_law(monkeypatch):
+    """These tests were written for each kind's roads of before (MESSAGES_FEW_ON FALSE) and the morning message (DAILY_BRIEF_ON TRUE). Since 1 Jan 2027 (item 1882) the law of few messages ships: tests/test_messages_1jan.py."""
+    for k, v in (("MESSAGES_FEW_ON", "FALSE"), ("DAILY_BRIEF_ON", "TRUE")): monkeypatch.setitem(core.DEFAULTS, k, (v, *core.DEFAULTS[k][1:]))
+
+
 H = lambda n: dt.timedelta(hours=n)
 REAL_NOW = dt.datetime.now(dt.timezone.utc).isoformat()      # the page is drawn by the real clock: a stamp of 25 December turned this test red three hours later (25 Dec 2026)
 CARDS = lambda kind=None: [r for r in core.store().rows("Owner_Actions") if kind is None or r.get("kind") == kind]
