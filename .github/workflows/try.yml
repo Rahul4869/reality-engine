@@ -1,0 +1,45 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p out fonts; pip install -q -c constraints.txt numpy opencv-python-headless; export WI_FAKE=1 PYTHONUTF8=1; timeout 1500 python -m pytest -q --tb=short -p no:cacheprovider tests/test_standards_29dec.py tests/test_job118_shorts.py tests/test_recheck_c.py tests/test_recheck_c_walk.py tests/test_job118_walk.py tests/test_scene_gap_2jan.py 2>&1 | tail -60'"
+          - "bash -c 'mkdir -p out fonts; pip install -q -c constraints.txt numpy opencv-python-headless; export WI_FAKE=1 PYTHONUTF8=1; timeout 1500 python -m pytest -q --tb=short -p no:cacheprovider tests/test_ahead_60days_1jan.py tests/test_alive_asks_1jan.py tests/test_cover_over_k82.py tests/test_evenjan_23dec.py tests/test_facts.py tests/test_film_switches_24dec.py tests/test_job105_youtube.py tests/test_job107_quiet_alone.py tests/test_job124.py tests/test_job88_pieces.py tests/test_k27_reach.py tests/test_k32_rulings.py tests/test_k46_grave.py tests/test_k58_31dec.py tests/test_k89.py tests/test_k92.py tests/test_k96_d.py tests/test_m9b.py 2>&1 | tail -60'"
+          - "bash -c 'mkdir -p out fonts; pip install -q -c constraints.txt numpy opencv-python-headless; export WI_FAKE=1 PYTHONUTF8=1; timeout 1500 python -m pytest -q --tb=short -p no:cacheprovider tests/test_madegood_30dec.py tests/test_merge_day_24dec.py tests/test_noultra_25dec.py tests/test_ow24_cells.py tests/test_ownhand_24dec.py tests/test_posting_24dec.py tests/test_pr2_mends_24dec.py tests/test_private_minutes_29dec.py tests/test_read4_31dec.py tests/test_roles_b4.py tests/test_scenecut_26dec.py tests/test_stagecloud.py tests/test_stock_24dec.py tests/test_tabs_24dec.py tests/test_third_t8.py tests/test_v12_v4c_18.py tests/test_v811.py tests/test_v91_matrix.py 2>&1 | tail -60'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
