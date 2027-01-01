@@ -14,4 +14,4 @@ def test_the_question_ends_where_the_teaser_begins_and_without_one_stands_to_the
         assert stands(got, 2.8) and not stands(got, 3.35) and not stands(got, 3.85), name
     (a, b, words, _x, y, an), = SC.small_writing({}, "SC1", "What If You Could Freeze Time", "", 30.0, "Who winds the last clock?", standing=True)      # no teaser: the film is named low, and no second question stands beside the first
     assert (b - a, y, an) == (2.0, FT.WORDS_Y, 2) and "Full film on YouTube:" in words and "winds" not in words and y > box[3] + 600
-    src = inspect.getsource(SC._finish); assert "small=film_line or small_writing(" in src and "stand_to=film_line[0][0] if film_line else None" in src
+    src = inspect.getsource(SC._finish); assert "low = low if low or place == \"meta\" else small_writing(" in src and "stand_to=film_line[0][0] if film_line else None" in src

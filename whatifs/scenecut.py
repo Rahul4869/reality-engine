@@ -1680,20 +1680,22 @@ def cover_words(title):
 
 COVER_STRONG = frozenset("stop wait sit stay run leave go look listen hide quiet silence move drop come back hold no never not don't won't can't couldn't wouldn't shouldn't refuse cannot".split())
 COVER_FILLER = frozenset("hi hey hello oh ah uh um yeah yes okay ok well".split())
+COVER_NEAR_S = 2.5
 
 
 def _cover_bare(w):
     return re.sub(r"[^a-z0-9']+", "", str(w or "").lower()).strip("'")
 
 
-def spoken_cover(said, hero=(), names=()):
-    """Strongest 1-4 word spoken line for a Short's cover, never the last line and never a name alone ("" = use title words)."""
+def spoken_cover(said, hero=(), names=(), at=None):
+    """Strongest 1-4 word spoken line for a Short's cover, never the last line and never a name alone ("" = use title words).
+    When `at` is given, prefers a line within COVER_NEAR_S of that second before falling back to all candidates."""
     if not said or len(said) < 2: return ""
     hero_low = {str(h or "").strip().lower() for h in (hero or ()) if str(h or "").strip()}
     name_set = {_cover_bare(x) for x in (*hero_low, *(names or ()), *(u.get("who") or "" for u in said)) if _cover_bare(x)}
     total_end = max((float(u.get("end") or 0.0) for u in said), default=0.0)
     half = total_end / 2.0
-    best = None
+    cands = []
     for idx, u in enumerate(said[:-1]):
         text = " ".join(str(u.get("text") or "").split()).strip().strip('"\'\u201c\u201d\u2018\u2019')
         ws = text.split()
@@ -1702,12 +1704,17 @@ def spoken_cover(said, hero=(), names=()):
         if not any(bares): continue
         if len(ws) == 1 and bares[0] in name_set: continue
         if all(b in name_set | COVER_FILLER or not b for b in bares): continue
+        st_ = float(u.get("start") or 0.0); en_ = float(u.get("end") or st_)
+        near = at is not None and (st_ - COVER_NEAR_S <= float(at) <= en_ + COVER_NEAR_S)
         is_hero = 1 if str(u.get("who") or "").strip().lower() in hero_low else 0
-        first_half = 1 if float(u.get("start") or 0.0) <= half else 0
+        first_half = 1 if st_ <= half else 0
         cmd = 2 if any(b in COVER_STRONG for b in bares) else (1 if text.endswith(("!", "?")) else 0)
         score = (is_hero and first_half, is_hero, first_half, cmd, -len(ws), -idx)
-        if best is None or score > best[0]: best = (score, text)
-    return best[1] if best else ""
+        cands.append((near, score, text))
+    if not cands: return ""
+    near_cands = [c for c in cands if c[0]]
+    pool = near_cands if near_cands else cands
+    return max(pool, key=lambda c: c[1])[2]
 
 
 def _cover_key_word(words):
@@ -1722,12 +1729,12 @@ def _boxes_hit(a, b):
     return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
 
 
-def cover(frame, title, path, said=None, hero=(), names=(), eyes=()):
+def cover(frame, title, path, said=None, hero=(), names=(), eyes=(), at=None):
     """The strongest frame with the strongest short spoken line (in quotes, lower case, key word yellow) or two/three title words,
     between row 260 and row 1660 and inside the free width, avoiding known eyes."""
     from PIL import Image, ImageDraw, ImageEnhance
     from whatifs import clickrules as CK, coverquiet as CQ, drawn as DR, loudcover as LC
-    spoken = spoken_cover(said, hero, names) if said else ""
+    spoken = spoken_cover(said, hero, names, at=at) if said else ""
     frame = CQ.frame(frame, LC.BUSY_MOST)      # 1 Jan 2027: a crowded ground gets less light before the words are laid on it
     W, H = SIZE; im = ImageEnhance.Color(Image.open(frame).convert("RGB").resize(SIZE, Image.LANCZOS)).enhance(1.15); dr = ImageDraw.Draw(im)
     if not spoken:
@@ -2501,14 +2508,42 @@ def _ordered_hush(script, voice, p):
     try: return any(isinstance(r, dict) and r.get("still_world") is True and x / FPS < b and y / FPS > a for r, (x, y) in zip(rows, _spans(script, voice)))
     except Exception: return False
 
-def end_bed(path, said, script, voice, p, seed="end"):
+END_FADE_S, END_TAIL_ZERO_S, END_WORD_STOP_S = 0.35, 0.1, 0.1  # fade out ringing tail before end_bed lays the place recording
+
+
+def end_fade(path, said, script, voice, p):
+    """Fade everything softly out over the last END_FADE_S (quarter sine) to zero for the last END_TAIL_ZERO_S,
+    starting no earlier than the end of the last spoken word. Ordered hush or a word into the last END_WORD_STOP_S: untouched."""
+    import numpy as np, soundfile as sf
+    if _ordered_hush(script, voice, p): return False
+    info = sf.info(str(path)); x, r = sf.read(str(path), dtype="float64", always_2d=True); n = len(x)
+    if n < 2 or r <= 0: return False
+    dur = n / float(r)
+    last_end = max(
+        (float(w.get("e", w.get("t1", u.get("end", 0.0)))) for u in (said or ()) if isinstance(u, dict) for w in (u.get("words") or [u]) if isinstance(w, dict)),
+        default=0.0,
+    )
+    if last_end > dur - END_WORD_STOP_S: return False
+    start = max(n - int(round(END_FADE_S * r)), int(round(last_end * r)))
+    if start >= n: return False
+    stop = max(start, n - int(round(END_TAIL_ZERO_S * r)))
+    if stop > start:
+        x[start:stop] *= np.cos(np.linspace(0.0, 0.5 * np.pi, stop - start, dtype=np.float64))[:, None]
+    if stop < n:
+        x[stop:n] = 0.0
+    out = x[:, 0] if info.channels == 1 else x
+    sf.write(str(path), out, r, subtype=info.subtype)
+    return True
+
+
+def end_bed(path, said, script, voice, p, seed="end", faded=False):
     """The place goes on under a Short's last second and a half to its very last sample: where a quarter of a second there lies under END_LEAST_DB, the place's own recording is laid under it from the last word on, unfaded at
     its end, and the same recording goes on over the first END_OVER_S, so that end and beginning are one place. The story's own hush stays. "" = it is there, or was laid; else why not (a note, never a hold)."""
     import numpy as np, soundfile as sf
     from whatifs import stagesound as SO, storysound as SS
     x, r = sf.read(path, dtype="float64", always_2d=True); n = len(x); step = int(END_STEP_S * r); first = max(0, n - int(END_BED_S * r))
     quiet = lambda y: [i for i in range(first, max(first + 1, n - step + 1), step) if 10 * np.log10(np.mean(y[i:min(n, i + step)] ** 2) + 1e-12) < END_LEAST_DB]
-    if n < step or not quiet(x) or _ordered_hush(script, voice, p): return ""
+    if n < step or (not faded and not quiet(x)) or _ordered_hush(script, voice, p): return ""
     rows = script.get("rows") or []; k = p.get("s"); row = rows[k] if isinstance(k, int) and 0 <= k < len(rows) and isinstance(rows[k], dict) else {}
     place, _less, wall = SO._recorded(SO._room(dict(row, kind="scene")) or "outside", row.get("set")); m = n - max(0, min(first, int((max([float(u["end"]) for u in said] + [0.0])) * r))); z = SS.room(place or "wind_leaves", int((m + (o := min(first, int(END_OVER_S * r)))) * SS._SR / r) + 2, SS._rng(seed, "end")) if m > 1 else None
     if z is None: return "no recording of its place"
@@ -2579,11 +2614,11 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     if not joined: SF._back({"id": lid}, src, "film")
     from whatifs import scenemend as MEND
     from whatifs import firsttry as FT
-    said = units(script, voice, p); said = MEND.captions_anew(said) if p.get("anew") or FT.taught("captions") else said; parts = pieces(voice, p); total = sum(n for _a, _b, n in parts)
+    said = units(script, voice, p); said = MEND.captions_anew(said) if p.get("anew") or FT.taught("captions") else said; parts = pieces(voice, p); total = sum(n for _a, _b, n in parts); lead = 0.0
     mix = cut_sound(os.path.join(src, "film.mp4"), parts, os.path.join(wd, "mix.wav"), loud=True)
     voices = cut_sound(os.path.join(src, "voice.wav"), parts, os.path.join(wd, "voice.wav"))
     if (early := hush(mix)):      # JOB 119 (1): as a phone plays it; a hush at the front is cut before anything is timed on the file: the teaser, the captions and the cover stand on the shorter one
-        try: silent, mix, voices, said, total, _lead = front(silent, mix, voices, said, total, wd)
+        try: silent, mix, voices, said, total, lead = front(silent, mix, voices, said, total, wd)
         except Exception as x: log(f"Short {ep}: {early}, and its front could not be cut ({type(x).__name__}: {scrub(x)[:80]}): it goes on as it is", "WARN", ep)
     from whatifs import filmteaser as TEASE; silent, mix, voices, said, total = TEASE.add(lid, st, p, long_, script, voice, wd, src, silent, mix, voices, said, parts, total, keep=None if joined else (lambda: _keep(lid, st, now)), now=now)      # JOB 109: after the story's own end, the film's teaser
     from whatifs import voiceheard as VH
@@ -2593,7 +2628,9 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
         chk = VH.check_file(mix, voices, said) or chk
     if chk: SH._STEPS_SEEN.setdefault(ep, {})["heard"] = chk["line"]
     SH._STEPS_SEEN.setdefault(ep, {})["song"] = song_words(script.get("lines") or [], p["i"], p["j"])
-    try: why = end_bed(mix, said, script, voice, p, ep)
+    try:
+        faded = not p.get("loops") and end_fade(mix, said, script, voice, p)      # a Short that runs on into its own beginning does not fade
+        why = end_bed(mix, said, script, voice, p, ep, faded=faded)
     except Exception as x: why = f"{type(x).__name__}: {scrub(x)[:80]}"
     if why: log(f"Short {ep}: the bed of its place does not reach its last moment ({why}): it goes on as it is", "WARN", ep)
     from whatifs import comiccheck as CC
@@ -2601,7 +2638,13 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
         rows_sc = script.get("rows") or []; k_sc = p.get("s")
         row_sc = rows_sc[k_sc] if isinstance(k_sc, int) and 0 <= k_sc < len(rows_sc) and isinstance(rows_sc[k_sc], dict) else {}
         q_sc = [(0.0, total)] if _ordered_hush(script, voice, p) else []
-        CC.fill_holes(mix, script, voice["clock"], rows=[row_sc] if row_sc else [], spans=[(0, int(round(total * FPS)))] if row_sc else [], units=said, quiet=q_sc, seed=ep, fps=FPS)
+        if not q_sc:
+            off = -lead      # the seconds the paper orders silent, on the Short's own clock
+            for pa, _pb, pn in parts:
+                for q0, q1 in CF.quiet_windows(script, voice["clock"]):
+                    if q1 > pa and q0 < pa + pn and off + min(pn, q1 - pa) > 0: q_sc.append((round(max(0.0, off + max(0.0, q0 - pa)), 3), round(off + min(pn, q1 - pa), 3)))
+                off += pn
+        CC.fill_holes(mix, script, voice["clock"], rows=[row_sc] if row_sc else [], spans=[(0, int(round(total * FPS)))] if row_sc else [], units=said, quiet=q_sc, seed=ep, fps=FPS, least_s=CC.SHORT_HOLE_S)
     except Exception as x: log(f"Short {ep}: holes were not filled ({type(x).__name__}: {scrub(x)[:80]})", "WARN", ep)
     from whatifs import shortread as RD
     hook_png = hook_box = None; eyes = RD.eyes(silent, total)
@@ -2644,7 +2687,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     mid, _dark = cover_frame(silent, told, wd, mid, shot)      # JOB 119 (2): a dark, empty or unreadable frame gives way to the next strong one, never one of the teaser
     names = [str(q.get("name")) for q in ((script.get("paper") or {}).get("people") or []) if isinstance(q, dict) and q.get("name")]
     cover_eyes = [b for t, b in (eyes or ()) if abs(t - mid) <= 0.6]
-    cov = cover(shot, p.get("hook") or long_["title"], os.path.join(wd, "cover.jpg"), said=said, hero=hero_names(script), names=names, eyes=cover_eyes)
+    cov = cover(shot, p.get("hook") or long_["title"], os.path.join(wd, "cover.jpg"), said=said, hero=hero_names(script), names=names, eyes=cover_eyes, at=mid)
     text = "\n".join(u["text"] for u in said)
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": title, "format": STR.FORM, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "", "premise": str(long_["title"])[:300], "hook": "story",
            "script": text, "sec": round(total, 2), "slate": f"{ST.MARK}{lid}.{p['scene']}", "turns": turns_of(lid, p) + TEASE.turns(p),
