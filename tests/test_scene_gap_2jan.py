@@ -78,3 +78,13 @@ def test_a_short_gets_its_job_also_while_the_eldest_film_never_rests(monkeypatch
     monkeypatch.setattr(CF, "due", lambda now: "film"); monkeypatch.setattr(CF, "current", lambda: {"id": "SC1"}); monkeypatch.setattr(CF, "asleep", lambda p, now: rests); monkeypatch.setattr(SC, "due", lambda now=None, but=(): "SC0")
     monkeypatch.setattr(SF.ST, "rows", lambda kind: [{"ts": core.iso(T - dt.timedelta(hours=hours))}])
     assert SF._scene_turn(T) is turn
+
+
+@pytest.mark.parametrize("card, asked", [("DEFAULTED", 1), ("OPEN", 0)])
+def test_a_short_his_silence_let_out_has_the_uploads_asked_open(days, setting, monkeypatch, card, asked):
+    """The practice life of 1 Jan 2027 with no hand posting: uploads were never proven open, because only a Short already handed to Publishing had them asked; every Short of ten days stood still."""
+    from whatifs import launch as LA
+    setting("UPLOAD_LOCK", "unknown"); setting("UPLOAD_CHECK_AT", ""); _short("SHA", "SCone", "AWAITING_APPROVAL"); got = []
+    core.store().append("Owner_Actions", [{"id": "A1", "kind": "special_ready", "episode_id": "SHA", "status": card}])
+    monkeypatch.setattr(LA, "free_check", lambda: got.append(1)); REL.settle(T)
+    assert len(got) == asked
