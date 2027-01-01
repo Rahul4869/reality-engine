@@ -5,7 +5,8 @@
 # 3. ownmove.yml draws them, MACHINES machines side by side (wholemove.draw); each scene is kept in Drive the moment it is done, so a machine that dies loses only what is in its hands.
 # 4. check() is the only judge of a clip: code, on the machine that drew it. Its no is a plainer telling of the same painting, drawn there and then; it is never an order and never a refusal.
 # 5. One look at the whole film in small pictures (glance); what it names is told plainly, once.
-# A film waits for its own set for VISITS visits at most; what is not home then is drawn by the film's job itself. So no film stands still, is held or stays private for want of a clip.
+# A film waits for its own set for VISITS visits at most; what is not home then is drawn by the film's job itself. So no film stands still, is held or stays private for want of a bought clip.
+# 6. But one in which more than one scene in ten has only the barest telling (a camera over a still painting: our program broke) is not finished: it waits, those scenes are drawn anew, and the dashboard says so (ownfilm._whole).
 from __future__ import annotations
 import hashlib, json, math, os, re, shutil, subprocess, sys, time
 
@@ -61,7 +62,31 @@ def _pic(path, folder):
 def sign(j):
     """The painting, its seconds and its telling as one mark: painted or told anew, it is drawn anew; else what lies at home stays, whatever our program has become since."""
     with open(j["first"], "rb") as f: h = hashlib.sha256(f.read())
-    h.update(json.dumps([round(float(j["secs"]), 3), bool(j.get("tall")), j.get("scene"), bool(j.get("plainly"))], sort_keys=True, default=str).encode()); return h.hexdigest()[:14]
+    h.update(json.dumps([round(float(j["secs"]), 3), bool(j.get("tall")), j.get("scene"), bool(j.get("plainly")), *([j["again"]] if j.get("again") else [])], sort_keys=True, default=str).encode()); return h.hexdigest()[:14]
+
+
+def loud(wave, rate, t0, secs):
+    """The loudness of the voice over this stretch as a digit for each 24th of a second, 0 = silent, 9 = as loud as it gets: mouths open by it (recipes, clock "said")."""
+    import numpy as np
+    x = np.abs(np.asarray(wave, np.float32)); x = x if x.ndim == 1 else x.mean(1); n = max(1, rate // 24); x = x[:len(x) // n * n].reshape(-1, n).mean(1)
+    if not len(x) or not x.max() > 1e-4: return ""
+    top = float(np.percentile(x[x > .05 * x.max()], 92)); a = int(round(t0 * 24)); return "".join(str(int(min(9, max(0, 9 * (v / top) ** .8)))) for v in x[max(0, a):a + int(secs * 24) + 2])
+
+
+POSE_Z = 1.7      # a body that changes its pose is seen whole
+
+
+def _same_view(a, b):
+    """The second painting of a view comes at the beat of the deed: the picture before it is seen from the very same place, so that only the people change and not the camera."""
+    from whatifs import recipes as R
+    asp = H / W if b.get("tall") else W / H; near = lambda c: [c[0], c[1], c[2], min(c[3], POSE_Z), *c[4:]]; b["shots"][0]["cam"] = [R._clamp_cam_key(near(c), asp, POSE_Z) for c in b["shots"][0]["cam"]]; k = b["shots"][0]["cam"][0]; prev = a["shots"][-2]["cam"][-1] if len(a["shots"]) > 1 else None; ok = lambda c: not any(R._cut_heads_count(c, [*(p.get("heads") or [])], asp) for p in (a, b)) and (prev is None or R._differs(prev, c))
+    spots = [(k[1], k[2]), *((h["at"][0], min(.95, h["at"][1] + .1)) for h in sorted(b.get("heads") or [], key=lambda h: -h["r"])), (.5, .5)]
+    k = next((c for m in (1.0, .9, .8, .7, .6, 1.15) for x, y in spots for dx in (0, -.05, .05, -.1, .1) for c in [R._clamp_cam_key([0, x + dx, y, max(1.0, k[3] * m), 0, "lin"], asp, POSE_Z)] if ok(c)), None)
+    if k is None: return False
+    n = a["secs"] - a["shots"][-1]["at"]; z = k[3] * math.exp(-.1 * n)
+    c = next((c for q in (z, k[3] / 1.05, k[3]) for c in [R._clamp_cam_key([0.0, k[1], k[2], max(1.0, q), 0.0, "io"], asp, POSE_Z)] if ok(c)), [0.0, *k[1:5], "io"]); a["shots"][-1]["cam"] = [c, [1.0, *k[1:5], "lin"]]; b["shots"][0]["cam"][0] = [0.0, *k[1:5], "io"]; b["shots"][0]["whip"] = 0
+    if not any(h[0] < .1 for h in b["shots"][0]["hits"]): b["shots"][0]["hits"] = [[0.0, .34], *b["shots"][0]["hits"]]
+    return True
 
 
 def planned(jobs, folder):
@@ -73,7 +98,9 @@ def planned(jobs, folder):
             pic = _pic(j["first"], folder); sc = {**(j.get("scene") or {}), "scene": j["key"], "pic": pic, "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall"))}; wide = _wide(os.path.join(folder, pic)); sc.update(pic_w=SHARPER * wide, image=os.path.join(folder, pic))
             try: plan = R.plan(sc, None if j.get("plainly") else j.get("eye"), last, ways)
             except Exception as e: log(f"a scene's telling could not be planned ({type(e).__name__}: {scrub(e)[:80]}): it gets the plain one", "WARN"); plan = R.plan(sc, None, last, ways)
-            plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"], **({"cut": True} if j.get("cut") else {})); unlit(plan, (j.get("eye") or {}).get("lights")); mended(plan, wide); steady(plan, lines(os.path.join(folder, pic))); ways = [R.cam_direction(s["cam"]) for s in plan["shots"]][-2:]; last = (last + [plan.get("recipe") or ""])[-2:]; out[j["key"]] = plan
+            plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"], **({"cut": True} if j.get("cut") else {})); unlit(plan, (j.get("eye") or {}).get("lights")); (j.get("eye") or {}).get("leftover") and kept_off(plan, j["eye"]["leftover"]); mended(plan, wide); steady(plan, lines(os.path.join(folder, pic))); ways = [R.cam_direction(s["cam"]) for s in plan["shots"]][-2:]; last = (last + [plan.get("recipe") or ""])[-2:]
+            if j.get("after") in out: plan["same_view"] = _same_view(out[j["after"]], plan)
+            out[j["key"]] = plan
         except Exception as e: log(f"a painting could not be handed to our own movement ({type(e).__name__}: {scrub(e)[:80]})", "WARN")
     return out
 
@@ -95,6 +122,30 @@ def unlit(plan, lights=None):
     """No glow of ours lies on somebody's face like a lamp under the skin, unless the reader saw a light there (shining eyes, a crown)."""
     for s in plan.get("shots") or []:
         if s.get("fx"): s["fx"] = [e for e in s["fx"] if e.get("k") != "glow" or not e.get("at") or not any(math.hypot(e["at"][0] - q["at"][0], (e["at"][1] - q["at"][1]) * (16 / 9 if plan.get("tall") else 9 / 16)) < q["r"] for q in plan.get("heads") or []) or any(isinstance(z, (list, tuple)) and len(z) > 2 and abs(z[0] - e["at"][0]) + abs(z[1] - e["at"][1]) < .02 for z in lights or [])]
+
+
+def kept_off(plan, spot):
+    """The camera keeps off a place where a thing was badly painted out (leftover.py) and no clean piece was found: each shot goes aside or nearer by as little as will do, its people stay whole. What cannot be kept off stays as it is."""
+    from whatifs import recipes as R
+    asp = H / W if plan.get("tall") else W / H; heads = plan.get("heads") or []; x, y, r = spot; left = 0
+    seen = lambda k: abs(x - k[1]) < .5 / k[3] + r and abs(y - k[2]) < .5 / k[3] + r * asp; state = lambda k: [R._head_state(k[1], k[2], k[3], h, asp)[0] for h in heads]
+    for s in plan.get("shots") or []:
+        cam = s["cam"]
+        if not any(seen(k) for k in cam): continue
+        was = [state(k) for k in cam]; best = None
+        for need in (lambda a, b: all(q == "whole" for q, p in zip(b, a) if p == "whole"), lambda a, b: "whole" in b or "whole" not in a):      # everybody, else at least somebody
+            for m in (1.0, 1.12, 1.25, 1.45, 1.7, 2.0, 2.4):
+                for dx in (0, .03, -.03, .06, -.06, .1, -.1, .15, -.15, .22, -.22, .3, -.3, .4, -.4):
+                    for dy in (0, .04, -.04, .09, -.09, .16, -.16, .25, -.25):
+                        cost = abs(dx) + abs(dy) + .5 * (m - 1)
+                        if best and cost >= best[0]: continue
+                        c = [[k[0], min(1 - .5 / z, max(.5 / z, k[1] + dx)), min(1 - .5 / z, max(.5 / z, k[2] + dy)), z, *k[4:]] for k in cam for z in [min(2.9, k[3] * m) if m > 1 else k[3]]]
+                        if any(seen(k) for k in c) or any(R._cut_heads_count(k, heads, asp) for k in c) or not all(need(a, state(k)) for a, k in zip(was, c)): continue
+                        best = (cost, c)
+            if best: break
+        if best: s["cam"] = [[k[0], *(round(v, 4) for v in k[1:4]), *k[4:]] for k in best[1]]
+        else: left += 1
+    plan["leftover"] = left
 
 
 BOW, LINE_S, STILLEST = 7.0, .07, .4    # a straight edge (wall, beam, chimney, crate) bends by so many pixels of a 1920 wide screen at most; an edge is as long as this part of the picture's width; no act keeps less than this share
@@ -159,7 +210,7 @@ def mended(plan, wide):
                     keep.append({**a, "deg": math.copysign(min(abs(float(a["deg"])), cap), float(a["deg"]))} if on and a.get("deg") is not None else a)
                 s["acts"] = keep
             if face and not any(a.get("k") in BODY for a in s.get("acts") or []):
-                fx, fy, r = *face["at"], face["r"]; s["acts"] = [*(s.get("acts") or []), {"k": "turn", "head": [fx, fy, r], "at": [fx, fy], "pin": [fx, min(.99, fy + r * 1.9)], "r": [r * 1.75, r * 1.75], "core": .62, "deg": 2.2, "w": ["swing", .4, i]}]
+                fx, fy, r = *face["at"], face["r"]; s["acts"] = [*(s.get("acts") or []), {"k": "size", "at": [fx, min(.96, fy + r * 2.1)], "r": min(.22, max(.05, r * 1.4)), "s": .045, "w": ["swing", .4, i]}]
             touched += json.dumps(s, sort_keys=True) != was
         except Exception as e: log(f"a shot stays as it was told ({type(e).__name__}: {scrub(e)[:60]})", "WARN")
     plan["mended"] = touched; return plan
@@ -206,7 +257,7 @@ def stirs(plan, folder, draw):
 
 
 def livelier(plan, stir):
-    """The same plan with more acted in every shot where hardly anybody did: the nearest head nods, and what turns there turns half as much again (a big face stays within its own measure). How many shots were helped."""
+    """The same plan with more acted in every shot where hardly anybody did: the nearest body breathes deeper, and what turns there turns half as much again (a big face stays within its own measure). How many shots were helped."""
     n, asp = 0, H / W if plan.get("tall") else W / H
     for s, v in zip(plan.get("shots") or [], stir or []):
         if v >= STIR: continue
@@ -214,7 +265,7 @@ def livelier(plan, stir):
         if not inside: continue
         q = max(inside, key=lambda h: h["r"]); (fx, fy), r = q["at"], q["r"]; half = r * z * asp; cap = HUGE_DEG if half > HUGE else BIG_DEG if half > BIG else 8.0
         s["acts"] = [{**a, "deg": math.copysign(max(abs(a["deg"]), min(cap, abs(a["deg"]) * 1.5)), a["deg"])} if a.get("k") == "turn" and a.get("deg") else a for a in s.get("acts") or []]
-        s["acts"].append({"k": "turn", "head": [fx, fy, r], "at": [fx, fy], "pin": [fx, min(.99, fy + r * 1.9)], "r": [r * 1.75, r * 1.75], "core": .62, "deg": min(cap, 5.0), "w": ["beat", [.3], .6]}); n += 1
+        s["acts"].append({"k": "size", "at": [fx, min(.96, fy + r * 2.1)], "r": min(.22, max(.05, r * 1.4)), "s": .06, "w": ["swing", .45, 0]}); n += 1
     return n
 
 
@@ -230,7 +281,7 @@ def known(p, jobs):
     of = _asked(p).get("of") or {}; return {j["key"] for j in jobs if (of.get(j["key"]) or [""])[0] == sign(j)}
 
 
-def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time, here=False, draw=None):
+def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time, here=False, draw=None, without=()):
     """{scene key: [its clip]} for these scenes, in film order: [{"key", "first": its painting, "secs", "tall", "scene", "eye"}]. What is handed over and not home in time is found by the next visit; here = the rest is
     drawn by this very job, so that nothing is left out. Never raises for a scene."""
     from whatifs import builds as BLD, setfilm as SF, shorts2 as SH
@@ -249,7 +300,7 @@ def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time, h
     if todo:
         pics = {json.load(open(os.path.join(d, n + ".json"), encoding="utf-8"))["pic"] for n in todo if os.path.isfile(os.path.join(d, n + ".json"))}
         try:
-            SF._store(p, FILE, wd, [f"own/{n}" for n in [*(x + ".json" for x in todo), *sorted(pics)]], {"names": todo, "of": of})
+            SF._store(p, FILE, wd, [f"own/{n}" for n in [*(x + ".json" for x in todo), *sorted(pics)]], {"names": todo, "of": of, **({"without": list(without)} if without else {})})
             if not (start or (lambda: BLD.dispatch("ownmove.yml", {"film": p["id"]})))(): raise RuntimeError("its machines did not start")
         except Exception as e: log(f"the machines of our own movement did not take {len(todo)} scenes of {p['id']} ({scrub(e)[:100]})", "WARN", p["id"]); here = here or len(todo) <= HERE_MOST; todo = [] if here else todo
     t0, open_ = clock(), {n for n in names.values() if n not in rows}; wait = bool(todo)
@@ -257,21 +308,22 @@ def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time, h
         rows = SF._rows(p); open_ -= set(rows); left = SH.time_left_min()
         if not open_ or clock() - t0 > wait_most() * 60 or (left is not None and left < KEEP_MIN): break
         sleep(POLL_S)
-    if open_ and (here or len(open_) <= HERE_MOST): _here(p, wd, sorted(open_), draw); rows = SF._rows(p)
+    if open_ and (here or len(open_) <= HERE_MOST): _here(p, wd, sorted(open_), draw, without); rows = SF._rows(p)
     out = {}
     for key, n in names.items():
         try:
             got = json.loads((rows.get(n) or {}).get("json") or "{}"); f = os.path.join(d, n + ".mp4")
             if got.get("file") and not os.path.isfile(f): SF._back(p, wd, n)
-            if os.path.isfile(f) and os.path.getsize(f) > 0: out[key] = [f]; p.setdefault("own_marks", {})[key] = got.get("marks") or []; p.setdefault("own_faces", {})[key] = got.get("faces") or []
+            if os.path.isfile(f) and os.path.getsize(f) > 0: out[key] = [f]; p.setdefault("own_marks", {})[key] = got.get("marks") or []; p.setdefault("own_faces", {})[key] = got.get("faces") or []; p.setdefault("own_bare", {})[key] = bool(got.get("bare"))
         except Exception as e: log(f"a moved scene of {p['id']} did not come home ({type(e).__name__})", "WARN", p["id"])
     log(f"our own movement of {p['id']}: {len(out)} of {len(jobs)} scenes are home", "INFO" if len(out) == len(jobs) else "WARN", p["id"]); return out
 
 
-def _here(p, wd, names, draw=None):
+def _here(p, wd, names, draw=None, without=()):
     """The film's own job draws what the machines did not bring."""
     from whatifs import shorts2 as SH
     d = os.path.join(wd, "own"); log(f"{len(names)} scenes of {p['id']} are drawn by its own job", "INFO", p["id"])
+    if draw is None and (gone := set(missing()) - set(without)): log(f"nothing is drawn without {', '.join(sorted(gone))}: {len(names)} scenes of {p['id']} wait", "WARN", p["id"]); return
     for at in range(0, len(names), AT_ONCE):
         left = SH.time_left_min()
         if left is not None and left < KEEP_MIN: log(f"no time is left to draw {len(names) - at} scenes of {p['id']} here", "WARN", p["id"]); return
@@ -284,7 +336,7 @@ def _kept(p, wd, got):
     for n, rep in got:
         if not os.path.isfile(os.path.join(wd, "own", n + ".mp4")): continue
         strip = [f"own/{n}.jpg"] if os.path.isfile(os.path.join(wd, "own", n + ".jpg")) else []
-        SF._store(p, n, wd, [f"own/{n}.mp4", *strip], {"file": n + ".mp4", "s": rep.get("draw_s"), "marks": rep.get("marks") or [], **({"plain": rep["plain"][:80]} if rep.get("plain") else {})}); made += 1
+        SF._store(p, n, wd, [f"own/{n}.mp4", *strip], {"file": n + ".mp4", "s": rep.get("draw_s"), "marks": rep.get("marks") or [], **({"plain": rep["plain"][:80]} if rep.get("plain") else {}), **({"bare": True} if rep.get("bare") else {}), **({"without": rep["without"]} if rep.get("without") else {})}); made += 1
     return made
 
 
@@ -307,8 +359,9 @@ def part(film, k, draw=None, now=None):
     p, why = SJ._film(film, now or now_utc())
     if not p: p = _short(film)
     if not p: log(f"own movement: nothing is drawn: {why}"); return {"ok": False, "why": why}
-    wd = os.path.join(WORK, f"{p['id']}_own{k}"); os.makedirs(wd, exist_ok=True); names = (SF._back(p, wd, FILE).get(FILE) or {}).get("names") or []; made = 0; d = os.path.join(wd, "own"); mine = shares(names, k)
-    if [n for n in mine if n not in SF._rows(p)] and draw is None: weights()
+    wd = os.path.join(WORK, f"{p['id']}_own{k}"); os.makedirs(wd, exist_ok=True); ask = SF._back(p, wd, FILE).get(FILE) or {}; names = ask.get("names") or []; made = 0; d = os.path.join(wd, "own"); mine = shares(names, k)
+    if [n for n in mine if n not in SF._rows(p)] and draw is None and (gone := set(missing()) - set(ask.get("without") or [])):      # a scene without depth or sharpness is no scene of ours: the film waits (ownfilm._files)
+        log(f"own movement: {', '.join(sorted(gone))} could not be had: machine {k} draws nothing of {p['id']}", "WARN", p["id"]); return {"ok": False, "made": 0, "failed": len(mine)}
     for at in range(0, len(mine), AT_ONCE):
         have = SF._rows(p); lot = [n for n in mine[at:at + AT_ONCE] if n not in have]
         try: made += _kept(p, wd, (draw or drawn)(d, lot)) if lot else 0
@@ -339,29 +392,30 @@ def one(d, n, barest=False, draw=None):
     if draw is None and not barest: from whatifs import wholemove as WM; draw = WM.draw
     stir = stirs(plan, d, draw) if plan.get("heads") and not barest else []; helped = livelier(plan, stir)
     if helped: stir = [max(a, b) for a, b in zip(stir, stirs(plan, d, draw) or stir)]
-    for go in ((lambda: plan), (lambda: {**R.plan({"scene": plan["scene"], "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"], "image": os.path.join(d, plan["pic"]), "pic_w": SHARPER * _wide(os.path.join(d, plan["pic"]))}, None, []), "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"]})) if not barest else ():
+    for go in ((lambda: plan), (lambda: {**R.plan({"scene": plan["scene"], "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"], "heads": plan.get("heads") or [], "image": os.path.join(d, plan["pic"]), "pic_w": SHARPER * _wide(os.path.join(d, plan["pic"]))}, None, []), "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"]})) if not barest else ():
         try: now = go(); got = draw(now, d, raw, w, h, FPS) or {}; no = check(raw, now, got)
         except Exception as e: no = f"{type(e).__name__}: {str(e)[:80]}"; got = {}
         if not no: rep = {**got, **({"plain": why} if now is not plan else {})}; why = ""; break
         why = no; print(f"{n}: {no}", file=sys.stderr, flush=True)
-    if why: _bare(os.path.join(d, plan["pic"]), float(plan["secs"]), raw, w, h); rep = {"plain": why, "marks": []}
+    if why: _bare(os.path.join(d, plan["pic"]), float(plan["secs"]), raw, w, h, plan.get("heads")); rep = {"plain": why, "marks": [], "bare": True}
     from whatifs import truecolour as TC
     out = os.path.join(d, n + ".mp4"); r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", raw, "-an", "-c:v", "libx264", "-preset", "medium", "-crf", CRF, "-pix_fmt", "yuv420p", *TC.TAGS, out], capture_output=True, text=True, timeout=900)
     if r.returncode or not os.path.isfile(out): shutil.copyfile(raw, out)
     strip(out, os.path.join(d, n + ".jpg"), plan); os.remove(raw)
-    rep = {"marks": rep.get("marks") or [], "faces": faces(plan), "stir": stir, "helped": helped, "left_out": rep.get("left_out") or [], "smaller": rep.get("smaller") or [], "plain": rep.get("plain") or "", "draw_s": round(time.time() - t0, 1)}
+    rep = {"marks": rep.get("marks") or [], "faces": faces(plan), "stir": stir, "helped": helped, "left_out": rep.get("left_out") or [], "smaller": rep.get("smaller") or [], "plain": rep.get("plain") or "", "bare": bool(rep.get("bare")), "without": rep.get("without") or [], "draw_s": round(time.time() - t0, 1)}
     with open(os.path.join(d, n + ".report.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(rep, f)
     return rep
 
 
-def _bare(pic, secs, out, w, h):
-    """The telling that cannot fail: the whole painting, then nearer to its upper middle, the camera always on its way."""
+def _bare(pic, secs, out, w, h, heads=()):
+    """The telling that cannot fail: the whole painting, then nearer to its biggest face (its upper middle where nobody is known), the camera always on its way."""
     import cv2, numpy as np
     from whatifs import truecolour as TC
-    im = cv2.imread(pic); b, a = im.shape[:2]; n = max(2, math.ceil(secs * FPS)); cut = n // 2 if secs >= 1.6 else n; wide = min(a, b * w / h)
+    im = cv2.imread(pic); b, a = im.shape[:2]; n = max(2, math.ceil(secs * FPS)); cut = n // 2 if secs >= 1.6 else n; wide = min(a, b * w / h); big = max(heads or (), key=lambda q: q["r"], default=None); near = min(1.62, max(1.02, .8 * wide / max(1.0, 2.2 * big["r"] * a), .0)) if big else 1.62
     q = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", str(FPS), "-i", "-", "-vf", TC.CODED, "-c:v", "libx264", "-crf", "14", "-pix_fmt", "yuv420p", *TC.TAGS, out], stdin=subprocess.PIPE)
     for i in range(n):
-        u = i / max(1, cut - 1) if i < cut else (i - cut) / max(1, n - cut - 1); z = 1.02 + .14 * u if i < cut else 1.62 - .16 * u; cw, ch = wide / z, wide / z * h / w; x, y = (a - cw) * (.5 + .05 * (u - .5)), (b - ch) * .42
+        u = i / max(1, cut - 1) if i < cut else (i - cut) / max(1, n - cut - 1); z = 1.02 + .14 * u if i < cut else near - .1 * near * u; cw, ch = wide / z, wide / z * h / w; x, y = (a - cw) * (.5 + .05 * (u - .5)), (b - ch) * .42
+        if big and i >= cut: x, y = min(a - cw, max(0.0, big["at"][0] * a - cw * (.5 + .03 * (u - .5)))), min(b - ch, max(0.0, big["at"][1] * b - ch * .45))
         M = np.float32([[w / cw, 0, -x * w / cw], [0, h / ch, -y * h / ch]]); q.stdin.write(cv2.warpAffine(im, M, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE).tobytes())
     q.stdin.close()
     if q.wait(): raise RuntimeError("the barest telling could not be written")
@@ -397,7 +451,7 @@ def check(path, plan, rep=None):
     if len(P) < max(2, (float(plan["secs"]) - .25) * rate): return "it is too short" if P else "nothing was drawn"
     if max(0, *_runs([p.mean() < BLACK and p.std() < BLACK for p in P])) > .35 * rate: return "it is black"
     step = [float(np.abs(b - a).mean()) for a, b in zip(P, P[1:])]; loud = _loud(plan, rate)
-    if any(x > JUMP and k + 1 not in loud for k, x in enumerate(step)): return "it jumps"
+    if any(x > JUMP and k + 1 not in loud and x > 1.6 * max(float(np.median(z)) if z else 0.0 for z in (step[max(0, k - 3):k], step[k + 1:k + 4])) for k, x in enumerate(step)): return "it jumps"      # a jump stands alone among its neighbours; a quick way of the camera does not
     n = round(STAND_MOST_S * rate); stood = lambda k: max(float(np.percentile(np.abs(P[k + i] - P[k]), 99)) for i in (n // 3, 2 * n // 3, n)) < STOOD
     return "it stands still" if any(stood(k) for k in range(0, len(P) - n, max(1, n // 4))) else ""
 
@@ -452,7 +506,9 @@ def glance(clips, p, wd, ask=None):
 
 
 # ------------------------------------------------------------------ the two files the drawing needs: our own store first, each checked
-WEIGHTS = [{"name": "own_esr.pth", "as": "realesr-animevideov3.pth", "from": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-animevideov3.pth", "sha256": "b8a8376811077954d82ca3fcf476f1ac3da3e8a68a4f4d71363008000a18b75d"}]      # the drawing sharpener (BSD-3)
+WEIGHTS = [{"name": "own_esr.pth", "as": "realesr-animevideov3.pth", "from": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-animevideov3.pth", "sha256": "b8a8376811077954d82ca3fcf476f1ac3da3e8a68a4f4d71363008000a18b75d"},      # the drawing sharpener (Real-ESRGAN, BSD-3)
+           {"name": "own_depth.onnx", "as": "depth_anything_v2_small.onnx", "from": "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model.onnx", "sha256": "afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c"}]      # how near each place of a painting is (Depth Anything V2 small, Apache-2.0), one fixed state of its page
+TRIES, TRY_REST_S = 3, 10
 
 
 def _home(): return os.path.join(os.path.abspath(WORK), "own_weights")
@@ -474,7 +530,7 @@ def _fetched(w, path):
             for c in r.iter_content(1 << 20): f.write(c)
 
 
-def weights(fetch=None):
+def weights(fetch=None, sleep=time.sleep):
     """The folder with the drawing's files: what lies here, else from our own store, else once from its maker's page and then into the store. A file with another sum is never used; one that cannot be had is done without."""
     from whatifs import publish as PUB, storymask as SM
     home = _home(); os.makedirs(home, exist_ok=True)
@@ -489,13 +545,28 @@ def weights(fetch=None):
             if _right(new, w): os.replace(new, p); break
             log(f"{w['name']} in the store has another sum: it is not used", "WARN")
         if _right(p, w): continue
+        for k in range(TRIES):
+            try:
+                (fetch or _fetched)(w, new)
+                if not _right(new, w): raise RuntimeError("another sum at its maker's page")
+                os.replace(new, p); break
+            except Exception as e:
+                log(f"{w['name']} could not be had, try {k + 1} of {TRIES} ({scrub(e)[:80]})" + (": the drawing does without" if k == TRIES - 1 else ""), "WARN")
+                if k < TRIES - 1: sleep(TRY_REST_S)
         try:
-            (fetch or _fetched)(w, new)
-            if not _right(new, w): raise RuntimeError("another sum at its maker's page")
-            os.replace(new, p)
-            if ids is not None and not ids: PUB.drive_upload(p, w["name"])
-        except Exception as e: log(f"{w['name']} could not be had or kept ({scrub(e)[:80]})" + ("" if _right(p, w) else ": the drawing does without"), "WARN")
+            if _right(p, w) and ids is not None and not ids: PUB.drive_upload(p, w["name"])
+        except Exception as e: log(f"{w['name']} was not kept in the store ({scrub(e)[:80]})", "WARN")
     return home
+
+
+
+def missing():
+    """The names of the drawing's files that cannot be had now, neither from our own store nor from their maker's page."""
+    from whatifs import core
+    if core.FAKE: return []
+    try: home = weights()
+    except Exception as e: log(f"the files of the drawing did not come ({type(e).__name__}: {scrub(e)[:80]})", "WARN"); home = _home()
+    return [w["name"] for w in WEIGHTS if not _right(os.path.join(home, w["as"]), w)]
 
 
 if __name__ == "__main__": one(sys.argv[1], sys.argv[2])

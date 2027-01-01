@@ -268,6 +268,22 @@ def said(scene, rows, clock):
     text = " ".join(str(rows[i - 1].get("say") or "") for i in scene["lines"] if i <= len(rows)).split(); n = max(1, len(text)); return [(w, scene["t0"] + scene["secs"] * k / n) for k, w in enumerate(text)]
 
 
+# The thing a sentence turns on stands in its painting, with an empty screen or dial: our own movement writes the number and turns the hands (whatifs/greatdeeds.py). {what: (how it is said, how it is painted)}
+THINGS = {"phone": (r"phones?|smartphones?|cellphones?", "the phone, held up large and turned to us, its screen one plain bright green"), "clock": (r"clocks?|clockface", "the clock, large and facing us, its round face plain and white"),
+          "watch": (r"(?<=his )watch|(?<=her )watch|(?<=your )watch|(?<=my )watch|(?<=their )watch|wristwatch|stopwatch", "the watch, held close and turned to us, its round face plain and white"),
+          "screen": (r"screens?|displays?|monitors?", "the screen, large and facing us, one plain bright blue"), "gauge": (r"gauges?|meters?|thermometers?|speedometers?|dials?|scoreboards?|countdowns?|timers?", "the dial, large and facing us, its face plain and bright"), "battery": (r"batter(?:y|ies)", "the battery, large and facing us, its window one plain bright green")}
+CHANGES = re.compile(r"\b(?:percent|per cent|\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|sixty|hundred|thousand|million|charg\w+|full|empty|minutes?|seconds?|hours?|midnight|noon|o'clock|tick\w*|stop(?:s|ped)?|count\w*|needle|reads?|read|show(?:s|ed)|drop(?:s|ped)|climb(?:s|ed)|r[ao]n out|runs out|backwards?)\b", re.I)
+
+
+def named_thing(spoken, seen):
+    """("phone", how it is painted, was it in the picture already) where the words of a scene turn on a thing that changes, else None. Asked before a painting is ordered, so that it costs nothing."""
+    text = " ".join(str(w[0]) for w in spoken)
+    if not CHANGES.search(text): return None
+    for what, (said_as, how) in THINGS.items():
+        if re.search(rf"\b(?:{said_as})\b", text, re.I): return what, how, bool(re.search(rf"\b(?:{said_as}|{what})\b", seen, re.I))
+    return None
+
+
 LANDS_AHEAD_S = .5      # a deed of its own begins so long before it comes down
 def landing(scene, rows, clock):
     """{"word", "at"}: the last word of the scene's line of a strike or the climax, and the scene's second at which the voice has said it; None = no such line ends in this scene, or there is no voice yet."""
@@ -533,6 +549,9 @@ def read(d, part, rows, clock, had=(), ask_again=False, spare=None, cast=()):
         said_ = [_t(w, 120) for w in x.get("who") or [] if _t(w)] if isinstance(x.get("who"), list) else []
         who = list(dict.fromkeys(n for w in said_ for n in names.get(w.casefold(), []))); unknown = [w for w in said_ if w.casefold() not in names]; strange += [w for w in unknown if not CROWD.search(w)]
         also = list(dict.fromkeys([by[n]["called"] for n in who[4:]] + unknown))      # a clip holds four: whoever more is there stands in the scene's words
+        if thing := named_thing(spoken, first):      # 1 Jan 2027: the voice said the phone was charged to a hundred percent, and no painting held a phone
+            if thing[1] not in first: first = f"{first.rstrip('. ')}. In plain sight: {thing[1]}."
+            if not thing[2]: log(f"a flowing film: scene {s['n']} turns on a {thing[0]} its picture did not hold: it is ordered with it", "INFO")
         if place and tail: place += NOW + _t(tail, NOW_MOST)      # whoever hands back a scene that stands keeps what is different there
         out.append({**s, "place": place, "who": who[:4], **({"also": also} if also else {}),
                     "view": _t(x.get("view"), 120), "first": first, "goes": steps, "hits": sorted(hits, key=lambda h: h["t"])[:HITS_MOST]})
@@ -742,19 +761,39 @@ def cast_sheets(people, after=0):
     return out
 
 
+THEN = "_t"      # a field's name with this behind it: the same scene one beat later, its deed done
+
+
+def strongest(scenes):
+    """The scenes whose deed is worth a second pose, the dearest first: the one that opens the film, the great ones, the Short's own, then those with a blow in them, then the longer ones."""
+    deeds = [s for s in scenes if any(str(g.get("does") or "").strip() for g in s.get("goes") or () if isinstance(g, dict)) and float(s.get("secs") or 9) >= 2.0]
+    rest = deeds[1:] if deeds and deeds[0] is scenes[0] else deeds; rank = lambda s: (s.get("power") != "great", not (s.get("short") or s.get("upright")), not s.get("hits"), -float(s.get("secs") or 0), s["n"])
+    return deeds[:len(deeds) - len(rest)] + sorted(rest, key=rank)
+
+
 def scene_sheets(scenes, people, pre="flow_", tall=False, power=None, pages=None, after=0, field_pre=None):
-    """Every scene's first picture is one field, four scenes in a row a sheet; a field left over is painted as a second choice of the last ones. pages = how many each sheet holds (paintpage), after = so many
+    """Every scene's first picture is one field, four scenes in a row a sheet; a field left over on a wide film page shows the strongest deeds one beat later (strongest, THEN), elsewhere a second choice of the last ones. pages = how many each sheet holds (paintpage), after = so many
     sheets stand before them, field_pre = the fields' own beginning where it is not the sheets'."""
     from whatifs import paintpage as PG
     by = {x["name"]: x for x in people}; out = []; todo = list(scenes); pages = pages or [4] * math.ceil(len(todo) / 4); short = sum(pages) - len(todo); sheet_pre, pre = pre, field_pre or pre
     seen_from = lambda s: SIZES[1] if tall and AFAR.search(s["view"]) else s["view"]      # from far away people are dots on a phone
-    todo = [(s, field(s["n"], pre)) for s in todo] + [(s, field(s["n"], pre) + "_" + "bcd"[i // len(scenes)]) for i, s in enumerate((list(scenes)[::-1] * 4)[:short])]      # one scene alone fills a sheet with four names, never one name twice
+    todo = [(s, field(s["n"], pre)) for s in todo] + [(s, field(s["n"], pre) + "_" + "bcd"[i // len(scenes)]) for i, s in enumerate((list(scenes)[::-1] * 4)[:short])]; spare = [s["n"] for s in strongest(scenes)[:short]] if short and sheet_pre == "flow_" and not tall else []
+    if spare: todo = [q for s, f in todo[:len(todo) - len(spare)] for q in ([(s, f), (s, f + THEN)] if s["n"] in spare and f == field(s["n"], pre) else [(s, f)])]      # one scene alone fills a sheet with four names, never one name twice
     for at, n in enumerate(pages):
         a = sum(pages[:at]); four = todo[a:a + n]; who = list(dict.fromkeys(w for s, _f in four for w in s["who"] if w in by))
+        names = [f for _s, f in four]
         out.append({"id": f"{sheet_pre}{after + at + 1:02d}", "kind": "place", "moment": True, "flow": "tall" if tall else "wide", "of": as_first(four[0][0]["place"])[:60], "layout": "row" if tall else PG.SIZES[n], "ground": "none", "look": LOOK, "beings": who,
                     "looks": {w: f"{by[w]['called']}; {by[w]['look']}; wears at first {by[w]['clothes']}" for w in who}, "people": [by[w] for w in who], **({"power_seen": power_seen(power)} if power and any(s.get("power") for s, _f in four) else {}),
-                    "fields": [{**({"worn": " ".join(worn(s, w) for w in s["worn"])} if s.get("worn") else {}), "name": name, "deed": s["first"], "in": " ".join(x for x in (f"In it: {', '.join(s['who'])}." if s["who"] else "", f"Also in it: {', '.join(s['also'])}." if s.get("also") else "") if x), "text": f"{s['place']}. Seen {seen_from(s)}. {s['first']}" + ({"great": " THE POWER is at work here, huge, filling the picture.", "small": " THE POWER is at work here, small and quiet.", "fails": " THE POWER fails here and is seen to fail."}.get(s.get("power") if power else "", ""))} for s, name in four]})
+                    "fields": [{**({"worn": " ".join(worn(s, w) for w in s["worn"])} if s.get("worn") else {}), "name": name, "deed": s["first"], "in": " ".join(x for x in (f"In it: {', '.join(s['who'])}." if s["who"] else "", f"Also in it: {', '.join(s['also'])}." if s.get("also") else "") if x), "text": f"{s['place']}. Seen {seen_from(s)}. {s['first']}" + ({"great": " THE POWER is at work here, huge, filling the picture.", "small": " THE POWER is at work here, small and quiet.", "fails": " THE POWER fails here and is seen to fail."}.get(s.get("power") if power else "", ""))} if not name.endswith(THEN) else _after(s, name, names, seen_from(s)) for s, name in four]})
     return out
+
+
+def _after(s, name, names, view):
+    """The field of a scene's second pose: nothing differs from its first picture but the bodies, whose deed is done."""
+    was = name[:-len(THEN)]; does = " ".join(str(g.get("does") or "").strip().rstrip(".") + "." for g in s["goes"] if str(g.get("does") or "").strip())
+    like = f"THE SAME PICTURE AS FIELD {names.index(was) + 1}, one beat later" if was in names else "One beat later"
+    return {**({"worn": " ".join(worn(s, w) for w in s["worn"])} if s.get("worn") else {}), "name": name, "then": was, "deed": does, "text": f"{does} {s['place']}. Seen {view}",
+            "in": " ".join(x for x in (f"{like}: the same place, the same people with the same faces and clothes in the same spots, as large, seen from the very same side; only the bodies have moved on, and the deed is DONE: this field shows its end, not its start.", f"In it: {', '.join(s['who'])}." if s["who"] else "", f"Also in it: {', '.join(s['also'])}." if s.get("also") else "") if x)}
 
 
 def field(n, pre="flow_"): return f"{pre}s{int(n):03d}"
