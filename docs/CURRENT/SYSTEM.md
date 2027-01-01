@@ -619,6 +619,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/moves.py | THE MOVE LAW's measure (27 Dec 2026): the share of the picture that moves by itself in a finished silent film, the camera taken out - oc/motion_beside.py as a function, per row and for the film. |
 | whatifs/musicmade.py | MUSIC MADE FOR THIS FILM: a composer's paper from the told story, one instrumental piece a great moment, heard once and cut so that its rise meets the moment; the library where that fails. |
 | whatifs/names.py | Best answer last time: a public long film's dare answers become the next film's name line and viewer what-ifs become wishes. |
+| whatifs/newpainter.py | K89/K89B: a better painter is tried and taken by the pipeline itself. |
 | whatifs/nextpaper.py | THE NEXT PAPER (1 Jan 2027): which waiting story is filmed next (the desk's own, then the listener's score, then age), the orders our own viewers' figures give the teller of the next stories, the teller's own voice, one narrator for one film. |
 | whatifs/notdone.py | The mark of every technique the outside learning files (done by us, can do now, needs) and the weekly not-done lines. |
 | whatifs/notify.py | The one owner-messaging layer with no-spam tiers; every owner message goes through notify.send(). |

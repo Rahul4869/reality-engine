@@ -4232,6 +4232,10 @@ def _went(row, got, wd, public, cover_path=""):
         SPL._row(OWED, row["id"], json=SPL._js({"what": miss, "n": 0, "note": note, "next": iso(now_utc() + dt.timedelta(hours=OWED_AFTER_H[0]))}))      # owed: owed_tick asks again
     try: SF.clean(row["id"])
     except Exception as x: log(f"comic film {row['id']}: its steps stay on the Drive: {scrub(x)[:120]}", "WARN", row["id"])
+    try:
+        from whatifs import newpainter as NP
+        NP.record_film_paper(row)
+    except Exception as x: log(f"comic film {row['id']}: new painter probation not updated: {scrub(x)[:80]}", "WARN", row["id"])
     return got
 
 def _words(row, rec):

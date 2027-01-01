@@ -5,7 +5,7 @@ from whatifs import sellers as SL, storylayer as LAY, storypics as SP, storyshor
 
 def test_a_standin_buy_is_named_and_seeded_by_its_own_key_not_the_order_of_others(tmp_path, monkeypatch):
     seen = {}
-    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, _half=False):
+    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, _half=False, model=None):
         seen[os.path.basename(path)] = seed
         with open(path, "wb") as f: f.write(b"x")
         return path

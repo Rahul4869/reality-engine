@@ -93,7 +93,7 @@ def painted_image(path, size=(1280, 720), big=True, note_frac=0.5):
 
 
 def buy_stub(seen, plan=()):
-    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
+    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, model=None):
         refs = list(refs or ())
         seen.append({"kind": kind, "text": text, "ep": ep, "path": path, "refs": refs, "ref_exists": [os.path.isfile(r if isinstance(r, str) else "") for r in refs]})
         mode = plan[len(seen) - 1] if len(seen) - 1 < len(plan) else "good"
@@ -300,7 +300,7 @@ def test_comicfilm_asks_its_money_stop_before_each_painted_picture(tmp_path, mon
     with open(tmp_path / "voice.json", "w", encoding="utf-8") as f:
         json.dump({"clock": clock(ls)}, f)
     events = []
-    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
+    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, model=None):
         events.append(("buy", kind))
         painted_image(path)
         return path

@@ -160,7 +160,7 @@ def test_the_real_buy_is_inside_the_films_own_money(monkeypatch, tmp_path, eye, 
     c = SP._count("SHCOV"); c.update(st=st, most=300.0, spent=300.0, asked=True); c["tried"] = {("picture", k) for k in ST.pictures(st)} | {("clip", k) for k in ST.filmed(st)}
     for k in range(len(ST.shots(st))): _pic(tmp_path / f"f{k}.png", k)
     for f in st["figures"]: _pic(tmp_path / f"sheet_{f['id']}.png")
-    monkeypatch.setattr(SL, "buy", lambda kind, words, ep, path, start=None, refs=(), seed=None: got.append((kind, words)) or _pic(path, 3)); eye.line = [fine(clear="no"), fine()]
+    monkeypatch.setattr(SL, "buy", lambda kind, words, ep, path, start=None, refs=(), seed=None, model=None: got.append((kind, words)) or _pic(path, 3)); eye.line = [fine(clear="no"), fine()]
     _p, note = COV.finish(st, "SHCOV", str(tmp_path), "now.jpg"); assert note["status"] == "good" and note["bought"] == 2 and [k for k, _w in got] == ["pic_google"] * 2 and c["spent"] <= 300 + 2 * SL.usd("pic_google") * core.S("USD_INR", float) + 0.01
 
 

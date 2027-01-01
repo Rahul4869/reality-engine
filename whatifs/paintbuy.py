@@ -113,6 +113,107 @@ def _keep_order(name, path, key):
     return SK._keep(name, path)
 
 
+RECEIPTS = "paint_receipts.json"
+RECEIPTS_EVERY = 4      # K89C: the receipts file goes to Drive after every fourth page and at the film's last, not after each
+
+
+def _painter_model(p_obj, kind):
+    """The model id an order of `kind` carries. A film's pages come from two painters, so it keeps one name per seller's model (KINDS[kind]["model"]), in painter_models."""
+    from whatifs import samplekinds as SAMPLE
+    base = SAMPLE.KINDS[kind]["model"]
+    kept = p_obj.get("painter_models") if isinstance(p_obj, dict) else None
+    if isinstance(kept, dict) and kept.get(base): return str(kept[base])
+    try:
+        from whatifs import newpainter as NP
+        name = NP.active_model(base, kind=kind)
+    except Exception:
+        name = base
+    if isinstance(p_obj, dict) and p_obj.get("id"):
+        p_obj.setdefault("painter_models", {})[base] = name
+        try:
+            from whatifs import comicfilm as CF
+            CF._keep(p_obj)
+        except Exception as e: log(f"the painter of film {p_obj['id']} was not written on its paper ({scrub(e)[:80]})", "WARN", p_obj["id"])
+    return name
+
+
+def receipts_name(fid):
+    """The Drive name of a film's sheet-order receipts (used by newpainter.gather_orders)."""
+    return f"paint_receipts_{_slug(_ep(fid))}.json"
+
+
+def _save_receipt(ep, sheet, words, pics, kept, key, folder, p_obj=None, again=False):
+    """Persist the exact words, kept PNG name, and kept reference pictures of a bought sheet."""
+    sid = _sid(sheet)
+    if not sid or not words or not kept:
+        return
+    try:
+        from whatifs import skins as SK
+        rpath = os.path.join(folder, RECEIPTS)
+        if not os.path.isfile(rpath):      # K89C: a later job on another machine goes on with the film's receipts, never over them
+            os.makedirs(folder, exist_ok=True)
+            try: SK._fetch(receipts_name(ep), rpath)
+            except Exception as e: log(f"painted sheet {sid}: the film's receipts were not fetched ({scrub(e)[:80]})", "INFO", ep)
+        try:
+            with open(rpath, encoding="utf-8") as f:
+                data = json.load(f)
+            if not isinstance(data, dict):
+                data = {}
+        except Exception:
+            data = {}
+        refs_out = []
+        paper = p_obj if isinstance(p_obj, dict) and p_obj.get("id") else None
+        there = set(data.get("_refs") or ()) | set((paper or {}).get("paint_refs_kept") or ())      # the pictures of this film that lie in Drive
+        had_refs = len(there)
+        style_abs = os.path.abspath(os.path.join(STYLE_DIR, "flow.jpg"))
+        for i, rp in enumerate(pics or ()):
+            if not isinstance(rp, str) or not os.path.isfile(rp):
+                continue
+            if os.path.abspath(rp) == style_abs:
+                refs_out.append({"style": True, "path": "flow.jpg"})
+            else:
+                try:      # K89C: named by what is in it: the same picture under many pages goes to Drive once a film
+                    with open(rp, "rb") as f: rname = f"paintref_{hashlib.sha256(f.read()).hexdigest()[:12]}{os.path.splitext(rp)[1] or '.png'}"
+                    if rname not in there:
+                        if not SK._keep(rname, rp): continue
+                        there.add(rname)
+                    refs_out.append({"style": False, "kept": rname})
+                except Exception:
+                    pass
+        kind = str(sheet.get("kind") or "")
+        people = int(sheet["people"]) if isinstance(sheet.get("people"), int) else (len(sheet.get("fields") or ()) if kind in FIGURE_KINDS else (1 if _is_moment(sheet) else 0))
+        data[sid] = {
+            "sid": sid,
+            "ep": _ep(ep),
+            "kind": kind,
+            "moment": _is_moment(sheet),
+            "people": people,
+            "text": str(words),
+            "kept": str(kept),
+            "order_key": str(key),
+            "refs": refs_out,
+        }
+        data["_refs"] = sorted(there)      # the entries beside the sheets' own are no dicts: newpainter.gather_orders reads the dicts alone
+        data["_new"] = int(data.get("_new") or 0) + 1
+        left = (paper or {}).get("sheets_left")
+        last = left == 0 and data.get("_last") in (None, sid) and (not again or data.get("_last") == sid)
+        send = last or data["_new"] >= RECEIPTS_EVERY
+        if last: data["_last"] = sid
+        if send: data["_new"] = 0
+        os.makedirs(folder, exist_ok=True)
+        tmp = rpath + ".tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(data, f, separators=(",", ":"))
+        os.replace(tmp, rpath)
+        if send and not SK._keep(receipts_name(ep), rpath):
+            log(f"painted sheet {sid}: the receipts did not reach Drive: the next page sends them", "WARN", ep)
+        if paper is not None and len(there) != had_refs:
+            from whatifs import comicfilm as CF
+            paper["paint_refs_kept"] = sorted(there); CF._keep(paper)
+    except Exception as e:
+        log(f"painted sheet {sid}: receipt not saved ({scrub(e)[:80]})", "WARN", ep)
+
+
 def fine_inr():
     """One picture of the finer painter at today's price, in rupees."""
     from whatifs import sellers as SL
@@ -485,7 +586,7 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
     kinds = [kind] if ordered or sheet.get("layout") in LARGE else [kind, KIND if SAMPLE.KINDS[kind]["provider"] == "fal" else FINE_KIND]      # K30 M1: a seller that is down gives way to the other painter at 2K, never to 1K
     if isinstance(p_obj, dict) and (p_obj.get("fine_off") or slot in (p_obj.get("fine_asked") or [])):      # the finer painter is not asked a second time by the back door
         kinds = [k for k in kinds if not k.startswith(FINE_KIND)]
-    err = None
+    err = None; sent_words = sent_pics = None
     for k in kinds:
         words, pics = _mended(k, sheet, text, refs_list, folder)
         if why := _unfit(k, words, pics):      # our own fault: never answered by another painter in silence
@@ -498,36 +599,49 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
             from whatifs import sellers as SL
             dearer = float(SL.usd(k)) - float(SL.usd(kind))
             if dearer > 0 and not _pays(fid, float(SL.usd(k)) * S("USD_INR", float), pays): break
+        painter_model = _painter_model(p_obj, k)      # K89B (5), K89C: the film keeps the painter it began with, to its last repaint
         try:
             if force and rec is not None and mine not in (rec.get("painted_twice") or {}):      # K33 e: written before the money goes, so a job killed here never buys a third
                 rec.setdefault("painted_twice", {})[mine] = again_for; marked = True; save()
                 log(f"SECOND PAINTING no. {len(rec['painted_twice'])} of this film: sheet {sid}, for {again_for}: {scrub(str(sheet.get('text') or '').partition(AGAIN_SAY)[2].strip() or 'its maker refused the first words')[:160]}", "INFO", ep)      # the month reckons one sheet in five: this says the real number and the cause
             if before_full is not None and (buy is not None or not use_later): before_full()      # K30 M5: "out" is set just before money goes out (picture_later asks it itself)
             if buy is not None:
-                try:
-                    buy(k, words, ep, dest, refs=pics)
-                except TypeError:
-                    buy(k, words, ep, dest)
+                buy(k, words, ep, dest, refs=pics)      # K89C: once
             elif use_later:
-                SL.picture_later(k, words, ep, dest, name=name, refs=pics, slot=slot, p=p_obj, before_full=before_full)
+                SL.picture_later(k, words, ep, dest, name=name, refs=pics, slot=slot, p=p_obj, before_full=before_full, model=painter_model)
             else:
                 from whatifs import sellers as SL
-                SL.buy(k, words, ep, dest, refs=pics)
+                SL.buy(k, words, ep, dest, refs=pics, model=painter_model)      # K89C: once. A TypeError after the money went is a fault like any other, never a second order
         except Exception as e:
             from whatifs import sellers as SL
             if isinstance(e, (SL.PictureLater, SL.Unsettled)):
+                if isinstance(e, SL.Unsettled) and isinstance(p_obj, dict) and p_obj.get("id"):
+                    p_obj["paint_unreadable"] = int(p_obj.get("paint_unreadable") or 0) + 1
+                    try:
+                        from whatifs import comicfilm as CF
+                        CF._keep(p_obj)
+                    except Exception:
+                        pass
                 raise
             err = e
             try:
                 if os.path.exists(dest): os.remove(dest)
             except OSError:
                 pass
-            if type(e).__name__ in ("Refused", "Declined"): REFUSED.add(f"{fid}|{sid}")
-            if type(e).__name__ in ("Unsettled", "Refused", "Declined") or k == kinds[-1] or MONEY_NO.search(str(e)):
+            if type(e).__name__ in ("Refused", "Declined"):
+                REFUSED.add(f"{fid}|{sid}")
+                if isinstance(p_obj, dict) and p_obj.get("id"):
+                    p_obj["paint_refusals"] = int(p_obj.get("paint_refusals") or 0) + 1
+                    try:
+                        from whatifs import comicfilm as CF
+                        CF._keep(p_obj)
+                    except Exception:
+                        pass
+            if type(e).__name__ in ("Unsettled", "Refused", "Declined", "TypeError") or k == kinds[-1] or MONEY_NO.search(str(e)):      # K89C: a fault of our code is never bought again at the other painter
                 break
             log(f"the painted sheet {name} was not drawn as {k} ({scrub(e)[:100]}): the other painter is asked", "WARN", ep)
             continue
-        err = None
+        err = None; sent_words, sent_pics = words, pics
         if k != kind and isinstance(p_obj, dict) and p_obj.get("id"):      # the film's record says which sheets came from the other painter
             from whatifs import comicfilm as CF
             p_obj.setdefault("painted_by", {})[sid] = k; CF._keep(p_obj)
@@ -537,8 +651,17 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
         log(f"the painted sheet {name} was not drawn ({scrub(err)[:120]}): the stage way is taken", "WARN", ep)
         return None
     if not os.path.exists(dest):
+        if isinstance(p_obj, dict) and p_obj.get("id"):
+            p_obj["paint_unreadable"] = int(p_obj.get("paint_unreadable") or 0) + 1
+            try:
+                from whatifs import comicfilm as CF
+                CF._keep(p_obj)
+            except Exception:
+                pass
         log(f"the painted sheet {name} brought no file: the stage way is taken", "WARN", ep); return None
     keep()
+    if sent_words:
+        _save_receipt(ep, sheet, sent_words, sent_pics, name, key, folder, p_obj=p_obj, again=force)
     return dest
 
 

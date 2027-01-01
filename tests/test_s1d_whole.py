@@ -10,7 +10,7 @@ from tests.test_s1d_look import _rows
 def test_a_whole_form_d_short_is_made_offline(monkeypatch, tmp_path, setting):
     _d_run(monkeypatch, tmp_path, setting)
     door = SL.buy; bought = []; plans = []; share = []; planner = SH.plan
-    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
+    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, model=None):
         bought.append({"kind": kind, "refs": len(list(refs)), "start": bool(start)}); return door(kind, text, ep, path, start=start, refs=refs, voice=voice, seed=seed)
     def plan(*a, **k): share.append(G.d_clip_s()); plans.append(planner(*a, **k)); return plans[-1]
     monkeypatch.setattr(SL, "buy", buy); monkeypatch.setattr(SH, "plan", plan)

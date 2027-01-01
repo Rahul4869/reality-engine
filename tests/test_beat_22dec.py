@@ -218,7 +218,7 @@ def _first(tmp_path, monkeypatch, setting, ep, looks=(YES,), lumas=(100,), eye=N
     wd = str(tmp_path / ep); os.makedirs(wd); ev = []; n = {"look": 0, "eye": 0, "pic": 0}; real = SL.buy
     with FMT.short_using("D"): v = SH.voice(SC, ep, wd); pl = SEAT.shape(SH.plan(SC, v["timeline"], "D"), SC, "D")
     pl["premise"] = "What if a tornado reached you in sixty seconds?"
-    def buy(kind, text, ep_, path, start=None, refs=(), voice=None, seed=None):
+    def buy(kind, text, ep_, path, start=None, refs=(), voice=None, seed=None, model=None):
         real(kind, text, ep_, path, start=start, refs=refs, voice=voice, seed=seed)
         if os.path.basename(str(path)) == "f0.png":
             y = lumas[min(n["pic"], len(lumas) - 1)]; n["pic"] += 1; cv2.imwrite(str(path), _picture(1280, 720, y)); ev.append(("picture", seed, text, y))

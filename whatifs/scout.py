@@ -324,4 +324,10 @@ def offer(fetch=None, now=None):
         log(f"tool scout: {text}")
         lines.append(text)
     ED.note(lines, now)
+    try:
+        from whatifs import newpainter as NP
+        if not FAKE and NP.on():
+            NP.maybe_run(now=now)
+    except Exception as e:
+        log(f"new painter check skipped ({scrub(e)[:80]})", "WARN")
     return out

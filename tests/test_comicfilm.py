@@ -59,7 +59,7 @@ def road(monkeypatch, setting, tmp_path):
             if not os.path.exists(f): open(f, "wb").write(b"scene"); R.drawn.append(k)
         end = CS.end(clock); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:s=64x36:r=30", "-t", f"{end:.3f}", "-c:v", "libx264", "-pix_fmt", "yuv420p", out], check=True); return out
     monkeypatch.setattr(CS, "film", film)
-    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
+    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, model=None):
         R.bought.append(os.path.basename(path)); core.cost("picture", "google", 1, 0.05, ep)
         from PIL import Image
         Image.new("RGB", (64, 36), (90, 140, 200)).save(path); return path
