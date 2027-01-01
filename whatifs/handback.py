@@ -97,6 +97,30 @@ def _four(hand, before=None):
     got = [r for r in hand if before is None or parse_iso(r["published"]) < before][-FOUR:]
     return got, statistics.median(_week(r) for r in got) if len(got) == FOUR else -1
 
+# ------------------------------------------------------------------ hands off a film's words, cover and lists, and the channel's page (2 Jan 2027)
+HANDS_OFF_H = 72           # so many hours after it went public a film is left as it is
+OWN_FEEDS = ("SHORTS", "SUBSCRIBER", "RELATED_VIDEO")      # where YouTube itself shows a film: the Shorts feed, home and subscriptions, beside another film
+
+def shown():
+    """Has YouTube shown ONE film of this channel: STORY_UNSHOWN_UNDER views or more from its own feeds in the film's first days (a Short's first two, a long film's first week), whoever put it up? A film whose sources are not there
+    counts once it passed (lifetime.STEP_PASSED public views), so a report that never comes locks nothing for good."""
+    from whatifs import lifetime as LIFE
+    line = S("STORY_UNSHOWN_UNDER", float)
+    for r in store().rows(LIFE.TAB):
+        if not parse_iso(r.get("published")) or LIFE.old(r.get("published")): continue
+        src = LIFE._js(r.get("sources")); src = src if isinstance(src, dict) else {}; days = LONG_DAYS if r.get("kind") == "long" else FIRST_DAYS
+        if sum(_n(d[1]) for k in OWN_FEEDS for d in src.get(k) or [] if 0 <= int(_n(d[0])) < days) >= line: return True
+        if not src and LIFE.counted(r) >= LIFE.STEP_PASSED: return True
+    return False
+
+def hands_off(when=None, now=None, page=False):
+    """THE one question of everything that would change a PUBLIC film of ours or the channel's page (title, description, cover, lists, channel words): "" = it may; else why not, and it waits - nothing is lost, it is asked again. Not in
+    the film's first HANDS_OFF_H hours (`when` = when it went public; not known = not yet), and not while YouTube has shown none of our films: a small channel whose films a program keeps touching looks machine-run. `page` = the
+    channel's page, which has no hour of its own. What belongs to the upload itself (its first words, cover, captions, list) never asks; figures are read all the time."""
+    now = now or now_utc(); t = when if isinstance(when, dt.datetime) else parse_iso(when)
+    if not page and (not t or now - t < dt.timedelta(hours=HANDS_OFF_H)): return f"it is in its first {HANDS_OFF_H} hours"
+    return "" if shown() else "YouTube has shown none of our films yet"
+
 def _tell(word, text, now):
     from whatifs import notify as NT
     log(f"uploads by program: {text}"); NT.send("plan_turn", text, tier="week", dedupe_key=f"plan_turn|handback|{word}|{iso(now)[:10]}")

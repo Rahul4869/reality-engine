@@ -308,7 +308,7 @@ FILM_CARD_DAYS = 30      # how long after its row a long film is still looked fo
 def film_cards(now):
     """26 December 2026: a long film is a row of Specials and has no slot: at the first tick YouTube shows it public he gets ONE card with its Studio page (the end screen: the next film), once, and the film
     is put into the long films' one list (seo.LONG_LIST). Never raises."""
-    from whatifs import publish as PUB, notify as NT, seo as SEO, setfilm as SF
+    from whatifs import publish as PUB, notify as NT, seo as SEO, setfilm as SF, handback as HB, shown as SHOWN
     END_THREE = f"the three choices that keep themselves up to date: the video 'best for viewer', our playlist '{SEO.LONG_LIST[0]}' (if it is there already) and Subscribe"      # 1 Jan 2027: one fixed film grows old, and nobody changes it later
     try: films = [r for r in store().rows("Specials") if r.get("kind") == SF.KIND and r.get("yt_id") and (parse_iso(str(r.get("ts"))) or now) >= now - dt.timedelta(days=FILM_CARD_DAYS)]
     except Exception: return
@@ -337,7 +337,7 @@ def film_cards(now):
             if (hit := LL.answered(fid)) and (old := LL.films()[hit]).get("yt_id"):      # JOB K21: the end screen of the film that broke out leads here
                 text += f"\nMost of all: '{old.get('title') or hit}' broke out and this film follows it. Set that film's end screen to this one: https://studio.youtube.com/video/{old['yt_id']}/edit"
             NT.send("end_screen", text, buttons, episode=fid, default=default, expires_h=168, dedupe_key=key)
-            if _told(key) and not any(x.get("stage") == SEO.LONG_STAGE and str(x.get("episode_id")) == fid and x.get("status") == "added" for x in store().rows("Feature_Ledger")):      # only once the card is on record
+            if _told(key) and not any(x.get("stage") == SEO.LONG_STAGE and str(x.get("episode_id")) == fid and x.get("status") == "added" for x in store().rows("Feature_Ledger")) and not HB.hands_off(next((t for x, t in SHOWN.long_films(now) if str(x.get("id")) == fid), None), now):      # only once the card is on record
                 ok = PUB.yt_playlist(vid, *SEO.LONG_LIST)      # written where seo.long_list reads it: a film stands once in the list, and a refused one is asked again
                 store().append("Feature_Ledger", [{"ts": iso(now), "episode_id": fid, "stage": SEO.LONG_STAGE, "feature": "playlist", "status": "added" if ok else "refused", "evidence": vid, "promise": ""}])
                 if not ok: log(f"long film {fid}: it could not be put into the long films' list", "WARN", fid)

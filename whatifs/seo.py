@@ -229,12 +229,13 @@ LONG_STAGE, LONG_TRIES = "long_list", 3
 def long_list(now=None):
     """Row 36: every public long film joins the ONE playlist of the long films once (publish.yt_playlist makes it by its name when it is not there). One film a call; a refused one is asked again a day later, LONG_TRIES times
     at most. Kept on tab Feature_Ledger. Returns the film added, "" = none."""
-    from whatifs import shown as SHOWN, publish as PUB, drift as DR, longlearn as LL
+    from whatifs import shown as SHOWN, publish as PUB, drift as DR, longlearn as LL, handback as HB
     from whatifs.manage import paused
     now = now or now_utc(); films = [(r, t) for r, t in SHOWN.long_films(now) if LL._mine(r.get("format"))]      # a film joined of others in the list would play the same stories twice
     if not films or paused() or not DR.yt_allowed("playlist"): return ""
     kept = [x for x in store().rows("Feature_Ledger") if x.get("stage") == LONG_STAGE]; part2 = LL.second_parts()
     for r, _t in sorted(films, key=lambda x: x[1]):      # the oldest that is missing first: each goes to the head, so the newest film leads the list
+        if HB.hands_off(_t, now): continue      # 2 Jan 2027: it joins after its first days
         fid = str(r.get("id")); mine = [x for x in kept if str(x.get("episode_id")) == fid]
         if any(x.get("status") == "added" for x in mine) or len(mine) >= LONG_TRIES or mine and (now - parse_iso(mine[-1]["ts"])).total_seconds() < 86400: continue
         first = next((str(a.get("yt_id")) for a, _t2 in films if part2.get(str(a.get("id"))) == fid), "")
@@ -349,15 +350,17 @@ def link_next(now=None):
     if paused(): return 0
     now = now or now_utc(); films = public_films(now)
     if not films: return 0
-    newest, before = films[-1], films[:-1]
+    from whatifs import handback as HB
+    newest, before = films[-1], [f for f in films[:-1] if not HB.hands_off(f["when"], now)]      # 2 Jan 2027: a film's words are not touched in its first days, nor while YouTube has shown none of ours
+    if not before: return 0
     targets = [f for f in before if f["kind"] == "long"][-2:] if newest["kind"] == "long" else before[-3:]
     from whatifs import longlearn as LL      # JOB K21: the film that broke out is where the viewers are: its sibling is linked from it first, however many films came between
     sib = next((f for f in reversed(films) if f["kind"] == "long"), None); hit = LL.answered(sib["id"]) if sib else ""
-    targets = [f for f in films if hit and f["id"] == hit] + [f for f in targets if not hit or f["id"] != hit]
+    targets = [f for f in before if hit and f["id"] == hit] + [f for f in targets if not hit or f["id"] != hit]
     from whatifs import publish as PUB, drift as DR
     st, n = _next_state(), 0
     by = {f["id"]: f for f in films}; part2 = {a: by[b] for a, b in LL.second_parts().items() if a in by and b in by and by[b]["when"] > by[a]["when"]}      # 1 Jan 2027: part 1 leads to its Part 2 for good: one change, and no later film takes the line
-    targets = [by[a] for a, b in part2.items() if (st.get(by[a]["yt"]) or {}).get("to") != b["yt"] or not (st.get(by[a]["yt"]) or {}).get("ok", True)] + [f for f in targets if f["id"] not in part2]
+    free = {f["id"] for f in before}; targets = [by[a] for a, b in part2.items() if a in free and (st.get(by[a]["yt"]) or {}).get("to") != b["yt"] or not (st.get(by[a]["yt"]) or {}).get("ok", True)] + [f for f in targets if f["id"] not in part2]
     for t in PUB.owed_first(targets, lambda t: t["yt"]):
         best = part2.get(t["id"]) or (sib if hit and t["id"] == hit else best_next(t, [f for f in films if f["when"] > t["when"]]))
         if not best or PUB.resting(t["yt"], best["yt"]) or PUB.look_later(t["yt"]): continue
@@ -435,9 +438,9 @@ def channel_film(now=None):
     branding goes back as it was read. A film that stands there is replaced only by one with more views, one put there by hand too; at most one look a day, and each film is written once in its life: whether YouTube takes
     a Short there is read back, and if it did not, one line says so and it is not tried again. True = written and taken."""
     if FAKE or not S("CHANNEL_PAGE_ON", bool): return False
-    from whatifs import lifetime as LIFE, publish as PUB
+    from whatifs import lifetime as LIFE, publish as PUB, handback as HB
     from whatifs.manage import paused
-    if paused() or not PUB.ours(): return False
+    if paused() or not PUB.ours() or HB.hands_off(now=now, page=True): return False
     try: have = json.loads(S("CHANNEL_PAGE_FILMS") or "{}")
     except ValueError: have = {}
     day = iso(now or now_utc())[:10]; ours = {str(r.get("yt_id")): LIFE.counted(r) for r in store().rows(LIFE.TAB) if LIFE.judged(LIFE.counted(r), r.get("published")) != "old"}
@@ -462,8 +465,8 @@ def channel_words():
     """Item 8, OFF unless cell CHANNEL_WORDS_ON: the channel's description and keywords, everything else of its branding written back as read. Only an
     empty description, the known old one or ours is written over; any other text is the owner's own: nothing is written and he is told once."""
     if not S("CHANNEL_WORDS_ON", bool): return False
-    from whatifs import publish as PUB
-    if not PUB.ours(): return False
+    from whatifs import publish as PUB, handback as HB
+    if not PUB.ours() or HB.hands_off(page=True): return False
     it = requests.get(PUB.YT + "channels?part=brandingSettings&mine=true", headers=PUB.gheaders(), timeout=30).json()["items"][0]
     bs = it["brandingSettings"]; ch = bs.get("channel") or {}
     cur = _norm(ch.get("description"))

@@ -662,6 +662,7 @@ def read(now=None):
     now = now or now_utc()
     done = []
     if _held(now): return []
+    from whatifs import handback as HB
     try:
         films = LC._films(now)
     except Exception as e:
@@ -685,6 +686,7 @@ def read(now=None):
         fid, vid = str(row_s.get("id")), str(row_s.get("yt_id") or "")
         if not fid or not vid or fid in judged:      # its row may have changed a moment ago: tomorrow
             continue
+        if HB.hands_off(pub, now): continue      # 2 Jan 2027: no title, no cover in a film's first days, nor while YouTube has shown none of ours; its turn stays open (WINDOW_MAX_H)
         rec = existing.get(fid) or {}
         age_h = (now - pub).total_seconds() / 3600.0
         try:
@@ -785,7 +787,7 @@ def wake(now=None):
     now = now or now_utc(); done = []
     if _held(now): return []
     try:
-        from whatifs import besidehit as BH
+        from whatifs import besidehit as BH, handback as HB
         films = LC._films(now); recs = dict(_rows()); ago = lambda x, d: (t := parse_iso((x.get("change") or {}).get("at"))) and (now - t).total_seconds() < d * 86400.0
         for row_s, _pub in films:
             fid, rec = str(row_s.get("id")), recs.get(str(row_s.get("id"))) or {}
@@ -795,7 +797,7 @@ def wake(now=None):
             except Exception as e: log(f"wake {fid}: it was not judged ({scrub(e)[:120]})", "WARN", fid)
         if any(ago(x, WAKE_GAP_D if x.get("result") else 2 * WAKE_LAST_D) for rec in recs.values() for x in rec.get("wakes") or ()): return done      # one at a time, and a film that left the channel unjudged does not close the list for ever
         days = _tab_days((now - dt.timedelta(days=WAKE_DAYS + 7)).strftime("%Y-%m-%d"))[-WAKE_DAYS:]; waves = BH.waves(now)
-        if not waves or not days: return done
+        if not waves or not days or HB.hands_off(now=now, page=True): return done      # every film here is WAKE_AGE_D days old: only the second half of the question
         old = [(w, r, t) for r, t in films if (now - t).total_seconds() > WAKE_AGE_D * 86400.0 and (w := _wanted(r, waves)) >= WAKE_ALIKE]
         for _w, row_s, pub in sorted(old, key=lambda x: (-x[0], x[2])):
             fid, vid = str(row_s.get("id")), str(row_s.get("yt_id") or ""); rec = recs.get(fid) or {}

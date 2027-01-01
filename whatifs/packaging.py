@@ -143,6 +143,8 @@ def may_edit(e, now=None, clock=True):
     VERDICT_EDIT_DAYS_LONG days from its slot. A mark whose time, or a slot that cannot be read, is refused (its clock is unknown). WHO NEVER ASKS:
     his own pick before release (apply_pick) and the first thumbnails. ANTI_MYTH_ON FALSE: (True, ""). clock=False (v12 V4b step 6c, act c:
     Part 2's link in the flagship's description at its first hours) asks rule (a) alone."""
+    from whatifs import handback as HB
+    if why := HB.hands_off(e.get("slot_et"), now): return False, why      # 2 Jan 2027
     if not S("ANTI_MYTH_ON", bool): return True, ""
     now = now or now_utc(); pk = e.get("pkg_check")
     try: pk = pk if isinstance(pk, dict) else (json.loads(pk) if str(pk or "").strip() else {})
@@ -227,7 +229,7 @@ def rotate_tick():
     """Called by every tick: inside PKG_ROTATE_HOURS after release, each variant gets an equal window; views per hour (and CTR if available) per window
     are recorded; at the end the best one is put back for good. Bounded: one switch per window, at most 3 windows per video."""
     if not S("PKG_ROTATE_ON", bool): return 0
-    from whatifs import publish as PUB, ypp as YPP
+    from whatifs import publish as PUB, ypp as YPP, handback as HB
     if YPP.in_review(): return 0
     st = store(); n = 0; hours = S("PKG_ROTATE_HOURS", float)
     by = {}
@@ -237,7 +239,7 @@ def rotate_tick():
         e = eps.get(ep); rel = parse_iso((e or {}).get("slot_et"))
         if not e or not rel or len(rows) < 2 or any(r.get("status") in ("WINNER", "NO_TEST") for r in rows) or any(r.get("picked_by") == "owner" for r in rows): continue
         age = (now_utc() - rel).total_seconds() / 3600 - max(0.0, S("PKG_ROTATE_START_H", float))      # v9.3: A keeps the launch window; the test clock starts later
-        if age < 0: continue
+        if age < 0 or HB.hands_off(rel): continue
         win = hours / len(rows); k = min(len(rows) - 1, int(age // win)) if age < hours else len(rows)
         live = next((r for r in rows if r.get("status") == "LIVE"), rows[0])
         try: v_now = float(PUB.yt_views(e["yt_id"]) or 0)

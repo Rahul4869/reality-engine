@@ -147,7 +147,7 @@ def _room(units, now):
 
 def add_hashtags(now):
     """A Short that went up without its hashtags gets today's at the end of its description once it has been public HASHTAGS_AFTER_H hours."""
-    from whatifs import publish as PUB, release as REL
+    from whatifs import publish as PUB, release as REL, handback as HB
     wait = hashtags_h(); rows = None; due = []
     for r in REL.records():
         sid, vid = str(r.get("id")), str(r.get("native_id") or "").strip()
@@ -172,6 +172,7 @@ def add_hashtags(now):
         up = parse_iso(x.get("published"))
         if x.get("privacy") != "public" or not up or _hours(up, now) < wait or waking(vid): continue
         if _hours(up, now) > wait + 24 * HASH_LAST_D: _put(sid, "hashtags|youtube", "gave_up", now, why="too old"); continue
+        if HB.hands_off(up, now): continue      # 2 Jan 2027
         if not _room(51, now): log("reach: YouTube's quota has no room for the hashtags: they wait", "INFO"); break
         try: said = PUB.yt_add_hashtags(vid, tags)
         except Exception as e: said = ""; log(f"reach: {sid}: hashtags not added: {scrub(e)[:120]}", "WARN", sid)
@@ -620,7 +621,8 @@ def _back(sid, w, rows, now):
     if why := _doubt(w, x, t0, now):
         _close(sid, vid, "left", f"woken: {why}: it stays private", now); _tell(sid, vid, f"A Short of ours stays private, because {why}. If it should be public, set it here:", STAYS); return "left"
     # private and untouched: public again (by the one module that makes a video public: hdgate.give_back)
-    if w.get("title2") and not any(r.get("status") == "titled" for r in mine):
+    from whatifs import handback as HB
+    if w.get("title2") and not any(r.get("status") == "titled" for r in mine) and not HB.hands_off(x.get("published"), now):
         try:
             if PUB.yt_set_title(vid, w["title2"]): _try_put(sid, "wake|youtube", "titled", now, vid=vid)
         except Exception as e: log(f"reach: the second title of {sid} was not set: {scrub(e)[:120]}", "WARN", sid)

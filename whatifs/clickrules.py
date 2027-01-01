@@ -744,7 +744,7 @@ def _title(fid): return next((str(r.get("title") or "") for r in store().rows("S
 
 def after_posting(now=None):
     """Once a day: each posted comic film's cover is judged by YouTube's own numbers and changed at most once (and back once). -> [(film, what)]."""
-    from whatifs import lifetime as LIFE, publish as PUB, reach as RCH
+    from whatifs import handback as HB, lifetime as LIFE, publish as PUB, reach as RCH
     from whatifs import ypp as YPP
     if not on() or YPP.in_review(now): return []      # 1 Jan 2027: no cover is changed while YouTube may be reading the channel
     now = now or now_utc(); done = []
@@ -770,7 +770,7 @@ def after_posting(now=None):
                 else: note(fid, now, swap={"step": "done"})
                 continue
             if 0 <= age < AGE_H and not d.get("test_told"): _test_card(fid, vid, now)
-            if age < AGE_H: continue
+            if age < AGE_H or HB.hands_off(begun, now): continue      # 2 Jan 2027: no other cover in a film's first days, nor while YouTube has shown none of ours
             watch = RCH.watched(vid, begun, now) if reach else {}
             what, got = decide(age, swap, reach, watch, now)
             if what in ("B", "A") and LIFE.runs(vid):      # 1 Jan 2027: YouTube shows a hit to everybody, so its click rate falls while it climbs: what works is left alone

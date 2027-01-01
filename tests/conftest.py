@@ -181,6 +181,16 @@ def marked_long_ago(monkeypatch):
         real()
     monkeypatch.setattr(PUB, "_right_channel", guard)
 
+# 2 Jan 2027: a film's words, cover and lists are left alone in its first 72 hours and while YouTube has shown none of ours (handback.hands_off). The older tests change a film of yesterday on a channel whose figures they do
+# not plant: they prove what is changed, not when. The gate's own tests and the walk of whole months meet the real one.
+HANDS_OFF_FILES = ("test_hands_off_2jan.py", "test_ahead_60days_1jan.py")
+
+@pytest.fixture(autouse=True)
+def hands_already_free(monkeypatch):
+    if _test_file() in HANDS_OFF_FILES: return
+    from whatifs import handback as HB
+    monkeypatch.setattr(HB, "hands_off", lambda *a, **k: "")
+
 @pytest.fixture(autouse=True)
 def no_network(monkeypatch):
     """T0 (F51): no test reaches the internet - every connect to an address that is not loopback raises NetworkBlocked."""

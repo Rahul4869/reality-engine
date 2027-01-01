@@ -274,13 +274,13 @@ def new_title(now=None):
     if not S("STORY_NEW_TITLE_ON", bool): return ""
     from whatifs import publish as PUB
     from whatifs.manage import paused
-    from whatifs import ypp as YPP
+    from whatifs import ypp as YPP, handback as HB
     if paused() or YPP.in_review(now): return ""
     now = now or now_utc(); lone = never(); told = dict(_stories())
     done = _salvaged_titles(S("STORY_NEW_TITLES") or "{}")
     for r in safe_rows(LIFE.TAB):
         sid, vid, t = str(r.get("video_key")), str(r.get("yt_id")), parse_iso(r.get("published")); st = told.get(sid)
-        if sid not in lone or sid in done or not st or not t or now - t < dt.timedelta(hours=NEW_TITLE_H): continue
+        if sid not in lone or sid in done or not st or not t or now - t < dt.timedelta(hours=NEW_TITLE_H) or HB.hands_off(t, now): continue
         row = next((x for x in safe_rows("Specials") if str(x.get("id")) == sid), {}); was = str(row.get("title") or st.get("title") or ""); new = _other_title(st, was)
         if not new: continue
         n = PUB.yt_views(vid)
