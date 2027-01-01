@@ -995,6 +995,19 @@ def post_bait(fid, path, caption, now=None):
 
 # ------------------------------------------------------------------ K65: the whole long film on our Facebook page, once, behind the public door
 FB_FILM_TRIES, FB_FILM_RETRY_H, FB_FILM_EARLY_SHOWN = 3, 2, 100      # tries in all; hours between two tries; YouTube's first 48 hours that showed it to fewer people than this send the film early
+FB_UPLOAD_MIN, FB_CUTS_FREE, TICK_JOB_MIN, TICK_SET_UP_MIN = 8, 3, 15, 2      # 2 Jan 2027: a film's upload begins only with so many minutes left in the tick; so many uploads a killed job cut off use no try; pipeline.yml's timeout-minutes of the tick, and what its installs take before we run
+_TICK_T0 = time.monotonic()
+def _tick_left_min():
+    """Minutes the tick's job still has, None where this is no tick of GitHub's (a test, a laptop): nothing is stopped there."""
+    return TICK_JOB_MIN - TICK_SET_UP_MIN - (time.monotonic() - _TICK_T0) / 60 if os.environ.get("GITHUB_JOB") == "tick" else None
+
+def fb_film_lost(now):
+    """One plain line for the dashboard: the newest film that did not reach our Facebook page after its last try, with the reason Facebook gave, for two weeks; "" = none."""
+    bad = [r for r in records() if r.get("kind") == "film" and r.get("platform") == "facebook" and r.get("state") == FAILED and str(r.get("note") or "").startswith("try ") and (t := parse_iso(r.get("checked"))) and (now - t).days < 14]
+    if not bad: return ""
+    r = max(bad, key=lambda x: str(x.get("checked"))); title = next((str(x.get("title") or "") for x in store().rows("Specials") if str(x.get("id")) == str(r.get("id"))), "") or r.get("id")
+    return f"The film '{title}' is not on our Facebook page: {FB_FILM_TRIES} tries failed, the last one because of: {str(r['note']).split(': ', 1)[-1][:140]}. It is not tried again. YouTube goes on as before."
+
 _TS_LINE = re.compile(r"^\s*\d{1,2}:\d{2}(:\d{2})?\b")
 def _plain_title(t): return " ".join(str(t or "").lower().split())
 
@@ -1113,6 +1126,8 @@ def fb_film(now=None):
             log(f"the Facebook page's video list could not be read ({scrub(e)[:120]}): no film is sent this pass", "WARN"); return {"ok": False, "skipped": "list"}
         got = _fb_film_found(fid, now, listed, rec, title)
         if got: _fb_wait_note(now, ""); return got
+        if (left := _tick_left_min()) is not None and left < FB_UPLOAD_MIN:      # begun now it would be cut off by the end of this job: the next tick, half an hour on, takes it
+            log(f"film {fid}: its upload to Facebook waits for the next tick ({left:.0f} minutes left in this one)", "INFO", fid); return {"ok": False, "id": fid, "skipped": "time"}
         wd = os.path.join(WORK, f"{fid}_fbfilm"); os.makedirs(wd, exist_ok=True)
         try: path, why = _fb_film_file(row, wd)
         except Exception as e: path, why = "", f"the file could not be fetched ({type(e).__name__}: {scrub(e)[:80]})"
@@ -1121,9 +1136,11 @@ def fb_film(now=None):
             log(f"film {fid}: not sent to Facebook, its file is no longer kept", "INFO", fid); return {"ok": False, "id": fid, "why": "file gone"}
         ok, said = DOOR.may_go_public(fid, road, path or None, "fbfilm", now)
         if not ok: return {"ok": False, "id": fid, "waiting": said}
-        n = int((rec or {}).get("tries") or 0) + 1; digest = sha(path) if path else ""
-        _save(fid, "facebook", now, kind="film", state=SENDING, tries=n, checked=iso(now), sha=digest)
-        def before(box): _save(fid, "facebook", now, kind="film", state=SENDING, sent=box, sha=digest, note="fb_film")
+        cuts = int((re.search(r"cut off (\d+)", str((rec or {}).get("note") or "")) or [0, 0])[1]) + (1 if (rec or {}).get("state") == SENDING else 0)      # still "being sent" two hours later = a killed job, no answer of Facebook's
+        n = int((rec or {}).get("tries") or 0) + (0 if (rec or {}).get("state") == SENDING and cuts <= FB_CUTS_FREE else 1); digest = sha(path) if path else ""
+        mark = "fb_film" + (f", cut off {cuts}" if cuts else "")
+        _save(fid, "facebook", now, kind="film", state=SENDING, tries=n, checked=iso(now), sha=digest, note=mark)
+        def before(box): _save(fid, "facebook", now, kind="film", state=SENDING, sent=box, sha=digest, note=mark)
         try:
             vid = PUB.fb_video(path, title, _fb_film_text(row), _fb_film_cover(row, wd), ref=fid, before=before)
             link = (PUB.fb_read(vid) or {}).get("permalink") or ""
