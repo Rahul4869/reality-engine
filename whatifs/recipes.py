@@ -2209,7 +2209,7 @@ def _body_acts(places, asp, t, dur, main, seed, z=1.7):
     d, h = _actor(places)
     if d is None:
         return []
-    out, far = [], _clamp(1.8 / max(0.5, z), 1.0, 1.7)      # from afar the same deed is told larger, or nobody sees it
+    out, far = [], _clamp(1.8 / max(0.5, z), 0.55, 1.7)      # from afar the same deed is told larger, or nobody sees it
     if h:
         at, r = _circle_of(h, asp)
         whole = {"head": [*h["at"], h["r"]], "core": 0.68}      # a whole body takes its head along
@@ -2588,7 +2588,7 @@ def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=Fals
 
         # Clamp/guard acts (Law 4 + Law 6)
         t_deed = _clamp(lands - st if lands is not None and i == land_idx else dur * 0.35, min(0.3, dur * 0.3), max(0.3, dur - 0.35))
-        acts = _unstretched(_guard_acts([*_body_acts(places, asp, t_deed, dur, i == main, seed, safe_cam[-1][3]), *(sh.get("acts") or [])], asp, dur, heads), asp)
+        acts = _unstretched(_guard_acts([*_body_acts(places, asp, t_deed, dur, i == main, seed, safe_cam[-1][3] * (1.5 if by_hand else 1.0)), *(sh.get("acts") or [])], asp, dur, heads), asp)
         acts = _enforce_mouths(acts, heads, st, st + dur)
 
         # Clamp fx times into shot
