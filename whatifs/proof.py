@@ -358,7 +358,7 @@ def make(pid, wd=None, now=None):
            "painted_covers": list(paper.get("painted_paid") or [])}
     try:
         from whatifs import publicdoor as DOOR
-        door = _clean(DOOR.verdict(pid))
+        door = _clean([DOOR.word(pid), DOOR.verdict(pid)[1]])      # the word as written: a covered film is kept as covered, never as a pass the judge did not give (K82)
     except Exception:
         door = None
     checks = {"verdict": _clean(paper.get("verdict")), "door": door, "rounds": int(paper.get("rounds") or 0), "again": int(paper.get("again") or 0),
