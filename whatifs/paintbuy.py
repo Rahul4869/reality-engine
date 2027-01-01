@@ -1692,6 +1692,8 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                     last.update(points=None, same=None)
                     break
             points_list, same, called = _points_sheet([f["file"] for f in last["fields"]], sheet, look, ep); filled = sheet.pop("_filled", None) or {}
+            if same is None and (pays is None or _pays(fid, float(STR.look_inr()), pays)):      # Job 125: no answer is asked once more before the painting is kept unlooked
+                points_list, same, called = _points_sheet([f["file"] for f in last["fields"]], sheet, look, ep); filled = sheet.pop("_filled", None) or filled
             fault = None
             if same is False:
                 fault = f"the {expected} fields do not show the same being."
