@@ -276,9 +276,9 @@ def test_the_idea_the_judge_calls_best_is_never_lost_for_its_kind():
     assert got[0]["kind"] == "money_subject" and len(got) == 2
 
 
-def test_an_idea_keeps_its_kind_when_only_its_title_is_sent_back(monkeypatch):
+def test_an_idea_keeps_its_kind_when_only_its_title_is_sent_back(monkeypatch):      # K83: sent back only where no idea keeps the title's form
     monkeypatch.setattr(CI, "_title_rules", lambda t: ["too long"] if "Cloud" in t else [])
-    first = [idea("What If You Counted Every Cloud", "only_you", "to count"), idea("What If You Fed One Pigeon", "free", "to feed"), idea("What If You Folded A Napkin", "free", "to fold")]
+    first = [idea("What If You Counted Every Cloud", "only_you", "to count")]
     ask = lambda role, prompt, step="", **k: {"titles": ["What If You Named Each Puddle"]} if step == "titles" else {"ideas": first}
     stand, _out = CI.make(["to be seen"], ask)
     assert stand[0]["title"] == "What If You Named Each Puddle" and stand[0]["kind"] == "only_you", stand

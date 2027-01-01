@@ -323,10 +323,10 @@ def test_5_posting_guards_timing_desc_line1_idempotency_and_setting(setting, mon
     SC._keep(LID, {"made": [{"ep": "SH1", "scene": 2}], "now": None, "no": ""}, NOW)
     assert SC.due(NOW) == ""
 
-    # SCENE_SHORTS = 2 -> 2nd Short due at +3 days even without 1500 views
+    # SCENE_SHORTS = 2 -> 2nd Short due at +2 days even without 1500 views
     setting("SCENE_SHORTS", "2")
-    assert SC.due(pub + dt.timedelta(days=2)) == ""
-    assert SC.due(pub + dt.timedelta(days=3, minutes=1)) == LID
+    assert SC.due(pub + dt.timedelta(days=1, hours=23)) == ""
+    assert SC.due(pub + dt.timedelta(days=2, minutes=1)) == LID
 
     # Description's FIRST line links the film and passes text_issues
     row1 = {"ts": core.iso(pub + dt.timedelta(hours=2)), "id": "SH1", "kind": "short", "format": "D",
