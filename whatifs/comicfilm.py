@@ -109,6 +109,7 @@ def _its_turn_again(d, now):
 def _again_due(now):
     """(row, its json) of the idea whose film was laid aside and whose turn has come again, the longest aside first; else None."""
     P = papers(); have = {d.get("id") for _r, d in P}
+    if _part2(_hit_next() or {}): return None      # job 113: the Part 2 of a film that runs stands ready: the viewers of its part 1 are here now, a film laid aside waits one film
     back = max((t for _r, d in P if (t := parse_iso(d.get("laid_back")))), default=None)      # between two of them another film is made: a new month must not stand them all in a row
     if back and (_line() or _ready() or _ordered() or _unwritten(now)) and not any(str(r.get("short_id") or "").startswith("made") and (parse_iso(d.get("closed")) or back) > back for r, d in P): return None
     return next(iter(sorted([(r, d) for r, d in ideas(now) if d.get("laid") and d.get("kept") in have], key=lambda x: x[1]["laid"])), None)
@@ -257,12 +258,32 @@ def _open(step):
     return [d for r, d in sorted(papers(), key=lambda x: str(x[0].get("ts") or "")) if not str(r.get("short_id") or "").strip() and d.get("step") == step]
 
 def _ready():
-    """The papers written ahead that wait for their film, the oldest first; one a running film put first (follow7) goes first."""
-    return sorted(_open("ready"), key=lambda d: 0 if d.get("first") else 1)
+    """The papers written ahead that wait for their film, the oldest first; one a running film put first (follow7) goes first, before it the Part 2 of our best film (_after_hit, job 113)."""
+    return _after_hit(sorted(_open("ready"), key=lambda d: 0 if d.get("first") else 1))
 
 def _hit_next():
-    """A hit's next part whose paper stands goes before the other films of the line (Job 98): nothing of theirs is lost, they are next."""
-    return next((d for d in _line() + _ready() if d.get("first") and not old_paper(d)), None)
+    """A hit's next part whose paper stands goes before the other films of the line (Job 98): nothing of theirs is lost, they are next. A Part 2 before one the desk put first (job 113)."""
+    return next((d for d in sorted(_line() + _ready(), key=lambda d: not _part2(d)) if (d.get("first") or _part2(d)) and not old_paper(d)), None)
+
+def _part2(d):
+    """Job 113: does this paper go on with a film of ours, for the viewers it has now?"""
+    return bool((d.get("plan") or {}).get("goes_on"))
+
+def _changed_at():
+    """Job 113: the second (14 digits) the long films' cold start last changed what a paper is made of (longcold.PAPER_CHANGES); "" = no such change stands."""
+    from whatifs import longcold as LC
+    return re.sub(r"\D", "", str(LC.state().get("activated") or ""))[:14] if LC.now() in LC.PAPER_CHANGES else ""
+
+def _fresh(d, at=None):
+    """Job 113: was this paper written since that change (_changed_at)? Two films with the change are what it is judged by."""
+    at = _changed_at() if at is None else at; m = re.match(MARK + r"(\d{14})", str(d.get("id") or ""))
+    return bool(len(at) == 14 and m and m.group(1) >= at)
+
+def _after_hit(line):
+    """Job 113: the same papers, a Part 2 before all; one written since the last change of kind right behind those put first; the others as they came."""
+    at = _changed_at(); line = sorted(line, key=lambda d: not _part2(d)); new = [d for d in line if not _part2(d) and not d.get("first") and _fresh(d, at)]; rest = [d for d in line if d not in new]
+    n = max((i + 1 for i, d in enumerate(rest) if _part2(d) or d.get("first")), default=0)
+    return rest[:n] + new + rest[n:]
 
 # ------------------------------------------------------------------ 1 Jan 2027: THE LINE AHEAD. While one film moves, the next ones get their voice and their directing, by the film's own code (make), booked on their own film
 _LINED = {}      # {film: [the step it has reached, the step it is to reach]} while this job makes a part of a film of the line
@@ -387,8 +408,8 @@ def line_ahead(now=None):
     except Exception as x: _swallowed(our_fault(x)); log(f"comic films: the line ahead broke: {type(x).__name__}: {scrub(x)[:200]}", "WARN"); return {"ok": False, "why": scrub(x)[:200]}
 
 def _ordered():
-    """The papers that wait for a half-price order, the oldest first."""
-    return _open("ordered")
+    """The papers that wait for a half-price order, a Part 2 first (job 113), then the oldest."""
+    return sorted(_open("ordered"), key=lambda d: not _part2(d))
 
 def _paper(w, now, ahead=False):
     """A new paper of the oldest waiting idea (w = ideas())."""
@@ -2559,14 +2580,25 @@ def _no_paper(now):
     """"" = a paper may be written ahead now, as far as the cell, our channel, the stock and the ideas go; else why not."""
     if not S("COMIC_PAPERS_ON", bool) or S("CHANNEL_SHUT_AT"): return "off, or our channel is shut"
     if _owed(): return "a paid film waits for money: no new idea is bought"
-    if len(_line()) + len(_ready()) + len(_ordered()) >= stock_most(now) and not _first_over_full(now): return "the stock is full"
+    if _full(now) and not _may_write(now): return "the stock is full"
     if _refused_row(now): return "the last three papers were refused at the same step: one try a day until one holds"
     return "" if _unwritten() else "no idea waits"
 
+def _full(now): return len(_line()) + len(_ready()) + len(_ordered()) >= stock_most(now)
+
 def _first_over_full(now=None):
-    """Job 98: may ONE paper be written over the full stock? Only when the first idea waiting to be written is marked "first" (a hit's next part) and no paper of the line, ready or ordered carries that mark."""
+    """Job 98: the ONE waiting idea whose paper may be written over the full stock, else None: one marked "first" (a hit's next part), a Part 2 before the others (job 113);
+    none while a paper of the line, ready or ordered carries that mark (for a Part 2: while a Part 2 waits)."""
+    now = now or now_utc(); x = min((x for x in _unwritten(now) if x[1].get("first")), key=lambda x: not x[1].get("goes_on"), default=None)
+    return None if not x or any(_part2(d) or d.get("first") and not x[1].get("goes_on") for d in _line() + _ready() + _ordered()) else x
+
+def _may_write(now):
+    """Job 113: the waiting ideas a new paper may be written of: every one while the stock has room; over a full stock the one _first_over_full names, for the viewers of a hit do not wait for a place;
+    else, once, a paper of the change of kind now on trial, while none written since the change waits."""
     w = _unwritten(now)
-    return bool(w and w[0][1].get("first") and not any(d.get("first") for d in _line() + _ready() + _ordered()))
+    if not _full(now): return w
+    if x := _first_over_full(now): return [x]
+    at = _changed_at(); return w if at and not any(_fresh(d, at) for r, d in papers() if not str(r.get("short_id") or "").strip() and d.get("step") in AHEAD_STEPS) else []
 
 def _refused_row(now):
     """Were the last three papers refused at one and the same step of the writing, the newest less than a day ago? Then the fault is not the idea's, and the next paper would be paid for nothing."""
@@ -2708,7 +2740,7 @@ def write_ahead(now=None):
             why = go(p, urgent=_due_soon(now) and not _line() if first else due and not half and p is waiting[0])
         if not half and not (due and waiting):
             why = _no_paper(now)
-            if not why: w = _unwritten(); new = _paper(w, now, ahead=True); why = go(new, idea=_its(w, new), urgent=due)
+            if not why: w = _may_write(now); new = _paper(w, now, ahead=True); why = go(new, idea=_its(w, new), urgent=due)
             else:
                 old = _old_law(now)
                 if old:
