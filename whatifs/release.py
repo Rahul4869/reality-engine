@@ -1465,15 +1465,15 @@ def gap_to(hit):
     h = S("PUBLIC_GAP_H", float); hits = {str(r.get("id")) for r in SH._rows() if SH.tells(r)}; films = _long_films(); lg = S("LONG_SHORT_GAP_H", float)
     return lambda i: lg if not i or i in films else h if (i in hits) == bool(hit) else min(h, float(MU.OWED_GAP_MIN_H))
 
-SCENE_GAP_H = 5.0      # so many hours between two scene Shorts of two long films while more than one waits: the same hours as the cells for 25 films a month (PUBLIC_GAP_H, SHORT_DAY_H), so neither fights the other
+SCENE_GAP_H = 5.0      # so many hours between two scene Shorts of two long films: the same hours as the cells for 25 films a month (PUBLIC_GAP_H, SHORT_DAY_H), so neither fights the other
 EVENING_ET = (17, 22)      # the better hours of an American evening: then the Short of the newest film goes first
 
 def _scene_gap(sid, now):
-    """1 Jan 2027: three Shorts out of each of 20 films are 60 a month, and one in PUBLIC_GAP_H / SHORT_DAY_H hours lets out 36 at most: the others pile up behind them and grow old. While more than one finished scene Short
-    waits, two of DIFFERENT long films keep SCENE_GAP_H hours only; SHORTS_DAY_MOST a day and one a day of the same film stand as they are. f(id, hours) = the hours that hold between this Short and that film of ours."""
+    """1 Jan 2027: two scene Shorts of two DIFFERENT long films keep SCENE_GAP_H hours from each other, not the PUBLIC_GAP_H / SHORT_DAY_H of two films: three Shorts out of each of 25 films are 75 a month, and one in 20 hours lets out 36. It held only
+    while more than one waited, and the practice life of 1 Jan showed that then the second never comes: each Short went out 2 to 5 days after its film. SHORTS_DAY_MOST a day and one a day of the same film stand as they are; a hit's follow-up keeps its own hours. f(id, hours) = the hours that hold between this Short and that film of ours."""
     from whatifs import scenecut as SC, shorts2 as SH
-    rows = SH._rows(); film = {str(r.get("id")): SC.scene_of(r) for r in rows}; mine = film.get(str(sid))
-    if not mine or sum(1 for r in SH.on_way(rows, now) if film.get(str(r.get("id")))) < 2: return lambda i, h: h
+    film = {str(r.get("id")): SC.scene_of(r) for r in SH._rows()}; mine = film.get(str(sid))
+    if not mine: return lambda i, h: h
     return lambda i, h: min(h, SCENE_GAP_H) if film.get(str(i)) and film[str(i)] != mine else h
 
 def _evening_first(order, made, now):
@@ -2096,6 +2096,11 @@ def _free(sid, row, now):
     if paused() or COLD.resting(now) or (ST.told(row) and PUB.story_waits()) or _near(sid, now) or _same_day(sid, now): return False
     return SHOWN.may_follow(now)[0]
 
+def _its_hour(sid, row, now):
+    """Has the hour of this waiting film come, so that what keeps it is a fault of its own? One whose own day after its long film is not here yet keeps nobody back (1 Jan 2027: the newest film's Short, first in the evening's order and a day too early, held two ready ones for six hours)."""
+    from whatifs import scenecut as SC
+    return not SC.post_wait(row, now) and _free(sid, row, now)
+
 def _behind(sid, row, recs, held, now):
     """Job 67 part 1: does the older film of its kind, held this tick by a fault of its own, keep this one back? Only a film of which nothing is out and that would go now; the older one's clock starts the first time
     it keeps one back, and after ORDER_H hours it keeps nobody back."""
@@ -2179,7 +2184,7 @@ def settle(now=None):
                     k = _kind(row)
                     if k in held and _behind(sid, row, recs, held, now): continue
                     short(sid, now=now); done.append(sid)
-                    if k not in held and (t := _holds(sid, now)): held[k] = (sid, t[0])
+                    if k not in held and (t := _holds(sid, now)) and _its_hour(sid, row, now): held[k] = (sid, t[0])
             elif any(r.get("state") == OPEN for r in recs.values()):
                 y = recs.get("youtube") or {}; late = (now - t0).total_seconds() > S("RELEASE_SETTLE_H", float) * 3600
                 waits_yt = (y.get("receipts") or {}).get("thumbnail", [""])[0] == WAITING

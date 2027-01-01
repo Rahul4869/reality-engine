@@ -118,7 +118,7 @@ def test_f3_sellers_buy_empty_balance_sends_recharge_card(setting, monkeypatch, 
     assert cards, "sellers.buy did not send recharge|google when seller returned 402 insufficient credit balance"
 
 
-# ------------------------------------------------------------------ F5: POST_BY_HAND_ON=TRUE sends scene Short card on Day 0, bypassing post_wait (+1d/+3d)
+# ------------------------------------------------------------------ F5: POST_BY_HAND_ON=TRUE sends scene Short card on Day 0, bypassing post_wait
 def test_f5_hand_cards_respects_scenecut_post_wait(setting, monkeypatch):
     _switch_resume(setting)
     setting("SCENE_ON", "TRUE")
@@ -134,7 +134,7 @@ def test_f5_hand_cards_respects_scenecut_post_wait(setting, monkeypatch):
     monkeypatch.setattr(PUB, "drive_rename", lambda *a, **k: True)
     from whatifs import shown as SHOWN
     monkeypatch.setattr(SHOWN, "public_hour", lambda row, now=None: pub)
-    # 2 hours after long film went public: post_wait requires +1 day (24 h)
+    # 2 hours after long film went public: post_wait asks for LONG_SHORT_GAP_H (6 h)
     assert SC.post_wait(core.store().rows("Specials")[1], pub + dt.timedelta(hours=2))
     assert SH.hand_cards(pub + dt.timedelta(hours=2)) == 0
     assert not [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"special|{sid}"]

@@ -100,7 +100,7 @@ def test_a_film_opened_in_studio_counts_as_public_from_that_hour(monkeypatch, se
     assert asked == ["vidPRIV"] * 2 and row("SC1")["status"] == "POSTED" and row("SC1")["yt_id"] == "vidPRIV"
     assert [(r["id"], at) for r, at in SHOWN.long_films(t)] == [("SC1", t)] and [r["id"] for r in CUT.films(t)] == ["SC1"]      # its Shorts and the learning see it
     short = {"id": "SS1", "turns": "story_scene_of=SC1;story_scene=0"}; monkeypatch.setattr(PUB, "yt_status", lambda v: "public")
-    assert CUT.post_wait(short, t) != "its long film is not public" and CUT.post_wait(short, t + H(25)) == ""      # its first Short goes a day later
+    assert CUT.post_wait(short, t) != "its long film is not public" and CUT.post_wait(short, t + H(25)) == ""      # its first Short goes some hours later
     assert not CF.held_on_purpose(row("SC1")) and not CF.meant_private("SC1") and DOOR.sent_digest("SC1", "vidPRIV") == "s1"
     assert next(r for r in core.store().rows(PUB.LEDGER) if r["yt_id"] == "vidPRIV")["public_at"] == core.iso(t)
     CF.by_hand_tick(NOW + H(9)); assert len(asked) == 2      # never asked again

@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.di
 from tools import livesim as L
 from tools import m7_months as M7
 
-FIRST_DAY, DAYS, SHORT_DAYS = "2027-01-02", 60, 14
+FIRST_DAY, DAYS, SHORT_DAYS = "2027-01-02", 60, 14      # ALONE_BACKUP=3: from day 3 on the watchdog's start every 50 minutes too, as the real pipeline has it (without it a tick comes every 6 to 9 hours and a Short waits for the next one)
 # the desk's January cells (tools/gen_docs.py MONTH_START_CELLS: the Resume day's own), February left to them: its cap is the ceiling cell
 CELLS = {"COMIC_ON": "TRUE", "SCENE_ON": "TRUE", "STORY_3D_ON": "FALSE", "PAINT_SHEET_KIND": "pic_gpt_wide", "COMIC_FILM_MAX_INR": "1500", "MONTH_CAP_OVERRIDES": "2027-01=14750",
          "FREE_MOTION_PAID_ON": "TRUE", "FREE_MOTION_USD_MONTH": "30", "FREE_MOTION_LIMIT_USD": "42.5", "USD_INR": "118.9", "PICTURE_HALF_PRICE_ON": "FALSE",
@@ -238,7 +238,7 @@ def main(argv):
     L.begin_on(FIRST_DAY if play != "goon" else L.day_of(L.at(f"{FIRST_DAY}T00:00") + int(argv[4]) * 86400))
     wd = os.path.join(keep, "base", "work"); os.makedirs(wd, exist_ok=True)
     t0 = L.REAL["time"](); L.load(L.ROOT, wd); M7.writer(); flowing(); M7.quick(); quicker()
-    life = L.Life("N" + play, L.ROOT, days, "after", "", False, keep, "1"); life.code = "job89"
+    life = L.Life("N" + play, L.ROOT, days, "after", "", int(os.environ.get("ALONE_BACKUP") or 0), keep, "1"); life.code = "job89"
     tr = BY_KEY.get(play) or {}
     if tr.get("private"):
         life.world.private_from = L.START; life.world.gh_budget = 0.0

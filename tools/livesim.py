@@ -234,7 +234,7 @@ class Life:
         for d in range(self.days + 1):
             t0 = START + d * 86400; D = REAL["datetime"].fromtimestamp(t0, UTC); hm = lambda s: t0 + int(s[:2]) * 3600 + int(s[2:]) * 60
             for x in TICKS[d % len(TICKS)].split(): self.put(hm(x), self.start_run, "pipeline.yml", "schedule", {})
-            if self.backup:
+            if self.backup and (self.backup is True or d >= self.backup):      # a number: from that day on
                 for k in range(86400 // (BACKUP_MIN * 60)): self.put(t0 + 600 + k * BACKUP_MIN * 60, self.start_run, "pipeline.yml", "repository_dispatch", {})
             self.put(hm(LEARNS[d % len(LEARNS)]), self.start_run, "learn.yml", "schedule", {})
             if D.weekday() == 0: self.put(hm(WEEKLY), self.start_run, "trends.yml", "schedule", {})

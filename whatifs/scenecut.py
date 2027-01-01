@@ -1,5 +1,5 @@
 """THE UPRIGHT SCENE: a Short, an Instagram reel and a Facebook reel are one scene of a public film of our stage, drawn again by an upright camera, never cut out of the wide picture. See docs/CURRENT/SYSTEM.md."""
-# Up to three scenes a public film (setting SCENE_SHORTS, 0 to 3, default 3; posted 1, 3 and 5 days after the film, never waiting for views; YouTube gets the best two, Instagram and Facebook all). Its words, voices and sound are the film's own; at most one small story look picks two of the best three
+# Up to three scenes a public film (setting SCENE_SHORTS, 0 to 3, default 3; posted on its own day, 2 and 4 days after the film, never waiting for views; YouTube gets the best two, Instagram and Facebook all). Its words, voices and sound are the film's own; at most one small story look picks two of the best three
 # (booked in the film's own stop; code picks alone if it fails or money is short). Its hook words and title are written per Short by one small call of the film's writer (hook_words, booked in the same stop), picked by code law, else the film's wish shortened by code.
 # The road of one scene, each step kept before the next: chosen (tab Stories, kind "scenecut") -> drawn (1080 x 1920, kept in Drive) -> sound + hook + captions -> Specials -> Publishing.
 from __future__ import annotations
@@ -27,7 +27,7 @@ SECOND_BY_S = 2.0                      # a second person or creature is in the p
 AGAIN_VIEWS = 1500                     # the first scene of a film passed: a second one may be cut early (lifetime.STEP_PASSED)
 LEARN_MIN, LEARN_SIDE, FREE_EVERY = 6, 3, 4      # shown scene Shorts before the choice leans, Shorts a side a lean needs, every fourth pick stays free
 TURN_N, TURN_MAX_S = 5, 32.0                     # five shown and none passed: the next five cut the other way, the consequence way at most so many seconds
-FIRST_AFTER_D, SECOND_AFTER_D, THIRD_AFTER_D = 1, 3, 5   # posting schedule after the long film goes public: first +1 day, second +3 days, third +5 days (Job 88)
+FIRST_AFTER_D, SECOND_AFTER_D, THIRD_AFTER_D = 0, 2, 4   # posting schedule after the long film goes public (1 Jan 2027, before: 1, 3, 5): the first on its own day, LONG_SHORT_GAP_H hours after it at the earliest (release.gap_to), the second +2 days, the third +4
 AFTER_D = (FIRST_AFTER_D, SECOND_AFTER_D, THIRD_AFTER_D)      # where the cell SCENE_AFTER_D cannot be read
 MOST = 3                               # Job 88: so many pieces a film at most (SCENE_SHORTS 0 to 3)
 YT_PIECES = 2                          # Job 88: YouTube gets the best so many of a film's pieces, Instagram and Facebook all of them
@@ -1949,8 +1949,12 @@ def learn_rows(now=None, kind=KIND, marked=None):
             except Exception: continue
     out.sort(key=lambda r: (r["at"], r["ep"])); return out
 
+def out_from(pub, nth):
+    """The hour from which the nth Short of a film that went public at `pub` may be posted: its day (SCENE_AFTER_D), never nearer to the film than LONG_SHORT_GAP_H (also where a person posts it)."""
+    return pub + max(dt.timedelta(days=after_d(nth)), dt.timedelta(hours=S("LONG_SHORT_GAP_H", float)))
+
 def post_wait(row, now=None):
-    """'' when a scene Short may post now, else why it waits: long film must be public on YouTube; 1st Short waits 1 day after the film, 2nd 3 days, 3rd 5 days (AFTER_D); never views."""
+    """'' when a scene Short may post now, else why it waits: long film must be public on YouTube; the 1st Short goes out on the film's own day, LONG_SHORT_GAP_H hours after it (out_from), the 2nd 2 days after it, the 3rd 4 (AFTER_D); never views."""
     lid = scene_of(row)
     if not lid: return ""
     from whatifs import publish as PUB, shown as SHOWN
@@ -1966,7 +1970,7 @@ def post_wait(row, now=None):
     sibs = sorted([r for r in store().rows("Specials") if scene_of(r) == lid], key=lambda r: (str(r.get("ts") or ""), str(r.get("id") or "")))
     nth = next((idx + 1 for idx, r in enumerate(sibs) if str(r.get("id")) == str(row.get("id"))), 1)
     need_d = after_d(nth)
-    ready_at = pub + dt.timedelta(days=need_d)
+    ready_at = out_from(pub, nth)
     if now < ready_at:
         return f"scene Short #{nth} waits until {ready_at:%d %b %H:%M} UTC ({need_d}d after long film)"
     if nth >= 2 and now < pub + dt.timedelta(days=APART_MOST_D) and _last_post_is_sibling(lid, sibs, now) and _another_ready(lid, now):      # job 95 (2): never two Shorts of ONE long film in a row while another film's lies ready; an empty day is worse
@@ -1985,7 +1989,7 @@ def _another_ready(lid, now):
         if other == lid: continue
         if not other: return True
         long_ = films.get(other) or {}; pub = SHOWN.public_hour(long_, now) if long_.get("status") == "POSTED" and str(long_.get("yt_id") or "").strip() else None
-        if pub and now >= pub + dt.timedelta(days=after_d(nth[other].index(str(r.get("id"))) + 1)): return True
+        if pub and now >= out_from(pub, nth[other].index(str(r.get("id"))) + 1): return True
     return False
 
 def _last_post_is_sibling(lid, sibs, now):
@@ -1999,7 +2003,7 @@ def _last_post_is_sibling(lid, sibs, now):
 
 def due(now=None, but=()):
     """The long film a scene job would work on now, "" = none. Respects SCENE_SHORTS (0..3).
-    1st Short when public; the 2nd and 3rd when SCENE_SHORTS allows them and their posting day has come (AFTER_D: 3 and 5 days after the film went public), OR the 1st passed AGAIN_VIEWS. A further Short by any way only while the next long film is paid for (carried)."""
+    1st Short when public; the 2nd and 3rd when SCENE_SHORTS allows them and their posting day has come (AFTER_D: 2 and 4 days after the film went public), OR the 1st passed AGAIN_VIEWS. A further Short by any way only while the next long film is paid for (carried)."""
     if not on(): return ""
     from whatifs import manage as MG, shown as SHOWN
     if MG.paused(): return ""
