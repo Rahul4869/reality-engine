@@ -48,6 +48,60 @@ def brief(mark):
 
 def few(texts): return sum(len(str(t).split()) for t in texts) <= SHORT_WORDS
 
+# THE WEIGHT (1 Jan 2027, cell NARRATOR_UNEVEN_ON): a listener heard every line pushed and resolved the same way, taglines instead of one person who tells. So a passage's mark says what it DOES: the setup runs quick and
+# light, a turn is slower, and the sentence it was all for is said quiet and dry, lower, after a short stop. One mark at the head and one inside, no more: each is heard as a performance begun anew.
+LAND_WORDS, LAND_LAST, LAND_AFTER = 6, 9, 12      # a sentence lands: of so few words (the passage's last one: of so many), after so many of setup; one a passage
+LAND_REST_S, LAND_DOWN_DB = 0.5, (2.0, 4.0)      # so long a stop may stand before it; so much lower than its take it lies, at least and at most
+JOIN_WORDS = 9      # two short sentences that begin alike ("You tried it ... You tried it ...") run on into each other
+LANDED, LIGHT, SLOWER, FRIEND = "quiet and dry", "quick and light", "slower", "telling a friend"
+HEAVY = {"stunned", "awed", "with dread", "afraid", "troubled"}      # feelings that turn a passage; the others colour a light one
+
+AGAIN = ((LIGHT, "plain and easy"), ("quick light", "plain"), (SLOWER, "plain"), (LANDED, "plain and dry"), ("quiet dry", "plain dry"))      # no mark stands twice running, across two speakers and two pieces too: three takes in a row with one mark sounded performed alike
+
+def uneven(): return S("NARRATOR_UNEVEN_ON", bool)
+
+def fresh(mark, before):
+    """`mark` in other words when the passage before this one began or ended with the very same (before = its marks)."""
+    return next((mark.replace(a, b, 1) for a, b in AGAIN if a in mark), mark) if mark in before else mark
+
+def _does(items):
+    """What a passage does: "lands", "turns" or "sets" up. It lands where the paper strikes its first line, or where a sentence of a few words stands alone; words that only say who spoke ("he said.") set up."""
+    words = " ".join(str(x["say"]) for x in items).split()
+    if items and (items[0].get("blow") or words and len(words) <= LAND_WORDS and words[0][:1].isupper() and _ends(items[-1]) and "?" not in words[-1]): return "lands"
+    return "turns" if items and felt(items[0].get("tone")) in HEAVY else "sets"
+
+def lands(items):
+    """The line of ONE narrator passage [{"say", "goes_on", "blow"}] on which its setup lands, else None: a short whole sentence after a longer stretch; one the paper strikes first, then the passage's last, then the shortest. One of a row that ends alike ("The bank did not. The rain did not.") is a list, no landing."""
+    found, since = [], 0
+    if _does(items) == "lands": return 0
+    ends = [re.sub(r"\W", "", (str(x["say"]).split() or [""])[-1]).lower() for x in items]
+    for i, x in enumerate(items):
+        n = len(str(x["say"]).split())
+        if i and n <= (LAND_LAST if i == len(items) - 1 else LAND_WORDS) and ends[i] not in ends[max(0, i - 2):i] + ends[i + 1:i + 3] and since >= LAND_AFTER and _ends(items[i - 1]) and _ends(x) and "?" not in str(x["say"]): found.append((not x.get("blow"), i != len(items) - 1, n, i)); since = 0
+        else: since += n
+    return min(found)[3] if found else None
+
+def weighed(items, turned):
+    """(the one mark inside a passage, line by line; the lines whose full stop is sent as a comma): the mark of its landing; after a landing at its head the light one again; else its first turn of feeling."""
+    at = lands(items); out = [""] * len(items); joined = set()
+    if at: out[at] = f"[{LANDED}]"
+    elif at == 0 and len(items) > 1:
+        k = next((i for i in range(1, len(items)) if _ends(items[i - 1])), 0)
+        if k and sum(len(str(x["say"]).split()) for x in items[k:]) >= LAND_AFTER: out[k] = f"[{LIGHT}]"
+    elif k := next((i for i, w in enumerate(turned) if i and w), 0): out[k] = turned[k]
+    for i, (x, y) in enumerate(zip(items, items[1:])):
+        a, b = str(x["say"]).strip(), str(y["say"]).strip()
+        if i - 1 not in joined and a.endswith(".") and not a.endswith("..") and _ends(x) and _ends(y) and at not in (i, i + 1) and not out[i + 1] and a.split()[:2] == b.split()[:2] and max(len(a.split()), len(b.split())) <= JOIN_WORDS: joined.add(i)
+    return out, joined
+
+def head(items, power=None, first=False):
+    """The mark at the head of a passage under the weight: what it does, in the colour of the film's kind (tellkind.COLOURS). The film begins as one person who tells a friend."""
+    from whatifs import tellkind as TK
+    said = felt(items[0].get("tone")) if items else ""; kind = TK.name(power) if isinstance(power, str) else ""; kind = kind or ("POWER" if swagger(power) else ""); light, turn = TK.COLOURS.get(kind, TK.COLOURS[""]); does = _does(items)
+    if first: return brief("friendly, light") if few(x["say"] for x in items) else f"[{FRIEND}, {LIGHT}, {light}]"
+    if few(x["say"] for x in items): return brief(LANDED.replace(" and", "") if does == "lands" else "slower, " + said.replace("with ", "") if does == "turns" else "quick, light")
+    return f"[{LANDED}]" if does == "lands" else f"[{SLOWER}, {said or turn}]" if does == "turns" else "[" + ", ".join(dict.fromkeys(w for w in (LIGHT, light, said) if w)) + "]"
+
 def mark(tones, power=None, short=False):
     """The mark a narrator passage goes out with: the film's own, with one feeling when a tone of the passage asks for one. short = a take of a few words: the feeling and what is left of three words."""
     said = next((w for w in map(felt, tones) if w), "")
@@ -125,12 +179,12 @@ def of_story(st):
         for l in b["lines"]:
             jump = i and any(flat[g][2] for g in range(of[i - 1] + 1, of[i] + 1)) or i and any(g not in spoken for g in range(of[i - 1] + 1, of[i]))
             spare = bool(l.get("spare"))
-            out.append({"who": l["who"], "say": l["say"], "goes_on": l.get("goes_on"), "before": bool(jump or spare or l.get("fresh")), "after": bool(spare or l.get("cut"))}); i += 1
+            out.append({"who": l["who"], "say": l["say"], "goes_on": l.get("goes_on"), "blow": l.get("blow"), "before": bool(jump or spare or l.get("fresh")), "after": bool(spare or l.get("cut"))}); i += 1
     return out
 
-def tighten(x, sr, words, cuts, kind=""):
+def tighten(x, sr, words, cuts, kind="", rests=()):
     """One passage's wave with its long pauses made short: (wave, [(word, start, end)], the cuts between its lines). Only silence is taken out, from its middle; breaths are sound and stay. One longer pause
-    stays where the telling marks a stop (STOPS after a word), STOP_MOST_S at most. kind = the story's kind: one of ROOMY keeps more."""
+    stays where the telling marks a stop (STOPS after a word), STOP_MOST_S at most. kind = the story's kind: one of ROOMY keeps more. After the words numbered in rests (what stands before a landing) up to LAND_REST_S stay."""
     roomy = kind in ROOMY; over, most, stop_s = (ROOMY_PAUSE_S, ROOMY_PAUSE_S, ROOMY_STOP_S) if roomy else (PAUSE_OVER_S, PAUSE_S, STOP_MOST_S)
     step = max(1, int(0.01 * sr)); n = len(x) // step
     if n < 3: return x, words, cuts
@@ -148,9 +202,12 @@ def tighten(x, sr, words, cuts, kind=""):
             near = [(b - a, (a, b)) for a, b in runs if b > s and a < words[k + 1][2]]
             if near and max(near)[0] > over and max(near)[1] not in marked: marked.append(max(near)[1])
             if len(marked) >= (ROOMY_STOPS if roomy else 1): break
+    rest = set()
+    for k in rests:
+        if 0 <= k < len(words) - 1 and (near := [(b - a, (a, b)) for a, b in runs if b > words[k][1] and a < words[k + 1][2]]): rest.add(max(near)[1])
     gone = []      # (from, to) seconds taken out
     for a, b in runs:
-        keep = min(b - a, stop_s) if (a, b) in marked else (most if b - a > over + 1e-6 else b - a)
+        keep = min(b - a, stop_s) if (a, b) in marked else min(b - a, max(most, LAND_REST_S)) if (a, b) in rest else (most if b - a > over + 1e-6 else b - a)
         if b - a - keep > 1e-6: gone.append((a + keep / 2, b - keep / 2))
     if not gone: return x, words, cuts
     parts, at = [], 0
@@ -290,7 +347,7 @@ def one_voice(wave, units, lines, sr):
         if len(P) > 1 and secs[P.index(g)] >= TONE_LEAST_S: y = _same_room(y, sr, q, at, room)
         said = []
         for u in g:
-            tone = str((lines[u["line"]] or {}).get("tone") or "").lower() if isinstance(u.get("line"), int) and 0 <= u["line"] < len(lines) else ""
+            tone = " lands" if u.get("lands") else str((lines[u["line"]] or {}).get("tone") or "").lower() if isinstance(u.get("line"), int) and 0 <= u["line"] < len(lines) else ""
             cur = []
             for w in _said(u):
                 cur.append(w)
@@ -298,22 +355,22 @@ def one_voice(wave, units, lines, sr):
             if cur: said.append((cur, tone))
         whole = []
         for ws, tone in said:      # a sentence too short to be measured goes with the one before it
-            if whole and sum(w["e"] - w["s"] for w in ws) < 0.4: whole[-1] = (whole[-1][0] + ws, whole[-1][1])
+            if whole and tone != " lands" and sum(w["e"] - w["s"] for w in ws) < 0.4: whole[-1] = (whole[-1][0] + ws, whole[-1][1])
             else: whole.append((ws, tone))
         lev = [_db(_words_of(y, sr, ws, at)) for ws, _t in whole]; mid = float(np.median(lev)); move = []
         for (ws, tone), lv in zip(whole, lev):
             d = lv - mid; most = JUMP_DB / 2
             marked = str(ws[-1]["w"]).rstrip("\"')\u201d\u2019").endswith("!") or any(w in tone for w in SV.LOUD_TONES + SV.QUIET_TONES)
             keep = max(min(abs(d), most), abs(d) / 2 if marked else 0.0)
-            move.append(np.sign(d) * min(abs(d), keep) - d)
+            move.append(min(max(d, -LAND_DOWN_DB[1]), -LAND_DOWN_DB[0]) - d if tone == " lands" else np.sign(d) * min(abs(d), keep) - d)
         if any(abs(m) > .05 for m in move):
             t, v = [], []
             for (ws, _t), m in zip(whole, move): t += [ws[0]["s"] - at, ws[-1]["e"] - at]; v += [m, m]
             y = y * 10 ** (np.interp(np.arange(len(y)) / sr, t, v) / 20)
         put(i, j, y)
     level = [_db(_words_of(out, sr, q)) for q in words]; target = float(np.median(level))
-    for q, lv in zip(words, level):
-        i, j = span(q); put(i, j, out[i:j] * 10 ** ((target - lv) / 20))
+    for g, q, lv in zip(P, words, level):
+        i, j = span(q); put(i, j, out[i:j] * 10 ** ((target - lv - LAND_DOWN_DB[0] * all(u.get("lands") for u in g)) / 20))      # a landing that is a take of its own lies lower too
     for q in words:      # a peak the narrator's gain lifted is pressed softly, his alone
         i, j = span(q); z = out[i:j]; over = np.abs(z) > 0.9; z[over] = np.sign(z[over]) * (0.9 + 0.09 * np.tanh((np.abs(z[over]) - 0.9) / 0.09))
     return out.astype(np.asarray(wave).dtype)
