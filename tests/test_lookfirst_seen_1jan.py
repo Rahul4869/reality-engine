@@ -83,21 +83,20 @@ def test_who_sits_stays_seated_and_who_lies_stays_lying():
     t = say(1, people=[P(MAN, "on the right"), P(WOMAN, "sitting on a crate"), P(CHILD, "kneeling at the well")]); assert "and stays seated there, breathing" in t and "and stays on the knees there, breathing" in t and "stands still there" not in t
 
 
-def test_the_faulty_ones_are_asked_once_more_and_only_they(flowing):
+def test_a_faulty_one_leans_in_and_nobody_is_asked_again(flowing):      # K83 (1 Jan 2027, his item 1931: no petty second tries)
     def see(rows):
-        again = len(desk.asked) > 1
-        return [row(r["n"], (dict(NORA, has=[]), TIM), part="both arms, on the wheel" if again or r["n"] != 2 else "the hands, under water", deed="lifts both arms from the wheel", things=[]) for r in rows]
+        return [row(r["n"], (dict(NORA, has=[]), TIM), part="both arms, on the wheel" if r["n"] != 2 else "the hands, under water", deed="lifts both arms from the wheel", things=[]) for r in rows]
     p, script, wd = flowing(); desk = Desk(wd, see); PA.order(p, script, wd, desk.take, desk.ask, room=9.0)
-    assert [len(a) for a in desk.asked] == [8, 1] and len(desk.jobs) == 8 and all("lifts both arms from the wheel" in j["words"] for j in desk.jobs)
-    desk2 = Desk(wd); PA.order(p, script, wd, desk2.take, desk2.ask, room=9.0); assert not desk2.asked      # both answers are kept: nothing is paid twice
+    assert [len(a) for a in desk.asked] == [8] and len(desk.jobs) == 8 and ["lifts both arms from the wheel" in j["words"] for j in desk.jobs] == [LF.MILD not in j["words"] for j in desk.jobs] == [k != 1 for k in range(8)]
+    desk2 = Desk(wd); PA.order(p, script, wd, desk2.take, desk2.ask, room=9.0); assert not desk2.asked      # the paid answer is kept: nothing is paid twice
 
 
-def test_what_is_faulty_a_second_time_only_leans_forward(flowing):
+def test_what_is_faulty_only_leans_forward(flowing):
     p, script, wd = flowing(); desk = Desk(wd, lambda rows: [row(r["n"], part="the hands, under water", deed="lifts one giant finger") for r in rows]); PA.order(p, script, wd, desk.take, desk.ask, room=9.0)
-    assert len(desk.asked) == 2 and all(LF.MILD in j["words"] and "finger" not in j["words"] for j in desk.jobs)
+    assert len(desk.asked) == 1 and all(LF.MILD in j["words"] and "finger" not in j["words"] for j in desk.jobs)
 
 
-def test_a_things_deed_that_comes_twice_is_not_given_to_the_machine(flowing, capsys):
+def test_a_things_deed_is_not_given_to_the_machine(flowing, capsys):
     p, script, wd = flowing(); desk = Desk(wd, lambda rows: [row(r["n"], acts=0, deed="the iron door bends outward and its hinges tear open") if r["n"] == 2 or len(rows) == 1 else row(r["n"]) for r in rows]); known = PA.order(p, script, wd, desk.take, desk.ask, room=9.0)
     assert len(desk.jobs) == 8 and "bends" not in desk.jobs[1]["words"] and LF.MILD in desk.jobs[1]["words"] and "not the machine's" in capsys.readouterr().out      # the people there move, the door does not
     kept = json.load(open(os.path.join(wd, LF.FILE), encoding="utf-8")); assert sum("iron door bends" in str(v["seen"].get("wanted")) for v in kept.values()) == 1      # what was wanted stays on record: our own movement can take it
