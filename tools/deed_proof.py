@@ -43,9 +43,11 @@ def planted(rows, folder, to):
 
 
 def main(folder, asks):
-    to = os.path.join(folder, "proof"); os.makedirs(to, exist_ok=True); rows = json.load(open(os.path.join(folder, "rows.json"), encoding="utf-8")); rows += planted(rows, folder, to); put, told = [], {}
+    folder = os.path.abspath(folder); to = os.path.join(folder, "proof"); os.makedirs(to, exist_ok=True); rows = json.load(open(os.path.join(folder, "rows.json"), encoding="utf-8")); rows += planted(rows, folder, to); put, told = [], {}
     for k, r in enumerate(rows):
-        path = r["clip"] if os.path.isabs(r["clip"]) else os.path.join(folder, r["clip"]); why, _s, _h, pics = PA.read(path, PA.FLOW_PICS); code = TP.code(path, {"words": r.get("code") or ""})
+        path = r["clip"] if os.path.isabs(r["clip"]) else os.path.join(folder, r["clip"])
+        if not os.path.isfile(path) or not os.path.getsize(path): sys.exit(f"row {k + 1}: its clip is not there")      # a missing file is no caught fault
+        why, _s, _h, pics = PA.read(path, PA.FLOW_PICS); code = TP.code(path, {"words": r.get("code") or ""})
         told[k] = {"expect": r["expect"], "planted": r.get("planted", ""), "read": why, "code": code["ok"], "code_says": code["why"]}
         if why or not code["ok"]: continue
         im = cv2.imread(r["painting"] if os.path.isabs(r["painting"]) else os.path.join(folder, r["painting"])); put.append((k, pics, {"painting": PA._within(im, *PA.BIG), "last": PA.LAST[path][0], "deed": r["deed"], "look": "; ".join(code["why"])}))
@@ -56,10 +58,12 @@ def main(folder, asks):
     if asks: print("the most this can cost: Rs", round(PA.looks_inr(1, True) / 2, 2))
     ok = PA.look(put, "PROOF", None if asks else dry, good)
     for k, t in told.items():
-        if k in ok and asks: t.update(ok=ok[k], deed=(good.get("deed") or {}).get(k), hit=(good.get("hit") or {}).get(k), why=(good.get("why") or {}).get(k, ""))
+        if k in ok and asks: t.update(ok=ok[k], deed=(good.get("deed") or {}).get(k), hit=(good.get("hit") or {}).get(k), why=(good.get("why") or {}).get(k, ""), answered=ok[k] or k in (good.get("why") or {}))
         print(k + 1, json.dumps(t))
     if not asks: return
-    out = lambda t: bool(t["read"]) or not t["code"] or not t.get("ok") or t.get("deed") == "no"
+    silent = [k + 1 for k, t in told.items() if not t["read"] and t["code"] and not (t.get("answered") and t.get("deed"))]
+    if silent: print("NO VERDICT: nobody answered for", silent); return      # an empty answer catches nothing
+    out = lambda t: bool(t["read"]) or not t["code"] or not t["ok"] or t["deed"] == "no"
     bad, fine = [t for t in told.values() if t["expect"] == "no"], [t for t in told.values() if t["expect"] == "pass"]
     print(f"faults caught {sum(map(out, bad))} of {len(bad)}, sound ones refused {sum(map(out, fine))} of {len(fine)}")
 
