@@ -24,7 +24,7 @@ def test_up_to_three_pieces_a_film_and_never_more(setting):
     for cell, got in (("0", 0), ("1", 1), ("2", 2), ("3", 3), ("9", 3)):
         setting("SCENE_SHORTS", cell); assert SC.limit() == got, cell
     setting("SCENE_SHORTS", "3"); assert SC.room(NOW) == 3
-    assert core.DEFAULTS["SCENE_SHORTS"][0] == "2" and "0 to 3" in core.DEFAULTS["SCENE_SHORTS"][1]      # shipped as before: the third waits for its cell
+    assert core.DEFAULTS["SCENE_SHORTS"][0] == "3" and "0 to 3" in core.DEFAULTS["SCENE_SHORTS"][1]      # 1 Jan 2027 (92be4deb): up to three ship, each passing the one money door for a further Short
 
 
 def test_the_three_post_one_three_and_five_days_after_the_film(setting, monkeypatch):

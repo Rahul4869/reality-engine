@@ -60,7 +60,7 @@ def _finish_to_join(monkeypatch, tmp_path, script, voice, p):
     got = {}
     monkeypatch.setattr(SC.SF, "_back", lambda *a, **k: {}); monkeypatch.setattr(SC, "cut_sound", lambda src, parts, out, **k: out)
     monkeypatch.setattr(VH, "duck_file", lambda *a, **k: None); monkeypatch.setattr(VH, "check_file", lambda *a, **k: None)
-    monkeypatch.setattr(SC, "small_writing", lambda *a, **k: []); monkeypatch.setattr(SC, "hook_on", lambda text, _film, png: SC.hook_overlay(text, png))
+    monkeypatch.setattr(SC, "small_writing", lambda *a, **k: []); monkeypatch.setattr(SC, "hook_on", lambda text, _film, png, eyes=(): SC.hook_overlay(text, png))
     monkeypatch.setattr(TEASE, "add", lambda lid, st, p, long_, script, voice, wd, src, silent, mix, voices, said, parts, total, **k: (silent, mix, voices, said, total))      # its own tests: tests/test_filmteaser_1jan.py
     def join(silent, sound, ass, out, seconds, hook_png=None, back=False, stand_png=None, stand_to=None):
         got.update(ass=open(ass, encoding="utf-8").read(), stand=stand_png, hook=hook_png); raise _Joined

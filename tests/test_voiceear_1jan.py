@@ -25,7 +25,7 @@ def film(monkeypatch, tmp_path, setting):
     asked = []
     def go(p, hears=None, likes="new"):
         """hears = the ear's answer to the whole voice; likes = which take it would rather hear."""
-        def ask(system, prompt, wav, ep, fake):
+        def ask(system, prompt, wav, ep, fake, *more):
             asked.append((system, prompt))
             if system == VE.SYSTEM: return hears
             if likes is None: return None
