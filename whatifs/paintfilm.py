@@ -1756,6 +1756,12 @@ def near_marks(p, script, wd):
     return False
 
 
+def _crosses(q, x, y, half):
+    """A head's box [x0, y0, x1, y1] that the view round (x, y) shows in part only."""
+    a, b, c, d = x - half, y - half, x + half, y + half
+    return not (q[2] <= a or q[0] >= c or q[3] <= b or q[1] >= d) and not (q[0] >= a - .005 and q[1] >= b - .005 and q[2] <= c + .005 and q[3] <= d + .005)
+
+
 def _near_cut(x, secs, faces, blow=None):
     """(the view with a near cut, how it is cut: "blow" or "face"), or None. On the blow, else for the scene's last NEAR_FACE_S, the same clip runs on and is seen nearer, on a face that hardly moves there: one jump in the camera's own keys, so no time, no word and no sound moves."""
     C = x.get("cam") or {}; push = C.get("push", [1.03, 1.12]); clip = (x.get("layers") or [{}])[0].get("film") if isinstance((x.get("layers") or [{}])[0], dict) else None
@@ -1767,9 +1773,12 @@ def _near_cut(x, secs, faces, blow=None):
         if len(seen) < 3 or seen[0][0] > a + .3 or seen[-1][0] < b - .55 or any(m[0] - n[0] > .55 for n, m in zip(seen, seen[1:])): continue      # not in sight all the way
         X, Y = [q[1] for q in seen], [q[2] for q in seen]
         if max(X) - min(X) > NEAR_MOVES[0] or max(Y) - min(Y) > NEAR_MOVES[1]: continue
-        r = max(q[3] for q in seen); z0, z1 = 1 + .45 * (float(push[0]) - 1), 1 + .45 * (float(push[-1]) - 1); zc = z0 + (z1 - z0) * cut / secs; near = min(1.6, zc * (NEAR_CUT[0] if r < .11 else NEAR_CUT[1])); at = C.get("at", [.5, .5])
+        r = max(q[3] for q in seen); z0, z1 = 1 + .45 * (float(push[0]) - 1), 1 + .45 * (float(push[-1]) - 1); zc = z0 + (z1 - z0) * cut / secs; near = min(1.6, zc * (NEAR_CUT[0] if r < .11 else NEAR_CUT[1]), max(1.0, .28 / r)); at = C.get("at", [.5, .5])
+        if near < zc * 1.08: continue      # a face so large is near already: no cut that goes no nearer
         mid = lambda z: [round(float(q) + (.5 - float(q)) / z, 4) for q in at]; fx, fy = (max(X) + min(X)) / 2, (max(Y) + min(Y)) / 2; half = .5 / near
         ax, ay = min(1 - half, max(half, fx)), min(1 - half, max(half, fy + .08 / near)); c = round(cut, 3)      # the eyes a little over the middle
+        boxes = [[max(0.0, q[0]), max(0.0, q[1]), min(1.0, q[2]), min(1.0, q[3])] for t, B in clip.get("faces") or [] if a - .25 <= t <= b + .25 for q in B]      # every head of our own clip is whole in the near view or not in it
+        if any(_crosses(q, ax, ay, .5 / z) for z in (near, min(1.6, near * 1.02)) for q in boxes): continue
         return {**x, "cam": {"keys": [[0.0, *mid(z0), round(z0, 4), 0], [round(c - .001, 3), *mid(zc), round(zc, 4), 0], [c, round(ax, 4), round(ay, 4), round(near, 4), 0], [round(secs, 3), round(ax, 4), round(ay, 4), round(min(1.6, near * 1.02), 4), 0]]}, "near_cut": [how, c]}, how
     return None
 
@@ -1917,8 +1926,61 @@ def _last_word(v):
 def lives_on(script, v):
     """The mark of a film that lives on after its last word (END_TAIL_S), made once, when its pictures are first planned: a film begun before this has no mark and ends as it was begun. Its story, its voice, its looks and its money are counted without the tail (v["seconds"] stays)."""
     painted = (script or {}).get("painted"); end = _last_word(v)
-    if isinstance(painted, dict) and painted.get("plans") and end is not None and "tail_to" not in painted: painted["tail_to"] = round(end + END_TAIL_S, 3)
+    if isinstance(painted, dict) and painted.get("plans") and end is not None and "tail_to" not in painted:
+        said, card = _end_lines(script); card_s, secs = _end_secs(said, card)
+        painted["tail_to"] = round(end + max(END_TAIL_S, card_s + sum(secs)), 3)      # long lines: the last picture is longer
     return tail_to(script)
+
+
+def _reads(words):
+    """The seconds a line of letters needs to be read: 0.25 a word, at least 1.5."""
+    return max(1.5, .25 * len(str(words).split()))
+
+
+def _end_lines(script):
+    """(the small lines over the last picture [(words, mark)], whose idea the film was or "")."""
+    from whatifs import comicidea as CI, comicwrite as CW
+    paper = (script or {}).get("paper") or {}; plan = (script or {}).get("plan") if isinstance((script or {}).get("plan"), dict) else {}
+    ask = CW.sub_lines(paper)[1]; title = " ".join(str(paper.get("next_film") or "").split())
+    said = [x for x in ((ask, {"ask": 1}), (f"Watch next: {title}" if title else "", {"next": 1})) if x[0]] if S("SMALL_WRITING_ON", bool) else []
+    return said, CI.idea_line(plan.get("asked_by"), "asked_by" in plan) if S("WHO_ASKED_ON", bool) else ""
+
+
+def _end_secs(said, card):
+    """(the card's seconds, the seconds of each small line) in the tail: the usual share, more where a line is long."""
+    room = SUB_ASK_S if not card else END_TAIL_S - IDEA_CARD_S
+    return (max(IDEA_CARD_S, _reads(card)) if card else 0.0), [max(room / len(said), _reads(w)) for w, _m in said]
+
+
+def _heads(script, seg):
+    """[[x0, y0, x1, y1]] of the faces on screen at the end of this part, in parts of the picture."""
+    painted = (script or {}).get("painted") or {}; shots = painted.get("shots") or []; i = seg.get("shot"); plan = seg.get("plan") or {}; got = []
+    if isinstance(i, int) and 0 <= i < len(shots) and isinstance(shots[i], dict):
+        for l in shots[i].get("layers") or []:
+            f = (painted.get("fields") or {}).get(str(l.get("place"))) if isinstance(l, dict) else None
+            if not isinstance(f, dict): continue
+            got += [q for q in f.get("faces") or [f.get("face"), f.get("face2")] if isinstance(q, (list, tuple)) and len(q) >= 2]
+            got += [[*e["skin"], .1] for e in f.get("eyes") or [] if isinstance(e, dict) and e.get("skin")]
+    L = (plan.get("layers") or [{}])[0]; clip = L.get("film") if isinstance(L, dict) else None
+    marks = (painted.get("faces") or {}).get(str(clip.get("pic"))) if isinstance(clip, dict) else None
+    if marks: got += [q[1:4] for q in marks if q[0] >= marks[-1][0] - 1.0]
+    C = plan.get("cam") or {}; z = _zoom(plan)
+    cx, cy = C["keys"][-1][1:3] if C.get("keys") else [a + (.5 - a) / z for a in C.get("at", [.5, .5])]
+    out = []
+    for q in got:
+        x, y, r = (float(q[0]) - cx) * z + .5, (float(q[1]) - cy) * z + .5, (float(q[2]) if len(q) > 2 else .13) * z
+        out.append([x - r * 9 / 16, y - r, x + r * 9 / 16, y + r])
+    return out
+
+
+def _off_faces(box, heads, tops):
+    """The box where it is clear of every face, else the same box at the first clear row of tops."""
+    x0, y0, x1, y1 = box
+    for top in (y0, *tops):
+        if not any(x0 < q[2] and q[0] < x1 and top < q[3] and q[1] < top + y1 - y0 for q in heads):
+            return box if top == y0 else (x0, top, x1, round(top + y1 - y0, 4))
+    from whatifs.core import log
+    log("the writing over the last picture has no row clear of a face: it keeps its place", "WARN"); return box
 
 
 def tail_to(script):
@@ -2015,19 +2077,19 @@ def _sub_ask(out, script, v=None):
     (paper "next_film", 1 Jan 2027: a film's end leads somewhere). Without such lines, or cell SMALL_WRITING_ON off: the plans as they are.
     Job 116: and the hero's joke with Subscribe (sub_joke), twice as large, for SUB_JOKE_S over the running picture at _joke_at (cell SUB_JOKE_ON); and a film made from a viewer's comment says whose idea it was
     (cell WHO_ASKED_ON), right before the last ask; in the tail it takes the first IDEA_CARD_S after the last word and the asks share the rest. No second is added to the film."""
-    from whatifs import comicidea as CI, comicwrite as CW
-    paper = (script or {}).get("paper") or {}; small = bool(out) and S("SMALL_WRITING_ON", bool); joke, ask = CW.sub_lines(paper); title = " ".join(str(paper.get("next_film") or "").split())
-    said = [(ask, SUB_BOX, {"ask": 1}), (f"Watch next: {title}" if title else "", SUB_BOX, {"next": 1})] if small else []
-    said = [x for x in said if x[0]]
-    tail = bool(tail_to(script)); plan = (script or {}).get("plan") if isinstance((script or {}).get("plan"), dict) else {}
+    from whatifs import comicwrite as CW
+    paper = (script or {}).get("paper") or {}; small = bool(out) and S("SMALL_WRITING_ON", bool); joke = CW.sub_lines(paper)[0]
+    said, card = _end_lines(script) if out else ([], ""); card_s, shares = _end_secs(said, card)
+    tail = bool(tail_to(script))
+    try: heads = _heads(script, out[-1]) if out and tail else []
+    except Exception: heads = []      # the writing keeps its place: never a stop
     at_joke = _joke_at(out, script, v) if small and joke and S("SUB_JOKE_ON", bool) else None
     if at_joke: _write_over(out, joke, SUB_JOKE_BOX, *at_joke)
-    card = CI.idea_line(plan.get("asked_by"), "asked_by" in plan) if out and S("WHO_ASKED_ON", bool) else ""; room = SUB_ASK_S if not card else END_TAIL_S - IDEA_CARD_S
     if card:
-        b = out[-1]["to"] / out[-1]["fps"] - (room if tail else SUB_OLD[0] * max(1, len(said))); _write_over(out, card, IDEA_BOX, max(0.0, b - IDEA_CARD_S), b)
-    for n, (words, box, mark) in enumerate(said):
-        box = box if tail else SUB_OLD[1] if "ask" in mark else NEXT_BOX; secs = room / len(said) if tail else SUB_OLD[0]      # in the tail they share its seconds, after the last word alone
-        after = len(said) - 1 - n; fps = out[-1]["fps"]; stand = int(round(secs * fps)); upto = out[-1]["to"] - after * stand; cut = upto - stand; x0, y0, x1, y1 = box
+        b = out[-1]["to"] / out[-1]["fps"] - ((sum(shares) or END_TAIL_S - IDEA_CARD_S) if tail else SUB_OLD[0] * max(1, len(said))); _write_over(out, card, _off_faces(IDEA_BOX, heads, (.66,)), max(0.0, b - (card_s if tail else IDEA_CARD_S)), b)
+    for n, (words, mark) in enumerate(said):
+        box = _off_faces(SUB_BOX, heads, (.06, .70, .16)) if tail else SUB_OLD[1] if "ask" in mark else NEXT_BOX; secs = shares[n] if tail else SUB_OLD[0]      # in the tail they share its seconds, after the last word alone
+        after = len(said) - 1 - n; fps = out[-1]["fps"]; stand = int(round(secs * fps)); upto = out[-1]["to"] - sum(int(round((shares[k] if tail else SUB_OLD[0]) * fps)) for k in range(n + 1, len(said))); cut = upto - stand; x0, y0, x1, y1 = box
         for i, seg in enumerate(out):
             if seg["to"] <= cut or seg["from"] >= upto: continue
             at = lambda frame: round(max(0, frame - seg["shot_from"]) / fps - (seg["plan"].get("span") or [0])[0], 3)      # the drawer counts from where a plan's span begins

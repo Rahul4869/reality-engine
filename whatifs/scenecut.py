@@ -1530,12 +1530,30 @@ def captions(said, path, small=(), hero=(), hook="", eyes=(), hook_box=None):
     foot = LOW + 40; ev = RD.events(said, lambda t: AB._width(t, least, W, H, m) / room, lambda t, most: AB._fit(t, most, room, W, H, m), cap, hero, hook, HOOK_S, S("SHORT_CAPTION_LIT_ON", bool),
                                     (lambda rows: [(0 if f == H - foot else int(H - f), s) for f, s in RD.off_eyes(rows, eyes, lambda t, s: AB._width(t, s, W, H, m), H - foot, hook_box, HOOK_S)]) if eyes else None)
     if eyes: small = [(a, e, t, x, next((q for q in (y, *range(RD.TOP_ROW, RD.LOW_ROW, 24)) if an != 8 or not any(a - .3 <= at <= e + .3 and RD._meets([x - AB._width(t, FIND_SIZE, W, H, m) / 2, q, x + AB._width(t, FIND_SIZE, W, H, m) / 2, q + FIND_SIZE], b) for at, b in eyes)), y), an) for a, e, t, x, y, an in small]
+    if eyes: small = _foot_off_eyes(small, eyes)
     ev += [f"Dialogue: 0,{AB._ts(a)},{AB._ts(e)},Small,,0,0,0,,{{\\an{an}\\pos({x},{y})}}{words}" for a, e, words, x, y, an in small]
     head = (f"[Script Info]\nScriptType: v4.00+\nWrapStyle: 2\nPlayResX: {W}\nPlayResY: {H}\n\n[V4+ Styles]\n" + AB._STYLE_FMT
             + f"Style: Cap,{AB.FONT},{cap},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,{edge},3,2,{EDGE},{EDGE},{foot},1\n"
             + f"Style: Small,{AB.FONT},{FIND_SIZE},&H30FFFFFF,&H30FFFFFF,&H40000000,&H64000000,1,0,0,0,100,100,1,0,1,3,0,7,0,0,0,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     with open(path, "w", encoding="utf-8", newline="\n") as f: f.write(head + "\n".join(ev) + "\n")
     return path
+
+def _foot_off_eyes(small, eyes):
+    """Words that stand on their foot (anchor 2: the teaser's and the standing end words) go up together until no row lies on eyes."""
+    from whatifs import shortab as AB, shortread as RD
+    W, H = SIZE; m = AB.measure(H); blocks, moved = {}, {}
+    for r in small:
+        if r[5] == 2: blocks.setdefault((r[0], r[1]), []).append(r)
+    for (a, e), rows in blocks.items():
+        boxes = []
+        for _a, _e, t, x, y, _an in rows:
+            px = max([int(n) for n in re.findall(r"\\fs(\d+)", t)] or [FIND_SIZE]); said = re.sub(r"\{[^}]*\}", "", re.sub(r"\{\\p1\}.*?\{\\p0\}", "", t)).split("\\N")
+            wide = max(AB._width(s, px, W, H, m) for s in said); boxes.append([x - wide / 2, y - px * 1.25 * len(said), x + wide / 2, y])
+        near = [q for at, q in eyes if a - .3 <= at <= e + .3]; top = min(b[1] for b in boxes)
+        up = next((d for d in range(0, int(top - RD.TOP_ROW) + 1, 24) if not any(RD._meets([b[0], b[1] - d, b[2], b[3] - d], q) for b in boxes for q in near)), None)
+        if up is None: log("the Short's end words have no row clear of eyes: they keep their place", "WARN")
+        for r in rows: moved[r] = r[:4] + (r[4] - (up or 0), r[5])
+    return [moved.get(r, r) for r in small]
 
 def hook_overlay(text, path):
     """Render an opening hook (<=6 words, no banned phrases) as a 1080x1920 transparent PNG inside clickrules.UPRIGHT_BAND, clear of app buttons. Returns (clean_text, [x0, y0, x1, y1])."""
@@ -1667,7 +1685,7 @@ def join(silent, sound, ass, out, seconds, hook_png=None, back=False, stand_png=
     from whatifs import shortab as AB
     AB.level(out, (*SH.CLEAN, "-movflags", "+faststart"))      # RULES 7
     from whatifs import filefix as FIX      # K86: loops = its words lead into its own start: only then is its end held to its start; every other Short goes softly out (end_fade)
-    FIX.finish(out, cuts=cuts, loops=loops)
+    if "the loop's end" in FIX.finish(out, cuts=cuts, loops=loops): AB.level(out, (*SH.CLEAN, "-movflags", "+faststart"))      # the mended end moved the loudness: measured again
     return out
 
 COVER_OPEN = frozenset(w.lower() for w in DANGLE) | frozenset("can could will would shall should may might must is are am was were be been being have has had do does did got every each any some no between when while if than then only who what which how because about over under after before until without through like".split())      # words a cover never ends on when its title went on
@@ -1692,7 +1710,7 @@ def _cover_bare(w):
 
 
 def spoken_cover(said, hero=(), names=(), at=None):
-    """Strongest 1-4 word spoken line for a Short's cover, never the last line and never a name alone ("" = use title words).
+    """Strongest 1-4 word spoken line (else up to 6 words, else a whole sentence of up to 6) for a Short's cover, never the last line and never a name alone ("" = use title words).
     When `at` is given, prefers a line within COVER_NEAR_S of that second before falling back to all candidates."""
     said = [u for u in said or () if not u.get("tease")]      # the teaser's sentence stands behind the story: its last line is still the last
     if len(said) < 2: return ""
@@ -1700,11 +1718,12 @@ def spoken_cover(said, hero=(), names=(), at=None):
     name_set = {_cover_bare(x) for x in (*hero_low, *(names or ()), *(u.get("who") or "" for u in said)) if _cover_bare(x)}
     total_end = max((float(u.get("end") or 0.0) for u in said), default=0.0)
     half = total_end / 2.0
-    cands = []
-    for idx, u in enumerate(said[:-1]):
-        text = " ".join(str(u.get("text") or "").split()).strip().strip('"\'\u201c\u201d\u2018\u2019')
+    cands, whole = [], [" ".join(str(u.get("text") or "").split()) for u in said[:-1]]
+    tries = [(4, [(i, t) for i, t in enumerate(whole)]), (6, [(i, t) for i, t in enumerate(whole)]), (6, [(i, x) for i, t in enumerate(whole) for x in re.split(r"(?<=[.!?])\s+", t)])]      # a short line, else a longer one, else one whole sentence
+    for tier, most, idx, u, text in ((tier, m, i, said[i], t.strip().strip('"\'\u201c\u201d\u2018\u2019')) for n, (m, texts) in enumerate(tries) for i, t in texts for tier in [n]):
+        if cands and tier != cands[0][3]: break
         ws = text.split()
-        if not 1 <= len(ws) <= 4: continue
+        if not 1 <= len(ws) <= most: continue
         bares = [_cover_bare(w) for w in ws]
         if not any(bares): continue
         if len(ws) == 1 and bares[0] in name_set: continue
@@ -1715,7 +1734,7 @@ def spoken_cover(said, hero=(), names=(), at=None):
         first_half = 1 if st_ <= half else 0
         cmd = 2 if any(b in COVER_STRONG for b in bares) else (1 if text.endswith(("!", "?")) else 0)
         score = (is_hero and first_half, is_hero, first_half, cmd, -len(ws), -idx)
-        cands.append((near, score, text))
+        cands.append((near, score, text, tier))
     if not cands: return ""
     near_cands = [c for c in cands if c[0]]
     pool = near_cands if near_cands else cands
@@ -1764,7 +1783,9 @@ def cover(frame, title, path, said=None, hero=(), names=(), eyes=(), at=None):
     tokens = [(tok, i == key_i) for i, tok in enumerate(raw_ws)]
     tokens[0] = ('"' + tokens[0][0], tokens[0][1])
     tokens[-1] = (tokens[-1][0] + '"', tokens[-1][1])
-    if len(tokens) > 2:
+    if len(tokens) > 4:      # two even rows
+        split = min(range(1, len(tokens)), key=lambda k: max(len(" ".join(t[0] for t in tokens[:k])), len(" ".join(t[0] for t in tokens[k:])))); lines = [tokens[:split], tokens[split:]]
+    elif len(tokens) > 2:
         split = 2 if len("".join(t[0] for t in tokens[:2])) <= len("".join(t[0] for t in tokens[1:])) else 1
         lines = [tokens[:split], tokens[split:]]
     else:
@@ -1775,6 +1796,8 @@ def cover(frame, title, path, said=None, hero=(), names=(), eyes=(), at=None):
         size -= 6
     lo, hi = CK.UPRIGHT_BAND[0] * H / CK.UPRIGHT_SIZE[1], CK.UPRIGHT_BAND[1] * H / CK.UPRIGHT_SIZE[1]
     eye_boxes = [list(e[1] if isinstance(e, (list, tuple)) and len(e) == 2 and isinstance(e[1], (list, tuple)) else e) for e in (eyes or ()) if e]
+    from whatifs import shortread as RD
+    eye_boxes = [[x0 - .15 * r, y0 - .3 * r, x1 + .15 * r, max(y1, y0 + (RD.EYE_UP + 1.3) * r)] for x0, y0, x1, y1 in eye_boxes for r in [(x1 - x0) / (2 * RD.EYE_X)]]      # the whole face, mouth and chin too
     font = DR.font(size); step = int(size * 1.12); sw = max(4, size // 12); y = 1620 - step * len(lines)
     def box_at(yy, fnt, stp, stroke):
         ys = [dr.textbbox(((W - dr.textlength(line_text(ln), font=fnt)) / 2, yy + i * stp), line_text(ln), font=fnt, stroke_width=stroke) for i, ln in enumerate(lines)]
@@ -1793,7 +1816,9 @@ def cover(frame, title, path, said=None, hero=(), names=(), eyes=(), at=None):
         if picked is not None: y = picked; break
         if box[3] > hi: y -= int(box[3] - hi) + 1
         elif box[1] < lo: y += int(lo - box[1]) + 1
-        if size <= 64: break
+        if size <= 64:
+            if any(_boxes_hit(box_at(y, font, step, sw), eb) for eb in eye_boxes): log("the cover's line has no room clear of the faces", "WARN")
+            break
         size = max(64, size - 6); font = DR.font(size); step = int(size * 1.12); sw = max(4, size // 12)
         y = max(int(lo), min(int(hi) - step * len(lines), y))
     for ln in lines:
@@ -2614,6 +2639,10 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     if (early := hush(mix)):      # JOB 119 (1): as a phone plays it; a hush at the front is cut before anything is timed on the file: the teaser, the captions and the cover stand on the shorter one
         try: silent, mix, voices, said, total, lead = front(silent, mix, voices, said, total, wd)
         except Exception as x: log(f"Short {ep}: {early}, and its front could not be cut ({type(x).__name__}: {scrub(x)[:80]}): it goes on as it is", "WARN", ep)
+    try:      # a black strip goes before the teaser is added: its full-width frame would hide the story's strip from the last look at the file
+        from whatifs import filefix as FIX
+        if os.path.isfile(silent) and any(got := FIX.mend_strips(silent)): log(f"Short {ep}: edge strips {got} cut off before the teaser", "INFO", ep)
+    except Exception as x: log(f"Short {ep}: its edge strips were not checked ({type(x).__name__}: {scrub(x)[:80]})", "WARN", ep)
     from whatifs import filmteaser as TEASE; silent, mix, voices, said, total = TEASE.add(lid, st, p, long_, script, voice, wd, src, silent, mix, voices, said, parts, total, keep=None if joined else (lambda: _keep(lid, st, now)), now=now)      # JOB 109: after the story's own end, the film's teaser
     from whatifs import voiceheard as VH
     VH.duck_file(mix, voices, said); chk = VH.check_file(mix, voices, said)      # the scene as cut, held to the same law as the film it came from
@@ -2640,6 +2669,9 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
                 off += pn
         CC.fill_holes(mix, script, voice["clock"], rows=[row_sc] if row_sc else [], spans=[(0, int(round(total * FPS)))] if row_sc else [], units=said, quiet=q_sc, seed=ep, fps=FPS, least_s=CC.SHORT_HOLE_S)
     except Exception as x: log(f"Short {ep}: holes were not filled ({type(x).__name__}: {scrub(x)[:80]})", "WARN", ep)
+    try:
+        if not p.get("loops"): CC.soft_end(mix, said, total)      # a Short that runs on into its own beginning does not fade
+    except Exception as x: log(f"Short {ep}: its end was not faded ({type(x).__name__}: {scrub(x)[:80]})", "WARN", ep)
     from whatifs import shortread as RD
     hook_png = hook_box = None; eyes = RD.eyes(silent, total)
     if p.get("hook"):
