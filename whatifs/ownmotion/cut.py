@@ -76,6 +76,9 @@ def one(D, n):
     hs = hairs(M, e["deed"]["thing"]["box"]) if act == "aim" else None
     if hs is not None:
         hole = (cv2.resize(hs, (wd, h), interpolation=cv2.INTER_AREA) > 20).astype(np.uint8) * 255; S = behind(im, hole); SU = patch(S, S, U, hole); M = cv2.resize(SU, (MW, MH), interpolation=cv2.INTER_AREA); L0, L1 = [v.astype(np.float32).mean(2) for v in (SU, U)]; a = np.clip((L0 - L1) / np.maximum(L0, 20) * 1.5, 0, 1) * (cv2.resize(hs, (TW, TH), interpolation=cv2.INTER_LINEAR) / 255.); cv2.imwrite(O + "_h.png", np.dstack([U, (a * 255).astype(np.uint8)])); say(n, "the lines in the glass")
+    if P and act not in find.FREE:      # in every shot one face changes: a scene in which no face could be taken safely is not ours, and is refused before anything is cut
+        F0 = [find.features(U, q, TW / VW) for q in e["people"]]; w0 = e["deed"].get("who") or 0
+        if not find.alive(F0) and not (act == "talk" and w0 < len(F0) and any(f["kind"] == "mouth" for f in F0[w0])): rep["act"], rep["why"] = "", "no face in this scene could be moved without breaking it"; return done()
     for q in e.get("swings") or []:      # what hangs lies before the wall: cut like a person
         if find.num(q.get("box"), 4) and find.num(q.get("top"), 2) and 24 < q["box"][3] - q["box"][1] < 420: TQ.append(q)
     e["swings"] = []
