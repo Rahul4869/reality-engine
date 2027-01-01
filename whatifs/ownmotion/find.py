@@ -12,6 +12,9 @@ def num(v, n): return isinstance(v, (list, tuple)) and len(v) == n and all(isins
 def deed_words(words):
     """the one sentence of the order that says what happens (the others say who stands where and how it is drawn)"""
     S = [q.strip() for q in re.split(r"(?<=[.!?])\s+", words)]; S = [q for q in S if not re.search(r"^A hand-drawn|stands? still|stand still|^Each one|^All that is drawn|camera stands", q) and not re.match(r"^(An?|Many|People|The .{0,40} is (?:on|in|at))\b.* (?:is|are) (?:on|in|at|behind|beside)\b", q)]; return " ".join(S) or words
+def blow(act, words):
+    """does this deed land with a knock that is heard? Only a hand or body that goes down, and only when the words say so: a look, a nod, a hug, a soft sinking has no second for a thud"""
+    return act in ("lower_hand", "sink") and bool(re.search(r"\b(slam|slap|thump|thud|bang|knock|pound|hammer|stamp|smack|crash)(?:s|es|ing)?\b", deed_words(words), re.I))
 def check(e, words):
     """-> (name of the movement, "") or ("", why not)"""
     P = e.get("people") or []; d = e.get("deed") or {}; k = d.get("kind")

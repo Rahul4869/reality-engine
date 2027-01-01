@@ -4,7 +4,7 @@
 # THE WAY. can() reads the order's own words and costs nothing. make() asks the cheap eye ONE question a painting (ownmotion/ask.py: who is where, in numbers), ownmotion/find.py checks every number, and the
 # scenes that pass are drawn by .github/workflows/ownmove.yml, MACHINES machines side by side, each scene kept in Drive the moment it is done. The film's own job waits for them as long as it can afford; what is
 # not home by then goes to the next maker, and a later visit finds it. ownmotion/auto.py looks at its own pictures beside the painting and refuses what has lost its beauty.
-# THE SOUND OF ITS SCENES (two listeners, 1 Jan 2027; for whoever lays the sound): every deed's second is given by lands(p). A blow there is as loud as the voice, never louder, and has body between 120 and
+# THE SOUND OF ITS SCENES (two listeners, 1 Jan 2027; for whoever lays the sound): the second of a deed that lands with a knock is given by lands(p). A blow there is as loud as the voice, never louder, and has body between 120 and
 # 400 Hz, because a phone plays nothing deeper: a thud made of deep bass alone was noticed by nobody. Water that is hit has a full splash over the blow, not a hollow knock. Under a voice that goes on over a still
 # place lies always the place itself (wind, sea, wood, a room), never silence. What stands nearest is heard: planks, ropes, chains, cloth. No comic spring, whistle or boing on a great or serious deed.
 from __future__ import annotations
@@ -185,7 +185,7 @@ def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time):
 
 
 def lands(p):
-    """{scene key: the second, counted from the clip's first picture, at which its deed lands}: for the step that lays the sound. Only clips of ours with a deed that lands; the key is the one under which the film keeps the scene's clip."""
+    """{scene key: the second, counted from the clip's first picture, at which its deed lands}: for the step that lays the sound. Only clips of ours with a deed that lands with a knock (find.blow), never a soft one; the key is the one under which the film keeps the scene's clip."""
     return {k: float(t) for k, t in (p.get("own_lands") or {}).items()}
 
 
