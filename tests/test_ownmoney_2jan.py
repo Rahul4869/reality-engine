@@ -135,3 +135,30 @@ def test_a_job_takes_part_after_part_of_the_line_while_the_credit_is_open(credit
     from whatifs import shorts2 as SH
     credit[0] = is_open; ran = []; monkeypatch.setattr(SH, "time_left_min", lambda: left[0]); monkeypatch.setattr(CF, "_line_part", lambda now=None: ran.append(now) or {"ok": len(ran) < 3, "id": len(ran)})
     assert CF.line_ahead(NOW)["id"] == 1 and len(ran) == parts
+
+
+# ------------------------------------------------------------------ 1 Jan 2027, night: what held the second and the third Short
+def _two_ways(setting, monkeypatch, begun):
+    """Rs 400 paid this month: by a film that is ended, or by the one in the making; five films are still to come."""
+    from tests.test_facts import paper, pay
+    from whatifs import shorts2 as SH
+    setting("SCENE_ON", "TRUE"); monkeypatch.setattr(G, "long_kept", lambda *a, **k: 5); paper("FILMX", NOW - dt.timedelta(hours=5), "" if begun else "made"); pay("FILMX", 400.0, NOW - dt.timedelta(hours=4))
+    return SC._after_firsts(NOW)[-1], float(SH._budget_ok(6.0, NOW, free=True)[1].split(", Rs ")[1].split()[0])
+
+
+@pytest.mark.parametrize("begun", [False, True])
+def test_what_the_film_in_the_making_has_paid_is_not_asked_of_a_short_again(own, setting, monkeypatch, begun):
+    over, keep = _two_ways(setting, monkeypatch, begun); had = 400.0 * begun
+    monkeypatch.setattr(G, "paid_ahead_inr", lambda *a: 0.0); core._base["v"] = None
+    from whatifs import shorts2 as SH
+    assert over - SC._after_firsts(NOW)[-1] == pytest.approx(had, abs=0.05) and float(SH._budget_ok(6.0, NOW, free=True)[1].split(", Rs ")[1].split()[0]) - keep == pytest.approx(had, abs=1.0)
+
+
+def test_a_short_that_is_carried_never_takes_a_film_from_the_month(own, setting):
+    from tests.test_facts import paper, pay
+    setting("SCENE_ON", "TRUE"); paper("FILMX", NOW - dt.timedelta(hours=5), ""); pay("FILMX", 400.0, NOW - dt.timedelta(hours=4)); seen = set()
+    for _ in range(70):
+        core._base["v"] = None; n = G.long_kept(NOW); yes = SC.carried(LID, NOW); seen.add(yes)
+        if yes and n: pay("TRY", 6.0, NOW); core._base["v"] = None; assert G.long_kept(NOW) == n; pay("TRY", -6.0, NOW)
+        pay("", 190.0, NOW)
+    assert seen == {True, False}
