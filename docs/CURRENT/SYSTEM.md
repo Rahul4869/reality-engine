@@ -564,6 +564,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/freepics.py | The door for pictures drawn free outside the pipeline: one empty archive placed in Drive, his new version of it taken as pictures made ahead. |
 | whatifs/googleprices.py | Google's price page, read once a week for every Google model in use: a new price counts at once, in the plan, at the money doors and in the book. |
 | whatifs/governor.py | The money governor: hard monthly cap with a pre-flight gate, per-episode estimates, the extras guard and the breakout fund. |
+| whatifs/greatdeeds.py | Three deeds our own movement draws over a painting (1 January 2027): the thing the voice names changes (a number, a level, the hand of a clock), a force runs round somebody or along a way, and a great thing leaves the picture or comes into it, with the ground behind it filled. |
 | whatifs/growth.py | The click-through and retention layer of the learning loop: routed lessons, title choice, cold-open and retention rules (no model calls). |
 | whatifs/handback.py | The way back to uploading by program: while the cell POST_BY_HAND_ON is TRUE a person puts each film up; this finds out by itself, from YouTube's views from the Shorts feed, when the pipeline may upload them again; the long films' cell LONG_BY_HAND is read and given back by the same rule. |
 | whatifs/handfilm.py | A long film a person made and put on YouTube by hand, entered in the pipeline's own memory: it is followed, linked, learned from and goes on in a second part like every other film of ours. |
@@ -611,6 +612,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/monday.py | Monday's choice: every paper carries a wish label and once a week the next four films are chosen out of what lies ready. |
 | whatifs/motion.py | The motion ladder (Visual Production, D6): the moving seconds of a video as a budget - placed by code on lines that can show a whole clip, cut by one rule the renderer and the checks share, and found again on the finished file. |
 | whatifs/movers.py | WHO MOVES A PAINTED SCENE (cell MOVERS): when the film machine refuses, is empty or is shut, the next maker on the list takes the scene in the same visit, inside the film's own money. |
+| whatifs/moverules.py | K87: rules of movement and light laid over a planned scene, called at one place in ownmove.planned(). Nothing is asked and nothing is paid. |
 | whatifs/moves.py | THE MOVE LAW's measure (27 Dec 2026): the share of the picture that moves by itself in a finished silent film, the camera taken out - oc/motion_beside.py as a function, per row and for the film. |
 | whatifs/musicmade.py | MUSIC MADE FOR THIS FILM: a composer's paper from the told story, one instrumental piece a great moment, heard once and cut so that its rise meets the moment; the library where that fails. |
 | whatifs/names.py | Best answer last time: a public long film's dare answers become the next film's name line and viewer what-ifs become wishes. |
