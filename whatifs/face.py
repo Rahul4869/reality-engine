@@ -54,8 +54,8 @@ def went(videos=None, now=None):
     from whatifs import dash as DS
     now = now or now_utc(); rows = [r for r in ((videos or DS._videos()).get("recent") or []) if r.get("at") and ours(r["at"])][:NEWEST]; out = []
     for r in rows:
-        w = watched(r["id"]); say = f"People watch {w['pct']} percent of it" + (f", about {_clock(w['sec'])}" if w.get("sec") else "") if "pct" in w else ""
-        out.append({"id": r["id"], "kind": r["kind"], "title": r["title"], "at": r["at"], "views": r.get("views"), "verdict": r.get("verdict") or "", "thumb": r.get("thumb") or "", "pct": w.get("pct"), "stay": say, "subs": w.get("subs"), "src": r.get("src") or "YouTube Analytics"})
+        w = watched(r["id"]); say = f"{w['pct']}% watched" + (f", about {_clock(w['sec'])}" if w.get("sec") else "") if "pct" in w else ""
+        out.append({"id": r["id"], "kind": r["kind"], "title": r["title"], "at": r["at"], "views": r.get("views"), "verdict": r.get("verdict") or "", "thumb": r.get("thumb") or "", "pct": w.get("pct"), "stay": say, "subs": w.get("subs"), "read": w.get("read") or "", "src": r.get("src") or "YouTube Analytics"})
     return {"rows": out, "empty": "" if out else "No film is public on this channel yet. Each one stands here with its views as soon as it is out."}
 
 def stay(now=None):
@@ -109,7 +109,7 @@ def money(now=None):
     now = now or now_utc(); m = AI.month_parts(now); cap = round(G.cap_inr()); spent = round(G.own_spend_inr())
     rows = spent_on(now); free = round(sum(v for _k, v in rows)) - spent
     return {"month": m["month"], "spent": spent, "cap": cap, "left": max(0, cap - spent), "rows": [{"label": k, "inr": round(v), "src": "Cost_Log"} for k, v in rows], "free": free if free > 1 else 0, "all_spent": m["spent"], "all": m["total"],
-            "parts": [{"label": p["label"], "show": p["show"]} for p in m["parts"] if p["id"] not in ("ai", "rest")], "read": iso(now), "src": "Cost_Log and the bills"}
+            "parts": [{"label": p["label"], "show": p["show"]} for p in m["parts"] if p["id"] not in ("ai", "rest", "yours")], "read": iso(now), "src": "Cost_Log and the bills"}
 
 # ------------------------------------------------------------------ what it learned and changed by itself this week
 _MARKS = re.compile(r"\s*\[[^\]]*\]|\s*\(their own counts?[^)]*\)|\*")
@@ -127,7 +127,12 @@ def learned(now=None):
     clean = [NT.subject(_MARKS.sub("", " ".join(str(x).split())), 220) for x in out]
     return {"rows": list(dict.fromkeys(x for x in clean if x))[:LEARNED_MOST], "empty": "" if clean else "Nothing new this week. It learns from real viewers: the first lessons come about three days after the first film is out."}
 
-PARTS = (("went", went), ("stay", stay), ("next", coming), ("money", money), ("learned", learned))
+def found(now=None):
+    """What its own monthly check of the numbers found (org/audit.py): the last audit's sentences."""
+    from whatifs.org import audit as AUD
+    return {"rows": AUD.found(now)[:3], "empty": ""}
+
+PARTS = (("went", went), ("stay", stay), ("next", coming), ("money", money), ("learned", learned), ("found", found))
 
 def home(videos=None, now=None):
     """The field `home` of the dashboard's snapshot. A part that cannot be read says so in one line; the others stand."""

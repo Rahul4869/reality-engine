@@ -99,17 +99,38 @@ def _state(now):
     """(calls spent this month, a valid audit already written) read from the cell AUDIT_MONTH 'YYYY-MM:n' or 'YYYY-MM:done'."""
     mo, _, n = str(S("AUDIT_MONTH") or "").partition(":")
     if mo != _month(now): return 0, False
+    if n == "early": return 1, False      # written while hardly a film had viewers: one more look is free once EARLY_FILMS have (_early)
     return (0, True) if n == "done" else (int(n) if n.isdigit() else 0, False)
 
 def _too_soon(now):
     """True while fewer than AUDIT_EVERY_M calendar months have passed since the month the last audit was written ('YYYY-MM:done')."""
     mo, _, n = str(S("AUDIT_MONTH") or "").partition(":")
-    if n != "done" or not re.match(r"^\d{4}-\d{2}$", mo): return False
+    if n not in ("done", "early") or not re.match(r"^\d{4}-\d{2}$", mo) or _alone(now): return False
     gap = (now.year - int(mo[:4])) * 12 + now.month - int(mo[5:7])
     return 0 < gap < max(1, S("AUDIT_EVERY_M", int))
 
-def _stamp(now, tries, done=False):
-    core.set_setting("AUDIT_MONTH", f"{_month(now)}:{'done' if done else tries}")      # the one cell the auditor keeps (bookkeeping, never a lever)
+EARLY_FILMS = 3      # an audit made before so many films had viewers is looked at once more in the same month, within AUDIT_TRIES_MONTH
+
+def _alone(now):
+    """Has the day of AUDITOR_FROM come? From then on nobody reads the pipeline by hand: the audit is monthly, whatever Finance made of its cadence before."""
+    day = str(S("AUDITOR_FROM") or "").strip(); return bool(day) and iso(now)[:10] >= day
+
+def _seen(st):
+    """How many films of this channel have viewers."""
+    from whatifs import face as FACE
+    return sum(1 for r in st.rows("Specials") if r.get("kind") in FILM_KINDS and r.get("status") == "POSTED" and FACE.ours(r.get("made") or r.get("ts")) and _viewed(r))
+
+def _viewed(r):
+    from whatifs import lifetime as LIFE
+    try: return float(r.get("views_7d") or 0) > 0 or sum(LIFE._n(d["views"]) for d in (LIFE.life(str(r.get("id") or "")) or {}).get("days") or []) > 0
+    except (TypeError, ValueError): return False
+
+def _early(st, now):
+    """Is this month's audit one that saw hardly a film, and are there still too few for the second look?"""
+    return str(S("AUDIT_MONTH") or "") == f"{_month(now)}:early" and _seen(st) < EARLY_FILMS
+
+def _stamp(now, tries, done=False, early=False):
+    core.set_setting("AUDIT_MONTH", f"{_month(now)}:{'early' if early else 'done' if done else tries}")      # the one cell the auditor keeps (bookkeeping, never a lever)
 
 def _said(st, now, text):
     """One Decisions row a month for the brief while the audit did not run (rule WATCH, key audit); judged when the audit runs later."""
@@ -141,7 +162,7 @@ def _void(st, now, why):
 
 def on(now=None):
     """Is the auditor on: its switch, or its day has come (cell AUDITOR_FROM: from then on nobody reads the pipeline by hand any more). Rs 25 a call, inside the month's money."""
-    day = str(S("AUDITOR_FROM") or "").strip(); return S("AUDITOR_ON", bool) or bool(day) and iso(now or now_utc())[:10] >= day
+    return S("AUDITOR_ON", bool) or _alone(now or now_utc())
 
 def run(now=None, st=None):
     """The monthly audit: once a calendar month and once more after a failed or void one (AUDIT_TRIES_MONTH calls at most), only while step 12's monthly room holds.
@@ -152,6 +173,7 @@ def run(now=None, st=None):
     st = st or store(); now = now or now_utc(); tries, done = _state(now)
     if done or tries >= S("AUDIT_TRIES_MONTH", int): return None
     if M.learn_paused("the month's audit"): return None                       # before a try is counted
+    if _early(st, now): return None
     if _too_soon(now): return None                                            # v12 V4c step 14: AUDIT_EVERY_M (Finance's cadence lever)
     close(now, st)
     if not G.opus_allowed():                                                  # NO VOID IS BOUGHT KNOWINGLY: no call, none counted
@@ -184,7 +206,7 @@ def run(now=None, st=None):
         row = _RK._row({"id": "audit"}, {"point": title, "kind": "audit", "numbers": {"evidence": f["evidence"], "impact": imp, "size": _cell(f.get("size")), "severity": sev, "month": _month(now)}},
                        "watch", str(f.get("suggested") or "")[:500], now)
         row.update(id=fid, rule="AUDIT", key="audit", old=sev); st.append("Decisions", [row]); wrote.append((fid, sev, title)); have.add(fid)
-    _stamp(now, tries + 1, done=True); _cleared(st)
+    _stamp(now, tries + 1, done=True, early=_alone(now) and tries == 0 and S("AUDIT_TRIES_MONTH", int) > 1 and _seen(st) < EARLY_FILMS); _cleared(st)
     for fid, sev, title in wrote:
         if sev == "P0": _p0(fid, title)
     return {"ran": True, "void": False, "kept": len(wrote), "line": f"the audit named {len(wrote)} finding(s)" + (f"; {len(found[:5]) - len(kept)} dropped (evidence did not resolve)" if len(found[:5]) > len(kept) else "")}

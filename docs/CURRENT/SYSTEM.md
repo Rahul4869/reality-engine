@@ -534,6 +534,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/episode.py | One full episode in resumable stages: plan (writing, voice, shots), assets (paid pictures and clips) and the final render with its checks and packaging. |
 | whatifs/eyelaws.py | Seven laws of the eye for the painted films (29 Dec 2026): one move once, a bridge between two places, who acts is seen large, only heard words are lettered, nothing small crosses a face, the look holds, a picture on a wall stays on it. |
 | whatifs/eyemend.py | THE STRANGER MENDS (cell STRANGER_MENDS_ON): the finished long film is watched once in motion and with sound before anything is public, one mend round follows, and the better of the two films is kept. |
+| whatifs/face.py | THE FIVE ANSWERS (1 Jan 2027, his item 1882: fewer messages, a better dashboard): what went up and do people stay, what comes next and when, the month's rupees, what it learned and changed by itself. |
 | whatifs/factafter.py | A fact found wrong after publishing: a claim the fact check of a later film finds false, met in a public film of ours, is one card for him. |
 | whatifs/facts.py | The pipeline compares its plan with the facts once a day, one row a pair on tab Plan_Facts, and on the 1st the mix of long films and Shorts by the minutes watched for a rupee. |
 | whatifs/facts_watch.py | Platform Facts watcher: weekly fingerprint of the official change-log pages; a changed page is classified by the organisation (one call a week, never handed to the owner), and switched off it sends the owner one message. |
@@ -1307,115 +1308,115 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
 | Card | Kind | Class | Group | If you do not answer |
 |---|---|---|---|---|
-| Channel text kept | channel_text | inform | plan | nothing changes; it is reported in the morning message |
-| A second cover? | cover_swap | card | needs | nothing changes; it is reported in the morning message |
-| Upload by phone | longcold_phone | card | needs | nothing changes; it is reported in the morning message |
-| Shorts not shown yet | cold_start | inform | posted | nothing changes; it is reported in the morning message |
-| Marked made for kids | kids_flag | alarm | needs | nothing changes; it is reported in the morning message |
-| Policy watch | policy | alarm | needs | nothing changes; it is reported in the morning message |
-| Uploads locked | risk_lock | alarm | needs | nothing changes; it is reported in the morning message |
+| Channel text kept | channel_text | inform | plan | nothing changes; it stays on your dashboard |
+| A second cover? | cover_swap | card | needs | nothing changes; it stays on your dashboard |
+| Upload by phone | longcold_phone | card | needs | nothing changes; it stays on your dashboard |
+| Shorts not shown yet | cold_start | inform | posted | nothing changes; it stays on your dashboard |
+| Marked made for kids | kids_flag | alarm | needs | nothing changes; it stays on your dashboard |
+| Policy watch | policy | alarm | needs | nothing changes; it stays on your dashboard |
+| Uploads locked | risk_lock | alarm | needs | nothing changes; it stays on your dashboard |
 | A video is gone | risk_gone | alarm | needs | what the card itself says will happen |
-| Uploads kept private | uploads_private | alarm | needs | nothing changes; it is reported in the morning message |
-| Monthly budget reached | money_stop | alarm | needs | nothing changes; it is reported in the morning message |
-| A part stands still | pipeline_stop | alarm | needs | nothing changes; it is reported in the morning message |
-| The watchdog stopped | org_watchdog | alarm | needs | nothing changes; it is reported in the morning message |
-| A message was not read | input_unread | alarm | needs | nothing changes; it is reported in the morning message |
-| Video held: a check | contract_hold | hold | needs | nothing changes; it is reported in the morning message |
-| Video held: first view | floor_hold | hold | needs | nothing changes; it is reported in the morning message |
-| Video held: its look | look_hold | hold | needs | nothing changes; it is reported in the morning message |
-| Waits for your review | special_review | hold | needs | nothing changes; it is reported in the morning message |
-| Video kept private | hd_blocked | hold | needs | nothing changes; it is reported in the morning message |
-| Video still on its clock | door_private | hold | needs | nothing changes; it is reported in the morning message |
-| Judge not ready yet | judge_void | inform | plan | nothing changes; it is reported in the morning message |
-| Shorts wait for a scene | scene_wait | inform | plan | nothing changes; it is reported in the morning message |
+| Uploads kept private | uploads_private | alarm | needs | nothing changes; it stays on your dashboard |
+| Monthly budget reached | money_stop | alarm | needs | nothing changes; it stays on your dashboard |
+| A part stands still | pipeline_stop | alarm | needs | nothing changes; it stays on your dashboard |
+| The watchdog stopped | org_watchdog | alarm | needs | nothing changes; it stays on your dashboard |
+| A message was not read | input_unread | alarm | needs | nothing changes; it stays on your dashboard |
+| Video held: a check | contract_hold | hold | needs | nothing changes; it stays on your dashboard |
+| Video held: first view | floor_hold | hold | needs | nothing changes; it stays on your dashboard |
+| Video held: its look | look_hold | hold | needs | nothing changes; it stays on your dashboard |
+| Waits for your review | special_review | hold | needs | nothing changes; it stays on your dashboard |
+| Video kept private | hd_blocked | hold | needs | nothing changes; it stays on your dashboard |
+| Video still on its clock | door_private | hold | needs | nothing changes; it stays on your dashboard |
+| Judge not ready yet | judge_void | inform | plan | nothing changes; it stays on your dashboard |
+| Shorts wait for a scene | scene_wait | inform | plan | nothing changes; it stays on your dashboard |
 | A setting needs your OK | org_lever | hold | needs | what the card itself says will happen |
-| YouTube audit form | api_audit | hold | needs | nothing changes; it is reported in the morning message |
-| Google's audit answer | api_audit_wait | card | needs | nothing changes; it is reported in the morning message |
+| YouTube audit form | api_audit | hold | needs | nothing changes; it stays on your dashboard |
+| Google's audit answer | api_audit_wait | card | needs | nothing changes; it stays on your dashboard |
 | A repair needs you | repair_waiting | card | needs | it waits on your list |
-| Apply for monetisation | ypp_tier | hold | needs | nothing changes; it is reported in the morning message |
-| Pick the better model | bakeoff | card | needs | nothing changes; it is reported in the morning message |
-| A video is taking off | breakout | card | needs | nothing changes; it is reported in the morning message |
-| Something expires soon | expiry | card | needs | nothing changes; it is reported in the morning message |
+| Apply for monetisation | ypp_tier | hold | needs | nothing changes; it stays on your dashboard |
+| Pick the better model | bakeoff | card | needs | nothing changes; it stays on your dashboard |
+| A video is taking off | breakout | card | needs | nothing changes; it stays on your dashboard |
+| Something expires soon | expiry | card | needs | nothing changes; it stays on your dashboard |
 | Replace a Meta key | meta_key_renewal | card | needs | it waits on your list |
 | A change is ready | build_ready | card | needs | what the card itself says will happen |
-| The next long video | ladder | card | needs | nothing changes; it is reported in the morning message |
-| An occasion special | occasion | card | needs | nothing changes; it is reported in the morning message |
-| The week's plan | replan | card | needs | nothing changes; it is reported in the morning message |
-| Link Shorts to videos | linkpack | card | needs | nothing changes; it is reported in the morning message |
-| A hit: link a 2nd film | hit_lead | card | needs | nothing changes; it is reported in the morning message |
-| Look into Studio | studio_week | card | needs | nothing changes; it is reported in the morning message |
-| A copyright claim? | copyright_claim | card | needs | nothing changes; it is reported in the morning message |
-| A model stopped working | model_dead | card | needs | nothing changes; it is reported in the morning message |
-| Pick the show's look | style_pick | card | needs | nothing changes; it is reported in the morning message |
-| A visual idea | visual_idea | card | needs | nothing changes; it is reported in the morning message |
+| The next long video | ladder | card | needs | nothing changes; it stays on your dashboard |
+| An occasion special | occasion | card | needs | nothing changes; it stays on your dashboard |
+| The week's plan | replan | card | needs | nothing changes; it stays on your dashboard |
+| Link Shorts to videos | linkpack | card | needs | nothing changes; it stays on your dashboard |
+| A hit: link a 2nd film | hit_lead | card | needs | nothing changes; it stays on your dashboard |
+| Look into Studio | studio_week | card | needs | nothing changes; it stays on your dashboard |
+| A copyright claim? | copyright_claim | card | needs | nothing changes; it stays on your dashboard |
+| A model stopped working | model_dead | card | needs | nothing changes; it stays on your dashboard |
+| Pick the show's look | style_pick | card | needs | nothing changes; it stays on your dashboard |
+| A visual idea | visual_idea | card | needs | nothing changes; it stays on your dashboard |
 | Review the new video | creative_review | card | needs | what the card itself says will happen |
 | Watch before it posts | floor_eye | card | needs | what the card itself says will happen |
 | Your new Short is ready | special_ready | card | needs | what the card itself says will happen |
-| Your line for the film | maker_line | card | needs | nothing changes; it is reported in the morning message |
-| Your verdict | owner_verdict | card | needs | nothing changes; it is reported in the morning message |
+| Your line for the film | maker_line | card | needs | nothing changes; it stays on your dashboard |
+| Your verdict | owner_verdict | card | needs | nothing changes; it stays on your dashboard |
 | A department is stuck | org_stuck | card | needs | it waits on your list |
-| Pin a comment | pin_comment | card | needs | nothing changes; it is reported in the morning message |
-| Pick title + thumbnail | title_pick | card | needs | nothing changes; it is reported in the morning message |
-| Pick a Short's title | short_title | card | needs | nothing changes; it is reported in the morning message |
-| A script preview | script_preview | card | needs | nothing changes; it is reported in the morning message |
-| Character pictures | sheets_review | card | needs | nothing changes; it is reported in the morning message |
-| Voice samples | voice_pick | card | needs | nothing changes; it is reported in the morning message |
-| Pick the Shorts' voice | voice_trial | card | needs | nothing changes; it is reported in the morning message |
-| Before it goes public | prepublic | card | needs | nothing changes; it is reported in the morning message |
-| A long film's end screen | end_screen | card | needs | nothing changes; it is reported in the morning message |
-| A serious audit finding | audit_p0 | card | needs | nothing changes; it is reported in the morning message |
-| Google Drive is full | drive_full | card | needs | nothing changes; it is reported in the morning message |
-| A film was changed | film_changed | card | needs | nothing changes; it is reported in the morning message |
-| A public fact is wrong | fact_wrong | card | needs | nothing changes; it is reported in the morning message |
-| Google Sheet nearly full | sheet_full | card | needs | nothing changes; it is reported in the morning message |
-| A backup is not whole | backup_bad | card | needs | nothing changes; it is reported in the morning message |
+| Pin a comment | pin_comment | card | needs | nothing changes; it stays on your dashboard |
+| Pick title + thumbnail | title_pick | card | needs | nothing changes; it stays on your dashboard |
+| Pick a Short's title | short_title | card | needs | nothing changes; it stays on your dashboard |
+| A script preview | script_preview | card | needs | nothing changes; it stays on your dashboard |
+| Character pictures | sheets_review | card | needs | nothing changes; it stays on your dashboard |
+| Voice samples | voice_pick | card | needs | nothing changes; it stays on your dashboard |
+| Pick the Shorts' voice | voice_trial | card | needs | nothing changes; it stays on your dashboard |
+| Before it goes public | prepublic | card | needs | nothing changes; it stays on your dashboard |
+| A long film's end screen | end_screen | card | needs | nothing changes; it stays on your dashboard |
+| A serious audit finding | audit_p0 | card | needs | nothing changes; it stays on your dashboard |
+| Google Drive is full | drive_full | card | needs | nothing changes; it stays on your dashboard |
+| A film was changed | film_changed | card | needs | nothing changes; it stays on your dashboard |
+| A public fact is wrong | fact_wrong | card | needs | nothing changes; it stays on your dashboard |
+| Google Sheet nearly full | sheet_full | card | needs | nothing changes; it stays on your dashboard |
+| A backup is not whole | backup_bad | card | needs | nothing changes; it stays on your dashboard |
 | A dated duty of yours | duty | card | needs | it waits on your list |
-| Shorts are being kept | shorts_kept | card | needs | nothing changes; it is reported in the morning message |
-| Budget guard | budget_guard | card | money | nothing changes; it is reported in the morning message |
-| Shorts this month | split | card | money | nothing changes; it is reported in the morning message |
-| Budget for new voice | voice_budget | card | money | nothing changes; it is reported in the morning message |
-| A clip price changed | clip_price | card | money | nothing changes; it is reported in the morning message |
-| A balance needs you | recharge | card | money | nothing changes; it is reported in the morning message |
-| A price changed | scout_price | card | money | nothing changes; it is reported in the morning message |
-| A model is retiring | scout_deprecated | card | plan | nothing changes; it is reported in the morning message |
-| A model was switched | model_switch | card | plan | nothing changes; it is reported in the morning message |
-| A planned model switch | model_plan | card | plan | nothing changes; it is reported in the morning message |
-| A newer model appeared | model_new | card | plan | nothing changes; it is reported in the morning message |
-| A model test result | model_upgrade | card | plan | nothing changes; it is reported in the morning message |
-| A platform page changed | platform_change | card | plan | nothing changes; it is reported in the morning message |
-| The advisor's note | advisor | card | plan | nothing changes; it is reported in the morning message |
-| A change to leave or use | feature_b | card | plan | nothing changes; it is reported in the morning message |
-| A check could not look | watch_blind | card | plan | nothing changes; it is reported in the morning message |
-| A new text model | text_model_new | card | plan | nothing changes; it is reported in the morning message |
-| Only a preview model | model_preview_only | card | needs | nothing changes; it is reported in the morning message |
-| Model price not known | text_model_price | card | needs | nothing changes; it is reported in the morning message |
-| A text model switched | text_model_switch | card | plan | nothing changes; it is reported in the morning message |
-| A text model went back | text_model_back | card | plan | nothing changes; it is reported in the morning message |
-| Another model answered | model_rerouted | card | plan | nothing changes; it is reported in the morning message |
-| A provider setting moved | api_drift | card | plan | nothing changes; it is reported in the morning message |
-| Web search stopped | search_lost | card | plan | nothing changes; it is reported in the morning message |
-| YouTube quota used up | yt_quota | card | plan | nothing changes; it is reported in the morning message |
-| Google sign-in expires | google_testing | card | needs | nothing changes; it is reported in the morning message |
-| Google sign-in stopped | google_signin_dead | card | needs | nothing changes; it is reported in the morning message |
-| A key has no end date | token_undated | card | needs | nothing changes; it is reported in the morning message |
-| A cast voice is gone | voice_gone | card | needs | nothing changes; it is reported in the morning message |
-| A new clip model family | clip_family_new | card | plan | nothing changes; it is reported in the morning message |
+| Shorts are being kept | shorts_kept | card | needs | nothing changes; it stays on your dashboard |
+| Budget guard | budget_guard | card | money | nothing changes; it stays on your dashboard |
+| Shorts this month | split | card | money | nothing changes; it stays on your dashboard |
+| Budget for new voice | voice_budget | card | money | nothing changes; it stays on your dashboard |
+| A clip price changed | clip_price | card | money | nothing changes; it stays on your dashboard |
+| A balance needs you | recharge | card | money | nothing changes; it stays on your dashboard |
+| A price changed | scout_price | card | money | nothing changes; it stays on your dashboard |
+| A model is retiring | scout_deprecated | card | plan | nothing changes; it stays on your dashboard |
+| A model was switched | model_switch | card | plan | nothing changes; it stays on your dashboard |
+| A planned model switch | model_plan | card | plan | nothing changes; it stays on your dashboard |
+| A newer model appeared | model_new | card | plan | nothing changes; it stays on your dashboard |
+| A model test result | model_upgrade | card | plan | nothing changes; it stays on your dashboard |
+| A platform page changed | platform_change | card | plan | nothing changes; it stays on your dashboard |
+| The advisor's note | advisor | card | plan | nothing changes; it stays on your dashboard |
+| A change to leave or use | feature_b | card | plan | nothing changes; it stays on your dashboard |
+| A check could not look | watch_blind | card | plan | nothing changes; it stays on your dashboard |
+| A new text model | text_model_new | card | plan | nothing changes; it stays on your dashboard |
+| Only a preview model | model_preview_only | card | needs | nothing changes; it stays on your dashboard |
+| Model price not known | text_model_price | card | needs | nothing changes; it stays on your dashboard |
+| A text model switched | text_model_switch | card | plan | nothing changes; it stays on your dashboard |
+| A text model went back | text_model_back | card | plan | nothing changes; it stays on your dashboard |
+| Another model answered | model_rerouted | card | plan | nothing changes; it stays on your dashboard |
+| A provider setting moved | api_drift | card | plan | nothing changes; it stays on your dashboard |
+| Web search stopped | search_lost | card | plan | nothing changes; it stays on your dashboard |
+| YouTube quota used up | yt_quota | card | plan | nothing changes; it stays on your dashboard |
+| Google sign-in expires | google_testing | card | needs | nothing changes; it stays on your dashboard |
+| Google sign-in stopped | google_signin_dead | card | needs | nothing changes; it stays on your dashboard |
+| A key has no end date | token_undated | card | needs | nothing changes; it stays on your dashboard |
+| A cast voice is gone | voice_gone | card | needs | nothing changes; it stays on your dashboard |
+| A new clip model family | clip_family_new | card | plan | nothing changes; it stays on your dashboard |
 | A change waits for 1st | build_wait | card | needs | what the card itself says will happen |
-| Keep this pace of Shorts | push_end | card | money | nothing changes; it is reported in the morning message |
+| Keep this pace of Shorts | push_end | card | money | nothing changes; it stays on your dashboard |
 | The film check needs you | judge_small | card | money | what the card itself says will happen |
-| A sum cannot be read | money_cell | card | money | nothing changes; it is reported in the morning message |
-| Paused: unreadable cell | paused_bad | card | needs | nothing changes; it is reported in the morning message |
-| What this month needs | month_card | card | money | nothing changes; it is reported in the morning message |
-| Posting rests for now | posting_rest | card | needs | nothing changes; it is reported in the morning message |
-| The plan turns | plan_turn | inform | plan | nothing changes; it is reported in the morning message |
-| Half a year: your word | half_year | card | money | nothing changes; it is reported in the morning message |
-| Push for more Shorts | push | card | money | nothing changes; it is reported in the morning message |
-| New tools wait: money | budget | card | money | nothing changes; it is reported in the morning message |
+| A sum cannot be read | money_cell | card | money | nothing changes; it stays on your dashboard |
+| Paused: unreadable cell | paused_bad | card | needs | nothing changes; it stays on your dashboard |
+| What this month needs | month_card | card | money | nothing changes; it stays on your dashboard |
+| Posting rests for now | posting_rest | card | needs | nothing changes; it stays on your dashboard |
+| The plan turns | plan_turn | inform | plan | nothing changes; it stays on your dashboard |
+| Half a year: your word | half_year | card | money | nothing changes; it stays on your dashboard |
+| Push for more Shorts | push | card | money | nothing changes; it stays on your dashboard |
+| New tools wait: money | budget | card | money | nothing changes; it stays on your dashboard |
 | Rs 20,000 a month | budget_all | card | money | it waits on your list |
 | Your Google credit | google_credit | card | money | it waits on your list |
-| Credit on Google's bill | google_proof | card | money | nothing changes; it is reported in the morning message |
-| Old video kept private | old_private | card | needs | nothing changes; it is reported in the morning message |
+| Credit on Google's bill | google_proof | card | money | nothing changes; it stays on your dashboard |
+| Old video kept private | old_private | card | needs | nothing changes; it stays on your dashboard |
 | WhatsApp not in rupees | wa_currency | card | needs | it waits on your list |
-| A viewer needs help | viewer_distress | card | needs | nothing changes; it is reported in the morning message |
+| A viewer needs help | viewer_distress | card | needs | nothing changes; it stays on your dashboard |
 | Phone is lost | phone_lost | card | needs | it waits on your list |
 | Post this film | post_film | card | needs | it waits on your list |
