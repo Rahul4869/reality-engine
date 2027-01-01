@@ -66,7 +66,9 @@ def test_a_replaced_channel_leaves_no_loss_and_no_film_behind(setting):
     assert DS._released_shorts() == [] and FACE.went()["rows"] == [] and "No film is public on this channel yet" in FACE.went()["empty"]
     setting("YT_CHANNEL_REPLACED_AT", ""); assert "OLD" in [r["id"] for r in DS._released_shorts()]      # a channel that never changed keeps every film
 
-def test_an_empty_channel_says_in_one_line_when_each_part_comes(setting, tmp_path):
+def test_an_empty_channel_says_in_one_line_when_each_part_comes(setting, tmp_path, monkeypatch):
+    from whatifs import decided
+    monkeypatch.setattr(decided, "off_line", lambda now=None: "")      # since 1 Jan 2027 the month's first days also name the cells that stand switched off: no lesson of a film
     for k, v in (("TWO_SCREENS_ON", "TRUE"), ("NEEDS_LIST_ON", "TRUE")): setting(k, v)
     snap = DS.build_snapshot(); h = snap["home"]
     for k in ("went", "stay", "next", "learned"): assert h[k]["rows"] == [] and h[k]["empty"].endswith("."), k

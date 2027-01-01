@@ -45,7 +45,7 @@ def test_with_the_long_films_off_every_sum_is_what_it_was(setting, monkeypatch):
 
 # ------------------------------------------------------------------ the roads on
 def on(setting, monkeypatch, now=JAN1, cap=13250):
-    for k, v in (("STORY_ON", "TRUE"), ("COMIC_ON", "TRUE"), ("SET_ON", "FALSE"), ("SHORTS_TRACK_ON", "TRUE"), ("PAUSED", "FALSE"), ("BUDGET_FLOOR_INR", str(cap)), ("BUDGET_CEILING_INR", str(cap)), ("USD_INR", "117.9")): setting(k, v)
+    for k, v in (("STORY_ON", "TRUE"), ("COMIC_ON", "TRUE"), ("SET_ON", "FALSE"), ("SHORTS_TRACK_ON", "TRUE"), ("SHORTS_BESIDE_LONG", "20"), ("PAUSED", "FALSE"), ("BUDGET_FLOOR_INR", str(cap)), ("BUDGET_CEILING_INR", str(cap)), ("USD_INR", "117.9")): setting(k, v)
     from whatifs import comicfilm as CF
     monkeypatch.setattr(CF, "week_most", lambda now: 7)      # one a day: the top alone holds here; the week's pace has its own test at the end
     clock = [now]; at(monkeypatch, clock); monkeypatch.setattr(NT, "send", lambda *a, **k: "id"); OB.forget(); return clock
@@ -89,7 +89,7 @@ def test_the_daily_money_step_writes_the_keeps(setting, monkeypatch):
 
 # rulings 5 and 6: the tops
 def test_the_tops_are_twenty_long_films_and_twenty_shorts(setting, monkeypatch):
-    on(setting, monkeypatch); assert G.max_long_videos() == 20 and G.shorts_plan(JAN1) == 20
+    on(setting, monkeypatch); assert G.max_long_videos() == 20 and G.shorts_plan(JAN1) == 20 and core.DEFAULTS["SHORTS_BESIDE_LONG"][0] == "75"      # 20 was the cell of that day (on() sets it); since 1 Jan 2027 it ships as 75, the Shorts out of the films
 
 
 # rulings 7 and 28: the push ends with December
