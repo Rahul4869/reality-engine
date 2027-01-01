@@ -225,7 +225,7 @@ def test_weekly_fetches_the_week_before_the_round_and_asks_no_money_for_it(setti
     called = []
     monkeypatch.setattr(T, "week", lambda now=None, get=None: called.append(now))
     monkeypatch.setattr(CI, "ideas_on", lambda: True)
-    monkeypatch.setattr(CI, "needed", lambda: True)
+    monkeypatch.setattr(CI, "needed", lambda now=None: True)
     monkeypatch.setattr(MG, "paused", lambda *a: False)
     monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (False, "no money"))
     assert CI.weekly([], now=NOW) is None and called == [NOW]

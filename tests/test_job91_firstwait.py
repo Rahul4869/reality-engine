@@ -33,9 +33,12 @@ def test_nobody_opened_the_first_one_so_it_takes_the_next_free_day_after_48_hour
     dated = _first_up(roads, monkeypatch)
     assert CF.first_wait(NOW + dt.timedelta(hours=47)) == 0 and dated == []                 # not before its hours
     assert CF.first_wait(NOW + dt.timedelta(hours=49)) == 1 and len(dated) == 1 and dated[0][0] == "vid1"
-    assert _row("SC1")["status"] == "POSTED" and not CF.meant_private("SC1") and CF._tried("SC1")["at"] == dated[0][1]
-    _film("SC2"); assert not CF._first_painted("SC2")                                       # a passed public one used the guard up
+    assert _row("SC1")["status"] == CF.FIRST_DATED and CF._tried("SC1")["at"] == dated[0][1]      # job 104 (5): dated, still private: not POSTED yet
+    _film("SC2"); assert CF._first_painted("SC2")                                           # only dated: the next one still takes the private look
     assert CF.first_wait(NOW + dt.timedelta(hours=60)) == 0                                  # once
+    monkeypatch.setattr(PUB, "yt_look", lambda ids: {"vid1": {"privacy": "public", "published": core.iso(NOW + dt.timedelta(hours=61))}})
+    assert CF.seen_public(NOW + dt.timedelta(hours=62)) == ["SC1"] and _row("SC1")["status"] == "POSTED" and not CF.meant_private("SC1")
+    assert not CF._first_painted("SC2")                                                     # a passed public one used the guard up
 
 
 def test_zero_hours_is_the_road_of_before(roads, monkeypatch, setting):
