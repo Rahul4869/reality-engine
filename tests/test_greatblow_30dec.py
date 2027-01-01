@@ -17,7 +17,7 @@ def test_the_strikes_of_the_picture_are_read_from_the_shots_views():
 def test_the_nearest_sound_takes_the_strike_and_great_blows_stay_rare():
     blows = [_entry(1.1), _entry(2.0, "drip"), _entry(3.0, "thud"), _entry(12.3, "table_bang"), _entry(12.0, "panting_man"), _entry(20.0, deep=True, under=0.0)]
     assert SO.great_blows([1.0, 3.0, 12.0, 20.1, 30.0], blows) == [1.1, 12.3, 20.0, 30.0]      # the one two seconds after another is not great
-    assert blows[0]["great"] and blows[0]["under"] == SO.GREAT_UNDER_DB and "great" not in blows[2] and blows[5]["great"] and blows[5]["under"] == 0.0      # the greatest blow of a long film stays the greatest, and since order 3 (1 Jan 2027) it has the great body and room too
+    assert blows[0]["great"] and blows[0]["under"] == SO.GREAT_UNDER_DB and "great" not in blows[2] and "great" not in blows[5] and blows[5]["under"] == 0.0      # the greatest blow of a long film stays the greatest
     assert "great" not in blows[4] and blows[-1]["name"] == "thud" and blows[-1]["great"] and blows[-1]["t"] == 30.0      # a strike nobody gave a sound
 
 
