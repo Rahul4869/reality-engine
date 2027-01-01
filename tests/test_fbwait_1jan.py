@@ -89,3 +89,34 @@ def test_the_daily_look_keeps_what_meta_says_of_the_right(monkeypatch, scopes, c
     assert REL.fb_right_look() == "NO"                                # no answer changes nothing
     monkeypatch.delenv("META_PAGE_APP_ACCESS")
     assert REL.fb_right_look() == ""                                  # it cannot be asked: not known, the post itself will say
+
+
+# ------------------------------------------------------------------ 2 Jan 2027: the end of the tick's job, and the reason after the last try
+def test_an_upload_begins_only_with_eight_minutes_left(box, monkeypatch):
+    monkeypatch.setenv("GITHUB_JOB", "tick"); monkeypatch.setattr(REL, "_TICK_T0", REL.time.monotonic() - 6 * 60)
+    assert REL.fb_film(NOW)["skipped"] == "time" and box["sends"] == [] and _fb() == []      # no try, no record
+    monkeypatch.setattr(REL, "_TICK_T0", REL.time.monotonic() - 60); assert REL.fb_film(NOW)["ok"]
+
+
+def test_the_ticks_length_is_the_workflows():
+    import re
+    with open(".github/workflows/pipeline.yml", encoding="utf-8") as f: src = f.read()
+    assert int(re.search(r"\n  tick:\n.*?timeout-minutes: (\d+)", src, re.S)[1]) == REL.TICK_JOB_MIN
+
+
+def test_an_upload_a_killed_job_cut_off_uses_no_try_and_not_without_end(box):
+    box["fail"] = KeyboardInterrupt(); tries = []      # the job dies in the upload: nothing is written after it
+    for h in range(0, 18, 3):
+        with pytest.raises(KeyboardInterrupt): REL.fb_film(NOW + H(h))
+        tries.append(int(_fb()[0]["tries"]))
+    assert tries == [1, 1, 1, 1, 2, 3]; assert REL.fb_film(NOW + H(30)).get("skipped") == "nothing due" and len(box["sends"]) == 6
+    box["fail"] = None
+
+
+def test_after_the_last_try_the_dashboard_says_why_and_nobody_is_called(box, monkeypatch):
+    box["fail"] = RuntimeError("FB video finish: the file is too long"); cards = len(core.store().rows("Owner_Actions"))
+    for h in (0, 3): REL.fb_film(NOW + H(h))
+    assert REL.fb_film_lost(NOW + H(4)) == ""      # it is still tried
+    REL.fb_film(NOW + H(6)); said = REL.fb_film_lost(NOW + H(7)); assert "'A film' is not on our Facebook page" in said and "the file is too long" in said
+    monkeypatch.setattr(DASH, "now_utc", lambda: NOW + H(7)); assert DASH._health()["fb_wait"] == said and len(core.store().rows("Owner_Actions")) == cards and box["mails"] == []
+    assert REL.fb_film_lost(NOW + dt.timedelta(days=20)) == ""
