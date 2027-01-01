@@ -95,7 +95,7 @@ def test_the_direction_is_counted_in_the_price(monkeypatch):
     def prices():
         room = []      # a writing step is sized to its rupees: the direction's input leaves that much less room for the answer
         CW.Purse("E1", spent=lambda ep: 0.0, keep=0, stop=1e9).call(lambda role, prompt, **kw: room.append(kw["max_tokens"]) or {}, "spine", "SYS", "PROMPT")
-        return -room[0], BH.inr(30), STRG.inr(30), REAL_CC.viewer_inr(300)
+        return -room[0], BH.inr(), STRG.inr(30), REAL_CC.viewer_inr(300)
     with_ = prices()
     monkeypatch.setattr(DIR, "text", lambda: "")
     without = prices()
