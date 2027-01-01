@@ -152,7 +152,7 @@ def test_under_a_short_the_long_film_is_named_and_no_dead_address_stands(monkeyp
     monkeypatch.setattr(SC, "long_of", lambda r: "VIDLONG1"); row = {"id": "SH1", "kind": "short", "slate": "story:X1", "title": "Mina and the tide", "script": "Mina counted the tide.\nThe bell rang twice.\nWould you wait?"}
     assert "youtu.be" not in REL.texts(row)["youtube"]["description"] and "Full film" not in REL.texts(row)["youtube"]["description"]      # not public yet: no line
     _long(); setting("CHANNEL_HANDLE", "@our_tales"); t = REL.texts(row); d = t["youtube"]["description"]; assert "Full film on @our_tales: What If A Kettle Told The Truth?" in d.split("\n") and "youtu.be" not in d and REL.text_issues("youtube", d) == []
-    assert "Full story: https://youtu.be/VIDLONG1" in t["facebook"]["description"] and REL.text_issues("facebook", t["facebook"]["description"]) == []
+    assert "youtu" not in t["facebook"]["description"] and REL.text_issues("facebook", t["facebook"]["description"]) == []
     setting("CHANNEL_HANDLE", ""); assert "Full film on this channel: What If A Kettle Told The Truth?" in REL.texts(row)["youtube"]["description"].split("\n")
     assert REL.text_issues("youtube", "Full film on @x_y: see https://example.com") and REL.text_issues("youtube", "Full film on @our_tales: One\nFull film on @our_tales: https://a.b")
 
