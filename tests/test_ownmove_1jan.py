@@ -120,7 +120,7 @@ def test_the_view_in_a_round_glass_slides_and_the_glass_stays(room):
     e = {**eye("aim", (745, 300)), "people": []}; e["deed"].update(who=None, thing={"box": [318, 38, 962, 682]}); json.dump(e, open(os.path.join(d, m + ".eye.json"), "w")); json.dump({"name": m, "words": "The aim in the glass slides slowly to the other one.", "seconds": 4.0, "seed": 3}, open(os.path.join(d, m + ".json"), "w")); _run(d, "cut.py", d, m)
     a, b = _stills(d, m, "aim", 0.0, 3.6)[:2]; own = cv2.resize(cv2.resize(im, (240, 136), interpolation=cv2.INTER_AREA), (640, 360), interpolation=cv2.INTER_AREA).astype(np.float32); assert np.abs(cv2.GaussianBlur(a, (0, 0), 4) - cv2.GaussianBlur(own, (0, 0), 4)).mean() < 3
     Y, X = np.mgrid[0:360, 0:640]; q = np.hypot(X - 320, Y - 180); assert np.abs(b - a)[q > 172].mean() < 1 < 8 < np.abs(b - a)[q < 150].mean()      # the glass stands, the view in it went
-    dark = lambda v: v[100:140, 312:329].mean((0, 2)); assert abs(int(dark(a).argmin()) - int(dark(b).argmin())) <= 1 and dark(b).min() < dark(b).max() - 20      # and so do its lines
+    dark = lambda v: v[100:140, 312:329].mean((0, 2)); mid = lambda v: float(np.average(np.arange(17), weights=np.maximum(0, (dark(v).max() + dark(v).min()) / 2 - dark(v)))); assert abs(mid(a) - mid(b)) < 1 and dark(b).min() < dark(b).max() - 20      # and so do its lines
 
 
 def test_a_joint_outside_the_outline_is_a_no(room):

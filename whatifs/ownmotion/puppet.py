@@ -1,6 +1,6 @@
-"""puppet.py: takes painted figures apart and moves them like an animator does. Units everywhere: the painting laid on 1280 x 720 (an upright one on 720 x 1280).
-Fig = one painted figure (mask, mesh, joints, bones); its drawing follows posed joints. Face = eyes, brows, mouth drawn on the ball of the head and turned with it.
-Stage = camera with depth, layers, light. Nothing here knows a story."""
+"""puppet.py: takes painted figures apart and moves them like an animator does. Units everywhere: the painting laid on 1280 x 720 (an upright one on 720 x 1280). See docs/CURRENT/SYSTEM.md."""
+# Fig = one painted figure (mask, mesh, joints, bones); its drawing follows posed joints. Face = eyes, brows, mouth drawn on the ball of the head and turned with it.
+# Stage = camera with depth, layers, light. Nothing here knows a story.
 import cv2, numpy as np, math, os
 from numba import njit, prange
 cv2.setNumThreads(int(os.environ.get("CVT", "0")) or cv2.getNumberOfCPUs())
@@ -108,13 +108,6 @@ class Fig:
                 a, b, c, d = int(j * cell * KY), int((j + 1) * cell * KY) + 1, int(i * cell * KX), int((i + 1) * cell * KX) + 1
                 if big[a:b, c:d].size and big[a:b, c:d].max() > 3: q = j * nx + i; T += [(q, q + 1, q + nx), (q + 1, q + nx + 1, q + nx)]
         T = np.int64(T); lead = s.W.argmax(1)[T[:, 0]]; nm = [b[0] for b in s.B]; rank = np.array([0 if n in s.first else 2 if n == 'head' else 1.5 if n[:2] in ('br', 'xb', 'xc', 'xd') and n[2:].isdigit() else 1 for n in nm])[lead]; s.T = T[np.argsort(rank, kind='stable')]; s.flap = []
-    def add_flap(s, a, t, wide, coat=False):
-        """cloth: fast at a, free at t"""
-        a, t = np.float64(a), np.float64(t); d = t - a; L = np.hypot(*d); u = ((s.V - a) @ d) / L / L; off = np.abs((s.V - a) @ np.float64([-d[1], d[0]])) / L
-        w = sm(np.clip(u, 0, 1.3) / 1.0) * sm((wide * (1 + .4 * np.clip(u, 0, 1)) - off) / (wide * .45)) * (u > 0) * (1 - sm((u - 1.15) / .4)); lim = [i for i, b in enumerate(s.B) if b[0].startswith(("armA2", "armA3", "handA", "armB2", "armB3", "handB", "head"))]; w = w * (1 - np.clip(1.3 * s.W[:, lim].sum(1), 0, 1)) if lim else w   # an arm in a sleeve never blows about with the coat
-        if coat:   # cloth beside a leg hangs on the body, never on the leg
-            z = (sm((wide * (1 + .4 * np.clip(u, 0, 1)) - off) / (wide * .3)) * sm((u - .05) / .25))[:, None]; leg = np.array([bb[1][:2] in ("hL", "kL", "aL", "hR", "kR", "aR") or bb[2][:2] in ("kL", "kR") for bb in s.B]); up_ = next(i for i, bb in enumerate(s.B) if bb[1] == "hip" and bb[2] == "neck"); mv = (s.W * leg).sum(1, keepdims=True) * z; s.W = s.W * (1 - z * leg[None]); s.W[:, up_] += mv[:, 0]
-        s.flap.append((a, d / L, L, np.clip(u, 0, 1.4), w)); return len(s.flap) - 1
     def desc(s, j): r = [k for k, p in s.par.items() if p == j]; return r + [y for k in r for y in s.desc(k)]
     def rest(s): return {k: v.copy() for k, v in s.J.items()}
     def mats(s, P):
@@ -257,13 +250,16 @@ class Stage:
     def to(s, P, d=.5):
         P = np.float64(P); c = s.cam; q = np.asarray(d, np.float64) - .5; q = q[:, None] if q.ndim else q; C = np.float64([s.cx, s.cy]); D = P + q * np.float64([c.sx, c.sy]) + (P - C) * q * c.push - C; k = c.z * s.k
         return np.stack([(D[..., 0] * s.c_ - D[..., 1] * s.s_) * k + s.W / 2, (D[..., 0] * s.s_ + D[..., 1] * s.c_) * k + s.H / 2], -1)
-    def back(s, tex, depth=None, warp=None, light=1., near=1., mesh=(65, 37), bend=None):
-        """the clean background: bends with its own depth, so the camera sees round things; warp(x,y)->x,y lets water and clouds live"""
+    def back(s, tex, depth=None, warp=None, light=1., near=1., mesh=(65, 37), bend=None, whole=None):
+        """the clean background: bends with its own depth, so the camera sees round things; warp(x,y)->x,y lets water and clouds live;
+        whole = (the painting, a field of 0..1): where nobody has moved yet the painting itself lies there, not what was filled in"""
         nx, ny = mesh; X, Y = np.meshgrid(np.linspace(-90, VW + 90, nx), np.linspace(-60, VH + 60, ny)); V = np.stack([X.ravel(), Y.ravel()], 1); d = np.full(len(V), .2) if depth is None else cv2.remap(depth, (np.clip(V[:, 0], 0, VW - 1) * depth.shape[1] / VW).astype(np.float32)[None], (np.clip(V[:, 1], 0, VH - 1) * depth.shape[0] / VH).astype(np.float32)[None], cv2.INTER_LINEAR)[0] * near
         i = np.arange(nx * ny).reshape(ny, nx)[:-1, :-1].ravel(); T = np.int64(np.concatenate([np.stack([i, i + 1, i + nx], 1), np.stack([i + 1, i + nx + 1, i + nx], 1)])); mx = np.full((s.H, s.W), -1e4, np.float32); my = mx.copy(); _ras(s.to(V if bend is None else bend(V.copy()), d), V, T, mx, my)
         if warp is not None:
             ox, oy = warp(mx, my); W = wet(tex); w = cv2.remap(W, mx * (W.shape[1] / VW) - .5, my * (W.shape[0] / VH) - .5, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); mx, my = mx + (ox - mx) * w, my + (oy - my) * w
-        o = tex.at(mx * KX - .5, my * KY - .5, s.cam.z * s.k / KX, cv2.BORDER_REFLECT_101).astype(np.float32); s.im = o * np.float32(light); return mx, my
+        o = tex.at(mx * KX - .5, my * KY - .5, s.cam.z * s.k / KX, cv2.BORDER_REFLECT_101).astype(np.float32)
+        if whole is not None: w = cv2.remap(whole[1], mx * (whole[1].shape[1] / VW) - .5, my * (whole[1].shape[0] / VH) - .5, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)[..., None]; o += (whole[0].at(mx * KX - .5, my * KY - .5, s.cam.z * s.k / KX, cv2.BORDER_REFLECT_101).astype(np.float32) - o) * w
+        s.im = o * np.float32(light); return mx, my
     def layer(s, f, V, d=.5, light=1., op=1., add=0., clip=None, boil=None, tex=None, over=True):
         Q = s.to(V, d); x0, y0 = np.floor(Q.min(0)).astype(int) - 2; x1, y1 = np.ceil(Q.max(0)).astype(int) + 3; x0, y0, x1, y1 = max(0, x0), max(0, y0), min(s.W, x1), min(s.H, y1)
         if x1 <= x0 or y1 <= y0: return None

@@ -1,4 +1,4 @@
-"""fx.py: water, rain, light, lightning, speed: drawn in the paintings' own way (flat, ink edge, white core), always tied to the stage, so that it stands in the scene and not on the glass."""
+"""fx.py: water, rain, light, lightning, speed: drawn in the paintings' own way (flat, ink edge, white core), always tied to the stage, so that it stands in the scene and not on the glass. See docs/CURRENT/SYSTEM.md."""
 import cv2, numpy as np, math
 from puppet import TAU, sm, mix, rnd, VW, VH
 def pts_(p): return (np.float64(p) * 16).round().astype(np.int32)
@@ -77,17 +77,6 @@ def blast(st, at, t, dirs=(20, 160), n=26, r0=40, r1=520, seed=4, d=.55, col=(25
     for a, b, c, e, f in R:
         q = (t * (1.7 + .9 * b) + c) % 1; an = math.radians(mix(dirs[0], dirs[1], (a + .13 * int(t * (1.7 + .9 * b) + c)) % 1)); ra = mix(r0, r1, q ** .8); L = (40 + 150 * e) * (.3 + q); s = np.linspace(0, 1, 10); r = ra + L * s; aa = an + bend * (f - .5) * s * 2 + .02 * np.sin(s * 9 + t * 20); p = np.stack([at[0] + np.cos(aa) * r, at[1] + np.sin(aa) * r * .8], 1); stroke(m, st.to(p, d), .3 * k, .3 * k, int(255 * math.sin(math.pi * min(1, q * 1.05))), belly=w * k * (.3 + .8 * e))
     put(st, m, col, op)
-def gale(st, at, t, dirs=(10, 170), n=60, r0=50, r1=900, seed=4, d=.6, size=1., col=(255, 246, 230)):
-    """what a roar throws at us: drops that fly out from the mouth, longer and bigger the nearer they come"""
-    R = rnd(seed).random((n, 5)); m = new(st); k = st.k * st.cam.z
-    for a, b, c, e, f in R:
-        s = t * (1.5 + 1.1 * b) + c; q = s % 1; an = math.radians(mix(dirs[0], dirs[1], (a + .37 * int(s)) % 1)); g = q ** 1.7; r = mix(r0, r1, g); L = (10 + 74 * g) * (.6 + .8 * e); u = np.float64([math.cos(an), .82 * math.sin(an)]); p = np.float64(at) + u * r + (0, 40 * g * g); A = st.to(np.stack([p, p + u * L * .5, p + u * L]), d + .4 * g); stroke(m, A, .4, .5 * k, int(255 * min(1, q * 5) * (.55 + .45 * f)), belly=(.7 + 3.4 * g * (.4 + f)) * size * k)
-    put(st, m, col, .85)
-def lines_to(st, at, a, n=70, seed=0, r=(.42, 1.1), col=(8, 6, 10)):
-    """speed lines that run to a point of the frame (at in frame shares)"""
-    R = rnd(seed).random((n, 3)); m = new(st); c = np.float64([at[0] * st.W, at[1] * st.H])
-    for u, v, w in R: an = TAU * u; d = np.float64([math.cos(an), math.sin(an)]); n_ = np.float64([-d[1], d[0]]); q = c + d * st.W * mix(r[0], r[0] + .3, v); e = c + d * st.W * r[1]; h = (2 + 9 * w) * st.k; cv2.fillPoly(m, [pts_([q, e + n_ * h, e - n_ * h])], 255, cv2.LINE_AA, 4)
-    put(st, m, col, a)
 def ring(st, c, r, flat, w, a, d=.6, col=(150, 232, 255), gcol=(40, 160, 255), front=None, rot=0.):
     """a hoop of light lying in the scene; front: True only its near half, False only the far one"""
     if a <= .01 or r < 1: return
@@ -112,8 +101,6 @@ def flash(st, a, col=(255, 244, 230), at=None, r=.42, d=.66):
 def grade(st, mul=(1, 1, 1), vig=.32):
     if not hasattr(st, "vg"): x, y = st.gx - .5, st.gy - .5; st.vg = sm((np.sqrt(x * x + .8 * y * y) - .30) / .42).astype(np.float32)[..., None]
     st.im *= np.float32(mul) * (1 - vig * st.vg)
-def bloom(st, a=.16, th=205):
-    q = cv2.resize(st.im, (st.W // 6, st.H // 6), interpolation=cv2.INTER_AREA); q = np.clip(q - th, 0, 62) * 4; q = cv2.GaussianBlur(q, (0, 0), 3.2 * st.k); st.im += cv2.resize(q, (st.W, st.H), interpolation=cv2.INTER_LINEAR) * a
 def shade(st, f, a): st.im *= 1 - a * f[..., None]
 def ell(st, c, rx, ry, d=.5, soft=.35):
     """a soft round weight on the frame, placed in the scene"""

@@ -1,4 +1,5 @@
-"""ask.py: the one question about a painting, asked once of a picture-reading model (Claude): who is where, in numbers, and which tested movement carries the deed. python ask.py PAINTING.png WORDS.json OUT_FOLDER writes the picture as it is sent (1280 x 720) and the question."""
+"""ask.py: the one question about a painting, asked once of a picture-reading model (Claude): who is where, in numbers, and which tested movement carries the deed. See docs/CURRENT/SYSTEM.md."""
+# ask.py PAINTING.png WORDS.json OUT_FOLDER writes the picture as it is sent (1280 x 720) and the question.
 import sys, os, json, cv2
 WIDE, UP = (1280, 720), (720, 1280)      # the units of a wide painting, and of an upright one for the phone
 KINDS = {"look": "turns the head or the eyes to something, slowly or suddenly", "lean_in": "leans or bends the upper body forward or to one side", "lean_back": "leans back, pulls the upper body away", "rise": "straightens up, pushes the shoulders up, lifts the chest; the feet, knees or the waterline stay where they are",

@@ -1,4 +1,4 @@
-"""find.py: is this scene one for us, and where exactly are the painted eyes, brows and mouths? The answer of ask.py is never believed: numbers are checked against each other, features against the ink of the painting. Any doubt is a no, with its reason."""
+"""find.py: is this scene one for us, and where exactly are the painted eyes, brows and mouths? The answer of ask.py is never believed: numbers are checked against each other, features against the ink of the painting. Any doubt is a no, with its reason. See docs/CURRENT/SYSTEM.md."""
 import re, math, numpy as np, cv2
 ACTS = ("look", "lean_in", "lean_back", "rise", "sink", "raise_hand", "lower_hand", "hold", "talk", "still", "laugh", "sob", "nod", "shake_head", "plead", "chew", "draw_close", "swing", "glide", "aim"); FREE = ("still", "glide", "aim"); TOUCH = ("draw_close", "swing")
 # whole words only, in the forms of a verb: a stem alone takes "huge" for a hug and "fallen" for a fall (1 Jan 2027: 13 good scenes of one paper were lost to it)
@@ -72,8 +72,8 @@ def check(e, words, view=(1280, 720)):
         if p.get("touches") and k != "still" and (i != w or k in FREE): p["quiet"] = True
     return k, ""
 # ------------------------------------------------------------------ the painted features by their ink
-def split(m, x, w, lo):
-    """an eye that hangs on its brow: where the ink stands much higher than the stroke is thick, there is the eye. -> (eye, brow) or None. x, w: where the eye was told, lo: its least height"""
+def split(m, x, w, lo, top_=None):
+    """an eye that hangs on its brow: where the ink stands much higher than the stroke is thick, there is the eye. -> (eye, brow) or None. x, w: where the eye was told, lo: its least height, top_: where it was told to begin"""
     ys, xs = np.where(m > 0); x0, x1 = xs.min(), xs.max() + 1; col = m[:, x0:x1] > 0; ln = col.sum(0).astype(float); top = np.where(ln > 0, col.argmax(0), 0).astype(float); T = np.percentile(ln[ln > 0], 25); tall = ln > max(1.55 * T, T + .4 * lo); run = []
     for i, v in enumerate(tall):
         if v and (not run or i - run[-1][1] > 2): run.append([i, i])
@@ -83,7 +83,9 @@ def split(m, x, w, lo):
     a, b = min(run, key=lambda v: abs((v[0] + v[1]) / 2 + x0 - x) - .3 * (v[1] - v[0]))
     if abs((a + b) / 2 + x0 - x) > 1.5 * w or b - a + 1 > .8 * (x1 - x0): return None
     X = np.arange(len(ln)); ok = (ln > 0) & ((X < a - 1) | (X > b + 1)); near = ok & (X > a - 3 * w) & (X < b + 3 * w); ok = near if near.sum() > 5 else ok; fit = np.polyfit(X[ok], top[ok] + ln[ok], 1) if ok.sum() > 5 else [0, np.median(top) + T]      # the lower edge of the brow, carried on over the eye
-    Y = np.arange(m.shape[0])[:, None]; em = np.zeros_like(m); em[:, x0:x1] = col & (Y > np.polyval(fit, X)) & (X >= a - 1) & (X <= b + 1); bm = m & (1 - em); return (em, bm) if em.sum() > .2 * m.sum() * .5 and np.ptp(np.where(em.any(1))[0]) > .45 * lo else None
+    Y = np.arange(m.shape[0])[:, None]; em = np.zeros_like(m); em[:, x0:x1] = col & (Y > np.polyval(fit, X)) & (X >= a - 1) & (X <= b + 1); bm = m & (1 - em); tall_ = np.where(em.any(1))[0]
+    if top_ is not None and (abs(fit[0]) > .9 or not len(tall_) or np.ptp(tall_) < .8 * lo / .6): em = np.uint8((m > 0) & (Y >= top_) & (np.arange(m.shape[1])[None] > x - 2.2 * w) & (np.arange(m.shape[1])[None] < x + 2.2 * w)); bm = m & (1 - em)      # too little of the brow is seen beside the eye to know its edge: where the eye was told to begin
+    return (em, bm) if em.sum() > .2 * m.sum() * .5 and np.ptp(np.where(em.any(1))[0]) > .45 * lo else None
 def _grow(b, g, K, W, H):
     w, h = b[2] - b[0], b[3] - b[1]; m = g * max(w, h); return [int(max(0, (b[0] - m) * K)), int(max(0, (b[1] - m) * K)), int(min(W, (b[2] + m) * K)), int(min(H, (b[3] + m) * K))]
 def _pick(m, core):
@@ -119,7 +121,7 @@ def features(im, p, K, inside=False):
             v, j = min([(cost(j, b, kind), j) for j in range(1, n) if j not in used] or [(9., 0)])
             x, y, w, h = told(b); m = (lb == j).astype(np.uint8)
             if v < (1.25 if kind == "eye" else 1.0) and inface(m):
-                used.add(j); z = split(m, x, w, h) if kind == "eye" and m.sum() < .75 * st[j, 2] * st[j, 3] else None
+                used.add(j); z = split(m, x, w, h, y - h / 2) if kind == "eye" and m.sum() < .75 * st[j, 2] * st[j, 3] else None
                 if z:
                     keep("eye", i, z[0], 1 - z[1]); 
                     if cv2.countNonZero(z[1]) > .12 * w * h: keep("brow", i, z[1], None)
@@ -139,15 +141,26 @@ def features(im, p, K, inside=False):
     if b:
         x0, y0, x1, y1 = _grow(b, .30, K, W, H); c = g[y0:y1, x0:x1]; yy, xx = np.mgrid[y0:y1, x0:x1]; bw, bh = (b[2] - b[0]) * K, (b[3] - b[1]) * K; e = .10 * max(bw, bh) + 1.5 * K; core = (xx > b[0] * K - e) & (xx < b[2] * K + e) & (yy > b[1] * K - e) & (yy < b[3] * K + e); ring = ~core; ground = np.median(c[ring], 0) if ring.sum() > 20 else skin; d = np.linalg.norm(c - ground, axis=2); th = max(30., .20 * np.linalg.norm(skin)); dark = ground.mean() < .45 * sl   # dark: a mouth in a beard
         m = _pick((d > th) & (taken[y0:y1, x0:x1] == 0), core) & core.astype(np.uint8)
-        if .15 * bw * bh < m.sum() < .86 * core.sum():
+        ys, xs = np.where(m > 0)
+        if .15 * bw * bh < m.sum() < .86 * core.sum() and m.sum() < .92 * (np.ptp(ys) + 1) * (np.ptp(xs) + 1):      # a full square is a piece of the picture, not a mouth
             cs, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); m = cv2.drawContours(m.copy(), cs, -1, 1, -1); near = cv2.dilate(m, np.ones((3, 3), np.uint8), iterations=max(1, int(1.1 * K))); in_ = cv2.erode(m, np.ones((3, 3), np.uint8)); al = np.maximum(np.clip(d / th * 1.1 - .25, 0, 1) * near, in_); ys, xs = np.where(m > 0); O.append(dict(kind="mouth", i=0, x0=x0, y0=y0, a=(al * 255).astype(np.uint8), box=[x0 + xs.min(), y0 + ys.min(), x0 + xs.max() + 1, y0 + ys.max() + 1], ink=[14., 11., 12.], beard=bool(dark)))
     E = [o for o in O if o["kind"] == "eye"]; n = len(E)
     if n == 2:      # two eyes of one face are about equally high: what one has more on top is its brow
         E.sort(key=lambda o: o["box"][3] - o["box"][1]); h0, h1 = [o["box"][3] - o["box"][1] for o in E]
-        if h1 > 1.3 * h0:
+        if h1 > 1.3 * h0 and not any(q["kind"] == "brow" and q["i"] == E[1]["i"] for q in O):
             o = E[1]; y = int(o["box"][3] - 1.08 * h0) - o["y0"]; z = o["a"].copy(); z[y:] = 0; o["a"] = o["a"].copy(); o["a"][:y] = 0; ys, xs = np.where(o["a"] > 128)
             if len(ys): o["box"] = [o["x0"] + xs.min(), o["y0"] + ys.min(), o["x0"] + xs.max() + 1, o["y0"] + ys.max() + 1]
             ys, xs = np.where(z > 128)
-            if len(ys) > 20 and not any(q["kind"] == "brow" and q["i"] == o["i"] for q in O): O.append(dict(o, kind="brow", a=z, box=[o["x0"] + xs.min(), o["y0"] + ys.min(), o["x0"] + xs.max() + 1, o["y0"] + ys.max() + 1]))
+            if len(ys) > 20: O.append(dict(o, kind="brow", a=z, box=[o["x0"] + xs.min(), o["y0"] + ys.min(), o["x0"] + xs.max() + 1, o["y0"] + ys.max() + 1]))
     if n < len(p["eyes"]) and not inside: return features(im, p, K, True)
+    got = np.zeros((H, W), np.uint8)
+    for o in O: v = got[o["y0"]:o["y0"] + o["a"].shape[0], o["x0"]:o["x0"] + o["a"].shape[1]]; np.maximum(v, o["a"], out=v)
+    for b in p["eyes"]:      # every eye whole or none: a piece of it that nobody took would stay behind when the eye moves
+        u = (slice(int(b[1] * K), max(int(b[1] * K) + 1, int(b[3] * K))), slice(int(b[0] * K), max(int(b[0] * K) + 1, int(b[2] * K)))); z = g[u].mean(2) < .50 * sl
+        if (z & (got[u] < 100)).sum() > .10 * max(1, z.sum()): n = -1
+    for o in O:      # and each of about the size it was told: an eye that took its brow, or a mouth taken for an eye, makes a broken face
+        if o["kind"] == "mouth" or o["i"] >= len(p[o["kind"] + "s"]): continue
+        b = p[o["kind"] + "s"][o["i"]]; t, v = max(b[2] - b[0], b[3] - b[1]) * K, o["box"]; w, h = v[2] - v[0], v[3] - v[1]
+        if max(w, h) > 1.75 * t + .05 * r * K or max(w, h) < .5 * t or o["kind"] == "eye" and w > 1.5 * h and b[2] - b[0] < b[3] - b[1] or math.hypot((v[0] + v[2] - (b[0] + b[2]) * K) / 2, (v[1] + v[3] - (b[1] + b[3]) * K) / 2) > .9 * t + .05 * r * K: n = -1
+    if sum(o["kind"] == "brow" for o in O) == 1 and len(p["brows"]) == 2 and len(p["eyes"]) == 2: O = [o for o in O if o["kind"] != "brow"]      # one brow alone never moves: the other one would stay behind
     return O if n == len(p["eyes"]) else [o for o in O if o["kind"] == "mouth"]
