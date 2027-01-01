@@ -395,7 +395,7 @@ def _dry_and_low(places, room):
     dry, low = [], []
     for (a, b), x in zip(places, lens):
         d = min(most(x), allow)
-        if d >= 2.0: dry.append((a, a + d))
+        if d >= 2.0: dry.append((a, b if d == x else a + d))      # the whole place: its own end, to the sample
         else: d = 0.0
         if b - a - d >= DRY_SLACK_S: low.append((a + d, b))
     return dry, low
