@@ -48,8 +48,8 @@ jobs:
           key: own-weights-v3
       - name: What the moving needs
         run: |
-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "onnxruntime>=1.20,<=1.32.0"
-          pip install -q torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "onnxruntime>=1.20,<=1.32.0" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "onnxruntime>=1.20,<=1.32.0"; }
+          pip install -q torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu      # named exactly: the version our drawings were proven with, not the list's
       - name: This machine's scenes
         env:
           PART: ${{ matrix.part }}

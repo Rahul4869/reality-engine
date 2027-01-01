@@ -15,6 +15,8 @@ def wrong(pairs):
     """The installs without the exact list. One without it is right only as the way out behind the same words with it."""
     out = []
     for k, (f, l) in enumerate(pairs):
+        if l.split(" --index-url")[0].strip() == "-q torch==2.8.0" and f == "ownmove.yml": continue      # one exact version of its own: our drawings were proven with it (1 Jan 2027)
+        if "--dry-run" in l: continue      # it installs nothing: Look Ahead asks whether the exact versions can still be had
         if FLAG not in l and not (k and pairs[k - 1] == (f, f"{l} {FLAG}")): out.append(f"{f}: {l[:90]}")
     return out
 
@@ -24,7 +26,7 @@ def test_every_install_of_every_workflow_takes_the_exact_list():
 
 
 def test_an_install_without_it_is_named():
-    assert wrong([("a.yml", "-q requests")]) and wrong([("a.yml", "-q x " + FLAG), ("a.yml", "-q y")]) and not wrong([("a.yml", "-q x " + FLAG), ("a.yml", "-q x")])
+    assert wrong([("a.yml", "-q requests")]) and wrong([("a.yml", "-q x " + FLAG), ("a.yml", "-q y")]) and not wrong([("a.yml", "-q x " + FLAG), ("a.yml", "-q x")]) and wrong([("ownmove.yml", "-q torch>=2.8")])
 
 
 def test_the_program_lies_beside_every_install():
