@@ -67,3 +67,10 @@ def test_the_rules_are_laid_over_every_scene():
     import inspect
     from whatifs import ownmove as OM
     assert "MR.apply_all(plan, j.get(\"eye\"), _L)" in inspect.getsource(OM.planned) and math.isfinite(MR.NEIGHBOUR_PX)
+
+
+def test_who_rises_does_not_push_the_crown_out_of_the_picture():
+    from whatifs import recipes as R
+    act = {"k": "pull", "at": [.5, .42], "r": [.27, .32], "d": [.01, -.045], "w": ["go", 0, 1, "back"], "head": [.5, .24, .115]}; cam = [[0, .5, .47, 1.06, 0, "io"], [1, .5, .47, 1.06, 0, "io"]]
+    for top, most in ((0.0, .004), (.1, .1), (None, .1)):
+        s = [{"cam": cam, "acts": [copy.deepcopy(act)]}]; R._crown_room(s, [{"at": [.5, .24], "r": .115, "top": top}]); d = s[0]["acts"][0]["d"]; assert d[0] == .01 and -d[1] == (most if most < .045 else .045)
