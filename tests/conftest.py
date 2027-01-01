@@ -242,6 +242,31 @@ def the_machine_road(monkeypatch):
     """2 January 2027: our own movement makes every film (MOVERS = own). The older tests are of the road of the film machine and the bought makers, whose code stays for a trial: they run it. As it ships: test_ownfilm_2jan.py, and any file with WI_ROAD=own in the environment"""
     if _test_file() not in OWN_MOVE_FILES and os.environ.get("WI_ROAD") != "own": monkeypatch.setitem(core.DEFAULTS, "MOVERS", ("modal", core.DEFAULTS["MOVERS"][1]))
 
+def _stand_in_drawing(d, names, env=None):
+    """What ownmove.drawn gives back, at once: each scene a real clip of its own length, size and rate, its painting slid across the picture, and its report."""
+    import json, subprocess
+    from whatifs import ownmove as OM, truecolour as TC
+    for n in names:
+        with open(os.path.join(d, n + ".json"), encoding="utf-8") as f: plan = json.load(f)
+        w, h = (OM.H, OM.W) if plan.get("tall") else (OM.W, OM.H); k = max(2, round(float(plan["secs"]) * OM.FPS)); big = f"scale={w + 192}:{h + 192}:force_original_aspect_ratio=increase:flags=fast_bilinear,crop={w}:{h}:x='96*n/{k}':y='48*n/{k}'"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-framerate", str(OM.FPS), "-i", os.path.join(d, plan["pic"]), "-vf", big, "-frames:v", str(k), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-pix_fmt", "yuv420p", *TC.TAGS, os.path.join(d, n + ".mp4")], check=True, timeout=120)
+        OM.strip(os.path.join(d, n + ".mp4"), os.path.join(d, n + ".jpg"), plan); yield n, {"marks": plan.get("marks") or [], "faces": [], "draw_s": 1.0}
+
+@pytest.fixture(autouse=True)
+def the_own_machines(monkeypatch):
+    """1 January 2027: a walk on our own road (WI_ROAD=own) proves the order of the steps, the money and the waits. The six machines of ownmove.yml are played by the code they really run (ownmove.part) while the film waits for them, on a clock
+    of its own; the drawing itself is a stand-in (test_wholedraw_2jan.py draws for real). Without it every walk waited forty real minutes for machines that no test starts, and then drew seventy scenes by itself."""
+    if os.environ.get("WI_ROAD") != "own" or _test_file() in OWN_MOVE_FILES: return
+    from whatifs import ownmove as OM
+    monkeypatch.setattr(OM, "drawn", _stand_in_drawing); real = OM.make
+    def make(jobs, p, wd, **how):
+        t = [0.0]
+        def sleep(s):
+            if not t[0]: [OM.part(p["id"], k) for k in range(OM.MACHINES)]
+            t[0] += s
+        return real(jobs, p, wd, **{"sleep": sleep, "clock": lambda: t[0], **how})
+    monkeypatch.setattr(OM, "make", make)
+
 def _heal_clocks():
     """Every loaded whatifs module's own now_utc binding back to the real clock: a module first imported while a test had planted core.now_utc bound the planted clock itself (from core import now_utc at import time), and no undo of core's reaches it - premise._age_days then judged a 60-day-old bench row by the planted day and let it back into the coming lists."""
     core.now_utc = _REAL_NOW
