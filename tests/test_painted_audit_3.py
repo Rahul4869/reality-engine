@@ -152,7 +152,7 @@ def test_unreadable_painted_order_tells_the_owner_once(painted, monkeypatch, tmp
     from whatifs import governor as G, notify as NT, sellers as SL
 
     sent = []
-    monkeypatch.setattr(CF, "current", lambda: painted)
+    monkeypatch.setattr(CF, "current", lambda: painted); monkeypatch.setattr(CF, "open_films", lambda: [y for y in [painted] if y])
     monkeypatch.setattr(CF, "WORK", str(tmp_path))
     monkeypatch.setattr(G, "film_holds", lambda *a: True)
     monkeypatch.setattr(G, "film_over", lambda: None)

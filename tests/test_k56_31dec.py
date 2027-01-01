@@ -44,7 +44,7 @@ def test_01_the_next_film_named_under_a_film_is_public_now(now_live):
 
 
 def test_02_the_first_comment_promises_only_a_film_with_a_public_hour(now_live, monkeypatch):
-    monkeypatch.setattr(CF, "dare_of", lambda fid: {"claim": "You would run.", "ask": "Run or stay?"}); monkeypatch.setattr(CF, "current", lambda: None); monkeypatch.setattr(CF, "_ready", lambda: [])
+    monkeypatch.setattr(CF, "dare_of", lambda fid: {"claim": "You would run.", "ask": "Run or stay?"}); monkeypatch.setattr(CF, "current", lambda: None); monkeypatch.setattr(CF, "open_films", lambda: [y for y in [None] if y]); monkeypatch.setattr(CF, "_ready", lambda: [])
     film("A", 9, hour=-9); film("MADE", 2, status=DOOR.NO_VERDICT)
     core.store().update("Specials", "id", "MADE", {"yt_id": ""})
     assert CF.coming_ask("A") == {}
