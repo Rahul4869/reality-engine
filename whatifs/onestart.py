@@ -234,6 +234,8 @@ class _One:
         if most < 1 or self.st["made"] or self.st["now"] or self.st["plan"] or self.st["no"] or PA.short_usd() < PA.SHORT_USD - 1e-9: return []      # painted by an earlier job: each has its own start
         cands = SC.pick_scenes(self.script, self.v, taken=[], n=3, now=now); got = SC.look_pick(self.script, self.v, cands, fid, limit=most, long_title=str(self.p.get("title") or ""), **_boards(SC.look_pick, self.script, cands[:3], self.wd)) if cands else []
         got = sorted(got or [], key=lambda x: (not x.get("send"), x.get("alone") is False, not x.get("loops")))      # the order in which the Short's own job takes them (scenecut._run)
+        from whatifs import samestory as SAME
+        got = SAME.openings(self.script, self.v, got)      # K80: the film's Shorts open differently
         for k, c in enumerate(got): c["early"] = {"id": f"{fid}-up{k + 1}", "at": _at(self.v, c), "sign": _sign(self.script, c)}; c["flow_up"] = {"fields": {}, "tried": {}}
         if got: self.st["plan"] = got; SC._keep(fid, self.st, now)
         return list(got)

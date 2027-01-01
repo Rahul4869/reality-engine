@@ -330,7 +330,8 @@ def _worlds_before():
 def _far_first(P):
     """These waiting papers in their own order, but one of the world of the film right before it waits behind the others, and so does one of the world of the film before that (a lost film brings the two together)."""
     ahead, had = _worlds_before(); near = (ahead + had)[:2]
-    return sorted(P, key=lambda d: 0 if not _world(d) or _world(d) not in near else 2 if _world(d) == near[0] else 1)
+    from whatifs import samestory as SAME
+    return SAME.order_papers(sorted(P, key=lambda d: 0 if not _world(d) or _world(d) not in near else 2 if _world(d) == near[0] else 1))      # K80: ... and one that runs like a film before it waits behind those that do not
 
 def _next_of(P):
     """The first of these films of the line whose world is not that of the last film begun (a film lost between them brings two of one world together); all are: the first."""
@@ -2675,6 +2676,10 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed
         raise Held(f"its script: {x}")
     finally: CW.Book._on_save = was_save; RT.ROOM = None; CW.STANDS = was_stands
     keep_book()
+    try:
+        from whatifs import samestory as SAME
+        SAME.keep(p, w)      # K80: how the film runs, on its paper, for the next ones
+    except Exception as e: log(f"comic film {p['id']}: how it runs was not kept ({scrub(e)[:100]})", "WARN", p["id"])
     try:
         from whatifs import telling as TL
         if isinstance(w.get("paper"), dict) and w["paper"].get("telling") and not method_off(): p["told_by"] = TL.mark()      # told by the present law: it may be filmed when its turn comes

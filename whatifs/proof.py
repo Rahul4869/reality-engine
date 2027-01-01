@@ -421,7 +421,11 @@ def make(pid, wd=None, now=None):
         if not change: missing.append("one line in its first and last wording (no earlier wording of a line was kept)")
         fmended = _faults_mended(paper, comic)
         if not fmended: missing.append("three faults and what was mended (our check named no fault in this film)")
-        manifest = {"id": str(pid), "title": title, "made": iso(now), "keep_until": iso(keep_until(now)),
+        try:
+            from whatifs import samestory as SAME
+            its_own = SAME.proof_lines(pid)      # K80: that every film has its own story
+        except Exception as e: its_own = []; log(f"proof of {pid}: how it runs was not read ({scrub(e)[:100]})", "WARN", pid)
+        manifest = {"id": str(pid), "its_own_story": its_own, "title": title, "made": iso(now), "keep_until": iso(keep_until(now)),
                     "idea": _clean(idea), "plots": plots, "blind_choice": blind, "readers": readers,
                     "script_versions": versions, "picture_rows": picture_rows, "stills": stills,
                     "clips": clips, "triplets": triplets, "line_change": change, "faults_mended": fmended,
