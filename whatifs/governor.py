@@ -389,11 +389,11 @@ def comic_month(now=None):
     """So many long story films may be begun this month. Job 95 (7): a month named in cell COMIC_FILMS_BY_MONTH ({"2027-01": 5}) takes its own number;
     a month without an entry, or a broken cell, follows COMIC_FILMS_MONTH."""
     from whatifs import push as PSH
-    own = PSH._by_month("COMIC_FILMS_BY_MONTH", last="9999-12").get((now or now_utc()).strftime("%Y-%m"))
+    own = PSH._by_month("COMIC_FILMS_BY_MONTH", last="9999-12", zero=True).get((now or now_utc()).strftime("%Y-%m"))
     return _mix("MIX_LONG", max(0, own if own is not None else S("COMIC_FILMS_MONTH", int)))
 
-def max_long_videos():
-    if long_first(): return comic_month()
+def max_long_videos(now=None):
+    if long_first(): return comic_month(now)      # job 104 (11): the run's own now
     return {"runway": S("RUNWAY_MAX_LONG_PER_MONTH", int), "growth": S("GROWTH_MAX_LONG_PER_MONTH", int)}.get(budget_mode(), S("STANDARD_MAX_LONG_PER_MONTH", int))
 
 def long_videos_this_month(now=None):
@@ -735,7 +735,7 @@ def long_kept(now=None, left=None, pace=True):
     import calendar
     now = now or now_utc(); days_left = calendar.monthrange(now.year, now.month)[1] - now.day + 1
     if long_first():
-        n = max(0, min(max_long_videos() - long_videos_this_month(now), days_left, _pace_left(now, days_left) if pace else days_left))
+        n = max(0, min(max_long_videos(now) - long_videos_this_month(now), days_left, _pace_left(now, days_left) if pace else days_left))
         from whatifs import paintalive as PA
         return films_carried(now, n) if pace and PA.by_machine() else n      # painted films that move: the money and the machine bound the count
     if left is None: left = max(0, min(episodes_left_this_month(), max_long_videos() - long_videos_this_month()))

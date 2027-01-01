@@ -66,7 +66,7 @@ def month_inr(now=None):
     from whatifs import comicfilm as CF
     mk = iso(now or now_utc())[:7]; ids = set()
     for r in store().rows("Cost_Log"):
-        ep = str(r.get("episode_id") or r.get("ep") or "")
+        ep = str(r.get("episode_id") or r.get("ep") or "").split("|")[0]      # job 104 (2): a row written "<id>|<part>" is the Short's too
         if ep.startswith("OS") and str(r.get("ts") or "").startswith(mk): ids.add(ep)
     p = state()["now"]
     if p and str(p.get("since") or "").startswith(mk): ids.add(p["ep"])
@@ -447,6 +447,8 @@ def run(now=None, rehearse=False, ask=None, take=None, buy=None, look=None, visi
     """One own Short as far as this job carries it; never raises. ask = the writer's and the director's ask, take = the machine, buy = the painter, look = the sheets' eye, vision = the viewer's look (the repo's fakes in a rehearsal)."""
     now = now or now_utc()
     why = due(now, rehearse)
+    if why == "off" and state()["now"]:      # job 104 (3): switched off with one half made: it is laid aside once, never left lying there
+        st = state(); return _closed(st, st["now"], now, {"ok": False, "id": st["now"]["ep"], "why": "the own Shorts were switched off before it was finished"}, failed=True)
     if why: return {"ok": False, "skipped": why}
     st = state(); p = st["now"]
     if not p:
@@ -484,7 +486,7 @@ def _make(st, p, now, ask, take, buy, look, vision):
     ups = plans(script, wd)
     if len(ups) < SCENES[0]: raise RuntimeError(f"{len(ups)} scenes have their painting")
     if any(not os.path.isfile(os.path.join(wd, u["layers"][0]["pic"])) for u in ups): raise RuntimeError("a painting is not there")
-    one = {"ep": ep, "tries": p["tries"]}; fit = lambda inr: fits(ep, inr)
+    one = p.setdefault("move", {}); one.update(ep=ep, tries=p["tries"]); fit = lambda inr: fits(ep, inr)      # job 104 (1): the move's state lives on the paper, so a later visit never buys a clip again
     plain = copy.deepcopy(ups); move = PA.phone if mover() == "machine" else heygen_move      # job 92 (1): HeyGen asks no machine
     moved = move(one, ups, script, wd, keep, fit, take=take)
     if moved < 1.0:      # every scene moves: what stands is asked once more, then it waits
@@ -521,21 +523,26 @@ def _clip_look(paths, ep, look=None):
     return out
 
 
-def prove(one, view, wd, buy, fits_, look=None):
+def prove(one, view, wd, buy, fits_, look=None, keep=None):
     """Job 92 (3): A PROOF BEFORE THE FIRST ONE. Two test clips of ONE painted scene (the Short's first whole view), judged by our own clip look. Both pass = the cell
-    OWN_SHORTS_PROOF holds the day and the Shorts go on; one refused = OWN_SHORTS_ON is put FALSE and one card says why. -> True when it passed."""
+    OWN_SHORTS_PROOF holds the day and the Shorts go on; one LOOKED AT and refused = OWN_SHORTS_ON is put FALSE and one card says why. -> True when it passed.
+    Job 104 (3): a clip the seller did not deliver is no refusal: what was bought is kept on the paper (one["proof"]), the rest is asked again at the next visit, and the
+    Short's own TRIES are the end."""
     from whatifs import notify as NT, paintalive as PA
     from whatifs.core import set_setting
-    ep = one["ep"]; pic = next((q.get("pic") for q, _at in PA.grounds(view) if q.get("pic")), None); inr = 2 * _heygen_usd() * S("USD_INR", float)
+    ep = one["ep"]; pic = next((q.get("pic") for q, _at in PA.grounds(view) if q.get("pic")), None)
+    paths = {k: x for k, x in (one.get("proof") or {}).items() if os.path.isfile(x)}; inr = (2 - len(paths)) * _heygen_usd() * S("USD_INR", float)
     if not pic or not os.path.isfile(os.path.join(wd, pic)) or not fits_(inr): return False
-    paths = {}
     for n in (1, 2):
         path = os.path.join(wd, f"proof_{n}.mp4")
-        try: buy(HEYGEN, "the painting comes alive, gentle natural movement", ep, path, start=os.path.join(wd, pic)); paths[f"proof{n}"] = path
+        if f"proof{n}" in paths: continue
+        try: buy(HEYGEN, "the painting comes alive, gentle natural movement", ep, path, start=os.path.join(wd, pic)); paths[f"proof{n}"] = path; one["proof"] = dict(paths); keep and keep()
         except Exception as e: log(f"own Short {ep}: a proof clip was not bought ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep)
-    seen = _clip_look(paths, ep, look) if len(paths) == 2 else {}
-    if len(paths) == 2 and all(seen.get(k) for k in paths): set_setting("OWN_SHORTS_PROOF", iso()); log(f"own Short {ep}: both HeyGen proof clips passed the look", "INFO", ep); return True
-    why = "a proof clip could not be bought" if len(paths) < 2 else "the clip look refused " + ("both proof clips" if not any(seen.values()) else "one of the two proof clips")
+    if len(paths) < 2: log(f"own Short {ep}: {2 - len(paths)} proof clip(s) did not come: asked again at the next visit", "INFO", ep); return False      # job 104 (3): not delivered is not refused
+    seen = _clip_look(paths, ep, look)
+    if all(seen.get(k) for k in paths): set_setting("OWN_SHORTS_PROOF", iso()); log(f"own Short {ep}: both HeyGen proof clips passed the look", "INFO", ep); return True
+    one["proof_failed"] = True; keep and keep()
+    why = "the clip look refused " + ("both proof clips" if not any(seen.values()) else "one of the two proof clips")
     set_setting("OWN_SHORTS_ON", "FALSE")
     NT.send("own_proof", f"The Shorts with a story of their own are switched off again: before the first one, two HeyGen test clips of one painted scene were made, and {why}. "
             "Nothing more is bought for them. To try again, set OWN_SHORTS_ON to TRUE.", tier="week", default="they stay off", dedupe_key="own_proof")
@@ -553,22 +560,24 @@ def heygen_move(one, ups, script, wd, keep, fits_, take=None, again=False, look=
     os.makedirs(os.path.join(wd, "fields"), exist_ok=True)
     wholes = [x for _i, _j, x in PA.views(ups) if PA.whole(x)]
     if one.get("proof_failed"): return 0.0
-    if not str(S("OWN_SHORTS_PROOF") or "").strip() and wholes and not prove(one, wholes[0], wd, buy, fits_, look): one["proof_failed"] = True; return 0.0
-    had = one.get("heygen") or {}
+    if not str(S("OWN_SHORTS_PROOF") or "").strip() and wholes and not prove(one, wholes[0], wd, buy, fits_, look, keep): return 0.0      # job 104 (3): prove marks a refusal itself
+    had = one.get("heygen") or {}; paid = one.setdefault("bought", {})      # job 104 (1): a clip bought on an earlier visit and not yet refused is never bought again
     for x in wholes:
         name = PA.name_of(x)
         if name in got or name in bought: continue
         rel, still = f"fields/alive_{name}.mp4", f"fields/alive_{name}.png"
         if name in had and os.path.isfile(os.path.join(wd, rel)): got[name] = had[name]; continue
+        if name in paid and os.path.isfile(os.path.join(wd, rel)) and os.path.isfile(os.path.join(wd, still)): bought[name] = paid[name]; continue
         pic = next((q.get("pic") for q, _at in PA.grounds(x) if q.get("pic")), None)
         if not pic or not os.path.isfile(os.path.join(wd, pic)): continue
         if not fits_(inr): log(f"own Short {ep}: no room under its own stop for another clip", "INFO", ep); break
         try: buy(HEYGEN, str(x.get("say") or x.get("seen") or "the painting comes alive, gentle natural movement"), ep, os.path.join(wd, rel), start=os.path.join(wd, pic))
         except Exception as e: log(f"own Short {ep}: a HeyGen clip was not bought ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep); continue
-        shutil.copyfile(os.path.join(wd, pic), os.path.join(wd, still)); bought[name] = {"pic": rel, "still": still, "secs": 5.0, "head": 0.0}
+        shutil.copyfile(os.path.join(wd, pic), os.path.join(wd, still)); bought[name] = paid[name] = {"pic": rel, "still": still, "secs": 5.0, "head": 0.0}; keep()      # kept after EACH bought clip
     seen = _clip_look({n: os.path.join(wd, c["pic"]) for n, c in bought.items()}, ep, look)
     got.update({n: c for n, c in bought.items() if seen.get(n)})      # a clip the look refused is not shown: the second try asks for it again
-    one["heygen"] = got
+    for n in bought: paid.pop(n, None)
+    one["heygen"] = got; keep()
     n = PA.lay(ups, {"pics": {}, "views": got}, retime=False); total = sum(1 for _ in PA.views(ups))
     log(f"own Short {ep}: {n} of its {total} views move by HeyGen", "INFO", ep)
     return n / max(1, total)

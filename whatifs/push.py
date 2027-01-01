@@ -91,14 +91,15 @@ def month_shorts():
     """{YYYY-MM: the month's Shorts count he set by his word} from cell PUSH_MONTH_SHORTS; a bad cell or entry counts as none (the rate's figure)."""
     return _by_month("PUSH_MONTH_SHORTS")
 
-def _by_month(key, last=None):
-    """{YYYY-MM: a whole number above 0} from a JSON cell; a bad cell or entry counts as none. `last` = the latest month read (job 95 (7): the films' cell reads every month)."""
+def _by_month(key, last=None, zero=False):
+    """{YYYY-MM: a whole number above 0} from a JSON cell; a bad cell or entry counts as none. `last` = the latest month read (job 95 (7): the films' cell reads every month).
+    zero=True (job 104 (8), the films' cell only): a month set to 0 is kept as 0 = none that month."""
     try: m = json.loads(S(key) or "{}")
     except Exception: m = {}
     out = {}
     for k, v in (m.items() if isinstance(m, dict) else []):
         try:
-            if len(str(k)) == 7 and str(k) <= (last or LAST_MONTH) and int(v) > 0: out[str(k)] = int(v)      # LAST_MONTH read now, not when the module loaded
+            if len(str(k)) == 7 and str(k) <= (last or LAST_MONTH) and (int(v) > 0 or zero and int(v) == 0): out[str(k)] = int(v)      # LAST_MONTH read now, not when the module loaded
         except (TypeError, ValueError): pass
     return out
 
