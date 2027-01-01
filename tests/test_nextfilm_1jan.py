@@ -49,3 +49,10 @@ def test_every_other_way_to_a_further_short_asks_the_same(late, monkeypatch):   
     monkeypatch.setattr(SC, "room", lambda now, lid="": 2); monkeypatch.setattr(LC, "scene_for", lambda: LID)
     paid(monkeypatch, False); assert SC.due(early) == ""
     paid(monkeypatch, True); assert SC.due(early) == LID
+
+
+def test_a_second_short_that_waited_twenty_days_for_the_next_film_is_still_made(late, monkeypatch):      # noqa: F811
+    """Waiting days count for nobody: while the next film is not paid for nothing of the Short is begun, so nothing of it can grow old. (One that is begun and finds no room: test_secondshort_1jan, a_short_that_finds_no_room_steps_back_and_is_not_lost.)"""
+    for d in range(0, 21, 4):
+        late.now[0] += (4 if d else 0) * D; now = late.now[0]; paid(monkeypatch, False); assert SC.due(now) == "" and not SC._state(LID)["now"] and len(SC._state(LID)["made"]) == 1, d
+    paid(monkeypatch, True); assert now.month == 1 and SC.due(now) == LID
