@@ -1703,6 +1703,19 @@ def _same_man(p, v, path):
     except Exception as e: log(f"comic film {p.get('id')}: the narrator was not measured ({type(e).__name__}: {scrub(e)[:100]})", "WARN", p.get("id"))
 
 
+def _sha(path):
+    with open(path, "rb") as f: return hashlib.sha256(f.read()).hexdigest()
+
+def _untouched_voice(p, path):
+    """Job 105: may the deep lines be lifted now? The voice is always lifted from the untouched one: a voice the paper's deep_sha names is our own lift, and its untouched copy
+    (voice.wav.untouched) is put back first; where that copy is not here, it stays as lifted (False). Any other voice is untouched: it is kept as the copy."""
+    raw = path + ".untouched"
+    if p.get("deep_sha") and _sha(path) == p["deep_sha"]:
+        if not os.path.exists(raw): return False
+        shutil.copyfile(raw, path); return True
+    shutil.copyfile(path, raw); return True
+
+
 def sound(p, script, v, wd, under=0.0, reader=None):
     """film.mp4: the silent film with the voices over the bed (shortab.mix), everything but the voices ducked under them while anybody
     speaks, and the finished file listened to against the script (whatifs/voiceheard.py): under 92 of 100 words heard or a line lost,
@@ -1716,7 +1729,9 @@ def sound(p, script, v, wd, under=0.0, reader=None):
     extra, chk, laid, out = EYE.ducks(script, v) or 0.0, None, [], at("film.mp4"); SOUNDS_LACKED.pop(p["id"], None)
     from whatifs import phonesound as PH
     if PH.on("VOICE_SAME_ON"): _same_man(p, v, at("voice.wav"))      # Job 103 B: the narrator alone, before music and before any lift
-    if PH.on("DEEP_VOICE_ON"): p["deep_lines"] = PH.deep_lines(at("voice.wav"), v["units"], "")      # Job 103 C: a deep line is heard on a phone; the narrator (who is empty) is never touched
+    if PH.on("DEEP_VOICE_ON") and _untouched_voice(p, at("voice.wav")):      # Job 105: always from the untouched voice, however often the sound is made anew
+        p["deep_lines"] = PH.deep_lines(at("voice.wav"), v["units"], "")      # Job 103 C: a deep line is heard on a phone; the narrator (who is empty) is never touched
+        p["deep_sha"] = _sha(at("voice.wav"))
     for _try in range(2):
         from whatifs import stagesound as SO; SO.LAST["alone"] = []
         laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); _duck_bed(at("bed.wav"), at("voice.wav"))
