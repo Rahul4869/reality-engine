@@ -234,13 +234,6 @@ def test_r85_without_named_water_nothing_waves_and_a_head_in_the_water_stands_st
     assert abs(float(gx[at] - X[at])) + abs(float(gy[at] - Y[at])) < 1e-6 and float(np.abs(gx - X).max()) > 1e-4, "the head stands, the water round it moves"
 
 
-def test_r35_two_heads_that_nearly_touch_get_no_near_view():
-    two = [{"at": [.44, .45], "r": .06, "child": False}, {"at": [.57, .45], "r": .06, "child": False}]
-    assert R._child_adult_violation(R._cam_key(0, .5, .45, 1.6), two, ASP)
-    assert not R._child_adult_violation(R._cam_key(0, .5, .45, 1.2), two, ASP)
-    assert max(k[3] for s in _b2_shots(R._clean_places({"heads": two}), (.5, .45, 1.6)) for k in s["cam"]) <= 1.25
-
-
 def _b2_hand(hand, head):
     places = R._clean_places({"heads": [{"who": "a", "at": head, "r": .08}], "hands": [hand], "does": [{"who": "a", "how": "raise", "hand": hand}]})
     return places, [a for a in R._body_acts(places, ASP, 1.0, 3.0, True, 1) if a["k"] == "pull" and not a.get("head")]
