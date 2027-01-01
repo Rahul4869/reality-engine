@@ -216,10 +216,11 @@ def test_the_road_of_one_scene_to_its_row(road, tmp_path, monkeypatch):
     assert not again["ok"] and len(road) == 1
 
 def test_no_room_in_the_month_nothing_is_drawn_and_the_job_is_taken_up_later(road, tmp_path, monkeypatch):
+    from whatifs import governor as GOV      # 2 Jan 2027: a Short asks for its own words and its judge, no longer for Rs 0
     _long(); _kept(tmp_path, *film()); asked = []
     monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (asked.append(est), (False, "the month is spent"))[1])
     got = SC.run(LID, NOW)
-    assert not got["ok"] and got["why"] == "the month is spent" and asked == [0.0] and road == [] and SC.due(NOW) == "" and SC.due(NOW + dt.timedelta(hours=SC.ROOM_REST_H, minutes=1)) == LID      # 1 Jan 2027: it steps back for six hours, so that the other films are asked, and is named again
+    assert not got["ok"] and got["why"] == "the month is spent" and asked == [GOV.film_short_inr()] and road == [] and SC.due(NOW) == "" and SC.due(NOW + dt.timedelta(hours=SC.ROOM_REST_H, minutes=1)) == LID      # 1 Jan 2027: it steps back for six hours, so that the other films are asked, and is named again
     monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (True, ""))
     got2 = SC.run(LID, NOW + dt.timedelta(hours=2))
     assert got2["ok"] and got2["id"] == got["id"] and len(road) == 1
