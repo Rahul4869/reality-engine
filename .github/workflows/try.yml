@@ -1,0 +1,42 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "pip install -q pytest-xdist pyyaml python-docx; python tools/plan_guard.py 2>&1 | tail -25; (WI_FAKE=1 WI_SMALL=1 WI_WORK=rh timeout 1500 python -m whatifs.cli rehearsal 2>&1 | tail -12); sed -i 's/^LOOK_TOK = .*/LOOK_TOK = (6000, 300)/' whatifs/storyrun.py; grep -n '^LOOK_TOK' whatifs/storyrun.py; echo RED PROOF OF THE LOOK PRICE; python -m pytest -q -p no:cacheprovider tests/test_price_days_24dec.py 2>&1 | tail -8"
+          - "pip install -q pytest-xdist pyyaml python-docx; timeout 3300 python -m pytest -q -n 4 --durations=4 -p no:cacheprovider tests/test_alive_asks_1jan.py tests/test_checkgate_28dec.py tests/test_covers_24dec.py tests/test_docs_current.py tests/test_firsttry_29dec.py tests/test_flex_tries_26dec.py tests/test_freepics.py tests/test_housekeeping_1jan.py tests/test_job61_doors.py tests/test_jobk22_years.py tests/test_k24b_second_30dec.py tests/test_k30_faces.py tests/test_k30_wears.py tests/test_k33_wears.py tests/test_k38_director.py tests/test_k38d_money.py tests/test_k43c_31dec.py tests/test_k52_31dec.py tests/test_longbegun_25dec.py tests/test_loudcover_27dec.py tests/test_m4_design_look.py tests/test_moneygates_28dec.py tests/test_onecount_29dec.py tests/test_own_times_27dec.py tests/test_paidonce_1jan.py tests/test_paintbuy_27dec.py tests/test_paintedcover_27dec.py tests/test_picture_later_28dec.py tests/test_private_minutes_29dec.py tests/test_retell_29dec.py tests/test_s1d_sellers.py tests/test_seams_26dec.py tests/test_stage1b_oldrests.py tests/test_stoprule_1jan.py tests/test_thumb_27dec.py tests/test_v12_v4c_1.py tests/test_viewerstep_27dec.py tests/test_whole_road_31dec.py 2>&1 | grep -v '^\\.\\|^$' | tail -90"
+          - "pip install -q pytest-xdist pyyaml python-docx; timeout 3300 python -m pytest -q -n 4 --durations=4 -p no:cacheprovider tests/test_audit2_72.py tests/test_clickkept_29dec.py tests/test_cutwords_25dec.py tests/test_duet20_pins.py tests/test_firsttry_small_1jan.py tests/test_flex_world_26dec.py tests/test_gap_a1_24dec.py tests/test_hunt_money_24dec.py tests/test_job66_switches.py tests/test_k20_picture.py tests/test_k26_named_30dec.py tests/test_k30_machine.py tests/test_k31_flow.py tests/test_k35_faults.py tests/test_k38_month.py tests/test_k38e_money.py tests/test_k44b_31dec.py tests/test_k53_31dec.py tests/test_longfirst_25dec.py tests/test_loudheld_29dec.py tests/test_m_allin_credit.py tests/test_monthcount_24dec.py tests/test_onedirection_29dec.py tests/test_ownvoices_27dec.py tests/test_paidonce_29dec.py tests/test_paintdeeds_28dec.py tests/test_paintfilm_28dec.py tests/test_plainpaper_30dec.py tests/test_read4_31dec.py tests/test_roles_b1.py tests/test_s1e_rupees.py tests/test_setjoin_25dec.py tests/test_standards_29dec.py tests/test_taken_away_26dec.py tests/test_tools_v_eleven.py tests/test_v12_v4c_5.py tests/test_voice_ages_27dec.py tests/test_wide_near_25dec.py 2>&1 | grep -v '^\\.\\|^$' | tail -90"
+          - "pip install -q pytest-xdist pyyaml python-docx; timeout 3300 python -m pytest -q -n 4 --durations=4 -p no:cacheprovider tests/test_batch2_join_22dec.py tests/test_codex1_24dec.py tests/test_dead_ends_1jan.py tests/test_falbill_1jan.py tests/test_flex_25dec.py tests/test_flowplan_30dec.py tests/test_guards_29dec.py tests/test_job45_stills_gate.py tests/test_job89.py tests/test_k20_second.py tests/test_k26_sellers.py tests/test_k30_mends.py tests/test_k33_deed.py tests/test_k36_families.py tests/test_k38_music.py tests/test_k40b_31dec.py tests/test_k46_grave.py tests/test_last_dot_29dec.py tests/test_longmoney_26dec.py tests/test_lures2_29dec.py tests/test_m_voice_label.py tests/test_monthmoney_27dec.py tests/test_onepr_g.py tests/test_p1_share.py tests/test_paidtwice_29dec.py tests/test_painted_add_28dec.py tests/test_paintmend_28dec.py tests/test_pr11_growth.py tests/test_realprice_29dec.py tests/test_rule38_29dec.py tests/test_s1j_calibrate.py tests/test_sham_29dec.py tests/test_steady_24dec.py tests/test_taken_away_long_26dec.py tests/test_unit_1jan.py tests/test_v12_v5_9.py tests/test_walk_30dec.py tests/test_yardstick_28dec.py 2>&1 | grep -v '^\\.\\|^$' | tail -90"
+          - "pip install -q pytest-xdist pyyaml python-docx; timeout 3300 python -m pytest -q -n 4 --durations=4 -p no:cacheprovider tests/test_besidehit_28dec.py tests/test_comicfilm.py tests/test_decided_28dec.py tests/test_filmroom_28dec.py tests/test_flex_books_26dec.py tests/test_free_stories_1jan.py tests/test_hitlands_1jan.py tests/test_job49_proof_prod.py tests/test_job8_flex_film_26dec.py tests/test_k23_month_money.py tests/test_k26_waits.py tests/test_k30_still.py tests/test_k33_r1.py tests/test_k37_day.py tests/test_k38_painter.py tests/test_k43_flow_31dec.py tests/test_k46_hidden.py tests/test_life4_24dec.py tests/test_lookfirst_31dec.py tests/test_m0_kinds.py tests/test_madegood_30dec.py tests/test_newworld_26dec.py tests/test_orders_out_24dec.py tests/test_paid_24dec.py tests/test_paintalive_30dec.py tests/test_painted_attack_28dec.py tests/test_paintonly_28dec.py tests/test_pr68_mends_24dec.py tests/test_realwalk_28dec.py tests/test_s1d_clips.py tests/test_safecount_29dec.py tests/test_skins_27dec.py tests/test_steady_money_1jan.py tests/test_telling_29dec.py tests/test_v11_stage_e.py tests/test_v94a.py tests/test_wayout_1jan.py 2>&1 | grep -v '^\\.\\|^$' | tail -90"
+          - "pip install -q pytest-xdist pyyaml python-docx; timeout 3300 python -m pytest -q -n 4 --durations=4 -p no:cacheprovider tests/test_checker_24dec.py tests/test_comicwrite.py tests/test_decision_proof_1jan.py tests/test_fine_30dec.py tests/test_flex_clock_26dec.py tests/test_freecredit_26dec.py tests/test_hourfilm.py tests/test_job55_own_pair.py tests/test_jobk22_second.py tests/test_k23_second_pass.py tests/test_k26_years.py tests/test_k30_waits.py tests/test_k33_r2.py tests/test_k37_record.py tests/test_k38c_music.py tests/test_k43b_31dec.py tests/test_k46_nothing_stands.py tests/test_life6_28dec.py tests/test_lookfirst_seen_1jan.py tests/test_m14_stranger_mends.py tests/test_masters_28dec.py tests/test_nowait_29dec.py tests/test_ow29_insert.py tests/test_paidlost_29dec.py tests/test_paintbuy2_28dec.py tests/test_painted_audit_3.py tests/test_paintpage_1jan.py tests/test_price_days_24dec.py tests/test_refused_24dec.py tests/test_s1d_joins.py tests/test_scenerules_1jan.py tests/test_smooth_31dec.py tests/test_steady_voice_1jan.py tests/test_tells_27dec.py tests/test_v12_owner.py tests/test_view_24dec.py tests/test_wayout_walk_1jan.py 2>&1 | grep -v '^\\.\\|^$' | tail -90"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
