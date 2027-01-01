@@ -372,9 +372,9 @@ def due(now=None):
 
 def road(text, changes):
     """The road the program takes for its own small repairs (tools/repair.py): a branch, the whole suite on Checks, the merge; only while AUTO_MERGE_REPAIRS is TRUE.
-    True when the new list is merged; False leaves the old list as it is."""
+    True when the new list is merged; None while the road is switched off; False when it was tried and did not take the list. Either way the old list stays."""
     from tools import repair as REP
-    if str(REP._setting("AUTO_MERGE_REPAIRS", "FALSE")).strip().upper() not in ("TRUE", "YES", "1", "ON"): return False
+    if str(REP._setting("AUTO_MERGE_REPAIRS", "FALSE")).strip().upper() not in ("TRUE", "YES", "1", "ON"): return None
     import time
     br = f"lock-renew-{time.strftime('%Y%m%d%H%M')}"; git = lambda *a: subprocess.run(["git", *a], cwd=ROOT, check=False).returncode == 0
     if not git("checkout", "-b", br): return False
@@ -410,8 +410,9 @@ def renew(out):
         got = trial
     changes = _changes(old, got or new)
     if got and got != old:
-        if road(_text_of(got), changes): _say(""); _mark("renewed"); return "renewed"
-        why = why or "proven, and the road of the small repairs is switched off (AUTO_MERGE_REPAIRS)"
+        went = road(_text_of(got), changes)
+        if went: _say(""); _mark("renewed"); return "renewed"
+        why = why or ("proven, and the road of the small repairs is switched off (AUTO_MERGE_REPAIRS)" if went is None else "proven, and the road of the small repairs did not take it (its checks or its merge)")
     more = f" and {len(changes) - 5} more" if len(changes) > 5 else ""
     _say((f"newer versions wait: {', '.join(changes[:5])}{more} ({why})" if changes else f"newer versions wait: {why}" if why and gone else "")[:300])
     _mark("kept"); return "kept"

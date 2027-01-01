@@ -172,7 +172,8 @@ def test_the_newer_list_goes_only_when_its_whole_proof_is_green(monkeypatch, tmp
     w = _Week(monkeypatch, tmp_path, old, new); assert L.renew(str(tmp_path / "a")) == "renewed" and "abc==1.4" in w.road[0] and w.said == [""] and w.marks == ["renewed"]
     w = _Week(monkeypatch, tmp_path, old, new, red=["sound (heard NOTHING)"]); assert L.renew(str(tmp_path / "b")) == "kept" and w.road == []
     assert len(w.said) == 1 and w.said[0].startswith("newer versions wait: abc 1.2 -> 1.4") and "sound" in w.said[0]      # ONE line, with what failed
-    w = _Week(monkeypatch, tmp_path, old, new, road_on=False); assert L.renew(str(tmp_path / "c")) == "kept" and "switched off" in w.said[0] and w.marks == ["kept"]
+    w = _Week(monkeypatch, tmp_path, old, new, road_on=None); assert L.renew(str(tmp_path / "c")) == "kept" and "switched off" in w.said[0] and w.marks == ["kept"]
+    w = _Week(monkeypatch, tmp_path, old, new, road_on=False); assert L.renew(str(tmp_path / "c2")) == "kept" and "did not take it" in w.said[0]
     w = _Week(monkeypatch, tmp_path, old, dict(old)); assert L.renew(str(tmp_path / "d")) == "kept" and w.road == [] and w.said == [""]      # nothing newer: nothing waits
 
 
@@ -222,3 +223,11 @@ def test_the_dashboard_shows_the_one_line():
     core.set_setting(L.WAITS, ""); assert DS._health()["lock_waits"] == ""
     page = open(os.path.join(ROOT, "mission_control", "mission_control.html"), encoding="utf-8").read(); assert "h.lock_waits" in page
     assert core.DEFAULTS[L.WAITS][0] == ""
+
+
+def test_the_road_is_the_small_repairs_own_and_a_gone_version_is_read_from_pips_words(monkeypatch):
+    from tools import repair as REP
+    git = []; monkeypatch.setattr(REP, "_setting", lambda k, d: "FALSE" if k == "AUTO_MERGE_REPAIRS" else d); monkeypatch.setattr(L.subprocess, "run", lambda *a, **k: git.append(a))
+    assert L.road("abc==1.0\n", ["abc 0.9 -> 1.0"]) is None and git == []      # switched off: not a branch, not a push
+    said = iter([(False, "ERROR: No matching distribution found for Abc_Lib==1.2"), (True, ""), (False, "ERROR: No matching distribution found for torch==9.9")])
+    monkeypatch.setattr(L, "_sh", lambda a, **k: next(said)); assert L.had({"abc-lib": "1.2", "xyz": "3.0", "torch": "9.9"}) == ["abc-lib", "torch"]
