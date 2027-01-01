@@ -79,9 +79,9 @@ def test_dark_and_busy_alone_buy_nothing_and_are_named_in_the_try_that_is_bought
     got, _ = bought(tmp_path, {1: ["fingers", "dark"], **{n: ["fingers"] for n in (2, 3, 4, 5)}}); assert ("loudcover1b", "fingers; dark") in got
 
 
-def test_an_unlit_hero_is_painted_again_once_a_film_and_no_more_is_tried_than_before(tmp_path, bought):
-    got, _ = bought(tmp_path, {1: ["lit"], 2: ["lit"], 3: ["lit"]}); assert [g[0] for g in got] == ["loudcover1", "loudcover2", "loudcover3", "loudcover1b"] and LC.RETRY_MOST == 2
-    got, out = bought(tmp_path, {1: ["lit"], 2: ["lit"], 3: ["lit"]}, {1: ["fingers"]}); assert out[0]["part"] == "loudcover1" and LC._colour_only(out[0])      # the better of the two stays
+def test_an_unlit_hero_is_a_note_and_buys_no_second_picture(tmp_path, bought):      # K83 (1 Jan 2027, his item 1931: no petty second tries)
+    got, out = bought(tmp_path, {1: ["lit"], 2: ["lit"], 3: ["lit"]}); assert [g[0] for g in got] == ["loudcover1", "loudcover2", "loudcover3"] and LC.RETRY_MOST == 2
+    assert out[0]["part"] == "loudcover1" and LC._colour_only(out[0])
 
 
 # ------------------------------------------------------------------ learning from our own clicks
