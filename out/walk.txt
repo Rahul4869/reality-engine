@@ -1,0 +1,362 @@
+== film 525s: film done; spent 408.44; writing 136.26; left_out None
+  v1 book the voices from piece 1 Rs 53.96 (spent 0.00)
+  v1 call voice
+  v1 book the voices from piece 2 Rs 48.25 (spent 8.85)
+  v1 call voice
+  v1 book the voices from piece 3 Rs 42.45 (spent 17.69)
+  v1 call voice
+  v1 book the voices from piece 4 Rs 36.60 (spent 26.54)
+  v1 call voice
+  v1 book the voices from piece 5 Rs 30.89 (spent 35.38)
+  v1 call voice
+  v1 book the voices from piece 6 Rs 25.08 (spent 44.23)
+  v1 call voice
+  v1 book the voices from piece 7 Rs 19.23 (spent 53.07)
+  v1 call voice
+  v1 book the voices from piece 8 Rs 13.53 (spent 61.92)
+  v1 call voice
+  v1 book the voices from piece 9 Rs 3.84 (spent 70.76)
+  v1 call voice
+  v1 note later=132.1 check=22.0 covers_door=38.3 beside=1.1 spent=73.7 part_most=36.7 parts=5 lines=175
+  v1 note OPEN  booked=0.0
+  v1 note later=132.1 check=22.0 covers_door=38.3 beside=1.1 spent=73.7 part_most=36.7 parts=5 lines=175
+  v1 note OPEN  booked=0.0
+  v1 call master_acting
+  v1 cost master_acting 6.00
+  v1 call master_light
+  v1 cost master_light 6.00
+  v1 note later=132.1 check=22.0 covers_door=38.3 beside=1.1 spent=85.7 part_most=36.7 parts=5 lines=175
+  v1 note OPEN  booked=0.0
+  v1 note later=132.1 check=22.0 covers_door=38.3 beside=1.1 spent=85.7 part_most=36.7 parts=5 lines=175
+  v1 note OPEN  booked=0.0
+  v1 call paint_sheets
+  v1 note sheets asked direct: LATER=('SCREAL525F', True) wait=False
+  v1 book 3 painted sheets Rs 17.11 (spent 161.48)
+  v1 note later=132.1 check=22.0 covers_door=38.3 beside=1.1 spent=161.5 part_most=36.7 parts=5 lines=175
+  v1 note OPEN  booked=0.0
+  v1 note later=132.1 check=22.0 covers_door=38.3 beside=1.1 spent=161.5 part_most=36.7 parts=5 lines=175
+  v1 note OPEN  booked=0.0
+  v1 call picture paint_screal525f_fig_ana
+  v1 book a painted sheet Rs 0.66 (spent 169.74)
+  v1 call sheet points look
+  v1 note later=132.1 check=22.0 covers_door=38.3 beside=1.1 spent=169.7 part_most=36.7 parts=5 lines=175
+  v1 note OPEN  booked=4.7
+  v1 note later=132.1 check=22.0 covers_door=38.3 beside=1.1 spent=169.7 part_most=36.7 parts=5 lines=175
+  v1 note OPEN  booked=4.7
+  v1 call picture paint_screal525f_fig_ben
+  v1 book a painted sheet Rs 0.66 (spent 178.00)
+  v1 call sheet points look
+  v1 call picture paint_screal525f_place_yard
+  v1 book 1 painted sheets Rs 5.92 (spent 183.93)
+  v1 note later=132.1 check=22.0 covers_door=38.3 beside=1.1 spent=183.9 part_most=36.7 parts=5 lines=175
+  v1 note OPEN  booked=14.0
+  v1 note later=132.1 check=22.0 covers_door=38.3 beside=1.1 spent=183.9 part_most=36.7 parts=5 lines=175
+  v1 note OPEN  booked=14.0
+  v1 call picture paint_screal525f_faces_ana
+  v1 book a painted sheet Rs 0.66 (spent 192.19)
+  v1 call sheet points look
+  v1 note later=132.1 check=22.0 covers_door=38.3 beside=1.1 spent=192.2 part_most=36.7 parts=5 lines=175
+  v1 note OPEN  booked=18.7
+  v1 call paint_shots x2
+  v1 note faults 12: shot 9: 'ana' makes the same move as in shot 1 (the same poses along the same way): take o | shot 10: 'ana' makes the same move as in shot 2 (the same poses along the same way): take  | shot 11: 'ana' makes the same move as in shot 3 (the same poses along the same way): take  | shot 12: 'ana' makes the same move as in shot 4 (the same poses along the same way): take  | shot 13: 'ana' makes the same move as in shot 1 (the same poses along the same way): take  | shot 14: 'ben' makes the same move as in shot 6 (the same poses along the same way): take 
+  v1 call paint_shots x2
+  v1 note faults 20: shot 21: 'ana' makes the same move as in shot 2 (the same poses along the same way): take  | shot 22: 'ana' makes the same move as in shot 3 (the same poses along the same way): take  | shot 23: 'ben' makes the same move as in shot 8 (the same poses along the same way): take  | shot 24: 'ben' makes the same move as in shot 5 (the same poses along the same way): take  | shot 25: 'ben' makes the same move as in shot 6 (the same poses along the same way): take  | shot 26: 'ben' makes the same move as in shot 7 (the same poses along the same way): take 
+  v1 call paint_shots x2
+  v1 note faults 21: shot 44: (cause) the first deed must show its cause in one shot: a layer of the doer, a ca | shot 41: 'ben' makes the same move as in shot 8 (the same poses along the same way): take  | shot 42: 'ben' makes the same move as in shot 5 (the same poses along the same way): take  | shot 43: 'ben' makes the same move as in shot 6 (the same poses along the same way): take  | shot 44: 'ben' makes the same move as in shot 7 (the same poses along the same way): take  | shot 45: 'ana' makes the same move as in shot 4 (the same poses along the same way): take 
+  v1 call paint_shots x2
+  v1 note faults 20: shot 61: 'ben' makes the same move as in shot 6 (the same poses along the same way): take  | shot 62: 'ben' makes the same move as in shot 7 (the same poses along the same way): take  | shot 63: 'ana' makes the same move as in shot 4 (the same poses along the same way): take  | shot 64: 'ana' makes the same move as in shot 1 (the same poses along the same way): take  | shot 65: 'ana' makes the same move as in shot 2 (the same poses along the same way): take  | shot 66: 'ana' makes the same move as in shot 3 (the same poses along the same way): take 
+  v1 call paint_shots x2
+  v1 note faults 8: shot 81: 'ana' makes the same move as in shot 4 (the same poses along the same way): take  | shot 82: 'ana' makes the same move as in shot 1 (the same poses along the same way): take  | shot 83: 'ana' makes the same move as in shot 2 (the same poses along the same way): take  | shot 84: 'ana' makes the same move as in shot 3 (the same poses along the same way): take  | shot 85: 'ana' makes the same move as in shot 4 (the same poses along the same way): take  | shot 86: 'ben' makes the same move as in shot 5 (the same poses along the same way): take 
+  v1 call master_sound
+  v1 cost master_sound 8.00
+  v1 call render, sheets ordered=False wait=False
+  v1 book the viewer's looks Rs 15.85 (spent 306.19)
+  v1 call viewer strips
+  v1 call viewer tired x2
+  v1 book the stranger's look Rs 26.48 (spent 332.67)
+  v1 book the beside-hit look Rs 1.15 (spent 333.82)
+  v1 call beside-hit
+  v1 book a look of its check Rs 31.83 (spent 355.83)
+  v1 call check
+  v1 book the loud cover ideas Rs 14.00 (spent 369.83)
+  v1 call ask loud_cover
+  v1 book 3 loud covers Rs 10.53 (spent 369.83)
+  v1 call picture loud x3
+  v1 call loud cover look
+  v1 call more_titles
+  v1 call door
+  WARN comic film SCREAL525F: its voices are slower than the films that win: line 0: 1.2 s of rest before the reply, at most 0.5 without a hold; line 1: 1.2 s of rest before the reply, at most 0.5 witho
+  WARN comic film SCREAL525F: not at our best: its story has no kind: it was told for no viewer of its own
+== film 500s: film done; spent 431.79; writing 136.26; left_out None
+  v1 book the voices from piece 1 Rs 51.48 (spent 136.26)
+  v1 call voice
+  v1 book the voices from piece 2 Rs 45.77 (spent 145.11)
+  v1 call voice
+  v1 book the voices from piece 3 Rs 39.97 (spent 153.95)
+  v1 call voice
+  v1 book the voices from piece 4 Rs 34.12 (spent 162.80)
+  v1 call voice
+  v1 book the voices from piece 5 Rs 28.41 (spent 171.64)
+  v1 call voice
+  v1 book the voices from piece 6 Rs 22.60 (spent 180.49)
+  v1 call voice
+  v1 book the voices from piece 7 Rs 16.75 (spent 189.33)
+  v1 call voice
+  v1 book the voices from piece 8 Rs 10.48 (spent 198.18)
+  v1 call voice
+  v1 note later=126.2 check=21.4 covers_door=37.7 beside=1.1 spent=206.2 part_most=36.7 parts=5 lines=166
+  v1 note OPEN  booked=0.0
+  v1 note later=126.2 check=21.4 covers_door=37.7 beside=1.1 spent=206.2 part_most=36.7 parts=5 lines=166
+  v1 note OPEN  booked=0.0
+  v1 call order master_acting
+  v1 call order master_light
+  v1 wait order out
+  v2 call master_acting
+  v2 cost master_acting 3.00
+  v2 call master_light
+  v2 cost master_light 3.00
+  v2 note later=126.2 check=21.4 covers_door=37.7 beside=1.1 spent=212.2 part_most=36.7 parts=5 lines=166
+  v2 note OPEN  booked=0.0
+  v2 note later=126.2 check=21.4 covers_door=37.7 beside=1.1 spent=212.2 part_most=36.7 parts=5 lines=166
+  v2 note OPEN  booked=0.0
+  v2 call order paint_sheets
+  v2 wait order out
+  v3 note later=126.2 check=21.4 covers_door=37.7 beside=1.1 spent=212.2 part_most=36.7 parts=5 lines=166
+  v3 note OPEN  booked=0.0
+  v3 note later=126.2 check=21.4 covers_door=37.7 beside=1.1 spent=212.2 part_most=36.7 parts=5 lines=166
+  v3 note OPEN  booked=0.0
+  v3 call paint_sheets
+  v3 cost paint_sheets 9.00
+  v3 book 3 painted sheets Rs 17.11 (spent 290.94)
+  v3 note later=126.2 check=21.4 covers_door=37.7 beside=1.1 spent=290.9 part_most=36.7 parts=5 lines=166
+  v3 note OPEN  booked=0.0
+  v3 note later=126.2 check=21.4 covers_door=37.7 beside=1.1 spent=290.9 part_most=36.7 parts=5 lines=166
+  v3 note OPEN  booked=0.0
+  v3 call picture paint_screal500_fig_ana
+  v3 book a painted sheet Rs 0.66 (spent 291.60)
+  v3 call sheet points look
+  v3 note later=126.2 check=21.4 covers_door=37.7 beside=1.1 spent=291.6 part_most=36.7 parts=5 lines=166
+  v3 note OPEN  booked=4.7
+  v3 note later=126.2 check=21.4 covers_door=37.7 beside=1.1 spent=291.6 part_most=36.7 parts=5 lines=166
+  v3 note OPEN  booked=4.7
+  v3 call picture paint_screal500_fig_ben
+  v3 book a painted sheet Rs 0.66 (spent 292.26)
+  v3 call sheet points look
+  v3 call picture paint_screal500_place_yard
+  v3 book 1 painted sheets Rs 5.92 (spent 298.19)
+  v3 note later=126.2 check=21.4 covers_door=37.7 beside=1.1 spent=298.2 part_most=36.7 parts=5 lines=166
+  v3 note OPEN  booked=14.0
+  v3 note later=126.2 check=21.4 covers_door=37.7 beside=1.1 spent=298.2 part_most=36.7 parts=5 lines=166
+  v3 note OPEN  booked=14.0
+  v3 call picture paint_screal500_faces_ana
+  v3 book a painted sheet Rs 0.66 (spent 298.85)
+  v3 call sheet points look
+  v3 note later=126.2 check=21.4 covers_door=37.7 beside=1.1 spent=298.8 part_most=36.7 parts=5 lines=166
+  v3 note OPEN  booked=18.7
+  v3 call paint_shots x5
+  v3 call order master_sound
+  v3 wait order out
+  v4 call master_sound
+  v4 cost master_sound 4.00
+  v4 call render, sheets ordered=True wait=True
+  v4 book the viewer's looks Rs 15.74 (spent 358.85)
+  v4 call viewer strips
+  v4 call viewer tired x2
+  v4 book the stranger's look Rs 25.85 (spent 384.70)
+  v4 book the beside-hit look Rs 1.15 (spent 385.85)
+  v4 call beside-hit
+  v4 book a look of its check Rs 31.20 (spent 407.26)
+  v4 call check
+  v4 book the loud cover ideas Rs 14.00 (spent 421.26)
+  v4 call ask loud_cover
+  v4 book 3 loud covers Rs 10.53 (spent 421.26)
+  v4 call picture loud x3
+  v4 call loud cover look
+  v4 call more_titles
+  v4 call door
+  WARN comic film SCREAL500: its voices are slower than the films that win: line 0: 1.2 s of rest before the reply, at most 0.5 without a hold; line 1: 1.2 s of rest before the reply, at most 0.5 withou
+  WARN comic film SCREAL500: not at our best: its story has no kind: it was told for no viewer of its own
+== film 500s: film done; spent 442.30; writing 136.26; left_out ['two more titles']
+  v1 book the voices from piece 1 Rs 51.48 (spent 136.26)
+  v1 call voice
+  v1 book the voices from piece 2 Rs 45.77 (spent 145.11)
+  v1 call voice
+  v1 book the voices from piece 3 Rs 39.97 (spent 153.95)
+  v1 call voice
+  v1 book the voices from piece 4 Rs 34.12 (spent 162.80)
+  v1 call voice
+  v1 book the voices from piece 5 Rs 28.41 (spent 171.64)
+  v1 call voice
+  v1 book the voices from piece 6 Rs 22.60 (spent 180.49)
+  v1 call voice
+  v1 book the voices from piece 7 Rs 16.75 (spent 189.33)
+  v1 call voice
+  v1 book the voices from piece 8 Rs 10.48 (spent 198.18)
+  v1 call voice
+  v1 note later=133.4 check=26.8 covers_door=38.3 beside=2.3 spent=206.2 part_most=36.7 parts=5 lines=166
+  v1 note OPEN  booked=0.0
+  v1 note later=133.4 check=26.8 covers_door=38.3 beside=2.3 spent=206.2 part_most=36.7 parts=5 lines=166
+  v1 note OPEN  booked=0.0
+  v1 call order master_acting
+  v1 call order master_light
+  v1 wait order out
+  v2 call master_acting
+  v2 cost master_acting 3.00
+  v2 call master_light
+  v2 cost master_light 3.00
+  v2 note later=133.4 check=26.8 covers_door=38.3 beside=2.3 spent=212.2 part_most=36.7 parts=5 lines=166
+  v2 note OPEN  booked=0.0
+  v2 note later=133.4 check=26.8 covers_door=38.3 beside=2.3 spent=212.2 part_most=36.7 parts=5 lines=166
+  v2 note OPEN  booked=0.0
+  v2 note later=133.4 check=26.8 covers_door=38.3 beside=2.3 spent=212.2 part_most=36.7 parts=5 lines=166
+  v2 note OPEN  booked=0.0
+  v2 note later=133.4 check=26.8 covers_door=38.3 beside=2.3 spent=212.2 part_most=36.7 parts=5 lines=166
+  v2 note OPEN  booked=0.0
+  v2 note later=133.4 check=26.8 covers_door=38.3 beside=2.3 spent=212.2 part_most=36.7 parts=5 lines=166
+  v2 note OPEN  booked=0.0
+  v2 call order paint_sheets
+  v2 wait order out
+  v3 note later=133.4 check=26.8 covers_door=38.3 beside=2.3 spent=212.2 part_most=36.7 parts=5 lines=166
+  v3 note OPEN  booked=0.0
+  v3 note later=133.4 check=26.8 covers_door=38.3 beside=2.3 spent=212.2 part_most=36.7 parts=5 lines=166
+  v3 note OPEN  booked=0.0
+  v3 note later=133.4 check=26.8 covers_door=38.3 beside=2.3 spent=212.2 part_most=36.7 parts=5 lines=166
+  v3 note OPEN  booked=0.0
+  v3 note later=133.4 check=26.8 covers_door=38.3 beside=2.3 spent=212.2 part_most=36.7 parts=5 lines=166
+  v3 note OPEN  booked=0.0
+  v3 note later=133.4 check=26.8 covers_door=38.3 beside=2.3 spent=212.2 part_most=36.7 parts=5 lines=166
+  v3 note OPEN  booked=0.0
+  v3 call paint_sheets
+  v3 cost paint_sheets 9.00
+  v3 book 3 painted sheets Rs 18.43 (spent 292.26)
+  v3 call picture paint_screal500y_fig_ana
+  v3 book a painted sheet Rs 1.32 (spent 293.58)
+  v3 call sheet points look
+  v3 call picture paint_screal500y_fig_ben
+  v3 book a painted sheet Rs 1.32 (spent 294.90)
+  v3 call sheet points look
+  v3 call picture paint_screal500y_place_yard
+  v3 book 1 painted sheets Rs 6.58 (spent 301.49)
+  v3 call picture paint_screal500y_faces_ana
+  v3 book a painted sheet Rs 1.32 (spent 302.81)
+  v3 call sheet points look
+  v3 note later=133.4 check=26.8 covers_door=38.3 beside=2.3 spent=302.8 part_most=36.7 parts=5 lines=166
+  v3 note OPEN  booked=18.7
+  v3 call paint_shots x5
+  v3 call order master_sound
+  v3 wait order out
+  v4 call master_sound
+  v4 cost master_sound 4.00
+  v4 call render, sheets ordered=True wait=True
+  v4 book the viewer's looks Rs 31.48 (spent 362.81)
+  v4 call viewer strips
+  v4 call viewer tired x2
+  v4 book the stranger's look Rs 25.85 (spent 388.66)
+  v4 book the beside-hit look Rs 2.31 (spent 390.97)
+  v4 call beside-hit
+  v4 book a look of its check Rs 36.59 (spent 417.77)
+  v4 call check
+  v4 book the loud cover ideas Rs 14.00 (spent 431.77)
+  v4 call ask loud_cover
+  v4 book 3 loud covers Rs 10.53 (spent 442.30)
+  v4 call picture loud x3
+  v4 call loud cover look
+  v4 note later=30.8 check=26.8 covers_door=0.0 beside=2.3 spent=442.3 part_most=36.7 parts=5 lines=166
+  v4 note OPEN  booked=32.8
+  v4 note later=30.8 check=26.8 covers_door=0.0 beside=2.3 spent=442.3 part_most=36.7 parts=5 lines=166
+  v4 note OPEN  booked=32.8
+  v4 note FELL two more titles spent=442.3 later=30.8 sheets=169.7
+  v4 call door
+  WARN comic film SCREAL500Y: its voices are slower than the films that win: line 0: 1.2 s of rest before the reply, at most 0.5 without a hold; line 1: 1.2 s of rest before the reply, at most 0.5 witho
+  WARN comic film SCREAL500Y: not at our best: left out for the money: two more titles; its story has no kind: it was told for no viewer of its own
+== film 525s: film done; spent 436.80; writing 136.26; left_out None
+  v1 book the voices from piece 1 Rs 53.96 (spent 136.26)
+  v1 call voice
+  v1 book the voices from piece 2 Rs 48.25 (spent 145.11)
+  v1 call voice
+  v1 book the voices from piece 3 Rs 42.45 (spent 153.95)
+  v1 call voice
+  v1 book the voices from piece 4 Rs 36.60 (spent 162.80)
+  v1 call voice
+  v1 book the voices from piece 5 Rs 30.89 (spent 171.64)
+  v1 call voice
+  v1 book the voices from piece 6 Rs 25.08 (spent 180.49)
+  v1 call voice
+  v1 book the voices from piece 7 Rs 19.23 (spent 189.33)
+  v1 call voice
+  v1 book the voices from piece 8 Rs 13.53 (spent 198.18)
+  v1 call voice
+  v1 book the voices from piece 9 Rs 3.84 (spent 207.02)
+  v1 call voice
+  v1 note later=128.1 check=22.0 covers_door=38.3 beside=1.1 spent=210.0 part_most=36.7 parts=5 lines=175
+  v1 note OPEN  booked=0.0
+  v1 note later=128.1 check=22.0 covers_door=38.3 beside=1.1 spent=210.0 part_most=36.7 parts=5 lines=175
+  v1 note OPEN  booked=0.0
+  v1 call order master_acting
+  v1 call order master_light
+  v1 wait order out
+  v2 call master_acting
+  v2 cost master_acting 3.00
+  v2 call master_light
+  v2 cost master_light 3.00
+  v2 note later=128.1 check=22.0 covers_door=38.3 beside=1.1 spent=216.0 part_most=36.7 parts=5 lines=175
+  v2 note OPEN  booked=0.0
+  v2 note later=128.1 check=22.0 covers_door=38.3 beside=1.1 spent=216.0 part_most=36.7 parts=5 lines=175
+  v2 note OPEN  booked=0.0
+  v2 call order paint_sheets
+  v2 wait order out
+  v3 note later=128.1 check=22.0 covers_door=38.3 beside=1.1 spent=216.0 part_most=36.7 parts=5 lines=175
+  v3 note OPEN  booked=0.0
+  v3 note later=128.1 check=22.0 covers_door=38.3 beside=1.1 spent=216.0 part_most=36.7 parts=5 lines=175
+  v3 note OPEN  booked=0.0
+  v3 call paint_sheets
+  v3 cost paint_sheets 9.00
+  v3 book 3 painted sheets Rs 17.11 (spent 294.74)
+  v3 note later=128.1 check=22.0 covers_door=38.3 beside=1.1 spent=294.7 part_most=36.7 parts=5 lines=175
+  v3 note OPEN  booked=0.0
+  v3 note later=128.1 check=22.0 covers_door=38.3 beside=1.1 spent=294.7 part_most=36.7 parts=5 lines=175
+  v3 note OPEN  booked=0.0
+  v3 call picture paint_screal525_fig_ana
+  v3 book a painted sheet Rs 0.66 (spent 295.40)
+  v3 call sheet points look
+  v3 note later=128.1 check=22.0 covers_door=38.3 beside=1.1 spent=295.4 part_most=36.7 parts=5 lines=175
+  v3 note OPEN  booked=4.7
+  v3 note later=128.1 check=22.0 covers_door=38.3 beside=1.1 spent=295.4 part_most=36.7 parts=5 lines=175
+  v3 note OPEN  booked=4.7
+  v3 call picture paint_screal525_fig_ben
+  v3 book a painted sheet Rs 0.66 (spent 296.06)
+  v3 call sheet points look
+  v3 call picture paint_screal525_place_yard
+  v3 book 1 painted sheets Rs 5.92 (spent 301.98)
+  v3 note later=128.1 check=22.0 covers_door=38.3 beside=1.1 spent=302.0 part_most=36.7 parts=5 lines=175
+  v3 note OPEN  booked=14.0
+  v3 note later=128.1 check=22.0 covers_door=38.3 beside=1.1 spent=302.0 part_most=36.7 parts=5 lines=175
+  v3 note OPEN  booked=14.0
+  v3 call picture paint_screal525_faces_ana
+  v3 book a painted sheet Rs 0.66 (spent 302.64)
+  v3 call sheet points look
+  v3 note later=128.1 check=22.0 covers_door=38.3 beside=1.1 spent=302.6 part_most=36.7 parts=5 lines=175
+  v3 note OPEN  booked=18.7
+  v3 call paint_shots x5
+  v3 call order master_sound
+  v3 wait order out
+  v4 call master_sound
+  v4 cost master_sound 4.00
+  v4 call render, sheets ordered=True wait=True
+  v4 book the viewer's looks Rs 15.85 (spent 362.64)
+  v4 call viewer strips
+  v4 call viewer tired x2
+  v4 book the stranger's look Rs 26.48 (spent 389.12)
+  v4 book the beside-hit look Rs 1.15 (spent 390.27)
+  v4 call beside-hit
+  v4 book a look of its check Rs 31.83 (spent 412.27)
+  v4 call check
+  v4 book the loud cover ideas Rs 14.00 (spent 426.27)
+  v4 call ask loud_cover
+  v4 book 3 loud covers Rs 10.53 (spent 426.27)
+  v4 call picture loud x3
+  v4 call loud cover look
+  v4 call more_titles
+  v4 call door
+  WARN comic film SCREAL525: its voices are slower than the films that win: line 0: 1.2 s of rest before the reply, at most 0.5 without a hold; line 1: 1.2 s of rest before the reply, at most 0.5 withou
+  WARN comic film SCREAL525: not at our best: its story has no kind: it was told for no viewer of its own
