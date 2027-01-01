@@ -1,0 +1,38 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf'; pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; cp -r fonts /tmp/f; git clone -q https://github.com/Rahul4869/reality-engine /tmp/re; cd /tmp/re; git checkout -q dc5e1682; cp -r /tmp/f fonts; git show 69afbc12:tools/sweep.py > tools/sweep.py; echo aW1wb3J0IHJ1bnB5LHN5cyxkYXRldGltZSBhcyBkdApzeXMuYXJndj1bInRvb2xzL3N3ZWVwLnB5IiwiLS1vbmUiLCJFUDIwOTkwMTAxMDkwMCIsIi0td29yayIsc3lzLmFyZ3ZbMV0sIi0tcmVwbyIsIi4iLCItLXNhbHZvIl07IHN5cy5wYXRoLmluc2VydCgwLCIuIikKaW1wb3J0IG9zOyBvcy5lbnZpcm9uLnVwZGF0ZShXSV9GQUtFPSIxIixXSV9TTUFMTD0iMSIpCmZyb20gd2hhdGlmcy5vcmcgaW1wb3J0IHNhbHZvIGFzIFNBTAp3YXM9U0FMLmZsYWdzaGlwX2R1ZQpkZWYgZHVlKG5vdz1Ob25lKToKICAgIGZyb20gd2hhdGlmcyBpbXBvcnQgZ292ZXJub3IgYXMgRwogICAgZnJvbSB3aGF0aWZzLm1hbmFnZSBpbXBvcnQgbmV4dF9zbG90cwogICAgcj13YXMobm93KQogICAgdHJ5OgogICAgICAgIG49bm93IG9yIFNBTC5ub3dfdXRjKCk7IHNsPW5leHRfc2xvdHMoMixuKTsgYT0oRy5tYXhfbG9uZ192aWRlb3MoKSxTQUwuUygiU0hPUlRTX1BFUl9NT05USCIsaW50KSk7IGY9Ry5tb250aF9maXQoKmEsbm93PW4pOyBleD1HLmZ1bGxfZXBpc29kZV9pbnIoKSpTQUwuUygiQlVER0VUX1NBRkVUWV9NQVJHSU4iLGZsb2F0KTsgZz1HLm1vbnRoX2ZpdCgqYSxleHRyYV9pbnI9ZXgsbm93PW4pCiAgICAgICAgcHJpbnQoIlBST0JFIGR1ZSIsciwicmVhZHkiLFNBTC5fcmVhZHkoKSwic2xvdHMiLFtzdHIoeCkgZm9yIHggaW4gc2xdLCJuIixhLCJleHRyYSIscm91bmQoZXgpLCJmaXQiLHtrOnYgZm9yIGssdiBpbiBmLml0ZW1zKCkgaWYgaXNpbnN0YW5jZSh2LChpbnQsZmxvYXQsYm9vbCkpfSwiZml0K2V4dHJhIixnLmdldCgiZml0cyIpLHtrOnYgZm9yIGssdiBpbiBnLml0ZW1zKCkgaWYgaXNpbnN0YW5jZSh2LChpbnQsZmxvYXQsYm9vbCkpfSkKICAgIGV4Y2VwdCBFeGNlcHRpb24gYXMgZTogcHJpbnQoIlBST0JFIGVyciIscmVwcihlKSkKICAgIHJldHVybiByClNBTC5mbGFnc2hpcF9kdWU9ZHVlCnN0PVNBTC5zZXRfc2V0dGluZwpkZWYgcHV0KGssdiwqYSwqKmt3KToKICAgIGlmICJTQUxWTyIgaW4gc3RyKGspOiBwcmludCgiUFJPQkUgc2V0IixrLHYpCiAgICByZXR1cm4gc3Qoayx2LCphLCoqa3cpClNBTC5zZXRfc2V0dGluZz1wdXQKcnVucHkucnVuX3BhdGgoInRvb2xzL3N3ZWVwLnB5IixydW5fbmFtZT0iX19tYWluX18iKQo= | base64 -d > probe.py; date -u; python probe.py /tmp/w > /tmp/o.txt 2>&1; grep -aE 'PROBE|flagship|Part 2' /tmp/o.txt | cut -c1-1200 | head -30; grep -a '^RESULT' /tmp/o.txt | grep -aoE '\"(outcome|error|salvo)\": \"[^\"]{0,300}'"
+          - "mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf'; pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; cp -r fonts /tmp/f; git clone -q https://github.com/Rahul4869/reality-engine /tmp/re; cd /tmp/re; git checkout -q 69afbc12; cp -r /tmp/f fonts; git show 69afbc12:tools/sweep.py > tools/sweep.py; echo aW1wb3J0IHJ1bnB5LHN5cyxkYXRldGltZSBhcyBkdApzeXMuYXJndj1bInRvb2xzL3N3ZWVwLnB5IiwiLS1vbmUiLCJFUDIwOTkwMTAxMDkwMCIsIi0td29yayIsc3lzLmFyZ3ZbMV0sIi0tcmVwbyIsIi4iLCItLXNhbHZvIl07IHN5cy5wYXRoLmluc2VydCgwLCIuIikKaW1wb3J0IG9zOyBvcy5lbnZpcm9uLnVwZGF0ZShXSV9GQUtFPSIxIixXSV9TTUFMTD0iMSIpCmZyb20gd2hhdGlmcy5vcmcgaW1wb3J0IHNhbHZvIGFzIFNBTAp3YXM9U0FMLmZsYWdzaGlwX2R1ZQpkZWYgZHVlKG5vdz1Ob25lKToKICAgIGZyb20gd2hhdGlmcyBpbXBvcnQgZ292ZXJub3IgYXMgRwogICAgZnJvbSB3aGF0aWZzLm1hbmFnZSBpbXBvcnQgbmV4dF9zbG90cwogICAgcj13YXMobm93KQogICAgdHJ5OgogICAgICAgIG49bm93IG9yIFNBTC5ub3dfdXRjKCk7IHNsPW5leHRfc2xvdHMoMixuKTsgYT0oRy5tYXhfbG9uZ192aWRlb3MoKSxTQUwuUygiU0hPUlRTX1BFUl9NT05USCIsaW50KSk7IGY9Ry5tb250aF9maXQoKmEsbm93PW4pOyBleD1HLmZ1bGxfZXBpc29kZV9pbnIoKSpTQUwuUygiQlVER0VUX1NBRkVUWV9NQVJHSU4iLGZsb2F0KTsgZz1HLm1vbnRoX2ZpdCgqYSxleHRyYV9pbnI9ZXgsbm93PW4pCiAgICAgICAgcHJpbnQoIlBST0JFIGR1ZSIsciwicmVhZHkiLFNBTC5fcmVhZHkoKSwic2xvdHMiLFtzdHIoeCkgZm9yIHggaW4gc2xdLCJuIixhLCJleHRyYSIscm91bmQoZXgpLCJmaXQiLHtrOnYgZm9yIGssdiBpbiBmLml0ZW1zKCkgaWYgaXNpbnN0YW5jZSh2LChpbnQsZmxvYXQsYm9vbCkpfSwiZml0K2V4dHJhIixnLmdldCgiZml0cyIpLHtrOnYgZm9yIGssdiBpbiBnLml0ZW1zKCkgaWYgaXNpbnN0YW5jZSh2LChpbnQsZmxvYXQsYm9vbCkpfSkKICAgIGV4Y2VwdCBFeGNlcHRpb24gYXMgZTogcHJpbnQoIlBST0JFIGVyciIscmVwcihlKSkKICAgIHJldHVybiByClNBTC5mbGFnc2hpcF9kdWU9ZHVlCnN0PVNBTC5zZXRfc2V0dGluZwpkZWYgcHV0KGssdiwqYSwqKmt3KToKICAgIGlmICJTQUxWTyIgaW4gc3RyKGspOiBwcmludCgiUFJPQkUgc2V0IixrLHYpCiAgICByZXR1cm4gc3Qoayx2LCphLCoqa3cpClNBTC5zZXRfc2V0dGluZz1wdXQKcnVucHkucnVuX3BhdGgoInRvb2xzL3N3ZWVwLnB5IixydW5fbmFtZT0iX19tYWluX18iKQo= | base64 -d > probe.py; date -u; python probe.py /tmp/w > /tmp/o.txt 2>&1; grep -aE 'PROBE|flagship|Part 2' /tmp/o.txt | cut -c1-1200 | head -30; grep -a '^RESULT' /tmp/o.txt | grep -aoE '\"(outcome|error|salvo)\": \"[^\"]{0,300}'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
