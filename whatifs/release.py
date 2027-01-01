@@ -343,8 +343,13 @@ def by_phone(now=None):
     YouTube has not refused (no yt_no on its send record) keeps its status: its card goes out after PHONE_BESIDE_H and it is still tried until he taps Done or it is up (comicfilm.send). Returns how many."""
     from whatifs import handback as HB, notify as NT, publicdoor as DOOR, publish as PUB, shorts2 as SH, shown as SHOWN
     from whatifs.manage import paused
-    if not HB.asked() or paused(): return 0
+    if paused(): return 0
     from whatifs import comicfilm as CF
+    if not HB.asked():      # nobody is asked any more: what a person put up before is still found, and no card goes out
+        hands = CF.hand_records()
+        for r in store().rows("Specials"):
+            if r.get("kind") == "setfilm" and r.get("status") == SH.HAND_WAITS and not str(r.get("yt_id") or "").strip() and str(r.get("id") or "") not in hands: _phone_found(r)
+        return 0
     now = now or now_utc(); n = 0; yt = None; hands = CF.hand_records(); meant = PUB.meant_wait()      # JOB K30 G2: a meant wait hands nothing over
     old = lambda t, h=PHONE_WAIT_H: bool(t) and (now - t).total_seconds() >= h * 3600
     for r in store().rows("Specials"):
@@ -361,7 +366,7 @@ def by_phone(now=None):
         if s == SH.HAND_WAITS or meant or long and (CF._tried(sid).get("noslot") or CF.meant_private(sid) or r.get("format") == "alone" or "left the channel" in s): continue      # JOB K30: waiting for a free hour is no refusal (G3); the card says "Public", so never for a film meant private (D: the one without Shorts too) or held on purpose (a joined film)
         own = False
         if long:
-            since = parse_iso(next((x.get("ts") for x in reversed(DOOR._rows(sid, DOOR.VERDICT))), None)); struck = parse_iso(CF._tried(sid).get("struck")) if s == DOOR.NO_VERDICT else None      # JOB K22: its wait counts from the strike's end
+            since = CF.passed_since(sid) or parse_iso(next((x.get("ts") for x in reversed(DOOR._rows(sid, DOOR.VERDICT))), None)); struck = parse_iso(CF._tried(sid).get("struck")) if s == DOOR.NO_VERDICT else None      # JOB K22: its wait counts from the strike's end
             own = s == DOOR.NO_VERDICT and r.get("format") == CF.FORMAT and not CF._tried(sid).get("yt_no")      # K53: only late, never refused
             if not (old(max(since, struck) if since and struck else since, PHONE_BESIDE_H if own else PHONE_WAIT_H) if s == DOOR.NO_VERDICT else s.startswith("HELD")): continue      # NO_VERDICT: it only waits for its job
         else:

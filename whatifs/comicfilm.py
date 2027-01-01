@@ -3495,8 +3495,8 @@ def _asked_him(row, was):
             return {"yt_id": vid, "status": "POSTED"}
     store().update("Specials", "id", fid, {"status": status}); return {"status": status}      # he says it is done, or it is up and not yet public: release.by_phone finds it
 
-def unsent(now=None):
-    """The made comic film that passed its check and is not on YouTube yet, or None. One whose upload broke waits its day."""
+def unsent(now=None, but=()):
+    """The made comic film that passed its check and is not on YouTube yet, or None. One whose upload broke waits its day. but = those this job tried already."""
     from whatifs import publicdoor as DOOR
     now = now or now_utc()
     def ready(r):
@@ -3504,7 +3504,7 @@ def unsent(now=None):
         if (t := parse_iso(_tried(r["id"]).get("noslot"))) and now < t: return False      # JOB K30 G3: no free hour for it: asked again then, the next film is made meanwhile
         from whatifs import lastday as LD      # a strike holds it: the next film is made meanwhile
         return r.get("status") == DOOR.NO_VERDICT and not phone_answered(r["id"]) and not LD.strike_until(now) and DOOR.verdict(r["id"])[0] == "pass" and not (S("COMIC_ON", bool) and DOOR.month_full(KIND, r["id"], now))      # a full month: it waits for the next one, it is not held for good
-    return next((r for r in store().rows("Specials") if r.get("kind") == KIND and r.get("format") == FORMAT and not str(r.get("yt_id") or "").strip() and str(r.get("file") or "").startswith("drive:") and ready(r) and not held_for_turn(r["id"])), None)
+    return next((r for r in store().rows("Specials") if r.get("kind") == KIND and r.get("format") == FORMAT and not str(r.get("yt_id") or "").strip() and str(r.get("file") or "").startswith("drive:") and str(r.get("id")) not in but and ready(r) and not held_for_turn(r["id"])), None)
 
 def _on_youtube(row, now):
     """The id of this film on our own channel's list of uploads ("" = it is not there). Raises when the list or a length cannot be read: never "not there" on a guess."""
@@ -3616,7 +3616,7 @@ def _went(row, got, wd, public, cover_path=""):
     from whatifs import firsttry as FT, notify as NT
     from whatifs import publish as PUB
     got.pop("premise", None); store().update("Specials", "id", row["id"], got); miss = []
-    NT.close_key(f"special|{row['id']}", "the film is on the channel")      # a card that went out beside its road asks no more
+    NT.close_key(f"special|{row['id']}", "the film is on the channel"); NT.close_key(f"comic_late|{row['id']}", "the film is on the channel")      # a card that went out beside its road asks no more
     if str(row.get("cover") or "").startswith("drive:"):
         try:
             ok_t = PUB.yt_thumbnail(got["yt_id"], cover_path or PUB.drive_download(row["cover"][6:], os.path.join(wd, "thumb_up.jpg")))
@@ -3696,7 +3696,7 @@ def _kept_private(fid, private):
 def meant_private(fid):
     """JOB K30 D: was this film meant to be private (its paper, its last send, the first painted one)? Then no card may ask him to publish it."""
     p = next((d for _r, d in papers() if d.get("id") == fid), None) or {}
-    return bool(_tried(fid).get("private") or stays_private(p) or _first_painted(fid))
+    return not _tried(fid).get("opened") and bool(_tried(fid).get("private") or stays_private(p) or _first_painted(fid))      # opened = a person made it public in Studio (_opened)
 
 def stays_private(p):
     """Never public by itself, however many jobs it takes and whatever the cells say later: one once begun or sent as private, the desk's paper, one begun by hand, one that does not really move or cannot flow."""
@@ -4114,12 +4114,31 @@ def by_hand_tick(now=None):
     for r in rows:
         h = hands.get(str(r.get("id"))) or {}; state = h.get("state")
         try:
+            _opened(r, now)
             if state == "wait" and r.get("status") == SH.HAND_WAITS: n += _hand_wait(r, h, now)
             elif state == "found" and not _finish(r, h, now): _unfinished(r, now)
             elif state in ("program", "done"): n += _beside(r, h, now)
         except GoogleSignInDead: raise
         except Exception as x: log(f"long film {r.get('id')}, put up by hand: {type(x).__name__}: {scrub(x)[:160]}", "WARN", str(r.get("id")))
     return n
+
+LOOK_H, LOOK_DAYS = 1, 14      # a film of ours that lies private on the channel is asked about so many hours apart, once a day after so many days
+
+def _opened(row, now):
+    """1 Jan 2027: a film the pipeline put up private was opened in Studio by a person. YouTube is asked by the film's own id; public = its row says POSTED, as of a film the program opened: its Shorts may be cut, and the learning
+    reads it. Private, unlisted or no answer: nothing changes. Nothing here opens a film. -> True = it is open."""
+    from whatifs import clickrules as CK, publicdoor as DOOR, publish as PUB
+    fid, vid = str(row.get("id") or ""), str(row.get("yt_id") or "").strip()
+    if not vid or not str(row.get("status") or "").startswith("PRIVATE"): return False
+    old = _tried(fid); last, up = parse_iso(old.get("looked")), parse_iso(row.get("ts"))
+    if last and now - last < dt.timedelta(hours=LOOK_H if not up or now - up < dt.timedelta(days=LOOK_DAYS) else 24): return False
+    if (PUB.yt_status_full(vid) or {}).get("privacyStatus") != "public": _try(fid, dict(old, looked=iso(now)), now); return False
+    sha = str(old.get("sha") or row.get("sha") or "")
+    if sha and not DOOR.sent_digest(fid, vid): DOOR.record_sent(fid, sha, vid)
+    _try(fid, {**{k: v for k, v in old.items() if k not in ("looked", "private")}, "at": iso(now), "opened": iso(now)}, now); PUB.seen_public(vid, now)
+    store().update("Specials", "id", fid, {"status": "POSTED"}); log(f"long film {fid}: it was opened in Studio: it counts as public from now on", "INFO", fid)
+    if CK.on() and not _handfile(fid): CK.posted(fid, vid, now)
+    return True
 
 def _hand_wait(row, h, now):
     from whatifs import notify as NT, shorts2 as SH
@@ -4728,11 +4747,48 @@ def _due(now):
     if unsent(now): return "send" if _home() else ""      # held for the channel's mark: no job for it, and no other film beside it
     return _film_due(now)
 
+def passed_since(fid):
+    """Since when has this film stood passed? The first of its newest unbroken row of passes: a second pass of the same film does not start its wait anew. None = it is not passed."""
+    from whatifs import publicdoor as DOOR
+    t = None
+    for x in reversed(DOOR._rows(fid, DOOR.VERDICT)):
+        if str(x.get("status") or "").strip().lower() != "pass": break
+        t = parse_iso(x.get("ts")) or t
+    return t
+
+def _day_over(row, now):
+    from whatifs import release as REL
+    t = passed_since(row["id"]); return bool(t and now - t >= dt.timedelta(hours=REL.PHONE_WAIT_H))
+
 def _holds_no_other(row, now):
-    """K53: a passed film that stays on its road after the hours when a card takes a film (release.PHONE_WAIT_H): each job still tries it first, and then goes on with the film work."""
-    from whatifs import handback as HB, publicdoor as DOOR, release as REL
-    t = parse_iso(next((x.get("ts") for x in reversed(DOOR._rows(row["id"], DOOR.VERDICT))), None))
-    return bool(HB.asked() and t and now - t >= dt.timedelta(hours=REL.PHONE_WAIT_H))
+    """K53: a passed film that could not be sent holds no other film up: each job still tries it first, and then goes on with the film work. While a person may be asked to put it up (cell POST_BY_HAND_ON) that begins
+    release.PHONE_WAIT_H after its pass; with the cell FALSE nobody is waited for, and it begins at once (1 Jan 2027)."""
+    from whatifs import handback as HB
+    return not HB.asked() or _day_over(row, now)
+
+def _stuck_told(row):
+    """One line, once a film, for a passed film that stays on its road so long; while a card for his phone goes out beside it (release.by_phone) that card says it."""
+    from whatifs import handback as HB, notify as NT
+    key = f"comic_late|{row['id']}"
+    if HB.asked() or any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return
+    NT.send("slot_skipped", f"The long film '{row['title']}' is made and passed, but it could not be sent to YouTube for more than a day. Every job tries it again by itself, and the other films go on. Nothing for you to do.", episode=row["id"], dedupe_key=key)
+
+def _send_waiting(now, private):
+    """The passed films that wait for their upload: the first one, and where that one is stuck (_holds_no_other) the next one too, each tried once in this job. -> (the row last tried, what its send said, True = every one is stuck:
+    the film work goes on)."""
+    tried = []; out = (None, {}, False); free = False      # the hours for a person are waited once: a second film that cannot be sent does not begin them again
+    while (u := unsent(now, tried)) is not None:
+        tried.append(str(u["id"])); late = _day_over(u, now); free = free or _holds_no_other(u, now)
+        try: r = send(u, private or any(d["id"] == u["id"] and stays_private(d) for _r, d in papers()), now)      # send asks the film's paper too
+        except GoogleSignInDead: raise
+        except Exception as x:
+            if not late: raise
+            log(f"comic film {u['id']}: it could not be sent, the other films go on: {type(x).__name__}: {scrub(x)[:160]}", "WARN", u["id"])
+            r = {"status": next((x.get("status") for x in store().rows("Specials") if str(x.get("id")) == str(u["id"])), u.get("status"))}
+        stuck = not r.get("yt_id") and r.get("status") == u.get("status") and r.get("status") != SENDING and free; out = (u, r, stuck)
+        if not stuck: return out
+        if late: _stuck_told(u)
+    return out
 
 def _film_due(now):
     p = current(); after = parse_iso((p or {}).get("after"))
@@ -4781,8 +4837,8 @@ def run(now=None, hand=False):
             if why := _own_film(q, p, now): return {"ok": False, "why": why, "id": p["id"]}
         if what == "send":
             from whatifs import shorts2 as SH
-            u = unsent(now); r = send(u, private or any(d["id"] == u["id"] and stays_private(d) for _r, d in papers()), now)      # send asks the film's paper too
-            if not r.get("yt_id") and r.get("status") == u.get("status") and r.get("status") != SENDING and _holds_no_other(u, now) and _film_due(now): return _film(now, private)      # K53: it was tried; it holds no film up
+            _u, r, stuck = _send_waiting(now, private)
+            if stuck and _film_due(now): return _film(now, private)      # K53: each was tried; they hold no film up
             return {"ok": bool(r.get("yt_id")) or r.get("status") == SH.HAND_WAITS, "did": what, "id": r.get("yt_id") or ""}
         if what == "film":
             t0 = time.monotonic(); got = _film(now, private)
