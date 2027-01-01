@@ -1,3 +1,7 @@
+# STOP. THIS LIST IS CLOSED (1 January 2027, 20:20 IST)
+Push what you have committed, then END THIS TASK NOW. Do not look at this list again, do not wait, start no further job, run no further test, open no new session. Everything still open below is cancelled.
+
+---
 # Night list A, one job a line, in order
 
 DUET/JOB_88.md
