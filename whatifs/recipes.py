@@ -54,7 +54,7 @@ BLINK_HIT_CLEAR_S = 0.6      # no eye shuts so near the great moment
 CUT_BEFORE_LAND_FRAMES = 2
 FLASH_MAX_PER_S = 3
 FLASH_GAP_S = 0.36
-MAX_ANSWER_TOKENS = 220
+MAX_ANSWER_TOKENS = 260
 
 MARK_KINDS = ("blow", "fall", "magic", "water", "door", "step")
 EASE_WORDS = ("lin", "in", "out", "io", "snap", "back")
@@ -93,7 +93,7 @@ ORDER = (
     "For each numbered painting you get: words spoken with seconds, who does what, whom it is about. "
     "Return JSON only: one entry per painting id under \"items\". "
     "Use 0..1 shares of width (x) and height (y); r is a share of width. "
-    "Keep each painting entry under 220 tokens.\n"
+    "Keep each painting entry under 260 tokens.\n"
     "Fields per painting:\n"
     "- id: painting id string.\n"
     "- ok: true if usable, else false with one fault word from FAULTS.\n"
