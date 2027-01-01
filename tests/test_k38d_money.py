@@ -41,7 +41,9 @@ def test_films_never_leave_the_plan_in_pairs(jan, setting, monkeypatch, price):
 
 def test_a_short_asks_no_clip_of_its_own_while_a_long_film_needs_the_free_dollars(jan, setting, monkeypatch):
     january_cells(setting); setting("FREE_MOTION_USD_MONTH", "30")
-    assert G.long_kept(JAN1) >= 7 and PA.spare_usd() == 0
+    assert G.long_kept(JAN1) >= 7 and PA.spare_usd() == PA.SHORT_USD      # 1 Jan 2027: a film and its first Short are one: what the Short takes, the month's rupees buy back in scenes, and every film keeps its whole price
+    with monkeypatch.context() as m: m.setattr(PA, "bare_film_inr", lambda: PA._stop_for_moving()); m.setattr(G, "long_price", lambda *a, **k: PA._stop_for_moving()); m.setattr(G, "long_kept", lambda now=None, **k: 10); assert PA.spare_usd() == 0      # no film's own stop holds the scenes bought back
+    with monkeypatch.context() as m: m.setattr(G, "production_room_inr", lambda *a, **k: 0.0); m.setattr(G, "long_kept", lambda now=None, **k: 10); assert PA.spare_usd() == 0      # nor are they bought where the month has no rupee left for them
     machine(0.0); monkeypatch.setattr(G, "long_kept", lambda now=None, **k: 2)
     assert PA.spare_usd() == pytest.approx(PA.month_usd_left()[1] - 2 * PA.FILM_USD)      # what no film of the month needs, paid dollars too (K38e: Shorts move by the machine)
 

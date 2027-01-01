@@ -159,7 +159,13 @@ def spare_usd():
     from whatifs import governor as G
     from whatifs.core import now_utc
     if not by_machine() or not G.long_first(): return PHONE_USD
-    return max(0.0, month_usd_left()[1] - G.long_kept(now_utc()) * FILM_USD)
+    left, n = month_usd_left()[1], G.long_kept(now_utc()); spare = max(0.0, left - n * FILM_USD)
+    if spare >= SHORT_USD or n <= 0 or left < SHORT_USD: return spare
+    try:      # 1 Jan 2027: a film and its first Short are one: its dollars are the Short's also where the films could use them up, while the scenes then bought in their place fit into the month's rupees and under every film's own stop
+        film = lambda usd: share_inr(n) + bought_inr(FILM_USD - usd / n); after = film(left - SHORT_USD)
+        room = G.production_room_inr() + G._begun_comic_had() - n * (G.long_price() + G.film_short_inr()) - month_inr(n)
+        return max(spare, SHORT_USD) if n * (after - film(left)) <= room + 0.5 and min(G.long_price(), bare_film_inr()) + after <= _stop_for_moving() + 0.5 else spare
+    except Exception as e: log(f"whether a Short's machine dollars can be bought back was not read ({str(e)[:100]}): it gets what the films leave", "WARN"); return spare
 
 
 def month_inr(n):

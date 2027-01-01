@@ -1,5 +1,5 @@
 """31 Dec 2026 (C1-1, C1-2, C1-5): one small drawn ask at the end, two or three small search words on a Short, and a Short whose end hands over to its start. Offline, made-up stories only."""
-import json, subprocess
+import json, re, subprocess
 import numpy as np
 import pytest
 from PIL import Image
@@ -41,16 +41,24 @@ def test_the_end_screen_card_names_the_subscribe_button():
     assert src.count("Subscribe button") >= 3
 
 
-def test_a_short_asks_at_most_every_third_time_and_only_on_its_last_second(setting, monkeypatch):
+def test_a_short_never_asks_to_subscribe_and_its_last_two_seconds_lead_to_the_film(setting, monkeypatch):
     rows = []; monkeypatch.setattr(SH, "_rows", lambda: rows)
     row = lambda i: {"id": f"SC{i}", "turns": f"story_scene_of=CF1;story_scene={i}", "status": "POSTED", "yt_id": f"y{i}"}
     asked = []
     for i in range(9):
-        asked.append(any(t[2] == ASK for t in SC.small_writing(film(), "SCnew", "", "", 30.0)))
+        asked.append(any("ubscribe" in t[2] or ASK in t[2] for t in SC.small_writing(film(), "SCnew", "What If You Could Freeze Time", "", 30.0)))
         rows.append(row(i))
-    assert asked == [False, False, True] * 3
-    rows[:] = [row(0), row(1)]; (a, b, text, *_), = SC.small_writing(film(), "SCnew", "", "", 30.0); assert text == ASK and b == 30.0 and 30.0 - a == pytest.approx(SC.ASK_S) and SC.ASK_S <= 1.5
-    setting("SMALL_WRITING_ON", "FALSE"); assert SC.small_writing(film(), "SCnew", "", "", 30.0) == []
+    assert not any(asked) and SC.small_writing(film(), "SCnew", "", "", 30.0) == []
+    (a, b, text, *_), = SC.small_writing(film(), "SCnew", "What If You Could Freeze Time", "", 30.0, "Who winds the last clock?"); assert b == 30.0 and 30.0 - a == pytest.approx(2.0)
+    plain = re.sub(r"\{[^}]*\}", "", text).replace("\\N", " "); assert plain == "Who winds the last clock? Full film on YouTube: What If You Could Freeze Time"
+    (_a, _b, text, *_), = SC.small_writing(film(), "SCnew", "What If You Could Freeze Time", "", 30.0, "What If You Could Freeze Time?"); assert text.count("Freeze") == 1 and "Full film on YouTube:" in text      # the title is its own question: said once
+    (_a, _b, text, *_), = SC.small_writing(film(), "SCnew", "What If The Smallest Clock In The Whole Wide Town Began To Count", "", 30.0)
+    title = [x for x in re.sub(r"\{[^}]*\}", "", text.split("YouTube:")[1]).split("\\N") if x]; assert len(title) == 2 and int(re.findall(r"\\fs(\d+)", text)[-1]) * max(map(len, title)) * .5 <= SC.SIZE[0] - 2 * SC.EDGE
+    setting("SMALL_WRITING_ON", "FALSE"); assert SC.small_writing(film(), "SCnew", "What If You Could Freeze Time", "", 30.0, "Who winds the last clock?") == []
+
+
+def test_a_scene_from_the_first_minute_is_a_short_only_where_there_is_no_other():
+    early, late = {"t0": 12.0}, {"t0": 61.0}; assert SC._later([early, late]) == [late] and SC._later([early]) == [early] and SC._later([]) == []
 
 
 def clip(path, kind, seconds=8):
@@ -63,8 +71,8 @@ def test_two_or_three_search_words_stand_at_a_quiet_corner_for_a_few_seconds(tmp
     monkeypatch.setattr(SH, "_rows", lambda: [])
     assert SC.search_words("What If You Could Freeze The Whole Clock At Work") == "freeze / clock / work" and SC.search_words("") == ""
     got = SC.small_writing({}, "SC1", "What If You Could Freeze Time", clip(tmp_path / "flat.mp4", "flat"), 30.0)
-    (a, b, text, x, y, an), = got; assert text == "freeze / time" and 2.5 <= a < b <= 8.0 and 260 <= y < 300 and x >= SC.EDGE and an in (7, 9)
-    assert SC.small_writing({}, "SC1", "What If You Could Freeze Time", clip(tmp_path / "busy.mp4", "busy"), 30.0) == [], "a busy corner may be a face: nothing is written there"
+    (a, b, text, x, y, an), end = got; assert end[2].endswith("What If You Could Freeze Time") and text == "freeze / time" and 2.5 <= a < b <= 8.0 and 260 <= y < 300 and x >= SC.EDGE and an in (7, 9)
+    assert SC.small_writing({}, "SC1", "What If You Could Freeze Time", clip(tmp_path / "busy.mp4", "busy"), 30.0)[:-1] == [], "a busy corner may be a face: nothing is written there"
 
 
 def test_the_small_writing_stands_in_the_shorts_caption_file(tmp_path):
