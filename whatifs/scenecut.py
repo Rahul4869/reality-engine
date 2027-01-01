@@ -2141,12 +2141,12 @@ def _run(lid, now):
     elif _painted(script):
         from whatifs import comicfilm as CF, paintalive as PA, paintcut as PC
         plain = copy.deepcopy(ups)      # phone() tells a view without a clip by the one beside it: a second try starts from the views as they were staged
-        moved = PA.phone(p, ups, script, src, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9, film=lid)      # every view moves here too, staged for the phone and not cut out of the wide film
+        moved = PA.phone(p, ups, script, src, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9, film=lid, voice=voice)      # every view moves here too, staged for the phone and not cut out of the wide film
         if PA.on() and PA.ready() and moved < PA.MOVING_LEAST:
             p.pop("alive_asked", None); _keep(lid, st, now); return {"ok": False, "waits": f"only {moved:.0%} of the phone version really moves", "id": ep}      # no slideshow goes out as a Short: the next job asks again, TRIES times
         if PA.on() and PA.ready() and moved < 1.0 and not p.get("alive_again"):      # K37: before the worse views go out, the better way once more
             p["alive_again"] = True; _keep(lid, st, now)
-            more = copy.deepcopy(plain); got = PA.phone(p, more, script, src, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9, film=lid, again=True)
+            more = copy.deepcopy(plain); got = PA.phone(p, more, script, src, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9, film=lid, voice=voice, again=True)
             if got >= moved: ups, moved = more, got
         if PA.on() and moved < 1.0: _worse(lid, f"{1 - moved:.0%} of its views have no clip of their own")
         from whatifs import facewhole as FW, finish as FIN

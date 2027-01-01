@@ -153,7 +153,7 @@ def _store(p, what, wd, names, note=None):
         raise
     p.pop("unkept", None); SPL._row(MADE, f"{p['id']}|{what}", short_id=fid, **({"note": name} if what == "alive" else {}), json=SPL._js(note or {})); os.remove(z)
 
-THROWN = re.compile(r"scene\d+|silent|voice\d+|pic\d+|eyefirst")      # steps of a film that is public: its scenes without sound, its voice in pieces; the film, its words, voice, record and covers (clickrules swaps one later) stay for ever
+THROWN = re.compile(r"scene\d+|silent|voice\d+|pic\d+|eyefirst|own_\w+")      # steps of a film that is public: its scenes without sound, its voice in pieces; the film, its words, voice, record and covers (clickrules swaps one later) stay for ever
 def clean(fid):
     """A film is out: the big steps on its way leave the Drive (a year of them fills it); how many went."""
     from whatifs import publish as PUB

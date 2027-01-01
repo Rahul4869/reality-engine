@@ -1,7 +1,7 @@
 """WHO MOVES A PAINTED SCENE (cell MOVERS): when the film machine refuses, is empty or is shut, the next maker on the list takes the scene in the same visit, inside the film's own money. See docs/CURRENT/SYSTEM.md."""
 # The list is the cell's: "modal" = the month's film machine (freemotion.takes, asked by paintalive.order itself), "own" = our own movement (whatifs/ownmove.py, where it stands), and names of bought clip kinds
 # (samplekinds.KINDS). "own" gets what it has a tested movement for before anybody is asked, so that the machine's money goes to the scenes in which a body acts; every other scene goes to the machine first, then to the
-# bought makers in their order. Where the first of them is cheaper than the machine's paid dollars (paintalive.paid_last), the machine has only the month's free credit before them and its paid part after them. MOVERS = modal, as it ships: nothing here is ever asked, and a film waits for its machine as before.
+# bought makers in their order. Where the first of them is cheaper than the machine's paid dollars (paintalive.paid_last), the machine has only the month's free credit before them and its paid part after them. MOVERS = own, as it ships since 2 Jan 2027: whole() is true, nothing here is ever asked and ownfilm.py makes every clip (the owner: bought movement is discarded for every film). The rest stands for a trial.
 import math, os, re
 
 from whatifs.core import S, log, scrub
@@ -18,7 +18,7 @@ def _own():
     """whatifs/ownmove.py: can(job) = the name of the tested movement that carries this scene's deed, or nothing; make(jobs, p, wd) = {scene key: [clip file]}. None where it does not stand."""
     try: from whatifs import ownmove
     except ImportError: return None
-    return ownmove
+    return ownmove if ownmove.on() else None      # its own switch (OWN_MOVE_ON) is shut: it does not stand, and nothing of it is counted or asked
 
 
 def _cell():
@@ -38,6 +38,11 @@ def named():
     return [w for w in _cell() if w not in (MODAL, OWN)]
 
 
+def whole():
+    """Does our own movement alone move every film and every Short (MOVERS = own, OWN_MOVE_ON = TRUE)? Then nothing bought is asked, reserved, waited for or looked at clip by clip, and no film stands still for want of one (ownfilm)."""
+    return _cell() == [OWN] and _own() is not None
+
+
 def _gone():
     """The models remembered as ended (cell CLIP_GONE): two kinds of one model end together."""
     from whatifs import filmmodels as FMD, samplekinds as SK
@@ -47,7 +52,9 @@ def _gone():
 def list_():
     """The makers a film may ask, in the cell's order, without one that is gone. Nobody left = the film machine, as before."""
     from whatifs import samplekinds as SK
-    gone = _gone(); return [w for w in _cell() if w in (MODAL, OWN) or SK.KINDS[w]["model"] not in gone] or [MODAL]
+    cell = _cell()
+    if cell == [OWN]: return [OWN] if _own() is not None else [MODAL]      # named alone and switched off: the film machine, as before
+    gone = _gone(); return [w for w in cell if w in (MODAL, OWN) or SK.KINDS[w]["model"] not in gone] or [MODAL]
 
 
 def braked(p, name):

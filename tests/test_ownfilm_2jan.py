@@ -1,0 +1,194 @@
+"""OUR OWN MOVEMENT MAKES EVERY FILM (the owner, 1 January 2027; whatifs/ownmove.py, ownfilm.py, lookfirst.places, movers.whole). No key, no network, no machine; everybody here is invented."""
+import json, os, types
+
+import cv2, numpy as np, pytest
+
+from tests.test_k30_still import quiet      # noqa: F401 - a fixture
+from tests.test_lookfirst_31dec import flowing, shot      # noqa: F401 - flowing is a fixture
+from whatifs import comicfilm as CF, core, freemotion as FM, lookfirst as LF, movers as MV, ownfilm as OF, ownmove as OM, paintalive as PA, paintfilm as PF, setfilm as SF
+
+
+class Store:
+    """The film's rows and archives, in a folder."""
+    def __init__(self, at): self.at, self.rows, self.lost = at, {}, set()
+    def store(self, p, what, wd, names, note=None):
+        self.rows[what] = {"id": f"{p['id']}|{what}", "short_id": "x", "json": json.dumps(note or {})}
+        for n in names:
+            to = os.path.join(self.at, what, n); os.makedirs(os.path.dirname(to), exist_ok=True)
+            with open(os.path.join(wd, n), "rb") as a, open(to, "wb") as b: b.write(a.read())
+    def back(self, p, wd, only=""):
+        for d, _x, N in os.walk(os.path.join(self.at, only)):
+            for n in N:
+                to = os.path.join(wd, os.path.relpath(os.path.join(d, n), os.path.join(self.at, only))); os.makedirs(os.path.dirname(to), exist_ok=True)
+                with open(os.path.join(d, n), "rb") as a, open(to, "wb") as b: b.write(a.read())
+        return {only: json.loads((self.rows.get(only) or {}).get("json") or "{}")}
+
+
+def clip(path, secs, kind="lives", up=False, rate=24):
+    """A little film of `secs` seconds: lives, stands, black, or jumps in its middle."""
+    w, h = (90, 160) if up else (160, 90); q = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"), rate, (w, h)); rs = np.random.RandomState(3); im = cv2.GaussianBlur(rs.randint(40, 200, (h, w + 400, 3), np.uint8), (0, 0), 3); n = round(secs * rate)
+    for k in range(n):
+        f = im[:, :w] if kind == "stands" else np.zeros((h, w, 3), np.uint8) if kind == "black" else im[:, k:k + w]
+        q.write(np.ascontiguousarray(np.minimum(f.astype(int) * 2, 255).astype(np.uint8) if kind == "jumps" and k >= n // 2 else f))
+    q.release(); return path
+
+
+@pytest.fixture
+def film(flowing, quiet, setting, monkeypatch, tmp_path_factory):      # noqa: F811
+    """make(scenes) -> (paper, script, folder, desk): desk.machines = how many scenes the machines bring at each start (None = all); desk.reader answers the look at the paintings."""
+    for k, x in {"MOVERS": "own", "OWN_MOVE_ON": "TRUE", "PAINT_GREAT_CLIPS": "2"}.items(): setting(k, x)
+    st = Store(str(tmp_path_factory.mktemp("drive"))); monkeypatch.setattr(SF, "_store", st.store); monkeypatch.setattr(SF, "_back", st.back); monkeypatch.setattr(SF, "_rows", lambda p: dict(st.rows))
+    monkeypatch.setattr(PF, "fetch_fields", lambda *a, **k: None); monkeypatch.setattr(PA, "read", lambda path, pics=4, ours=False: ("", 4.58, 0.0, [np.zeros((9, 16, 3), np.uint8)] * pics))
+    never = lambda *a, **k: pytest.fail("something bought was asked"); monkeypatch.setattr(FM, "takes", never); monkeypatch.setattr(PA, "great", never); monkeypatch.setattr(PA, "look", never)
+    desk = types.SimpleNamespace(store=st, starts=0, machines=[], drawn=[], questions=[], reader=lambda prompt, pics: {"rows": []}, glance=lambda: {"broken": []})
+    def ask(system, prompt, pics, ep):
+        desk.questions.append((system, len(pics))); return desk.glance() if system == OM.GLANCE_SYSTEM else desk.reader(prompt, pics)
+    def draw(d, names):
+        for n in names:
+            desk.drawn.append(n); open(os.path.join(d, n + ".mp4"), "wb").write(b"clip"); cv2.imwrite(os.path.join(d, n + ".jpg"), np.zeros((20, 160, 3), np.uint8)); yield n, {"marks": [{"t": 1.5, "kind": "blow"}]}
+    def start():
+        desk.starts += 1; wd = desk.wd; names = json.loads(st.rows["own_ask"]["json"])["names"]; most = desk.machines.pop(0) if desk.machines else None
+        OM._kept({"id": "LOOKT"}, wd, draw(os.path.join(wd, "own"), [n for n in names if n not in st.rows][:most])); return True
+    t = [0.0]; monkeypatch.setattr(OM, "HERE_MOST", 2)
+    desk.how = {"ask": ask, "start": start, "draw": draw, "sleep": lambda s: t.__setitem__(0, t[0] + s)}; monkeypatch.setattr(OM, "wait_most", lambda: 0)
+    def make(n=8): p, s, wd = flowing([shot(k) for k in range(1, n + 1)]); desk.wd = wd; return p, s, wd, desk
+    return make
+
+
+HEAD = {"who": "Nora", "at": [.3, .4], "r": .08, "mouth": None}
+READS = lambda prompt, pics: {"rows": [{"n": k + 1, "ok": True, "heads": [HEAD], "recipe": "stare"} for k in range(len(pics))]}
+
+
+# ------------------------------------------------------------------ nothing bought, nothing held
+def test_every_scene_moves_and_nothing_is_bought_or_judged_clip_by_clip(film, quiet):
+    p, s, wd, desk = film(13); desk.reader = READS
+    assert OF.step(p, s, None, wd, **desk.how) and len(s["painted"]["alive"]["views"]) == 13 and PA.share(s["painted"]["plans"], s["painted"]["alive"]) == 1.0
+    assert desk.starts == 1 and [q[0] for q in desk.questions] == [LF.OWN_SYSTEM] * 3 + [OM.GLANCE_SYSTEM]      # five paintings a question, and one look at the whole film
+    assert not CF.stays_private(p) and not p.get("still") and not quiet and all(c["by"] == "own" and c["contact"] == 1.5 for c in s["painted"]["alive"]["views"].values())
+    assert not OF.step(p, s, None, wd, **desk.how) and desk.starts == 1      # asked once
+
+
+def test_our_own_alone_reserves_no_money_and_waits_for_no_machine(film, setting, monkeypatch):
+    film(); monkeypatch.setattr(PA, "ready", lambda: True); monkeypatch.setattr(FM, "used_usd", lambda *a: 999.0); monkeypatch.setattr(FM, "stop_usd", lambda: 0.0)
+    assert MV.whole() and PA.great_most() == 0 and PA.month_inr(25, 50) == PA.moving_inr() == PA.share_inr(25) == PA.bought_inr(100.0) == 0.0 and PA.stop_holds(25, 480.0) and PA.affordable() and not PA._closed() and PA.shorts_move(25) > 50 and PA.short_usd() >= PA.SHORT_USD and MV.able(None) == []
+    setting("OWN_MOVE_ON", "FALSE"); assert not MV.whole() and MV.list_() == [MV.MODAL] and not PA.affordable()      # the switch is the way back to the machine
+    setting("OWN_MOVE_ON", "TRUE"); setting("MOVERS", "modal,own"); assert not MV.whole()
+
+
+def test_it_ships_so():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("core_as_shipped", core.__file__); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    assert m.DEFAULTS["MOVERS"][0] == "own" and m.DEFAULTS["OWN_MOVE_ON"][0] == "TRUE"
+
+
+def test_the_film_step_and_the_short_go_this_road(film, monkeypatch):
+    p, s, wd, desk = film(); went = []; monkeypatch.setattr(PA, "FAKE", False); monkeypatch.setattr(OF, "step", lambda *a, **k: went.append("film") or True); monkeypatch.setattr(OF, "phone", lambda *a, **k: went.append("short") or 1.0)
+    assert PA.step(p, s, None, wd) and PA.phone({"ep": "SH1"}, [], s, wd, lambda: None, lambda inr: True, film="LOOKT", voice={}) == 1.0 and went == ["film", "short"]
+
+
+# ------------------------------------------------------------------ the set comes home in one visit or the next
+def test_what_is_not_home_is_found_by_the_next_visit_and_the_last_one_draws_it_itself(film):
+    p, s, wd, desk = film(); desk.machines = [3, 0, 0]; desk.reader = READS
+    for left in (5, 5):
+        with pytest.raises(CF.Waits, match=f"{left} of its 8 scenes are still being drawn"): OF.step(p, s, None, wd, **desk.how)
+        assert p["after"] and not isinstance(s["painted"].get("alive"), dict)
+    assert OF.step(p, s, None, wd, **desk.how) and len(s["painted"]["alive"]["views"]) == 8 and len(desk.drawn) == len(set(desk.drawn)) == 8      # nothing is drawn twice
+    assert sum(q[0] == LF.OWN_SYSTEM for q in desk.questions) == 2      # and nobody is asked twice where anything is
+
+
+def test_machines_that_do_not_start_hold_no_film(film):
+    p, s, wd, desk = film(2); how = {**desk.how, "start": lambda: False}
+    assert OF.step(p, s, None, wd, **how) and len(s["painted"]["alive"]["views"]) == 2
+
+
+def test_a_film_locked_for_want_of_bought_clips_is_open_again(film):
+    p, s, wd, desk = film(2); p.update(still=True, still_by="clips", still_sign="x", alive_held={"why": "x"})
+    OF.step(p, s, None, wd, **desk.how); assert not p.get("still") and not p.get("alive_held")
+
+
+def test_a_scene_told_anew_gets_a_clip_and_the_others_keep_theirs(film):
+    p, s, wd, desk = film(4); OF.step(p, s, None, wd, **desk.how); had = list(desk.drawn)
+    cv2.imwrite(os.path.join(wd, "fields", "anew.png"), np.full((90, 160, 3), 77, np.uint8)); x = PA.bare(s["painted"]["plans"][1]); x["layers"][0]["pic"] = "fields/anew.png"; s["painted"]["plans"][1] = x; desk.machines = [0]
+    assert OF.step(p, s, None, wd, **desk.how) and p["alive_mended"] and len(desk.drawn) == len(had) + 1 and PA.share(s["painted"]["plans"], s["painted"]["alive"]) == 1.0
+
+
+# ------------------------------------------------------------------ the look: no answer fails no painting
+@pytest.mark.parametrize("reader", [lambda *a: None, lambda *a: "no", lambda *a: {"rows": "?"}, lambda *a: {"rows": [{"n": 99}, {"n": "x"}, 7, None]}, lambda *a: 1 / 0])
+def test_an_answer_nobody_can_read_fails_no_painting(film, reader):
+    p, s, wd, desk = film(5); desk.reader = reader; OF.step(p, s, None, wd, **desk.how)
+    assert len(s["painted"]["alive"]["views"]) == 5 and sum(q[0] == LF.OWN_SYSTEM for q in desk.questions) == 1
+
+
+def test_where_the_film_has_no_room_for_the_look_it_moves_all_the_same(film, flowing):      # noqa: F811
+    p, s, wd, desk = film(5); flowing.purse[0] = 0.0; OF.step(p, s, None, wd, **desk.how); assert len(s["painted"]["alive"]["views"]) == 5 and not desk.questions
+
+
+def test_the_reader_hears_the_words_with_their_seconds(film):
+    p, s, wd, desk = film(2); v = {"units": [{"line": 0, "who": "NARRATOR", "words": [{"w": "Turn", "s": 5.5, "e": 5.8}]}, {"line": 1, "who": "Nora", "words": [{"w": "now", "s": 6.0, "e": 6.4}, {"w": "late", "s": 9.9, "e": 10.1}]}]}
+    got = OF.scene_of(s, v, 0, s["painted"]["plans"][0]); assert got["words"] == [{"w": "Turn", "t": .5, "e": .8, "who": ""}, {"w": "now", "t": 1.0, "e": 1.4, "who": "Nora"}] and got["said"] == "Turn now" and got["does"]
+
+
+def test_one_look_at_the_whole_film_and_what_it_names_is_told_plainly_once(film):
+    p, s, wd, desk = film(13); desk.glance = lambda: {"broken": [{"row": 2, "why": "a face is torn"}, {"row": 77}]}; OF.step(p, s, None, wd, **desk.how)
+    assert len(desk.drawn) == 14 and len(s["painted"]["alive"]["views"]) == 13 and sum(q[0] == OM.GLANCE_SYSTEM for q in desk.questions) == 1
+    p, s, wd, desk = film(13); desk.glance = lambda: 1 / 0; desk.store.rows.clear(); p["id"] = "LOOKT"; OF.step(p, s, None, wd, **desk.how); assert len(s["painted"]["alive"]["views"]) == 13
+
+
+# ------------------------------------------------------------------ the judge of a clip is code, and its no is a plainer telling
+def test_what_code_sees_in_a_clip(tmp_path):
+    plan = {"secs": 3.0, "shots": [{"at": 0.0}]}; f = lambda kind: clip(str(tmp_path / f"{kind}.mp4"), 3.0, kind)
+    assert OM.check(f("lives"), plan) == "" and OM.check(f("stands"), plan) == "it stands still" and OM.check(f("black"), plan) == "it is black" and OM.check(f("jumps"), plan) == "it jumps" and OM.check(f("lives"), {**plan, "secs": 9.0}) == "it is too short" and OM.check("nowhere.mp4", plan) == "nothing was drawn"
+    assert OM.check(f("jumps"), {"secs": 3.0, "shots": [{"at": 0.0}, {"at": 1.5}]}) == ""      # a cut that is meant
+
+
+@pytest.mark.parametrize("bad", ["first", "both"])
+def test_a_no_is_a_plainer_telling_of_the_same_painting_never_an_order(tmp_path, bad):
+    d = str(tmp_path); cv2.imwrite(d + "/p_1.jpg", cv2.GaussianBlur(np.random.RandomState(1).randint(0, 255, (180, 320, 3), np.uint8), (0, 0), 4)); told = []
+    def draw(plan, folder, out, w, h, fps): told.append(plan.get("recipe")); clip(out, plan["secs"], "stands" if bad == "both" or len(told) == 1 else "lives"); return {"marks": [{"t": 1, "kind": "blow"}]}
+    with open(d + "/own_a.json", "w") as f: json.dump({"scene": "a", "pic": "p_1.jpg", "secs": 2.0, "tall": False, "recipe": "stare", "shots": [{"at": 0.0}]}, f)
+    rep = OM.one(d, "own_a", draw=draw); assert len(told) == 2 and told[1] != "stare" and rep["plain"] == "it stands still" and os.path.getsize(d + "/own_a.mp4") and os.path.getsize(d + "/own_a.jpg")
+    if bad == "both": assert OM.check(d + "/own_a.mp4", {"secs": 2.0, "shots": [{"at": 0.0}, {"at": 1.0}]}) == ""      # the barest telling still moves
+
+
+# ------------------------------------------------------------------ the Short
+def test_the_short_is_staged_upright_by_the_same_program(film, monkeypatch):
+    p, s, wd, desk = film(6); ups = []; seen = []; real = OM.planned; monkeypatch.setattr(OM, "planned", lambda jobs, d: seen.extend(jobs) or real(jobs, d))
+    for k in (2, 3): x = PA.bare(s["painted"]["plans"][k]); x.update(w=1080, h=1920, at=k); ups.append(x)
+    sh = {"ep": "LOOKT", "tries": 1}; desk.store.rows.clear(); got = OF.phone(sh, ups, s, wd, lambda: None, lambda inr: True, None, **desk.how)
+    assert got == 1.0 and all(j["tall"] and j["scene"]["does"] for j in seen) and all(x["layers"][0]["film"] for x in ups)
+
+
+# ------------------------------------------------------------------ what film one's desk saw most: mended in the plan, never a stop
+def told_shot(z=1.0, acts=(), secs=2.0, r=.05): return {"secs": secs, "heads": [{"at": [.5, .4], "r": r}], "shots": [{"at": 0.0, "cam": [[0, .5, .45, z, 0], [1, .5, .45, z, 0]], "acts": [dict(a) for a in acts]}]}
+
+
+def test_in_every_shot_a_body_acts_and_rain_hides_nothing():
+    s = OM.mended(told_shot(acts=[{"k": "wave", "at": [.2, .9]}]), 2752)["shots"][0]; assert [a["k"] for a in s["acts"]] == ["wave", "turn"] and s["acts"][1]["head"][:2] == [.5, .4]
+    p = told_shot(acts=[{"k": "turn", "head": [.5, .4, .05], "deg": 3}]); assert OM.mended(p, 2752)["mended"] == 0
+    p = told_shot(); p["heads"] = []; assert OM.mended(p, 2752)["mended"] == 0      # nobody there: nobody is made to act
+
+
+def test_only_a_face_comes_nearer_than_the_painting_bears_and_not_for_long():
+    near = lambda **k: OM.mended(told_shot(z=4.0, **k), 2752)["shots"][0]["cam"][0][3]
+    assert near(r=.02) == pytest.approx(2752 * 2 / 1920, abs=.01) and near(r=.03, secs=2.0) == 4.0 and near(r=.03, secs=3.0) < 3
+
+
+def test_a_big_face_stands_nearly_still():
+    acts = [{"k": "turn", "head": [.5, .4, .1], "at": [.5, .4], "deg": -9}, {"k": "pull", "at": [.5, .42]}, {"k": "pull", "at": [.8, .8]}]
+    s = OM.mended(told_shot(z=2.0, r=.1, acts=acts), 2752)["shots"][0]; assert [(a["k"], a.get("deg")) for a in s["acts"]] == [("turn", -4.0), ("pull", None)] and s["acts"][1]["at"] == [.8, .8]
+    assert OM.mended({"secs": 2, "shots": [{"cam": [["x"]]}, 7]}, 2752)["mended"] == 0      # what it cannot read it leaves
+
+
+def test_no_letter_of_ours_lies_on_a_face_that_our_movement_put_there():
+    from whatifs import wordplace as WP
+    p = told_shot(z=2.0, r=.1); F = OM.faces(p); assert F[0][0] == 0 and F[0][1][0][0] < .5 < F[0][1][0][2] and F[0][1][0][1] < .4 < F[0][1][0][3]
+    empty = np.full((180, 320, 3), 90, np.uint8); word = lambda: {"text": "NOW", "t0": .2, "t1": 1.4, "free": True, "ink": [0, 0, 255]}
+    def lies(film):
+        plan = {"fps": 30, "secs": 2.0, "layers": [{"film": film}], "letters": [word()]}; WP.settle(plan, lambda n: empty); (x0, y0), (x1, y1) = plan["letters"][0]["quad"][0], plan["letters"][0]["quad"][2]
+        return any(x0 < b[2] and x1 > b[0] and y0 < b[3] and y1 > b[1] for _t, B in F for b in B)
+    there = {"own": True, "faces": [[t, [[.0, .0, 1.0, .5]]] for t, _b in F]}; F = there["faces"]; assert not lies(there) and lies({"own": True, "faces": []})
+
+
+def test_the_camera_over_our_own_clip_stands():
+    from whatifs import facewhole as FW
+    plan = {"secs": 2.0, "cam": {"push": [1, 1]}, "layers": [{"film": {"own": True}}]}; assert FW.settle(plan, [None])["cam"] == {"push": [1, 1]}

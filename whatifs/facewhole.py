@@ -228,6 +228,7 @@ def settle(plan, layers, ep=""):
     from whatifs import paintlive as PL
     try:
         pictures = [L for L in layers if not isinstance(L, dict)]
+        if any(isinstance(l, dict) and (l.get("film") or {}).get("own") for l in plan.get("layers") or []): return plan      # our own movement framed every face itself, in several shots: the camera over them stands
         if plan.get("cuts") or len(pictures) != 1 or type(pictures[0]) is not PL.Layer or "path" in pictures[0].L or not plan.get("secs"): return plan
         L, w, h = pictures[0], int(plan.get("w") or 1920), int(plan.get("h") or 1080)
         if not plan.get("edge") and (got := framed(plan, L, plan.get("faces") or (), w, h)): plan["cam"] = got[0]
