@@ -1960,17 +1960,18 @@ def fb_video(path, title, description, cover=None, ref=None, before=None):
     return str(vid)
 
 def fb_page_videos():
-    """K65: the videos on our Page as Facebook lists them: [{id, title, permalink}], newest first (GET /{page}/videos, fields id,title,permalink_url). A list that
+    """K65: the videos on our Page as Facebook lists them: [{id, title, permalink, length, created_time}], newest first (GET /{page}/videos). A list that
     cannot be read RAISES: the caller must not send a film because it could not look."""
     if FAKE:
         if _fault("facebook", "list"): raise RuntimeError("offline fault")
         d = os.path.join(WORK, "_platform"); ids = [f[len("facebook_"):-len(".json")] for f in (sorted(os.listdir(d)) if os.path.isdir(d) else []) if f.startswith("facebook_") and f.endswith(".json")]
-        return [{"id": i, "title": r.get("title") or "", "permalink": "https://example.invalid/page/videos/" + i} for i in ids for r in [_fake_get("facebook", i)] if r.get("page_video")]
+        return [{"id": i, "title": r.get("title") or "", "permalink": "https://example.invalid/page/videos/" + i, "length": r.get("length"), "created_time": r.get("created_time") or ""} for i in ids for r in [_fake_get("facebook", i)] if r.get("page_video")]
     from whatifs import meta_keys as MK
-    j = requests.get(gv() + f"{S('FB_PAGE_ID')}/videos", headers=MH(), params={"fields": "id,title,permalink_url", "limit": 100, "type": "uploaded"}, timeout=30).json()
+    j = requests.get(gv() + f"{S('FB_PAGE_ID')}/videos", headers=MH(), params={"fields": "id,title,permalink_url,length,created_time", "limit": 100, "type": "uploaded"}, timeout=30).json()
     MK.check_reply(j)
     if "data" not in j: raise RuntimeError(f"Facebook did not list the page's videos: {scrub(j)[:160]}")
-    return [{"id": str(v.get("id")), "title": v.get("title") or "", "permalink": ("https://www.facebook.com" + v["permalink_url"]) if str(v.get("permalink_url") or "").startswith("/") else v.get("permalink_url") or ""} for v in j["data"]]
+    return [{"id": str(v.get("id")), "title": v.get("title") or "", "permalink": ("https://www.facebook.com" + v["permalink_url"]) if str(v.get("permalink_url") or "").startswith("/") else v.get("permalink_url") or "",
+             "length": v.get("length"), "created_time": v.get("created_time") or ""} for v in j["data"]]      # job 124 (2): a title alone never makes a video this film
 
 def fb_video_numbers(vid):
     """K65: (views, seconds watched, "") of one page video of ours by the Video's insights (total_video_views, total_video_view_total_time in ms), or (None, None, why): never 0 for a number that could not be read.

@@ -1066,13 +1066,25 @@ def _fb_film_early(row):
             except (TypeError, ValueError): return False
     return False
 
-def _fb_film_found(fid, now, listed, rec, title):
-    """The film's page video from the page's own list (same title = one we sent or one put up by hand) as a DONE record; {} when it is not there."""
+FB_SAME_LENGTH = 0.10      # job 124 (2): a page video of the same title is the film only within so much of the film's own length
+
+def _fb_same_film(v, row):
+    """Job 124 (2): is a page video of the same title this film? Only with a length within FB_SAME_LENGTH of the film's own and made no earlier than the film: a Reel or Short of ours, or an older film, with its title is not it."""
+    try: length, sec = float(v.get("length")), float((row or {}).get("sec"))
+    except (TypeError, ValueError): return False
+    made = parse_iso((row or {}).get("made") or (row or {}).get("ts"))
+    try: at = dt.datetime.strptime(str(v.get("created_time") or "").replace("Z", "+0000"), "%Y-%m-%dT%H:%M:%S%z")      # Facebook writes +0000
+    except ValueError: at = None
+    return sec > 0 and abs(length - sec) <= FB_SAME_LENGTH * sec and bool(made and at and at >= made)
+
+def _fb_film_found(fid, now, listed, rec, title, row=None):
+    """The film's page video from the page's own list as a DONE record; {} when it is not there. An id of ours first; a title only with the film's length and not made before it (job 124 (2))."""
     want = {_plain_title(title)}
     from whatifs.core import whole_words
     want.add(_plain_title(whole_words(title, 100)))
     mine = str((rec or {}).get("native_id") or ""); box = _js((rec or {}).get("sent"), {}); box = box if isinstance(box, dict) else {}
-    hit = next((v for v in listed if _plain_title(v.get("title")) in want or (str(v.get("id")) == mine and mine) or (str(v.get("id")) == str(box.get("container") or "x"))), None)
+    hit = next((v for v in listed if (str(v.get("id")) == mine and mine) or (str(v.get("id")) == str(box.get("container") or "x"))), None) \
+        or next((v for v in listed if _plain_title(v.get("title")) in want and _fb_same_film(v, row)), None)
     if not hit: return {}
     sent = {"permalink": hit.get("permalink") or ""}
     ours = str(hit.get("id")) in (mine, str(box.get("container") or ""))      # K74: by the id of a send of ours; a title alone = a person put it up, and gets no caption file of ours
@@ -1115,6 +1127,20 @@ def _fb_wait_note(now, why, hold_h=0):
     set_setting("FB_FILM_WAIT", json.dumps({"why": why, "since": held.get("since") if same else iso(now), **({"until": iso(now + dt.timedelta(hours=hold_h))} if hold_h else {})}))
     if not same: log(f"the whole film waits for our Facebook page: {why}", "INFO")
 
+def _fb_film_later(fid, rec, now, why):
+    """Job 124 (1): a film that cannot go this pass (the door, its file, its cover): the reason and the hour on its record, no try used, asked again after FB_FILM_RETRY_H hours."""
+    _save(fid, "facebook", now, kind="film", state=RETRY, tries=int((rec or {}).get("tries") or 0), checked=iso(now), note=f"waiting since {iso(now)}: {scrub(why)[:200]}")
+    log(f"film {fid}: not sent to Facebook this pass ({scrub(why)[:120]}): asked again in {FB_FILM_RETRY_H} h", "INFO", fid)
+
+def _fb_cuts(rec): return int((re.search(r"cut off (\d+)", str((rec or {}).get("note") or "")) or [0, 0])[1])
+
+def _fb_cover_named(row, wd):
+    """Job 124 (1): does the film name a cover that is not here? A cover too large for Facebook is here (the film goes without it by design)."""
+    c = str((row or {}).get("cover") or "").strip()
+    if not c: return False
+    p = os.path.join(wd, "cover.jpg") if c.startswith("drive:") else c
+    return not os.path.exists(p)
+
 def fb_film(now=None):
     """K65: ONE public long film (kind setfilm, POSTED) without a record on our Facebook page goes to the page as a page video FB_FILM_AFTER_H hours after it went public (at once when its first 48 hours showed it to fewer than 100 people),
     after the page's own video list was asked (same title = recorded as put up by hand, never sent twice), behind the public door (road R13), three tries two hours apart and then one plain line in the log. Nothing in a pause. Never touches YouTube or Instagram."""
@@ -1126,7 +1152,8 @@ def fb_film(now=None):
     for row, public in sorted(SHOWN.long_films(now), key=lambda x: x[1]):
         fid = str(row.get("id") or ""); title = " ".join(str(row.get("title") or "").split())
         rec = next((r for r in records(fid) if r.get("kind") == "film" and r.get("platform") == "facebook"), None)
-        if rec and (rec.get("state") == DONE or str(rec.get("note") or "").startswith("file") or int(rec.get("tries") or 0) >= FB_FILM_TRIES): continue
+        spent = int((rec or {}).get("tries") or 0) >= FB_FILM_TRIES and not ((rec or {}).get("state") == SENDING and _fb_cuts(rec) + 1 <= FB_CUTS_FREE)      # job 124 (3): a last try killed while sending is no try: looked for, then sent
+        if rec and (rec.get("state") == DONE or str(rec.get("note") or "").startswith("file") or spent): continue
         if (now - public).total_seconds() < hours * 3600 and not _fb_film_early(row): continue
         last = parse_iso(rec.get("checked")) if rec else None
         if last and (now - last).total_seconds() < FB_FILM_RETRY_H * 3600: continue
@@ -1136,25 +1163,30 @@ def fb_film(now=None):
         except Exception as e:
             if _FB_RIGHT_CODE.search(str(e)): _fb_wait_note(now, FB_NO_RIGHT, PASSING_H); return {"ok": False, "id": fid, "skipped": "facebook", "why": FB_NO_RIGHT}
             log(f"the Facebook page's video list could not be read ({scrub(e)[:120]}): no film is sent this pass", "WARN"); return {"ok": False, "skipped": "list"}
-        got = _fb_film_found(fid, now, listed, rec, title)
+        got = _fb_film_found(fid, now, listed, rec, title, row)
         if got: _fb_wait_note(now, ""); return got
         if (left := _tick_left_min()) is not None and left < FB_UPLOAD_MIN:      # begun now it would be cut off by the end of this job: the next tick, half an hour on, takes it
             log(f"film {fid}: its upload to Facebook waits for the next tick ({left:.0f} minutes left in this one)", "INFO", fid); return {"ok": False, "id": fid, "skipped": "time"}
         wd = os.path.join(WORK, f"{fid}_fbfilm"); os.makedirs(wd, exist_ok=True)
         try: path, why = _fb_film_file(row, wd)
         except Exception as e: path, why = "", f"the file could not be fetched ({type(e).__name__}: {scrub(e)[:80]})"
+        if why and why != "gone": _fb_film_later(fid, rec, now, why); continue      # job 124 (1): no try used; asked again after FB_FILM_RETRY_H, the next film goes on
         if why == "gone":
             _save(fid, "facebook", now, kind="film", state=FAILED, note="file gone: the film is not kept any more, never rendered again", tries=FB_FILM_TRIES, checked=iso(now))
             log(f"film {fid}: not sent to Facebook, its file is no longer kept", "INFO", fid); return {"ok": False, "id": fid, "why": "file gone"}
         ok, said = DOOR.may_go_public(fid, road, path or None, "fbfilm", now)
-        if not ok: return {"ok": False, "id": fid, "waiting": said}
-        cuts = int((re.search(r"cut off (\d+)", str((rec or {}).get("note") or "")) or [0, 0])[1]) + (1 if (rec or {}).get("state") == SENDING else 0)      # still "being sent" two hours later = a killed job, no answer of Facebook's
+        if not ok: _fb_film_later(fid, rec, now, said); continue                      # job 124 (1): the door's no ends nothing but this film's turn
+        cover = _fb_film_cover(row, wd)
+        waits = int((re.search(r"cover waits (\d+)", str((rec or {}).get("note") or "")) or [0, 0])[1])
+        if cover is None and _fb_cover_named(row, wd) and waits < FB_FILM_TRIES:       # job 124 (1): a cover that is named and cannot be had waits like the file; after so many waits the film goes without it
+            _fb_film_later(fid, rec, now, f"cover waits {waits + 1}: its cover could not be fetched"); continue
+        cuts = _fb_cuts(rec) + (1 if (rec or {}).get("state") == SENDING else 0)      # still "being sent" two hours later = a killed job, no answer of Facebook's
         n = int((rec or {}).get("tries") or 0) + (0 if (rec or {}).get("state") == SENDING and cuts <= FB_CUTS_FREE else 1); digest = sha(path) if path else ""
         mark = "fb_film" + (f", cut off {cuts}" if cuts else "")
         _save(fid, "facebook", now, kind="film", state=SENDING, tries=n, checked=iso(now), sha=digest, note=mark)
         def before(box): _save(fid, "facebook", now, kind="film", state=SENDING, sent=box, sha=digest, note=mark)
         try:
-            vid = PUB.fb_video(path, title, _fb_film_text(row), _fb_film_cover(row, wd), ref=fid, before=before)
+            vid = PUB.fb_video(path, title, _fb_film_text(row), cover, ref=fid, before=before)
             link = (PUB.fb_read(vid) or {}).get("permalink") or ""
             _save(fid, "facebook", now, kind="film", native_id=str(vid), state=DONE, sha=digest, sent={"permalink": link}, note="fb_film")
             _fb_wait_note(now, "")
