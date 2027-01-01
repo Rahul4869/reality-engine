@@ -141,6 +141,11 @@ def quiet_opening(plan, quiet=None):
     return 1
 
 
+def _turned(plan):
+    from whatifs import recipes as R
+    R._vary(plan["shots"], plan.get("heads") or [], 1 / _a(plan), keep_first=True)
+
+
 def persist_after_blow(plan):
     """Who was struck does not spring back: the first bend a real blow gives stays until the cut. Light and shade are left alone, a flash never stands."""
     n = 0
@@ -159,5 +164,5 @@ def persist_after_blow(plan):
 def apply_all(plan, eye=None, lines=(), fps=24.0):
     """All rules over one planned scene, in place."""
     eye = eye or {}
-    spare_neighbours(plan); bound_waves(plan, lines); cap_glows(plan, eye.get("water"), eye.get("lights")); place_flashes(plan, fps); quiet_opening(plan); persist_after_blow(plan)
+    spare_neighbours(plan); bound_waves(plan, lines); cap_glows(plan, eye.get("water"), eye.get("lights")); place_flashes(plan, fps); quiet_opening(plan) and _turned(plan); persist_after_blow(plan)
     return plan
