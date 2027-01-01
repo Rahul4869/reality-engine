@@ -92,6 +92,7 @@ OLD_CLICK = {"CLICK_KEPT_ON": "FALSE"}      # 29 Dec 2026: the older tests run w
 OLD_SUPERVISOR = {"SCRIPT_SUPERVISOR_ON": "FALSE"}      # K52 (31 Dec 2026): the older tests count a flowing film's asks as they were; the script supervisor's own tests are tests/test_k52_31dec.py and switch it on
 OLD_LOOK_FIRST = {"LOOK_FIRST_ON": "FALSE"}      # 31 Dec 2026: the older tests order a scene by the words written before its painting; the look before the movement has its own tests (tests/test_lookfirst_31dec.py), which switch it on
 OLD_SUPERVISOR["BUILDUP_ON"] = "FALSE"      # JOB 93 (31 Dec 2026): the older tests hear a painted film's bed as it was; the build's own tests are tests/test_job93_buildup.py and switch it on
+OLD_SUPERVISOR["SCENE_QUESTION_ON"] = "FALSE"      # Job 96 (1 Jan 2027): the older tests see a scene Short without its standing question; its own tests are tests/test_job96_question.py
 OLD_PAINTED = {"PAINTED_ON": "FALSE"}      # K51 (31 Dec 2026): the older tests make their films on the road they were written for; the painted road's tests switch it on themselves
 
 # 29 Dec 2026, the switch-on: the older tests' Sheets have had manage.standards_move, so the old values they plant above stay where they plant them; the move has its own tests (tests/test_standards_29dec.py)
