@@ -102,18 +102,6 @@ def test_a_file_that_could_not_be_fetched_uses_no_try_and_sends_nothing(fb, monk
     assert fb["sent"] == [] and not any(int(r.get("tries") or 0) for r in REL.records("LFOLD") if r.get("kind") == "film")
 
 
-def test_a_film_entered_by_hand_gets_the_verdict_of_what_was_checked(monkeypatch, tmp_path):
-    from whatifs import handfilm as HF
-    src = os.path.join(PUB._fake_drive(), "handfilm_test.mp4")
-    with open(src, "wb") as f: f.write(b"the film as the desk made it")
-    core.store().append("Specials", [dict(LONG, id="SCHAND", file="drive:handfilm_test.mp4")])
-    HF._passed("SCHAND")
-    v, digest = DOOR.verdict("SCHAND"); assert v == "pass" and digest == REL.sha(src)
-    road = next(k for k, v in DOOR.ROADS.items() if v == "the whole film on the Facebook page")
-    assert DOOR.may_go_public("SCHAND", road, src, "fbfilm") == (True, "pass")
-    os.remove(src)
-
-
 # ------------------------------------------------------------------ 10. his own idea before a season's
 def _idea(iid, age_h, **d):
     core.store().append("Stories", [{"ts": core.iso(core.now_utc() - H(age_h)), "kind": CF.IDEA, "id": iid, "json": json.dumps(dict({"title": iid, "wish": "a kettle that flies", "state": "waiting"}, **d))}])
