@@ -59,6 +59,7 @@ jobs:
     # that checks out main (never the builder's branch) once this job has ended.
     outputs:
       outcome: ${{ steps.builder.outcome }}
+      why: ${{ steps.why.outputs.why }}      # a builder that failed: its last words, at most 300 letters
       t0: ${{ steps.clock.outputs.t0 }}
       main0: ${{ steps.clock.outputs.main0 }}      # where main stood before the builder started (job report looks whether it moved)
     env:
@@ -122,6 +123,27 @@ jobs:
           claude_args: |
             --allowedTools Bash,Edit,Write,Read,Glob,Grep --max-turns ${{ inputs.max_turns || 40 }} --model ${{ inputs.model || 'sonnet' }} --max-budget-usd ${{ inputs.max_usd || '2' }}
             --disallowedTools "Bash(gh pr merge *)" "Bash(gh api *)" "Bash(git push *main*)" "Bash(git push *--all*)" "Bash(git push *--mirror*)"
+      - name: Why the builder stopped (2 Jan 2027 - the action hides it; the last result's text alone, nothing else of that file)
+        id: why
+        if: always() && steps.builder.outcome == 'failure'
+        continue-on-error: true
+        working-directory: /
+        env:
+          SAID_IN: ${{ steps.builder.outputs.execution_file || format('{0}/claude-execution-output.json', runner.temp) }}
+        run: |
+          # words alone are read, no code of the tree the builder had in its hands (AF-L7a): python's isolated mode; whatever looks like a key or an id is struck here, core.scrub reads it once more in job report
+          /usr/bin/python3 -I - <<'PY'
+          import json, os, re
+          try:
+              with open(os.environ["SAID_IN"], encoding="utf-8") as f: rows = json.load(f)
+              last = [r for r in rows if isinstance(r, dict) and r.get("type") == "result"][-1]
+              said = last.get("result") or "; ".join(str(x) for x in last.get("errors") or []) or "no words, only: " + str(last.get("subtype"))
+          except Exception as e: said = "its last words could not be read (" + type(e).__name__ + ")"
+          said = " ".join(str(said).encode("ascii", "ignore").decode().split())
+          said = re.sub(r"[\w.+-]+@[\w-]+\.[\w.]+", "***", said); said = re.sub(r"(?i)\b(?:sk-|gh[pousr]_|github_pat_|AIza|ya29\.|bearer |key )\S+", "***", said); said = re.sub(r"[A-Za-z0-9_\-]{24,}", "***", said)[:300]
+          print("the builder's last words:", said.replace("::", ": :"))
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f: f.write("why=" + said + "\n")
+          PY
   report:
     needs: build
     if: always()      # v12 V4c step 17: a run a limit stopped (no pull request) is reported too
@@ -140,6 +162,7 @@ jobs:
       BUILD_MAX_MINUTES: ${{ inputs.max_minutes }}
       BUILDER_OUTCOME: ${{ needs.build.outputs.outcome || needs.build.result }}
       BUILD_T0: ${{ needs.build.outputs.t0 }}
+      BUILDER_WHY: ${{ needs.build.outputs.why }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -195,7 +218,7 @@ jobs:
           MIN=$(( ($(date +%s) - ${BUILD_T0:-$(date +%s)}) / 60 )); STOPPED=0
           if [ "$BUILDER_OUTCOME" = "failure" ] || [ "$BUILDER_OUTCOME" = "cancelled" ] || [ "$MIN" -ge $(( ${BUILD_MAX_MINUTES:-90} - 1 )) ]; then STOPPED=1; fi
           PR=$(gh pr list --repo "$GH_REPO" --head "$BUILD_BRANCH" --json number --jq '.[0].number')
-          if [ -z "$PR" ]; then echo "no pull request was opened"; if [ "$BUILD_KIND" = "repair" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"; } && RUN_ID="$GITHUB_RUN_ID" python tools/repair.py --failed "the builder ended without a change to offer; it is not tried again by itself" || true; fi; if [ -n "$BUILD_REQUEST" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"; } && python -m whatifs.cli build_used "$BUILD_REQUEST" "$MIN" "$STOPPED" || true; fi; exit 1; fi
+          if [ -z "$PR" ]; then echo "no pull request was opened"; if [ "$BUILD_KIND" = "repair" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"; } && RUN_ID="$GITHUB_RUN_ID" python tools/repair.py --failed "the builder ended without a change to offer; it is not tried again by itself${BUILDER_WHY:+. It said: $BUILDER_WHY}" || true; fi; if [ -n "$BUILD_REQUEST" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"; } && python -m whatifs.cli build_used "$BUILD_REQUEST" "$MIN" "$STOPPED" || true; fi; exit 1; fi
           pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"; } || true
           ROAD=$(python -m whatifs.cli check_road | grep -x 'road=full' || true)          # M11: a private repository runs the whole suite only from money the month's posts do not need
           gh workflow run checks.yml --repo "$GH_REPO" --ref "$BUILD_BRANCH" ${ROAD:+-f "$ROAD"} || true
