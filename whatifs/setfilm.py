@@ -132,7 +132,12 @@ def _clock(need):
 
 
 # ------------------------------------------------------------------ what is made stays made
-def _rows(p): return {r["id"].split("|", 1)[1]: r for r in ST.rows(MADE) if r["id"].startswith(p["id"] + "|")}
+def _rows(p):
+    rows = {r["id"].split("|", 1)[1]: r for r in ST.rows(MADE) if r["id"].startswith(p["id"] + "|")}; on_way = rows.pop("alive-next", None)
+    if on_way and on_way.get("note") and on_way["note"] != (rows.get("alive") or {}).get("note"):      # 1 Jan 2027: a job killed after its clips were put in his Drive and before their row: they are found by the name it wrote down first, not made again
+        from whatifs import storymask as MASK
+        if ids := MASK._in_store(on_way["note"]): SPL._row(MADE, f"{p['id']}|alive", short_id=ids[0], note=on_way["note"], json=on_way["json"]); rows["alive"] = dict(on_way, id=f"{p['id']}|alive", short_id=ids[0])
+    return rows
 
 def _store(p, what, wd, names, note=None):
     """The named files as one archive in his Drive, and its row. A step that could not be kept is made again by the next job, so it stops the film here."""
@@ -140,11 +145,13 @@ def _store(p, what, wd, names, note=None):
     z = os.path.join(wd, f"{p['id']}_{what}.zip")
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as f:
         for n in names: f.write(os.path.join(wd, n), n)
-    try: fid = str(PUB.drive_upload(z, os.path.basename(z))[0])
+    name = os.path.basename(z)
+    if what == "alive": name = f"{p['id']}_alive_{os.urandom(12).hex()}.zip"; SPL._row(MADE, f"{p['id']}|alive-next", note=name, json=SPL._js(note or {}))      # its name, on record before it goes up
+    try: fid = str(PUB.drive_upload(z, name)[0])
     except Exception:
         if p.get("out") == what: p.pop("out"); p["unkept"] = True      # JOB K22: this job lives and knows it was not kept: it is bought again, never drawn flat (a killed job's mark stays)
         raise
-    p.pop("unkept", None); SPL._row(MADE, f"{p['id']}|{what}", short_id=fid, json=SPL._js(note or {})); os.remove(z)
+    p.pop("unkept", None); SPL._row(MADE, f"{p['id']}|{what}", short_id=fid, **({"note": name} if what == "alive" else {}), json=SPL._js(note or {})); os.remove(z)
 
 THROWN = re.compile(r"scene\d+|silent|voice\d+|pic\d+|eyefirst")      # steps of a film that is public: its scenes without sound, its voice in pieces; the film, its words, voice, record and covers (clickrules swaps one later) stay for ever
 def clean(fid):

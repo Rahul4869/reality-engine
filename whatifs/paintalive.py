@@ -1659,6 +1659,7 @@ def _braked(p):
     from whatifs import lookfirst as LF
     b = p.get("alive_brake")
     if isinstance(b, dict) and b.get("by") == LF.sign(): return str(b.get("why"))
+    if b: p.pop("brake_again", None)      # orders written otherwise begin their own count: what the old ones were refused says nothing of them
     p.pop("alive_brake", None); return ""
 
 
@@ -1773,12 +1774,13 @@ def _enough(p, painted, known, lines=(), more=None):
         h = _rest_h(known, shut, p["alive_silent"])
         if h > ASK_REST_H and _open_row(p): h = ASK_REST_H      # a killed job's row is settled after some hours: the film is there when it is, for each rest holds every film
         wait(f"{1 - s:.0%} of its views do not move yet ({why}): the rest is asked for again " + (f"in {h:.0f} hours, when the machine may be open again" if h > ASK_REST_H else "at the next visit") + (f", ask {asks} of {DAYS_MOST}" if real else f"; no clip came to be judged, {asks} asks were made"), h)
+    tried_ = asks      # how often clips of it were really judged
     if out_ := _spent_out(p, known, real): asks = p["alive_asks"] = max(asks, DAYS_MOST); why = known["why"] = "its own machine money is used up"      # this visit is its last: told by its neighbours where they can, else private with its card
     late = more and not p.get("other_asked") and SH.time_left_min() is not None and SH.time_left_min() < MINUTES      # its last ask needs an hour of its own
     if not out_ and (asks if s < MOVING_LEAST else p["alive_days"]) <= DAYS_MOST and (late or _left(painted, known)): p.pop("alive_held", None); again()      # a film that moves enough waits for no more real asks: a shut machine holds it only so many visits
     if more and not shut and (not p.get("other_asked") or asks < DAYS_MOST):
         p["other_asked"] = True; CF._keep(p); got = more(known) or {}
-        if got.pop("judged", 0) and not real: real = True; asks = p["alive_asks"] = asks + 1; p["alive_silent"] = 0
+        if got.pop("judged", 0) and not real: real = True; asks = p["alive_asks"] = asks + 1; tried_ += 1; p["alive_silent"] = 0
         known.update(got); s = share(painted["plans"], known)
     known["cut"] = True; left = untold(painted, known)
     if s >= MOVING_LEAST and not left: p.pop("alive_held", None); CF._keep(p); log(f"comic film {p['id']}: {s:.0%} of its views have a clip; the rest is told by the moving view beside it", "INFO", p["id"]); return
@@ -1789,6 +1791,7 @@ def _enough(p, painted, known, lines=(), more=None):
         if more and _left(painted, known, "o"): p.pop("alive_held", None); again()
         _hold(p, why); wait(f"only {s:.0%} of its views move and nothing more can be asked for them ({why}): it waits for a mend")
     if (out_ or _used_up(p)) and _killed(p):      # its machine money went with a killed job, by no fault of its pictures, and no month brings it back: laid aside at once with all it has (comicfilm._waited_out), in nobody's place, until there is a way to go on (way_back); never locked
+        p["alive_asks"] = tried_; real or p.pop("other_asked", None)      # an ask nobody made is not counted: the film that comes back has all its asks, and is not private after the first
         known.pop("cut"); lacks = max(1, math.ceil((MOVING_LEAST - s) * sum(1 for _ in views(painted["plans"])) - 1e-9)); p["alive_killed"] = {"own": own_mark(), "by": _makers_now(p, lacks), "lacks": lacks}; _hold(p, why); wait(f"only {s:.0%} of its views move and a killed job used its share ({why}): it waits with all it has")
     from whatifs import lookfirst as LF
     p["still"], p["still_by"], p["still_sign"] = True, "clips", LF.sign(); p.pop("alive_held", None); CF._keep(p)      # still_sign: how its orders were written (comicfilm._unmoved)

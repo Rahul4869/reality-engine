@@ -199,7 +199,10 @@ def look(p, rows, people, wd, fits, ask=None, how="", up=False):
     for a in range(0, len(todo), LOT):
         lot = todo[a:a + LOT]
         try:
-            got = parse((ask or PA._ask_one)(TK.at_head(SYSTEM, craft="movement"), question(lot, people, how), PA.pages([r["pic"] for r in lot], TILE[::-1] if up else TILE, PER_SHEET), p["id"]), lot, people)
+            from whatifs import comicfilm as CF
+            kept = f"{p['id']}|paint|" + hashlib.sha256(json.dumps([(r["key"], marks[r["key"]]) for r in lot]).encode()).hexdigest()[:24]; answer = CF.look_kept(kept)      # the same paintings are looked at once, whatever job asks
+            if not answer: answer = (ask or PA._ask_one)(TK.at_head(SYSTEM, craft="movement"), question(lot, people, how), PA.pages([r["pic"] for r in lot], TILE[::-1] if up else TILE, PER_SHEET), p["id"]); CF.keep_look(kept, answer)
+            got = parse(answer, lot, people)
             for key, seen in got.items(): known[key] = {"sign": marks[key], "seen": seen}
             out.update(got)
             if len(got) < len(lot): log(f"{len(lot) - len(got)} of {len(lot)} paintings of {p['id']} could not be read before they move: their orders stand as they were written", "WARN", p["id"])
