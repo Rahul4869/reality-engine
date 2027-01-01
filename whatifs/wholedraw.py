@@ -250,9 +250,9 @@ class Drawing:
                 elif 0<=u<1: a=f.get("a",.6)*(1-u)**1.6; o=cv2.addWeighted(o,1-a,np.full_like(o,c),a,0)
             elif k=="lines":
                 if t0<=t<=t1:
-                    rs=random.Random(n//2*13); l=o.copy(); x,y=seen(v,*f["at"]) if f.get("at") else (W/2,H/2)
+                    rs=random.Random(n//2*13); l=o.copy(); tall=.72 if W>H else .8*H/W; A2=max(W,H)*1.5; x,y=seen(v,*f["at"]) if f.get("at") else (W/2,H/2)
                     for _ in range(f.get("n",54)):
-                        an=rs.random()*6.2832; w2=.004+rs.random()*.013; r0=(.34+.2*rs.random())*W; cv2.fillPoly(l,[np.int32([(x+math.cos(an)*r0,y+math.sin(an)*r0*.72),(x+math.cos(an-w2)*W*1.5,y+math.sin(an-w2)*W*1.5),(x+math.cos(an+w2)*W*1.5,y+math.sin(an+w2)*W*1.5)])],(255,255,255),cv2.LINE_AA)
+                        an=rs.random()*6.2832; w2=.004+rs.random()*.013; r0=(.34+.2*rs.random())*W; ca,sa=math.cos(an),math.sin(an)*tall; r0=max(r0,.72*min(((W if ca>0 else 0)-x)/ca if abs(ca)>1e-6 else 1e9,((H if sa>0 else 0)-y)/sa if abs(sa)>1e-6 else 1e9)); cv2.fillPoly(l,[np.int32([(x+math.cos(an)*r0,y+math.sin(an)*r0*tall),(x+math.cos(an-w2)*A2,y+math.sin(an-w2)*A2),(x+math.cos(an+w2)*A2,y+math.sin(an+w2)*A2)])],(255,255,255),cv2.LINE_AA)
                     o=cv2.addWeighted(l,f.get("a",.55),o,1-f.get("a",.55),0)
         return self.light(o,L if used else None)
     def frame(self,x,n,N):
