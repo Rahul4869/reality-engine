@@ -38,6 +38,7 @@ SEEN = [("OK", "OK")]                              # one that changes nothing
 @pytest.fixture
 def on(setting, monkeypatch):
     for k in ("TWO_SCREENS_ON", "NEEDS_LIST_ON", "SETTLE_ON", "PHONE_SHAPE_ON", "CARDS_RULE_ON"): setting(k, "TRUE")
+    setting("MESSAGES_FEW_ON", "FALSE")                        # these tests are of each kind's own roads; the law of few messages (1 Jan 2027, it ships TRUE) has tests/test_messages_1jan.py
     setting("NEEDS_WEEK_AIM", "9999")                          # the guard has its own tests
     monkeypatch.setattr(D, "_balance_rows", list)
     monkeypatch.setattr(WA, "in_window", lambda *a, **k: True)

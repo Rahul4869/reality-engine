@@ -224,7 +224,7 @@ OWN_BY = {      # CARDS 3: "own" is never a shrug - the function that really doe
     "budget_guard": "whatifs.governor:extras_allowed", "split": "whatifs.shorts2:cadence", "voice_month": "whatifs.eleven:door", "cost_overrun": "whatifs.costguard:ladder_mail", "cost_check": "whatifs.costguard:weekly_deviation_mail",
     "headroom": "whatifs.governor:kling4_proposal", "wa_cap": "whatifs.wa:send_open", "credit_window": "whatifs.org.finance:boost", "machine_time": "whatifs.machine_time:held", "part_quiet": "whatifs.org.earn:month_round",
     "repair_back": "whatifs.takeback:look",
-    "push_on": "whatifs.push:daily", "strategy": "whatifs.org.strategy:decide",
+    "push_on": "whatifs.push:daily", "strategy": "whatifs.org.strategy:decide", "who_watches": "whatifs.whowatches:idea_line",
     # what is made and when it goes out
     "breakout": "whatifs.ladder:order_followup", "ladder": "whatifs.ladder:promote", "occasion": "whatifs.occasions:slot_for", "occasion_dates": "whatifs.occasions:refresh_lunar_dates", "replan": "whatifs.org.strategy:next_move",
     "style_pick": "whatifs.sheets:auto_lock", "sheets_review": "whatifs.sheets:auto_lock", "sheets_locked": "whatifs.sheets:auto_lock", "title_pick": "whatifs.packaging:rotate_tick", "short_title": "whatifs.packaging:short_titles",
