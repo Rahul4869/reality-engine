@@ -791,16 +791,26 @@ def films_carried(now, most):
     except Exception as e:
         log(f"how many films the money carries was not read ({str(e)[:100]}) - money is kept for every one owed", "WARN"); return most
 
+def reserve_left_inr(now):
+    """The part of the month's reserve that belongs to the days left, as every plan keeps it free."""
+    import calendar
+    days = calendar.monthrange(now.year, now.month)[1]; return max(0.0, S("MONTH_RESERVE_INR", float)) * (days - now.day + 1) / days
+
+def line_free_inr(now=None):
+    """What the films still to come have on their books and a free Claude credit paid: their stories and their directing. The month page takes it off, for it counts those films at their whole price."""
+    from whatifs.org import finance as FIN
+    try: return round(FIN.on_credit_inr([_begun_fid(), *_line_ids()], now), 2)
+    except Exception as e: log(f"what the free credit paid of the films in the line was not read ({str(e)[:100]}): nothing is taken off", "WARN"); return 0.0
+
 def film_lacks(now, most):
     """What holds each long film of the month's plan back, as a function of n: (rupees the month lacks for n films, 0 or less = they are there; machine dollars it lacks for them, whose scenes are then bought elsewhere;
     does each film's own stop hold?). The month is read once."""
-    import calendar
     from whatifs import paintalive as PA
-    price = long_price(); days = calendar.monthrange(now.year, now.month)[1]      # the month's reserve is kept free here as every other plan keeps it, so that the planner and the page count the same films
-    had = _had_ahead(); room = production_room_inr() - max(0.0, S("MONTH_RESERVE_INR", float)) * (days - now.day + 1) / days
+    price = long_price()      # the month's reserve is kept free here as every other plan keeps it, so that the planner and the page count the same films
+    had = _had_ahead(); room = production_room_inr() - reserve_left_inr(now)
     free = stories_free(most, now); story = min(story_inr(), price) if free else 0.0      # a film that has paid already, the begun one or one of the line, counts with what it paid (had), its story in it; the free stories are those of the films behind them
-    usd = PA.month_usd_left()[1] if PA.by_machine() else float("inf")
-    return lambda n: (round(n * price - min(free, max(0, n - len(had))) * story + PA.month_inr(n) - room - sum(had[:n]), 2), round(max(0.0, n * PA.FILM_USD - usd), 2), PA.stop_holds(n, price))
+    usd = PA.month_usd_left()[1] if PA.by_machine() else float("inf"); credit = google_room_inr(now, most); each = credit and google_room_inr(now, 1); google = lambda n: min(credit, n * each)      # one film never holds the whole credit
+    return lambda n: (round(n * price - min(free, max(0, n - len(had))) * story + PA.month_inr(n) - google(n) - room - sum(had[:n]), 2), round(max(0.0, n * PA.FILM_USD - usd), 2), PA.stop_holds(n, price))
 
 def shorts_carried(now, films, money):
     """THE COUNT OF SHORTS, once the films are counted: only from what no long film can use. money = the rupees left then. Each film's own Short comes first: it moves by the machine where dollars are left that no film
@@ -1418,8 +1428,31 @@ def _long_google():
     """The Google rupees of one long film: the old long video's, or while the stories run the pictures a set's film buys (setplan.RECIPE)."""
     from whatifs import costguard as CG, looks as LK, setplan as SPL, storyrun as STR, storyshort as STY
     from whatifs.org import finance as FIN
-    if long_first(): return 0.0      # what of its price Google bills is not known: none of the credit is counted ahead for it
+    if long_first(): return _film_google()
     return SPL.RECIPE[0] * (1 + STR.AGAIN) * LK.plan_usd() * S("USD_INR", float) if STY.on() else FIN.google_line_inr(CG.lines("long"))
+
+def _film_google():
+    """The rupees of one painted, moving long film that Google surely bills: its bought great scenes and the pictures of its loud covers while Google is their maker, its own music, the looks at its clips and at the
+    finished film where a Google model gives them, at half price where the looks are asked so. A lower bound: what is not read is left out. Any other long film: 0, as before."""
+    import math
+    from whatifs import comicfilm as CF, costguard as CG, flowplan as FP, loudcover as LC, models as M, movers as MV, paintalive as PA, samplekinds as SK
+    if not (FP.on() and S("PAINTED_ON", bool)): return 0.0
+    try:
+        k = PA.great_most(); long = min(3, k); ours = lambda secs: SK.KINDS[PA.sold(secs)]["provider"] == "google"
+        great = FP.greats_inr(k, long) if k and not MV.great_named() and ours(FP.BEST_S) and ours(FP.LONG_BEST) else 0.0
+        sec = float(CF.ORDER_S[1]); looks = PA.looks_inr(math.ceil(math.ceil(sec / FP.BEST_S) / PA.LOT), True, True) + CF.look_inr(sec) + CF.door_inr(sec) if str(M.VISION_ROLES[0]).startswith("gem") else 0.0
+        by = {x["key"]: float(x["usual_inr"]) for x in CG.paid_steps("long")}; google = lambda kind: SK.KINDS[kind]["provider"] == "google"
+        made = (by.get("film_music", 0.0) if google("music_made") else 0.0) + (LC.FIRST * CF.picture_inr() if "loud_covers" in by and google(CF.SELLER) else 0.0)
+        return round(great + made + looks * (M.FLEX_DISCOUNT if S("FLEX_LOOKS_ON", bool) else 1.0), 2)
+    except Exception as e: log(f"what Google bills of a long film was not read ({str(e)[:100]}): none of its credit is counted ahead", "WARN"); return 0.0
+
+def google_room_inr(now=None, n=0):
+    """What his proven Google credit still pays of n long films to come: what is left of it this month, never more than Google's own bill for them. 0 until the month's proof stands (finance.google_credit_inr), so the
+    plan rises by itself on the day it does and falls back with the next month until that one's proof."""
+    from whatifs.org import finance as FIN
+    if n <= 0: return 0.0
+    try: left = FIN.google_credit_inr(now) - FIN.google_cover(now); return round(min(left, n * _long_google()), 2) if left > 0 and long_first() else 0.0
+    except Exception as e: log(f"the room of the Google credit was not read ({str(e)[:100]}): none is counted", "WARN"); return 0.0
 
 def push_shorts(n_short, now=None):
     """The tools join part B (h8, THE PUSH): the month's count of Shorts the plan prices while the push runs - the Shorts made this month and what
