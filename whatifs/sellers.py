@@ -147,7 +147,7 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, _half=
     heard, tries = [], []
     def ask():
         heard[:] = [_Heard(OB.Numbered())]
-        return SK.call(kind, text, http=heard[0], start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed), model=model)
+        return SK.call(kind, text, http=heard[0], start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed), **({"model": model} if model else {}))
     def again(r, price, basis):      # a try that may be billed is BOOKED before the next one is asked, and the money door is asked again before that one
         c = OB.mine(); tries.append(1)      # an earlier try has its own number (<order>:1); the order's own number stays for its last one, so a job that dies in that one is booked (outbook.settle)
         _BOOKED.inr = cost(item(kind), k["provider"], units(kind), price, ep, model=r.get("model") or chosen_model, basis=basis, cid=f"{c}:{len(tries)}" if c else None)
