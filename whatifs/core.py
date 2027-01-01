@@ -2691,8 +2691,18 @@ def plain_money(v):
 def month_entries(v):
     """The entries of such a cell, one a month. A comma with no "month=" behind it belongs to the sum before it: "2027-01=9,26" is one entry that is no sum, never a limit of Rs 9 (25 Dec 2026)."""
     return [p.strip(", ") for p in re.split(r",(?=[^,=]*=)", str(v or "")) if p.strip(", ")]
+FX_LOW, FX_HIGH = 50.0, 250.0      # JOB 125 point 3: a dollar in rupees outside this is a slip (0, empty, 30, 300): every reader gets the last good figure, else the shipped one
+_FX_GOOD = []
+def _fx(v, cast):
+    try: x = float(plain_money(v))
+    except (TypeError, ValueError): x = 0.0
+    if FX_LOW <= x <= FX_HIGH: _FX_GOOD[:] = [x]; return cast(x)
+    use = _FX_GOOD[0] if _FX_GOOD else float(DEFAULTS["USD_INR"][0]); said = ("USD_INR", str(v)[:20], dt.datetime.now(dt.timezone.utc).date().isoformat())
+    if said not in _SAFETY_SAID: _SAFETY_SAID.add(said); log(f"Settings: USD_INR holds {str(v)[:20]!r}, no dollar rate (it must lie between {FX_LOW:g} and {FX_HIGH:g}): a dollar is counted at Rs {use:g}, the {'last good' if _FX_GOOD else 'shipped'} figure", "WARN")
+    return cast(use)
 def S(key, cast=str):
     v = settings().get(key, DEFAULTS.get(key, ("",))[0])
+    if key == "USD_INR" and cast in (float, int): return _fx(v, cast)
     if cast is bool and key in SAFETY_CELLS and str(v).strip().upper() not in ("TRUE", "YES", "1", "ON", "FALSE", "NO", "0", "OFF"):      # T15: blank or unreadable -> the shipped default
         said = (key, dt.datetime.now(dt.timezone.utc).date().isoformat())
         if said not in _SAFETY_SAID: _SAFETY_SAID.add(said); log(f"Settings: {key} is blank or unreadable ({str(v)[:20]!r}) - its gate stays on (the shipped default)", "WARN")
