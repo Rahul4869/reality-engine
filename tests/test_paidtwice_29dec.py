@@ -182,7 +182,7 @@ def test_the_first_try_lesson_reaches_the_writer_beside_a_full_book(monkeypatch)
     assert "made again most often" in CW.learned()
 
 
-@pytest.mark.parametrize("of,buys", [("mara", 1), ("storm being", 2)])
+@pytest.mark.parametrize("of,buys", [("mara", 1), ("storm being", 1)])      # K83: another name is a note, no second sheet
 def test_a_being_known_only_by_its_own_name_is_not_painted_twice(monkeypatch, tmp_path, of, buys):
     bought = []
     def buy(fid, sheet, folder, **kw):

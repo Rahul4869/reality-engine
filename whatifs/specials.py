@@ -248,13 +248,13 @@ def _assemble(clips, beats, cards, end_card, sound, out_path, W, H):
     inputs, filt = [], []
     for i, c in enumerate(clips):
         inputs += ["-i", c]
-        filt.append(f"[{i}:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps=30,tpad=stop_mode=clone:stop_duration=6,trim=0:{beats[i]:.2f},setpts=PTS-STARTPTS,format=yuv420p[v{i}]")
+        filt.append(f"[{i}:v]{TC.lead(c)},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps=30,tpad=stop_mode=clone:stop_duration=6,trim=0:{beats[i]:.2f},setpts=PTS-STARTPTS,format=yuv420p[v{i}]")
     k = len(clips)
     for j, cp in enumerate(cards): inputs += ["-loop", "1", "-t", f"{beats[j]:.2f}", "-i", cp]
     inputs += ["-loop", "1", "-t", "2.5", "-i", end_card, "-i", sound]
     for j in range(len(cards)):
         filt.append(f"[{k + j}:v]scale={W}:{H},setsar=1,fps=30,format=rgba,fade=t=in:st=0.3:d=0.4:alpha=1[c{j}];[v{j}][c{j}]overlay=0:0:shortest=1,format=yuv420p,setsar=1[o{j}]")
-    filt.append(f"[{k + len(cards)}:v]scale={W}:{H},setsar=1,fps=30,format=yuv420p[endv]")
+    filt.append(f"[{k + len(cards)}:v]scale={W}:{H},setsar=1,fps=30,{TC.lead(end_card)},format=yuv420p[endv]")
     labels = [f"[o{j}]" for j in range(len(cards))] + ["[endv]"]
     filt.append("".join(labels) + f"concat=n={len(labels)}:v=1:a=0[vout]")
     total = sum(beats) + 2.5

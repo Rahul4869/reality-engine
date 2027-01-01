@@ -2047,7 +2047,7 @@ def _joint(a, at, b):
     vf = "trim=end_frame=1,setpts=PTS-STARTPTS,scale=540:960,setsar=1,format=yuv420p"
     try:
         r = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-ss", f"{max(0.0, at):.3f}", "-i", a, "-i", b, "-filter_complex",
-                            f"[0:v]{vf}[x];[1:v]{vf}[y];[x][y]concat=n=2:v=1,select='gte(scene,0)',metadata=print:key=lavfi.scene_score:file=-[o]", "-map", "[o]", "-f", "null", "-"],
+                            f"[0:v]{TC.lead(a)},{vf}[x];[1:v]{TC.lead(b)},{vf}[y];[x][y]concat=n=2:v=1,select='gte(scene,0)',metadata=print:key=lavfi.scene_score:file=-[o]", "-map", "[o]", "-f", "null", "-"],
                            capture_output=True, text=True, timeout=60)
         got = [float(x) for x in re.findall(r"scene_score=([0-9.]+)", r.stdout)]; return got[1] if len(got) == 2 else None
     except Exception: return None
@@ -2206,7 +2206,7 @@ def _assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0, swell=
         n = _frames(s)
         keep = (f"reverse,tpad=stop_mode=clone:stop_duration=6,trim=end_frame={n},reverse" if s.get("src") == "loop"
                 else f"tpad=stop_mode=clone:stop_duration=6,trim=end_frame={n}")
-        filt.append(f"[{k}:v]setpts={slow_of(s):.4f}*PTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS},{keep},"
+        filt.append(f"[{k}:v]{TC.lead(c)},setpts={slow_of(s):.4f}*PTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS},{keep},"
                     f"setpts=PTS-STARTPTS,format=yuv420p[v{k}]")
     filt.append("".join(f"[v{k}]" for k in range(len(clips))) + f"concat=n={len(clips)}:v=1:a=0[body]")
     filt.append(f"[body]{f'eq=brightness={float(lift) / 256.0:.4f},' if lift else ''}{grade + ',' if grade else ''}{swell + ',' if swell else ''}ass={ass}:fontsdir={fd}[vout]")      # STAGE 1B J7: the lift

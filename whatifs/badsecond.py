@@ -221,10 +221,10 @@ def _probe(path):
 def compose(base, out, parts):
     """`base` with each part's clip over its seconds ({"a", "b", "clip"}); the sound is copied, never made again. A result that does not play at the same length raises."""
     from whatifs import shorts2 as SH
-    w, h, secs = _probe(base); graph, last = [], "0:v"
+    w, h, secs = _probe(base); graph, last = [f"[0:v]{TC.lead(base)}[v0]"], "v0"      # each file says its colours before they meet: one that says nothing was turned into other colours beside one that does (1 Jan 2027)
     for k, z in enumerate(parts, 1):
         b = z["b"] if secs - z["b"] > END_S else secs + 1.0      # a cover over the last shot holds to the file's last frame: the old picture never comes back at the end
-        graph.append(f"[{k}:v]scale={w}:{h},setsar=1,setpts=PTS-STARTPTS+{z['a']:.4f}/TB[c{k}];[{last}][c{k}]overlay=eof_action=repeat:enable='gte(t,{z['a'] - .001:.4f})*lt(t,{b - .001:.4f})'[v{k}]"); last = f"v{k}"
+        graph.append(f"[{k}:v]{TC.lead(z['clip'])},scale={w}:{h},setsar=1,setpts=PTS-STARTPTS+{z['a']:.4f}/TB[c{k}];[{last}][c{k}]overlay=eof_action=repeat:enable='gte(t,{z['a'] - .001:.4f})*lt(t,{b - .001:.4f})'[v{k}]"); last = f"v{k}"
     tmp = out + ".covering.mp4"
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", base, *[x for z in parts for x in ("-i", z["clip"])], "-filter_complex", ";".join(graph), "-map", f"[{last}]", "-map", "0:a?", "-c:v", "libx264", *TC.TAGS,
                     "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "copy", *SH.CLEAN, "-movflags", "+faststart", tmp], check=True, timeout=2400)
@@ -406,7 +406,7 @@ def redraw(p, wd, silent, total, wrong):
             parts.append((a, b, draw(p, wd, pic, b - a, f"short{k}", tall=True, without=without)))
         keep = [(0, 0.0, cuts[0][0])] if cuts[0][0] > 0 else []      # (input, from, to): the picture that stays, then what was drawn anew
         takes = keep + [(k, 0.0, b - a) for k, (a, b, _c) in enumerate(parts, 1)]
-        graph = "".join(f"[{k}:v]trim={a:.4f}:{b:.4f},setpts=PTS-STARTPTS,scale={OM.H}:{OM.W},setsar=1,fps={OM.FPS},format=yuv420p[v{n}];" for n, (k, a, b) in enumerate(takes)) + "".join(f"[v{n}]" for n in range(len(takes)))
+        graph = "".join(f"[{k}:v]{TC.lead(parts[k - 1][2] if k else silent)},trim={a:.4f}:{b:.4f},setpts=PTS-STARTPTS,scale={OM.H}:{OM.W},setsar=1,fps={OM.FPS},format=yuv420p[v{n}];" for n, (k, a, b) in enumerate(takes)) + "".join(f"[v{n}]" for n in range(len(takes)))
         out = os.path.join(wd, "silent_again.mp4")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, *[x for _a, _b, c in parts for x in ("-i", c)], "-filter_complex", graph + f"concat=n={len(takes)}:v=1:a=0[v]", "-map", "[v]", "-c:v", "libx264", *TC.TAGS, "-preset", "medium", "-crf", "18", out], check=True, timeout=1200)
         os.replace(out, silent)

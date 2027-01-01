@@ -97,9 +97,9 @@ def test_a_second_ask_is_ordered_too_and_the_first_answer_is_not_taken_while_it_
     halved.answer(); assert ahead(month, 12)["ok"] and not halved.direct and not halved.twice() and inr(bill()) == pytest.approx(whole(), abs=.02)      # two halves
     assert rows()["FLOWFILM"][1]["director_more"] == pytest.approx(2 * once, abs=.02)      # an answer read again is not counted again: the strong director keeps the whole film
 
-def test_a_first_answer_that_would_do_does_not_stand_before_the_second_that_is_paid(halved, real, month):
-    halved.doubt = 1; halved.better = "Boris"; ahead(month); halved.answer(); assert not ahead(month, 4)["ok"] and len(halved.posts) == 2 and not ahead(month, 8)["ok"]      # its second order is out: neither taken nor given up
-    halved.answer(); assert ahead(month, 12)["ok"] and "better told" in scenes(real)[0]["first"] and len(halved.posts) == 2 and not halved.direct and not halved.twice()
+def test_a_first_answer_with_a_doubt_that_code_settles_buys_no_second(halved, real, month):
+    """K83: who is meant is settled by code: until 1 Jan 2027 such an answer was paid for twice."""
+    halved.doubt = 1; halved.better = "Boris"; ahead(month); halved.answer(); assert ahead(month, 4)["ok"] and len(halved.posts) == 1 and not halved.direct and not halved.twice() and "better told" not in scenes(real)[0]["first"]
 
 def test_a_film_of_several_parts_comes_home_part_by_part(halved, real, month, monkeypatch):
     monkeypatch.setattr(FP, "PART", 4); got = through(month, halved); n = len(halved.posts); assert got["ok"] and n >= 2 and not halved.direct and not halved.twice() and inr(bill()) == pytest.approx(n * whole() / 2, abs=.05)

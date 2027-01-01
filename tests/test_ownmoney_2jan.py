@@ -47,7 +47,7 @@ def public(monkeypatch, setting, days):
     monkeypatch.setattr(SH, "public_hour", lambda *a, **k: NOW - dt.timedelta(days=days))
 
 
-@pytest.mark.parametrize("had, days, due", [(1, 2, False), (1, 3.1, True), (2, 4, False), (2, 5.1, True), (3, 30, False)])
+@pytest.mark.parametrize("had, days, due", [(1, 1.9, False), (1, 2.1, True), (2, 3.9, False), (2, 4.1, True), (3, 30, False)])
 def test_the_second_and_third_short_wait_days_and_never_views(own, setting, monkeypatch, had, days, due):
     public(monkeypatch, setting, days); made(had); assert (SC.due(NOW) == LID) is due
 

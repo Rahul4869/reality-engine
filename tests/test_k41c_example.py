@@ -73,7 +73,7 @@ def test_nothing_on_the_tab_sends_nothing_and_breaks_nothing(tmp_path):
 
 
 def test_a_telling_told_again_for_its_length_does_not_carry_the_example(tmp_path, monkeypatch):
-    row("CI-A", KETTLE); monkeypatch.setattr(TL, "shortest_words", lambda: 10 ** 6); ask = Ask(); told(tmp_path, ask)
+    row("CI-A", KETTLE); monkeypatch.setattr(TL, "ceiling", lambda: 1); ask = Ask(); told(tmp_path, ask)
     calls = [c["prompt"] for c in ask.log if c["step"] == "telling"]
     assert len(calls) > 1 and KETTLE in calls[0] and all(KETTLE not in c for c in calls[1:])
 
