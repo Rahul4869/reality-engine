@@ -15,6 +15,7 @@ T0 = dt.datetime(2027, 1, 10, 12, 30, tzinfo=dt.timezone.utc)  # 18:00 IST
 
 def _setup_screens(setting, monkeypatch):
     monkeypatch.setattr(NT, "away", lambda now=None, rows=None: False)      # job 107 (1): the cards are written at the machine's hour, days before T0: he answers here
+    setting("MESSAGES_FEW_ON", "FALSE")      # these tests are of each kind's own roads; the law of few messages (1 Jan 2027, item 1882, it ships TRUE) has tests/test_messages_1jan.py: a page that is back stands on the dashboard alone, a stop still goes to him
     setting("TWO_SCREENS_ON", "TRUE")
     setting("NEEDS_LIST_ON", "TRUE")
     setting("CARDS_ONE_RULE_ON", "TRUE")
