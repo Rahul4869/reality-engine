@@ -101,7 +101,7 @@ ORDER = (
     "- fault: \"\" or one of doubled, missing_person, wrong_clothes, bad_face, bad_hands, broken, off_scene, text_smear, dark, indecent.\n"
     "- heads: [{\"who\":\"A\",\"at\":[x,y],\"r\":r,\"top\":y,\"mouth\":[x,y,r]|null,\"lips\":[x,y,r]|null,\"child\":false}] (top: the highest point of hair, hat or crown; mouth: one that is painted open; lips: the line of one that is painted shut, r half its length; both null where it is hidden; at most 6; main subject first; leave out a face that is only a shape under water or in the dark).\n"
     "- hands: [[x,y,r]] (up to 4 moving hands).\n"
-    "- does: [{\"who\":\"A\",\"how\":\"raise\",\"hand\":[x,y,r],\"joint\":[x,y]}] (1 or 2, the main one first: the hand that acts at the land word and the elbow or shoulder it turns about; "
+    "- does: [{\"who\":\"A\",\"how\":\"raise\",\"hand\":[x,y,r],\"joint\":[x,y]}] (1 or 2, the main one first, then whoever else stretches out a hand: the hand that acts at the land word and the elbow or shoulder it turns about; "
     "how is one of raise, lower, close, push, pull, hold, step; hold = carries or withstands a weight, step = is thrown or steps back; nobody's hand in sight: hand null).\n"
     "- hangs: [[x,y,r]] (up to 4 hanging cloth, hair, cape, lamp or sign).\n"
     "- floats: [[x,y,r]] (up to 2 boats or things afloat).\n"
@@ -2783,6 +2783,60 @@ def _alive(shots, secs, places, asp, z_max, most, often, air, seed):
     return round(max(b - a for a, b in zip(T, T[1:])), 2)
 
 
+def reach(d, things, asp):
+    """What the acting hand reaches for: the nearest of these circles that lies the way the hand points, within four hands of it, else None."""
+    if not d.get("hand") or not d.get("joint"):
+        return None
+    x, y, r = d["hand"][:3]
+    dx, dy = x - d["joint"][0], (y - d["joint"][1]) / asp
+    far = math.hypot(dx, dy)
+    best = None
+    for q in things:
+        ax, ay = q[0] - x, (q[1] - y) / asp
+        n = math.hypot(ax, ay)
+        if far > 1e-4 and 0.5 * r < n < 4 * r + q[2] and (ax * dx + ay * dy) / (n * far) > 0.6 and (best is None or n < best[0]):
+            best = (n, q)
+    return best[1] if best else None
+
+
+def _hands_in(shots, places, asp, z_max, tall):
+    """The hand that acts is the deed. Where its owner's whole head is in view and the hand is cut, and upright also where it is left out, the view goes aside or wider until head and hand are both in it, and what the hand reaches for too where that fits. Faces come first: nobody's head is cut for it."""
+    heads = places["heads"]
+    whole = lambda k: {h["who"] for h in heads if _head_state(k[1], k[2], k[3], h, asp)[0] == "whole"}
+    cut = lambda k, q: not _in_view(k, q, 0.8 * q[2], asp) and abs(q[0] - k[1]) < 0.5 / k[3] + q[2] and abs(q[1] - k[2]) < 0.5 / k[3] + q[2] * asp
+    for d in places.get("does") or ():
+        h = next((h for h in heads if h["who"].casefold() == d["who"].casefold()), None)
+        if h is None or not d.get("hand") or abs(d["hand"][0] - h["at"][0]) + h["r"] + d["hand"][2] > 0.98:
+            continue
+        hand = d["hand"]
+        aim = reach(d, [[q["at"][0], q["at"][1], q["r"]] for q in heads if q is not h] + [q[:3] for q in places.get("lights") or ()], asp)
+        for i, s in enumerate(shots):
+            cam = s["cam"]
+            if s.get("whip") or any(f.get("k") == "gauge" for f in s.get("fx") or ()) or not all(h["who"] in whole(k) for k in (cam[0], cam[-1])):
+                continue
+            if not any(cut(k, hand) or (tall and h["r"] * k[3] < 0.2 and not _in_view(k, hand, 0.8 * hand[2], asp)) for k in (cam[0], cam[-1])):
+                continue
+            before, after = shots[i - 1]["cam"][-1] if i else None, shots[i + 1]["cam"][0] if i + 1 < len(shots) else None
+            for want in ([hand, aim], [hand]) if aim else ([hand],):
+                best = None
+                for m in (1.0, 0.93, 0.86, 0.8, 0.74, 0.68, 0.62, 0.56, 0.5):
+                    c = []
+                    for k in cam:
+                        z = max(1.0, k[3] * m)
+                        move = []
+                        for j, scale in ((1, 1.0), (2, asp)):      # as far aside as the hand needs, and no farther
+                            low = max(q[j - 1] + 0.85 * q[2] * scale for q in want) - 0.5 / z
+                            high = min(q[j - 1] - 0.85 * q[2] * scale for q in want) + 0.5 / z
+                            move.append(min(max(k[j], low), high) if low <= high else (low + high) / 2)
+                        c.append(_clamp_cam_key([k[0], move[0], move[1], z, *k[4:]], asp, z_max))
+                    if all(_in_view(k, q, 0.8 * q[2], asp) for k in c for q in want) and all(whole(b) >= whole(a) and not _cut_heads_count(b, heads, asp) for a, b in zip(cam, c)) and _differs(before, c[0]) and (after is None or _differs(c[-1], after)):
+                        best = c
+                        break
+                if best:
+                    s["cam"] = best
+                    break
+
+
 def _crown_room(shots, heads):
     """Who rises takes the crown along: no higher than the picture, or the painting itself, holds it."""
     for s in shots:
@@ -3426,6 +3480,7 @@ def plan(scene, answer, last=(), last_dirs=()):
     _great_deeds(shots, secs, places, ans, sc.get("words"), _asp(tall), min(NEAR_MAX, _z_max(places, tall)), sid)
     _going(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), quiet)
     _crowns(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)))
+    _hands_in(shots, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), tall)
     stands = _alive(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), HOLD_MOST_TALL if tall else HOLD_MOST, HAPPENS_TALL if tall else HAPPENS, ans.get("air") or "", sid)
     _vary(shots, places["heads"], _asp(tall), before=last_dirs or ())
     _dims(shots, secs, places, _asp(tall))
