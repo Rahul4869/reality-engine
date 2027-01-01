@@ -74,3 +74,22 @@ def test_who_rises_does_not_push_the_crown_out_of_the_picture():
     act = {"k": "pull", "at": [.5, .42], "r": [.27, .32], "d": [.01, -.045], "w": ["go", 0, 1, "back"], "head": [.5, .24, .115]}; cam = [[0, .5, .47, 1.06, 0, "io"], [1, .5, .47, 1.06, 0, "io"]]
     for top, most in ((0.0, .004), (.1, .1), (None, .1)):
         s = [{"cam": cam, "acts": [copy.deepcopy(act)]}]; R._crown_room(s, [{"at": [.5, .24], "r": .115, "top": top}]); d = s[0]["acts"][0]["d"]; assert d[0] == .01 and -d[1] == (most if most < .045 else .045)
+
+
+def test_upright_the_hand_that_acts_stands_in_the_picture_with_its_owners_face():
+    """The outstretched hand IS the deed (1 January 2027: a god's hand was cut at the left edge of a phone view)."""
+    from whatifs import recipes as R
+    asp = 9 / 16; h = {"who": "G", "at": [.68, .17], "r": .09}; d = {"who": "G", "how": "raise", "hand": [.34, .2, .07], "joint": [.5, .25]}
+    shot = lambda *c: {"at": 0.0, "cam": [[float(n), *k, 0.0, "io"] for n, k in enumerate(c)], "fx": []}; places = {"heads": [h], "does": [d], "lights": []}
+    s = [shot((.68, .3, 1.66), (.68, .3, 1.8))]; assert not R._in_view(s[0]["cam"][0], d["hand"], .056, asp)      # the fault is there before
+    R._hands_in(s, places, asp, 2.9, True)
+    for k in s[0]["cam"]: assert R._in_view(k, d["hand"], .056, asp) and R._head_state(k[1], k[2], k[3], h, asp)[0] == "whole" and k[3] > 1.2      # no wider than it needs
+    far = {"heads": [h], "does": [{**d, "hand": [.08, .2, .07]}], "lights": []}; s = [shot((.68, .3, 1.66), (.68, .3, 1.8))]; R._hands_in(s, far, asp, 2.9, True); assert all(R._in_view(k, [.08, .2], .05, asp) and R._head_state(k[1], k[2], k[3], h, asp)[0] == "whole" for k in s[0]["cam"])      # both do not fit: wider
+    near = [shot((.68, .17, 2.9), (.68, .17, 2.7))]; was = copy.deepcopy(near); R._hands_in(near, places, asp, 2.9, True); assert near == was      # a close face is a face
+    wide = [shot((.3, .5, 2.0), (.3, .5, 2.0))]; was = copy.deepcopy(wide); R._hands_in(wide, {"heads": [{"who": "G", "at": [.3, .5], "r": .05}], "does": [{**d, "hand": [.8, .5, .04]}], "lights": []}, 16 / 9, 2.9, False); assert wide == was      # on the wide picture a hand far outside is another shot's
+
+
+def test_what_the_hand_reaches_for_is_kept_too_where_it_fits():
+    from whatifs import ownfilm as OF, recipes as R
+    d = {"who": "G", "how": "raise", "hand": [.5, .3, .03], "joint": [.6, .3]}; assert R.reach(d, [[.4, .3, .02], [.7, .3, .02]], 16 / 9) == [.4, .3, .02] and R.reach(d, [[.7, .3, .02]], 16 / 9) is None and R.reach({**d, "joint": None}, [[.4, .3, .02]], 16 / 9) is None
+    eye = {"heads": [{"who": "G", "at": [.64, .2], "r": .03}], "does": [d], "lights": [[.4, .3, .02]]}; x = OF._cuts(eye, .316, 2.0)[0][0]; assert x <= .38 + 1e-6 and x + .316 >= .67 - 1e-6
