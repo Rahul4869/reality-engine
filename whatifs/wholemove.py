@@ -1,5 +1,19 @@
 """STAND-IN of wholemove.py for the trial of the recipes (never committed): film one's own engine, from the folder OWN_ENGINE. See docs/CURRENT/SYSTEM.md."""
 import importlib.util as U, os, shutil, sys
+def birds(o, fx, seen, v, t, W, A):
+    """A few birds fly across a light: dark, small, each with its own beat."""
+    import cv2, math, numpy as np
+    for f in fx:
+        for j in range(f["n"]):
+            u = (t + f["from"]) / f["dur"]; x = f["at"][0] + f["r"] * (-1.25 + 2.5 * u - .2 * (j % 3) - .09 * j); y = f["at"][1] + (f["r"] * (-.25 + .13 * ((j * 7) % 5) - .25 * u) + .004 * math.sin(3 * t + j)) / A
+            X, Y = seen(v, x, y); s = W * v["z"] * f["r"] * (.085 + .012 * (j % 3)); b = math.sin(2 * math.pi * (1.9 + .13 * j) * t + j * 1.7)
+            for d in (-1, 1):
+                P = [(0, -.10), (d * .5, -.22 - .30 * b), (d, .02 - .62 * b), (d * .48, .02 - .22 * b), (0, .12)]
+                cv2.fillPoly(o, [np.int32([((X + p * s) * 16, (Y + q * s) * 16) for p, q in P])], (58, 34, 20), cv2.LINE_AA, 4)
+            cv2.ellipse(o, (int(X), int(Y)), (max(1, int(s * .26)), max(1, int(s * .1))), -8, 0, 360, (58, 34, 20), -1, cv2.LINE_AA)
+    return o
+
+
 def draw(plan, folder, out, w=1920, h=1080, fps=24):
     import cv2
     E = os.environ["OWN_ENGINE"]; sys.path[:0] = [E, os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
@@ -8,6 +22,7 @@ def draw(plan, folder, out, w=1920, h=1080, fps=24):
     try:
         s = U.spec_from_file_location("blink", os.path.join(E, "engine_blink.py")); b = U.module_from_spec(s); s.loader.exec_module(b); sys.modules["blink"] = b
         g = {"__name__": "engine"}; exec(compile(src, "engine_free", "exec"), g); g["HEADS"][k] = [(*q["at"], q["r"]) for q in plan.get("heads") or []]
+        plain = g["draw"]; g["draw"] = lambda o, fx, v, t, n: birds(plain(o, [f for f in fx if f["k"] != "birds"], v, t, n), [f for f in fx if f["k"] == "birds"], g["seen"], v, t, g["W"], g["A"])
         g["scene"]("x", [(q["at"], k, [tuple(c) for c in q["cam"]], {z: v for z, v in q.items() if z not in ("at", "cam") and (v or z in ("par", "drift", "hand"))}) for q in plan["shots"]], round(plan["secs"] * fps), out)
     finally: os.chdir(was)
     return {"marks": plan.get("marks") or [], "left_out": [], "smaller": []}

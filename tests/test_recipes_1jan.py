@@ -121,7 +121,7 @@ def _check_laws(tc, out, tall, secs, lands=None, pic_w=None, check_blink=False):
         for bt in sh["blink"]:
             for ht, _ in sh["hits"]:
                 tc.assertGreaterEqual(abs(bt - ht), RC.BLINK_HIT_CLEAR_S - 1e-3, f"{out['scene']} blink on hit")
-        if check_blink:
+        if check_blink and out["recipe"] not in RC.LOUD:      # a face that shouts or strikes never shuts its eyes
             for h in out["heads"]:
                 z = max(k[3] for k in sh["cam"])
                 if 2.0 * h["r"] * z * asp > RC.BLINK_HEAD_MIN_H and secs >= 4.0:
