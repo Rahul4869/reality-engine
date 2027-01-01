@@ -2251,22 +2251,16 @@ def _choose_recipe(ans, scene, last=(), seed=""):
     return _rng(seed, "recipe_pick").choice(pool)
 
 
-BIG_FACE = 1 / 3     # a head higher than this part of the picture keeps its painted mouth unbent: bent, it melts the chin and swims the eyes; it nods (lips drawn by _says stay)
-
-
-def _enforce_mouths(acts, heads, shot_t0, shot_t1, z=1.0, asp=16 / 9):
+def _enforce_mouths(acts, heads, shot_t0, shot_t1):
     """Law 6: remove any talk act that lacks a matching speaks interval; add valid ones."""
     out = [a for a in acts if a.get("k") != "flat" or not (isinstance(a.get("w"), list) and a["w"] and a["w"][0] == "talk")]
     for h in heads:
         mouth = h.get("mouth")
         if not mouth:
             continue
-        big = 2 * h["r"] * z * asp > BIG_FACE
         for sp in h.get("speaks") or ():
             a, b = max(shot_t0, float(sp[0])), min(shot_t1, float(sp[1]))
-            if b - a > 0.06 and big:
-                if not any(q.get("k") == "turn" and (q.get("head") or [None, None])[:2] == h["at"][:2] for q in out): out.append(_act_nod(h, [a - shot_t0], deg=3.0))
-            elif b - a > 0.06:
+            if b - a > 0.06:
                 said = str(h.get("voice") or "")[int(round(a * 24)):int(round(b * 24)) + 1]
                 out.append({**_act_talk(mouth, a - shot_t0, b - shot_t0), **({"s": 0.55, "w": ["said", round(a - shot_t0, 3), round(b - shot_t0, 3), said]} if len(said) > 2 else {})})      # by the loudness of the real voice, where it is at hand
     return out
@@ -3357,7 +3351,7 @@ def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=Fals
         # Clamp/guard acts (Law 4 + Law 6)
         t_deed = _clamp(lands - st if lands is not None and i == land_idx else dur * 0.35, min(0.3, dur * 0.3), max(0.3, dur - 0.35))
         acts = _unstretched(_guard_acts([*_body_acts(places, asp, t_deed, dur, i == main, seed, safe_cam[-1][3] * (1.5 if by_hand else 1.0)), *(sh.get("acts") or [])], asp, dur, heads), asp)
-        acts = _paced(_enforce_mouths(acts, heads, st, st + dur, max(k[3] for k in safe_cam), asp), max(k[3] for k in safe_cam), dur)
+        acts = _paced(_enforce_mouths(acts, heads, st, st + dur), max(k[3] for k in safe_cam), dur)
 
         # Clamp fx times into shot
         fx = []
@@ -3431,8 +3425,8 @@ def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=Fals
     if not seen_in(out_shots[main]):      # its own shot could not show the hand: the deed is done where it is seen
         j = next((j for j in [*range(1, n), 0] if seen_in(out_shots[j])), None)
         if j is not None:
-            out_shots[main]["acts"] = _enforce_mouths(idle[main], heads, starts[main], ends[main], max(k[3] for k in out_shots[main]["cam"]), asp)
-            out_shots[j]["acts"] = _enforce_mouths(_unstretched(_guard_acts([*_body_acts(places, asp, durs[j] * 0.4, durs[j], True, seed, out_shots[j]["cam"][-1][3]), *(pool[j].get("acts") or [])], asp, durs[j], heads), asp), heads, starts[j], ends[j], max(k[3] for k in out_shots[j]["cam"]), asp)
+            out_shots[main]["acts"] = _enforce_mouths(idle[main], heads, starts[main], ends[main])
+            out_shots[j]["acts"] = _enforce_mouths(_unstretched(_guard_acts([*_body_acts(places, asp, durs[j] * 0.4, durs[j], True, seed, out_shots[j]["cam"][-1][3]), *(pool[j].get("acts") or [])], asp, durs[j], heads), asp), heads, starts[j], ends[j])
 
     _cap_flashes(out_shots, starts)
     if not loud:

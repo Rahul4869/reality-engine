@@ -12,7 +12,7 @@ def _rows(prompt): return [json.loads(x) for x in prompt[prompt.rindex("\nSCENES
 def test_a_borrowed_painting_is_never_shown_twice_in_a_row_the_same_way(tmp_path, monkeypatch, setting):
     import cv2
     p, script, v, wd, _b = film(tmp_path, monkeypatch, setting, lambda role, prompt, step="", **k: answer(prompt))
-    real = FP.painted_ones; monkeypatch.setattr(FP, "painted_ones", lambda s, most: real(s, len(s) - 3)); PF.prepare(p, script, v, wd)      # too few painter sheets: routine in a long film
+    real = FP.painted_ones; monkeypatch.setattr(FP, "painted_ones", lambda s, most, *rows: real(s, len(s) - 3)); PF.prepare(p, script, v, wd)      # too few painter sheets: routine in a long film
     painted = script["painted"]; shots, plans = painted["shots"], painted["plans"]; lent = [k for k, s in enumerate(shots) if s["flow"].get("lent") == s["n"] - 1]; assert len(lent) == 3
     def first(plan):
         out = str(tmp_path / "f.mp4"); PF._draw_segment({"plan": plan, "from": 0, "shot_from": 0, "frames": 2, "fps": 30, "shot": 0}, out, wd); ok, f = cv2.VideoCapture(out).read(); assert ok; return cv2.resize(f, (320, 180)).astype(float)

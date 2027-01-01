@@ -197,21 +197,6 @@ def test_r80_no_near_cut_whose_frame_goes_through_a_face():
     assert _b2_near([mine, other]) is None
 
 
-def _b2_talking(r):
-    head = {"who": "a", "at": [.5, .45], "r": r, "mouth": [.5, .45 + r, r * .25], "speaks": [[0.2, 2.8]]}
-    return R.plan({"scene": "s1", "pic": "s1.png", "secs": 3.0}, {"id": "s1", "ok": True, "heads": [head], "recipe": "stare"})
-
-
-def _b2_mouths(plan):
-    return [a for s in plan["shots"] for a in s["acts"] if a["k"] == "flat" and a["w"][0] == "talk"]
-
-
-def test_r3_the_mouth_of_a_large_face_is_not_bent():
-    assert _b2_mouths(_b2_talking(.04)), "a small face talks"
-    big = _b2_talking(.13)      # .46 of the picture's height before the camera comes nearer
-    assert not _b2_mouths(big) and any(a["k"] == "turn" and a.get("head") for s in big["shots"] for a in s["acts"])
-
-
 def test_r86_light_on_a_face_or_the_moon_and_on_water_stays_small():
     head = {"who": "a", "at": [.3, .55], "r": .09}; moon = [.8, .15, .08]; water = [.6, .85, .3, .12]
     places = R._clean_places({"heads": [head], "lights": [moon], "water": [water]})
