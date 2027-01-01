@@ -213,7 +213,7 @@ def told_shot(z=1.0, acts=(), secs=2.0, r=.05): return {"secs": secs, "heads": [
 
 
 def test_in_every_shot_a_body_acts_and_rain_hides_nothing():
-    s = OM.mended(told_shot(acts=[{"k": "wave", "at": [.2, .9]}]), 2752)["shots"][0]; assert [a["k"] for a in s["acts"]] == ["wave", "turn"] and s["acts"][1]["head"][:2] == [.5, .4]
+    s = OM.mended(told_shot(acts=[{"k": "wave", "at": [.2, .9]}]), 2752)["shots"][0]; assert [a["k"] for a in s["acts"]] == ["wave", "size"] and s["acts"][1]["at"][1] > .45      # the body breathes, the head does not bob
     p = told_shot(acts=[{"k": "turn", "head": [.5, .4, .05], "deg": 3}]); assert OM.mended(p, 2752)["mended"] == 0
     p = told_shot(); p["heads"] = []; assert OM.mended(p, 2752)["mended"] == 0      # nobody there: nobody is made to act
 
@@ -242,7 +242,7 @@ def test_no_letter_of_ours_lies_on_a_face_that_our_movement_put_there():
 def test_a_shot_in_which_nobody_acts_is_found_behind_rain_and_camera_and_helped(tmp_path):
     cv2.imwrite(str(tmp_path / "p.jpg"), np.full((180, 320, 3), 90, np.uint8)); asked = []
     def draw(plan, folder, out, w, h, fps):
-        asked.append(plan); deg = max([abs(a.get("deg") or 0) for a in plan["shots"][0]["acts"]] or [0]); clip(out, plan["secs"], "jumps" if deg > 4.5 else "stands", rate=fps); return {}
+        asked.append(plan); deep = max([a["s"] for a in plan["shots"][0]["acts"] if a["k"] == "size"] or [0]); clip(out, plan["secs"], "jumps" if deep > .05 else "stands", rate=fps); return {}
     p = {**told_shot(acts=[{"k": "turn", "head": [.5, .4, .05], "deg": .1}, {"k": "wave", "at": [.5, .9]}]), "scene": "a", "pic": "p.jpg"}; p["shots"][0].update(fx=[{"k": "rain"}], rumble=[[0, 1, .1]])
     got = OM.stirs(p, str(tmp_path), draw); s = asked[0]["shots"][0]; assert got[0] < OM.STIR and not s["fx"] and not s["rumble"] and s["cam"][0][1:4] == s["cam"][1][1:4] and [a["k"] for a in s["acts"]] == ["turn"]
     assert OM.livelier(p, got) == 1 and OM.stirs(p, str(tmp_path), draw)[0] > OM.STIR and p["shots"][0]["fx"] and not [n for n in os.listdir(tmp_path) if n.startswith("stir_")]

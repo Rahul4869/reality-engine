@@ -2616,10 +2616,20 @@ def _great_deeds(shots, secs, places, ans, words, asp, z_max, seed):
         clean = lambda k: not (_cut_heads_count(k, heads, asp) or _headless(k, heads, asp))
         prev = shots[i - 1]["cam"] if i else None
         ends = [None] + ([_clamp_cam_key([1.0, k[1], k[2], k[3] * m, 0.0, "lin"], asp, z_max) for k in [prev[-1]] for m in (1.3, 1.5, 0.75)] if prev else [])
+        def _after(i, last):      # where the cut after it would show the same view, that one begins elsewhere
+            if i + 1 >= len(shots) or _differs(last, shots[i + 1]["cam"][0]):
+                return True
+            nxt = shots[i + 1]["cam"]
+            for c in [_opposite_cam(nxt)] + [[_clamp_cam_key([nxt[0][0], nxt[0][1], nxt[0][2], nxt[0][3] * m, *nxt[0][4:]], asp, z_max), *nxt[1:]] for m in (0.7, 1.4)]:
+                if all(clean(k) for k in c) and _differs(last, c[0]) and (i + 2 >= len(shots) or _differs(c[-1], shots[i + 2]["cam"][0])):
+                    shots[i + 1]["cam"] = c
+                    return True
+            return False
+
         for end in ends:      # where the cut before it would show the same size again, the shot before it ends nearer
             for c in tries:
                 c = [_clamp_cam_key([float(n), *k, 0.0, "io" if not n else "lin"], asp, z_max) for n, k in enumerate(c)]
-                if all(sees(k) and clean(k) for k in c) and not _stray(c, places, asp) and (not i or _differs(end or prev[-1], c[0])) and (end is None or clean(end)) and (i + 1 >= len(shots) or _differs(c[-1], shots[i + 1]["cam"][0])):
+                if all(sees(k) and clean(k) for k in c) and not _stray(c, places, asp) and (not i or _differs(end or prev[-1], c[0])) and (end is None or clean(end)) and _after(i, c[-1]):
                     if end:
                         prev[-1] = end
                     s["cam"], s["whip"] = c, 0
@@ -2681,7 +2691,7 @@ def _great_deeds(shots, secs, places, ans, words, asp, z_max, seed):
             sees = lambda k: w * k[3] >= 0.1 and abs(x - k[1]) + w / 2 < 0.48 / k[3] and abs(y - k[2]) + h / 2 < 0.48 / k[3]
             z = min(z_max, NEAR_MAX, 0.22 / w, 0.7 / h)
             near = min(heads, key=lambda q: abs(q["at"][0] - x), default=None)
-            mid = [((x + near["at"][0]) / 2, (y + near["at"][1]) / 2, z * m) for m in (0.8, 0.65, 0.5)] if near else []
+            mid = [((x + near["at"][0]) / 2, (y + near["at"][1]) / 2, zz) for zz in (z * 0.8, z * 0.65, z * 0.5, min(z, 0.105 / w))] if near else []
             look(i, sees, [[p, (p[0], p[1], p[2] * 1.1)] for p in [*mid, (x, y, z), (x, y, z * 0.8)]])
             lasts(t0, t1, lambda s, a: None)
             for s in shots:      # it stands at its first number before, and at its last one after
@@ -2770,6 +2780,22 @@ def _alive(shots, secs, places, asp, z_max, most, often, air, seed):
         s["fx"].append(_fx_fall(26, 5, 0.34, 0.26, "line", COL_SPRAY if air in ("rain", "spray", "snow") else COL_DUST, t0=at, seed=_seed_int(seed) % 900 + turn))
     T = [*_news(shots, places), secs]
     return round(max(b - a for a, b in zip(T, T[1:])), 2)
+
+
+def _vary(shots, heads, asp, keep_first=False, before=()):
+    """Never three cuts in a row with the camera going the same way: one of them goes the other way through the same two views. Not one in which something happens that needs its end."""
+    n = len(shots)
+    for i in range(n):
+        way = ([*before][-2:] + [cam_direction(s["cam"]) for s in shots[:i + 1]])[-3:]      # the scene before it counts too
+        if len(way) < 3 or len(set(way)) > 1:
+            continue
+        free = [k for k in (i - 1, i, i - 2) if k >= 0 and len(shots[k]["cam"]) >= 2 and not (keep_first and k == 0) and not any(f.get("k") == "gauge" for f in shots[k].get("fx") or ())]
+        free.sort(key=lambda k: k == n - 1)      # the last one keeps its end as long as another can turn
+        fits = lambda k, c: (k == 0 or _differs(shots[k - 1]["cam"][-1], c[0])) and (k == n - 1 or _differs(c[-1], shots[k + 1]["cam"][0]))
+        turned = [(k, c) for k in free for c in [_opposite_cam(shots[k]["cam"])] if cam_direction(c) != way[0]]
+        best = next(((k, c) for k, c in turned if fits(k, c)), turned[0] if turned else None)
+        if best:
+            shots[best[0]]["cam"] = best[1]
 
 
 def _going(shots, secs, places, asp, z_max, quiet):
@@ -3383,6 +3409,7 @@ def plan(scene, answer, last=(), last_dirs=()):
     _going(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), quiet)
     _crowns(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)))
     stands = _alive(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), HOLD_MOST_TALL if tall else HOLD_MOST, HAPPENS_TALL if tall else HAPPENS, ans.get("air") or "", sid)
+    _vary(shots, places["heads"], _asp(tall), before=last_dirs or ())
     _dims(shots, secs, places, _asp(tall))
     _reasons(shots, secs, places["heads"], lands)
     _says(shots, secs, places["heads"])
