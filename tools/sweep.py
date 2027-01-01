@@ -739,7 +739,7 @@ def _strategy_of(core, ep, org=True):
     vs = RISK._video_states; RISK._video_states = lambda ids: {i: ({"upload": "rejected", "reason": "planted by the sweep"} if i.startswith("rej") else {"upload": "processed"}) for i in ids}
     try: RISK.run()                                                                                               # (e)
     finally: RISK._video_states = vs
-    lk = acts("risk_lock"); wr = [r for r in st.rows("Decisions") if r.get("rule") == "WATCH" and r.get("key") == "platform_flag"]
+    lk = acts("risk_lock"); wr = [r for r in st.rows("Decisions") if r.get("rule") == "WATCH" and r.get("key") == "platform_flag" and r.get("new") == f"rej{ep[-6:]}"]      # the planted one alone: two hours after its own hour the walked film stands private in the stand-in, which opens nothing by the clock, and whatifs/shown.py rightly tells of it
     if core.S("UPLOAD_LOCK") != "on" or len(lk) != 1 or len(wr) != 1: p.append(f"(e) lock {core.S('UPLOAD_LOCK')}, {len(lk)} lock action(s), {len(wr)} watch row(s)")
     elif not str(NT.answer(lk[0]["id"], f"RISK OPEN rej{ep[-6:]}")).startswith("the uploads are open") or core.S("UPLOAD_LOCK") != "off": p.append("(e) the tap did not open the uploads")
     SB.keep(); now = core.now_utc() + dt.timedelta(days=1, minutes=1)                                            # (f) on (d)'s planted day: the trial's decision is dated then
