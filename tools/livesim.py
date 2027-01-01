@@ -420,7 +420,9 @@ class Life:
         for v in w.videos.values(): v["job"] = getattr(v.get("job"), "id", v.get("job"))
         keep = {k: getattr(w, k) for k in ("tabs", "cols", "videos", "mails", "wa", "runs", "public_log", "paid", "unknown", "issues", "looks", "vars", "roles", "asks", "posts", "bill", "no_price", "machine", "private_from", "gh_budget")}
         keep.update(breaks=self.breaks, lines=self.lines, jobs=self.jobs_run, seen=self.seen, name=self.name, said=self.special["said"], days=self.days, seed=self.seed, code=getattr(self, "code", "?"), resume=RESUME, end=min(self.t, self.end))
-        if sum(len(x.get("data") or b"") for x in w.drive.values()) < 5_000_000: keep["drive"] = w.drive      # a life that goes on from this one (--after) finds the folders its cells name
+        whole = os.environ.get("LIVESIM_WHOLE") == "1"      # the day of a Merge with films half made: the other code takes up everything, orders on their way too (tools/alone60.py goon)
+        if whole: keep["more"] = {k: getattr(w, k) for k in ("batches", "jobs", "files", "kv", "uploads", "playlists", "calls", "n")}
+        if whole or sum(len(x.get("data") or b"") for x in w.drive.values()) < 5_000_000: keep["drive"] = w.drive      # a life that goes on from this one (--after) finds the folders its cells name
         with open(os.path.join(self.dir, "world.pkl"), "wb") as f: pickle.dump(keep, f)
     def run(self, until=None):
         self.plan(); end = until or self.end
