@@ -1,6 +1,6 @@
 """Free health checks before any paid step; a red critical check stops the run before money is spent. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import datetime as dt, json, os, shutil
+import datetime as dt, json, os, re, shutil
 from whatifs.core import S, env, log, now_utc, set_setting, FAKE, SMALL, WORK, scrub
 
 DRIVE_LEAST_GB = 1.0      # the open rows, row 8 (23 Dec 2026): a Short's film, its kept clips and its copy need about half of this
@@ -94,8 +94,12 @@ def run(need_voice=True):
         if S("PAINTED_ON", bool) and not S("PICTURE_HALF_PRICE_ON", bool): add("painted price", False, "PAINTED_ON is TRUE, PICTURE_HALF_PRICE_ON is FALSE: at full price a painted film is over its stop and waits - set both TRUE", critical=False)
     except Exception as e: add("painted price", False, scrub(e)[:120], critical=False)
     if FAKE: return r
-    for k in ("ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "SHEET_ID", "G_REFRESH", "G_CLIENT_ID", "G_CLIENT_KEY"):
+    live = S("KEYS_LIVE_ON", bool)      # JOB K88: the keys are tried, not only seen; the Sheet's and Google's own keys stay as before (the sign-in rows below)
+    for k in ("SHEET_ID", "G_REFRESH", "G_CLIENT_ID", "G_CLIENT_KEY") if live else ("ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "SHEET_ID", "G_REFRESH", "G_CLIENT_ID", "G_CLIENT_KEY"):
         add(f"key {k}", bool(env(k)), "present" if env(k) else "MISSING (GitHub Actions secret)")
+    if live:
+        try: key_rows(add)
+        except Exception as e: add("live keys", False, f"the keys were not tried ({type(e).__name__}): weather", critical=False)
     _google_signin(add)                                # v12 DRIFT S8 step 23: a dead sign-in alarms without Google (notify.out_of_band)
     try:
         from whatifs.models import model; add("models", bool(model("sonnet")) and bool(model("gem_flash") or model("gem_pro")), "Claude and Gemini models known")
@@ -205,3 +209,135 @@ def check(need_voice=True):
     crit = [x for x in bad if x[3]]
     for n, ok, d, c in bad: log(f"pre-flight {'FAILED' if c else 'warning'}: {n}: {d}", "WARN" if not c else "ERROR")
     return not crit, "; ".join(f"{n}: {d}" for n, ok, d, c in crit)
+
+
+# ------------------------------------------------------------------ JOB K88: every key tried live and free before a film begins, side by side; the switches a film stands on, read in the same look
+KEY_WAIT_S, KEYS_KEEP_H = 10.0, 6.0      # each read at most 10 s; a result is kept 6 hours, so that a tick does not ask again
+KEYS = {      # service: (its name for him, where the key is renewed, the secret it is kept in - named, never its value)
+    "claude": ("Claude (Anthropic)", "https://console.anthropic.com/settings/keys", "ANTHROPIC_KEY"),
+    "gemini": ("Gemini (Google AI Studio)", "https://aistudio.google.com/app/apikey", "GEMINI_KEY"),
+    "fal": ("fal", "https://fal.ai/dashboard/keys", "FAL_KEY"),
+    "youtube": ("YouTube (the channel's sign-in)", 'GitHub, Actions, "Google Sign-in (one time)" with the word channel in the box', "G_REFRESH_YT"),
+    "meta": ("Meta (Instagram and Facebook)", "https://business.facebook.com/settings/system-users", "META_PAGE_KEY")}
+POSTING = ("youtube", "meta")      # a refused key of these stops no film: the film goes on, he is told
+SWITCHES = {"MOVERS": "the mover", "PAINT_SHEET_KIND": "the painter", "VOICE_ENGINE_PICK": "the voice"}      # the switches a film must stand on (their values: switch_fault)
+
+
+def _get(url, headers=None, params=None):
+    import requests
+    return requests.get(url, headers=headers or {}, params=params or {}, timeout=KEY_WAIT_S)
+
+
+def _said(code, body, refused=(401, 403)):
+    """(state, detail) of one answer: ok | refused | weather. No answer, a 5xx or a 429 is weather; a refusal is the seller's own word on this key."""
+    if code == 200: return "ok", "answers"
+    if code == 429 or code >= 500: return "weather", f"{code}"
+    if code in refused: return "refused", f"{code}"
+    return "weather", f"{code}"
+
+
+def _claude(get):
+    """The models list (the same read as manage.py's Setup, headers from models.AH)."""
+    from whatifs.models import AH
+    r = get("https://api.anthropic.com/v1/models", headers=AH()); return _said(r.status_code, r.text)
+
+
+def _gemini(get):
+    """The models list (the same read models.py makes when it looks for Google's models: GEM + models, header x-goog-api-key)."""
+    from whatifs.models import GEM
+    r = get(GEM + "models", headers={"x-goog-api-key": env("GEMINI_KEY")}, params={"pageSize": 1})
+    if r.status_code == 400 and re.search(r"API_KEY_INVALID|API key not valid", r.text or ""): return "refused", "400 API_KEY_INVALID"
+    return _said(r.status_code, r.text)
+
+
+def _fal(get):
+    """fal's account billing (the address scout.fal_balance reads): 401 = a key fal does not know; 403 = fal knows it but it may not read the bill: the key works."""
+    from whatifs.scout import FAL
+    r = get(f"{FAL}/account/billing", headers={"Authorization": f"Key {env('FAL_KEY')}"}, params={"expand": "credits"})
+    if r.status_code == 403: return "ok", "403: the key is known, it may not read the bill"
+    return _said(r.status_code, r.text, refused=(401,))
+
+
+def _youtube(get):
+    """One channels.list of our own channel: publish.yt_account, the tree's own reader ("" = it answers; "?" = it could not be asked)."""
+    from whatifs import publish as PUB
+    why = PUB.yt_account(unknown="?")
+    return ("ok", "answers") if why == "" else ("weather", "no answer") if why == "?" else ("refused", why[:60])
+
+
+def _meta(get):
+    """Graph's me with the Page key (the read of manage._meta_ids): Meta's code 190 = the key has ended or is not valid."""
+    from whatifs import publish as PUB
+    r = get(PUB.gv() + "me", headers={"Authorization": "Bearer " + env("META_PAGE_KEY")}, params={"fields": "id"})
+    if r.status_code == 400 and '"code":190' in re.sub(r"\s", "", r.text or ""): return "refused", "400 code 190"
+    return _said(r.status_code, r.text)
+
+
+READERS = {"claude": _claude, "gemini": _gemini, "fal": _fal, "youtube": _youtube, "meta": _meta}
+
+
+def wanted():
+    """{service: True where the FILM needs it, False where only the posting does}. Claude unless a stand-in may write (cell STORY_STANDIN), fal, Gemini where it judges (cell OWNERS_CUT_JUDGE);
+    YouTube and Meta (while META_ON) for the posting. Drive and the Sheet are read as before (the Google sign-in rows of run)."""
+    out = {"claude": not str(S("STORY_STANDIN") or "").strip(), "fal": True}
+    if str(S("OWNERS_CUT_JUDGE") or "").strip().lower() == "gemini": out["gemini"] = True
+    out["youtube"] = False
+    if S("META_ON", bool): out["meta"] = False
+    return out
+
+
+def _state():
+    try: d = json.loads(S("KEYS_LIVE_STATE") or "{}"); return d if isinstance(d, dict) else {}
+    except (TypeError, ValueError): return {}
+
+
+def switch_fault(cell):
+    """"" where the switch names a value the tree knows, else why (its name and its value said)."""
+    v = str(S(cell) or "").strip()
+    if not v: return f"{cell} ({SWITCHES[cell]}) is empty"
+    from whatifs import movers as MV, samplekinds as SK      # the sellers' own table says what can be bought (never a list typed here: the page of six would have stopped every new film)
+    if cell == "MOVERS": bad = [x for x in (y.strip() for y in v.lower().split(",")) if x and x not in (MV.MODAL, MV.OWN) and not ((SK.KINDS.get(x) or {}).get("ext") == "mp4" and SK.KINDS[x].get("start"))]
+    elif cell == "PAINT_SHEET_KIND": bad = [] if v.startswith("pic_") and (SK.KINDS.get(v) or {}).get("max_refs") else [v]      # a sheet is painted from pictures handed to it
+    else: bad = [] if v.lower() in ("eleven", "google") else [v]      # the two roads of eleven.on
+    return f"{cell} ({SWITCHES[cell]}) holds {', '.join(bad)!r}, a value the pipeline does not know" if bad else ""
+
+
+def live_keys(now=None, get=None):
+    """JOB K88 (cell KEYS_LIVE_ON): each key tried live with one free read, side by side, at most KEY_WAIT_S each; a result kept KEYS_KEEP_H hours. {service: {"state": ok|refused|weather|missing, "why", "at", "film"}}.
+    A refusal is told ONCE (one urgent message naming the service and where its key is renewed, never the key) until it works again; weather is one line in the log."""
+    from concurrent.futures import ThreadPoolExecutor
+    from whatifs import notify as NT
+    now = now or now_utc(); get = get or _get; need = wanted(); was = _state(); out, ask = {}, []
+    for svc, film in need.items():
+        old = was.get(svc) or {}; t = old.get("at")
+        try: fresh = t and 0 <= (now - dt.datetime.fromisoformat(t)).total_seconds() < KEYS_KEEP_H * 3600
+        except (TypeError, ValueError): fresh = False
+        if fresh: out[svc] = dict(old, film=film)
+        elif not env(KEYS[svc][2]) and svc != "youtube": out[svc] = {"state": "missing", "why": f"{KEYS[svc][2]} is not set", "at": now.isoformat(), "film": film}
+        else: ask.append(svc)
+    def one(svc):
+        try: return READERS[svc](get)
+        except Exception as e: return "weather", type(e).__name__
+    with ThreadPoolExecutor(max_workers=max(1, len(ask))) as pool:
+        for svc, (state, why) in zip(ask, pool.map(one, ask)): out[svc] = {"state": state, "why": str(why)[:80], "at": now.isoformat(), "film": need[svc]}
+    for svc in ask:
+        name, page, _secret = KEYS[svc]; r = out[svc]; key = f"key_refused|{svc}"
+        if r["state"] == "ok": NT.close_key(key, f"the key of {name} works again")
+        elif r["state"] == "weather": log(f"the key of {name} was not answered ({r['why']}): weather, the film goes on", "WARN")
+        elif r["state"] == "refused" and (was.get(svc) or {}).get("state") != "refused":
+            NT.send("pipeline_stop", f"{name} refused its key ({r['why']}). " + ("No money is spent and no new film is begun until it works again" if r["film"] else "The films go on; none goes up there until it works again")
+                    + f". Renew it at {page} and put the new one in the GitHub secret {KEYS[svc][2]}.", [("Seen", "SEEN")], tier="now", urgent=True,
+                    default="it is tried again by itself every 6 hours", dedupe_key=key)
+    set_setting("KEYS_LIVE_STATE", json.dumps({k: {x: v[x] for x in ("state", "why", "at")} for k, v in out.items()}, separators=(",", ":")))
+    return out
+
+
+def key_rows(add, now=None, get=None):
+    """The rows of the live look in run(): a refused or missing key the film needs is critical; a posting key, weather or an unread one never is. The switches a film stands on, each by name."""
+    for svc, r in live_keys(now, get).items():
+        name = KEYS[svc][0]
+        if r["state"] == "ok": add(f"key {svc}", True, f"{name} answers", critical=False)
+        elif r["state"] == "weather": add(f"key {svc}", True, f"{name} did not answer ({r['why']}): weather", critical=False)
+        else: add(f"key {svc}", False, f"{name}: {'refused' if r['state'] == 'refused' else 'no key'} ({r['why']})", critical=bool(r["film"]))
+    for cell in SWITCHES:
+        if why := switch_fault(cell): add(f"switch {cell}", False, why)
