@@ -1402,6 +1402,8 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
             unsold = lambda j: next((t for least in (None, False, True) for t in [j if least is None else another(j, whys.get(j["key"], ""), least)] if _sale({"buy": MV.told(t)}) not in (sales.get(j["key"]) or ())), j)
             some = [unsold(j) for j in some]      # a maker that has not had this scene gets its whole deed, whatever the machine made of it; sold once before, it is told in the next simpler way
             was_lost = len(payer.get("great_lost") or ()); got = MV.make(name, some, payer, wd, pays, sales, note, lambda g: (book(name, g), keep_(g)))      # on the books the moment it comes home, so that a job killed half way has counted it
+            try: book(name, {k: z for k, z in ((k, z if isinstance(z, str) else z[0]) for k, z in got.items())}); keep_({k: z if isinstance(z, str) else z[0] for k, z in got.items()})      # what came home while something broke was not told yet
+            except Exception as e: log(f"what {name} brought for {p['id']} was not written down yet ({type(e).__name__}): it is with the next clip", "WARN", p["id"])
             book(name, {}, (payer.get("great_lost") or [])[was_lost:])      # billed and never brought
             no = see(got); judged.update(no, (k for k in got if good.get(k))); home(); return got, no
         for at_, name in enumerate(next_):

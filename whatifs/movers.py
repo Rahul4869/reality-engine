@@ -137,16 +137,17 @@ def takes(name, j):
 
 def make(name, jobs, p, wd, fits, sales=None, note=None, kept=None):
     """{scene key: [its clip]} of what this maker brought for these scenes, in their order. Never raises. p pays; fits = may so many rupees more be spent under the film's stop; sales, note, kept = the film's
-    record of what was handed to a seller, written before the seller is asked (paintalive.great)."""
+    record of what was handed to a seller, written before the seller is asked (paintalive.great). Whatever breaks on the way, a clip that came home is given back: it is paid."""
+    mine, home, old = [], lambda j: os.path.join(wd, "fields", j["file"]), set()
     try:
         jobs = [j for j in jobs if takes(name, j)]
         if name == MODAL or not jobs: return {}
         if name == OWN: got = _own().make(jobs, p, wd) or {}; return {j["key"]: list(got[j["key"]]) for j in jobs if got.get(j["key"])}
         from whatifs import paintalive as PA, shorts2 as SH
-        mine = [{**j, "kind": shape(name, j["h"] > j["w"]), "buy": told(j), "file": f"moved_{name}_{j['key']}_{len((sales or {}).get(j['key']) or ())}.mp4"} for j in jobs]
+        mine = [{**j, "kind": shape(name, j["h"] > j["w"]), "buy": told(j), "file": f"moved_{name}_{j['key']}_{len((sales or {}).get(j['key']) or ())}.mp4"} for j in jobs]; old = {j["file"] for j in mine if os.path.isfile(home(j))}
         time_ = lambda: SH.time_left_min() is None or SH.time_left_min() >= TIME_LEAST_MIN
         return {k: [f] for k, f in PA.great(p, mine, wd, fits, kept, sales, note, most=PA.FILM_MOST, bear=LOST_MOST, go=time_).items()}
-    except Exception as e: log(f"{name} moved no scene of {p.get('id')} ({type(e).__name__}: {scrub(e)[:100]})", "WARN", p.get("id")); return {}
+    except Exception as e: log(f"{name} moved no scene of {p.get('id')} ({type(e).__name__}: {scrub(e)[:100]})", "WARN", p.get("id")); return {j["key"]: [home(j)] for j in mine if j["file"] not in old and os.path.isfile(home(j))}
 
 
 def inr(name):
