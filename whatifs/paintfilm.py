@@ -1040,6 +1040,8 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         wide = [sh for sh in sheets if isinstance(sh, dict) and sh.get("flow") == "wide" and str(sh.get("id") or "").startswith("flow_")]
         PB.deed_share(p, wide, FP.great_sheets([sh for sh in wide if not sh.get("ready") and str(sh.get("id")) not in lost], painted["flow"].get("scenes") or [], paper))
 
+        if PG.hands(p, script, FP.great_sheets(wide, painted["flow"].get("scenes") or [], paper)): _dump(p, script, wd)
+
     # A related order needs a field from the accepted front sheet, including on a fresh runner.
     front, short, left = {}, "", set()      # left: a flowing film's sheets that the money did not carry: their scenes borrow a painting
     gone = lambda sh: str(sh.get("id") or "") in lost or (sh.get("ready") is False and "money stop" not in str(sh.get("fault")))      # failed for good

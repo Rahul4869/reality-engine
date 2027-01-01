@@ -110,10 +110,11 @@ def _repaint(p, script, v, wd, painted, e, by, pre="early_"):
         if s and x.get("fact") == "people" and s.get("who"): s = {**s, "first": f"{s['first']} Seen large and clear in it: {', '.join(s['who'])}."}      # who was missing or a stranger there
         if s and x["n"] in by: scenes.append({**s, "first": f"MOST OF ALL IT SHOWS: {x['shows']} {s['first']}" if x["shows"] and not PKG.ad_risk(x["shows"]) else s["first"]})
     new = FP.scene_sheets(scenes, painted["flow"]["people"], pre=pre, power=painted["flow"].get("power_look"))
+    for sh in new if painted.get("hands") else (): sh["hand"] = "fine"      # two painters made this film: the finer one paints anew what an eye found weak
     FP.of_kind(new, script.get("paper"))      # the kind's light and, of a love film, the grown-up check: as the first paintings had them
     have = lambda x: next((f for f in (FP.field(x["n"], pre), FP.field(x["n"], pre) + "_b") if (painted["fields"].get(f) or {}).get("pic")), None)
     todo = [sh for sh in new if not any(x.get("id") == sh["id"] for x in painted["sheets"])]
-    one = PB.sheet_inr() + float(STR.look_inr()); compare = inr(TK.eyes(COMPARE_SYSTEM, "", script.get("paper")), COMPARE, 2)
+    one = PB.sheet_inr(new[0] if new else None) + float(STR.look_inr()); compare = inr(TK.eyes(COMPARE_SYSTEM, "", script.get("paper")), COMPARE, 2)
     while todo and not CF._fits(p, len(todo) * one + compare, "pictures"): todo.pop()      # before the money laid aside for the viewer's mend: this one is made before any movement
     if not todo and not any(have(x) for x in e["weak"]): log(f"comic film {p['id']}: the early look: no room to paint its weak scenes again: the film goes on", "INFO", p["id"])
     if todo: CF._pays(p, "the early look's paintings", len(todo) * one + compare, "pictures")
