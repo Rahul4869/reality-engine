@@ -1,6 +1,6 @@
 """The North-Star tracker: weekly YouTube Analytics progress toward the Partner Program thresholds. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json, datetime as dt
+import json, re, datetime as dt
 from whatifs.core import S, log, store, iso, now_utc, FAKE, scrub, set_setting, parse_iso, safe_rows
 
 def _query(start, end, metrics, dims="creatorContentType"):
@@ -103,7 +103,13 @@ def in_review(now=None):
     try: cards = [r for r in store().rows("Owner_Actions") if r.get("kind") == "ypp_tier"]
     except Exception as e: log(f"ypp: whether an application runs could not be read, no film is renamed today ({scrub(e)[:100]})", "WARN"); return True
     if said: cards = [r for r in cards if str(r.get("dedupe_key") or "").startswith("ypp_tier|")]      # accepted: the next bar asks for no new review; a refusal or a stop does (lastday.py)
-    return any(fresh(_when(r.get("created"))) for r in cards)
+    return any(fresh(_born(r)) for r in cards)
+
+def _born(r):
+    """The day a card was MADE, which its id carries (notify._new_id): a card only he can answer comes again every CARD_ASK_DAYS with a new `created`, and would hold the channel for ever."""
+    m = re.match(r"A(\d{14})", str(r.get("id") or ""))
+    try: return dt.datetime.strptime(m[1], "%Y%m%d%H%M%S").replace(tzinfo=dt.timezone.utc) if m else _when(r.get("created"))
+    except ValueError: return _when(r.get("created"))
 
 def _earns(now):
     """The channel earned something in the last 28 days: it is in the Program. A day typed since then stands: that income is from before it."""

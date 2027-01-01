@@ -162,7 +162,8 @@ def _make(tmp_path, monkeypatch, setting, ep, bad, anew=ANEW, door=True, whole=T
 
 def _road_inr():
     sw, sh = SH._still_size(); u = SH.S("USD_INR", float)
-    return round(SH.S("SHORT_VARIANT_EST_INR", float) + MD.still_usd(sw, sh) * u + (SH.S("PRICE_GEM_FLASH_IN", float) + SH.S("PRICE_GEM_FLASH_OUT", float)) * 4000 / 1e6 * u, 2)
+    per_in, per_out = M._flash_cells()      # the price of the day, as the code counts it (Google's doubled from 1 January 2027)
+    return round(SH.S("SHORT_VARIANT_EST_INR", float) + MD.still_usd(sw, sh) * u + (per_in + per_out) * 4000 / 1e6 * u, 2)
 
 
 def _later(made):

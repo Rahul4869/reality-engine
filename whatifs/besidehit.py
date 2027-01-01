@@ -497,12 +497,17 @@ def shelf_on():
     except Exception: return False
 
 
+WAVE_SAID = ""      # the day it was last said that the file is missing
+
 def wave_rows(now=None):
     """The films of the wave board (whatifs/wave.py, rows(now)): [{video_id, title, channel, published, wish}]; [] while that file is missing or it gives nothing. The one door to it."""
     try:
         from whatifs import wave as WV
         return [r for r in WV.rows(now or now_utc()) or [] if isinstance(r, dict) and str(r.get("video_id") or "").strip()]
-    except ImportError: return []
+    except ImportError:
+        global WAVE_SAID
+        if (day := (now or now_utc()).date().isoformat()) != WAVE_SAID: WAVE_SAID = day; log("the wave board (whatifs/wave.py) is not there: covers are looked at beside other hits, and no old film is woken", "WARN")
+        return []
     except Exception as x: log(f"the wave board was not read ({scrub(x)[:100]})", "WARN"); return []
 
 

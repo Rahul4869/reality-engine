@@ -33,16 +33,16 @@ def test_two_practice_films_never_tell_the_same_words():
     assert not same and all(TL.shortest_words() <= len(x.split()) <= TL.too_long_words() for x in (a, b, M7.told_story(IDEAS[0])))
 
 
-def test_a_story_that_comes_told_and_holds_its_listener_keeps_every_word_and_buys_no_plot_reader_and_no_telling(tmp_path, setting):
-    """RULES 83: a good writer told the story before the film began: the plot is read off it, nobody tells it again. 1 Jan 2027, mend 1: one listener hears it, once; where he names nothing, not a letter is changed."""
+def test_a_story_that_comes_told_keeps_every_word_and_buys_no_plot_reader_and_no_telling(tmp_path, setting):
+    """RULES 83: a good writer told the story before the film began: the plot is read off it, nobody reads, mends or tells it again."""
     first, _steps, _book = written(IDEAS[1], tmp_path / "a", setting); told = first["paper"]["telling"]
     seen = []
     def ask(role, prompt, **kw):
-        seen.append((kw["step"], prompt)); got = {"stop": "", "why": "", "know": "more", "clear": True, "stay": True} if kw["step"] == "telling_reader" else M7.practice(LL._answers())(IDEAS[1])(role, prompt, **kw)
+        seen.append((kw["step"], prompt)); got = M7.practice(LL._answers())(IDEAS[1])(role, prompt, **kw)
         return json.dumps(got) if got is not None else FK.fake_reply(f"comic_{kw['step']}", prompt)
     got = CW.run(dict(IDEAS[1], told=told), "E-given", ask=ask, spent=lambda ep: 0.0, work=str(tmp_path / "b"), tries=(2, 1)); steps = [s for s, _ in seen]
     assert got["paper"]["telling"] == told and TL.faults(told, got["lines"]) == []
-    assert not {"telling", "telling_mend", "strangers", "guess", "mend", "choose", "promise"} & set(steps) and steps.count("telling_reader") == 1, steps
+    assert not {"telling", "telling_reader", "telling_mend", "strangers", "guess", "mend", "choose", "promise"} & set(steps), steps
     assert steps.count("spine") == 1 and told in next(p for s, p in seen if s == "spine"), steps
 
 

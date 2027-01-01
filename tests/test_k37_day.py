@@ -82,7 +82,7 @@ def _modal(road, monkeypatch, setting):
     monkeypatch.setattr(PA, "FAKE", False); monkeypatch.setattr(PA, "ready", lambda: True); monkeypatch.setattr(FM, "_py", lambda: True)
     down = Down(lambda *a, **k: {}, NEVER, lambda: RuntimeError("modal is down"))
     monkeypatch.setattr(FM, "takes", down)
-    return {"down": down, "lines": ["only a camera move"], "asked_most": 6}
+    return {"down": down}
 
 
 def _covers(road, monkeypatch, setting):
@@ -105,7 +105,7 @@ def _story():
     return s
 
 
-SELLERS = {f.__name__[1:]: f for f in (_claude, _google_painter, _google_looks, _fal_painter, _eleven_down, _eleven_voice_refused, _modal, _covers, _sounds)}
+SELLERS = {f.__name__[1:]: f for f in (_claude, _google_painter, _google_looks, _fal_painter, _eleven_down, _eleven_voice_refused, _covers, _sounds)}
 
 
 @pytest.mark.parametrize("seller", sorted(SELLERS))
@@ -140,6 +140,27 @@ def test_the_film_comes_out_and_its_record_tells_the_truth(road, setting, monkey
     before = (len(road.seller.calls), len(road.ask.calls) if hasattr(road.ask, "calls") else 0)
     again = CF.make(p, road.wd, PT.NOW + dt.timedelta(hours=visits + 1))      # one more visit of the finished film buys nothing
     assert again["id"] == row["id"] and (len(road.seller.calls), len(road.ask.calls) if hasattr(road.ask, "calls") else 0) == before
+
+
+def test_a_film_whose_machine_never_answers_waits_with_all_it_has_and_gives_its_place_free(road, setting, monkeypatch, clean_paint):
+    """Since 1 January 2027 a silent machine is no ask (paintalive._enough): the film comes out neither as a slideshow nor locked. Its asks grow rare, nothing is bought twice, and after its days the next film begins."""
+    from whatifs import comicfilm as CF, paintalive as PA, setfilm as SF
+    monkeypatch.setattr(core, "WORK", road.wd + "_books")
+    down = _modal(road, monkeypatch, setting)["down"]
+    p = PT.seed("SCK37MODAL", road.wd, _story())
+    SF._store(p, "script", road.wd, ["script.json"])
+    bought, rests, visits = [], [], PA.DAYS_MOST + 2
+    for k in range(visits):
+        with pytest.raises(CF.Waits) as x: CF.make(p, road.wd, PT.NOW + dt.timedelta(hours=k))
+        assert "do not move yet" in str(x.value), str(x.value)
+        p = next(d for _r, d in CF.papers() if d["id"] == p["id"])
+        bought.append((len(road.seller.calls), sum(1 for r in core.store().rows("Cost_Log") if str(r.get("episode_id") or "").split("|")[0] == p["id"])))
+        rests.append(round((core.parse_iso(p["after"]) - core.now_utc()).total_seconds() / 3600))
+    assert len(down.asked) == visits + 1 and p["alive_again"] and bought[0] == bought[-1], (len(down.asked), bought)      # one ask a visit, and once a film its standing pictures once more (paintalive._again_standing); the paintings and the voices are bought once
+    assert rests[0] == PA.ASK_REST_H and rests[-1] == PA.SHUT_REST_H, rests
+    assert not p.get("still") and not p.get("alive_asks"), p
+    end = next((day for day in range(3 * CF.WAIT_D) if CF._waited_out(p, str(x.value), PT.NOW + dt.timedelta(days=day))), None)      # a film of the kind before the flowing ones is given up; a flowing one with its voice paid is laid aside (test_alive_asks_1jan)
+    assert end is not None and end <= 2 * CF.WAIT_D, end
 
 
 def test_a_page_google_never_paints_stops_the_film_as_today_and_nothing_is_bought_again(road, setting, monkeypatch, clean_paint):

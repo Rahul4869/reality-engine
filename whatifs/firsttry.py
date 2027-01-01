@@ -208,7 +208,7 @@ def lessons(limit=10):
 TRY = "first-try"
 LONG = ("idea", "spine", "telling", "paper", "voice", "sheets", "shots", "sound", "title", "cover", "captions", "join")      # "phone", "posting", "answers", "results" stand only where they failed
 SHORT = ("writer", "director", "voice", "painter", "sound", "title", "cover", "captions", "join")
-MAKER_OF_STEP = {"spine": "spine", "mend": "spine", "telling": "telling", "telling_mend": "telling", "openings": "telling", "words": "paper", "look": "paper", "weak": "paper", "bored": "paper", "laws": "paper", "retell_mend": "paper",
+MAKER_OF_STEP = {"spine": "spine", "mend": "spine", "telling": "telling", "telling_mend": "telling", "openings": "telling", "words": "paper", "weak": "paper", "bored": "paper", "laws": "paper", "retell_mend": "paper",
                  "retell_mend2": "paper", "chapters": "paper", "shots": "shots", "reshoot": "shots", "rooms": "shots", "paint_shots": "shots", "paint_sheets": "sheets"}      # the writer's steps that MAKE; its readers and judges are gates, not makers
 ALSO_READS = {"writer": ("painter",)}      # an image model keeps no lesson: who writes its pictures reads it
 SMALL = ("hook", "answers", "thumbnail", "cover")      # a short order takes one short lesson only

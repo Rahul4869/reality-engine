@@ -694,7 +694,7 @@ def own_text(r, link="", word="Full story: "):
         find = FIND.ask(r.get("id")); more = (chr(10) + find if find else "") + (chr(10) + INVITE if S("STORY_3D_ON", bool) and '"from_comment"' in ST.form() else "") + more + _thanks(r.get("id")); q = ST.question_of(r.get("id"))
         if q: return q + more
         said = " ".join(str(r.get("hook_line") or "").split()).replace('"', "'")
-        if said: return f'"{said}" {_film_question(r) or "What would you do here?"}' + more      # a scene Short's premise is its long film's title: two Shorts would get one comment
+        if said: return f'"{said}" What would you do here?' + more      # a scene Short's premise is its long film's title: two Shorts would get one comment
     p = " ".join(str(r.get("premise") or r.get("title") or "").split()).strip().rstrip("?.!").strip()
     if p.lower().startswith("what if "): p = p[8:].strip()
     if not p: return ""
@@ -771,14 +771,6 @@ def _deal(d):
     from whatifs import filmlaws as FL
     deal = FL.deal_of((d or {}).get("dare")); return FL.deal_words(deal) if FL.two_sided(deal) else ""
 
-def _film_question(r):
-    """1 Jan 2027: what the comment under a little story asks: its long film's own deal, as one question with its two answers; "" = no such film, or its paper has no deal."""
-    from whatifs import filmlaws as FL, scenecut as SC
-    try:
-        mine = r if SC.scene_of(r) else next((x for x in store().rows("Specials") if str(x.get("id")) == str(r.get("id"))), {}); deal = FL.deal_of(_rec_of(SC.scene_of(mine) or "-").get("dare"))
-        return FL.deal_question(deal) if deal.get("a") or FL.two_sided(deal) else ""
-    except Exception as e: log(f"ladder: the deal of the long film was not read ({scrub(e)[:80]})", "WARN"); return ""
-
 def _rec_of(fid):
     from whatifs import comicidea as CI
     return next((d for x, d in CI.newest(CI.REC) if str(x.get("id")) == str(fid)), None) or {}
@@ -820,7 +812,9 @@ def _older_tail(r, when, now):
     from whatifs import seo as SEO
     target = {"id": str(r.get("id") or ""), "yt": str(r.get("yt_id") or ""), "when": when, "kind": "short",
               "title": str(r.get("title") or ""), "premise": str(r.get("premise") or "")}
-    best = SEO.best_next(target, [f for f in SEO.public_films(now) if f["when"] < when])
+    try: inside = set(map(str, json.loads(r.get("line_map") or "{}").get("films") or []))      # a film joined of others never sends its viewer to one he has just seen in it
+    except (TypeError, ValueError, AttributeError): inside = set()
+    best = SEO.best_next(target, [f for f in SEO.public_films(now) if f["when"] < when and f["id"] not in inside])
     return f"\n\nWatch this one next: https://youtu.be/{best['yt']}" if best else ""
 
 def own_comment(now=None):
@@ -837,8 +831,8 @@ def own_comment(now=None):
     try: state = [a for a in json.loads(S("OWN_COMMENT_STATE") or "[]") if isinstance(a, dict)]
     except (TypeError, ValueError): state = []
     done, n = {str(a.get("short")) for a in state if a.get("cid") or a.get("sending") or int(a.get("tries") or 0) >= OWN_TRIES}, 0
-    from whatifs import shown as SHOWN, names as NM
-    for r, film in [(r, False) for r in rows()] + [(dict(f, posted=iso(t)), True) for f, t in SHOWN.long_films(now)]:
+    from whatifs import shown as SHOWN, names as NM, longlearn as LL
+    for r, film in [(r, False) for r in rows()] + [(dict(f, posted=iso(t)), True) for f, t in SHOWN.long_films(now) if LL._mine(f.get("format"))]:      # a film joined of others asks nothing of its own
         t = parse_iso(r.get("posted")); sid = str(r.get("id") or "")
         if not sid or not r.get("yt_id") or not t or sid in done or (now - t).total_seconds() > OWN_HOURS * 3600: continue
         deal = film and _deal(_rec_of(sid)); nxt = _coming(r, now) if film and not deal else {}

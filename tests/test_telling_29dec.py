@@ -236,9 +236,8 @@ def test_the_paper_holds_every_word_once_and_none_changed():
     assert TL.faults(TELL, fixed) == [] and [l["say"] for l in fixed] == good and fixed[0].get("goes_on") is True and not fixed[1].get("goes_on")
 
 
-def test_the_words_are_divided_not_written_and_nothing_after_rewrites_them(tmp_path, setting):
+def test_the_words_are_divided_not_written_and_nothing_after_rewrites_them(tmp_path):
     from whatifs import telling as TL
-    setting("LINECUT_ON", "FALSE")      # the older way, which stands behind the cut by code (test_linecut_1jan)
     part = lambda p: p.split("THE WORDS OF THIS ACT\n", 1)[1].split("\n\n")[0]
     class Divide(Ask):
         def __call__(self, role, prompt, **kw):

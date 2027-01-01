@@ -814,7 +814,7 @@ def _instagram(row, path, digest, cov, tx, rec, now):
     trial = "SS_PERFORMANCE" if PUB.trial_ok() else ""; audio = _audio_name()      # C7: the follower number Instagram asks (a cell), read from its answer
     from whatifs import seo as SEO; audio = SEO.sound(row, audio)
     mid = str((rec or {}).get("native_id") or "")
-    poll = tx["instagram"].get("poll")      # 1 Jan 2027: the second little story of a long film asks its deal as a poll
+    poll = tx["instagram"].get("poll")      # 1 Jan 2027: the third little story of a long film asks its deal as a poll
     if mid: sent = _js((rec or {}).get("sent"), {}); curl = sent.get("cover_url"); cap = str(sent["caption"]) if sent.get("poll_attachment") and sent.get("caption") else REACH.as_sent(sent.get("caption"), cap)      # it is up already: a later pass only reads it back, it never posts a second Reel
     else:
         from whatifs import publicdoor as DOOR; DOOR.ask(row["id"], "R2", path, "short", now)      # T11 of job 26: the door, first

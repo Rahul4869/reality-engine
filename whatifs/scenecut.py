@@ -40,7 +40,7 @@ EXPLAIN_RX = re.compile(r"(?i)\b(because|that'?s why|that is why|the reason|this
 BAN_RX = re.compile(r"(?i)\bwatch\s+the\s+full\s+(video|story|film)\b")
 
 LOOK_SYS = (
-    "Of three scenes pick at most two Shorts: one strong deed anybody understands without the film, with its own end, never the film's last turn; of equals, a face that hides one truth. "
+    "From three candidate story-film scenes pick up to two upright Shorts: the best is one strong deed anybody understands without the film, with its own end. "
     'Answer ONLY with JSON: {"picks": [{"index": 0}]}.'
 )
 

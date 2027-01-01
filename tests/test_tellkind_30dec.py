@@ -31,7 +31,7 @@ def test_the_teller_gets_the_guide_and_names_the_kind_in_the_same_call(tmp_path)
 
 
 def test_a_word_that_is_no_kind_is_none_and_the_film_goes_on(tmp_path):
-    ask, book = _tell(tmp_path, {"kind": "banana"}, dict(IDEA, power=False), "K2"); assert TL.kind_of(IDEA, book, purse()) in ("", "POWER") and TL.READER[:30] in ask.log[1]["system"] and TK.ANY in ask.log[1]["system"]      # 30 Dec 2026: no kind = the channel's one viewer
+    ask, book = _tell(tmp_path, {"kind": "banana"}, dict(IDEA, power=False), "K2"); assert TL.kind_of(IDEA, book, purse()) in ("", "POWER") and TL.READER[:40] in ask.log[1]["system"] and TK.ANY in ask.log[1]["system"]      # 30 Dec 2026: no kind = the channel's one viewer
 
 
 def test_switched_off_everything_is_as_before(tmp_path, setting):

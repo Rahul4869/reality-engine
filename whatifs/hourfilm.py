@@ -99,6 +99,8 @@ def lately(now):
 
 def shut(now):
     """Is it before the day in the cell HOUR_NOT_BEFORE? Then no joined film of any kind is made or sent (an application to the Partner Programme is being decided). A cell that holds something else than a date shuts too: a film that went public in the wrong week cannot be taken back."""
+    from whatifs import ypp as YPP
+    if YPP.in_review(now): return True      # 1 Jan 2027: a film joined of films already public is what a reviewer calls repetitious; the review ends by itself (ypp.in_review)
     raw = str(S("HOUR_NOT_BEFORE") or "").strip()
     if not raw: return False
     try: day = dt.date.fromisoformat(raw[:10])
@@ -138,6 +140,7 @@ def ready(now):
     from whatifs import shown as SHOWN
     if lately(now) or long_in_hand(now): return []
     mine = _ours(); gone = used() | set(goes_on())      # a part that goes on from another film is no story of its own
+    gone |= {f for r, d in papers() if d.get("kind") == STORY and str(r.get("short_id") or "").startswith("made") for f in d.get("films") or []}      # nor is one shown a third time after its FULL STORY
     least = max(S("SET_PARTS_MIN", int), S("HOUR_FILMS", int))      # never fewer than the chapters its check asks (setjudge.chapters)
     got = [r for r, t in SHOWN.long_films(now) if r.get("format") == CF.FORMAT and r["id"] in mine and r["id"] not in gone and now - t >= dt.timedelta(days=AGE_DAYS)]
     got = _public(got) if len(got) >= least else []

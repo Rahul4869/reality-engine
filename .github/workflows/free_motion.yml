@@ -7,7 +7,7 @@ on:
       what:
         description: "which proof"
         type: choice
-        options: [decision, deed, told, ear, listener]
+        options: [decision, deed, told, ear, listener, reading]
         required: true
       mode:
         description: "dry = free, asks nobody; paid = the one real ask"
@@ -50,7 +50,7 @@ jobs:
         env:
           WI_FAKE: "1"
         run: |
-          F=tests/test_proof_run.py; for t in tests/test_decision_proof_1jan.py tests/test_voiceear_1jan.py tests/test_measure_1jan.py; do case "${{ inputs.what }}:$t" in decision:*decision*|ear:*voiceear*|listener:*measure*) [ -f $t ] && F="$F $t";; esac; done
+          F=tests/test_proof_run.py; for t in tests/test_decision_proof_1jan.py tests/test_voiceear_1jan.py tests/test_measure_1jan.py tests/test_scenemend_1jan.py tests/test_reading_run.py; do case "${{ inputs.what }}:$t" in decision:*decision*|ear:*voiceear*|listener:*measure*|told:*scenemend*|reading:*reading*) [ -f $t ] && F="$F $t";; esac; done
           python -m pytest -q -p no:cacheprovider --tb=line $F 2>&1 | grep -E "passed|failed|error|^(FAILED|ERROR)" | cut -c1-160; exit ${PIPESTATUS[0]}
       - name: The parcel, locked for this machine alone
         env:
@@ -71,10 +71,10 @@ jobs:
           G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
           G_REFRESH: ${{ secrets.G_REFRESH }}
           G_REFRESH_DRIVE: ${{ inputs.what == 'told' && secrets.G_REFRESH_DRIVE || '' }}
-          GEMINI_KEY: ${{ inputs.mode == 'paid' && secrets.GEMINI_KEY || '' }}
+          GEMINI_KEY: ${{ inputs.mode == 'paid' && inputs.what != 'reading' && secrets.GEMINI_KEY || '' }}
           ANTHROPIC_KEY: ${{ inputs.mode == 'paid' && inputs.what == 'listener' && secrets.ANTHROPIC_KEY || '' }}
-          FAL_KEY: ${{ inputs.mode == 'paid' && inputs.what == 'ear' && secrets.FAL_KEY || '' }}
-        run: python -m tools.proof_run "$WHAT" "$MODE"
+          FAL_KEY: ${{ inputs.mode == 'paid' && (inputs.what == 'ear' || inputs.what == 'reading') && secrets.FAL_KEY || '' }}
+        run: if [ "$WHAT" = reading ]; then python -m tools.reading_run "$MODE"; else python -m tools.proof_run "$WHAT" "$MODE"; fi
       - name: May our key read fal's own bill (nothing is ordered, nothing written; one word)
         if: inputs.fal == 'yes' && inputs.mode == 'dry' && inputs.what == 'decision'
         env:

@@ -1,8 +1,9 @@
 """The open rows, row 20 (23 Dec 2026): THE DRAWN MOMENT - one distance of a form-D Short painted by code on its own bought picture ("1 MILE"). It ships OFF
 (SHORT_INSERT_ON); one a Short, never in the first 9 seconds, never the first, last or a surprise scene; any failure is the plain view. Fake mode, no keys, no network."""
-import copy, json, os, subprocess
+import copy, datetime as dt, json, os, subprocess
 
 import cv2, numpy as np, pytest
+import time_machine
 
 from tests import test_s1d_look as LT
 from tests.test_s1d_look import SC
@@ -87,6 +88,7 @@ def test_a_drawn_scene_is_cut_in_two_and_nothing_more_is_bought(tmp_path, settin
     assert bool(t.get("insert")) == (float(t.get("scene_s") or t["end"] - t["start"]) >= INS.SCENE_LEAST_S)      # a scene too short for both keeps its cut of today
 
 
+@time_machine.travel(dt.datetime(2026, 12, 31, 12, tzinfo=dt.timezone.utc), tick=True)      # its rupees are December's: one look costs Rs 4.21 at Google's doubled prices of January 2027
 def test_the_money_door_counts_one_look_more(setting, tmp_path, monkeypatch):
     from whatifs import governor as G
     est = []; monkeypatch.setattr(SH, "_budget_ok", lambda x: est.append(x) or (True, "")); setting("SHORT_INSERT_ON", "TRUE"); pl, _u = _plan(_sc()[0], "SHDOOR", tmp_path, setting)

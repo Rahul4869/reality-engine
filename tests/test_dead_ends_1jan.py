@@ -106,6 +106,7 @@ def test_two_braked_films_in_a_row_let_only_one_film_a_week_begin(books, monkeyp
 def test_two_finished_films_kept_private_for_their_movement_hold_the_next_too(books, monkeypatch, setting, private):
     from whatifs import facts as FCT, governor as G
     P, I, cards = books; setting("PAINTED_ON", "FALSE"); setting("COMIC_WEEK_FIRST", "3")
+    if private.get("still"): private = {**private, "still_sign": LF.sign()}      # locked by the orders as they are written now (the switches of this test are in the mark)
     monkeypatch.setattr(G, "comic_month", lambda *a: 15); monkeypatch.setattr(G, "long_first", lambda *a: False); monkeypatch.setattr(FCT, "held", lambda now: False); monkeypatch.setattr(CF, "_full_by_hand", lambda: False); monkeypatch.setattr(CF, "_voice_rest", lambda now: False)
     def made(n, day, **k):
         p = {"id": f"SC{n}", "begun": core.iso(T0 + dt.timedelta(days=day)), "closed": core.iso(T0 + dt.timedelta(days=day, hours=5)), **k}; P.append({"id": p["id"], "short_id": f"made: SC{n}", "json": json.dumps(p)}); CF._row_told(p)

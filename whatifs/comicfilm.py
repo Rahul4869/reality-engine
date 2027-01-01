@@ -79,7 +79,8 @@ def _unmoved(how, d):
     None = it says nothing of either: refused or given up for another reason, private for another one, or told by orders written otherwise since."""
     from whatifs import lookfirst as LF
     if how.startswith("none"): return True if _brake_stands(d) else None
-    if d.get("no_flow") or (d.get("still") and d.get("still_by") != "grave"): return True if d.get("still_sign") in (None, LF.sign()) else None
+    if d.get("no_flow"): return True
+    if d.get("still") and d.get("still_by") == "clips": return True if d.get("still_sign") == LF.sign() else None      # one without the sign was made before 1 January 2027, by none of today's orders, or is private for a grave fault
     return None if stays_private(d) else False
 
 def _brake_row(P=None, now=None):
@@ -100,7 +101,8 @@ def _row_told(p):
 
 def _its_turn_again(d, now):
     """K53: may the idea of a film laid aside (_lay_aside) be taken again: a film was made since, or a new month began? Not one the brake stopped each time it came back: it would hold the one place for a day and ask nothing new."""
-    if any(int(x.get("brake_again") or 0) >= BRAKE_AGAIN_MOST and _brake_stands(x) for _r, x in papers() if d.get("kept") and x.get("id") == d["kept"]): return False
+    from whatifs import paintalive as PA
+    if any(int(x.get("brake_again") or 0) >= BRAKE_AGAIN_MOST and _brake_stands(x) or x.get("alive_killed") and PA.film_usd() <= float(x["alive_killed"]) for _r, x in papers() if d.get("kept") and x.get("id") == d["kept"]): return False
     t = parse_iso(d.get("laid"))
     return not t or (now.year, now.month) > (t.year, t.month) or any(str(r.get("short_id") or "").startswith("made") and (parse_iso(x.get("closed")) or t) > t for r, x in papers())
 
@@ -494,7 +496,7 @@ _REAL_WRITE_TOKENS = (
     ("paint_shots", 1, "story_reader", 6000, 5000, 1500),
 )
 
-_REAL_TOLD_TOKENS = (("telling", 1, "story_writer", 3500, 2400, 14000), ("telling_reader", 2, "story_reader", 5800, 1500, 500), ("telling_mend", 1, "story_writer", 3500, 300, 2000), ("openings", 1, "story_writer", 1500, 400, 1600), ("openings_pick", 1, "story_reader", 900, 100, 1000))      # RULES 84: the told road's own steps
+_REAL_TOLD_TOKENS = (("telling", 1, "story_writer", 3500, 2400, 14000), ("telling_reader", 1, "story_reader", 3000, 1300, 500), ("telling_mend", 1, "story_writer", 3500, 300, 2000), ("openings", 1, "story_writer", 1500, 400, 1600), ("openings_pick", 1, "story_reader", 900, 100, 1000))      # RULES 84: the told road's own steps
 
 def realistic_writing_inr(ahead=False):
     """Realistic cost of writing one painted comic paper at live model prices (Claude steps at batch discount when ahead and half_on())."""
@@ -2161,8 +2163,8 @@ def row_kind(row, d):
 def told_of(p):
     """RULES 83: {"told": the story as a good writer told it before this film began}, read from the idea's own row (field "told") each time it is needed and never copied into the film's record; {} = the pipeline tells it itself."""
     row = next((r for r in ST.rows(IDEA) if p.get("idea") and r.get("id") == p.get("idea")), {}); d = _js(row); text = str(d.get("told") or "").strip()
-    kind = row_kind(row, d); as_is = bool(text and p.get("id") and any(str(k).startswith("voice") for k in SF._rows(p)))      # a story that is spoken already is never touched (telling.first); "not_before" is only a wait: such a story is heard like every other
-    return {"told": text, **({"as_is": True} if as_is else {}), **({"tell_kind": kind} if kind else {"kind_asked": True} if "asked_kind" in d else {})} if text else {}
+    kind = row_kind(row, d)
+    return {"told": text, **({"tell_kind": kind} if kind else {"kind_asked": True} if "asked_kind" in d else {})} if text else {}
 
 def _no_part(p):
     """The writer of a Part 2 reads its title without the part: what it is stands in its pitch, and the 2 is no number of the story."""
@@ -2382,6 +2384,8 @@ def ahead_due(now=None):
     from whatifs import comicwrite as CW, governor as G, manage as MG
     from whatifs.org import finance as FIN
     now = now or now_utc()
+    from whatifs import papermend as PMD
+    if PMD.due(now): return True      # 1 Jan 2027: the desk's picture orders for a paper that waits: free; every paid step of the visit asks its own door
     try:
         if S("COMIC_PAPERS_ON", bool) and (why := method_off()): log(f"comic films: no paper is due: {why}", "WARN"); return False
         open_ = [d for r, d in papers() if not str(r.get("short_id") or "").strip() and (d.get("step") in ("writing", "ordered") or d.get("mending"))]
@@ -2463,6 +2467,7 @@ def write_ahead(now=None):
     from whatifs import comicwrite as CW, models as M
     from whatifs.org import finance as FIN
     now = now or now_utc(); none = lambda why: {"written": 0, "why": why}
+    from whatifs import papermend as PMD; PMD.visit(now)      # 1 Jan 2027: the desk's picture orders for the papers that wait; free, never raises
     try:
         if not S("COMIC_PAPERS_ON", bool) or S("CHANNEL_SHUT_AT"): return none(_no_paper(now))
         if off := method_off(): log(f"comic films: no paper is written ahead: {off}", "WARN"); return none(off)
@@ -2922,7 +2927,8 @@ def make(p, wd, now, have=None):
         SF._clock(MINUTES["script"]); from whatifs import governor as G; ok, why = G.extras_allowed(relaw_inr(), kind="film", ref=p["id"])
         if not ok: raise Waits(f"money: {why}")
         p["own_mend"] = True; _relaw(p, wd, have, now)
-    script = load("script.json")
+    from whatifs import papermend as PMD
+    script = PMD.at_film(p, load("script.json"), wd, have, now)      # 1 Jan 2027: the picture orders the desk laid on tab Stories (kind papermend), before a voice is ordered; it never stops a film
     if "voice" not in have: _whole_look(p, script)                        # 27 Dec 2026: counted and logged before a voice or a picture is bought; a floor missed by over half is told here
     if fresh := "voice" not in have:                                      # 2. the voices, 3. the clock
         if script.get("rows_by_code") and not S("PAINTED_ON", bool): raise Waits("its paper was made to be painted, and the cell PAINTED_ON is off: it waits for it, before its voices are bought")      # RULES 48
@@ -3488,15 +3494,19 @@ def _went(row, got, wd, public, cover_path=""):
     return got
 
 def _words(row, rec):
-    """(description, tags) of a film, as its upload gets them. "The next film" is the earliest one after this film that is public now: never a private, scheduled or held one; none = no line."""
-    from whatifs import shown as SHOWN
+    """(description, tags) of a film, as its upload gets them. "The next film" is the earliest one after this film that is public now; on its first day, when there is none, the one of our long films that is public already and suits it best (seo.best_next), until link_next
+    leads on to a later one. Never a private, scheduled or held one, nor one joined of others; none = no line."""
+    from whatifs import seo as SEO, shown as SHOWN
     later = sorted((r for r, _t in SHOWN.long_films() if r.get("format") == FORMAT and str(r.get("ts") or "") > str(row.get("ts") or "")), key=lambda r: str(r.get("ts") or ""))
-    words = under_words(rec)
+    words = under_words(rec); nxt = later[0]["yt_id"] if later else ""
+    if not nxt and not rec.get("desc"):
+        me = {"yt": str(row.get("yt_id") or ""), "title": row.get("title") or rec.get("title"), "premise": row.get("premise") or rec.get("wish")}
+        nxt = (SEO.best_next(me, [f for f in SEO.public_films() if f["kind"] == "long" and f["id"] not in (str(row.get("id")), str(rec.get("goes_on") or ""))]) or {}).get("yt") or ""
     if not rec.get("desc"):      # the one name of the film is chosen here, where its words for the upload (ours or a person's) are made
         from whatifs import names as NM
         if name := NM.take(str(row.get("id") or "")): rec = dict(rec, next_name=name)
     from whatifs import ladder as LAD
-    return LAD.with_wish_ask(row.get("id"), rec.get("desc") or describe(rec, later[0]["yt_id"] if later else "", words)), rec.get("tags") or words["tags"]      # K46c
+    return LAD.with_wish_ask(row.get("id"), rec.get("desc") or describe(rec, nxt, words)), rec.get("tags") or words["tags"]      # K46c
 
 def _found(row, private, now, wd):
     """The film taken over from our list of uploads (the answer of its upload was lost): what it got, None = not there. Raises when the list cannot be read."""
@@ -3586,9 +3596,9 @@ def _no_flow(p, script):
 
 def _free_title(row):
     """1 Jan 2027: on the day of its upload a film's title is searched once more in double quotes; comicidea.TAKEN films or more = the first of its two more titles that keeps the rules and is free. No search left, nothing free, no answer = its title stays."""
-    from whatifs import besidehit as BH, clickrules as CK, comicidea as CI, demand as DM
+    from whatifs import besidehit as BH, clickrules as CK, comicidea as CI, demand as DM, longlearn as LL
     fid, title = row["id"], row["title"]
-    if not BH.shelf_on(): return title
+    if not BH.shelf_on() or title.rstrip().endswith(LL.PART2_END): return title      # a second part carries the title of its first: another one breaks the pair
     try:
         found = lambda t: len(DM._views_for(f'"{t}"') or [])
         if found(title) < CI.TAKEN: return title
