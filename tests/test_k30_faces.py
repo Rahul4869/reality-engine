@@ -166,12 +166,12 @@ def looks_no(cast_answers):
 
 
 @pytest.mark.parametrize("noses", [1, 2])
-def test_a_cast_sheet_with_the_wrong_faces_is_painted_once_more_before_any_scene(tmp_path, monkeypatch, setting, noses):
+def test_a_nose_on_the_peoples_sheet_is_a_note_and_buys_no_second_painting(tmp_path, monkeypatch, setting, noses, capsys):      # K83 (1 Jan 2027, his item 1931: no petty second tries)
     looks, seen = looks_no(noses); _got, bought = flowed(tmp_path, monkeypatch, setting, looks=looks)
     names = [b["file"] for b in bought]
     assert 'Also answer "drawn"' in seen[0] and "without a nose" in seen[0] and "solid black" in seen[0] and "awake" in seen[0]
-    assert names[:2] == ["paint_flowfilm_flow_cast_1.png"] * 2 and names.count(names[0]) == 2 and len(names) > 2, names
-    assert "In the last painting this was wrong" in bought[1]["text"] and FP.ORDER and "nose" in bought[1]["text"].split("In the last painting")[1] and "In the last painting" not in bought[2]["text"]
+    assert names[0] == "paint_flowfilm_flow_cast_1.png" and len(names) == len(set(names)) > 2, names      # every sheet once
+    assert "painted sheet flow_cast_1: " + PB.FACE_FAULT in capsys.readouterr().out and not any("In the last painting" in b["text"] for b in bought)
 
 
 def test_a_scene_sheet_is_not_painted_again_for_it_and_lovers_keep_their_lids(tmp_path, monkeypatch, painted):
@@ -180,8 +180,9 @@ def test_a_scene_sheet_is_not_painted_again_for_it_and_lovers_keep_their_lids(tm
     pics = [str(tmp_path / f"{k}.png") for k in range(4)]
     for kind in ("WISH", "LOVE"):
         cast, wide, _tall = sheets_of(kind); said["child"] = [False] * 4
-        assert PB._check_moment(pics, wide, None, "x")[0] is True and PB._check_moment(pics, cast, None, "x")[0] is False
-    assert "lids" not in asked[0] and "lids" in asked[2]
+        assert PB._check_moment(pics, wide, None, "x")[0] is True and PB._check_moment(pics, cast, None, "x")[0] is True      # K83: a note on the people's sheet too
+        said["ok"] = False; assert PB._check_moment(pics, cast, None, "x")[0] is False; said["ok"] = True      # a real fault still sends it back
+    assert "lids" not in asked[0] and "lids" in asked[3]      # three looks a kind
     plain = {"id": "m", "kind": "place", "moment": True, "beings": ["Ann"], "fields": [{"name": f"f{k}", "text": "t"} for k in range(4)]}
     assert PB._check_moment(pics, plain, None, "x")[0] is True and '"drawn"' not in asked[-1]
 
