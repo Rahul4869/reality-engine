@@ -804,7 +804,7 @@ class ElevenBackend:
             try: self._asked(g, units); return True
             except ElevenFlagged: return False
         for _n in range(FG.REWRITES):
-            new = FG.anew(was, who, self.ep, tried, first=self.opens and 0 in g, room=self.room)
+            new = FG.anew(was, who, self.ep, tried, first=self.opens and 0 in g, room=self.room, around=FG.beside(g, [(u.speaker, self._said(i, units)) for i, u in enumerate(units)]))
             if new is None: break
             if asked(new): log(f"a passage the voice would not say was told anew by its writer and is spoken ({len(g)} lines, try {len(tried) + 1})", "INFO", self.ep); return
             tried.append(new)
@@ -817,7 +817,7 @@ class ElevenBackend:
                 try: self._asked(h, units)
                 except ElevenFlagged: self._halved(h, units, who)
             return
-        was = [self._said(g[0], units)]; plain = FG.anew(was, who, self.ep, first=self.opens and 0 in g, plain=True, room=self.room); last = None
+        was = [self._said(g[0], units)]; plain = FG.anew(was, who, self.ep, first=self.opens and 0 in g, plain=True, room=self.room, around=FG.beside(g, [(u.speaker, self._said(i, units)) for i, u in enumerate(units)])); last = None
         for how, new in (("plainly by its writer", plain), ("with softer words", [FG.plainly(was[0])]), ("by a sentence of ours", [FG.LAST[str(who).upper() not in ("NARRATOR", "DIRECTOR")]])):
             if not new or new == was: continue
             self._put(g, units, new, was)
