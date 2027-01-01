@@ -1211,7 +1211,7 @@ def under_peak(path, snd, total, keep=()):
     return pk
 
 LEVEL_ROOM = 1.0        # RULES 7: a finished film stands at SHORT_LUFS, this many LU either side
-LEVEL_TRIES = 4
+LEVEL_TRIES = 7      # job 117 lesson 4: the hand-made film needed more than four tries of level and true peak; the best try stays
 
 def level(path, keep=()):
     """29 Dec 2026 (RULES 7): a finished film leaves at SHORT_LUFS (-14), plus or minus LEVEL_ROOM, its true peak at SHORT_TRUE_PEAK_DB or under, measured on the FILE that goes up.
