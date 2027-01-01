@@ -218,7 +218,7 @@ def test_january_the_free_credit_ends_on_the_tenth(setting, monkeypatch):
     from whatifs.org import finance as FIN
     ship(setting, "CLAUDE_CREDIT_USD_MONTH", "CREDIT_FLOOR_INR")
     setting("CLAUDE_CREDIT_USD_MONTH", "200"); setting("CLAUDE_CREDIT_FROM", "2026-12-11"); setting("CLAUDE_CREDIT_UNTIL", "2027-01-10")
-    setting("CREDIT_FLOOR_INR", AI.CREDIT_FLOOR)
+    setting("CREDIT_FLOOR_INR", AI.CREDIT_FLOOR); setting("COMIC_STOCK_CREDIT", "16")      # both shelves ship 45 since: here the rise itself is tried
     pay("SC1", 4000.0, JAN9); pay("SC1", 70.0, JAN9, provider="google", item="image"); FIN.forget()
     stock_last = S("COMIC_STOCK_LAST", int); stock_credit = S("COMIC_STOCK_CREDIT", int)
     assert FIN.lane(JAN9) is not None and FIN.lane(JAN10) is not None and FIN.lane(JAN11) is None     # free until the tenth, bought after
@@ -252,7 +252,8 @@ def test_january_the_free_credit_ends_on_the_tenth(setting, monkeypatch):
     assert len([r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith("recharge|claude_end|")]) == 1
 
 
-def test_the_page_counts_the_shorts_that_really_run_on_the_start_day():
+def test_the_page_counts_the_shorts_that_really_run_on_the_start_day(monkeypatch):
+    monkeypatch.setitem(core.DEFAULTS, "MOVERS", ("own", core.DEFAULTS["MOVERS"][1]))      # the page as it ships: our own movement makes every film (the owner, 1 Jan 2027)
     from tools import gen_docs as GEN
     text = GEN.render_month_money()
     assert "with the cells of the start day" in text
@@ -271,7 +272,7 @@ def test_no_line_of_a_three_d_short_is_on_the_page_then(setting):
 # step 40: a Short is priced right from the first day, before any redrawn one is made
 def test_from_the_start_day_a_short_is_priced_as_a_scene_drawn_again(setting, monkeypatch):
     from whatifs import costguard as CG, governor as G, unwatched as UNW, models as MDL, storyrun as STR
-    on(setting, monkeypatch); setting("SCENE_ON", "TRUE"); setting("STORY_3D_ON", "FALSE")
+    on(setting, monkeypatch); setting("SCENE_ON", "TRUE"); setting("STORY_3D_ON", "FALSE"); setting("SHORTS_BESIDE_LONG", "20")      # the top of then; 75 ships, three Shorts a film (1 Jan 2027)
     assert not G.redrawn_shorts() and G.short_redrawn() and G.short_inr() == G.redrawn_inr() < 100
     assert UNW.month_films() == 20
     mine = lambda l: any(MDL.CHAINS.get(MDL.route(k[5:])[0], [("",)])[0][0] == "c" for k in l["calls"] if k.startswith("text:"))
