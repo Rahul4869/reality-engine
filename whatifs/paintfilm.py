@@ -1812,7 +1812,7 @@ SUB_BOX = (0.27, 0.80, 0.73, 0.875)      # where, as parts of the picture: low i
 SUB_JOKE_S, SUB_JOKE_FROM_S, SUB_JOKE_SHARE = 2.2, 20.0, (0.12, 0.40)      # Job 116: the hero's joke with Subscribe stands so long, never before this second, inside this share of the film
 SUB_JOKE_BOX = (0.04, 0.62, 0.96, 0.77)      # twice the last ask's box, higher up: the last ask's own place stays free
 IDEA_CARD_S, IDEA_BOX = 2.5, (0.12, 0.12, 0.88, 0.32)      # Job 116: whose idea it was stands so long, high in the middle, right before the last ask
-JOKE_MARKS, JOKE_BLOCKS = ("joke", "pay", "paid_from", "more"), ("climax", "moment", "calm", "story_end")      # the lines that carry a laugh or a payoff; the lines it never lies over
+JOKE_MARKS, JOKE_BLOCKS = ("joke", "pay", "paid_from", "more"), ("climax", "moment", "big", "calm", "story_end")      # the lines that carry a laugh or a payoff; the lines it never lies over (a written script's moment line is marked big: comicwrite.write)
 
 
 def _ask_marks(words, box, t0, t1, k=1.0):

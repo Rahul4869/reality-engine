@@ -55,7 +55,7 @@ def test_the_joke_stands_large_for_a_moment_on_the_first_joke_line_between_12_an
     assert sum(g["frames"] for g in got) == sum(g["frames"] for g in PF.segments(long_film()))      # it costs the film no second
 
 
-@pytest.mark.parametrize("marks", [{0: {"joke": 2}, 5: {"joke": 2}}, {2: {"joke": 2, "climax": True}}, {2: {"joke": 2, "moment": {"word": ""}}}, {2: {"pay": "pencil", "calm": True}}, {2: {"joke": 1, "say": ""}}, {}])
+@pytest.mark.parametrize("marks", [{0: {"joke": 2}, 5: {"joke": 2}}, {2: {"joke": 2, "climax": True}}, {2: {"joke": 2, "moment": {"word": ""}}}, {2: {"joke": 2, "big": True}}, {2: {"pay": "pencil", "calm": True}}, {2: {"joke": 1, "say": ""}}, {}])
 def test_never_before_second_20_nor_after_40_per_cent_nor_over_a_climax_a_big_moment_or_a_silence(marks, setting):
     got = PF.segments(long_film(marks)); assert jokes(got) == []
     assert any(x["text"] == ASK for g in got for x in g["plan"].get("letters") or [])      # the last ask stands as before
