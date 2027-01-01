@@ -149,7 +149,7 @@ def fitted(silent, skip, seconds, out):
 
 def again(rec, why, ev=None):
     """THE FILM JUDGE SAID NO to a Short out of a long film nobody can see yet: only what he named is made again from the picture that was kept, once, and the new file takes the old one's place. Its path for his second look, "" = it stays as it is."""
-    from whatifs import comicfilm as CF, release as REL, remake as RMK, scenecut as SC, shorts2 as SH, storyrun as STR
+    from whatifs import comicfilm as CF, filmteaser as FT, release as REL, remake as RMK, scenecut as SC, shorts2 as SH, storyrun as STR
     ep = str(rec["id"]); noes = set(re.findall(r"(\w+) is a no", str(why))); lid = SC.scene_of(rec); st = SC._state(lid); ev = ev or {}
     p = next((x["kept"] for x in st["made"] if x.get("ep") == ep and isinstance(x.get("kept"), dict)), None); left = SH.time_left_min()
     if not p or not noes or not noes <= MENDS or "changes between shots" in str(why) or "silent" not in SF._rows({"id": ep}) or left is not None and left < SH.MAKE_MIN: return ""
@@ -174,7 +174,7 @@ def again(rec, why, ev=None):
     if bad or lost or SC._shape(out) != f"{SC.SIZE[0]},{SC.SIZE[1]}": return nothing(f"the mended file is not whole ({bad or ('lines ' + str(lost) + ' are not heard' if lost else 'not upright')})")
     new = {k: x for k, x in SH._keep_master(ep, out, None, now_utc()).items() if k in ("file", "sha")}
     if "file" not in new: return nothing("Drive took no copy of the mended file")
-    RMK.note(ep, "; ".join(did)); SH._put({"id": ep, "sec": round(secs(voice, q), 2), "script": text, "line_map": SC._line_map(said), **new}); STR._card_shows(ep, rec.get("file"), new["file"])
+    RMK.note(ep, "; ".join(did)); SH._put({"id": ep, "sec": round(secs(voice, q) + FT.extra(q), 2), "script": text, "line_map": SC._line_map(said), **new}); STR._card_shows(ep, rec.get("file"), new["file"])
     log(f"Short {ep}: {'; '.join(did)}; the film judge looks once more", "INFO", ep)
     return out
 
