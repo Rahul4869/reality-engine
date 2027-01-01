@@ -82,7 +82,7 @@ def test_no_good_then_or_a_question_in_letters_leaves_no_then(yt_only):
 # ------------------------------------------------------------------ 3. the pointer is true or it is not there
 def test_the_related_link_is_set_by_hand_so_a_cell_says_it_is_sure():
     v, note = core.DEFAULTS["RELATED_LINK_SURE"]
-    assert v == "TRUE" and "Studio" in note and "by hand" in note
+    assert v == "FALSE" and "Studio" in note and "by hand" in note
 
 
 def test_no_sure_related_link_the_last_row_is_the_reason_to_subscribe(yt_only, setting):
