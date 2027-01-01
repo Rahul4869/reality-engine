@@ -1,6 +1,6 @@
 """THE VIEWERS' RULES ON A FILM'S SCENES, checked by code before a picture is bought, and one question more in the look at every painting. See docs/CURRENT/SYSTEM.md."""
 # 1 Jan 2027. Three strangers and a judge saw our first whole film: the picture often did not show the deed the voice told, and the greatest moments were its most ordinary pictures. The script supervisor
-# (whatifs/supervisor.py) reads every scene in order anyway; with his book he now gives the facts of each scene (FACTS), and code goes through them (settle): is the deed that is told the deed that is painted; is
+# (whatifs/supervisor.py) reads every scene in order anyway; with his book he now gives the facts of the scenes where something is not as it must be (FACTS), and code goes through them (settle): is the deed that is told the deed that is painted; is
 # nothing seen before the word that reveals it, and does the cut fall on that word; has each of the three greatest moments a near picture of its own; where the voice only explains, is what it tells of shown; and
 # does hour, danger or a held thing never jump back without a word for it. Nothing here stops a film or asks anybody again: each fault is mended in the scene's own words, or left with a line in the log.
 from __future__ import annotations
@@ -16,11 +16,11 @@ LIGHTS = {"moonlight": {"night": "moonlight", "dawn": "first light", "day": "day
 LEAST_LEFT_S, KNOWN = 2.5, 3      # a scene that begins later, on its word, still lasts so long; whoever or whatever stood in more scenes than this before its word was never hidden
 
 FACTS = """
-Last, a program checks the scenes as they stand after your mends. Give it "facts": {"1": {...}, "2": {...}}, one entry for each scene, leaving out what is empty or false:
-"deed": the two to eight words spoken over it that name what is done or what happens, exactly as spoken. "thing": who or what it is done to or with, in the words of its "first" or its "goes". "seen": true only if "first" or "goes" shows exactly this deed with this thing.
-"tells": only where the words explain, remember or foretell while nothing happens: the number of the scene in which that is seen, 0 if in none.
-"hour": dawn, day, dusk or night. "danger": 0 none, 1 far or small, 2 near or large, 3 upon them. "holds": {name: the thing in the hand that matters}. "why": where one of these three jumps, the spoken words that give the reason, exactly.
-Beside "facts": "turns": [{"n": 7, "on": the first word of what is said there that surprises, saves or betrays, exactly as spoken, "hides": the person, thing or result nobody may see before it, in the words of the pictures}], three at most. "greatest": the numbers of the story's three greatest moments."""
+Last, a program checks the scenes as they stand after your mends. It needs a few facts, and only of scenes where one of these is so. They go into that scene's entry in "mends"; a scene you did not mend gets a short entry for them.
+Its "first" and "goes" still do not show what its words tell is done or happens: "deed": the two to eight words that name it, exactly as spoken; "thing": who or what it is done to or with, in the words of its "first" or its "goes".
+Its words explain, remember or foretell while nothing happens, and its picture does not show what they tell of: "tells": the number of the scene in which that is seen, 0 if in none.
+The hour, the danger or a thing in a hand is different in this one scene and as before in the next: give these three, for this scene, the one before and the one after. "hour": dawn, day, dusk or night. "danger": 0 none, 1 far or small, 2 near or large, 3 upon them. "holds": {name: the thing in the hand that matters}. Where spoken words give the reason for the change, "why": those words, exactly.
+Before "mends" write three short lists. "greatest": the numbers of the story's three greatest moments. "turns": [{"n": 7, "on": the first word of what is said there that surprises, saves or betrays, exactly as spoken, "hides": the person, thing or result nobody may see before it, in the words of the pictures}], three at most. "deeds": the numbers of all scenes whose words tell something that is done or happens."""
 
 MISREAD = {"child": "a child's face is right beside a grown-up's: the child is an arm's length away, its head as high as the grown-up's chest",
            "faces": "two faces nearly touch: a whole head's width of background lies between them",
@@ -60,7 +60,7 @@ def read(d):
     out = {"facts": {}, "turns": [], "greatest": []}
     if not isinstance(d, dict): return out
     num = lambda x: int(x) if str(x).strip().isdigit() and not isinstance(x, bool) else None
-    for k, f in d["facts"].items() if isinstance(d.get("facts"), dict) else []:
+    for k, f in [*(d["facts"].items() if isinstance(d.get("facts"), dict) else []), *((m.get("n"), m) for m in (d["mends"] if isinstance(d.get("mends"), list) else []) if isinstance(m, dict))]:      # since 1 Jan 2027 they stand in the entries of "mends", and only where something is not as it must be
         if num(k) is None or not isinstance(f, dict): continue
         x = {q: v for q, m in (("deed", 90), ("thing", 60), ("why", 60)) if (v := _t(f.get(q), m))}
         if f.get("seen") is True: x["seen"] = True
@@ -68,10 +68,11 @@ def read(d):
         if _t(f.get("hour"), 9).lower() in HOURS: x["hour"] = _t(f["hour"], 9).lower()
         if num(f.get("danger")) in (0, 1, 2, 3): x["danger"] = num(f["danger"])
         if held := {_t(w, 60): _t(v, 60) for w, v in (f.get("holds") if isinstance(f.get("holds"), dict) else {}).items() if _t(w, 60) and _t(v, 60)}: x["holds"] = held
-        out["facts"][str(num(k))] = x
+        if x or "facts" in d: out["facts"][str(num(k))] = {**out["facts"].get(str(num(k)), {}), **x}
     for t in d.get("turns") if isinstance(d.get("turns"), list) else []:
         if isinstance(t, dict) and num(t.get("n")) is not None and _t(t.get("on"), 40) and _t(t.get("hides"), 80): out["turns"].append({"n": num(t["n"]), "on": _t(t["on"], 40), "hides": _t(t["hides"], 80)})
     out["turns"] = out["turns"][:3]; out["greatest"] = list(dict.fromkeys(n for x in (d.get("greatest") if isinstance(d.get("greatest"), list) else []) if (n := num(x)) is not None))[:3]
+    if told := sorted({n for x in (d.get("deeds") if isinstance(d.get("deeds"), list) else []) if (n := num(x)) is not None}): out["told"] = told
     return out
 
 
@@ -112,6 +113,7 @@ def settle(made, got, rows, clock):
         run = []
     for s in S_:
         x = f(s); deed = x.get("deed", ""); spoken = FP.said(s, rows, clock)
+        if s["n"] in (got.get("told") or ()) and not s.get("like"): s["own"] = True      # it tells a deed, and its picture shows it: nothing to mend, and it keeps its painting
         if s.get("like") or not deed or _at(deed, spoken) is None: continue      # a deed that is not said here was not told here
         s["own"] = True      # it is told: it has a painting of its own, whoever else must do without
         thing = x.get("thing", "")

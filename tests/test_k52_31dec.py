@@ -45,7 +45,7 @@ MENDS = [
     {"n": 8, "fault": "another deed than the words", "first": "The small girl stands on the lowest rung above the square and holds the loaf out to the broad man.",
      "goes": [{"on": "", "does": "The small girl steps down from the ladder onto the square."}, {"on": "gives", "does": "She holds up the loaf and the broad man takes it in both arms."}]},
 ]
-ANSWER = {"book": BOOK, "mends": MENDS}
+ANSWER = {"book": BOOK, "mends": MENDS, "seen": [1, 8]}
 
 
 def director(prompt):
@@ -137,14 +137,14 @@ def test_the_order_is_short_plain_and_names_the_five_faults():
 # ------------------------------------------------------------------ the same reader and the same rules; a refused mend changes nothing
 @pytest.mark.parametrize("bad", [{"who": ["Zed"]}, {"who": "Mira"}, {"first": "no"}, {"goes": []}, {"goes": [{"on": "", "does": "runs"}]}, {"place": ""}, {"wears": "torn"}, {"first": {"a": 1}}])
 def test_a_refused_mend_leaves_that_scene_as_it_was(tmp_path, monkeypatch, setting, capsys, bad):
-    desk = Desk({"book": BOOK, "mends": [dict({"n": 1, "fault": "x"}, **bad), MENDS[3], {"n": 99, "first": "a scene that is not there at all, and is never added"}]})
+    desk = Desk({"book": BOOK, "mends": [dict({"n": 1, "fault": "x"}, **bad), MENDS[3], {"n": 99, "first": "a scene that is not there at all, and is never added"}], "seen": [1, 8]})
     p, got, S_, _ = made(tmp_path, monkeypatch, setting, desk)
     assert S_[1]["first"] == DIRECTED[0]["first"] and S_[1]["who"] == DIRECTED[0]["who"] and S_[1]["place"] == MARKET and len(S_[1]["goes"]) == 1 and len(S_) == 8
     assert S_[6]["place"].startswith("high over") and "1 refused" in capsys.readouterr().out      # the others still go in
 
 
 def test_what_the_reader_does_not_take_is_never_taken(tmp_path, monkeypatch, setting):
-    desk = Desk({"book": BOOK, "mends": [{"n": 1, "view": "from above", "hits": [], "words": "new words", "power": "great", "first": DIRECTED[0]["first"] + " The red kite is big."}]})
+    desk = Desk({"book": BOOK, "mends": [{"n": 1, "view": "from above", "hits": [], "words": "new words", "power": "great", "first": DIRECTED[0]["first"] + " The red kite is big."}], "seen": [1, 8]})
     p, got, S_, _ = made(tmp_path, monkeypatch, setting, desk)
     assert S_[1]["view"] == DIRECTED[0]["view"] and "power" not in S_[1] and S_[1]["first"].endswith("is big.") and got["lines"][0]["say"] == LINES[0]
 
@@ -231,7 +231,7 @@ def test_the_one_request_cannot_cost_more_than_rs_14_and_a_long_film_fits(monkey
     """The second year's price of this class of reader is double (the price table's _2027 cells): the longest film's scenes still fit."""
     monkeypatch.setattr(core, "now_utc", lambda: dt.datetime(year, 12 if year == 2026 else 1, 31 if year == 2026 else 2, 12, tzinfo=dt.timezone.utc))
     prompt = "x" * (112 * 1100); room = SUP.answer_room(SUP.ORDER, prompt, 112); total = M.room_within("g", "gem_flash", SUP.ORDER, prompt, SUP.MOST_INR, letters=3)
-    assert 112 * 25 + 300 <= room < total
+    assert 112 * 12 + 300 <= room < total and room <= 7000
     pin, pout, _ = M._gem_prices("gem_flash", M.model("gem_flash")); tokens = (len(SUP.ORDER) + len(prompt)) / 3 + M.FRAME_TOK
     assert (tokens * pin + total * pout) / 1e6 * core.S("USD_INR", float) <= SUP.MOST_INR + .01
 
@@ -242,6 +242,8 @@ def test_the_door_sends_one_bounded_request_and_books_it_as_its_own_step(monkeyp
     CW._door(SUP.ROLE, "p", system="s", max_tokens=5000, episode="E", step=SUP.STEP)
     role, k, step = heard[0]
     assert role == SUP.ROLE and step == SUP.STEP and k["most_inr"] == 14.0 and k["letters"] == 3 and k["max_tokens"] == 5000
+    for asked, got in ((11.0, 11.0), (99.0, 14.0)):      # a share of the sum (the first asking holds some back), and never more than the sum
+        CW._door(SUP.ROLE, "p", system="s", max_tokens=5000, episode="E", step=SUP.STEP, most_inr=asked); assert heard[-1][1]["most_inr"] == got
     assert M.ROUTES[SUP.ROLE] == ("flash", "judge") and M.CHAINS["flash"][0] == ("g", "gem_flash")
 
 
