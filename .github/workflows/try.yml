@@ -1,0 +1,39 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p out; python tools/plan_guard.py > out/guard.txt 2>&1; echo guard exit $? | tee -a out/guard.txt; tail -5 out/guard.txt'"
+          - "bash -c 'mkdir -p fonts out; for k in \"anton/Anton-Regular.ttf Anton-Regular.ttf\" \"inter/Inter%5Bopsz,wght%5D.ttf Inter-Bold.ttf\"; do set -- $k; curl -sfL --retry 4 --retry-all-errors -o fonts/$2 \"https://github.com/google/fonts/raw/main/ofl/$1\"; done; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > /dev/null 2>&1; export WI_FAKE=1 PYTHONUTF8=1; pip install -q pytest-xdist; python -m pytest -n 4 --dist loadfile -q --tb=short tests/test_worlds_27dec.py tests/test_docs_current.py tests/test_cover_over_k82.py tests/test_k86.py tests/test_filmteaser_116.py tests/test_k85.py tests/test_standards_29dec.py tests/test_shortsound_real_2jan.py > out/part0.txt 2>&1; rc=$?; tail -60 out/part0.txt; exit $rc'"
+          - "bash -c 'mkdir -p out; echo aW1wb3J0IG9zLHN5cyx0aW1lLHN1YnByb2Nlc3Msc2h1dGlsCnN5cy5wYXRoLmluc2VydCgwLCIuIik7IG9zLmVudmlyb25bIldJX0ZBS0UiXT0iMSIKZnJvbSB3aGF0aWZzIGltcG9ydCBmaWxlZml4IGFzIEYKZGVmIGZmKCphKTogc3VicHJvY2Vzcy5ydW4oWyJmZm1wZWciLCIteSIsIi1sb2dsZXZlbCIsImVycm9yIiwqYV0sY2hlY2s9VHJ1ZSkKQj0id2hhdGlmcy9kYXRhL2p1ZGdlX2Jhc2VzLyIKZm9yIG4gaW4gc29ydGVkKG9zLmxpc3RkaXIoQikpOgogICAgaWYgbi5lbmRzd2l0aCgiLm1wNCIpOgogICAgICAgIHM9Ri5zdHJlYW0oQituKTsgcHJpbnQobixzWyJ3aWR0aCJdLHNbImhlaWdodCJdLEYuX2ZwcyhzKSwic3RyaXBzIixGLnN0cmlwcyhCK24pLGZsdXNoPVRydWUpCnNyYz1CKyJiYXNlX2gzdHVyYm9fdjEubXA0IgpmZigiLWYiLCJsYXZmaSIsIi1pIiwiY29sb3I9Yz0weDg4OTlhYTpzPTE5MjB4MTA4MDpyPTI0OmQ9MC4wNDE3IiwiLWZyYW1lczp2IiwiMSIsIm9kZC5wbmciKQpmZigiLXN0cmVhbV9sb29wIiwiLTEiLCItaSIsc3JjLCItZiIsImxhdmZpIiwiLWkiLCJzaW5lPWY9MjIwOnI9NDgwMDAiLCItdCIsIjQ4MCIsIi12ZiIsInNjYWxlPTE5MjA6MTA4MDpmb3JjZV9vcmlnaW5hbF9hc3BlY3RfcmF0aW89aW5jcmVhc2UsY3JvcD0xOTIwOjEwODAsZnBzPTI0LGh1ZT1oPSdpZihndGUodCwyMDApLDkwLDApJyIsIi1tYXAiLCIwOnYiLCItbWFwIiwiMTphIiwiLWM6diIsImxpYngyNjQiLCItcHJlc2V0IiwiZmFzdCIsIi1jcmYiLCIxNyIsIi1waXhfZm10IiwieXV2NDIwcCIsIi1jOmEiLCJhYWMiLCJnb29kLm1wNCIpCmZmKCItaSIsImdvb2QubXA0IiwiLWxvb3AiLCIxIiwiLWkiLCJvZGQucG5nIiwiLWZpbHRlcl9jb21wbGV4IiwiWzA6dl1bMTp2XW92ZXJsYXk9ZW5hYmxlPSdlcShuLDQ4MDApJzpzaG9ydGVzdD0xW3ZdIiwiLW1hcCIsIlt2XSIsIi1tYXAiLCIwOmEiLCItYzp2IiwibGlieDI2NCIsIi1wcmVzZXQiLCJmYXN0IiwiLWNyZiIsIjE3IiwiLXBpeF9mbXQiLCJ5dXY0MjBwIiwiLWM6YSIsImNvcHkiLCJiYWQubXA0IikKY3V0cz1bNjAsMTIwLDIwMCwzMDAsNDAwXQpmb3IgbiBpbiAoImdvb2QubXA0IiwiYmFkLm1wNCIpOgogICAgd2FzPW9wZW4obiwicmIiKS5yZWFkKCk7IHQ9dGltZS50aW1lKCk7IGdvdD1GLmZsYXNoZXMobixbYyoyNCBmb3IgYyBpbiBjdXRzXSk7IHByaW50KG4sImZsYXNoZXMiLGdvdCxmImxvb2sge3RpbWUudGltZSgpLXQ6LjBmfXMiLGZsdXNoPVRydWUpCiAgICB0PXRpbWUudGltZSgpOyBkb25lPUYuZmluaXNoKG4sY3V0cz1jdXRzKTsgc2FtZT1vcGVuKG4sInJiIikucmVhZCgpPT13YXMKICAgIHByaW50KG4sImZpbmlzaCIsZG9uZSxmInt0aW1lLnRpbWUoKS10Oi4wZn1zIiwidW50b3VjaGVkIiBpZiBzYW1lIGVsc2UgImNvZGVkIGFnYWluIixvcy5wYXRoLmdldHNpemUobikvLzEwMDAwMDAsIk1CIHdhcyIsbGVuKHdhcykvLzEwMDAwMDAsImFmdGVyIixGLmZsYXNoZXMobixbYyoyNCBmb3IgYyBpbiBjdXRzXSksZmx1c2g9VHJ1ZSkKc2h1dGlsLmNvcHkoImdvb2QubXA0IiwieC5tcDQiKTsgdz1vcGVuKCJ4Lm1wNCIsInJiIikucmVhZCgpOyBGLl9ydW49bGFtYmRhICphLCoqazooXyBmb3IgXyBpbiAoKSkudGhyb3coUnVudGltZUVycm9yKCJzdG9vZCBpbiIpKQpzaHV0aWwuY29weSgiYmFkLm1wNCIsInkubXA0IikKcHJpbnQoImEgZmFpbGluZyBjb2RlcjoiLEYuZmluaXNoKCJ4Lm1wNCIsY3V0cz1jdXRzLGxvb3BzPVRydWUpLCJmaWxlIGFzIGl0IHdhcyIsb3BlbigieC5tcDQiLCJyYiIpLnJlYWQoKT09dykK | base64 -d > prf.py; python prf.py 2>&1 | tee out/proof.txt'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
