@@ -82,7 +82,7 @@ def flashes(path, cuts):
     """[(first, pictures)] for each piece start (a picture's number) whose first one or two pictures are neither the piece before nor the piece itself: a hard change before and after them. A cut that merely comes a picture late is seen by nobody: left alone."""
     fps = _fps(stream(path)); out = []
     for c in sorted({int(c) for c in cuts if int(c) >= 0}):
-        got = _frames(path, 160, 90, "gray", start=max(0.0, (c - 1.5) / fps), count=5 if c else 4)      # pictures c-1 .. c+3
+        got = _frames(path, 160, 90, "gray", start=max(0.0, (c - 1.2) / fps), count=5 if c else 4)      # pictures c-1 .. c+3. 1.2, not 1.5: a file with AAC sound begins 0.021 s before its first picture, ffmpeg counts -ss from there, and at 24 a second that is more than half a picture: every real film was read one picture too early and no flash was ever found
         if not c and len(got): got = np.concatenate([np.where(got[:1] < 128, 255.0, 0.0), got])      # before the file's first picture nothing stands: anything else
         if len(got) < 4: continue
         d = [float(np.abs(got[i + 1] - got[i]).mean()) for i in range(len(got) - 1)]        # d[0] = c-1 -> c
