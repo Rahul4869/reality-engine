@@ -17,7 +17,7 @@ def _film():
 
 def _short(sid="SH1", yt="vidSHORT1", ig="", fb="", film=True, **more):
     row = {"ts": core.iso(T), "id": sid, "kind": "short", "format": "D", "title": "The moon waits for you", "yt_id": yt, "ig": ig, "fb": fb, "status": "POSTED", "script": SCRIPT, "line_map": MAP,
-           "cover": "drive:cov1", "made": core.iso(T), **({"slate": f"story:{LID}.2", "turns": f"story_scene_of={LID};story_scene=2"} if film else {"hook": "story"}), **more}
+           "cover": "drive:cov1", "made": core.iso(T), **({"slate": f"story:{LID}.2", "turns": f"story_scene_of={LID};story_scene=2;tease=a;tease_at=30.00;tease_line="} if film else {"hook": "story"}), **more}
     core.store().append("Specials", [row])
     from whatifs import release as REL
     for plat, nid in (("youtube", yt), ("instagram", ig), ("facebook", fb)):
@@ -137,3 +137,25 @@ def test_every_kind_has_its_list_and_the_dashboard_line(on):
     PUB._fake_put("facebook", "FBV1", sent={"description": "The moon waits. Full story: https://youtu.be/vidLONG01", "video_state": "PUBLISHED"})
     PL.tick(T + dt.timedelta(hours=3)); b = dict(PL.board())
     assert b["fb_reel:FBV1"] == "whole" and b["yt_short:vidSHORT1"] == "whole" and "yt_long:vidLONG01" in b
+
+
+def test_the_first_day_reads_only_the_last_days_a_few_a_tick_and_never_the_uploads_units(on, setting, monkeypatch):
+    from whatifs import drift as DR; setting("YT_QUOTA_ON", "TRUE")
+    for k in range(5): _short(f"SHN{k}", yt=f"vidNEW{k}00", film=False, made=core.iso(T)); _on_youtube(f"vidNEW{k}00")
+    _short("SHOLD", yt="vidOLD0001", film=False, made=core.iso(T - dt.timedelta(days=40))); _on_youtube("vidOLD0001")
+    from whatifs import shown as SHOWN
+    monkeypatch.setattr(SHOWN, "public_hours", lambda rows, now: {str(r["id"]): T - dt.timedelta(days=40) if r["id"] == "SHOLD" else T for r in rows})
+    monkeypatch.setattr(DR, "yt_left", lambda b, now=None: 1000); assert PL.tick(T + dt.timedelta(hours=3)) == 0 and rows() == []      # what is left is the day's uploads'
+    monkeypatch.setattr(DR, "yt_left", lambda b, now=None: 9000)
+    assert [PL.tick(T + dt.timedelta(hours=3, minutes=m)) for m in (1, 11, 21)] == [PL.TICK_MOST, 2, 0] and rows("yt_short:vidOLD0001") == []
+
+
+def test_the_dashboard_says_in_one_plain_line_what_lacks_where(on, monkeypatch):
+    from whatifs import dash as D
+    assert PL.board_line(T) == ""
+    row = _short(film=False, ig="", fb="777000111"); _on_youtube("vidSHORT1", captions=True, playlist=PL._want(row, "yt_short")["playlist"])
+    PL.look("yt_short:vidSHORT1", "yt_short", "vidSHORT1", row, T, 2, T + dt.timedelta(hours=3))
+    said = D._posts_line(T + dt.timedelta(hours=4)); assert said.startswith("Posts of the last 7 days: 1 read back, each has all"), said
+    monkeypatch.setattr(PUB, "fb_read", lambda pid: {"description": "", "published": True})
+    PL.look("fb_reel:777000111", "fb_reel", "777000111", row, T, 2, T + dt.timedelta(hours=3))
+    said = D._posts_line(T + dt.timedelta(hours=4)); assert "1 lack something" in said and "on Facebook lacks its words" in said and "The moon waits" in said, said
