@@ -1,0 +1,206 @@
+diff --git a/tests/test_after_hit_1jan.py b/tests/test_after_hit_1jan.py
+new file mode 100644
+index 00000000..22a784b7
+--- /dev/null
++++ b/tests/test_after_hit_1jan.py
+@@ -0,0 +1,87 @@
++"""AFTER A HIT (1 Jan 2027, the breakout drill): the Part 2 of a film that broke out is written at once, stands first and finds the month's last place free; a paper made for a change of kind goes before the old stock. Every story here is invented."""
++import datetime as dt
++import pytest
++from whatifs import comicfilm as CF, facts as FCT, governor as G, longcold as LC, setplan as SPL, storyshort as ST
++from whatifs.core import iso, store
++from tests.test_nextpaper_1jan import paper
++
++NOW = dt.datetime(2026, 12, 14, 8, tzinfo=dt.timezone.utc); D = dt.timedelta(days=1)
++
++def line(): return [d["id"] for d in CF._ready()]
++def idea(iid, ts=NOW - 3 * D, **d): store().append(ST.TAB, [{"ts": iso(ts), "kind": CF.IDEA, "id": iid, "title": iid, "json": SPL._js({"title": iid, "wish": "to win", "state": "waiting", **d})}])
++def change(word, at=NOW - D): LC._save({"change": word, "activated": iso(at)}, NOW)
++def fid(at): return f"SC{at:%Y%m%d%H%M%S}9"
++def made(n, begun, **d): store().append(ST.TAB, [{"ts": iso(begun), "kind": CF.PAPER, "id": n, "short_id": "made", "json": SPL._js({"id": n, "step": "done", "begun": iso(begun), "closed": iso(begun + D), "plan": {}, **d})}])
++def runs(key="HIT", views=60000, public=NOW - 4 * D, kind="long"): store().append("Lifetime", [{"yt_id": "v" + key, "video_key": key, "kind": kind, "published": iso(public), "marks": SPL._js({"72": [iso(NOW), views]}), "days": "[]"}])
++
++
++@pytest.fixture
++def month(setting, monkeypatch):
++    """A month of six long films, five of them begun; every other door of room() is open."""
++    for k, v in (("COMIC_FILMS_MONTH", "6"), ("COMIC_WEEK_FIRST", "9"), ("COMIC_WEEK_THEN", "9"), ("PAINTED_ON", "FALSE"), ("HIT_VIEWS", "20000"), ("COMIC_PAPERS_ON", "TRUE"), ("COMIC_STOCK", "3"), ("COMIC_STOCK_CREDIT", "3"), ("LONG_COLD_ON", "TRUE")): setting(k, v)
++    monkeypatch.setattr(G, "comic_month", lambda: 6); monkeypatch.setattr(G, "long_first", lambda: False); monkeypatch.setattr(FCT, "held", lambda now=None: ""); monkeypatch.setattr(CF, "_full_by_hand", lambda: False); monkeypatch.setattr(CF, "_voice_rest", lambda now: False)
++    for i in range(5): made(f"M{i}", NOW - dt.timedelta(days=12 - i))
++
++
++# ------------------------------------------------------------------ which paper is next
++def test_the_part_2_goes_before_what_was_put_first_and_a_change_of_kind_before_the_old_stock(month):
++    old, new = fid(NOW - 6 * D), fid(NOW); change("other_kind")
++    paper(old, iso(NOW - 6 * D), listener=10); paper("filler", iso(NOW - 6 * D), first=True); paper(new, iso(NOW), listener=2); paper("P2", iso(NOW), first=True, plan={"goes_on": "HIT", "hit": "HIT"})
++    assert line() == ["P2", "filler", new, old]
++    change("other_hour"); assert line() == ["P2", "filler", old, new]      # a change that is not made in the paper moves none
++
++
++def test_mondays_choice_comes_before_this_and_does_not_undo_it(month, monkeypatch):
++    import sys, types, whatifs
++    paper("A", iso(NOW - 6 * D)); paper("P2", iso(NOW), first=True, plan={"goes_on": "HIT"}); mon = types.ModuleType("whatifs.monday"); mon.order = lambda ps: sorted(ps, key=lambda p: p["id"])
++    monkeypatch.setitem(sys.modules, "whatifs.monday", mon); monkeypatch.setattr(whatifs, "monday", mon, raising=False); assert line() == ["P2", "A"]
++
++
++def test_the_part_2_that_waits_for_its_order_stands_first_too(month):
++    paper("A", iso(NOW - 6 * D), step="ordered"); paper("P2", iso(NOW), step="ordered", plan={"goes_on": "HIT"}); assert [d["id"] for d in CF._ordered()] == ["P2", "A"]
++
++
++# ------------------------------------------------------------------ over a full stock
++def test_the_follower_of_a_hit_is_written_over_a_full_stock_and_nothing_else_is(month):
++    for i in range(3): paper(f"A{i}", iso(NOW - 6 * D))
++    idea("filler", first=True); assert CF._no_paper(NOW) == "the stock is full"
++    idea("P2", NOW, first=True, goes_on="HIT", hit="HIT"); assert CF._no_paper(NOW) == "" and [r["id"] for r, _d in CF._may_write(NOW)] == ["P2"]
++    paper("PP", iso(NOW), idea="P2", first=True, plan={"goes_on": "HIT"}); assert CF._no_paper(NOW) == "the stock is full"      # one is written: the stock rests again
++
++
++def test_one_paper_of_a_change_of_kind_is_written_over_a_full_stock(month):
++    for i in range(3): paper(fid(NOW - 6 * D) + str(i), iso(NOW - 6 * D))
++    idea("next"); change("other_hour"); assert CF._no_paper(NOW) == "the stock is full"
++    change("other_kind"); assert CF._no_paper(NOW) == "" and [r["id"] for r, _d in CF._may_write(NOW)] == ["next"]
++    paper(fid(NOW), iso(NOW)); assert CF._no_paper(NOW) == "the stock is full"
++
++
++# ------------------------------------------------------------------ the month's last place
++def test_the_last_place_of_the_month_is_kept_for_the_part_2_of_a_film_that_runs(month, monkeypatch):
++    paper("A", iso(NOW - 6 * D)); assert CF.room(NOW)
++    runs("SMALL", 900); runs("SHORT", kind="short"); runs("OLD", public=NOW - 11 * D); assert CF.room(NOW)      # none of these is a long film that runs now
++    runs(); assert not CF.room(NOW) and CF.room(NOW + 7 * D) and CF.room(dt.datetime(2026, 12, 29, 8, tzinfo=dt.timezone.utc))      # ten days public, or the last three days: any film may
++    paper("P2", iso(NOW), first=True, plan={"goes_on": "HIT", "hit": "HIT"}); assert CF.room(NOW)
++    made("P2x", NOW - D, plan={"goes_on": "HIT"}); assert not CF.room(NOW)      # six begun: no extra place, a Part 2 costs what any film costs
++
++
++def test_with_two_places_left_any_film_begins(month, monkeypatch):
++    monkeypatch.setattr(G, "comic_month", lambda: 7); paper("A", iso(NOW - 6 * D)); runs(); assert CF.room(NOW)
++
++
++def test_a_part_2_that_waits_keeps_the_place_whatever_the_age_of_part_1_and_one_already_begun_frees_it(month, monkeypatch):
++    paper("A", iso(NOW - 6 * D)); idea("P2", NOW, first=True, goes_on="HIT", hit="HIT"); assert not CF.room(NOW)
++    store().update(ST.TAB, "id", "P2", {"json": SPL._js({"title": "P2", "state": "not ready", "goes_on": "HIT"})}); assert CF.room(NOW)
++    runs(); assert not CF.room(NOW); monkeypatch.setattr(G, "comic_month", lambda: 7); made("P2f", NOW - D, plan={"goes_on": "HIT"}); assert CF.begun(NOW) == 6 and CF.room(NOW)      # its Part 2 is in the making or out: the last place is anybody's
++
++
++def test_with_no_paper_at_all_the_waiting_part_2_itself_may_begin(month): idea("P2", NOW, first=True, goes_on="HIT", hit="HIT"); assert CF.room(NOW)
++
++
++def test_a_paid_film_that_waited_for_money_is_finished_first(month, monkeypatch):
++    paper("A", iso(NOW - 6 * D)); runs(); monkeypatch.setattr(CF, "_owed", lambda: ({"id": "x"}, {})); assert CF.room(NOW)
++
++
++def test_a_film_laid_aside_does_not_take_the_turn_of_a_part_2_that_is_ready(month):
++    store().append(ST.TAB, [{"ts": iso(NOW - 40 * D), "kind": CF.PAPER, "id": "LAID", "short_id": "none: laid", "json": SPL._js({"id": "LAID", "step": "voice"})}]); idea("L", NOW - 40 * D, laid=iso(NOW - 40 * D), kept="LAID"); assert CF._again_due(NOW)
++    paper("P2", iso(NOW), first=True, plan={"goes_on": "HIT"}); assert CF._again_due(NOW) is None
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index b13a67d7..aa9e71ea 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -76,6 +76,7 @@ def _its_turn_again(d, now):
+ def _again_due(now):
+     """(row, its json) of the idea whose film was laid aside and whose turn has come again, the longest aside first; else None."""
+     P = papers(); have = {d.get("id") for _r, d in P}
++    if any(map(_part2, _ready())): return None      # the viewers of its part 1 are here now
+     back = max((t for _r, d in P if (t := parse_iso(d.get("laid_back")))), default=None)      # between two of them another film is made: a new month must not stand them all in a row
+     if back and (_ready() or _ordered() or _unwritten(now)) and not any(str(r.get("short_id") or "").startswith("made") and (parse_iso(d.get("closed")) or back) > back for r, d in P): return None
+     return next(iter(sorted([(r, d) for r, d in ideas(now) if d.get("laid") and d.get("kept") in have], key=lambda x: x[1]["laid"])), None)
+@@ -221,16 +222,32 @@ def _open(step):
+     return [d for r, d in sorted(papers(), key=lambda x: str(x[0].get("ts") or "")) if not str(r.get("short_id") or "").strip() and d.get("step") == step]
+ 
+ def _ready():
+-    """The papers written ahead that wait for their film, the best first (nextpaper.order, 1 Jan 2027); one a running film or the desk put first goes first."""
++    """The papers written ahead that wait for their film, the best first (nextpaper.order, 1 Jan 2027); one a running film or the desk put first goes first, before it the Part 2 of our best film (_after_hit)."""
+     from whatifs import nextpaper as NP
+     line = NP.order(papers(), [(r, _js(r)) for r in ST.rows(IDEA)])
+     try: from whatifs import monday as MON
+-    except ImportError: return line      # it comes by a branch of its own: until then this order stands
+-    return MON.order(line)
++    except ImportError: return _after_hit(line)      # it comes by a branch of its own: until then this order stands
++    return _after_hit(MON.order(line))
++
++def _part2(d):
++    """Does this paper go on with a film of ours, for the viewers it has now?"""
++    return bool((d.get("plan") or {}).get("goes_on"))
++
++def _fresh(d):
++    """Was this paper written since the long films' cold start last changed what a paper is made of (longcold.PAPER_CHANGES)? Two films with the change are what it is judged by."""
++    from whatifs import longcold as LC
++    at = re.sub(r"\D", "", str(LC.state().get("activated") or ""))[:14] if LC.now() in LC.PAPER_CHANGES else ""; m = re.match(MARK + r"(\d{14})", str(d.get("id") or ""))
++    return bool(len(at) == 14 and m and m.group(1) >= at)
++
++def _after_hit(line):
++    """1 Jan 2027: the same papers, a Part 2 before all; one written since the last change of kind right behind those put first; the others as they came."""
++    line = sorted(line, key=lambda d: not _part2(d)); new = [d for d in line if not _part2(d) and not d.get("first") and _fresh(d)]; rest = [d for d in line if d not in new]
++    n = max((i + 1 for i, d in enumerate(rest) if _part2(d) or d.get("first")), default=0)
++    return rest[:n] + new + rest[n:]
+ 
+ def _ordered():
+-    """The papers that wait for a half-price order, the oldest first."""
+-    return _open("ordered")
++    """The papers that wait for a half-price order, a Part 2 first, then the oldest."""
++    return sorted(_open("ordered"), key=lambda d: not _part2(d))
+ 
+ def _paper(w, now, ahead=False):
+     """A new paper of the oldest waiting idea (w = ideas())."""
+@@ -2299,11 +2316,22 @@ def stock_most(now):
+     from whatifs.org import finance as FIN
+     return max(S("COMIC_STOCK", int), S("COMIC_STOCK_CREDIT", int)) if FIN.wide_open(now, "story") else S("COMIC_STOCK", int)
+ 
++def _full(now): return len(_ready()) + len(_ordered()) >= stock_most(now)
++
++def _may_write(now):
++    """The waiting ideas a new paper may be written of: every one while the stock has room; over a full stock (1 Jan 2027) the one that follows a hit, a Part 2 first, for its viewers do not wait for a place; else, once, a paper
++    of the change of kind now on trial, while none written since the change waits."""
++    w = _unwritten(now)
++    if not _full(now): return w
++    if hit := [x for x in w if x[1].get("first") and (x[1].get("goes_on") or x[1].get("hit"))]: return sorted(hit, key=lambda x: not x[1].get("goes_on"))
++    from whatifs import longcold as LC
++    return w if LC.now() in LC.PAPER_CHANGES and not any(_fresh(d) for r, d in papers() if not str(r.get("short_id") or "").strip() and d.get("step") in AHEAD_STEPS) else []
++
+ def _no_paper(now):
+     """"" = a paper may be written ahead now, as far as the cell, our channel, the stock and the ideas go; else why not."""
+     if not S("COMIC_PAPERS_ON", bool) or S("CHANNEL_SHUT_AT"): return "off, or our channel is shut"
+     if _owed(): return "a paid film waits for money: no new idea is bought"
+-    if len(_ready()) + len(_ordered()) >= stock_most(now): return "the stock is full"
++    if _full(now) and not _may_write(now): return "the stock is full"
+     if _refused_row(now): return "the last three papers were refused at the same step: one try a day until one holds"
+     return "" if _unwritten() else "no idea waits"
+ 
+@@ -2447,7 +2475,7 @@ def write_ahead(now=None):
+             why = go(p, urgent=_due_soon(now) if first else due and not half and p is waiting[0])
+         if not half and not (due and waiting):
+             why = _no_paper(now)
+-            if not why: w = _unwritten(); new = _paper(w, now, ahead=True); why = go(new, idea=_its(w, new), urgent=due)
++            if not why: w = _may_write(now); new = _paper(w, now, ahead=True); why = go(new, idea=_its(w, new), urgent=due)
+             else:
+                 old = _old_law(now)
+                 if old:
+@@ -4539,8 +4567,29 @@ def week_most(now):
+     fast = len(done) >= 3 and all(ok for _t, ok in done[-3:]) and all(ok for t, ok in done if now - t < dt.timedelta(days=7))
+     return S("COMIC_WEEK_THEN", int) if fast else S("COMIC_WEEK_FIRST", int)
+ 
++def _runs_now(now):
++    """The long films of ours that YouTube pushes on now, by tab Lifetime: HIT_VIEWS views or more, public under LAST_PLACE_D days."""
++    from whatifs import lifetime as LIFE
++    return {str(r.get("video_key")) for r in store().rows(LIFE.TAB) if r.get("kind") == "long" and (t := parse_iso(r.get("published"))) and dt.timedelta(0) <= now - t < dt.timedelta(days=LAST_PLACE_D) and LIFE.counted(r) >= (S("HIT_VIEWS", float) or 20000.0)}
++
++LAST_PLACE_D, LAST_DAYS = 10, 3      # so long after a hit the month's last place is kept for its Part 2; in the last days of the month any film may have it
++
++def _place_kept(now):
++    """1 Jan 2027 (the breakout drill): is the month's LAST place kept for a Part 2, and is the film whose turn it is another one? A filler took it and the Part 2 came a month after the wave. Kept while a long film of ours runs whose
++    Part 2 is not begun, or while a Part 2 waits. No extra place and no money. A paid film that waited for money goes before. Unread = not kept."""
++    from whatifs import governor as G
++    try:
++        if begun(now) != G.comic_month() - 1 or (now + dt.timedelta(days=LAST_DAYS)).month != now.month or _owed(): return False
++        P = papers(); w = [x for x in ideas(now) if not x[1].get("laid")]; waits = any(_part2(d) for r, d in P if not str(r.get("short_id") or "").strip() and d.get("step") in AHEAD_STEPS) or any(d.get("goes_on") for _r, d in w)
++        if not waits and not _runs_now(now) - {str(d["plan"]["goes_on"]) for r, d in P if _part2(d) and _alive(r)}: return False
++        if line := _ready() or _ordered(): return not _part2(line[0])
++        from whatifs import longcold as LC
++        return not (w and LC.pick_idea(w, LC.now(begun=now))[1].get("goes_on"))
++    except Exception as e: log(f"comic films: whether the month's last place is kept for a Part 2 was not read ({type(e).__name__}: {scrub(e)[:100]})", "WARN"); return False
++
+ def room(now):
+     """May one more film be begun: inside the month's count and the week's pace, and not while the money used is ahead of the days (facts.held). One given up frees its place in the week; two given up in a row do not: whatever refuses them may refuse every film, and each is paid."""
++    if _place_kept(now): return False      # the month's last place waits for a Part 2
+     from whatifs import facts as FCT, governor as G
+     P = papers(); done = sorted(((parse_iso(d.get("closed")) or parse_iso(r.get("ts")) or now, str(r.get("short_id")).startswith("none")) for r, d in P if str(r.get("short_id") or "").split(":")[0] in ("made", "none")), key=lambda x: x[0])
+     row = len(done) > 1 and all(no for _t, no in done[-2:])
