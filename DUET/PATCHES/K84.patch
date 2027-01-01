@@ -1,0 +1,472 @@
+diff --git a/.github/workflows/lookahead.yml b/.github/workflows/lookahead.yml
+index 6ec9220..624a4cc 100644
+--- a/.github/workflows/lookahead.yml
++++ b/.github/workflows/lookahead.yml
+@@ -3,6 +3,8 @@ name: Look Ahead
+ # nothing. So once a month the checks that such a date has bitten, and the free rehearsal, run on ONE day still to come: 00:30 India time on the 1st after next month's
+ # end, about 60 days ahead. One machine, about 17 minutes (about USD 0.10 a month when the repository is private: GitHub's USD 0.006 a minute, read 22 Dec 2026). A red one goes the
+ # way of every failed job (repair.yml hears this name; tools/repair.py tells him, and buys nothing). No key is in this job, it pays nothing, and no video waits for it.
++# K84: job renew, beside it, makes constraints.txt anew once a month (and by hand), proves it and opens or updates ONE pull request (tools/renew.py). It merges nothing
++# and its red never reds the run: no alarm, one line in the run's record. Public repository only: Checks' whole suite costs minutes on a private one.
+ on:
+   schedule:
+     - cron: "40 2 3 * *"
+@@ -103,3 +105,68 @@ jobs:
+           path: last_error.txt
+           retention-days: 3
+           if-no-files-found: ignore
++  renew:
++    if: ${{ !github.event.repository.private && github.ref == 'refs/heads/main' }}
++    runs-on: ubuntu-latest
++    timeout-minutes: 350
++    continue-on-error: true          # a red renewal is no alarm: the run stays green, repair.yml is not woken
++    concurrency:
++      group: renew-list
++    permissions:
++      contents: write                # its own two branches (tools/renew.py)
++      pull-requests: write
++      actions: write                 # starts Checks on the new list's branch
++    steps:
++      - uses: actions/checkout@v6
++        with:
++          persist-credentials: false          # the new libraries run beside no token: only the last step has one
++      - uses: actions/setup-python@v6
++        with:
++          python-version: "3.11"
++      - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
++        timeout-minutes: 30
++        uses: ./.github/actions/ffmpeg
++      - name: A new list inside the bounds of requirements.txt
++        id: list
++        run: python -m tools.renew make "$RUNNER_TEMP/new"
++      - name: Install with the new list (no way out to other versions)
++        id: install
++        if: steps.list.outputs.changed == '1'
++        run: |
++          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu --constraint=constraints.txt
++          pip install -q -r requirements.txt --constraint=constraints.txt
++          pip install -q pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4" --constraint=constraints.txt
++      - if: steps.list.outputs.changed == '1'
++        name: "Tools (the render job's retrying font step, for the rehearsal)"
++        run: |
++          mkdir -p fonts
++          [ -s fonts/Anton-Regular.ttf ] || { { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/anton/Anton-Regular.ttf; } && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; }
++          [ -s fonts/Inter-Bold.ttf ] || { { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/inter/Inter%5Bopsz,wght%5D.ttf"; } && mv fonts/Inter-Bold.part fonts/Inter-Bold.ttf; }
++      - name: The sound proof (the voice model speaks, the speech reader hears it)
++        id: sound
++        if: steps.list.outputs.changed == '1'
++        run: |
++          python tools/lock.py speak "$RUNNER_TEMP/said.flac"
++          python tools/lock.py hear "$RUNNER_TEMP/said.flac"
++      - name: The picture proof (the free rehearsal makes a whole film)
++        id: picture
++        if: steps.list.outputs.changed == '1'
++        env:
++          WI_FAKE: "1"
++          WI_SMALL: "1"
++          WI_WORK: rh
++        run: python -m whatifs.cli rehearsal
++      - name: The whole suite by Checks, then the one pull request
++        if: steps.list.outputs.changed == '1'
++        env:
++          GH_TOKEN: ${{ github.token }}
++        run: |
++          gh auth setup-git
++          python -m tools.renew offer
++      - name: One line in the record
++        if: failure() && (steps.install.outcome == 'failure' || steps.sound.outcome == 'failure' || steps.picture.outcome == 'failure')
++        env:
++          INSTALL: ${{ steps.install.outcome }}
++          SOUND: ${{ steps.sound.outcome }}
++          PICTURE: ${{ steps.picture.outcome }}
++        run: python -m tools.renew red
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index eeac45e..3be1dd4 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -864,6 +864,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | tools/perf_atmosphere.py | Render-time comparison of one rehearsal-size episode with ATMOSPHERE_ON true vs false (usage: WI_FAKE=1 WI_SMALL=1 python tools/perf_atmosphere.py). |
+ | tools/plan_guard.py | Plan Guard: runs on every push; RED when code breaks a locked rule (typed model names, flagged words, duplicate definitions, retired concepts in current docs or prompts). |
+ | tools/rehearsal.py | Full offline rehearsal: setup -> voices -> tick -> produce -> release -> trends -> learn -> brief with fake models, images and voice; proves every stage connects at zero cost. |
++| tools/renew.py | CONSTRAINTS.TXT RENEWS ITSELF ONCE A MONTH (lookahead.yml, job renew): made anew, proven, offered as one pull request, never merged. |
+ | tools/repair.py | Repair bot: on a crashed job, sends the traceback and the failing file to the model, checks the fixed file with Plan Guard and the offline rehearsal, and opens a pull request. |
+ | tools/repair_exam.py | The second reader's exam: twenty small repairs of real functions (tests/data/repair_exam.json) put to it, and found, missed and false alarms printed. |
+ | tools/stage_frames.py | Three standard frames of the stage, drawn and compared with the kept ones, so that a change which alters every picture is red by itself. |
+diff --git a/tests/test_job_imports.py b/tests/test_job_imports.py
+index 8b5e5c4..5025ab8 100644
+--- a/tests/test_job_imports.py
++++ b/tests/test_job_imports.py
+@@ -40,6 +40,7 @@ NOT_RUN = {("checks.yml", "reader"): "it runs tests/test_lock_1jan.py, which imp
+            ("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
+            ("checks.yml", "bitten"): "M11: the private road - it runs tests and the rehearsal themselves under this line",
+            ("lookahead.yml", "ahead"): "it runs the unit suite itself under this line, on a day still to come: every test it runs is its proof",
++           ("lookahead.yml", "renew"): "it installs all of requirements.txt first and then runs the free rehearsal under it: the run is the proof",
+            ("claude-build.yml", "build"): "Claude Code works there; whatifs runs only in the commands it types (gen_docs, Plan Guard, tests), under repair.yml's own list",
+            ("restore.yml", "restore"): "an inline script of its own (python-docx and the standard library); no repo module runs there",
+            ("sample.yml", "assemble"): "the branch's assembler (tools/sample_maker.py: no key, no whatifs) lives on the samples branch, pinned by its own tests there"}
+diff --git a/tests/test_k84.py b/tests/test_k84.py
+new file mode 100644
+index 0000000..725e98b
+--- /dev/null
++++ b/tests/test_k84.py
+@@ -0,0 +1,119 @@
++"""K84: the strangers' line is used or not paid, and constraints.txt renews itself once a month. No keys, no network."""
++import os, types
++import pytest, yaml
++from whatifs import comicwrite as CW
++from tests.test_comicwrite import IDEA, LOSS, RULE, Writer
++
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++TELL = ("A mother had one night left with her boy. The river lord wanted him by dawn. So the boy walked into the water and told it to stand. "
++        "It stood. The lord stepped back, and the whole river ran up the hill.")
++OK = {"retell": "a man and a kettle", "rule": RULE, "loss": LOSS, "leave": 0, "next": ""}
++FIRST, SECOND = dict(OK, leave=4, next="why the kettle"), dict(OK, next="who owns the kettle at the end")
++STOP = {"stop": "It stood.", "why": "nothing happens", "know": "does he win"}
++NONE = {"stop": "", "why": "", "know": "what next"}
++
++
++@pytest.fixture(autouse=True)
++def _told(monkeypatch, setting):
++    from whatifs import telling as TL
++    setting("TELLING_ON", "TRUE"); setting("BUDGET_FLOOR_INR", "20000"); setting("BUDGET_CEILING_INR", "20000")
++    monkeypatch.setattr(TL, "shortest_words", lambda: 0); monkeypatch.setattr(TL, "first", lambda *a: "")      # the road that plots before it tells
++    monkeypatch.setattr(CW, "_in_cast", lambda name: None)      # the made-up plot's people are not our small stage's, which matters only while not painted
++    monkeypatch.setattr(TL, "paper", lambda text, spine, purse, ask, book: (TL.fit(text, [{"say": text, "who": "", "place": "river", "seen": "water"}]), []))
++
++
++def write(tmp_path, setting, painted, reader, second=SECOND):
++    setting("PAINTED_ON", painted); asked = []
++    class Told(Writer):
++        def __call__(self, role, prompt, **kw):
++            asked.append((kw.get("step"), prompt))
++            if kw.get("step") == "telling": self.log.append((role, "telling")); return {"telling": TELL}
++            if kw.get("step") == "telling_reader": self.log.append((role, "telling_reader")); return dict(reader)
++            if kw.get("step") == "telling_mend": self.log.append((role, "telling_mend")); return {"old": "It stood.", "new": "It stood like a wall."}
++            return super().__call__(role, prompt, **kw)
++    w = Told(strangers=[FIRST, FIRST, second, second])
++    CW.write(IDEA, "E1", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
++    return [s for _r, s in w.log], asked
++
++
++def prompts(asked, step): return [p for s, p in asked if s == step]
++
++
++def test_not_painted_the_second_look_goes_into_the_tellings_one_mend(tmp_path, setting):
++    steps, asked = write(tmp_path, setting, "FALSE", STOP)
++    assert steps.count("strangers") == 4 and "who owns the kettle at the end" in prompts(asked, "telling_mend")[0]
++    second = [k for k, s in enumerate(steps) if s == "strangers"][2]
++    assert steps.index("telling_reader") < second < steps.index("telling_mend")      # asked only as the mend is bought
++
++
++def test_not_painted_and_no_mend_the_second_look_is_not_paid(tmp_path, setting):
++    steps, _asked = write(tmp_path, setting, "FALSE", NONE)
++    assert steps.count("strangers") == 2 and "telling_mend" not in steps
++
++
++def test_a_second_look_that_cannot_be_read_holds_nothing(tmp_path, setting):
++    steps, asked = write(tmp_path, setting, "FALSE", STOP, second={"retell": ""})
++    assert "telling_mend" in steps and "ALSO STUMBLED" not in prompts(asked, "telling_mend")[0]
++
++
++def test_painted_is_as_before_the_teller_reads_the_second_look(tmp_path, setting):
++    steps, asked = write(tmp_path, setting, "TRUE", NONE)
++    assert steps.count("strangers") == 4 and "who owns the kettle at the end" in prompts(asked, "telling")[0]
++
++
++# ------------------------------------------------------------------ constraints.txt
++def workflow():
++    with open(os.path.join(ROOT, ".github", "workflows", "lookahead.yml"), "rb") as f: raw = f.read()
++    assert b"\r" not in raw and raw.isascii()
++    return yaml.safe_load(raw)
++
++
++def test_one_monthly_job_that_proves_before_it_offers_and_raises_no_alarm():
++    y = workflow(); assert list(y["jobs"]) == ["ahead", "renew"] and y[True]["schedule"] == [{"cron": "40 2 3 * *"}] and "workflow_dispatch" in y[True]
++    j = y["jobs"]["renew"]; runs = "\n".join(s.get("run", "") for s in j["steps"])
++    assert j["continue-on-error"] is True and "private" in j["if"] and "refs/heads/main" in j["if"]
++    order = [runs.index(x) for x in ("renew make", "--constraint=constraints.txt", "lock.py speak", "lock.py hear", "cli rehearsal", "renew offer")]
++    assert order == sorted(order) and "||" not in runs[order[1] - 200:order[2]]      # no way out to other versions
++    assert "merge" not in runs and "secrets." not in str(j) and "last_error" not in str(j)
++    assert [s["run"] for s in j["steps"] if "GH_TOKEN" in (s.get("env") or {})] == ["gh auth setup-git\npython -m tools.renew offer\n"]
++
++
++def offer(monkeypatch, tmp_path, green, open_pr):
++    from tools import renew as R, repair as REP
++    did = []
++    def run(*a, check=True):
++        did.append(a)
++        return types.SimpleNamespace(returncode=0, stdout=f"{open_pr}\n" if a[:3] == ("gh", "pr", "list") else "", stderr="")
++    monkeypatch.setattr(R, "_run", run); monkeypatch.setattr(REP, "_suite_green", lambda br, wait: did.append(("suite", br)) or green)
++    monkeypatch.setattr(R, "today", lambda: {"av": "1.0"}); monkeypatch.setattr(R.L, "kept", lambda *a: {"av": "2.0"})
++    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "record")); monkeypatch.setenv("GITHUB_RUN_ID", "7")
++    return R.offer(), did
++
++
++@pytest.mark.parametrize("open_pr, verb", [("", "create"), ("12", "edit")])
++def test_green_opens_one_pull_request_and_next_month_updates_it(monkeypatch, tmp_path, open_pr, verb):
++    rc, did = offer(monkeypatch, tmp_path, True, open_pr); gh = [a[2] for a in did if a[:2] == ("gh", "pr")]
++    assert rc == 0 and gh == ["list", verb] and ("git", "push", "--force", "origin", "HEAD:refs/heads/lock/renew") in did
++    assert did.index(("suite", "lock-try-7")) < did.index(("git", "push", "--force", "origin", "HEAD:refs/heads/lock/renew"))
++    assert did[-1] == ("git", "push", "origin", "--delete", "lock-try-7") and not any("merge" in a for a in did)
++
++
++def test_red_keeps_todays_list_and_names_the_library_in_one_line(monkeypatch, tmp_path):
++    rc, did = offer(monkeypatch, tmp_path, False, "")
++    assert rc == 1 and not [a for a in did if a[:1] == ("gh",) or "--force" in a] and did[-1][:4] == ("git", "push", "origin", "--delete")
++    said = (tmp_path / "record").read_text(encoding="utf-8").splitlines(); assert len(said) == 1 and "av 1.0 -> 2.0" in said[0]
++
++
++def test_a_list_that_cannot_be_made_names_the_library_and_changes_nothing(monkeypatch, tmp_path):
++    from tools import renew as R
++    monkeypatch.setattr(R.subprocess, "run", lambda *a, **k: types.SimpleNamespace(returncode=1, stdout="", stderr="ERROR: No matching distribution found for abc==9\n"))
++    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "record")); before = R.L.kept()
++    assert R.make(str(tmp_path)) == 1 and R.L.kept() == before and "abc==9" in (tmp_path / "record").read_text(encoding="utf-8")
++
++
++def test_torch_stays_at_todays_number(monkeypatch, tmp_path):
++    from tools import lock as L
++    said = []
++    monkeypatch.setattr(L, "_room", lambda at: "py"); monkeypatch.setattr(L, "_run", lambda *a, **k: said.append(a)); monkeypatch.setattr(L, "_freeze", lambda py: {})
++    L.make(str(tmp_path), keep_torch=True); want = "torch==" + L.kept()["torch"]
++    assert want in said[0] and want in said[1]
+diff --git a/tests/test_look_ahead.py b/tests/test_look_ahead.py
+index f1e4382..19738e0 100644
+--- a/tests/test_look_ahead.py
++++ b/tests/test_look_ahead.py
+@@ -37,7 +37,8 @@ def test_the_bot_hears_the_look_and_no_word_in_a_tests_name_silences_it():
+ 
+ def test_the_look_holds_no_key_and_asks_what_checks_ask():
+     t = _text(".github", "workflows", "lookahead.yml"); y = _wf("lookahead.yml"); j = y["jobs"]["ahead"]
+-    assert "secrets." not in t and y["permissions"] == {"contents": "read"} and list(y["jobs"]) == ["ahead"] and "GH_TOKEN" not in t and "github.token" not in t
++    look = t[:t.index("\n  renew:")]      # K84: the renewal beside it holds the run's own token (tests/test_k84.py); the look still holds none
++    assert "secrets." not in t and y["permissions"] == {"contents": "read"} and list(y["jobs"]) == ["ahead", "renew"] and "permissions" not in j and "GH_TOKEN" not in look and "github.token" not in look
+     assert y[True]["schedule"] == [{"cron": "40 2 3 * *"}] and set(y[True]) == {"schedule", "workflow_dispatch"}      # never on a push: no change waits for it
+     pip = lambda n: next(l.split("          #")[0].strip() for l in _text(".github", "workflows", n).splitlines() if "pip install" in l and "python-docx" in l)
+     assert pip("lookahead.yml") == pip("checks.yml")
+diff --git a/tools/lock.py b/tools/lock.py
+index 4d2fb8c..8988c12 100644
+--- a/tools/lock.py
++++ b/tools/lock.py
+@@ -1,6 +1,6 @@
+ """THE EXACT VERSIONS EVERY MACHINE INSTALLS (constraints.txt), made on a fresh machine and proven by listening there. See docs/CURRENT/SYSTEM.md."""
+ # See docs/CURRENT/SYSTEM.md.
+-# python tools/lock.py make OUT        everything requirements.txt and the workflows name, and all it pulls in, as pip chooses it today: OUT/constraints.txt
++# python tools/lock.py make OUT [--keep-torch]      (torch stays at today's number)        everything requirements.txt and the workflows name, and all it pulls in, as pip chooses it today: OUT/constraints.txt
+ # python tools/lock.py hear WAV        what the pipeline's own speech reader hears in a file; exit 1 when it hears nothing
+ # python tools/lock.py speak FLAC      two seconds of speech by the pipeline's own voice model (the spoken test file)
+ # It changes nothing in the repository by itself. Python's standard library only, so that it runs before anything is installed.
+@@ -58,11 +58,12 @@ def _freeze(py):
+     got.pop("pip", None); return got
+ 
+ 
+-def make(out):
++def make(out, keep_torch=False):
+     """Installs as a film's machine does, in a room of its own, and writes down what came. The client of the rented machines goes into a second room under the same versions."""
+-    os.makedirs(out, exist_ok=True); all_ = named(); spec = lambda n: n + ",".join(sorted(all_[n])); tmp = os.environ.get("RUNNER_TEMP") or out; py = _room(os.path.join(tmp, "film"))
+-    _run(py, "-m", "pip", "install", "-q", spec("torch"), "--index-url", CPU)
+-    _run(py, "-m", "pip", "install", "-q", "--prefer-binary", "-r", os.path.join(ROOT, "requirements.txt"), *[spec(n) for n in sorted(all_) if n not in ("torch", CLIENT)])
++    os.makedirs(out, exist_ok=True); all_ = named(); spec = lambda n: n + ",".join(sorted(all_[n])); tmp = os.environ.get("RUNNER_TEMP") or out
++    torch = "torch==" + kept()["torch"] if keep_torch else spec("torch"); py = _room(os.path.join(tmp, "film"))
++    _run(py, "-m", "pip", "install", "-q", torch, "--index-url", CPU)
++    _run(py, "-m", "pip", "install", "-q", "--prefer-binary", "-r", os.path.join(ROOT, "requirements.txt"), *([torch] if keep_torch else []), *[spec(n) for n in sorted(all_) if n not in ("torch", CLIENT)])
+     got = _freeze(py); first = os.path.join(out, "film_only.txt"); _write(first, got)
+     two = _room(os.path.join(tmp, "client")); _run(two, "-m", "pip", "install", "-q", spec(CLIENT), "-c", first); more = _freeze(two)
+     if bad := {n: (got[n], v) for n, v in more.items() if n in got and got[n] != v and n != "setuptools"}: sys.exit(f"the client wants other versions: {bad}")
+@@ -87,7 +88,7 @@ def speak(wav):
+ 
+ if __name__ == "__main__":
+     do, at = (sys.argv[1:] + ["", ""])[:2]
+-    if do == "make": make(at)
++    if do == "make": make(at, "--keep-torch" in sys.argv[3:])
+     elif do == "hear": sys.exit(hear(at))
+     elif do == "speak": speak(at)
+     else: sys.exit(__doc__)
+diff --git a/tools/renew.py b/tools/renew.py
+new file mode 100644
+index 0000000..054ae0f
+--- /dev/null
++++ b/tools/renew.py
+@@ -0,0 +1,88 @@
++"""CONSTRAINTS.TXT RENEWS ITSELF ONCE A MONTH (lookahead.yml, job renew): made anew, proven, offered as one pull request, never merged. See docs/CURRENT/SYSTEM.md."""
++# python -m tools.renew make OUT   a new list by tools/lock.py (torch as today) laid over constraints.txt; "changed=1" to the job when it differs
++# python -m tools.renew offer      Checks runs the whole suite on a branch of its own; only a green list reaches the branch of the one pull request
++# python -m tools.renew red        one line in the record: which proof was red, with which libraries
++# Nothing here sends a message or writes last_error.txt. make and red use the standard library only: they run when the new list does not install.
++import os, re, shutil, subprocess, sys
++
++from tools import lock as L
++
++BRANCH = "lock/renew"      # the one branch of the pull request; only this job writes it
++WAIT_MIN = 240             # Checks' 18 parts, waited for inside the job's 350 minutes
++TITLE = "The exact versions of this month (constraints.txt)"
++CULPRIT = (r"No matching distribution found for (\S+)", r"Could not find a version that satisfies the requirement (\S+)", r"Failed building wheel for (\S+)",
++           r"Cannot install (.+?) because", r"(the client wants other versions: .+)")
++
++
++def record(line):
++    line = " ".join(str(line).split())
++    print("::warning::" + line, flush=True)
++    if at := os.environ.get("GITHUB_STEP_SUMMARY"):
++        with open(at, "a", encoding="utf-8") as f: f.write(line + "\n")
++
++
++def _read(path):
++    with open(path, encoding="utf-8") as f: return f.read()
++
++
++def today():
++    """The list main has: as committed, whatever has been laid over the file since."""
++    return L.kept(subprocess.run(["git", "show", "HEAD:" + L.FILE], cwd=L.ROOT, capture_output=True, text=True, check=True).stdout)
++
++
++def moved(old, new):
++    return ", ".join(f"{n} {old.get(n, 'new')} -> {new.get(n, 'gone')}" for n in sorted({*old, *new}) if old.get(n) != new.get(n))
++
++
++def culprit(text):
++    for p in CULPRIT:
++        if m := re.search(p, text): return m[1]
++    return next((l for l in reversed(text.splitlines()) if l.strip()), "no word from pip")[:200]
++
++
++def make(out):
++    r = subprocess.run([sys.executable, os.path.join(L.ROOT, "tools", "lock.py"), "make", out, "--keep-torch"], cwd=L.ROOT, capture_output=True, text=True)
++    print(r.stdout + r.stderr, flush=True)
++    if r.returncode: record(f"{L.FILE} stays: a new list could not be made: {culprit(r.stdout + r.stderr)}"); return 1
++    got = os.path.join(out, L.FILE)
++    if L.kept(_read(got)) == L.kept(): print("the new list is today's list: nothing to do"); return 0
++    shutil.copyfile(got, os.path.join(L.ROOT, L.FILE))
++    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f: f.write("changed=1\n")
++    return 0
++
++
++def red():
++    what = [n for n in ("install", "sound", "picture") if os.environ.get(n.upper()) == "failure"] or ["a step"]
++    record(f"{L.FILE} stays: red at {', '.join(what)} with: {moved(today(), L.kept())}")
++
++
++def _run(*a, check=True): return subprocess.run(list(a), cwd=L.ROOT, check=check, capture_output=True, text=True)
++
++
++def offer():
++    from tools import repair as REP      # its one road to Checks on a branch (it installs nothing and holds no key)
++    changes = moved(today(), L.kept()); trial = "lock-try-" + os.environ.get("GITHUB_RUN_ID", "0")
++    _run("git", "checkout", "-b", trial)
++    _run("git", "-c", "user.name=lock-bot", "-c", "user.email=bot@users.noreply.github.com", "commit", "-m", TITLE, "--", L.FILE)
++    _run("git", "push", "origin", trial)
++    try:
++        if not REP._suite_green(trial, WAIT_MIN): record(f"{L.FILE} stays: the test suite (Checks) was not green with: {changes}"); return 1
++        _run("git", "push", "--force", "origin", f"HEAD:refs/heads/{BRANCH}")
++        body = f"Made by lookahead.yml (job renew). The install, the sound proof, the free rehearsal and Checks' whole suite were green. Nothing merges it by itself.\n\nChanged: {changes}"
++        found = _run("gh", "pr", "list", "--head", BRANCH, "--state", "open", "--json", "number", "--jq", ".[0].number // empty", check=False)
++        if found.returncode: record(f"{L.FILE}: the green list is on branch {BRANCH}; GitHub did not say whether its pull request is open"); return 1
++        n = found.stdout.strip()
++        pr = _run("gh", "pr", "edit", n, "--body", body, check=False) if n else _run("gh", "pr", "create", "--base", "main", "--head", BRANCH, "--title", TITLE, "--body", body, check=False)
++        if pr.returncode:      # an open one already holds the new commit; only its words, or a new one, are missing
++            record(f"{L.FILE}: the green list is on branch {BRANCH}; its pull request was not {'reworded' if n else 'opened'}: {pr.stderr[:200]}"); return 1
++        return 0
++    finally:
++        _run("git", "push", "origin", "--delete", trial, check=False)
++
++
++if __name__ == "__main__":
++    do, at = (sys.argv[1:] + ["", ""])[:2]
++    if do == "make": sys.exit(make(at))
++    elif do == "offer": sys.exit(offer())
++    elif do == "red": red()
++    else: sys.exit("make OUT | offer | red")
+diff --git a/whatifs/comicwrite.py b/whatifs/comicwrite.py
+index 2277747..cf0fb2f 100644
+--- a/whatifs/comicwrite.py
++++ b/whatifs/comicwrite.py
+@@ -2028,6 +2028,20 @@ def strangers_step(spine, purse, ask, book, key):
+     return book.get(key, purse, lambda: [ask_read(purse, ask, "strangers", system, scenes, read_stranger, role=r) for r in ROLE["strangers"]])
+ 
+ 
++def second_look(spine, purse, ask, book, ep):
++    """K84: the strangers' second look on a told road whose teller is not given the plot's open questions: asked only as the telling's mend is bought, and what it noted is that mend's. [] = nothing, or a fault (it holds no film)."""
++    from whatifs import badrule as BR
++    from whatifs.core import log, scrub
++    try:
++        two = strangers_step(spine, purse, ask, book, "strangers2"); still = agree(spine, two)
++        book.get("judged_strangers", purse, lambda: BR.judged("strangers:same", bool(still), f"{ep}: {still[:1]}") or True)
++        return stumbled(spine, two) + [f"Two readers did not take the same thing from it: {x}" for x in still]
++    except Away: raise
++    except Exception as e:
++        log(f"comic writing: the strangers' second look gave nothing ({scrub(e)[:80]}): the mend goes on without it", "WARN", ep)
++        return []
++
++
+ def _deal(spine): return FL.deal_of(spine.get("dare"), FL.people_names(spine))
+ 
+ 
+@@ -2508,9 +2522,14 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
+     if _power_film(spine) and not given and two:
+         stands, why = power_gate(two, len(spine["scenes"]))
+         if not stands and not any("pulse" in x or '"want"' in x or "nonsense" in x or "aura" in x for x in notes): notes.append(why)      # the gate's reason goes to the one mend even where no mend order named it
++    # K84: told first and not painted, the teller is not given the plot's open questions: a second look asked here would be paid and read by nobody
++    unread = not given and TL.on() and (book.has("telling") or not book.has("act1")) and not painted_told(); later = None
+     if notes:
+         FT.refused("spine", "two readers: " + str(notes[0]), ep); notes += counted + FL.side_note(_deal(spine), two)      # 1 Jan 2027: both on one side of the deal: the mend that runs anyway hears it too; it asks for no mend of its own and refuses nothing
+-        try: spine = mend_step(spine, notes, purse, ask, book, (lost + [""])[0], title=idea.get("title") or ""); two = strangers_step(spine, purse, ask, book, "strangers2")
++        try:
++            spine = mend_step(spine, notes, purse, ask, book, (lost + [""])[0], title=idea.get("title") or "")
++            if unread: two, later = [], (lambda: second_look(spine, purse, ask, book, ep))      # K84: asked by the telling's mend, if one is bought
++            else: two = strangers_step(spine, purse, ask, book, "strangers2")
+         except Held as e:
+             if not (painted_told() or STANDS and _unread(e)) or str(e).startswith("money:"): raise
+             from whatifs.core import log, scrub
+@@ -2533,7 +2552,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
+                 if got2 is None: log(f"comic writing: the power plot goes on as mended: a judge's taste throws no idea away", "WARN", ep)      # JOB K17 C
+                 else: spine, two = got2
+     from whatifs import telling as TL
+-    told = given or TL.tell(idea, spine, purse, ask, book, more=child_speaks(idea, spine)) if given or TL.on() and (book.has("telling") or not book.has("act1")) else ""      # words written before the telling stay as they are
++    told = given or TL.tell(idea, spine, purse, ask, book, more=child_speaks(idea, spine), **({"second": later} if later else {})) if given or TL.on() and (book.has("telling") or not book.has("act1")) else ""      # words written before the telling stay as they are
+     from whatifs.core import S as _S
+     if not told and _S("PAINTED_ON", bool) and not book.has("act1"):      # NO OLD METHOD WHILE PAINTED: words already written stand (comicfilm drops them from a paper no film has begun)
+         raise NotTold("telling: the reply could not be read twice (no story was told): while films are painted no paper is written line by line")
+diff --git a/whatifs/telling.py b/whatifs/telling.py
+index 4f54a22..0a2472e 100644
+--- a/whatifs/telling.py
++++ b/whatifs/telling.py
+@@ -28,6 +28,7 @@ THIS TIME every stretch named is told anew too, each about as long as it was: at
+ So the JSON is: {"old": "...", "new": "...", "stretches": [{"n": the number of the stretch, "new": "that whole stretch told anew"}]}"""
+ MACHINE_SAID = """THESE SOUND LIKE A MACHINE WHEN SPOKEN (advice only). Say none of them in the place you tell anew. A sentence named below you may also give back said as a person would say it, in the same JSON as
+ "plain": [{"old": "the sentence, copied exactly", "new": "it said plainly"}]:"""
++STUMBLED = "TWO READERS OF THE PLOT ALSO STUMBLED (solve what touches a place you tell anew, by a deed or half a sentence, never by an explanation):"
+ MACHINE_MOST = 6      # so many of them are named to the one mend
+ OPENINGS = """STEP: FOUR OTHER WAYS IN. The story is told and mended. Below are its title, its first passage (about the first twelve seconds) and the passage that follows. Write four other first passages, each about as long as the first, each leading into that same following passage, which stays word for word. Each takes another way in: another first sentence, another thing met first, another one who speaks. The first sentence keeps the title's promise and stays true to the film's first picture. Same teller, same voice, nothing the story does not hold.
+ Answer ONLY with this JSON: {"openings": ["...", "...", "...", "..."]}"""
+@@ -501,7 +502,7 @@ def _counted(book, purse, key, read):
+     """JOB K17 D: each listener's answer counted once a paper, a no with the film it refused."""
+     if read: book.get(key, purse, lambda: BR.judged_all([(f"listener:{k}", read.get(k) is False, purse.ep) for k in NOES if k in read]) or True)
+ 
+-def tell(idea, spine, purse, ask, book, more=""):
++def tell(idea, spine, purse, ask, book, more="", second=None):
+     """The story as prose, final. "" = no telling could be read: the paper is written as before. Each call is kept in the Book."""
+     from whatifs import comicfilm as CF
+     head = CW.DIR.for_kind(_file(DIRECTION), TK.of(spine) or TK.of(idea))
+@@ -558,13 +559,13 @@ def tell(idea, spine, purse, ask, book, more=""):
+         if len(text.split()) > too_long_words(): log(f"comic writing: the telling is still long ({len(text.split())} words): a note, the film goes on", "WARN", purse.ep)
+     from whatifs import comicfilm as CF
+     if len(text.split()) > CW.seconds()[1] * CW.WPS * (1 + CF.LENGTH_OFF) and not book.has("told_act1"): raise CW.Held(f"the telling has {len(text.split())} words after it was told again, more than the film's longest voice can say: held before any voice is bought")
+-    return listen(idea, spine, text, purse, ask, book, eid)
++    return listen(idea, spine, text, purse, ask, book, eid, second=second)
+ 
+ def unjudged(book):
+     """What of the told story no listener answered: written on the paper, never read as good."""
+     return book.get("unjudged", None, None) if book.has("unjudged") else None
+ 
+-def listen(idea, spine, text, purse, ask, book, eid="", given=False):
++def listen(idea, spine, text, purse, ask, book, eid="", given=False, second=None):
+     """THE LISTENER'S ROAD (mend 1, 1 Jan 2027): the opening is chosen; he hears the whole story under its title with our best told story as the measure; what he names is told anew once; a second one hears it whole with both ways of each changed place and the better stays; what he names is mended once more and heard once more the same way. Nobody mends after that.
+     given: the story came ready. It keeps its own opening (a good writer chose it, the owner saw it), wins where he feels no difference, and no answer ever holds it."""
+     who = TK.one(idea, be=True); title = " ".join(str(idea.get("title") or "").split())
+@@ -598,6 +599,7 @@ def listen(idea, spine, text, purse, ask, book, eid="", given=False):
+     def anew(key, by, said, named, free):
+         """One mend of the places the listener `by` named; the story as it was where nothing of the answer can stand."""
+         wide = bool(named or free); past = _past(getattr(purse, "ep", "")) if S("SPOKEN_SLOP_ON", bool) and not book.has(key) else []; heard_ = [] if given else (_again(text, past) + _machine(text))[:MACHINE_MOST]      # K40: named to a mend that runs anyway; never a call of their own, never a refusal
++        if second and not (book.has("telling_anew") or book.has("telling_anew2")) and (noted := second()): said = [*said, STUMBLED, *(f"- {x}" for x in noted)]      # K84: into the first mend bought, no call of its own for the teller
+         said = "\n".join(said) + f"\nBecause: {by['why']}\nWhat he has to know now: {by['know']}\n\n{_room(text)}" + ("\n\n" + "\n".join([MACHINE_SAID, *(f"- '{what}' in: {sentence}" for what, sentence in heard_)]) if heard_ else "") + _endings(past)
+         book.get(key + "_heard", purse, lambda: [list(x) for x in heard_]); heard_ = [tuple(x) for x in book.get(key + "_heard", purse, None)]
+         got = book.get(key, purse, lambda: _ask(purse, ask, "telling_mend", MEND + MEND_STRETCHES if wide else MEND, f"{said}\n\nTHE STORY\n{text}", _read_anew if wide else _read_mend))
