@@ -191,7 +191,7 @@ _PATH = re.compile(r"(?<![\w/.-])(?:docs|tools|whatifs|tests|handoff_v12|mission
 def layout_issues(root=None):
     """docs/ = CURRENT + ARCHIVE only, plus the one generated month table (MONTH_MONEY.md, tools/gen_docs.py); ARCHIVE files are marked; CLAUDE.md is short and points only at CURRENT; every path a current doc names exists."""
     root = root or ROOT; out = []; docs = os.path.join(root, "docs")
-    extra = sorted(set(os.listdir(docs)) - {"CURRENT", "ARCHIVE", "STORY_RULES_IN_LONG_FILMS.md", "MONTH_MONEY.md", "SILENT_MONTH.md"}) if os.path.isdir(docs) else ["(docs folder missing)"]      # the long films' story table lives at the path its test asks; MONTH_MONEY.md is the one generated month table
+    extra = sorted(set(os.listdir(docs)) - {"CURRENT", "ARCHIVE", "STORY_RULES_IN_LONG_FILMS.md", "MONTH_MONEY.md", "SILENT_MONTH.md", "OWNER_MONEY_DAY.md", "OWNER_IF_SOMETHING_IS_GONE.md"}) if os.path.isdir(docs) else ["(docs folder missing)"]      # the long films' story table lives at the path its test asks; MONTH_MONEY.md is the one generated month table
     if extra: out.append(f"docs/: only CURRENT and ARCHIVE may live here (the story table, the month table and the silent month excepted), found {', '.join(extra)}")
     for f in REQUIRED_DOCS:
         if not os.path.exists(os.path.join(root, *CURRENT_DIR.split("/"), f)): out.append(f"{CURRENT_DIR}/{f}: required current doc is missing")

@@ -1397,7 +1397,7 @@ def learn():
         from whatifs.org import risk as RK; RK.premortem(None, st)
     except Exception as x: log(f"pre-mortem skipped: {scrub(x)}", "WARN")
     try:                                                        # v12 V4c step 13 (item 151 (5)): the monthly independent audit (department A), in the daily learning job where nobody waits
-        from whatifs.org import runner as ORG, audit as AUD; ORG.run("A", "audit", AUD.work, budget="org")
+        from whatifs.org import runner as ORG, audit as AUD; ORG.run("A", "audit", AUD.work, budget="org"); AUD.to_repair()      # 1 Jan 2027: a finding that names code goes to the Repair Bot by its own doors, never to a Council that rests
     except Exception as x: log(f"audit skipped: {scrub(x)}", "WARN")
     try:                                                        # v9.4a: weekly platform change-log watch + Visual Lab ideas (Rs 0), never near a release
         from whatifs import orchestra as OR                         # v12 DRIFT S9: facts_watch.run is the probe of book row W1 (drift.run("weekly"), any day heavy_allowed says yes)

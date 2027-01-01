@@ -147,7 +147,7 @@ def test_one_plain_message_a_day_and_the_first_answer_brings_the_old_way_back(mo
 
 def test_three_days_without_an_answer_end_the_24_hours_of_post_by_hand(monkeypatch, setting):
     from whatifs import notify as NT, publicdoor as DOOR, shorts2 as SH
-    setting("POST_BY_HAND_H", "24"); setting("PAUSED", "FALSE")
+    setting("POST_BY_HAND_ON", "TRUE"); setting("POST_BY_HAND_H", "24"); setting("PAUSED", "FALSE")      # only while a person is asked at all (handback.asked)
     film = {"id": "SH9", "status": SH.HAND_WAITS, "made": core.iso(NOW - dt.timedelta(hours=3))}
     monkeypatch.setattr(SH, "_rows", lambda: [film]); monkeypatch.setattr(SH, "on_way", lambda rows, now: []); monkeypatch.setattr(SH, "_past", lambda r, now: False)
     monkeypatch.setattr(DOOR, "verdict", lambda sid: ("pass", "")); monkeypatch.setattr(SH, "nobody_row", lambda most=2: 0)

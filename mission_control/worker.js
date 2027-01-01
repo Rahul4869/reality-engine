@@ -145,17 +145,19 @@ export async function watchdog(env, now = Date.now()) {
               "x-github-api-version": "2022-11-28" };
   let last = null, seen = "unknown", was = {};
   try { was = JSON.parse((env.RE_KV && await env.RE_KV.get("wd_status")) || "{}"); } catch (e) { /* the first look */ }
-  const runs = `https://api.github.com/repos/${env.GH_REPO}/actions/workflows/pipeline.yml/runs?per_page=1`;
+  const runs = `https://api.github.com/repos/${env.GH_REPO}/actions/workflows/pipeline.yml/runs?per_page=`;
+  const ended = list => Math.max(0, ...(list || []).filter(x => x.conclusion === "success").map(x => Date.parse(x.updated_at || x.created_at) || 0));
+  let good = Date.parse(was.ok || "") || 0;                  // when a run last ended well
   try {
-    const r = await fetch(runs, { headers: h });
-    if (r.ok) { const j = await r.json(); const run = (j.workflow_runs || [])[0]; if (run) { last = Date.parse(run.created_at); seen = "runs"; } else seen = "none"; }
+    const r = await fetch(runs + 30, { headers: h });
+    if (r.ok) { const j = await r.json(); good = Math.max(good, ended(j.workflow_runs)); const run = (j.workflow_runs || [])[0]; if (run) { last = Date.parse(run.created_at); seen = "runs"; } else seen = "none"; }
     else seen = `http ${r.status}`;
   } catch (e) { seen = "error"; }
-  let good = Date.parse(was.ok || "") || now;                // when a run last ended well; never read yet: counted from now
-  try {
-    const r = await fetch(runs + "&status=success", { headers: h }), run = r.ok ? ((await r.json()).workflow_runs || [])[0] : null;
-    if (run) good = Date.parse(run.updated_at || run.created_at) || good;
+  try {                                                      // 1 Jan 2027: GitHub's filtered list at times hands over an old run, and he was called 13 times in four days while every hour ended well: the hour never goes back
+    const r = await fetch(runs + "1&status=success", { headers: h }), run = r.ok ? ((await r.json()).workflow_runs || [])[0] : null;
+    if (run) good = Math.max(good, Date.parse(run.updated_at || run.created_at) || 0);
   } catch (e) { /* the hour of before stands */ }
+  good = good || now;                                        // never read yet: counted from now
   let due;
   if (last !== null) due = now - last > stale;
   else {                                                     // blind mode: rate-limited by our own last dispatch
@@ -170,7 +172,7 @@ export async function watchdog(env, now = Date.now()) {
   const refused = !due || sent ? 0 : Number(was.refused || 0) + 1, why = refused >= REFUSALS ? "refused" : now - good > SILENT_H * 3600e3 ? "silent" : "";
   let told = why ? was.told || null : null;
   if (why && env.RE_KV && !(now - Date.parse(told || "") < 24 * 3600e3) && await callHim(env, why)) told = new Date(now).toISOString();
-  if (env.RE_KV) await env.RE_KV.put("wd_status", JSON.stringify({ at: new Date(now).toISOString(), seen, last_run: last ? new Date(last).toISOString() : null, dispatched: sent, ok: new Date(good).toISOString(), refused, told }));
+  if (env.RE_KV) await env.RE_KV.put("wd_status", JSON.stringify({ v: 2, at: new Date(now).toISOString(), seen, last_run: last ? new Date(last).toISOString() : null, dispatched: sent, ok: new Date(good).toISOString(), refused, told }));
   return { due, sent, seen };
 }
 

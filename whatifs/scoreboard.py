@@ -2,12 +2,12 @@
 # v12 V4 (D10): subscribers, the Shorts views that count in 90 days, the long watch hours of 12 months; one row a day in tab Scoreboard; the bars are data (YPP_BARS).
 from __future__ import annotations
 import json, math, datetime as dt
-from whatifs.core import S, log, store, iso, now_utc, FAKE, scrub, DEFAULTS
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, scrub, DEFAULTS
 
 SRC = "YouTube Analytics (ypp.progress, ypp.views_28) + YouTube Data channels.statistics"
 PACE_DAYS = 7                                    # a subscriber pace needs a reading at least this many days old (job 95 (1): a week, was 28)
 TEN_YEARS = 3650
-LOOK_FIRST = " Before you tap it, look once through our newest 15 films as YouTube's reviewer will: is each one a story of its own?"      # row 29 (the plan's T7)
+LOOK_FIRST = " Before you tap it, look once through our newest 15 films as YouTube's reviewer will: is each one a story of its own? Every step after that, from the terms to your bank: the page docs/OWNER_MONEY_DAY.md on your GitHub."      # row 29 (the plan's T7)
 APPLY_STEPS = (" The whole list: 1. Turn on 2-Step Verification on the Google account of the channel. 2. Accept the Partner Programme's terms in Studio. "
                "3. Make or link the AdSense account from inside Studio only, never on AdSense's own site. 4. Wait until Studio says 'In Progress'. "
                "5. From then on delete, hide or rename nothing on the channel until the answer comes.")      # job 95 (1): the whole list in plain words
@@ -82,7 +82,10 @@ def _num(v, cast):
     except Exception: return None
 
 def _rows():
-    return sorted((r for r in store().rows("Scoreboard") if str(r.get("date") or "")), key=lambda r: str(r["date"]))
+    """The readings of our present channel, oldest first: one of a channel that was replaced says nothing of this one (6 subscribers of the old read as "6 lost in 7 days" on the new: 1 Jan 2027)."""
+    from whatifs import face
+    c = face.channel_from(); first = c.date().isoformat() if c else ""
+    return sorted((r for r in store().rows("Scoreboard") if str(r.get("date") or "") >= (first or "0")), key=lambda r: str(r["date"]))
 
 def sub_pace(rows, now=None):
     """Subscribers a day at the NEWEST reading: (its subs - the subs of the newest row dated at least 28 days before it) / the days between; None
@@ -162,7 +165,7 @@ def apply_now(now=None):
             "Open YouTube Studio > Earn today: if it shows Apply, tap it. Studio's page is the proof, not this card." + APPLY_STEPS + LOOK_FIRST)
     from whatifs import notify as NT
     key = f"ypp_bar:{today['subs']}:{today['hours']}:{today['shorts']}"
-    old = next((x for x in store().rows("Owner_Actions") if x.get("dedupe_key") == key), None)      # FIX-B9a (CR-B9 item 5): the bar is told ONCE, open or closed - with TWO_SCREENS_ON off too (notify's once-rule runs only while it is on)
+    old = next((x for x in store().rows("Owner_Actions") if x.get("dedupe_key") == key), None) or _asked_lately(now)      # FIX-B9a (CR-B9 item 5): the bar is told ONCE, open or closed - with TWO_SCREENS_ON off too (notify's once-rule runs only while it is on)
     if old: return old["id"]
     return NT.send("ypp_tier", text, tier="now", urgent=True, dedupe_key=key)
 
@@ -217,12 +220,20 @@ def _road(r, bar):
     return (f"{hours:,.1f} of {int(bar['hours']):,} long watch hours in 12 months" if hours >= int(bar["hours"])
             else f"{shorts:,} of {int(bar['shorts']):,} Shorts views in 90 days")
 
+APPLY_AGAIN_D = 60      # a higher bar (1 Feb 2027) asks nobody to apply a second time so soon after the card of the lower one: YouTube reads an application for about a month
+
+def _asked_lately(now=None):
+    """The card that asked for the full gate in the last APPLY_AGAIN_D days, whatever its bar was; None where cell YPP_REVIEW says NO (nobody applied: he is told again)."""
+    if str(S("YPP_REVIEW") or "").strip().upper() == "NO": return None
+    since = (now or now_utc()) - dt.timedelta(days=APPLY_AGAIN_D)
+    return next((x for x in store().rows("Owner_Actions") if str(x.get("dedupe_key") or "").startswith("ypp_bar:") and (t := parse_iso(x.get("created"))) and t > since), None)
+
 def _apply_both(r, full, first, now=None):
     """ONE card the day EITHER gate is met: each gate is told once, open or closed (a full gate's card tells the first tier too); both met the same
     day are one card. Returns the card's id, the id of the card that told it, or None."""
     keys = {str(x.get("dedupe_key") or ""): x for x in store().rows("Owner_Actions")}
     fkey = f"ypp_first:{first['subs']}:{first['hours']}:{first['shorts']}"; key = f"ypp_bar:{full['subs']}:{full['hours']}:{full['shorts']}"
-    told_full = keys.get(key); told_first = keys.get(fkey) or next((x for k, x in keys.items() if k.startswith("ypp_bar:")), None)
+    told_full = keys.get(key) or _asked_lately(now); told_first = keys.get(fkey) or next((x for k, x in keys.items() if k.startswith("ypp_bar:")), None)
     want = [g for g, m, t in (("first tier", met(r, first), told_first), ("full gate", met(r, full), told_full)) if m and not t and (g != "first tier" or small_step_open(now))]
     if not want:
         old = told_full if met(r, full) else (told_first if met(r, first) else None)

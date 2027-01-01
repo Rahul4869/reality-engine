@@ -247,7 +247,7 @@ def main():
             _NT.DEFER[0] = True                                         # finish-7dec 11: a card the tick writes is published once, when it returns - never once a card
             try: a = tick(); _NT.show()
             finally: _NT.DEFER[0] = False; log("sheet calls: " + json.dumps(_core.sheet_calls()))      # RULING_B10D D4 (B-SF 2): the tick's own count goes to the Run_Log, where firstrun reads it - on every way out of tick
-            print("ACTION", json.dumps(a)); _NT.third_road()            # C1: an alarm that reached him on no road goes to GitHub, one that is healthy again is marked settled there
+            print("ACTION", json.dumps(a)); _NT.third_road(); _NT.test_bell()            # C1: an alarm that reached him on no road goes to GitHub, one that is healthy again is marked settled there
             try:                                                        # PR10: how many inputs of his the Worker keeps - the owner_inbox job is skipped only on a counted 0
                 from whatifs import dash as _dash; inbox = _dash.kept()
             except Exception: inbox = "?"
@@ -436,9 +436,11 @@ def main():
             if "--write" in rargs:
                 i = rargs.index("--write"); word = rargs[i + 1] if i + 1 < len(rargs) else ""; rargs = rargs[:i] + rargs[i + 2:]
             from whatifs.core import set_setting, iso
-            set_setting("RESTORE_RUNNING", iso())
+            if word == CTK.RESTORE_WORD: CTK.guard_settings()      # 1 Jan 2027: a Sheet without Settings gets it (and, when all is gone, every page) from the copy FIRST - the lock below was its first row and the copy's Settings was then refused
+            if word: set_setting("RESTORE_RUNNING", iso())      # a dry run writes nothing
             try: res = CTK.restore(tab=rargs[0] if rargs else "", word=word, over_living=tuple(over))
-            finally: set_setting("RESTORE_RUNNING", "")
+            finally:
+                if word: set_setting("RESTORE_RUNNING", "")
             for ln in res["lines"]: print(ln)
             if word and word != CTK.RESTORE_WORD: sys.exit(2)
         elif cmd == "preprod":                                           # v9.4a (WP2): the writers' room early, at half price

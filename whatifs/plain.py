@@ -39,7 +39,7 @@ TABLE = {
     "end_screen": (APPROVE, "{video}: its end screen", "do the steps it names, then tap {labels}", FREE, "{default}"),
     "shorts_kept": (APPROVE, "A Short is kept back", "Post it sends it out; Keep it keeps it back", FREE, "it stays kept back"),
     # money that will stop videos
-    "recharge": (MONEY, "A balance needs you", "recharge it on its own page", "what you add", "the work that needs it waits"),
+    "recharge": (MONEY, "A balance needs you", "recharge it on its own page, then type the new balance under Money{seen}", "what you add", "{default}"),
     "drive_full": (MONEY, "Your Google Drive is full", "make room in Drive", FREE, "no new Short is started until there is room"),
     "sheet_full": (DEADLINE, "Your Google Sheet is nearly full", "copy the Sheet, then delete the oldest rows of its fullest tab", FREE, "you are reminded next month"),
     "backup_bad": (DEADLINE, "A backup of your Google Sheet is not whole", "make a copy of the Sheet by hand: File, then Make a copy", FREE, "the next weekly backup is tested"),
@@ -49,7 +49,7 @@ TABLE = {
     "voice_budget": (MONEY, "Set the budget for a new voice", "{labels}", "the amount you set, from the month's money", "{default}"),
     "budget": (MONEY, "New tools wait for money", "{labels}", "the amount on the button, from the month's money", "{default}"),
     "budget_all": (MONEY, "Rs 20,000 a month for everything", "{labels} sets the month's money to Rs 20,000", "Rs 20,000 a month in all. {parts}", "{default}"),      # T27 of job 26: his one tap of TAP_FIGURES section 1
-    "google_credit": (MONEY, "Your Google credit", "{labels} says it is claimed; it counts once Google's bill shows it", FREE, "{default}"),      # ruling 9 (a); P1 B
+    "google_credit": (MONEY, "Your Google credit", "{labels}: tap it once the credit is there; it counts when Google's bill shows it", FREE, "{default}"),      # ruling 9 (a); P1 B
     "google_proof": (MONEY, "Does Google's bill show your credit?", "{labels}, from your dashboard", FREE, "{default}"),      # P1 B (finance.google_proof_card)
     # any other choice
     "org_lever": (DEADLINE, "A setting change needs your OK", "Approve makes the change; Reject keeps it as it is", FREE, "{default}"),
@@ -88,7 +88,7 @@ TABLE = {
     "longcold_phone": (DEADLINE, "Put long films up from your phone", "tap it, and each long film comes to you to upload", FREE, "{default}"),      # 27 Dec 2026
     "post_film": (OPEN, "A film to post by hand", "put its file up as private; the pipeline writes the words and opens it", FREE, "{default}"),
     "cover_swap": (DEADLINE, "A second cover for {video}", "show the second cover, or keep the first", FREE, "{default}"),
-    "duty": (OPEN, "A dated duty of yours", "do it, then tap Done", FREE, WAITS),
+    "duty": (OPEN, "A dated duty of yours", "do what it says, then tap Done", FREE, WAITS),
     "split": (DEADLINE, "How many Shorts this month", "{labels}", FREE, "{default}"),
     "clip_price": (DEADLINE, "A clip price changed", "{labels}", FREE, "{default}"),
     "scout_price": (DEADLINE, "A price changed", "{labels}", FREE, "{default}"),
@@ -151,6 +151,31 @@ def changes(row):
 def _fill(t, vals):
     return re.sub(r"\{(\w+)\}", lambda m: str(vals.get(m.group(1), "")), t)
 
+# 1 Jan 2027 (items 695 and 1882): what each answer does, in one short clause - read from the button's own verb. A card whose row of TABLE says only the names of its buttons says this in "Your tap"
+MEANS = (("APPROVE SHEET", "these pictures are used"), ("APPROVE", "it goes out"), ("FLOOR DROP", "it is never posted"), ("FLOOR", "it goes out as it is"), ("HOLDREVIEW", "nobody sees it"), ("REMAKE", "it is made once more"), ("REWRITE", "its story is written again"), ("FIX", "only the weak part is made again"),
+         ("REJECT", "it does not go in"), ("MERGE", "it goes in now"), ("UNPOST", "nobody sees it any more"), ("FACT DOWN", "nobody sees it any more"), ("DISCUSS", "a talk opens, nothing changes"), ("RESUME", "the pipeline starts again"), ("PAUSE", "nothing new is made or posted for a week"),
+         ("PREVIEW", "the pipeline works with it from now on"), ("USENEW", "the pipeline works with it from now on"), ("KEEPNEW", "the new one stays"), ("WAIT1ST", "nothing is paid before the 1st"), ("WAIT", "nothing changes for now"), ("REST END", "posting starts again at once"), ("BREAKOUT NO", "no follow-up is made"),
+         ("PART ON", "this part works and costs again"), ("TAKEBACK", "the change is taken out again"), ("STRATEGY UNDO", "the change is taken back"), ("DESK UNDO", "the change is taken back"), ("RISK MINE", "uploads stay open"), ("RISK CLOSE", "no film goes up until you open them again"), ("BUILD", "the pipeline writes this change"),
+         ("PARK", "nothing is built"), ("DROP", "it is closed for good"), ("KEEP", "it goes on as it is"), ("TEST", "it is tried once, paid from the month's money"), ("BUDGETSET KEEP", "the month's money stays as it is"))
+
+def means(row):
+    """What each tap of this card does, one clause a button: "Approve: it goes out. Remake: it is made once more."; "" when one of its buttons is not described (its text then stands whole on the card)."""
+    import json
+    try: btns = [(str(l), str(v).strip().upper()) for l, v in json.loads(row.get("buttons") or "[]")]
+    except (ValueError, TypeError): return ""
+    out = [(l, next((w for stem, w in sorted(MEANS, key=lambda m: -len(m[0])) if v == stem or v.startswith(stem + " ")), "")) for l, v in btns]
+    seen = [v in NOT_A_CHANGE or v in ("DONE", "RENEWED", "LINKED") for _l, v in btns]
+    if not out or any(not w and not k for (_l, w), k in zip(out, seen)) or all(seen): return ""
+    return " ".join(f"{l}: {w or 'nothing changes'}." for l, w in out)
+
+OWN_TITLE = ("duty", "recharge")      # 1 Jan 2027: two duties stood under one title, "A dated duty of yours": what it is stands in the card's own first sentence
+
+def own_title(row):
+    """The card's own first sentence, when it is short enough for a title; else ""."""
+    t = re.sub(r"^LATE - a duty of yours was due on [\d-]+ and is not done: ", "", " ".join(str(row.get("text") or "").split()))
+    s = re.match(r"(.{8,80}?)(?:[.!]|(\?))(?= |$)", t)
+    return s.group(1) + (s.group(2) or "") if s and "http" not in s.group(1) else ""
+
 def words(row, now=None, **vals):
     """The row's plain words: {title, tap, cost, leave, rank}. `row` is a row of Owner_Actions (or a dashboard card with `kind`); `vals` add figures."""
     from whatifs import notify as NT
@@ -164,10 +189,14 @@ def words(row, now=None, **vals):
     v = {"stop": NT.headline(row), "video": NT.title_of(row.get("episode_id"), start=True) if row.get("episode_id") else "A video",
          "default": (f"at {NT.his_time(t)}: {default}" if t and default else default or ("it closes " + NT.his_time(t) if t else WAITS)),
          "parts": str(row.get("text") or "").partition(". ")[2],                       # MONEY SCREEN (his item 1014): the Rs 20,000 card's own parts, after its first sentence
-         "when": NT.his_time(t) if t else "", "labels": " or ".join(lab) if lab else "open it and read it", **vals}
+         "when": NT.his_time(t) if t else "", "seen": "; Seen only puts the card away" if "Seen" in lab else "; then tap Done" if "Done" in lab else "", "labels": " or ".join(lab) if lab else "open it and read it", **vals}
     if rank == DEADLINE and not t: rank = OPEN
     out = {k: _fill(x, v).strip() for k, x in (("title", title), ("tap", tap), ("cost", cost), ("leave", leave))}
+    if kind == "recharge" and default and not vals: out["leave"] = default      # it happens when the balance ends, not when the card does
+    if row.get("dedupe_key") == "expiry|hiskey" and not vals: out.update(title=own_title(row), tap="make the new key on GitHub; the card closes by itself when it works", leave=default or out["leave"])      # it has ended already, and it has no Done (builds._his_key)
+    if kind in OWN_TITLE and not vals: out["title"] = own_title(row) or out["title"]
     out["title"] = out["title"][:1].upper() + out["title"][1:]
     out["leave"] = out["leave"] or WAITS
+    if tap == "{labels}" and not vals and (said := means(row)): out["means"] = said
     out["rank"] = rank
     return out

@@ -38,6 +38,7 @@ def test_one_studio_card_a_week_same_weekday_one_line_never_two_never_paused(set
     monkeypatch.setattr(SIL, "last_public", lambda now=None: None)
     with _at(T0): UNW.studio_week()
     assert not _rows("studio_week"), "no film is public: nothing to look for"
+    setting("STUDIO_LOOK_MONTH", T0.strftime("%Y-%m"))      # 1 Jan 2027: the month's first look has the longer words (tests/test_gone_1jan.py)
     monkeypatch.setattr(SIL, "last_public", lambda now=None: T0 - DAY)
     for h in (0, 1, 30):
         with _at(T0 + h * H): UNW.studio_week()

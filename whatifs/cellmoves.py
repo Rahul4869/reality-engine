@@ -31,6 +31,7 @@ OLD_STANDARDS = {
     "IG_TRIAL_REELS_ON": ("TRUE",),
     "JURY_COMMENT_ON": ("TRUE",),
     "MAKER_LINE_ON": ("TRUE",),
+    "ORG_QUIET_KINDS": ("org_cap,card_rule,org_build_held,audit_p0,dept_line,drift,org_stuck",),      # 1 Jan 2027: a grave finding of the yearly-alone audit is one of the few messages he gets
     "PAINTED_ON": ("FALSE",),      # K51 (31 Dec 2026): a painted film is what the channel makes
     "MODEL_AUTO_UPGRADE_ON": ("TRUE",),
     "PAINT_SHEETS_MAX": ("14",),      # 30 Dec 2026: a flowing film (flowplan) has a painting for every scene of four seconds

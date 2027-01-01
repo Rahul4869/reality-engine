@@ -334,15 +334,8 @@ def _money():
     from whatifs import governor as G
     try: spent = G.own_spend_inr()                                                     # v12 V4: his own money (= the list-price spend with STRATEGY_ON FALSE)
     except Exception: spent = 0.0
-    mk = now_utc().strftime("%Y-%m"); lines = {}
-    groups = [("Writers' room", ("writer", "memo", "objection", "critic", "bible", "showrunner", "scout", "punchup", "editor", "hook", "rewrite", "humanize")),
-              ("Pictures", ("image", "still", "flux", "fal_img", "thumb")), ("Moving scenes", ("kling", "clip", "hero")), ("Voices", ("tts", "voice")),
-              ("Faces", ("faces",)), ("Shorts Lab", ("shorts_lab", "pilot")), ("Research and ideas", ("research", "outlier", "advisor", "trend")), ("Your chats", ("owner_chat",))]
-    for r in store().rows("Cost_Log"):
-        if r.get("basis") == "summary" or not str(r.get("ts", "")).startswith(mk): continue
-        key = f"{r.get('role') or ''} {r.get('item') or ''}".lower()
-        label = next((g for g, ps in groups if any(p in key for p in ps)), "Other")
-        lines[label] = lines.get(label, 0.0) + _f(r.get("inr"))
+    from whatifs import face                                   # 1 Jan 2027: the old groups asked for a column Cost_Log does not have: nearly every rupee stood under "Other"
+    mk = now_utc().strftime("%Y-%m"); lines = dict(face.spent_on())
     rev = {"affiliate": 0, "ads": None, "clients": 0}; typed_rev = G.has_typed_revenue(mk)
     for r in store().rows("Revenue_Log"):
         if typed_rev and G._estimate_row(r): continue      # he typed this month's revenue: its estimate counts nothing, here either
@@ -361,7 +354,7 @@ def _money():
             "all_in_line": AI.month_sum(), "tile": whole.get("tile", ""), "parts": whole.get("parts", []), "parts_head": f"Your Rs {AI.TOTAL:,} for {whole['month']}" if whole else "",
             "read_line": whole.get("read", ""),
             "reserve_line": res_line,
-            "lines": [{"label": k, "inr": round(v)} for k, v in sorted(lines.items(), key=lambda x: -x[1]) if k not in ("Faces", "Shorts Lab") or round(v)], "revenue": rev,      # two old parts: shown only with money in them
+            "lines": [{"label": k, "inr": round(v)} for k, v in sorted(lines.items(), key=lambda x: -x[1]) ], "revenue": rev,
             "first_try": _first_try(),
             "whole": _whole_line(),                                                                     # PART B C10 hook: the whole-story line under the month's money
             "modes": _modes()}
@@ -420,7 +413,8 @@ def _alarms(two):
     """The open rows of class ALARM, newest first (pinned first on Home): an incident with its count and the time of its newest firing."""
     from whatifs import notify as NT
     if not two: return []
-    rows = [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM and not NT.stale(r)]      # DASH1 L: one past its lapse is listed nowhere
+    from whatifs.manage import paused
+    rests = paused(); rows = [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM and not NT.stale(r) and not _idle_stall(r, rests)]      # DASH1 L: one past its lapse is listed nowhere
     def said(r):                                                             # DASH1 L: a live alarm with taps says what each does and what no tap does, and when
         tap = "" if NT.tap_gone(r) else NT.tap_words(r); t = parse_iso(r.get("expires_at"))      # REST W3: a protective row keeps its taps while open
         on = f" Meanwhile: {str(r['default_action']).rstrip('.')}." if NT.stand(r) and r.get("default_action") else ""      # 24 Dec 2026: a stop says what goes on
@@ -428,6 +422,12 @@ def _alarms(two):
     return [{"id": r["id"], "kind": r.get("kind"), "name": NT.headline(r), "hushed": NT.hushed(r), "title": _text(r, 90), "text": _text(r) + (" " + NT.overdue_words(r) if NT.overdue(r) else "") + said(r), "count": int(_f(r.get("count"), 1) or 1), "last_at": r.get("last_at") or r.get("created") or "", "links": _links(r),
              "buttons": {} if NT.tap_gone(r) else {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(json.loads(r.get("buttons") or "[]"))}}
             for r in sorted(rows, key=lambda x: str(x.get("created") or ""), reverse=True)]
+
+WORKSHOP = ("api_drift", "text_model_price")      # 1 Jan 2027 (item 1882): notes of the workshop (a model's setting, a price page not read) that ask nothing: under Settled, never on the first screen
+
+def _idle_stall(r, rests):
+    """"No long video was made ... the pipeline tries again at every run" is not true in a pause: the page's head says Paused; after Resume the line is back while it lasts."""
+    return rests and str(r.get("dedupe_key") or "").startswith("pipeline_stop|stall|")
 
 INFO_MAX = 5      # JOB 23: "For your information - no tap" shows this many rows, newest first; older ones are under Settled
 SETTLED_DAYS = 7      # JOB 23: Settled lists what closed in this many days, newest first
@@ -509,7 +509,7 @@ def _needs_list(two):
     out = []
     rows = _section(_balance_rows); bal = [b for b in (rows if isinstance(rows, list) else []) if b.get("state") in ("EMPTY", "LOW")]
     from whatifs import notify as NT, unwatched as UNW
-    one = UNW.purse_names(NT.open_rows()); bal = [b for b in bal if b["id"] not in one]; shown = {b["id"] for b in bal}      # 1 Jan 2027: the one card of a short month names its sellers
+    one = UNW.purse_names(NT.open_rows()); bal = [b for b in bal if b["id"] not in one and not (b["id"] == "claude" and b["state"] == "LOW" and any(str(r.get("dedupe_key") or "").startswith(f"recharge|{UNW.CLAUDE_KEY}|") for r in NT.waiting()))]; shown = {b["id"] for b in bal}      # 1 Jan 2027: the one card of a short month names its sellers
     one_rule = NT.cards_on(); listed = [r for r in NT.waiting() if r.get("kind") not in ("balance_empty", "balance_low")] if one_rule else store().rows("Owner_Actions")      # CARDS 1 and 7: the list every screen shows
     for r in listed:
         if one_rule and r.get("rows"):                                     # CARDS 7: a busy week's decisions in one row, each with its own taps
@@ -532,17 +532,19 @@ def _info_list(two, needs):
     alarm or a held video among them always shows); never the pipeline's own decisions or the desk's memos. Returns (shown, older)."""
     from whatifs import notify as NT
     if needs is None: return None, []
-    ids = {n["id"] for n in needs}; rows = []
+    from whatifs.manage import paused
+    ids = {n["id"] for n in needs}; rows = []; rests = paused()
     for r in store().rows("Owner_Actions"):
         k = r.get("kind")
         if r.get("status") not in ("OPEN", "QUEUED") or r["id"] in ids or NT.stale(r) or k in NT.STANDING_KINDS or k in ("title_pick", "sheets_review"): continue
         if NT.klass(k) == NT.INFORM and NT.group(k) in ("decided", "inputs"): continue
         if NT.cards_on() and NT.optional(r): continue                               # CARDS 6: it has a tap, and stands on its video's own row
         if r.get("kind") == "recharge" and asks_him(r): continue                    # its balance row is in the list
+        if _idle_stall(r, rests): continue
         rows.append(r)
     rows.sort(key=lambda r: str(r.get("created") or ""), reverse=True)
     must = [r for r in rows if NT.klass(r.get("kind")) in (NT.ALARM, NT.HOLD)]
-    shown = (must + [r for r in rows if r not in must])[:max(INFO_MAX, len(must))]
+    shown = (must + [r for r in rows if r not in must and r.get("kind") not in WORKSHOP])[:max(INFO_MAX, len(must))]
     shown.sort(key=lambda r: str(r.get("created") or ""), reverse=True)
     item = lambda r: {"id": r["id"], "kind": r.get("kind"), "text": _text(r, 200) + (" " + NT.overdue_words(r) if NT.overdue(r) else ""), "at": r.get("created") or "", "links": _links(r)}
     return [item(r) for r in shown], [item(r) for r in rows if r not in shown]
@@ -746,7 +748,7 @@ def unsourced(snap):
             for v in x: walk(v)
     for k in ("learning", "plan", "groups"): walk(snap.get(k))
     for k in ("whatsapp", "treasury", "credit", "savings"): walk((snap.get("money") or {}).get(k))
-    for k in ("channel", "goal", "videos", "balances"): walk(snap.get(k))                    # the phone panel's numbers (dashboard redesign)
+    for k in ("channel", "goal", "videos", "balances", "home"): walk(snap.get(k))                    # the phone panel's numbers (dashboard redesign)
     return bad
 
 def _without(x, bad):
@@ -798,6 +800,7 @@ def build_snapshot():
     opt = _section(_optional_list, on); snap["optional"] = opt if isinstance(opt, list) else []      # CARDS 6
     snap.update(panel(snap))                                                                 # the phone panel's sections (dashboard redesign)
     if not on: return snap
+    from whatifs import face; snap["home"] = face.home(snap.get("videos"))                    # 1 Jan 2027 (his item 1882): the first screen's answers
     bad = unsourced(snap)
     if bad:                                                                                  # a number without its source never reaches the page
         log(f"dashboard: {len(bad)} number(s) without a source were left out of the snapshot", "ERROR"); snap = _without(snap, bad)
@@ -819,6 +822,10 @@ def publish():
     snap = build_snapshot()
     ok = _put_snapshot(_CFKV(acc, ns, tok), snap)
     _down(ok)
+    if ok:
+        try:
+            from whatifs import digests as DGS; DGS.board_told()      # 1 Jan 2027: no morning message goes; what waited for its stamp is stamped here, once a day
+        except Exception as e: log(f"what the dashboard told was not stamped: {scrub(e)[:120]}", "WARN")
     return ok
 
 def _down(ok):
@@ -1212,7 +1219,8 @@ def _released_long(now=None):
            and str(e.get("status") or "").upper() in PUBLIC_LONG]                      # FACE2 F4: only a film that is really public (never killed, held, taken down or stuck private)
     old = [{"id": e.get("episode_id"), "kind": "long", "title": str(e.get("title") or "")[:90], "at": e.get("slot_et"), "views": views.get(e.get("episode_id")),
             "src": "Analytics (72-hour views)"} for e in sorted(eps, key=lambda e: str(e.get("slot_et")), reverse=True)]
-    return sorted(_long_films(now) + old, key=lambda x: str(x["at"]), reverse=True)
+    from whatifs import face                                    # 1 Jan 2027: a film of the channel that was replaced is no film of this one
+    return sorted([x for x in _long_films(now) + old if face.ours(x["at"])], key=lambda x: str(x["at"]), reverse=True)
 
 def _long_films(now):
     """Row 57: the posted long films (tab Specials, kind setfilm) as long videos, with the most views any tab counted for them (None = none counted yet)."""
@@ -1226,11 +1234,12 @@ def _long_films(now):
 PUBLIC_LONG = ("LIVE", "LIVE1")      # FACE2 F4: a long video's statuses once its release step saw it public (manage.release, recover_stuck, _give_up_stuck)
 
 def _released_shorts():
+    from whatifs import face
     rows = [r for r in store().rows("Specials") if str(r.get("kind") or "").lower() == "short" and r.get("yt_id")
             and str(r.get("status") or "").upper().startswith("POSTED")]      # FACE2 F4: a Short by its posted status (release.py writes POSTED with its YouTube id)
     return [{"id": r.get("id"), "kind": "short", "title": str(r.get("title") or "")[:90], "at": r.get("ts"),
              "views": _f(r.get("views_7d")) if str(r.get("views_7d") or "").strip() != "" else None, "src": "Specials (7-day views)"}
-            for r in sorted(rows, key=lambda r: str(r.get("ts")), reverse=True)]
+            for r in sorted(rows, key=lambda r: str(r.get("ts")), reverse=True) if face.ours(r.get("ts"))]
 
 def _verdict(v, peers, kind=""):
     """One word against his own usual (the median of the same kind, at least 3 read): Strong, Good, Usual, Below; Waiting when not read yet. A Short under YouTube's first test is neither good nor bad, and no measure for others."""
@@ -1253,7 +1262,7 @@ def _channel():
     pts = [[str(r["date"])[:10], SBD._num(r.get("subs"), int)] for r in rows if SBD._num(r.get("subs"), int) is not None
            and str(r["date"])[:10] >= (dt.date.fromisoformat(str(day0)[:10]) - dt.timedelta(days=27)).isoformat()] if day0 else []
     views, line = _views(SBD, rows, day0)
-    return {"name": channel_name(), "src": "Scoreboard, Analytics", **line,
+    return {"name": channel_name(), "src": "Scoreboard, Analytics", "read": str(day0)[:10], **line,
             "tiles": views + [{"id": "subs", "label": "Subscribers", "v": last["subs"], "change_7d": _change_7d(rows, "subs"), "unit": "", "empty": "Comes with the first daily reading", "src": "Scoreboard"},
                       {"id": "hours", "label": "Watch hours, 12 months", "v": last["hours"], "change_7d": _change_7d(rows, "hours"), "unit": " h", "empty": "Comes with the first daily reading", "src": "Scoreboard"},
                       {"id": "best", "label": "Best video this month", "v": best["views"] if best else None, "unit": " views", "title": best["title"] if best else "",
