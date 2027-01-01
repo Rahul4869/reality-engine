@@ -1006,6 +1006,7 @@ const hxRows = x => (x && Array.isArray(x.rows) ? x.rows : []).filter(Boolean);
 const hxNone = x => `<p class="hx-none">${esc((x && x.empty) || "This comes with the next reading.")}</p>`;
 function hxState() {         // ONE sentence: is everything running? What waits for him stands beside it, never in its place
   const st = status(), hs = healthState(), ck = checkedLine();
+  if (st.k === "bad" && !stands() && (S.engine || {}).status === "paused") return { k: "paused", icon: "pause", head: "Paused", line: "Nothing new goes out until you tap Resume. Also: " + st.line };
   if (st.k === "bad") return { k: "bad", icon: "alert", head: stands() ? "It stands still" : "Something is broken", line: st.line, more: true };
   if (st.k === "paused") return { k: "paused", icon: "pause", head: "Paused", line: "Nothing new goes out until you tap Resume. " + (ck.warn ? ck.text : "Checked " + ago(S.generated_at) + ".") };
   if (st.k === "none" || hs.k !== "ok") return { k: "none", icon: "dash", head: "Not sure yet", line: ck.warn ? ck.text : hs.line.replace(/^Health: /, "").replace(/^./, c => c.toUpperCase()) + ".", more: true };
@@ -1057,14 +1058,19 @@ function hxLearned(h) {
   const l = h.learned || {}, li = x => `<li>${esc(x)}</li>`, rows = hxRows(l), f = hxRows(h.found);
   return `<div class="card hx-sec" id="hx-learned"><h2>Learned and changed by itself <small>7 days</small></h2>${rows.length ? `<ul class="hx-list">${rows.map(li).join("")}</ul>` : hxNone(l)}${f.length ? `<p class="hx-sub">What its own check of the numbers found</p><ul class="hx-list">${f.map(li).join("")}</ul>` : ""}</div>`;
 }
+const hxStops = () => { const a = new Set((S.alarms || []).map(x => x.id)); return (Array.isArray(S.info) ? S.info : []).filter(i => a.has(i.id)); };      // a stop that asks nothing of him: read at once, never folded away
+function hxStopped() {
+  const w = hxStops(), name = i => ((S.alarms || []).find(a => a.id === i.id) || {}).name || "";
+  return w.length ? `<div class="card hx-sec" id="hx-stops"><h2>What stands still</h2><ul class="hx-list">${w.map(i => `<li>${name(i) && !String(i.text).startsWith(name(i)) ? `<b>${esc(name(i))}.</b> ` : ""}${esc(i.text)}${linkButtons(i) ? `<div class="nd-btns">${linkButtons(i)}</div>` : ""}</li>`).join("")}</ul></div>` : "";
+}
 function hxMore() {
-  const info = Array.isArray(S.info) ? S.info : [];
+  const stops = hxStops(), info = (Array.isArray(S.info) ? S.info : []).filter(i => !stops.includes(i));
   return (info.length ? fold("info", "For your information", plural(info.length, "note") + ", no tap", `<ul class="hx-list">${info.map(i => `<li>${esc(i.text)}${linkButtons(i) ? `<div class="nd-btns">${linkButtons(i)}</div>` : ""}</li>`).join("")}</ul>`) : "")
     + `<div class="blk b-lines"><button class="lrow" data-go="settled" data-anchor="box"><span class="lt"><b>Write to the pipeline</b><small>An idea, a wish, a worry</small></span>${ICON.right}</button></div>`;
 }
 function hxHome(h) {
-  const say = k => guard(k, { hero: () => hxHero(h), needs: hxNeeds, went: () => hxWent(h), road: hxRoad, next: () => hxNext(h), money: () => hxMoney(h), learned: () => hxLearned(h), more: hxMore }[k]);
-  return `<div class="hx">${say("hero")}<div>${["needs", "went", "road"].map(say).join("")}</div><div>${["next", "money", "learned", "more"].map(say).join("")}</div></div>`;
+  const say = k => guard(k, { hero: () => hxHero(h), needs: hxNeeds, stops: hxStopped, went: () => hxWent(h), road: hxRoad, next: () => hxNext(h), money: () => hxMoney(h), learned: () => hxLearned(h), more: hxMore }[k]);
+  return `<div class="hx">${say("hero")}<div>${["needs", "stops", "went", "road"].map(say).join("")}</div><div>${["next", "money", "learned", "more"].map(say).join("")}</div></div>`;
 }
 function partHome() {
   const h = HX(); if (h) return hxHome(h);

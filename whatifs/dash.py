@@ -413,7 +413,8 @@ def _alarms(two):
     """The open rows of class ALARM, newest first (pinned first on Home): an incident with its count and the time of its newest firing."""
     from whatifs import notify as NT
     if not two: return []
-    rows = [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM and not NT.stale(r)]      # DASH1 L: one past its lapse is listed nowhere
+    from whatifs.manage import paused
+    rests = paused(); rows = [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM and not NT.stale(r) and not _idle_stall(r, rests)]      # DASH1 L: one past its lapse is listed nowhere
     def said(r):                                                             # DASH1 L: a live alarm with taps says what each does and what no tap does, and when
         tap = "" if NT.tap_gone(r) else NT.tap_words(r); t = parse_iso(r.get("expires_at"))      # REST W3: a protective row keeps its taps while open
         on = f" Meanwhile: {str(r['default_action']).rstrip('.')}." if NT.stand(r) and r.get("default_action") else ""      # 24 Dec 2026: a stop says what goes on
@@ -421,6 +422,12 @@ def _alarms(two):
     return [{"id": r["id"], "kind": r.get("kind"), "name": NT.headline(r), "hushed": NT.hushed(r), "title": _text(r, 90), "text": _text(r) + (" " + NT.overdue_words(r) if NT.overdue(r) else "") + said(r), "count": int(_f(r.get("count"), 1) or 1), "last_at": r.get("last_at") or r.get("created") or "", "links": _links(r),
              "buttons": {} if NT.tap_gone(r) else {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(json.loads(r.get("buttons") or "[]"))}}
             for r in sorted(rows, key=lambda x: str(x.get("created") or ""), reverse=True)]
+
+WORKSHOP = ("api_drift", "text_model_price")      # 1 Jan 2027 (item 1882): notes of the workshop (a model's setting, a price page not read) that ask nothing: under Settled, never on the first screen
+
+def _idle_stall(r, rests):
+    """"No long video was made ... the pipeline tries again at every run" is not true in a pause: the page's head says Paused; after Resume the line is back while it lasts."""
+    return rests and str(r.get("dedupe_key") or "").startswith("pipeline_stop|stall|")
 
 INFO_MAX = 5      # JOB 23: "For your information - no tap" shows this many rows, newest first; older ones are under Settled
 SETTLED_DAYS = 7      # JOB 23: Settled lists what closed in this many days, newest first
@@ -502,7 +509,7 @@ def _needs_list(two):
     out = []
     rows = _section(_balance_rows); bal = [b for b in (rows if isinstance(rows, list) else []) if b.get("state") in ("EMPTY", "LOW")]
     from whatifs import notify as NT, unwatched as UNW
-    one = UNW.purse_names(NT.open_rows()); bal = [b for b in bal if b["id"] not in one]; shown = {b["id"] for b in bal}      # 1 Jan 2027: the one card of a short month names its sellers
+    one = UNW.purse_names(NT.open_rows()); bal = [b for b in bal if b["id"] not in one and not (b["id"] == "claude" and b["state"] == "LOW" and any(str(r.get("dedupe_key") or "").startswith(f"recharge|{UNW.CLAUDE_KEY}|") for r in NT.waiting()))]; shown = {b["id"] for b in bal}      # 1 Jan 2027: the one card of a short month names its sellers
     one_rule = NT.cards_on(); listed = [r for r in NT.waiting() if r.get("kind") not in ("balance_empty", "balance_low")] if one_rule else store().rows("Owner_Actions")      # CARDS 1 and 7: the list every screen shows
     for r in listed:
         if one_rule and r.get("rows"):                                     # CARDS 7: a busy week's decisions in one row, each with its own taps
@@ -525,17 +532,19 @@ def _info_list(two, needs):
     alarm or a held video among them always shows); never the pipeline's own decisions or the desk's memos. Returns (shown, older)."""
     from whatifs import notify as NT
     if needs is None: return None, []
-    ids = {n["id"] for n in needs}; rows = []
+    from whatifs.manage import paused
+    ids = {n["id"] for n in needs}; rows = []; rests = paused()
     for r in store().rows("Owner_Actions"):
         k = r.get("kind")
         if r.get("status") not in ("OPEN", "QUEUED") or r["id"] in ids or NT.stale(r) or k in NT.STANDING_KINDS or k in ("title_pick", "sheets_review"): continue
         if NT.klass(k) == NT.INFORM and NT.group(k) in ("decided", "inputs"): continue
         if NT.cards_on() and NT.optional(r): continue                               # CARDS 6: it has a tap, and stands on its video's own row
         if r.get("kind") == "recharge" and asks_him(r): continue                    # its balance row is in the list
+        if _idle_stall(r, rests): continue
         rows.append(r)
     rows.sort(key=lambda r: str(r.get("created") or ""), reverse=True)
     must = [r for r in rows if NT.klass(r.get("kind")) in (NT.ALARM, NT.HOLD)]
-    shown = (must + [r for r in rows if r not in must])[:max(INFO_MAX, len(must))]
+    shown = (must + [r for r in rows if r not in must and r.get("kind") not in WORKSHOP])[:max(INFO_MAX, len(must))]
     shown.sort(key=lambda r: str(r.get("created") or ""), reverse=True)
     item = lambda r: {"id": r["id"], "kind": r.get("kind"), "text": _text(r, 200) + (" " + NT.overdue_words(r) if NT.overdue(r) else ""), "at": r.get("created") or "", "links": _links(r)}
     return [item(r) for r in shown], [item(r) for r in rows if r not in shown]

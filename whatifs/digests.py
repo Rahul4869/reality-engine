@@ -241,13 +241,13 @@ def week_text(now=None):
         except Exception as e: log(f"the week's line of {name} was not built: {scrub(e)[:120]}", "WARN")
     def went():
         films = NT._week_public(now)
-        return "Went up: " + NT.week_line(now) if films else "N" + NT.week_line(now)[1:]
+        return "Went up: " + NT.week_line(now) if films else ("N" + NT.week_line(now)[1:]).replace("the film judge is not calibrated yet", "the check that watches every film has not passed its own test yet")
     def road():
         b = {x["id"]: x for x in (DS._goal().get("bars") or [])}; s, h = b.get("subs") or {}, b.get("hours") or {}
         if s.get("v") is None: return ""
         more = s.get("change_7d"); return f"Channel: {s['v']:,} of {s['of']:,} subscribers" + (f" ({more:+,.0f} this week)" if more else "") + (f", {h['v']:,.0f} of {h['of']:,} watch hours." if h.get("v") is not None else ".")
     def rupees(): m = FACE.money(now); return f"{m['month']}: Rs {m['spent']:,} spent, Rs {m['left']:,} left."
-    def next_(): r = (FACE.coming(now)["rows"] or [None])[0]; return f"Next: {r['what'].lower()} '{NT.subject(r['title'], 60)}'. {r['say']}" if r else ""
+    def next_(): r = (FACE.coming(now)["rows"] or [None])[0]; return f"Next: {r['what'].lower()} '{NT.subject(r['title'], 60)}'. {r['say']}".strip() if r else ""
     def waits(): n = len(NT.waiting(now)); first = NT.first_card(now, weekly=True) if n else ""; return f"Waits for you: {n}" + (f" - first: {first}." if first else ".") if n else "Nothing waits for you."
     add("what went up", went); add("who stayed", lambda: " ".join(r["say"] for r in FACE.stay(now)["rows"])); add("the channel", road)
     add("what was learned", lambda: "Learned: " + NT.subject(FACE.learned(now)["rows"][0], 130) if FACE.learned(now)["rows"] else ""); add("what comes next", next_); add("the money", rupees)
