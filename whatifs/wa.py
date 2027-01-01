@@ -324,7 +324,7 @@ def resume_waiting(now=None):
 
 # ------------------------------------------------------------------ v12 B-OWNER (PART 4, item 150): WhatsApp starts THREE kinds of message only
 PUSH_KINDS = ("morning", "needs", "alarm")
-OPEN_LABELS = {"morning": "Morning message", "needs": "Needs you", "alarm": "ALARM"}
+OPEN_LABELS = {"morning": "Morning message", "needs": "Needs you", "alarm": "ALARM", "hit": "Good news", "week": "Your week"}
 OPEN_BODY = "Reality Engine - {{1}}. {{2}} Tap Open to see everything and to answer."      # THE ONE TEMPLATE, as the pack's C0b submits it (WA_OPEN_TEMPLATE)
 MENU_GROUPS = (("needs", "Needs you"), ("posted", "Posted and next"), ("learned", "What we learned"), ("research", "Research & observations"),
                ("plan", "Plan and changes"), ("inputs", "Your inputs"), ("money", "Money"), ("decided", "Decided for you"))      # the eight groups (notify.GROUPS)
@@ -383,7 +383,7 @@ def _menu_rows():
     n = {g: len(NT.group_rows(g)) for g, _t in MENU_GROUPS}
     return [(f"MENU|{g}", t, (f"{n[g]} to decide" if g == "needs" else f"{n[g]} open")) for g, t in MENU_GROUPS]
 
-def push(kind, row=None, now=None, text=""):
+def push(kind, row=None, now=None, text="", label=""):
     """v12 B-OWNER (item 150): THE ONLY FUNCTION THAT STARTS A MESSAGE TO HIM, and only of three kinds - "morning" (one list: the head `text` and the
     eight groups), "needs" (one list: a row a decision, the earliest expiry first) and "alarm" (`row`: its text and its buttons; DESK Q1: a list of rows =
     one message for them all, an outbox row each). Inside the window
@@ -393,7 +393,7 @@ def push(kind, row=None, now=None, text=""):
     if not (configured() or FAKE): return ""
     now = now or now_utc()
     many = isinstance(row, list)
-    wamid = _push_alarms(row, now) if many else _push_alarm(row, now) if kind == "alarm" else _push_list(kind, now, text)
+    wamid = _push_alarms(row, now) if many else _push_alarm(row, now) if kind == "alarm" else _push_list(kind, now, text, label)
     for r in (row if many else [row]) if wamid else []: _outbox(wamid, (r or {}).get("id"), kind)
     return wamid
 
@@ -407,7 +407,8 @@ def _push_alarm(row, now):
         pairs = [(str(lbl), f"ACT|{row['id']}|{i}") for i, (lbl, _v) in enumerate(btns)]
         return send_buttons(text, pairs, kind="alarm", now=now) if pairs else send_text(text, kind="alarm", now=now)
     from whatifs import notify as NT                                     # FINISHED BY FABLE (CA-7b, R1-55): cut whole here, or send_open would get half an address
-    return send_open(OPEN_LABELS["alarm"], text, f"OPEN|alarm|{row['id']}", kind="alarm", now=now)      # TOOLS PART B W13: send_open fits it in whole sentences
+    label = "alarm" if not NT.few_on() or NT.klass(row.get("kind")) == NT.ALARM else "hit" if row.get("kind") in NT.TOLD_ONCE else "needs"      # 1 Jan 2027: a hit or a card is no ALARM
+    return send_open(OPEN_LABELS[label], text, f"OPEN|alarm|{row['id']}", kind="alarm", now=now)      # TOOLS PART B W13: send_open fits it in whole sentences
 
 def _alarm_list(rows):
     """Alarms as list rows: each opens its own card, with its buttons (WhatsApp takes ten)."""
@@ -424,7 +425,7 @@ def _push_alarms(rows, now):
     if in_window(now): return send_list(text, "Open", _alarm_list(rows), kind="alarm", now=now)
     return send_open(OPEN_LABELS["alarm"], text, "OPEN|alarms", kind="alarm", now=now)
 
-def _push_list(kind, now, text):
+def _push_list(kind, now, text, label=""):
     """The morning message and the "Needs you" list. Over WA_MONTHLY_CAP_INR they stop on WhatsApp, and one `wa_cap` row says so."""
     from whatifs import notify as NT
     if over_cap():
@@ -440,7 +441,7 @@ def _push_list(kind, now, text):
         head = line + (f" The first closes on {_hhmm(first.get('expires_at'))}: {first.get('default_action')}." if first.get("expires_at") and first.get("default_action") else "")
         return send_open(OPEN_LABELS["needs"], head, "OPEN|needs", kind="needs", now=now)
     if in_window(now): return send_list(text or OPEN_LABELS["morning"], "Open", _menu_rows(), kind="morning", now=now)
-    return send_open(OPEN_LABELS["morning"], text, "OPEN|morning", kind="morning", now=now)
+    return send_open(label or OPEN_LABELS["morning"], text, "OPEN|morning", kind="morning", now=now)
 
 def group_text(g, view=None, now=None, cut=1024):
     """One group as text: its title, the older sections it replaces (`owner_view.render`, R18 (7 g)), then its own rows. Cut at a line within `cut`
@@ -531,7 +532,7 @@ def send_action(row):
     v12 B-OWNER: with TWO_SCREENS_ON only an ALARM row and a hit (notify.TOLD_ONCE) start a message (`push("alarm")`); every other row waits for the two lists."""
     if _on():
         from whatifs import notify as NT
-        try: return push("alarm", row) if NT.klass(row["kind"]) == NT.ALARM or NT.cards_on() and row["kind"] in NT.TOLD_ONCE else ""
+        try: return push("alarm", row) if NT.klass(row["kind"]) == NT.ALARM or NT.cards_on() and row["kind"] in NT.TOLD_ONCE or NT.few_on() and NT.road(row) != NT.BOARD else ""
         except Exception as e: log(f"WhatsApp alarm not sent ({type(e).__name__})", "WARN"); return ""
     if not configured(): return ""
     try:

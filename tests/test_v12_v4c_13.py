@@ -86,7 +86,7 @@ def test_only_a_p0_reaches_needs_you(monkeypatch):
     monkeypatch.setattr(NT, "send", lambda kind, text, **kw: sent.append((kind, text, kw)))
     reply(monkeypatch, good(1), good(2, severity="P1"), good(3, severity="P0", title="the money lane is open"))
     assert AUD.run(NOW, st)["kept"] == 3
-    assert [s[0] for s in sent] == ["audit_p0"] and "the money lane is open" in sent[0][1] and sent[0][2]["default"] == "the CEO's answer stands" and sent[0][2]["expires_h"] == 72
+    assert [s[0] for s in sent] == ["audit_p0"] and "the money lane is open" in sent[0][1] and sent[0][2]["default"] == "the pipeline goes on as it is" and sent[0][2]["tier"] == "now" and sent[0][2]["expires_h"] == 72
     assert NT.klass("audit_p0") == NT.CARD and NT.group("audit_p0") == "needs"
 
 def test_the_p0_card_speaks_in_the_owners_words(monkeypatch):

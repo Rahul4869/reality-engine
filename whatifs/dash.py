@@ -334,15 +334,8 @@ def _money():
     from whatifs import governor as G
     try: spent = G.own_spend_inr()                                                     # v12 V4: his own money (= the list-price spend with STRATEGY_ON FALSE)
     except Exception: spent = 0.0
-    mk = now_utc().strftime("%Y-%m"); lines = {}
-    groups = [("Writers' room", ("writer", "memo", "objection", "critic", "bible", "showrunner", "scout", "punchup", "editor", "hook", "rewrite", "humanize")),
-              ("Pictures", ("image", "still", "flux", "fal_img", "thumb")), ("Moving scenes", ("kling", "clip", "hero")), ("Voices", ("tts", "voice")),
-              ("Faces", ("faces",)), ("Shorts Lab", ("shorts_lab", "pilot")), ("Research and ideas", ("research", "outlier", "advisor", "trend")), ("Your chats", ("owner_chat",))]
-    for r in store().rows("Cost_Log"):
-        if r.get("basis") == "summary" or not str(r.get("ts", "")).startswith(mk): continue
-        key = f"{r.get('role') or ''} {r.get('item') or ''}".lower()
-        label = next((g for g, ps in groups if any(p in key for p in ps)), "Other")
-        lines[label] = lines.get(label, 0.0) + _f(r.get("inr"))
+    from whatifs import face                                   # 1 Jan 2027: the old groups asked for a column Cost_Log does not have: nearly every rupee stood under "Other"
+    mk = now_utc().strftime("%Y-%m"); lines = dict(face.spent_on())
     rev = {"affiliate": 0, "ads": None, "clients": 0}; typed_rev = G.has_typed_revenue(mk)
     for r in store().rows("Revenue_Log"):
         if typed_rev and G._estimate_row(r): continue      # he typed this month's revenue: its estimate counts nothing, here either
@@ -361,7 +354,7 @@ def _money():
             "all_in_line": AI.month_sum(), "tile": whole.get("tile", ""), "parts": whole.get("parts", []), "parts_head": f"Your Rs {AI.TOTAL:,} for {whole['month']}" if whole else "",
             "read_line": whole.get("read", ""),
             "reserve_line": res_line,
-            "lines": [{"label": k, "inr": round(v)} for k, v in sorted(lines.items(), key=lambda x: -x[1]) if k not in ("Faces", "Shorts Lab") or round(v)], "revenue": rev,      # two old parts: shown only with money in them
+            "lines": [{"label": k, "inr": round(v)} for k, v in sorted(lines.items(), key=lambda x: -x[1]) ], "revenue": rev,
             "first_try": _first_try(),
             "whole": _whole_line(),                                                                     # PART B C10 hook: the whole-story line under the month's money
             "modes": _modes()}
@@ -746,7 +739,7 @@ def unsourced(snap):
             for v in x: walk(v)
     for k in ("learning", "plan", "groups"): walk(snap.get(k))
     for k in ("whatsapp", "treasury", "credit", "savings"): walk((snap.get("money") or {}).get(k))
-    for k in ("channel", "goal", "videos", "balances"): walk(snap.get(k))                    # the phone panel's numbers (dashboard redesign)
+    for k in ("channel", "goal", "videos", "balances", "home"): walk(snap.get(k))                    # the phone panel's numbers (dashboard redesign)
     return bad
 
 def _without(x, bad):
@@ -798,6 +791,7 @@ def build_snapshot():
     opt = _section(_optional_list, on); snap["optional"] = opt if isinstance(opt, list) else []      # CARDS 6
     snap.update(panel(snap))                                                                 # the phone panel's sections (dashboard redesign)
     if not on: return snap
+    from whatifs import face; snap["home"] = face.home(snap.get("videos"))                    # 1 Jan 2027 (his item 1882): the first screen's answers
     bad = unsourced(snap)
     if bad:                                                                                  # a number without its source never reaches the page
         log(f"dashboard: {len(bad)} number(s) without a source were left out of the snapshot", "ERROR"); snap = _without(snap, bad)
@@ -819,6 +813,10 @@ def publish():
     snap = build_snapshot()
     ok = _put_snapshot(_CFKV(acc, ns, tok), snap)
     _down(ok)
+    if ok:
+        try:
+            from whatifs import digests as DGS; DGS.board_told()      # 1 Jan 2027: no morning message goes; what waited for its stamp is stamped here, once a day
+        except Exception as e: log(f"what the dashboard told was not stamped: {scrub(e)[:120]}", "WARN")
     return ok
 
 def _down(ok):
@@ -1212,7 +1210,8 @@ def _released_long(now=None):
            and str(e.get("status") or "").upper() in PUBLIC_LONG]                      # FACE2 F4: only a film that is really public (never killed, held, taken down or stuck private)
     old = [{"id": e.get("episode_id"), "kind": "long", "title": str(e.get("title") or "")[:90], "at": e.get("slot_et"), "views": views.get(e.get("episode_id")),
             "src": "Analytics (72-hour views)"} for e in sorted(eps, key=lambda e: str(e.get("slot_et")), reverse=True)]
-    return sorted(_long_films(now) + old, key=lambda x: str(x["at"]), reverse=True)
+    from whatifs import face                                    # 1 Jan 2027: a film of the channel that was replaced is no film of this one
+    return sorted([x for x in _long_films(now) + old if face.ours(x["at"])], key=lambda x: str(x["at"]), reverse=True)
 
 def _long_films(now):
     """Row 57: the posted long films (tab Specials, kind setfilm) as long videos, with the most views any tab counted for them (None = none counted yet)."""
@@ -1226,11 +1225,12 @@ def _long_films(now):
 PUBLIC_LONG = ("LIVE", "LIVE1")      # FACE2 F4: a long video's statuses once its release step saw it public (manage.release, recover_stuck, _give_up_stuck)
 
 def _released_shorts():
+    from whatifs import face
     rows = [r for r in store().rows("Specials") if str(r.get("kind") or "").lower() == "short" and r.get("yt_id")
             and str(r.get("status") or "").upper().startswith("POSTED")]      # FACE2 F4: a Short by its posted status (release.py writes POSTED with its YouTube id)
     return [{"id": r.get("id"), "kind": "short", "title": str(r.get("title") or "")[:90], "at": r.get("ts"),
              "views": _f(r.get("views_7d")) if str(r.get("views_7d") or "").strip() != "" else None, "src": "Specials (7-day views)"}
-            for r in sorted(rows, key=lambda r: str(r.get("ts")), reverse=True)]
+            for r in sorted(rows, key=lambda r: str(r.get("ts")), reverse=True) if face.ours(r.get("ts"))]
 
 def _verdict(v, peers, kind=""):
     """One word against his own usual (the median of the same kind, at least 3 read): Strong, Good, Usual, Below; Waiting when not read yet. A Short under YouTube's first test is neither good nor bad, and no measure for others."""
