@@ -45,6 +45,33 @@ def mends(sheet):
     return isinstance(sheet, dict) and sheet.get("flow") == "wide" and str(sheet.get("id") or "").startswith("flow_") and bool(S("PAINT_MEND_PAGE", bool))
 
 
+def mixed():
+    """Do two painters make a film: the finer one the pages that decide, the cell's painter all others (cell PAINT_FINE_PAGES)?"""
+    from whatifs import paintbuy as PB
+    return bool(S("PAINT_FINE_PAGES", bool)) and PB._seller_kind() != PB.FINE_KIND
+
+
+def hands(p, script, great=()):
+    """Once a film, before a page of it is asked for: who paints which page is written on the page itself, so that its price, its order and its second painting ask the same painter, whatever the cell says later.
+    great = the ids of the pages that hold its great scenes: the last of them is its highest moment."""
+    painted = script["painted"]
+    if "hands" in painted or not mixed(): return False
+    sheets = painted.get("sheets") or []; wide = [s for s in sheets if s.get("flow") == "wide" and str(s.get("id") or "").startswith("flow_")]
+    if not wide: return False
+    mine = {str(s.get("id")) for s in wide[:FINE_PAGES]} | {str(i) for i in list(great)[-1:]}
+    for s in sheets:
+        if "ready" not in s and (s.get("flow") == "cast" or str(s.get("id")) in mine): s["hand"] = "fine"
+    painted["hands"] = sorted(str(s["id"]) for s in sheets if s.get("hand"))
+    log(f"comic film {p['id']}: the finer painter makes {len(painted['hands'])} of its {len(sheets)} pages: {', '.join(painted['hands'])}", "INFO", p["id"]); return True
+
+
+def more_inr(half=1.0):
+    """What the finer painter's scene pages cost beside as many of the other's: kept free before the pages are counted that a film's money carries."""
+    from whatifs import paintbuy as PB
+    if not mixed(): return 0.0
+    one = lambda s: PB.sheet_inr(s) * PB.part(s, half); return sum(one({"layout": "grid", "hand": "fine", **({"level": level()} if k < FINE_PAGES else {})}) - one({"layout": "grid"}) for k in range(FINE_PAGES + 1))
+
+
 def sizes(n, each):
     """How n scenes lie on pages of `each`: a last page of four or fewer is a page of four."""
     out = [each] * (n // each); rest = n % each
@@ -53,9 +80,9 @@ def sizes(n, each):
 
 def inr(n, half=1.0, usual=False):
     """The usual rupees of n scenes' pages with one look each (usual = for the month's plan alone: a page at what the seller's own bills say, falbill.share): the first two at the finer level, and the one mending page (without it: one page in five again)."""
-    from whatifs import falbill as FB, paintbuy as PB, storyrun as STR
-    half *= FB.share() if usual else 1.0; look = float(STR.look_usual() if usual else STR.look_inr()); page = lambda k, x=False: PB.sheet_inr({"layout": SIZES[k], **({"level": level()} if x else {})}) * half + look; P = sizes(n, per())
-    all_ = sum(page(k, i < FINE_PAGES) for i, k in enumerate(P)); return all_ + page(per()) if S("PAINT_MEND_PAGE", bool) else 1.2 * all_
+    from whatifs import paintbuy as PB, storyrun as STR
+    fine = {"hand": "fine"} if mixed() else {}; look = float(STR.look_usual() if usual else STR.look_inr()); one = lambda s: PB.sheet_inr(s) * PB.part(s, half, usual) + look; page = lambda k, x=False, f=False: one({"layout": SIZES[k], **({"level": level()} if x else {}), **(fine if f else {})}); P = sizes(n, per())
+    all_ = sum(page(k, i < FINE_PAGES, i <= FINE_PAGES) for i, k in enumerate(P)); return all_ + page(per(), f=True) if S("PAINT_MEND_PAGE", bool) else 1.2 * all_
 
 
 def level():
@@ -176,5 +203,6 @@ def mend(p, script, great=()):
         f["again"] = f" In the last painting this was wrong and must be right now: {str(m.get('why') or 'it did not show what it says')[:200].rstrip('. ')}."
         if not m.get("lost"): f["stands"] = True      # its first picture can be used: only a better one takes its place
         if f["name"] in hidden: f["hidden"] = hidden[f["name"]]
+    if painted.get("hands") and any(opens(m) or m["great"] for m in pick): page["hand"] = "fine"      # what decides is mended by who painted it
     page["mends"] = True; SR.apart([page], painted["flow"]); FP.of_kind([page], script.get("paper")); sheets.append(page)
     log(f"comic film {p['id']}: {len(rows)} of its pictures came out wrong: {len(pick)} are painted once more on one page", "INFO", p["id"]); return True

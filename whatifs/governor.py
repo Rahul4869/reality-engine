@@ -964,10 +964,10 @@ PURSE_FRESH_D = 3      # so long our own books count on from fal's last figure; 
 PURSE_FEW = 5          # no film, and fewer Shorts than this left in the purse: one a week
 
 def _fal_usd(lines, most=False):
-    """The dollars these lines of the one price list pay at fal: the voice, and what is bought in a kind fal sells."""
-    from whatifs import samplekinds as SK
+    """The dollars these lines of the one price list pay at fal: the voice, and what is bought in a kind fal sells (where two painters make a film, its painted pages whole: never too little is kept there)."""
+    from whatifs import paintpage as PG, samplekinds as SK
     sold = lambda k: SK.KINDS.get(str(k), {}).get("provider") == "fal"
-    mine = lambda x: x["key"] in ("voice", "voices") or x["key"] == "painted_sheets" and sold(S("PAINT_SHEET_KIND").strip()) or any(k.startswith("sell:") and sold(k[5:]) for k in x.get("calls") or {})
+    mine = lambda x: x["key"] in ("voice", "voices") or x["key"] == "painted_sheets" and (sold(S("PAINT_SHEET_KIND").strip()) or PG.mixed()) or any(k.startswith("sell:") and sold(k[5:]) for k in x.get("calls") or {})
     return sum(float(x["most_inr" if most else "usual_inr"]) for x in lines if mine(x)) / (S("USD_INR", float) or 117.0)
 
 def fal_short_usd():
