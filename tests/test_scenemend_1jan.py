@@ -172,3 +172,10 @@ def test_the_paid_proof_plants_what_it_says(tmp_path):
     import cv2; out = TP.smear(_clip(tmp_path / "a.mp4", 14, "color=c=blue:size=320x180:rate=10"), str(tmp_path / "b.mp4"), 10.0); v = cv2.VideoCapture(out); frames = []
     while (r := v.read())[0]: frames.append(r[1])
     assert float(frames[50].std(axis=(0, 1)).max()) < 5 < float(frames[110].std(axis=(0, 1)).max())
+
+
+def test_a_short_begins_while_the_machine_is_the_long_films_only_where_a_bought_maker_can_be_asked(road, tmp_path, monkeypatch):      # noqa: F811
+    from whatifs import governor as G
+    _long(); _kept(tmp_path, *film()); monkeypatch.setattr(PA, "by_machine", lambda: True); monkeypatch.setattr(G, "long_first", lambda: True); monkeypatch.setattr(PA, "spare_usd", lambda: 0.0); asked = []
+    monkeypatch.setattr(PA, "phone_beside", lambda lid: asked.append(lid) or False, raising=False); assert SC.run(LID, NOW)["skipped"] == "no room" and asked == [LID] and not road
+    monkeypatch.setattr(PA, "phone_beside", lambda lid: True, raising=False); monkeypatch.setattr(SC, "_finish", lambda *a, **k: {"ok": True}); assert SC.run(LID, NOW)["ok"] and len(road) == 1
