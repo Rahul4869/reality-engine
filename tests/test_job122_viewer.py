@@ -27,3 +27,12 @@ def test_a_cover_over_the_last_shot_holds_to_the_last_frame(tmp_path):
     BS.compose(base, str(out), [{"a": 0.0, "b": 58 / 30, "clip": cover}])
     last = _last_frames(out).astype(int)
     assert (last[..., 2] > last[..., 0] + 60).all(), "the old picture comes back in the last frames"
+
+
+# 2. A Short's cover (and a long film's drawn cover) never spends one of its two or three words on "A" or "The": the walk's street Short said "A YARD"
+def test_cover_words_never_begin_with_an_article():
+    from whatifs import scenecut as SC
+    for t in ("A yard that glows", "The Painted Yard", "An owl in the kitchen", "What if the yard light never went out?", "A city with no doors"):
+        got = SC.cover_words(t).split()
+        assert got and got[0] not in ("A", "AN", "THE"), (t, got)
+    assert SC.cover_words("A yard that glows") == "YARD THAT GLOWS" and SC.cover_words("What if your kettle could fly?") == "KETTLE COULD FLY"

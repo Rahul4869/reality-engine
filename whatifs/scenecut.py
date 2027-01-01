@@ -1674,9 +1674,11 @@ def cover_words(title):
     """Two or three words of the film's title, without its "What if you could"; where its first three end in mid-phrase, its last two words."""
     from whatifs import growth as GR
     core = re.sub(r"(?i)^\s*(what\s+(if|happens\s+(if|when)|would\s+happen\s+if)\s+((you|your)\s+)?((could|can|were|was|woke\s+up\s+and)\s+)?)+", "", str(title or "")).strip(" ?!.") or str(title or "")
+    core = re.sub(r"(?i)^(?:a|an|the)\s+(?=\S+\s+\S)", "", core)      # Job 122: no cover spends one of its few words on "A" or "The" ("A YARD")
     w = GR.thumb_words(core, 3).split()
     if len(w) < len(core.split()) and w and (w[-1].lower().strip(",") in COVER_OPEN or w[-1].lower().endswith(("'s", "\u2019s"))): w = []
-    return " ".join(w if len(w) >= 2 else str(title or "").strip(" ?!.").split()[-2:]).upper()
+    end = str(title or "").strip(" ?!.").split()[-2:]
+    return " ".join(w if len(w) >= 2 else end[1:] if len(end) == 2 and end[0].lower() in ("a", "an", "the") else end).upper()
 
 COVER_STRONG = frozenset("stop wait sit stay run leave go look listen hide quiet silence move drop come back hold no never not don't won't can't couldn't wouldn't shouldn't refuse cannot".split())
 COVER_FILLER = frozenset("hi hey hello oh ah uh um yeah yes okay ok well".split())
