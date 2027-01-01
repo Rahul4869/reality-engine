@@ -835,6 +835,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/livesim_words.py | The words tools/livesim.py's offline models say where whatifs/fakes.py repeats itself: a writer that hears its brief, and what-ifs that do not run dry by the fake's own poverty. |
 | tools/livesim_world.py | The outside world of tools/livesim.py: every service the pipeline asks, answered at the wire (requests) from one memory. Nothing here is the pipeline's; nothing here calls out. |
 | tools/lock.py | THE EXACT VERSIONS EVERY MACHINE INSTALLS (constraints.txt), made on a fresh machine and proven by listening there. |
+| tools/lock_room.py | The side of tools/lock.py that runs inside a room of its own (the renewal's proof, the spoken test file), with the room's libraries. |
 | tools/m7_months.py | Job M7: tools/livesim.py lived from 30 December 2026 to 1 April 2027 as lives A, B and C (python tools/m7_months.py A <folder>; M7_SCENE=1, M7_END, M7_BUDGET_S, which needs dill). No network, no key. |
 | tools/mem_probe.py | The memory of a run, measured (v12 U1, J 276): the WHOLE process tree of a command every 2 s and the machine's available memory, until the process ends; one json, one line, the command's own exit code. |
 | tools/package.py | Package: one command zips what a buyer may have, taken from git, and scans that zip for anything personal or secret. |
