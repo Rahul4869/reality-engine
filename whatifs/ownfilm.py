@@ -24,7 +24,7 @@ def scene_of(script, v, i, x):
     else: text = " ".join(w["w"] for w in said)
     hits = [{"t": round(float(h.get("told", h["t"])) - t0, 2), "what": str(h.get("what") or "")} for h in shot.get("hits") or [] if isinstance(h, dict) and isinstance(h.get("t"), (int, float)) and 0 <= float(h.get("told", h["t"])) - t0 < secs]
     return {"said": " ".join(text.split())[:400], "words": said, "does": FP.steps(shot, skip, secs) if f.get("goes") else [], "who": [{"name": str(w.get("name")), "looks": str(w.get("called") or "")} for w in f.get("who") or [] if isinstance(w, dict)],
-            "hits": hits, "painted": str(f.get("first") or "")[:300]}
+            "hits": hits, "painted": str(f.get("first") or "")[:300], **({"mid": f["upright"]["mid"]} if isinstance(f.get("upright"), dict) and f["upright"].get("mid") else {})}
 
 
 def _painting(x, wd, still):
@@ -62,8 +62,8 @@ def _cuts(eye, ww, secs, scene=None):
             c, d = box(h)
             if max(b, d) - min(a, c) <= ww * .96: a, b = min(a, c), max(b, d); todo.remove(h)
         looks.append(left(a, b, air))
-    if not looks:      # nobody in it: where its light is, else its middle
-        lights = sorted((q for q in eye.get("lights") or [] if isinstance(q, (list, tuple)) and len(q) > 2), key=lambda q: -q[2]); x = lights[0][0] if lights else .5; looks = [left(x, x)]
+    if not looks:      # nobody in it, or nothing could be read: where the director set the deed, else where its light is, else its middle
+        lights = sorted((q for q in eye.get("lights") or [] if isinstance(q, (list, tuple)) and len(q) > 2), key=lambda q: -q[2]); mid = (scene or {}).get("mid"); x = sum(mid) / 2 if mid else lights[0][0] if lights else .5; looks = [left(x, x)]
     said = str(eye.get("land") or "").strip().casefold(); lands = next((w["t"] for w in (scene or {}).get("words") or [] if said and str(w.get("w")).strip(" .,!?;:").casefold() == said), next((h["t"] for h in (scene or {}).get("hits") or []), secs * .7))
     if len(looks) > 1 and lands >= LOOK_S * (len(looks) - 1): looks = looks[1:] + looks[:1]      # the deed has the last look; where it lands early it has the first, and the others answer it
     n = len(looks); each = secs / n; long = [each] * n

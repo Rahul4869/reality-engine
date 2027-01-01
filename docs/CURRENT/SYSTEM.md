@@ -660,7 +660,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/reactions.py | Reaction moments: a short voiced reaction plus original code-drawn effects that amplify the feeling. |
 | whatifs/realbill.py | The real bill: on day 3 the month before's Cost_Log is laid beside a seller's own meter, and its plan factor is kept in a cell. |
 | whatifs/realprice.py | The pipeline corrects its own prices from the real bills (the Cost_Log rows of the real calls). |
-| whatifs/recipes.py | Director's recipes for moving finished paintings by code (OWN_MOVE contract). |
+| whatifs/recipes.py | Our own movement: the reader names places and a recipe in a finished painting, this code makes its shots (ownmove.planned). |
 | whatifs/release.py | The release sheet (Publishing, D9): every setting of every platform as data - who sets it, what it must be, how it is proven - one master file sent natively to YouTube Shorts, Instagram Reels and Facebook Reels, and a receipt for every row read back from the platform. |
 | whatifs/remake.py | A film a judge refuses is made again, once: cut again from what is paid, or its topic told once more with the reason. |
 | whatifs/render.py | The renderer: segments (parallax stills, crops, clips, graphics, particles) piped into FFmpeg, frame-accurate against the narration clock, with score and effects. |
@@ -788,7 +788,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/wayout.py | THE WAY OUT OF EVERY WAIT (cell WAY_OUT_ON): a painted film whose scenes are refused helps itself, in a fixed number of visits, and nobody has to. |
 | whatifs/wholefilm.py | A film that is up already is finished without a hand, and counts as whole only when YouTube shows every part of it (his items 1195, 1200). |
 | whatifs/wholelook.py | THE WHOLE LOOK: every film counted in all its parts at once, what it never uses, and the floors that hold it. |
-| whatifs/wholemove.py | STAND-IN of wholemove.py for the trial of the recipes (never committed): film one's own engine, from the folder OWN_ENGINE. |
+| whatifs/wholemove.py | The engine that draws one scene of our own movement from its plan (ownmove.one). |
 | whatifs/whowatches.py | WHO WATCHES, AND WHICH WISH A FILM TOUCHED (job 102). |
 | whatifs/wordcheck.py | One free word check of a form D Short before its voice: words that hurt us, and a title we studied. |
 | whatifs/wordplace.py | WHERE A LOUD WORD OF OURS STANDS: where the picture is empty, never on a face, in a colour that is not the one behind it. |

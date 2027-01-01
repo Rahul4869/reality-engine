@@ -173,6 +173,8 @@ def test_a_wide_painting_on_the_phone_loses_nobody_and_the_deed_lands_in_the_las
     assert len(OF._cuts({"heads": [H_("a", .1), H_("b", .5), H_("c", .9)]}, ww, 2.9)) == 2 and len(OF._cuts(None, ww, 4.5)) == 1      # no look under LOOK_S; nothing read: one look
     got = OF._cuts({"heads": [H_("a", .5, .1), H_("b", .66, .03)], "does": [{"who": "a", "how": "hold", "hand": None}]}, ww, 1.5); assert len(got) == 1 and all(_sees(ww, got, h) or h["at"][0] - h["r"] >= got[0][0] + ww for h in (H_("a", .5, .1), H_("b", .66, .03)))      # no head stands half in
 
+    assert OF._cuts(None, ww, 4.5, {"mid": [.2, .5]})[0][0] == pytest.approx(.35 - ww / 2, abs=.01)      # nothing read: where the director set the deed (PHONE_STAGE_ON)
+    three = [H_("man", .38, .03), H_("girl", .6, .03), H_("god", .5, .05)]; got = OF._cuts({"heads": three, "does": [{"who": "god", "how": "hold", "hand": None}]}, ww, 4.5); assert len(got) == 1 and all(_sees(ww, got, h) for h in three)      # staged for the phone: all three in ONE look
     looks_right = {**H_("a", .5), "mouth": [.54, .45, .01]}; assert OF._cuts({"heads": [looks_right]}, ww, 2.0)[0][0] > OF._cuts({"heads": [H_("a", .5)]}, ww, 2.0)[0][0] + .02      # air before the face
 
 
