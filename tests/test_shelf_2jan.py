@@ -174,6 +174,7 @@ def test_films_of_its_own_kind_stand_beside_it_first():
     ago = lambda d: core.iso(core.now_utc() - d * D)
     core.store().append("Small_Watch", [{"ts": ago(d), "video_id": v, "title": t, "channel": v, "channel_id": v, "views": 900000, "published": ago(d), "length_s": 600} for v, t, d in (("a", "A big fight", 1), ("b", "Her last kiss", 5), ("c", "The girlfriend from tomorrow", 3))])
     assert BH.shelf_ids(None, "LOVE") == ["c", "b", "a"] and BH.shelf_ids() == ["a", "c", "b"]
+    assert BH._once([{"video_id": v, "title": v} for v in "abcab"]) == [("a", "a"), ("b", "b"), ("c", "c")]      # seen twice = its best place
 
 
 # ------------------------------------------------------------------ the title beside the cover that won; the Short's clothes

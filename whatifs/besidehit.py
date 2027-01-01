@@ -527,7 +527,14 @@ def _shelf_rows(now=None, kind=""):
         age = _age(c.get("published"), now)
         return c.get("length_s", 0) > 180 and _num(c.get("views")) >= SW.LONG_VIEWS and age is not None and 0 <= age <= SW.LONG_DAYS and not 0 < _num(c.get("multiple")) < SW.LONG_TIMES
     rows = own_kind_first(fresh(wave_rows(now)) + fresh([c for c in _candidates(now) if long_hit(c)]), kind)
-    return [(v, t) for v, t in {str(r["video_id"]): _title(r.get("title")) for r in reversed(rows)}.items() if v not in ours][::-1]
+    return [x for x in _once(rows) if x[0] not in ours]
+
+
+def _once(rows):
+    """[(video id, title)], each film at its first and best place."""
+    out = {}
+    for r in rows: out.setdefault(str(r["video_id"]), _title(r.get("title")))
+    return list(out.items())
 
 
 def shelf_ids(now=None, kind=""): return [v for v, _t in _shelf_rows(now, kind)]
@@ -537,7 +544,7 @@ def _short_rows(now=None):
     """[(video id, title)] of other people's Shorts that stood out in their own channel, the strongest first."""
     now = now or now_utc(); rows = [r for r in safe_rows("Small_Watch") if str(r.get("video_id") or "") and not r.get("purged") and 0 < _num(r.get("length_s")) <= 180]
     rows = [r for r in rows if (age := _age(r.get("published") or r.get("ts"), now)) is not None and 0 <= age <= 90]
-    return [(v, t) for v, t in {str(r["video_id"]): _title(r.get("title")) for r in sorted(rows, key=lambda r: (_num(r.get("multiple")), _num(r.get("views"))))}.items()][::-1]
+    return _once(sorted(rows, key=lambda r: (_num(r.get("multiple")), _num(r.get("views"))), reverse=True))
 
 
 def _shelf_thumb(vid, tall=False):
