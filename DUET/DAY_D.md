@@ -1,0 +1,4 @@
+# Day list D, in order (begun 08:20 UTC, 1 January)
+BEFORE EACH JOB: git fetch, then git ls-remote for its branch. If a -wip branch of that job has a commit younger than 60 minutes, somebody is at it: take the next job. Within ten minutes of starting push an empty first commit to your own -wip branch, so that others see it. When the list is done, look again every ten minutes.
+- DUET/JOB_116.md: START AT ONCE; last hour 11:45 UTC
+- DUET/JOB_115.md: from 13:15 UTC, the hostile reading of the third update; last hour 15:00 UTC
