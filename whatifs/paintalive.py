@@ -5,7 +5,7 @@
 # painting's place in the plan (layer["film"], paintlive.Layer); the camera, the effects, the words and the sound stay as planned.
 # Every no is a painting that stands still, as before: no credit, no key, no machine, a clip that cuts, melts or shows what was never there. It never holds a film and never
 # raises; a film asks once (a job killed on the way does not ask again).
-import copy, hashlib, json, os, re, shutil, time
+import copy, hashlib, json, math, os, re, shutil, time
 
 from whatifs.core import FAKE, S, log, scrub
 
@@ -1674,6 +1674,7 @@ def _stopped(p):
     return "" if MV.paid(p) else _braked(p)
 
 
+NO_LOOK = "no room for the one look at them"
 NO_MONEY = ("no room in this month's machine money", "it had to wait after it had asked")      # order's and step's words for a purse that is empty now
 def _rest_h(known, shut, silent=0):
     """The hours until a film's next ask. Long only where waiting brings something: the machine is shut to us, brought nothing home so many visits in a row (silent), or the month's money for it has no room now. A refused clip is asked for again at the next visit."""
@@ -1691,14 +1692,52 @@ def _open_row(p):
     except Exception: return False
 
 
-def _spent_out(p, known):
-    """Is the film's OWN machine money used up (PAINT_ALIVE_USD, counted over every month), so that no day and no new month brings another clip?"""
+def _cell_left(p):
+    """Has the film's own machine money (PAINT_ALIVE_USD, counted over every month and with what a killed job used) still room for one start and one scene?"""
     from whatifs import cloud_motion as CM, freemotion as FM
-    if known.get("why") != NO_MONEY[0]: return False
+    return film_usd() - FM.spent_usd(p["id"]) >= scene_usd() + CM.takes_s([], False) * CM.RATE * 1.15
+
+
+def own_mark():
+    """Our own movement as it is written now (whatifs/ownmove.py, asked by paintalive.order through the list of movers), as a mark; "" = it does not stand, or the cell MOVERS does not name it."""
     try:
-        if _open_row(p): return False      # a killed job's row stands at its most until it is settled (freemotion.settle_dead)
-        return film_usd() - FM.spent_usd(p["id"]) < scene_usd() + CM.takes_s([], False) * CM.RATE * 1.15
-    except Exception: return False      # what it has used could not be read: it asks again
+        from whatifs import movers as MV
+        if not MV.own_stands(): return ""
+        with open(MV._own().__file__, "rb") as f: return hashlib.sha256(f.read()).hexdigest()[:12]
+    except Exception: return ""
+
+
+def _makers_now(p, lacks):
+    """The bought makers of MOVERS that can be asked for this film now and carry the `lacks` scenes it still needs under its own stop, beside what order keeps free (its pays): none is bought for a film they cannot finish."""
+    try:
+        from whatifs import comicfilm as CF, eyemend as EYE, flowplan as FP, movers as MV
+        beside = FP.short_inr() + EYE.aside_inr(p) + looks_inr(1, True) + _last_looks_inr(p.get("seconds"))
+        return sorted(m for m in MV.able(p) if CF._fits(p, lacks * MV.inr(m) + beside, "pictures"))
+    except Exception as e: log(f"whether another maker can finish {p.get('id')} was not read ({type(e).__name__}): it waits", "WARN", p.get("id")); return []
+
+
+def way_back(p, new_month):
+    """Can a film whose machine money went with a killed job (_killed) go on? By the machine where its cell has room again; by our own movement or by a bought maker of MOVERS, when that is new to it, or once a month where it was not enough before."""
+    from whatifs import movers as MV
+    was = p["alive_killed"] if isinstance(p.get("alive_killed"), dict) else {}; own = own_mark()
+    try: left = not _open_row(p) and _cell_left(p)
+    except Exception: left = False      # nobody could read what it has used: it stays where it is
+    if left or own and (new_month or own != was.get("own", "")): return True
+    by = _makers_now(p, int(was.get("lacks") or MV.scenes_least())); return bool(by and new_month or set(by) - set(was.get("by") or ()))
+
+
+def _used_up(p):
+    """Is its own machine money used up, and no killed job's row still open (it stands at its most until it is settled, freemotion.settle_dead)? What could not be read is not used up: it asks again."""
+    try: return not _open_row(p) and not _cell_left(p)
+    except Exception: return False
+
+
+def _spent_out(p, known, real=True):
+    """Is the film's OWN machine money used up (PAINT_ALIVE_USD, counted over every month), so that no day and no new month brings another clip?
+    For a film a killed job emptied that holds too where its visit had another reason and no clip came to be judged (real): our own movement was asked for it and brought nothing."""
+    from whatifs import movers as MV
+    if known.get("why") != NO_MONEY[0] and (real or known.get("why") in (*NO_MONEY, NO_LOOK) or not _killed(p) or MV.paid(p)): return False      # a bought maker stands behind it: only order says when that one has nothing left to take either (NO_MONEY), not a visit without time or without a judge
+    return _used_up(p)
 
 
 def _killed(p):
@@ -1734,7 +1773,7 @@ def _enough(p, painted, known, lines=(), more=None):
         h = _rest_h(known, shut, p["alive_silent"])
         if h > ASK_REST_H and _open_row(p): h = ASK_REST_H      # a killed job's row is settled after some hours: the film is there when it is, for each rest holds every film
         wait(f"{1 - s:.0%} of its views do not move yet ({why}): the rest is asked for again " + (f"in {h:.0f} hours, when the machine may be open again" if h > ASK_REST_H else "at the next visit") + (f", ask {asks} of {DAYS_MOST}" if real else f"; no clip came to be judged, {asks} asks were made"), h)
-    if out_ := _spent_out(p, known): asks = p["alive_asks"] = max(asks, DAYS_MOST); why = known["why"] = "its own machine money is used up"      # this visit is its last: told by its neighbours where they can, else private with its card
+    if out_ := _spent_out(p, known, real): asks = p["alive_asks"] = max(asks, DAYS_MOST); why = known["why"] = "its own machine money is used up"      # this visit is its last: told by its neighbours where they can, else private with its card
     late = more and not p.get("other_asked") and SH.time_left_min() is not None and SH.time_left_min() < MINUTES      # its last ask needs an hour of its own
     if not out_ and (asks if s < MOVING_LEAST else p["alive_days"]) <= DAYS_MOST and (late or _left(painted, known)): p.pop("alive_held", None); again()      # a film that moves enough waits for no more real asks: a shut machine holds it only so many visits
     if more and not shut and (not p.get("other_asked") or asks < DAYS_MOST):
@@ -1749,8 +1788,8 @@ def _enough(p, painted, known, lines=(), more=None):
         known.pop("cut")
         if more and _left(painted, known, "o"): p.pop("alive_held", None); again()
         _hold(p, why); wait(f"only {s:.0%} of its views move and nothing more can be asked for them ({why}): it waits for a mend")
-    if out_ and _killed(p):      # its machine money went with a killed job, by no fault of its pictures: held with all it has, then laid aside, and not taken again until PAINT_ALIVE_USD is higher (comicfilm._its_turn_again); never locked
-        known.pop("cut"); p["alive_killed"] = film_usd(); _hold(p, why); wait(f"only {s:.0%} of its views move and a killed job used its share ({why}): it waits with all it has")
+    if (out_ or _used_up(p)) and _killed(p):      # its machine money went with a killed job, by no fault of its pictures, and no month brings it back: laid aside at once with all it has (comicfilm._waited_out), in nobody's place, until there is a way to go on (way_back); never locked
+        known.pop("cut"); lacks = max(1, math.ceil((MOVING_LEAST - s) * sum(1 for _ in views(painted["plans"])) - 1e-9)); p["alive_killed"] = {"own": own_mark(), "by": _makers_now(p, lacks), "lacks": lacks}; _hold(p, why); wait(f"only {s:.0%} of its views move and a killed job used its share ({why}): it waits with all it has")
     from whatifs import lookfirst as LF
     p["still"], p["still_by"], p["still_sign"] = True, "clips", LF.sign(); p.pop("alive_held", None); CF._keep(p)      # still_sign: how its orders were written (comicfilm._unmoved)
     try:
@@ -1865,7 +1904,7 @@ def step(p, script, v, wd, take=None, ask=None):
                 CF._pays(p, "the look at its moving pictures", looks_inr(_lots(painted, had), isinstance(painted.get("flow"), dict)), "pictures")
                 PF.fetch_fields(script, wd, p); p["alive_asked"] = True; CF._keep(p)      # its own mark and not CF._sent: a call that went out is asked twice there and then holds its film, this one may do neither
                 known = order(p, script, wd, take, ask, had=had)
-            except CF.Held: known = {**(had or {}), "why": brake or "no room for the one look at them"}
+            except CF.Held: known = {**(had or {}), "why": brake or NO_LOOK}
             except CF.Waits:
                 if not p.get("alive_asked"): raise      # the month's own door, before anything was asked
                 known = {**_paid(p, had), "why": "it had to wait after it had asked"}

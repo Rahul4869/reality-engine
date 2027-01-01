@@ -102,13 +102,15 @@ def _row_told(p):
 def _its_turn_again(d, now):
     """K53: may the idea of a film laid aside (_lay_aside) be taken again: a film was made since, or a new month began? Not one the brake stopped each time it came back: it would hold the one place for a day and ask nothing new."""
     from whatifs import paintalive as PA
-    if any(int(x.get("brake_again") or 0) >= BRAKE_AGAIN_MOST and _brake_stands(x) or x.get("alive_killed") and PA.film_usd() <= float(x["alive_killed"]) for _r, x in papers() if d.get("kept") and x.get("id") == d["kept"]): return False
-    t = parse_iso(d.get("laid"))
-    return not t or (now.year, now.month) > (t.year, t.month) or any(str(r.get("short_id") or "").startswith("made") and (parse_iso(x.get("closed")) or t) > t for r, x in papers())
+    old = next((x for _r, x in papers() if d.get("kept") and x.get("id") == d["kept"]), {}); t = parse_iso(d.get("laid")); later = not t or (now.year, now.month) > (t.year, t.month)
+    if old.get("alive_killed"): return PA.way_back(old, later)      # its machine money went with a killed job: no film made since and no new month alone brings it on
+    if int(old.get("brake_again") or 0) >= BRAKE_AGAIN_MOST and _brake_stands(old): return False
+    return later or any(str(r.get("short_id") or "").startswith("made") and (parse_iso(x.get("closed")) or t) > t for r, x in papers())
 
 def _again_due(now):
     """(row, its json) of the idea whose film was laid aside and whose turn has come again, the longest aside first; else None."""
-    P = papers(); have = {d.get("id") for _r, d in P}
+    P = papers(); have = {d.get("id") for _r, d in P}; lost = {d.get("id") for _r, d in P if d.get("alive_killed")}
+    if first := sorted([(r, d) for r, d in ideas(now) if d.get("laid") and d.get("kept") in lost], key=lambda x: x[1]["laid"]): return first[0]      # a film a killed job stopped has its way back: before every other
     back = max((t for _r, d in P if (t := parse_iso(d.get("laid_back")))), default=None)      # between two of them another film is made: a new month must not stand them all in a row
     if back and (_line() or _ready() or _ordered() or _unwritten(now)) and not any(str(r.get("short_id") or "").startswith("made") and (parse_iso(d.get("closed")) or back) > back for r, d in P): return None
     return next(iter(sorted([(r, d) for r, d in ideas(now) if d.get("laid") and d.get("kept") in have], key=lambda x: x[1]["laid"])), None)
@@ -435,7 +437,7 @@ def _revive(w, now):
     if d.pop("laid", None): old["laid_back"] = iso(now)
     if old.pop("alive_brake", None): old["brake_again"] = int(old.get("brake_again") or 0) + 1      # its next go asks the ways that are left ("ways" in its archive); alive_days stays: by it the paid clips are read back
     d.pop("kept")      # used up: the idea's row is written without it (_take), and only a new giving up for waiting names a paper again
-    for k in ("closed", "stuck", "marks", "after", "ours", "pic_since", "pic_waited_h", "budget_sig", "idea_back", "owed", "over", "held_since", "alive_held", "alive_silent", "void_looks", "void_doors"): old.pop(k, None)
+    for k in ("closed", "stuck", "marks", "after", "ours", "pic_since", "pic_waited_h", "budget_sig", "idea_back", "owed", "over", "held_since", "alive_held", "alive_silent", "alive_killed", "void_looks", "void_doors"): old.pop(k, None)
     if f"{old.get('out')}@{_of(old)}" in (old.get("asked_again") or ()): old.pop("out")      # a call two killed jobs lost is asked anew, inside the same stop
     old.update(idea=row["id"], jobs=0, begun=iso(now), tries=int(old.get("tries") or 1) + 1)
     if old.get("step") in AHEAD_STEPS: old.update(step="script", stock=True); old.pop("picked", None)      # a paper written ahead: the film writes it on, from what is kept
@@ -4411,6 +4413,13 @@ def _months_money(why):
     from whatifs import steward as STW
     return why.startswith(("money", "no machine time")) or "money:" in why or STW.account_fault(why) == "money"
 
+def _lost_line(title): return f"The film '{title}' waits: a machine job that broke off used up its share of the film machine. Everything paid for it is kept, it takes no other film's place, and it goes on by itself as soon as its scenes can be moved in another way. Nothing for you to do."
+
+def lost_lines(now=None):
+    """The weekly paper: each film that waits so, one line."""
+    wait = {d["kept"] for r in ST.rows(IDEA) if (d := _js(r)).get("state") == "waiting" and d.get("laid") and d.get("kept")}
+    return [_lost_line(d.get("title") or d["id"]) for _r, d in papers() if d.get("alive_killed") and d.get("id") in wait]
+
 def _lay_aside(p, why, now, unseen=False):
     """K53: a paid film that still waits WAIT_D days after it was held, not for the month's money: put aside with everything paid for kept - its idea keeps its paper ("kept", _revive) - so that the
     next film begins. It is tried again after the next film is made and at each new month (_its_turn_again), and nothing of it is bought again. One plain card."""
@@ -4426,9 +4435,9 @@ def _lay_aside(p, why, now, unseen=False):
         p.pop("verdict", None); p["door"] = False
         if str(next((r.get("status") for r in store().rows("Specials") if str(r.get("id")) == p["id"]), "")).startswith("FILE_HELD (no film verdict"): store().update("Specials", "id", p["id"], {"status": DOOR.NO_VERDICT})
     _close(p, f"none: laid aside: {why}", now); log(f"comic film {p['id']}: laid aside, what is paid is kept, the last wait: {scrub(why)[:200]}", "WARN", p["id"])
-    title = p.get("title") or p["id"]; brake = p["alive_brake"] if _brake_stands(p) else None; last = brake and int(p.get("brake_again") or 0) >= BRAKE_AGAIN_MOST
-    key = f"comic_{'unseen' if unseen else 'brake_last' if last else 'brake' if brake else 'aside'}|{p['id']}"
-    line = (f"Nobody could watch the film '{title}' yet, so it is not put up. It is asked again by itself." if unseen else
+    title = p.get("title") or p["id"]; lost = bool(p.get("alive_killed")); brake = p["alive_brake"] if not lost and _brake_stands(p) else None; last = brake and int(p.get("brake_again") or 0) >= BRAKE_AGAIN_MOST
+    key = f"comic_{'unseen' if unseen else 'lost' if lost else 'brake_last' if last else 'brake' if brake else 'aside'}|{p['id']}"
+    line = (f"Nobody could watch the film '{title}' yet, so it is not put up. It is asked again by itself." if unseen else _lost_line(title) if lost else
             f"The film '{title}' is set aside: the machine that moves its pictures did not make them well enough ({brake.get('no')} of its first {brake.get('of')} scenes were refused). Everything paid for it is kept. The next film goes on by itself" + (", and this one waits until its pictures can be moved in another way." if last else ", and this one is tried again after that and at each new month.") if brake else
             f"The film '{title}' is set aside for now: it could not go on. Everything paid for it is kept. The next film goes on by itself, and this one is tried again after that and at each new month. Nothing for you to do.")
     try:
@@ -4442,7 +4451,7 @@ def _waited_out(p, why, now, own=False):
     """None = the film waits on; else it was given up (the run's record). own = the film's own stop stands in the way (Held), not the month's money."""
     from whatifs import paintalive as PA
     held = p.get("alive_held") if isinstance(p.get("alive_held"), dict) else {}
-    if not own and str(held.get("why") or "-") in why and (since := parse_iso(held.get("since"))) and now - since >= dt.timedelta(hours=PA.HELD_MOST_H) and _voice_paid(p): return _lay_aside(p, why, now)      # it waits for a mend of its orders or its paintings, not for a day: the next film begins, this one keeps all it has
+    if not own and str(held.get("why") or "-") in why and (since := parse_iso(held.get("since"))) and now - since >= dt.timedelta(hours=0 if p.get("alive_killed") else PA.HELD_MOST_H) and _voice_paid(p): return _lay_aside(p, why, now)      # it waits for a mend of its orders or its paintings, not for a day: the next film begins, this one keeps all it has
     if not _dry(p, now): return None
     if not own and _voice_paid(p):      # held, with one plain card: it stays the film in the making, so it is finished first (over its own stop no money ever comes: K30's rule below)
         from whatifs import flowplan as FP
@@ -4868,7 +4877,8 @@ def above(now):
 def room(now):
     """May one more film be begun: inside the month's count and the week's pace, and not while the money used is ahead of the days (facts.held). One given up frees its place in the week; two given up in a row do not: whatever refuses them may refuse every film, and each is paid."""
     from whatifs import facts as FCT, governor as G
-    P = papers(); done = sorted(((parse_iso(d.get("closed")) or parse_iso(r.get("ts")) or now, str(r.get("short_id")).startswith("none")) for r, d in P if str(r.get("short_id") or "").split(":")[0] in ("made", "none")), key=lambda x: x[0])
+    P = [x for x in papers() if not (x[1].get("alive_killed") and str(x[0].get("short_id") or "").startswith("none"))]      # a film a killed job stopped holds nobody's place: it is no film that was refused
+    done = sorted(((parse_iso(d.get("closed")) or parse_iso(r.get("ts")) or now, str(r.get("short_id")).startswith("none")) for r, d in P if str(r.get("short_id") or "").split(":")[0] in ("made", "none")), key=lambda x: x[0])
     row = len(done) > 1 and all(no for _t, no in done[-2:])
     week = sum(1 for r, d in P if (_alive(r) or row and str(r.get("short_id") or "").startswith("none")) and (t := parse_iso(d.get("begun") or r.get("ts"))) and now - t < dt.timedelta(days=7))
     from whatifs import paintalive as PA

@@ -132,7 +132,7 @@ def test_the_first_try_of_every_shot_comes_before_a_second_of_any(tmp_path):
     (tmp_path / "in.json").write_text(json.dumps(p)); code = ("import json, sys, cloud_motion as C; C.GEN = {k: 400 * 24 / 49 for k in C.GEN}; C.TAKES_LOAD_S = 0\n"
                                                               "for x in C.takes(json.load(open(sys.argv[1]))): x.pop('mp4', 0); print(json.dumps(x))")
     e = subprocess.run([sys.executable, "-c", code, str(tmp_path / "in.json")], env=dict(os.environ, PYTHONPATH=FAKES + os.pathsep + os.path.join(ROOT, "whatifs"), FREE_MOTION_WEIGHTS=str(tmp_path)), capture_output=True, text=True)
-    x = [json.loads(q) for q in e.stdout.splitlines()]; assert [(q["i"], q["take"]) for q in x if "i" in q] == [(0, 0), (1, 0)] and x[-1] == {"end": "stop"}, e.stderr[-600:]
+    x = [json.loads(q) for q in e.stdout.splitlines()]; assert [(q["i"], q["take"]) for q in x if "i" in q] == [(0, 0), (1, 0)] and {k: v for k, v in x[-1].items() if k != "mem"} == {"end": "stop"}, e.stderr[-600:]
 
 
 # ------------------------------------------------------------------ the stops, all asked before a machine
