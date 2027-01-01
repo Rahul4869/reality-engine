@@ -1,7 +1,7 @@
 # Report, job 107: alone for months without a flood of cards, and no door shut for good
 
 Branch duet/job107-quiet-alone from duet/job104-mends-b (duet/job106-one-line did not exist at the start; day list C names job 104's branch).
-Red = tests/test_job107_quiet_alone.py on a git-archive copy of job 104's last commit (02d3272); green = here. 8 of its 9 tests red there; the 9th
+Red = tests/test_job107_quiet_alone.py on a git-archive copy of job 104's last commit (02d3272); green = here. 9 of its 10 tests red there; the 10th
 (drift.gone tells once a day) is the road point 3 leads into and was green before. Packages of DAY_RULES installed (the owner's yes, 03:24 UTC).
 
 1. THE FLOOD. whatifs/notify.py:812 away(): a card that asks has waited 3 days (AWAY_DAYS) and he answered nothing since (a tap or typed answer;
@@ -21,7 +21,8 @@ Red = tests/test_job107_quiet_alone.py on a git-archive copy of job 104's last c
    same kind of call that failed: a free read of that platform's own account id (IG_USER_ID / FB_PAGE_ID), never /me, never a post; while it fails,
    meta_keys.remind keeps ONE open card (kind meta_key_renewal, which rings through its GitHub issue as job 97 set); the day it answers the mark goes and
    the card closes. Tests: test_a_190_on_instagram_stops_instagram_alone_and_facebook_goes_on, test_the_test_asks_the_kind_of_call_that_failed_... (red).
-   What waited then goes out by release.settle's own order and pace (_trim_meta_backlog keeps the newest two a platform): NOT re-proven here.
+   release._trim_meta_backlog leaves a platform that still waits alone, settle skips by each platform's mark: test_what_waits_for_a_refused_platform_...
+   (red). What waited then goes out by settle's own order and pace (the newest two a platform, nothing twice); that pace itself is not re-proven here.
 3. THE JUDGE'S MODEL IS GONE. whatifs/models.py:1812 _look_gone: a look (ask_vision, ask_video: the Shorts' and the films' eyes) whose model answers 404
    walks the road a text call walks: models._refresh_models -> discover_models -> drift.revive, the role's next model of its OWN tier that answers a
    one-token call is switched in and the look is asked once more; none = drift.gone, one card the same day. The settings hold no "second model" cell,

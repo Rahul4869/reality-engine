@@ -160,3 +160,15 @@ def test_three_days_without_an_answer_end_the_24_hours_of_post_by_hand(monkeypat
     assert SH._too_late({"SH9"}, NOW) == film                                                                          # away: it goes up at its own hour, without the 24 hours
     monkeypatch.setattr(REL, "_near", lambda sid, now: True)
     assert SH._too_late({"SH9"}, NOW) is None                                                                          # never beside another film of ours
+
+
+def test_what_waits_for_a_refused_platform_is_kept_until_it_answers_again(monkeypatch):
+    from whatifs import meta_keys as MK, release as REL
+    MK.mark_dead(MK.PAGE, platform="instagram")
+    for n, sid in enumerate(("SA", "SB", "SC")):
+        core.store().append("Specials", [{"id": sid, "kind": "short", "made": core.iso(NOW - dt.timedelta(hours=10 - n))}])
+        for p in ("instagram", "facebook"): REL._wait_for_meta(sid, p, None, NOW)
+    REL._trim_meta_backlog(NOW)
+    states = {(r["id"], r["platform"]): r["state"] for r in REL.records()}
+    assert all(states[(s, "instagram")] == REL.RETRY for s in ("SA", "SB", "SC"))                                         # Instagram still refuses: all three wait for it
+    assert states[("SA", "facebook")] == REL.SKIPPED and states[("SC", "facebook")] == REL.RETRY                              # Facebook answers: only its two newest go, nothing twice

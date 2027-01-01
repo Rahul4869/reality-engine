@@ -1001,6 +1001,7 @@ def _trim_meta_backlog(now):
         return
     made = {r["id"]: r.get("made") or r.get("ts") for r in st.rows("Specials") if r.get("id")}
     for platform in ("instagram", "facebook"):
+        if MK.dead(MK.PAGE, now, platform): continue      # job 107 (2): a platform that still waits keeps what waits for it
         reels = [(made.get(r["id"]) or r.get("ts") or "", r["id"], False, r)
                  for r in waiting if r["platform"] == platform]
         slides = [(r.get("ts") or "", r["episode_id"], True, r) for r in carousels] if platform == "instagram" else []
@@ -1739,8 +1740,8 @@ def settle(now=None):
         except Exception as e: log(f"release settle of {sid}: its waiting records were not ended: {scrub(e)[:160]}", "WARN", sid)
         waits_for_meta = any(_meta_pending(r) for r in recs.values())
         if not t0 or _past(t0, recs.get("youtube"), now) and not (waits_for_meta or DOOR.hand_in(sid)): continue
-        if waits_for_meta and MK.dead(MK.PAGE, now) and all(
-            r.get("state") in FINAL or _meta_pending(r) for r in recs.values()
+        if waits_for_meta and all(      # job 107 (2): each waiting platform by its own mark
+            r.get("state") in FINAL or _meta_pending(r) and MK.dead(MK.PAGE, now, r.get("platform")) for r in recs.values()
         ):
             continue      # past the ladder's window nothing is sent any more - but what a person put up is opened (its card says so), and a film of the present channel that YouTube never had is still sent
         try:
