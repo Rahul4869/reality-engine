@@ -13,7 +13,7 @@
 # ElevenLabs' own v4 page (best practices): audio tags [whispers] [sighs] [exhales] [curious] [excited] [laughs] ...; "Capitalization increases
 # emphasis"; no SSML. Only those tags are written (TAGS_USED); pace stays the pipeline's own pauses (the schema has no speed).
 from __future__ import annotations
-import datetime as dt, difflib, hashlib, io, json, math, os, re, subprocess, threading
+import contextlib, datetime as dt, difflib, hashlib, io, json, math, os, re, subprocess, threading
 import numpy as np
 from whatifs.core import S, env, log, cost, FAKE, WORK, scrub, month_entries, now_utc, iso, parse_iso, store, set_setting, safe_append, flush_costs, DEFAULTS
 
@@ -36,6 +36,7 @@ ENDS = {old: new for new, (_id, old) in LASTING.items() if old != new}      # a 
 DEFAULT_VOICE = str(DEFAULTS["SHORT_VOICE_D"][0]).partition("|")[2]      # his pick for the Shorts, named in ONE place (core.py, cell SHORT_VOICE_D); any voice nobody knows falls to it
 DOC_VOICES = tuple(LASTING)                             # the voices known here when fal's live schema cannot be read
 SHORT_PICKS = ("Darian", "Sawyer", "Eldrin")            # his ear, 22 Dec 2026 (item 1057): who speaks a Short, in this order - a refused voice's place is taken by the next one
+WOMEN = ("Alicia", "Jade", "Elara", "Talia", "Maisie", "Florence")      # the lasting voices that are women
 CLOSEST = {"Eldrin": "Sawyer", "Sawyer": "Darian", "Darian": "Sawyer", "Finley": "Eldrin", "Caleb": "Eddie", "Lawrence": "Warren", "Alicia": "Elara", "Jade": "Talia", "Elara": "Jade", "Florence": "Alicia", "Wyatt": "Caleb"}      # a long video's ONE stand-in
 TAGS_USED = ("[whispers]", "[sighs]", "[exhales]", "[curious]", "[excited]", "[laughs]")      # each one on ElevenLabs' v4 list
 MOOD = {"A": "Beat-led instrumental underscore for a short science story: a dry, tight pulse of drums, plucked notes and short bass notes that builds "
@@ -150,6 +151,7 @@ def _voice_id(name): return LASTING[name][0] if name in LASTING else name      #
 def stand_in(out, short=False):
     """LASTING VOICES: who speaks next once the voices `out` were refused (the first of them is the voice that was asked); '' = nobody is left. A Short:
     the next of SHORT_PICKS; a figure of a story ("figure"): the one closest to it. A long video: ONE voice - the lasting one that follows an old voice, or the closest to a lasting one."""
+    if short and short != "figure" and _TELLS and voice_name(_TELLS[-1]) == out[0]: return next((v for v in (CLOSEST.get(out[0]), *(("Elara", "Florence", "Alicia") if out[0] in WOMEN else SHORT_PICKS)) if v and v not in out), "")      # a woman's story stays with a woman
     if short and short != "figure": return next((v for v in SHORT_PICKS if v not in out), "")
     if short and len(out) == 1:      # a figure: never the one who tells the film (26 Dec 2026)
         tells = short_voice() or DEFAULT_VOICE; return next((v for v in (CLOSEST.get(out[0]), "Caleb", "Eddie", *LASTING) if v and v != tells and v not in out), "")
@@ -252,11 +254,20 @@ def _voice_answer(row, choice):
     return f"done: {v} speaks your Shorts from the next one on"
 
 # ---------------------------------------------------------------- the voices of a narration
+_TELLS = []      # the voice of the film in the making that is told by somebody else than the cell's narrator (comicfilm.narrator)
+@contextlib.contextmanager
+def told_by(name):
+    """Inside it `name` is the narrator, for the voices, for whom no figure may sound like and for who stands in; "" = the cell's."""
+    if name: _TELLS.append(name)
+    try: yield
+    finally:
+        if name: _TELLS.pop()
+
 def short_voice():
     """Item 874 ("Switch to George"): the ElevenLabs voice of EVERY Short, whatever its format - the name in cell SHORT_VOICE_D. '' = the cell names none."""
     from whatifs import looks as LK
     kind, name = LK.voice_pick()
-    return name if (LK.VOICE_KINDS.get(kind) or ("",))[0] == "eleven" else ""
+    return (_TELLS[-1] if _TELLS else name) if (LK.VOICE_KINDS.get(kind) or ("",))[0] == "eleven" else ""
 
 def _gender(gvoice):
     try:

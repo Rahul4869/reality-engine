@@ -857,7 +857,7 @@ def begin(p, script, v, wd, paper, ask=None):
         feel = {i: CW.felt_face(dict(l, face="" if l.get("face") == "calm" else l.get("face"))) for i, l in enumerate(script.get("lines") or [])}      # "calm" is the line form's filler, no feeling
         paper = [dict(r, face=feel[r.get("line")]) if feel.get(r.get("line")) else r for r in paper]
         from whatifs import eleven as EL
-        cast_of = CF.paper_people(script.get("paper"), script.get("lines"), EL.short_voice() or EL.DEFAULT_VOICE)
+        cast_of = CF.paper_people(script.get("paper"), script.get("lines"), CF.narrator(p, script.get("paper")))
         part1 = part1_pages(p, script, wd)
         try:
             with PP.carried(PF.sheets_carried(p)): purse = PF._sheet_purse(p)      # gated on the sheets its money carries, not on all the cell allows: has and most below fit them
