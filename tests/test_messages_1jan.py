@@ -99,6 +99,36 @@ def test_a_card_says_what_each_of_its_taps_does():
     assert PL.words(row(("Use the preview", "PREVIEW judge"), ("OK", "OK"), kind="model_preview_only"))["means"] == "Use the preview: the pipeline works with it from now on. OK: nothing changes."
     assert "means" not in PL.words(row(("Turn it", "AN UNKNOWN VERB"), ("OK", "OK"))) and "means" not in PL.words(row(("OK", "OK")))      # a tap nobody described says nothing wrong; the card's own text stands under it
 
+def test_two_duties_do_not_stand_under_one_title():
+    from whatifs import plain as PL
+    say = lambda k, t: PL.words({"kind": k, "text": t, "buttons": json.dumps([["Done", "DONE"]]), "default_action": "it waits"})["title"]
+    assert say("duty", "Open Studio: any warning, claim or message? https://studio.example : look at the bell.") == "Open Studio: any warning, claim or message?"
+    assert say("recharge", "Recharge Claude: USD 20 (about Rs 2,378) for a month. The free credit ends on 10 January; then it stops.") == "Recharge Claude: USD 20 (about Rs 2,378) for a month"
+    assert say("duty", "LATE - a duty of yours was due on 2026-12-12 and is not done: Renew the key of the mail. It ends soon.") == "Renew the key of the mail"
+    assert say("duty", "x" * 200) == "A dated duty of yours"
+
+# ------------------------------------------------------------------ 4b. a card whose matter is over does not stay
+def test_a_stop_of_last_month_and_a_duty_another_credit_pays_close_by_themselves(few, monkeypatch):
+    from whatifs import governor as G, settle as SET
+    from whatifs.org import finance as FI
+    now = core.parse_iso("2027-01-01T04:00:00Z"); monkeypatch.setattr(G, "now_utc", lambda: now); monkeypatch.setattr(FI, "free_until", lambda n=None: "2027-01-10")
+    row = lambda kind, key: {"kind": kind, "dedupe_key": key, "text": "x"}
+    assert SET.settled(row("pipeline_stop", "pipeline_stop|machine_base|2026-12")) == SET.settled(row("pipeline_stop", "pipeline_stop|machine|2026-12")) == "its month is over"
+    for key in ("pipeline_stop|machine_base|2027-01", "pipeline_stop|fails", "pipeline_stop|channel_unnamed", "pipeline_stop|stall|2026-11-10T14:50:00Z"): assert SET.settled(row("pipeline_stop", key)) == "", key      # a stop that lasts is never closed by the calendar
+    assert SET.settled(row("duty", "duty_late|2026-12-12|Claude API credit: the line ends 13 Dec")) == "a later free credit pays Claude now"
+    assert SET.settled(row("duty", "duty_late|2026-12-12|Renew the key")) == SET.settled(row("duty", "studio_look")) == ""
+    monkeypatch.setattr(FI, "free_until", lambda n=None: "2026-12-12"); assert SET.settled(row("duty", "duty_late|2026-12-12|Claude API credit: the line ends 13 Dec")) == ""      # nothing pays: it stays his
+
+def test_one_matter_stands_once_in_needs_you_and_a_pause_says_no_false_cause(few, monkeypatch):
+    monkeypatch.setattr(DS, "_balance_rows", lambda: [{"id": "claude", "name": "Claude", "state": "LOW", "until": "2027-01-10", "url": ""}])
+    assert [n["kind"] for n in DS._needs_list(True)].count("balance") == 1      # alone it is said
+    NT.send("recharge", "Recharge Claude: USD 20 for a month. The free credit ends on 10 January.", [("Seen", "SEEN")], tier="now", default="the stand-in writes", dedupe_key="recharge|claude_end|2027-01-10")
+    assert [n["kind"] for n in DS._needs_list(True) if n["kind"] in ("balance", "recharge")] == ["recharge"]
+    NT.send("pipeline_stop", "No long video was made in 7 days. The pipeline tries again at every run.", tier="now", dedupe_key="pipeline_stop|stall|never")
+    seen = lambda: any("No long video was made" in i["text"] for i in DS._info_list(True, [])[0])
+    monkeypatch.setattr("whatifs.manage.paused", lambda: False); assert seen()
+    monkeypatch.setattr("whatifs.manage.paused", lambda: True); assert not seen()
+
 # ------------------------------------------------------------------ 5. the auditor: the films of the story road, monthly from its day, a second look when the first saw hardly a film
 T = lambda d, m=1: dt.datetime(2027, m, d, 17, 30, tzinfo=dt.timezone.utc)
 

@@ -39,7 +39,7 @@ TABLE = {
     "end_screen": (APPROVE, "{video}: its end screen", "do the steps it names, then tap {labels}", FREE, "{default}"),
     "shorts_kept": (APPROVE, "A Short is kept back", "Post it sends it out; Keep it keeps it back", FREE, "it stays kept back"),
     # money that will stop videos
-    "recharge": (MONEY, "A balance needs you", "recharge it on its own page", "what you add", "the work that needs it waits"),
+    "recharge": (MONEY, "A balance needs you", "open the page, recharge there, then type the new balance under Money; Seen only puts the card away", "what you add", "{default}"),
     "drive_full": (MONEY, "Your Google Drive is full", "make room in Drive", FREE, "no new Short is started until there is room"),
     "sheet_full": (DEADLINE, "Your Google Sheet is nearly full", "copy the Sheet, then delete the oldest rows of its fullest tab", FREE, "you are reminded next month"),
     "backup_bad": (DEADLINE, "A backup of your Google Sheet is not whole", "make a copy of the Sheet by hand: File, then Make a copy", FREE, "the next weekly backup is tested"),
@@ -49,7 +49,7 @@ TABLE = {
     "voice_budget": (MONEY, "Set the budget for a new voice", "{labels}", "the amount you set, from the month's money", "{default}"),
     "budget": (MONEY, "New tools wait for money", "{labels}", "the amount on the button, from the month's money", "{default}"),
     "budget_all": (MONEY, "Rs 20,000 a month for everything", "{labels} sets the month's money to Rs 20,000", "Rs 20,000 a month in all. {parts}", "{default}"),      # T27 of job 26: his one tap of TAP_FIGURES section 1
-    "google_credit": (MONEY, "Your Google credit", "{labels} says it is claimed; it counts once Google's bill shows it", FREE, "{default}"),      # ruling 9 (a); P1 B
+    "google_credit": (MONEY, "Your Google credit", "{labels}: tap it once the credit is there; it counts when Google's bill shows it", FREE, "{default}"),      # ruling 9 (a); P1 B
     "google_proof": (MONEY, "Does Google's bill show your credit?", "{labels}, from your dashboard", FREE, "{default}"),      # P1 B (finance.google_proof_card)
     # any other choice
     "org_lever": (DEADLINE, "A setting change needs your OK", "Approve makes the change; Reject keeps it as it is", FREE, "{default}"),
@@ -88,7 +88,7 @@ TABLE = {
     "longcold_phone": (DEADLINE, "Put long films up from your phone", "tap it, and each long film comes to you to upload", FREE, "{default}"),      # 27 Dec 2026
     "post_film": (OPEN, "A film to post by hand", "put its file up as private; the pipeline writes the words and opens it", FREE, "{default}"),
     "cover_swap": (DEADLINE, "A second cover for {video}", "show the second cover, or keep the first", FREE, "{default}"),
-    "duty": (OPEN, "A dated duty of yours", "do it, then tap Done", FREE, WAITS),
+    "duty": (OPEN, "A dated duty of yours", "do what it says, then tap Done", FREE, WAITS),
     "split": (DEADLINE, "How many Shorts this month", "{labels}", FREE, "{default}"),
     "clip_price": (DEADLINE, "A clip price changed", "{labels}", FREE, "{default}"),
     "scout_price": (DEADLINE, "A price changed", "{labels}", FREE, "{default}"),
@@ -168,6 +168,14 @@ def means(row):
     if not out or any(not w and not k for (_l, w), k in zip(out, seen)) or all(seen): return ""
     return " ".join(f"{l}: {w or 'nothing changes'}." for l, w in out)
 
+OWN_TITLE = ("duty", "recharge")      # 1 Jan 2027: two duties stood under one title, "A dated duty of yours": what it is stands in the card's own first sentence
+
+def own_title(row):
+    """The card's own first sentence, when it is short enough for a title; else ""."""
+    t = re.sub(r"^LATE - a duty of yours was due on [\d-]+ and is not done: ", "", " ".join(str(row.get("text") or "").split()))
+    s = re.match(r"(.{8,80}?)(?:[.!]|(\?))(?= |$)", t)
+    return s.group(1) + (s.group(2) or "") if s and "http" not in s.group(1) else ""
+
 def words(row, now=None, **vals):
     """The row's plain words: {title, tap, cost, leave, rank}. `row` is a row of Owner_Actions (or a dashboard card with `kind`); `vals` add figures."""
     from whatifs import notify as NT
@@ -184,6 +192,8 @@ def words(row, now=None, **vals):
          "when": NT.his_time(t) if t else "", "labels": " or ".join(lab) if lab else "open it and read it", **vals}
     if rank == DEADLINE and not t: rank = OPEN
     out = {k: _fill(x, v).strip() for k, x in (("title", title), ("tap", tap), ("cost", cost), ("leave", leave))}
+    if kind == "recharge" and default and not vals: out["leave"] = default      # it happens when the balance ends, not when the card does
+    if kind in OWN_TITLE and not vals: out["title"] = own_title(row) or out["title"]
     out["title"] = out["title"][:1].upper() + out["title"][1:]
     out["leave"] = out["leave"] or WAITS
     if tap == "{labels}" and not vals and (said := means(row)): out["means"] = said
