@@ -167,7 +167,8 @@ def carried(lid, now=None):
     now = now or now_utc()
     try:
         if G.long_first() and free_most() and PA.planned():      # a Short of its film's own paintings asks no dollar and no painting, only its few rupees (governor.SHORT_ASKS_INR): they must be over once every film still to come keeps its whole price, and those without one their first Short
-            *_x, over = _after_firsts(now)
+            _n, firsts, _m, _i, over = _after_firsts(now)
+            if PA.own_only(): over += _first_owed(now) * FP.short_inr() + firsts * G.film_short_inr()      # 1 Jan 2027, seen in a lived week: kept for the first Shorts of every film still to come, this held every second one while the month had Rs 200 over. A first Short is asked nothing and always goes, so nothing is kept for it; the films to come keep their whole price
             if not G.costs_unread() and over + FP.short_inr() >= -1e-9 and CF._had(lid) + G.SHORT_ASKS_INR <= _film_stop(lid) + 1e-9: return True
             if PA.own_only(): return False
         if not (PA.by_machine() and G.long_first()): return True

@@ -180,3 +180,10 @@ def test_only_the_eldest_film_in_the_making_counts_and_only_among_films_to_come(
     paper("ELDEST", h(20), ""); pay("ELDEST", 300.0, h(19)); paper("YOUNGER", h(10), ""); pay("YOUNGER", 170.0, h(9)); core._base["v"] = None
     assert G._begun_fid() == "ELDEST" and G.paid_ahead_inr(5, JAN) == pytest.approx(300.0) and G.long_keep_inr(5) == pytest.approx(whole - 170.0, abs=0.05) and G.paid_ahead_inr(0, JAN) == 0.0
     pay("ELDEST", 5000.0, h(8)); core._base["v"] = None; assert G.paid_ahead_inr(5, JAN) == pytest.approx(G.long_price(), abs=0.05)      # never more than the one film is kept at
+
+
+@pytest.mark.parametrize("over, yes", [(206.0, True), (7.0, True), (5.0, False)])
+def test_six_rupees_over_make_a_further_short_however_many_first_ones_are_owed(own, setting, monkeypatch, over, yes):
+    """The lived week of 1 January: 18 films to come at their whole price, five films without a first Short, Rs 206 over: no second Short was made in three days."""
+    own[0] = JAN; setting("SCENE_ON", "TRUE"); monkeypatch.setattr(G, "long_kept", lambda *a, **k: 18); monkeypatch.setattr(SC, "_first_owed", lambda now: 5)
+    need = G.long_keep_inr(18) + G.reserve_left_inr(JAN); monkeypatch.setattr(G, "film_room_inr", lambda *a, **k: need + over); assert SC.carried(LID, JAN) is yes
