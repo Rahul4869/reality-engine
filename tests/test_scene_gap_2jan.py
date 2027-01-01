@@ -24,9 +24,9 @@ def days(setting):
 def held(sid, at): return REL._near(sid, at) or REL._same_day(sid, at)
 
 
-def test_while_two_wait_a_short_of_another_film_goes_out_eight_hours_later(days):
+def test_while_two_wait_a_short_of_another_film_goes_out_five_hours_later(days):
     _short("SHA", "SCone", "POSTED", T - dt.timedelta(hours=9)); _short("SHB", "SCtwo"); _short("SHC", "SCthree")
-    assert held("SHB", T) is False and held("SHB", T - dt.timedelta(hours=2)) is True
+    assert held("SHB", T - dt.timedelta(hours=3)) is False and held("SHB", T - dt.timedelta(hours=5)) is True
 
 
 def test_a_lone_short_keeps_the_day_between(days):
@@ -40,8 +40,18 @@ def test_never_two_of_one_film_and_never_a_third_on_one_day(days):
     _short("SHD", "SCfour", "POSTED", T - dt.timedelta(minutes=5)); assert held("SHC", T + dt.timedelta(hours=4)) is True
 
 
-def test_sixty_shorts_of_twenty_films_go_out_in_a_month(days):
-    out = []
+NOW_CELLS = (("PUBLIC_GAP_H", "20"), ("LONG_SHORT_GAP_H", "6"), ("SHORT_DAY_H", "20"), ("SHORTS_DAY_MOST", "2"))
+FILMS_25 = (("PUBLIC_GAP_H", "5"), ("LONG_SHORT_GAP_H", "3"), ("SHORT_DAY_H", "5"), ("SHORTS_DAY_MOST", "3"))      # NOTES/HELP_DESK/CELLS_FOR_25_FILMS.md
+
+
+@pytest.mark.parametrize("cells", [NOW_CELLS, FILMS_25])
+def test_sixty_shorts_of_twenty_films_go_out_in_a_month(days, setting, monkeypatch, cells):
+    """Twenty long films are public at 15:00 on twenty of the days; their hour is never touched: no Short goes out near it."""
+    from whatifs import comicfilm as CF
+    for k, v in cells: setting(k, v)
+    out = []; films = {f"SC{n:02d}": dt.datetime(2027, 1, 1, 15, 0, tzinfo=dt.timezone.utc) + dt.timedelta(days=n * 3 // 2) for n in range(20)}
+    for i, at in films.items(): core.store().append("Specials", [{"ts": core.iso(at), "id": i, "kind": "setfilm", "format": "comic", "status": "POSTED", "yt_id": f"yt{i}"}])
+    monkeypatch.setattr(CF, "hours", lambda: {i: core.iso(at) for i, at in films.items()})
     for n in range(60): _short(f"SH{n:02d}", f"SC{n % 20:02d}")
     t, end = dt.datetime(2027, 1, 1, 0, 30, tzinfo=dt.timezone.utc), dt.datetime(2027, 2, 1, 0, 30, tzinfo=dt.timezone.utc); wait = [f"SH{n:02d}" for n in range(60)]
     while t < end and wait:
@@ -51,3 +61,11 @@ def test_sixty_shorts_of_twenty_films_go_out_in_a_month(days):
             core.store().append("Ladder", [{"id": sid, "yt_id": f"yt{sid}", "posted": core.iso(t), "state": "POSTED"}])
         t += dt.timedelta(hours=1)
     assert len(out) >= 58, len(out)
+    lg = float(dict(cells)["LONG_SHORT_GAP_H"]); assert all(abs((t - at).total_seconds()) >= lg * 3600 for t in out for at in films.values())
+    assert min((b - a).total_seconds() for a, b in zip(out, out[1:])) >= 5 * 3600
+
+
+def test_in_the_evening_the_newest_films_short_goes_first_and_else_the_oldest(days):
+    for n in (1, 2, 3): _short(f"SH{n}", f"SC2027010{n}")
+    made = {r["id"]: r for r in core.store().rows("Specials")}; order = [(f"SH{n}", {}) for n in (1, 2, 3)]; at = lambda h: dt.datetime(2027, 1, 20, h, 30, tzinfo=dt.timezone.utc)
+    assert [x[0] for x in REL._evening_first(order, made, at(23))] == ["SH3", "SH2", "SH1"] and REL._evening_first(order, made, at(14)) == order
