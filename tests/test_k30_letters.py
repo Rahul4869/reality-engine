@@ -185,7 +185,7 @@ def test_a_fault_that_names_only_writing_costs_no_picture_however_it_is_worded(p
 
 @pytest.mark.parametrize("fault", ["writing on the bow where Ann should be", "the letters are there but Ann is not", "a written sign hides the face"])
 def test_writing_beside_a_real_fault_is_still_painted_again(painted, tmp_path, fault):
-    got, buys, _asks = _run(tmp_path, lambda seen: dict(_says(seen), ok=False, fault=fault, wrong=[False] * 4))
+    got, buys, _asks = _run(tmp_path, lambda seen: dict(_says(seen), ok=False, fault=fault, wrong=[True, False, False, False]))      # 2 Jan 2027: a page none of whose pictures is wrong is kept, and what is missing goes to the one mending page
     assert not got["ready"] and len(buys) == 2
 
 

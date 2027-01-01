@@ -92,7 +92,7 @@ def test_a_telling_told_again_hears_one_length_only(tmp_path, setting, first):
     from whatifs import telling as TL
     asks, _ = told(tmp_path, setting, first, 1500)
     said = asks[1].split("YOUR TELLING")[1].split("THE TELLING\n")[0]
-    assert re.findall(r"\d{3,}", said) == [str(TL.shortest_words()), str(TL.too_long_words())], said
+    assert re.findall(r"\d{3,}", said) == [str(n) for n in TL.aim("K26")], said      # 2 Jan 2027: each story has a length of its own (telling.aim), the same in every call
 
 
 def test_the_lesson_of_a_length_names_no_count(setting):

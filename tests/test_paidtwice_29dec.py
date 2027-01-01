@@ -29,6 +29,7 @@ CLEAN = {"voice": 8, "order master_acting": 1, "order master_light": 1, "order p
 def _bought(road, setting, monkeypatch, die_at=0, mended=False):
     paid = []
     monkeypatch.setattr(core, "WORK", road.wd + "_books")      # no answer another walk of this process kept is picked up
+    setting("COMIC_FILM_MAX_INR", "480")      # 2 Jan 2027: each look at a sheet is laid aside at the length Google bills, so what yields first needs its room above the old stop of Rs 450
     ended = RW._film_walk(road, setting, monkeypatch, 500.0, paid=paid, die_at=die_at, mended=mended)
     return ended, [re.sub(r"paint_screal500r?y?_", "", x) for x in paid]
 

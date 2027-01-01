@@ -1,6 +1,7 @@
-"""LOOKS SIDE BY SIDE (2 Jan 2027). A page's look waits one to four minutes for its half-price answer; asked one after the other, two dozen of them eat the job's clock and the last ones are asked at the normal price.
-One hand works at a time, as ever: a page is ordered, cut and written down by one thread while all others stand still. Only while a look is out at Google does its thread step aside (apart), and the next page is taken up.
-So the film's paper, its money and its store are never touched by two at once, and the pages are still bought in their order."""
+"""LOOKS SIDE BY SIDE: a page's looks wait for their half-price answers together, and one hand works at a time. See docs/CURRENT/SYSTEM.md."""
+# LOOKS SIDE BY SIDE (2 Jan 2027). A page's look waits one to four minutes for its half-price answer; asked one after the other, two dozen of them eat the job's clock and the last ones are asked at the normal price.
+# One hand works at a time, as ever: a page is ordered, cut and written down by one thread while all others stand still. Only while a look is out at Google does its thread step aside (apart), and the next page is taken up.
+# So the film's paper, its money and its store are never touched by two at once, and the pages are still bought in their order.
 from __future__ import annotations
 import contextlib, threading
 

@@ -17,8 +17,9 @@ def _sheets(n=4, tall=False, first=THROW, pages=None):
 
 def _before(monkeypatch, sheet):
     """The order as it stood before: no last line, the place first and every outfit in every field (until 2 Jan 2027)."""
-    rows = FP._rows
-    with monkeypatch.context() as m: m.setattr(FP, "deeds_line", lambda *a: ""); m.setattr(FP, "_once", lambda fields: (fields, "")); m.setattr(FP, "_rows", lambda fields, spots, room, was=False, keep=2: rows(fields, spots, room, True)); return FP.order(sheet)
+    rows, line, once = FP._rows, FP.deeds_line, FP._once
+    monkeypatch.setattr(FP, "deeds_line", lambda *a: ""); monkeypatch.setattr(FP, "_once", lambda fields: (fields, "")); monkeypatch.setattr(FP, "_rows", lambda fields, spots, room, was=False, keep=2: rows(fields, spots, room, True))
+    text = FP.order(sheet); monkeypatch.setattr(FP, "deeds_line", line); monkeypatch.setattr(FP, "_once", once); monkeypatch.setattr(FP, "_rows", rows); return text
 
 
 def _line(text): return [x for x in text.split("\n") if x.startswith(FP.SHOWS)]

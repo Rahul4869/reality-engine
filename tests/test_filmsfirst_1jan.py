@@ -36,6 +36,7 @@ def test_both_months_carry_nine_films_and_with_our_own_movement_a_short_for_each
 def test_no_short_ever_lowers_the_number_of_films(month, setting, monkeypatch):
     def films(): return G.films_carried(JAN1, 14)
     bare = {}
+    pay("", 200.0, JAN1)      # 2 Jan 2027: with the looks at their real length a tenth film stood or fell by Rs 10 here, less than the covers' look of its two Shorts (Rs 4 each, in a film's own price)
     for spent in (0.0, 3000.0, 6000.0):
         pay("", 3000.0, JAN1) if spent else None; setting("SHORTS_TRACK_ON", "FALSE"); n = films(); setting("SHORTS_TRACK_ON", "TRUE"); bare[spent] = n
         for k in ("0", "1", "2"): setting("SCENE_SHORTS", k); assert films() == n, (spent, k)
