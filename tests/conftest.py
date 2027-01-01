@@ -293,6 +293,7 @@ def fresh_store(tmp_path):
     _m.CACHE.__init__(); _f.FAKE_ANTHROPIC.reset(); _m._models = None
     from whatifs import governor as _g; _g._TRIAL.clear()          # the trial Short's own stop belongs to one job, never to the next test
     _sh = __import__("sys").modules.get("whatifs.shorts2"); _sh and _sh._TRIAL.clear()          # ... nor its id: an id is a minute long, so a later test of the same minute was taken for the trial (24 Dec 2026)
+    _ss = __import__("sys").modules.get("whatifs.storysound"); _ss and hasattr(_ss.pieces, "cache_info") and _ss.pieces.cache_info().currsize and _ss.pieces.cache_clear()      # ... nor another test's shelf of music (2 Jan 2027)
     _sp = __import__("sys").modules.get("whatifs.storypics"); _sp and (_sp._FILM.clear(), _sp._FREE.clear())      # ... nor what a film of the same minute had bought (24 Dec 2026)
     _pb = __import__("sys").modules.get("whatifs.publish"); _pb and [os.remove(os.path.join(_pb._fake_drive(), n)) for n in os.listdir(_pb._fake_drive()) if n.startswith("paid_")]      # ... nor the archive of its paid pictures in the stand-in Drive: a new Sheet looks for it there (row 19)
     [os.remove(p) for p in __import__("glob").glob(os.path.join(core.WORK, "*", "back.json"))]      # ... nor the list of what an earlier try paid for, in the folder of a film of the same minute (25 Dec 2026)
