@@ -37,13 +37,14 @@ TRACE = 'Traceback (most recent call last):\n  File "/x/whatifs/plainmod.py", li
 def _fail(words): open("last_error.txt", "w", encoding="utf-8").write(TRACE % words)
 
 
-def _stage(monkeypatch, tmp_path):
-    RP, _calls, sent = _bench(monkeypatch, tmp_path); monkeypatch.setenv("WF_NAME", "Stage")
+def _stage(monkeypatch, tmp_path, job="Stage"):
+    RP, _calls, sent = _bench(monkeypatch, tmp_path); monkeypatch.setenv("WF_NAME", job)
     return RP, sent
 
 
-def test_one_red_share_buys_nothing_and_the_same_fault_again_buys_one_repair(monkeypatch, tmp_path):
-    RP, sent = _stage(monkeypatch, tmp_path)
+@pytest.mark.parametrize("job", ["Stage", "Own movement"])      # 1 Jan 2027: our own movement draws every film now, and nobody heard it when it broke
+def test_one_red_share_buys_nothing_and_the_same_fault_again_buys_one_repair(monkeypatch, tmp_path, job):
+    RP, sent = _stage(monkeypatch, tmp_path, job)
     _fail("the drawer broke"); assert RP.main() == 0 and sent == []      # the film starts its drawing again by itself
     _fail("something else"); assert RP.main() == 0 and sent == []
     monkeypatch.setenv("RUN_ID", "778"); _fail("the drawer broke"); assert RP.main() == 0 and len(sent) == 1 and "the drawer broke" in sent[0] and "films" in sent[0].lower()
