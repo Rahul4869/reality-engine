@@ -77,7 +77,7 @@ def _fits(p, c):
     shots = [{"i": i, "src": "picture" if i < p else "same", "type": "kling" if i < c else "still", "start": i * 4, "end": i * 4 + 4} for i in range(max(p, c, 14))]; need = sum(x["inr"] for x in CG.lines("short", fmt=RUN.FORM, shots=shots, seconds=55) if x["stage"] == "visuals")
     return need <= core.S("STORY_FILM_MAX_INR", float) - G.TRIAL_END_INR - G.TRIAL_ORDER_INR - G._after_inr() - sum(x["inr"] for x in RUN.lines([]) if x["key"] in ("writing", "story_director", "second_words", "second_reader", "story_draw", "story_retell", "story_judge", "voice"))
 
-BOTH_DAYS = [("2026-12-31T08:00:00Z", (8, 7)), ("2027-01-01T08:00:00Z", (6, 7))]      # Google's prices step on 1 January 2027: the month then carries less a Short, so a story is planned with two pictures fewer
+BOTH_DAYS = [("2026-12-31T08:00:00Z", (7, 6)), ("2027-01-01T08:00:00Z", (6, 4))]      # Google's prices step on 1 January 2027: the month then carries less a Short. Until 1 Jan 2027 it was (8, 7) and (6, 7): one look was counted at a third of its measured bill (storyrun.LOOK_TOK)
 
 @pytest.mark.parametrize("day, size", BOTH_DAYS)
 def test_the_form_tells_a_price_and_one_range_for_length_and_pace(setting, day, size):
@@ -85,7 +85,7 @@ def test_the_form_tells_a_price_and_one_range_for_length_and_pace(setting, day, 
 
 def _form_tells(setting, size):
     f = " ".join(ST.form().split()); assert "@@" not in f and "THE PRICE TO PLAN WITH: 8 NEW PICTURES AND 7 CLIPS" in f and "It is a price and no rule" in f and "AT MOST 8" not in f and "Rs " in ST.prices()
-    assert RUN.carried() is None and "together" not in ST.prices(); _ships(setting); m = RUN.carried(); assert f"all of them together may cost about Rs {m:.0f}, and a story past that is not filmed" in " ".join(ST.form().split()); assert _fits(*size) and _dear(*size) < m and not _fits(11, 9) and _dear(11, 9) > m and _fits(12, 5) and _dear(12, 5) < m      # the wall is money alone, and the writer knows where it stands
+    assert RUN.carried() is None and "together" not in ST.prices(); _ships(setting); m = RUN.carried(); assert f"all of them together may cost about Rs {m:.0f}, and a story past that is not filmed" in " ".join(ST.form().split()); assert _fits(*size) and _dear(*size) < m and not _fits(11, 9) and _dear(11, 9) > m and _fits(12, 2) and _dear(12, 2) < m      # the wall is money alone, and the writer knows where it stands
     assert "32 to 46 seconds in all" in f and "2.8 to 3.2 words a second while somebody speaks" in f and "ONE place in which something keeps changing" in f and "or as many as the story needs" in f and "There is no cut in time" not in f and "no flashback in the first 5 seconds" in f
     assert not any(w in f for w in ("100 to 110", "2.5 to 4 seconds", "TOO LARGE", "4 to 8 of them")) and "tells" not in ST.JUDGE and '"twice"' in ST.JUDGE
 
