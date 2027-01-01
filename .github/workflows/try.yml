@@ -1,0 +1,40 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; export WI_FAKE=1 PYTHONUTF8=1; pip install -q pytest-xdist; F=$(grep -lE \"scenecut|flowplan|paintalive|onestart|ownview|standards.json|core.DEFAULTS|shorts2|governor\" tests/test_*.py | awk \"NR % 3 == 0\"); python -m pytest -n 4 --dist loadfile $F -q --tb=short -p no:cacheprovider > out/b0.txt 2>&1; R=$?; tail -60 out/b0.txt | grep -E \"^(FAILED|ERROR)|passed|failed\" > out/sum0.txt; cat out/sum0.txt; exit $R'"
+          - "bash -c 'mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; export WI_FAKE=1 PYTHONUTF8=1; pip install -q pytest-xdist; F=$(grep -lE \"scenecut|flowplan|paintalive|onestart|ownview|standards.json|core.DEFAULTS|shorts2|governor\" tests/test_*.py | awk \"NR % 3 == 1\"); python -m pytest -n 4 --dist loadfile $F -q --tb=short -p no:cacheprovider > out/b1.txt 2>&1; R=$?; tail -60 out/b1.txt | grep -E \"^(FAILED|ERROR)|passed|failed\" > out/sum1.txt; cat out/sum1.txt; exit $R'"
+          - "bash -c 'mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; export WI_FAKE=1 PYTHONUTF8=1; pip install -q pytest-xdist; F=$(grep -lE \"scenecut|flowplan|paintalive|onestart|ownview|standards.json|core.DEFAULTS|shorts2|governor\" tests/test_*.py | awk \"NR % 3 == 2\"); python -m pytest -n 4 --dist loadfile $F -q --tb=short -p no:cacheprovider > out/b2.txt 2>&1; R=$?; tail -60 out/b2.txt | grep -E \"^(FAILED|ERROR)|passed|failed\" > out/sum2.txt; cat out/sum2.txt; exit $R'"
+          - "bash -c 'mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; export WI_FAKE=1 PYTHONUTF8=1; pip install -q pytest-xdist; cp -r docs /tmp/docs0; env -u WI_FAKE python -m tools.gen_docs > out/gen.txt 2>&1; diff -rq docs /tmp/docs0 > out/docs_changed.txt; mkdir -p out/docs; cp docs/*.md out/docs/; cp docs/CURRENT/SYSTEM.md out/docs/; python -m pytest tests/test_docs_current.py tests/test_monthmoney_27dec.py -q --tb=short -p no:cacheprovider > out/d.txt 2>&1; echo docs exit $? > out/sumd.txt; tail -20 out/d.txt >> out/sumd.txt; python tools/plan_guard.py > out/guard.txt 2>&1; echo guard exit $? >> out/sumd.txt'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
