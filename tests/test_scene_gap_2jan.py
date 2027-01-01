@@ -1,4 +1,4 @@
-"""1 Jan 2027: three Shorts out of each of 20 long films go out: two of different films on one day while more than one waits, never more, and never two of one film. Offline; every title is invented."""
+"""1 Jan 2027: three Shorts out of each of 20 long films go out: two of different films on one day, never more, and never two of one film. Offline; every title is invented."""
 import datetime as dt
 
 import pytest
@@ -29,9 +29,23 @@ def test_while_two_wait_a_short_of_another_film_goes_out_five_hours_later(days):
     assert held("SHB", T - dt.timedelta(hours=3)) is False and held("SHB", T - dt.timedelta(hours=5)) is True
 
 
-def test_a_lone_short_keeps_the_day_between(days):
+def test_a_lone_short_of_another_film_goes_out_five_hours_later_too(days):
+    """The practice life of 1 Jan 2027: a lone Short kept 20 hours, so it was never alone in time: each came 2 to 5 days after its film."""
     _short("SHA", "SCone", "POSTED", T - dt.timedelta(hours=9)); _short("SHB", "SCtwo")
-    assert held("SHB", T) is True and held("SHB", T + dt.timedelta(hours=12)) is False
+    assert held("SHB", T - dt.timedelta(hours=5)) is True and held("SHB", T - dt.timedelta(hours=3)) is False
+
+
+def test_a_follow_up_keeps_its_twenty_hours(days):
+    _short("SHA", "SCone", "POSTED", T - dt.timedelta(hours=9)); _short("SHB", "SCtwo"); core.store().update("Specials", "id", "SHB", {"turns": "story_scene_of=SCtwo;story_scene=1;follow_up=SHX"})
+    assert held("SHB", T - dt.timedelta(hours=3)) is True and held("SHB", T + dt.timedelta(hours=12)) is False
+
+
+def test_a_short_whose_own_day_is_not_here_holds_no_other_back(days, monkeypatch):
+    """The practice life of 9 Jan: the newest film's Short stood first in the evening, its own day had not come, and a ready one waited six hours behind it."""
+    from whatifs import scenecut as SC, shown as SHOWN
+    _short("SHA", "SCone"); _short("SHB", "SCtwo"); row = lambda i: next(r for r in core.store().rows("Specials") if r["id"] == i)
+    monkeypatch.setattr(SHOWN, "may_follow", lambda now: (True, "")); wait = {"SHA": "its day is not here"}; monkeypatch.setattr(SC, "post_wait", lambda r, now=None: wait.get(r["id"], ""))
+    assert REL._its_hour("SHA", row("SHA"), T) is False and REL._its_hour("SHB", row("SHB"), T) is True
 
 
 def test_never_two_of_one_film_and_never_a_third_on_one_day(days):
