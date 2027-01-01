@@ -983,7 +983,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     clock = _clock_of(v)
     _not_yet(p)
     lost = set(str(x) for x in (p.get("painted_lost") or ()))
-    from whatifs import flowplan as FP, masters as MA, tellkind as TK
+    from whatifs import flowplan as FP, masters as MA, paintpage as PG, tellkind as TK
     FP.begin(p, script, v, wd, paper, ask)      # one painting a scene, played on in one go; whatever cannot be read of it: the road below, as before
     flow = isinstance(painted.get("flow"), dict)
     cache = painted.get("masters") if isinstance(painted.get("masters"), dict) else {}
@@ -1050,6 +1050,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         if sh.get("flow"):
             if sh["flow"] == "cast": return trial
             need = [c for c in cast if set(c.get("beings") or []) & set(sh.get("beings") or [])]
+            if sh.get("waits"): return None      # behind the trial of the larger page (paintpage.settle)
             if any(not c.get("ready") and not (isinstance(c.get("grown"), list) and gone(c)) for c in need): return None      # nobody is painted before the picture of the people is there
             shown = FP.refs(p["id"], wd, sh, cast); return dict(trial, text=FP.order(sh, [c for c, _f in shown]), refs=[("", f) for _c, f in shown])
         if PP._is_moment(sh):
@@ -1109,9 +1110,10 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             if rec.get("sheet_file") and os.path.isfile(str(rec["sheet_file"]) + ".order"): names_list.append(names_list[0] + ".order")
             if rec.get("kept"): sh["kept"] = rec["kept"]
             made = {str(f["name"]): fields[str(f["name"])] for f in rec.get("fields") or () if isinstance(f, dict) and str(f.get("name")) in fields}
+            if rec.get("mend"): sh["mend"] = rec["mend"]
             if rec.get("unlooked"): sh["unlooked"] = True      # K37: the film's record says nobody looked at it
             if names_list:      # K30 M3/M4: the row carries the order it was painted from and what was made of it
-                SF._store(p, f"paint-{sid}", wd, names_list, {"sheet": sid, "order": rec.get("order"), "kept": rec.get("kept"), "made": made, "list": sh.get("fields")})
+                SF._store(p, f"paint-{sid}", wd, names_list, {"sheet": sid, "order": rec.get("order"), "kept": rec.get("kept"), "made": made, "list": sh.get("fields"), **({"mend": sh["mend"]} if sh.get("mend") else {})})
         else:
             sh["ready"] = False
             sh["fault"] = str(rec.get("fault") or "not usable")[:200]
@@ -1137,7 +1139,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
 
     def _made_ready(sh, note):
         sid = str(sh.get("id") or "")
-        fields.update(note["made"]); sh.update({"ready": True, **({"fields": note["list"]} if note.get("list") else {}), **({"kept": note["kept"]} if note.get("kept") else {})})
+        fields.update(note["made"]); sh.update({"ready": True, **({"fields": note["list"]} if note.get("list") else {}), **({"kept": note["kept"]} if note.get("kept") else {}), **({"mend": note["mend"]} if note.get("mend") else {})})
         sh.pop("fault", None); lost.discard(sid)
         if sid in (p.get("painted_lost") or []): p["painted_lost"].remove(sid)
         if str(p.get("out") or "") == f"paint-{sid}": CF._back_in(p)
@@ -1216,7 +1218,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 to_order.append((sh, trial, 0, ""))
         if to_order:
             def pay(items):
-                need = len(items) * PB.sheet_inr() * (0.5 if CF.half_picture_on(p) else 1.0)
+                need = sum(PB.sheet_inr(x[0]) for x in items) * (0.5 if CF.half_picture_on(p) else 1.0)
                 figures = sum(1 for x in items if x[0].get("kind") in PB.FIGURE_KINDS or PP._is_moment(x[0]))      # the sheets that are looked at
                 if figures:
                     try:
@@ -1277,7 +1279,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                     if str(p.get("out") or "") == f"paint-{sid}":
                         CF._back_in(p)
                 else:
-                    if PB.refused_now(p["id"], trial) and attempt == 0 and _sheet_pays(p, PB.sheet_inr() * (0.5 if CF.half_picture_on(p) else 1.0)):
+                    if PB.refused_now(p["id"], trial) and attempt == 0 and _sheet_pays(p, PB.sheet_inr(item_sh) * (0.5 if CF.half_picture_on(p) else 1.0)):
                         to_order.append((item_sh, PB.second_order(trial), 1, PB.REFUSED_SAY))      # refused: once more in other words, its own gate asked
                     sh["ready"] = False
                     sh["fault"] = f"the painted sheet {sid} was not bought: the seller or the money stop said no."
@@ -1303,7 +1305,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             if trial is None:
                 continue
             p["sheets_left"] = sum(1 for x in ordered if isinstance(x, dict) and x is not sh and not x.get("ready") and str(x.get("id") or "") not in lost)
-            need = PB.sheet_inr()
+            need = PB.sheet_inr(sh)
             if sh.get("kind") in PB.FIGURE_KINDS or PP._is_moment(sh):
                 try:
                     from whatifs import storyrun as STR
@@ -1321,7 +1323,9 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, before_full=lambda s=sid: CF._sent(p, f"paint-{s}"), kept=lambda s=sid: _bought(s))
             _keep_sheet(sh, rec)
             CF._back_in(p)
+    if flow and PG.settle(p, script): _dump(p, script, wd); CF._keep(p); return prepare(p, script, v, wd, ask, buy, look)      # what waited for the trial of the larger page goes now
     _sheets_again(p, ordered, wd, _keep_sheet, lost=lost, cause=cause, ref=with_reference, buy=buy, look=look)      # K37: a page that could not be painted is ordered once more
+    if flow and PG.mend(p, script, FP.great_sheets(sheets, painted["flow"].get("scenes") or [], paper)): _dump(p, script, wd); return prepare(p, script, v, wd, ask, buy, look)
     ready = [s for s in sheets if isinstance(s, dict) and s.get("ready")]
     from whatifs import paintbuy as PB2
     if PB2.SMALL.get(p["id"]): p["small_paintings"] = sorted(set(p.get("small_paintings") or []) | PB2.SMALL[p["id"]])
@@ -1331,7 +1335,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         return _fallback(p, script, wd, short + "the picture of its people is not usable")
     if main and not flow and not any(str(s.get("kind") or "") == "figure" and str(s.get("of") or "").lower() == main.lower() for s in ready):
         return _fallback(p, script, wd, short + f"its main being {main} has no figure sheet")
-    counted = [s for s in sheets if (str(s.get("id") or "") not in left if flow else not ((PP._is_moment(s) or str(s.get("id") or "") == p.get("cause_sheet_left")) and not s.get("ready")))]      # a moment, or a sheet the money left out, costs the film nothing but itself
+    counted = [s for s in sheets if not s.get("mends") and (str(s.get("id") or "") not in left if flow else not ((PP._is_moment(s) or str(s.get("id") or "") == p.get("cause_sheet_left")) and not s.get("ready")))]      # a moment, or a sheet the money left out, costs the film nothing but itself
     have = sum(1 for s in counted if isinstance(s, dict) and s.get("ready"))
     if have * 4 < len(counted) * 3:
         return _fallback(p, script, wd, short + f"only {have} of {len(counted)} painter sheets are usable")
