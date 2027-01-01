@@ -304,7 +304,7 @@ def look(p, rows, people, wd, fits, ask=None, how="", up=False):
                 log(f"the look at {len(todo) - a} paintings of {p['id']} before they move has no room under the film's stop: their orders stand as they were written", "WARN", p["id"]); break
             from whatifs import comicfilm as CF
             kept = f"{p['id']}|paint|" + hashlib.sha256(json.dumps([(r["key"], marks[r["key"]]) for r in lot]).encode()).hexdigest()[:24]; answer = CF.look_kept(kept)      # the same paintings are looked at once, whatever job asks
-            if not answer: answer = (ask or PA._ask_one)(TK.at_head(SYSTEM, craft="movement"), question(lot, people, how), PA.pages([r["pic"] for r in lot], TILE[::-1] if up else TILE, PER_SHEET), p["id"]); CF.keep_look(kept, answer)
+            if not answer: answer = (ask or PA._ask_one)(TK.at_head(SYSTEM, craft="movement"), question(lot, people, how), PA.pages([r["pic"] for r in lot], TILE[::-1] if up else TILE, PER_SHEET), p["id"]); parse(answer, lot, people) and CF.keep_look(kept, answer)      # an answer without one scene in it is not kept: it would stand for good
             got = parse(answer, lot, people); bad = [r for r in lot if r["key"] in got and fault(got[r["key"]])]
             if bad:      # once more, those alone, with what was wrong; what is wrong again only leans into it
                 try: got.update(asks(bad, [fault(got[r["key"]]) for r in bad]) if fits(most_inr(len(bad))) else {})

@@ -112,13 +112,22 @@ def test_what_the_plan_and_the_painting_say_differently_is_written_down(flowing)
     assert "white apron" in desk.jobs[0]["words"] and "helmet" not in desk.jobs[0]["words"]
 
 
-def test_a_film_that_was_looked_at_before_is_looked_at_once_more_and_else_keeps_what_was_seen(flowing):
+def test_a_film_that_was_looked_at_before_is_looked_at_once_more_and_else_keeps_what_was_seen(flowing, monkeypatch):
+    from whatifs import comicfilm as CF
+    monkeypatch.setattr(CF, "look_kept", lambda key: None)      # since bd78976f an answer is also kept on the Sheet and not paid twice; of a film looked at before the things were read off there is none
     p, script, wd = flowing(); desk = Desk(wd); PA.order(p, script, wd, desk.take, desk.ask, room=9.0); path = os.path.join(wd, LF.FILE); known = json.load(open(path, encoding="utf-8")); assert len(known) == 8
     for v in known.values(): [v["seen"].pop(k) for k in ("things", "part", "empty", "differs")]
     with open(path, "w", encoding="utf-8") as f: json.dump(known, f)
     def dead(*a): raise RuntimeError("down")
     again = Desk(wd); PA.order(p, script, wd, again.take, dead, room=9.0); assert [j["words"] for j in again.jobs] == [j["words"] for j in desk.jobs]      # a film begun before today keeps its orders
     new = Desk(wd); PA.order(p, script, wd, new.take, new.ask, room=9.0); assert len(new.asked) == 1 and all("things" in v["seen"] for v in json.load(open(path, encoding="utf-8")).values())
+
+
+def test_an_answer_nobody_can_read_is_not_kept_as_the_look(flowing):
+    """What is kept on the Sheet is found by every later visit (bd78976f): an answer without one scene in it would have shut the look for good."""
+    p, script, wd = flowing(); blind = Desk(wd, see=lambda rows: {"note": "no pictures"}); PA.order(p, script, wd, blind.take, blind.ask, room=9.0); assert blind.asked
+    new = Desk(wd); PA.order(p, script, wd, new.take, new.ask, room=9.0); assert len(new.asked) == 1 and all(j["words"].startswith("A hand-drawn comic painting") for j in new.jobs)
+    last = Desk(wd); os.remove(os.path.join(wd, LF.FILE)); PA.order(p, script, wd, last.take, last.ask, room=9.0); assert not last.asked      # and one that was read is paid once, though the job's folder is gone
 
 
 def test_the_painter_draws_no_movement_lines():
