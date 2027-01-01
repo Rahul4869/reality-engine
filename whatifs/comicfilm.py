@@ -1620,7 +1620,7 @@ def _one_model(p, lines, wd):
     p["voice_model"] = now_
 
 @_by_its_teller
-def speak(p, lines, wd, people=(), now=None, paper=None, pays=None):
+def speak(p, lines, wd, people=(), now=None, paper=None, pays=None, room=None):
     """Every line spoken by the story road's voices, a piece at a time (pieces), each piece kept at once (voice<k>) and asked for at the money stop; then joined (as setfilm.speak): {"seconds", "units", "clock"}
     and voice.wav. The clock: {"words": [{"w","t0","t1"}], "lines": [{"first","last","who"}]}. A silent line is bought from nobody: so many seconds of silence, and one wordless entry of its own in the clock."""
     import numpy as np, soundfile as sf
@@ -1658,7 +1658,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None):
             try:
                 from whatifs import eleven as EL
                 with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else LK.voice_pinned(p["voice_model"])):
-                    told_ = _story([dict(lines[i], cut=True) if i + 1 in quiet else lines[i] for i in run], people, cast, paper, p.get("lift"), p.get("kid")); say = lambda to: SV.speak(dict(told_, power=swag, uneven=bool(p.get("uneven")), first=k == 0, before=before, room=lambda n: _fits(p, n + voice_inr(words(k), (p.get("flags") or {}).get("cheap")), "voice")), p["id"], os.path.join(wd, to))
+                    told_ = _story([dict(lines[i], cut=True) if i + 1 in quiet else lines[i] for i in run], people, cast, paper, p.get("lift"), p.get("kid")); say = lambda to: SV.speak(dict(told_, power=swag, uneven=bool(p.get("uneven")), first=k == 0, before=before, room=room or (lambda n: _fits(p, n + voice_inr(words(k), (p.get("flags") or {}).get("cheap")), "voice"))), p["id"], os.path.join(wd, to))
                     v = say(f"voice_{k}")
                     if any(not n.startswith(EL.KID_NOTE) for n in v["timeline"].get("eleven_notes") or []): v = _voiced_again(v, lambda: say(f"voice_{k}_again"), len(run))
                 if not _voiced_piece(v["timeline"]["units"], len(run)):
