@@ -1071,12 +1071,15 @@ FB_SAME_LENGTH = 0.10      # job 124 (2): a page video of the same title is the 
 
 def _fb_same_film(v, row):
     """Job 124 (2): is a page video of the same title this film? Only with a length within FB_SAME_LENGTH of the film's own and made no earlier than the film: a Reel or Short of ours, or an older film, with its title is not it."""
-    try: length, sec = float(v.get("length")), float((row or {}).get("sec"))
-    except (TypeError, ValueError): return False
     made = parse_iso((row or {}).get("made") or (row or {}).get("ts"))
     try: at = dt.datetime.strptime(str(v.get("created_time") or "").replace("Z", "+0000"), "%Y-%m-%dT%H:%M:%S%z")      # Facebook writes +0000
     except ValueError: at = None
-    return sec > 0 and abs(length - sec) <= FB_SAME_LENGTH * sec and bool(made and at and at >= made)
+    if not (made and at and at >= made): return False
+    try: sec = float((row or {}).get("sec") or 0)
+    except (TypeError, ValueError): sec = 0.0
+    if sec <= 0: return True      # an older row that never kept its length: the time alone (never sent twice is the stronger rule)
+    try: return abs(float(v.get("length")) - sec) <= FB_SAME_LENGTH * sec
+    except (TypeError, ValueError): return False
 
 def _fb_film_found(fid, now, listed, rec, title, row=None):
     """The film's page video from the page's own list as a DONE record; {} when it is not there. An id of ours first; a title only with the film's length and not made before it (job 124 (2))."""
