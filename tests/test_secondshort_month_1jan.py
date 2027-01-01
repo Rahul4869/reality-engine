@@ -84,3 +84,11 @@ def test_the_month_has_as_many_long_films_with_the_second_shorts_as_without(door
             out[two] = january(doors, m, tmp_path, per_film=per_film)
         print(f"JANUARY light, {movers}, USD {per_film} a film, {'two Shorts' if two else 'one Short'} a film at most: films {out[two][0]}, first Shorts {out[two][1]}, second Shorts {out[two][2]}, left Rs {out[two][4]}")
     assert out[True][0] == out[False][0] and out[True][1] >= out[False][1]
+
+
+def test_the_film_the_machine_cannot_carry_is_carried_by_the_next_maker(doors, setting, monkeypatch, tmp_path):      # noqa: F811
+    """The same January as test_k23_second_pass walks (red there with the machine alone: one film of nine ends with too few moving scenes and stays private), with a bought maker behind the machine."""
+    pytest.importorskip("whatifs.movers"); setting("MOVERS", "modal,clip_longcat_wide_5s")
+    made, lost, shorts, wasted, left = K.month_of_films(doors, monkeypatch, tmp_path, 1, 31); next_ = sum("longcat" in str(r.get("item")) for r in core.store().rows("Cost_Log"))
+    print(f"JANUARY of K23 with the next maker: films {made}, lost {lost}, Shorts {shorts}, left Rs {left}, machine USD {FM.used_usd():.1f}, scenes of the next maker {next_}")
+    assert made >= 9 and not lost and left >= 0 and next_
