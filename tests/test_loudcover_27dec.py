@@ -307,14 +307,14 @@ def test_at_most_two_second_tries_in_all_for_a_film(rig, monkeypatch):
     assert [not c["faults"] for c in cands] == [True, False, False, False, False]
 
 
-def test_a_dark_picture_is_measured_and_retried_with_brightness_named(rig, monkeypatch):
+def test_a_dark_grey_picture_is_lifted_by_code_and_retried_for_the_colour_code_cannot_give(rig, monkeypatch):
     from whatifs import loudcover as LC
     ideas = valid_ideas()
     rig_models(monkeypatch, rig, plan=("dark",), fail_moments={ideas[i]["moment"] for i in (1, 2, 3, 4)})
     cands = LC.make(paper(), script(), rig["dir"], rig["ref"])
     got = buys(rig["events"])
     assert len(got) == 7 and not cands[0]["faults"]
-    assert "brightness" in got[5]["text"] and got[5]["path"].endswith("loud1b.jpg")
+    assert "mean saturation" in got[5]["text"] and "brightness" not in got[5]["text"] and got[5]["path"].endswith("loud1b.jpg")      # K83: the light is mended by code; a picture without any colour still gets its one second painting
 
 
 def test_no_look_answer_means_no_picture_passes(rig, monkeypatch):
