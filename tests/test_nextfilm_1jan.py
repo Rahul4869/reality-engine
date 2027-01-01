@@ -56,3 +56,16 @@ def test_a_second_short_that_waited_twenty_days_for_the_next_film_is_still_made(
     for d in range(0, 21, 4):
         late.now[0] += (4 if d else 0) * D; now = late.now[0]; paid(monkeypatch, False); assert SC.due(now) == "" and not SC._state(LID)["now"] and len(SC._state(LID)["made"]) == 1, d
     paid(monkeypatch, True); assert now.month == 1 and SC.due(now) == LID
+
+
+def test_a_further_short_that_is_chosen_is_asked_once_more_before_it_begins_and_waits_unharmed(late, monkeypatch):      # noqa: F811
+    """Chosen while the next film was paid for, and its money went meanwhile. A begun one (a try of it is paid) is not asked again, nor a film's first."""
+    from whatifs import publicdoor as DOOR, publish as PUB, shorts2 as SH
+    now = late.now[0]; monkeypatch.setattr(PUB, "yt_status", lambda v: "public"); monkeypatch.setattr(DOOR, "may_start", lambda *a, **k: (True, "")); monkeypatch.setattr(SH, "_budget_ok", lambda *a, **k: (True, ""))
+    monkeypatch.setattr(SC.SF, "_back", lambda *a, **k: {"script": 1, "voice": 1}); monkeypatch.setattr(SC, "_load", lambda p: {})
+    def begins(*a): raise RuntimeError("its pictures begin")
+    monkeypatch.setattr(SC, "_painted", begins); first = SC._state(LID)["made"]
+    def run(made, tries=0): SC._keep(LID, {"made": made, "now": {"ep": "SHx", "scene": 5, "scenes": [5], "tries": tries, "since": core.iso(now), "about": {}, "alive_asked": True}, "no": ""}, now); return SC.run(LID, now)
+    paid(monkeypatch, False); out = run(first); st = SC._state(LID); assert out["skipped"] == "no room" and "not paid" in out["why"] and st["now"]["ep"] == "SHx" and not st["now"]["tries"] and SC._rests(st, now) and len(st["made"]) == 1
+    for made, tries in ((first, 1), ([], 0)): assert "pictures begin" in run(made, tries)["why"]
+    paid(monkeypatch, True); assert "pictures begin" in run(first)["why"]

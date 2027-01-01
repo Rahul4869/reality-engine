@@ -18,6 +18,7 @@ def public(lid, at, views="40", shorts=("SHa",)):
 def late(jan, setting, monkeypatch):      # noqa: F811
     """10 January: a film four days public with 40 views and its first Short; the month's machine is used up by films, other makers stand ready and the rupees of every film still owed are there."""
     january_cells(setting); setting("SCENE_ON", "TRUE"); setting("COMIC_FILMS_MONTH", "9"); jan[0] = T("2027-01-10 06:00"); public(LID, jan[0] - 4 * D); machine(44.0)
+    monkeypatch.setattr(SC, "NEXT_NEAR", 99.0, raising=False)      # the next long film is always within reach here
     monkeypatch.setattr(PA, "month_inr", lambda n: 100.0 * n); monkeypatch.setattr(PA, "stop_holds", lambda n, price: True); monkeypatch.setattr(SC, "phone_inr", lambda: 110.0, raising=False); beside = {"on": True}
     monkeypatch.setattr(PA, "phone_beside", lambda lid: beside["on"], raising=False); return type("W", (), {"now": jan, "beside": beside})()
 

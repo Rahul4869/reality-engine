@@ -1843,7 +1843,7 @@ def due(now=None, but=()):
             st = _state(lid); good = [x for x in st["made"] if not x.get("failed")]
             if st["no"] or not 1 <= len(good) < limit(): continue
             pub = SHOWN.public_hour(by_id[lid], now); old = pub is not None and now >= pub + dt.timedelta(days=AFTER_D[len(good)])
-            if (old or views(good[0]["ep"]) >= AGAIN_VIEWS) and carried(lid, now) and room(now, lid) > len(good): return lid      # 1 Jan 2027: one door for every second Short. The older way beside it asked nobody about the next film once a second maker stood ready
+            if (old or views(good[0]["ep"]) >= AGAIN_VIEWS) and carried(lid, now) and room(now, lid) > len(good): return lid      # 1 Jan 2027: one door for every further Short: is the next long film paid for (carried)?
     from whatifs import follow7 as F7
     for lid in got:      # 29 Dec 2026: the Shorts beyond the limit that a film that runs has earned, never more than one a day
         st = _state(lid); good = sum(1 for x in st["made"] if not x.get("failed"))
@@ -2047,7 +2047,7 @@ def _run(lid, now):
         from whatifs import governor as G, paintalive as PA
         beside = getattr(PA, "phone_beside", None)      # 1 Jan 2027: a bought maker that may be asked now moves this Short while the machine is shut or its dollars are the films'
         if PA.by_machine() and G.long_first() and PA.short_usd() < PA.SHORT_USD - 1e-9 and not (beside and beside(lid)) and not _free_up(lid, script, voice, p): ok, why = False, "the month's machine money is the long films': no moving Short today"
-    if ok and good and not p["tries"] and not _firsts_kept(now) and not carried(lid, now): ok, why = False, "the first Short of every film comes before a second one"
+    if ok and good and not p["tries"] and not carried(lid, now): ok, why = False, "the month's next long film is not paid for yet"
     if not ok: _no_room(lid, st, p, now); log(f"scene of {lid}: no room for a Short now: {scrub(why)[:200]}", "INFO", lid); return {"ok": False, "skipped": "no room", "why": str(why)[:200], "id": ep}
     if p["tries"] >= TRIES: return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": f"{TRIES} tries did not finish it"}, failed=True, wd=wd)
     p["tries"] += 1; _keep(lid, st, now)
