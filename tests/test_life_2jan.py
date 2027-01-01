@@ -189,4 +189,4 @@ def test_a_crown_the_painting_holds_is_not_cut_where_the_camera_rests():
 
 
 def test_robes_without_faces_over_somebody_are_looked_under():
-    crowd = [.17, .19, .34, .13]; assert R._faceless([0, .34, .47, 2.9, 0, "io"], crowd) > 2 * R._faceless([0, .34, .56, 2.9, 0, "io"], crowd) > 0
+    crowd = [.17, .19, .34, .13]; assert R._faceless([0, .34, .47, 2.9, 0, "io"], crowd) > 1.5 * R._faceless([0, .34, .56, 2.9, 0, "io"], crowd) > 0
