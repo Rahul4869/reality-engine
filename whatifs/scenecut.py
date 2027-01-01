@@ -92,10 +92,6 @@ def _bought_back(shorts):
     from whatifs import movers as MV, paintalive as PA
     return MV.stands_now() and PA.short_usd(shorts) >= PA.SHORT_USD - 1e-9
 
-def _machine_short(now):
-    """Is the month's machine money all needed by the films still to come?"""
-    from whatifs import governor as G, paintalive as PA
-    return bool(PA.by_machine() and G.long_first() and PA.month_usd_left()[1] < G.long_kept(now) * (PA.FILM_USD + PA.SHORT_USD) + PA.SHORT_USD and not _bought_back(1 + G.long_kept(now)))
 def short_eps():
     """The Shorts made or in the making (their records' ids): what they took of the month's machine is theirs, never the long films'."""
     try: return {str(x.get("ep")) for i in {str(r.get("id")) for r in ST.rows(KIND)} for st in [_state(i)] for x in st["made"] + [st.get("now") or {}] if x.get("ep")}
@@ -134,14 +130,6 @@ def _after_firsts(now):
     free, all_ = PA.month_usd_left(); usd = n * PA.FILM_USD + firsts * PA.SHORT_USD; paid = lambda x: max(0.0, x - free) * S("USD_INR", float)
     over = G.film_room_inr(now=now) - max(0.0, S("MONTH_RESERVE_INR", float)) * (days - now.day + 1) / days - (1 + owed) * FP.short_inr() - (firsts + 1) * G.film_short_inr() - G.long_keep_inr(n)
     return n, firsts, usd + PA.SHORT_USD <= all_ + 1e-9, paid(usd + PA.SHORT_USD) - paid(n * PA.FILM_USD), over
-
-def _firsts_kept(now):
-    """May a film's second Short begin beside the first one of every film (_after_firsts)? Where films and Shorts do not share a machine, always; what cannot be read is a no."""
-    from whatifs import governor as G, paintalive as PA
-    try:
-        if not (PA.by_machine() and G.long_first()): return True
-        _n, _firsts, moves, inr, over = _after_firsts(now); return moves and inr <= over + 1e-9
-    except Exception as x: log(f"whether every film's first Short keeps its room could not be read ({type(x).__name__}: {scrub(x)[:80]}): no second one begins", "WARN"); return False
 
 def carried(lid, now=None):
     """Is the month's next long film paid for, its movement with it, when this film gets one Short more? THE ONE QUESTION before every further Short, whoever watches and by whichever way it is asked for (1 Jan 2027: due, room, a follow-up, a film that takes its Shorts along); a film's first Short is never asked.

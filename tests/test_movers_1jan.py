@@ -243,8 +243,8 @@ def month(film, monkeypatch, setting):
 
 def test_the_second_short_is_not_refused_where_the_next_maker_makes_the_films_scenes_in_its_place(month):
     now = __import__("whatifs.core", fromlist=["x"]).now_utc()
-    SC = month("modal"); assert SC.room(now) == 1 and SC._machine_short(now) and SC._shared_machine() and PA.short_usd() == PA.spare_usd() == 0.0      # today: ten films ask 43 dollars of 30, and no Short moves
-    SC = month(); assert SC.room(now) == 2 and not SC._machine_short(now) and not SC._shared_machine() and PA.short_usd() == PA.SHORT_USD and PA.spare_usd() == 0.0
+    SC = month("modal"); assert SC.room(now) == 1 and PA.short_usd() == PA.spare_usd() == 0.0      # today: ten films ask 43 dollars of 30, and no Short moves
+    SC = month(); assert SC.room(now) == 2 and PA.short_usd() == PA.SHORT_USD and PA.spare_usd() == 0.0
     cost = PA.bought_inr(PA.SHORT_USD); assert 100 < cost < 160
     for inr, one, two in ((cost - 1, False, False), (cost + 1, True, False), (11 * cost + 1, True, True)): SC = month(inr=inr); assert SC._bought_back(1) is one and SC._bought_back(11) is two      # never out of rupees a film to come needs
     room = PA.bought_inr(PA.FILM_USD - 3.0); SC = month(stop=600.0 + room + 1); assert not SC._bought_back(1)      # nor over a film's own stop

@@ -20,9 +20,9 @@ def test_no_way_to_a_second_short_goes_round_the_next_film(late, monkeypatch, fi
 
 
 def test_a_film_s_movement_counts_as_its_price(late, monkeypatch):      # noqa: F811
-    """The same rupees: with the films' movement at a hundred each the month carries them all, with their movement at nine hundred it does not, and then no film gets a second Short."""
+    """The same rupees: with the films' movement at a hundred each the month carries them all, with their movement at thirteen hundred it does not (nine hundred until a film became cheaper, 1 Jan 2027: eight at nine hundred are carried now), and then no film gets a second Short."""
     now = late.now[0]; n = G.long_kept(now); assert SC.carried(LID, now) and SC.due(now) == LID
-    monkeypatch.setattr(PA, "month_inr", lambda n: 900.0 * n); assert 0 < G.long_kept(now) < n and not SC.carried(LID, now) and SC.due(now) == ""
+    monkeypatch.setattr(PA, "month_inr", lambda n: 1300.0 * n); assert 0 < G.long_kept(now) < n and not SC.carried(LID, now) and SC.due(now) == ""
 
 
 def test_a_film_s_first_short_is_never_asked(late, monkeypatch):      # noqa: F811
@@ -36,7 +36,7 @@ def test_a_first_short_that_runs_brings_the_second_before_the_third_day_where_th
 def test_every_other_way_to_a_further_short_asks_the_same(late, monkeypatch):      # noqa: F811
     """A hit's next scene, a Reel's place in the month, the one Short more of a film that runs, and the film nobody was shown."""
     from whatifs import breakout as BO, follow7 as F7, longcold as LC
-    now = late.now[0]; monkeypatch.setattr(SC, "_machine_short", lambda now: False); monkeypatch.setattr(SC, "_special", lambda key: {"id": key}); monkeypatch.setattr(SC, "scene_of", lambda row: LID)
+    now = late.now[0]; monkeypatch.setattr(SC, "_special", lambda key: {"id": key}); monkeypatch.setattr(SC, "scene_of", lambda row: LID)
     with monkeypatch.context() as m:
         m.setattr(SC, "follow_order", lambda now=None, lid="": {"video_key": "SHa"})
         paid(m, False); assert SC.follow_due(now) == "" and not BO._has_place("SHa", now)

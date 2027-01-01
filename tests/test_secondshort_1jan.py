@@ -24,7 +24,7 @@ def late(jan, setting, monkeypatch):      # noqa: F811
 
 
 def test_a_film_nobody_watches_gets_its_second_short_on_the_third_day_where_it_is_paid_for(late):
-    now = late.now[0]; assert SC._machine_short(now) and G.long_kept(now) == 8 and SC.room(now) == 1      # the machine alone carries none
+    now = late.now[0]; assert G.long_kept(now) == 8 and SC.room(now) == 1      # the machine alone carries none
     assert SC.due(now) == LID and SC.room(now, LID) == 2
     assert SC.due(now - 1.1 * D) == ""      # the third day is waited for
 
@@ -66,10 +66,10 @@ def test_no_second_short_ever_takes_a_film_from_the_month(late):
 def test_the_first_short_of_every_film_made_keeps_its_room_before_a_second_one(late, monkeypatch):
     """A film that is out and has no Short yet: the machine's dollars for the films to come, their first Shorts and one more are not enough, its own first Short stands in between."""
     now = late.now[0]; late.beside["on"] = False; other = "SC20270107000001"; public(other, now - 2 * D, shorts=()); n = G.long_kept(now); left = [0.0]; monkeypatch.setattr(PA, "month_usd_left", lambda: (0.0, left[0]))
-    whole = n * PA.FILM_USD + (n + 1) * PA.SHORT_USD; left[0] = whole + .01; assert n and SC._first_owed(now) == 1 and not SC._firsts_kept(now) and not SC.carried(LID, now) and SC.due(now) == other
-    left[0] = whole + PA.SHORT_USD + .01; assert SC._firsts_kept(now) and SC.carried(LID, now)
-    left[0] = whole + .01; SC._keep(other, {"made": [{"ep": "SHb", "scene": 2, "at": core.iso(now)}], "now": None, "no": ""}, now); assert SC._first_owed(now) == 0 and SC._firsts_kept(now) and SC.carried(LID, now)
-    left[0] = whole - .01; assert not SC._firsts_kept(now) and not SC.carried(LID, now)
+    whole = n * PA.FILM_USD + (n + 1) * PA.SHORT_USD; left[0] = whole + .01; assert n and SC._first_owed(now) == 1 and not SC.carried(LID, now) and SC.due(now) == other
+    left[0] = whole + PA.SHORT_USD + .01; assert SC.carried(LID, now)
+    left[0] = whole + .01; SC._keep(other, {"made": [{"ep": "SHb", "scene": 2, "at": core.iso(now)}], "now": None, "no": ""}, now); assert SC._first_owed(now) == 0 and SC.carried(LID, now)
+    left[0] = whole - .01; assert not SC.carried(LID, now)
 
 
 def test_a_hit_s_next_scene_is_carried_the_same_way(late, monkeypatch):
