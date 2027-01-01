@@ -542,6 +542,16 @@ def _oval(size, soft: int = 6) -> Image.Image:
     m = Image.new("L", size, 0); ImageDraw.Draw(m).ellipse([soft, soft, size[0] - soft, size[1] - soft], fill=255); return m.filter(ImageFilter.GaussianBlur(soft / 2))
 
 
+def _own_tiled_fist(im):
+    fist = im.crop((430, 560, 525, 635))
+    for x in range(5):
+        for y in range(3): im.paste(fist, (400 + 95 * x, 495 + 75 * y))
+    return im
+
+
+def _own_wrong_person(im): return _hue(im, (0, 70, 305, 330), 110, reds=True)
+
+
 def _own_six_fingers(im):
     """Three more fingers on his raised hand, in the painting's own flat skin and black line."""
     big = im.crop((1060, 400, 1180, 560)).resize((960, 1280), Image.LANCZOS); hand = big.copy()
@@ -555,8 +565,20 @@ def _own_third_arm(im):
     arm = im.crop((590, 385, 740, 600)).transpose(Image.FLIP_LEFT_RIGHT); im.paste(arm, (660, 190), _oval(arm.size, 14)); return im
 
 
+def _own_twin(im):
+    child = im.crop((665, 440, 895, 720)); im.paste(child, (905, 440), _oval((230, 320), 10).crop((0, 0, 230, 280))); return im
+
+
 def _own_no_face(im):
     ImageDraw.Draw(im).ellipse([1096, 292, 1182, 424], fill=(247, 205, 163)); return im
+
+
+def _own_two_heads(im):
+    head = im.crop((690, 15, 885, 190)); im.paste(head, (835, 40), _oval(head.size, 12)); return im
+
+
+def _own_unpainted(im):
+    ImageDraw.Draw(im).rectangle([640, 0, 1279, 330], fill=(128, 128, 128)); return im
 
 
 def _strip(bad=None) -> Image.Image:
@@ -592,11 +614,14 @@ OWN_PAIRS = (
 )
 
 
+OWN_FAULTS = {"tiled_fist": _own_tiled_fist, "wrong_person": _own_wrong_person, "six_fingers": _own_six_fingers, "third_arm": _own_third_arm, "twin": _own_twin, "no_face": _own_no_face, "two_heads": _own_two_heads, "unpainted": _own_unpainted}      # what each planted fault paints: by name, so that whoever looks for a function nobody calls sees its caller
+
+
 def own_pictures(pair: dict) -> tuple[Image.Image, Image.Image]:
     """(as painted, with the planted fault)"""
     clip = {"clip_melts": _melts, "clip_swaps": _swaps}.get(pair["id"])
     if clip: return _strip(), _strip(clip)
-    good, bad = _own_base(), globals()["_own_" + pair["id"]](_own_base())
+    good, bad = _own_base(), OWN_FAULTS[pair["id"]](_own_base())
     return (good.crop(pair["near"]).resize((680, 800), Image.LANCZOS), bad.crop(pair["near"]).resize((680, 800), Image.LANCZOS)) if pair.get("near") else (good, bad)
 
 
