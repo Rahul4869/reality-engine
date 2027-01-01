@@ -138,37 +138,45 @@ def test_a_job_takes_part_after_part_of_the_line_while_the_credit_is_open(credit
 
 
 # ------------------------------------------------------------------ 1 Jan 2027, night: what held the second and the third Short
+JAN = dt.datetime(2027, 1, 8, 12, tzinfo=dt.timezone.utc)      # a day inside the month whose money is read
+
+
 def _two_ways(setting, monkeypatch, begun):
     """Rs 400 paid this month: by a film that is ended, or by the one in the making; five films are still to come."""
     from tests.test_facts import paper, pay
     from whatifs import shorts2 as SH
-    setting("SCENE_ON", "TRUE"); monkeypatch.setattr(G, "long_kept", lambda *a, **k: 5); paper("FILMX", NOW - dt.timedelta(hours=5), "" if begun else "made"); pay("FILMX", 400.0, NOW - dt.timedelta(hours=4))
-    return SC._after_firsts(NOW)[-1], float(SH._budget_ok(6.0, NOW, free=True)[1].split(", Rs ")[1].split()[0])
+    setting("SCENE_ON", "TRUE"); monkeypatch.setattr(G, "long_kept", lambda *a, **k: 5); paper("FILMX", JAN - dt.timedelta(hours=5), "" if begun else "made"); pay("FILMX", 400.0, JAN - dt.timedelta(hours=4))
+    return SC._after_firsts(JAN)[-1], float(SH._budget_ok(6.0, JAN, free=True)[1].split(", Rs ")[1].split()[0])
 
 
 @pytest.mark.parametrize("begun", [False, True])
 def test_what_the_film_in_the_making_has_paid_is_not_asked_of_a_short_again(own, setting, monkeypatch, begun):
+    own[0] = JAN
     over, keep = _two_ways(setting, monkeypatch, begun); had = 400.0 * begun
     monkeypatch.setattr(G, "paid_ahead_inr", lambda *a: 0.0); core._base["v"] = None
     from whatifs import shorts2 as SH
-    assert over - SC._after_firsts(NOW)[-1] == pytest.approx(had, abs=0.05) and float(SH._budget_ok(6.0, NOW, free=True)[1].split(", Rs ")[1].split()[0]) - keep == pytest.approx(had, abs=1.0)
+    assert over - SC._after_firsts(JAN)[-1] == pytest.approx(had, abs=0.05) and float(SH._budget_ok(6.0, JAN, free=True)[1].split(", Rs ")[1].split()[0]) - keep == pytest.approx(had, abs=1.0)
 
 
-def test_a_short_that_is_carried_never_takes_a_film_from_the_month(own, setting, monkeypatch):
+@pytest.mark.parametrize("credit", ["0", "924"])
+def test_a_short_that_is_carried_never_takes_a_film_from_the_month(own, setting, monkeypatch, credit):
+    """Also while the Google credit pays: the count of films leans on it, so a Short that did not count it was held the whole month."""
+    own[0] = JAN; setting("GOOGLE_CREDIT_MONTH_INR", credit); setting("GOOGLE_CREDIT_PROVEN_AT", "2027-01-05T06:00:00Z" if credit != "0" else "")
     from tests.test_facts import paper, pay
-    monkeypatch.setattr(CF, "week_most", lambda n: 7); setting("COMIC_FILMS_MONTH", "25"); setting("SCENE_ON", "TRUE"); paper("FILMX", NOW - dt.timedelta(hours=5), ""); pay("FILMX", 400.0, NOW - dt.timedelta(hours=4)); seen = set()
+    monkeypatch.setattr(CF, "week_most", lambda n: 7); setting("COMIC_FILMS_MONTH", "25"); setting("SCENE_ON", "TRUE"); paper("FILMX", JAN - dt.timedelta(hours=5), ""); pay("FILMX", 400.0, JAN - dt.timedelta(hours=4)); seen = set()
     for _ in range(110):      # Rs 190 a step, past the end of the month's money
-        core._base["v"] = None; n = G.long_kept(NOW); yes = SC.carried(LID, NOW); seen.add(yes)
-        if yes and n: pay("TRY", 6.0, NOW); core._base["v"] = None; assert G.long_kept(NOW) == n; pay("TRY", -6.0, NOW)
-        pay("", 190.0, NOW)
+        core._base["v"] = None; n = G.long_kept(JAN); yes = SC.carried(LID, JAN); seen.add(yes)
+        if yes and n: pay("TRY", 6.0, JAN); core._base["v"] = None; assert G.long_kept(JAN) == n; pay("TRY", -6.0, JAN)
+        pay("", 190.0, JAN)
     assert seen == {True, False}
 
 
 def test_only_the_eldest_film_in_the_making_counts_and_only_among_films_to_come(own, setting):
     """No film in the making: nothing is taken off. Two: the eldest alone, for long_keep_inr itself takes off what the younger one has paid. No film to come: nothing, whatever stands begun."""
+    own[0] = JAN
     from tests.test_facts import paper, pay
-    h = lambda n: NOW - dt.timedelta(hours=n); assert G.paid_ahead_inr(5, NOW) == 0.0
-    paper("ENDED", h(30), "made"); pay("ENDED", 500.0, h(29)); core._base["v"] = None; assert G.paid_ahead_inr(5, NOW) == 0.0; whole = G.long_keep_inr(5)
+    h = lambda n: JAN - dt.timedelta(hours=n); assert G.paid_ahead_inr(5, JAN) == 0.0
+    paper("ENDED", h(30), "made"); pay("ENDED", 500.0, h(29)); core._base["v"] = None; assert G.paid_ahead_inr(5, JAN) == 0.0; whole = G.long_keep_inr(5)
     paper("ELDEST", h(20), ""); pay("ELDEST", 300.0, h(19)); paper("YOUNGER", h(10), ""); pay("YOUNGER", 170.0, h(9)); core._base["v"] = None
-    assert G._begun_fid() == "ELDEST" and G.paid_ahead_inr(5, NOW) == pytest.approx(300.0) and G.long_keep_inr(5) == pytest.approx(whole - 170.0, abs=0.05) and G.paid_ahead_inr(0, NOW) == 0.0
-    pay("ELDEST", 5000.0, h(8)); core._base["v"] = None; assert G.paid_ahead_inr(5, NOW) == pytest.approx(G.long_price(), abs=0.05)      # never more than the one film is kept at
+    assert G._begun_fid() == "ELDEST" and G.paid_ahead_inr(5, JAN) == pytest.approx(300.0) and G.long_keep_inr(5) == pytest.approx(whole - 170.0, abs=0.05) and G.paid_ahead_inr(0, JAN) == 0.0
+    pay("ELDEST", 5000.0, h(8)); core._base["v"] = None; assert G.paid_ahead_inr(5, JAN) == pytest.approx(G.long_price(), abs=0.05)      # never more than the one film is kept at
