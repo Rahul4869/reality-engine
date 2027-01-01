@@ -1,0 +1,37 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p fonts out; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > /dev/null 2>&1; export WI_FAKE=1 WI_SMALL=1 WI_WORK=rh PYTHONUTF8=1; python -m whatifs.cli rehearsal > out/rehearsal.txt 2>&1; rc=$?; tail -40 out/rehearsal.txt; echo aW1wb3J0IG9zLHN5cyxnbG9iCnN5cy5wYXRoLmluc2VydCgwLCIuIik7IG9zLmVudmlyb25bIldJX0ZBS0UiXT0iMSIKZnJvbSB3aGF0aWZzIGltcG9ydCBmaWxlZml4IGFzIEYKbj0wCmZvciBmIGluIHNvcnRlZChnbG9iLmdsb2IoInJoLyoqLyoubXA0IixyZWN1cnNpdmU9VHJ1ZSkrZ2xvYi5nbG9iKCJvdXQvKiovKi5tcDQiLHJlY3Vyc2l2ZT1UcnVlKSk6CiAgICB0cnk6CiAgICAgICAgcz1GLnN0cmVhbShmKTsgZD1mbG9hdChzLmdldCgiZHVyYXRpb24iKSBvciAwKTsgYz1bcm91bmQoRi5fZnBzKHMpKmspIGZvciBrIGluIHJhbmdlKDEsaW50KGQpKV0KICAgICAgICBnb3Q9Ri5zdHJpcHMoZiksRi5mbGFzaGVzKGYsY1s6NjBdKTsgbis9MQogICAgICAgIGlmIGFueShnb3RbMF0pIG9yIGdvdFsxXTogcHJpbnQoIkZPVU5EIixmLGdvdCxmbHVzaD1UcnVlKQogICAgZXhjZXB0IEV4Y2VwdGlvbiBhcyBlOiBwcmludCgibm90IHJlYWQiLGYsdHlwZShlKS5fX25hbWVfXykKcHJpbnQoImZpbGVzIGxvb2tlZCBhdCIsbikK | base64 -d > lk.py; python lk.py 2>&1 | tee out/looks.txt; exit $rc'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
