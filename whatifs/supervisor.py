@@ -9,6 +9,7 @@ from whatifs.core import GoogleSignInDead, S, log, scrub
 CELL, STEP, ROLE = "SCRIPT_SUPERVISOR_ON", "paint_continuity", "flow_supervisor"
 MOST_INR = 14.0      # the most one film pays for it: one request, its answer and its thought bounded by this sum (comicidea.BOUNDS)
 LETTERS = 3      # letters a token, for that highest price: English in JSON runs at about four
+FACTS_USUAL = 4500      # and the facts of its scenes
 IN_USUAL, OUT_USUAL = 30000, 8000      # the usual film's tokens, about 110 scenes, its thought in them (reckoned, not yet measured)
 FIELDS = ("who", "wears", "place", "first", "goes")
 
@@ -24,12 +25,18 @@ def on():
     return bool(S("SCRIPT_SUPERVISOR_ON", bool)) and FP.on()
 
 
+def order():
+    """What he is asked: his book and his mends, and the facts the viewers' rules are checked by (scenerules)."""
+    from whatifs import scenerules as SR
+    return ORDER + (SR.FACTS if SR.on() else "")
+
+
 def usual_inr():
     """What it adds to a flowing film at usual: what the last films paid for it, else the reckoned figure at today's price."""
     if not on(): return 0.0
-    from whatifs import comicwrite as CW, paintfilm as PF
+    from whatifs import comicwrite as CW, paintfilm as PF, scenerules as SR
     got = PF._paid_before(STEP)
-    return min(MOST_INR, got if got is not None else round(CW.price(ROLE, (IN_USUAL, OUT_USUAL)), 2))
+    return min(MOST_INR, got if got is not None else round(CW.price(ROLE, (IN_USUAL, OUT_USUAL + (FACTS_USUAL if SR.on() else 0))), 2))
 
 
 def most_inr(): return MOST_INR if on() else 0.0
@@ -40,7 +47,7 @@ def answer_room(system, prompt, scenes):
     from whatifs import models as M
     prov, r = M.chain_for(ROLE)[0]
     total = M.room_within(prov, r, system, prompt, MOST_INR, letters=LETTERS)
-    room = min(1200 + 50 * scenes, total * 3 // 4)
+    room = min(1200 + (100 if system != ORDER else 50) * scenes, total * 3 // 4)      # the facts of a scene take as much as its line of the book
     return room if total >= M.MOST_ROOM_LEAST and room >= 25 * scenes + 300 else 0
 
 
@@ -119,16 +126,18 @@ def supervise(p, script, wd, made, rows, clock, ask, turn=0):
     """The director's answer (flowplan.direct) read through once and mended. No answer, no money or an unreadable answer: it stands as it came, with one line in the log. Never asked twice for a film:
     that it was asked is written on the paper before the call leaves, and what was answered is kept there for a second job."""
     if not on(): return made
-    from whatifs import comicwrite as CW, decided as DEC, flowplan as FP, paintfilm as PF
+    from whatifs import comicwrite as CW, decided as DEC, flowplan as FP, paintfilm as PF, scenerules as SR
     def say(text, level="WARN"): log(f"comic film {p['id']}: the script supervisor {text}", level, p["id"])
     try:
         painted = script["painted"]; kept = painted.get("supervisor"); told = _sign(made)
         if not kept:
-            prompt = prompt_of(made, rows, clock); n = len(made["scenes"]); room = answer_room(ORDER, prompt, n)
+            prompt = prompt_of(made, rows, clock); n = len(made["scenes"]); system = order(); room = answer_room(system, prompt, n)
             if not room or not affords(p, math.ceil(n / 4) + min(FP.CASTS_MOST, math.ceil(len(made["people"]) / 4))):
                 say("was not asked: no money for it inside its own sum and the film's stop: the director's scenes stand"); return made
             painted["supervisor"] = kept = {"asked": True, "told": told}; PF._dump(p, script, wd)      # written down before it leaves
-            kept["answer"] = parse(CW._json(ask(ROLE, prompt, system=ORDER, max_tokens=room, episode=p["id"], step=STEP))); PF._dump(p, script, wd)
+            said = CW._json(ask(ROLE, prompt, system=system, max_tokens=room, episode=p["id"], step=STEP)); kept["answer"] = parse(said)
+            if system != ORDER: kept["facts"] = SR.read(said)
+            PF._dump(p, script, wd)
             DEC.mark(CELL, p["id"])
         if not kept.get("answer") or kept.get("told") != told:
             say("was asked before and left nothing for these scenes: not asked again, the director's scenes stand"); return made
