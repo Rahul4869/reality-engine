@@ -423,8 +423,8 @@ def test_h_a_stretch_with_nothing_new_is_told_anew_and_the_better_telling_is_kep
     assert "[2] " + parts[1] in log[1][2] and "half a minute" in log[1][1] and f"STRETCH 2 gave the listener nothing new (he got: a deed): {parts[1]}" in log[2][2] and '"stretches"' in log[2][1]
     assert parts[1] not in got and "He runs and she laughs" in got and parts[4] in got and got.startswith(parts[0]) and got.endswith(parts[-1]) and "[" not in got      # only the stretch that was empty
     go, log, _ = _told(tmp_path, "S2", ()); go(); assert [s for s, *_ in log] == ["telling", "telling_reader"]
-    for name, second, new in (("S3", (2, 5), True), ("S4", (9,), True), ("S6", (2, 5, 9), False)):      # the better of the two tellings is kept, the new one when they are as good; no story is laid aside for it
-        go, log, story = _told(tmp_path, name, (2, 5), second); got = go(); assert len(log) == 4 and ("He runs and she laughs" in got) == new and (got == story) != new, name
+    for name, second, new, n in (("S3", (2, 5), True, 6), ("S4", (9,), True, 5), ("S6", (2, 5, 9), False, 4)):      # the better of the two tellings is kept, the new one when they are as good; no story is laid aside for it
+        go, log, story = _told(tmp_path, name, (2, 5), second, ()); got = go(); assert len(log) == n and ("He runs and she laughs" in got) == new and (got == story) != new, name      # JOB 119 (5): a stretch still empty after the mend is told anew once (S4: the answer names another stretch, nothing changes, no third listener)
     go, log, story = _told(tmp_path, "S5", (2,), (), new="No."); monkeypatch.setattr(TL, "least_words", lambda: len(story.split()) - 9); assert go() == story      # a mend that makes the story too short for a film changes nothing
 
 def test_h_the_finished_films_viewer_names_its_empty_stretches(painted):
