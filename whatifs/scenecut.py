@@ -889,6 +889,14 @@ def marks_of(script, voice, lid, long_title="", ask=None):
     return [dict(m, by=by) for m in kept]
 
 
+def marks_kept(script, voice, lid, long_title=""):
+    """The film's little stories while it is still being directed: asked here once and kept for its Shorts. Nothing stood or could be asked = [], and its Shorts ask in their own time."""
+    try:
+        st = _state(lid)
+        if "marks" not in st and marks_on() and (got := marks_of(script, voice, lid, long_title=long_title)): st["marks"] = got; _keep(lid, st)
+        return st.get("marks") or []
+    except Exception as e: log(f"the little stories of {lid} were not marked before its scenes ({type(e).__name__}: {scrub(e)[:100]})", "WARN", lid); return []
+
 def _kind_of(script):
     """The film's kind in plain words: whatifs/topickinds.py when it exists (another job builds it), else the paper's own word, else "not known"."""
     try:

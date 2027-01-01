@@ -90,6 +90,39 @@ def of_kind(sheets, paper):
 def asked(power=False): return ORDER % (POWER if power else "")
 
 
+UPRIGHT = ('\nScenes that carry "upright": true are also shown upright, on a phone. In each of them at most two people. Who acts, the deed and its result stand together in the middle third of the picture, with air over heads and crowns; the mighty one stands behind and above; two who face each other stand one behind the other. '
+           'To the left and the right the world goes on, full and alive. Give such a scene "mid": [from, to], where the people, the deed and its result stand, in parts of the picture\'s width from 0 to 1. If it is greater wide, answer "wide": true instead and stage it freely.')
+
+
+def upright_on():
+    """Are some of a film's scenes staged so that they also stand whole in an upright picture (cell OWN_SCENES_ON)?"""
+    try: return bool(S("OWN_SCENES_ON", bool))
+    except Exception: return False
+
+
+def for_phone(scenes, marks):
+    """The scenes inside the film's marked little stories that may be shown again upright, marked with "upright": never a story's first one (a Short's first picture is always made anew), never more than two in a row."""
+    for m in marks or ():
+        run = [s for s in scenes if any(m["first"] <= n - 1 <= m["last"] for n in s["lines"])]; row = 0
+        for s in run[1:]:
+            row = row + 1 if row < 2 else 0
+            if row and not s.get("upright"): s["upright"] = True
+    row = 0
+    for s in scenes:      # two stories that lie side by side: no three in a row either
+        row = row + 1 if s.get("upright") else 0
+        if row > 2: s.pop("upright"); row = 0
+    return scenes
+
+
+def _mid(x):
+    """What the director said of an upright scene: {"mid": [from, to]}, {"wide": True}, or {} = nothing that can be read: then the phone's picture is made anew."""
+    m = x.get("mid")
+    if x.get("wide") is True: return {"wide": True}
+    try: a, b = (float(v) for v in m) if isinstance(m, (list, tuple)) and len(m) == 2 and not any(isinstance(v, bool) for v in m) else (0.0, 0.0)
+    except (TypeError, ValueError): return {}
+    return {"mid": [round(a, 3), round(b, 3)]} if 0 <= a < b <= 1 else {}
+
+
 def power_seen(look):
     """The power's one look, the same words in every order; "" = a film without one."""
     return f"THE POWER, in this one form and colour wherever it is at work: {look['what']}, {look['colour']}." if isinstance(look, dict) and look.get("what") else ""
@@ -463,6 +496,7 @@ def read(d, part, rows, clock, had=(), ask_again=False, spare=None, cast=()):
         out.append({**s, "place": place, "who": who[:4], **({"also": also} if also else {}),
                     "view": _t(x.get("view"), 120), "first": first, "goes": steps, "hits": sorted(hits, key=lambda h: h["t"])[:HITS_MOST]})
         if x.get("close") is True: out[-1]["close"] = True
+        if s.get("upright"): out[-1]["upright"] = _mid(x)
         if now := _now(x.get("now")) or _now(tail): out[-1]["now"] = now
         if w := _wears(x.get("wears"), out[-1]["who"], names, people): out[-1]["wears"] = w
         if _t(x.get("power")).casefold() in ("great", "small", "fails"): out[-1]["power"] = _t(x["power"]).casefold()
@@ -527,10 +561,10 @@ def direct(rows, times, clock, money, ask, notes="", keep=None, power=False, lon
     from whatifs import comicwrite as CW, models as M, paintplan as PP, scenedirector as SD
     scenes = copy.deepcopy(scenes) if scenes else cut(rows, times, clock, long); people, done, look = [copy.deepcopy(x) for x in had], [], None; they = lambda: f"PEOPLE (they stand; name only somebody new)\n{json.dumps([{k: x[k] for k in x if k != 'full'} for x in people])}\n"
     if not scenes: raise ValueError("the voice has no seconds")
-    system = DIRECTOR + "\n\n" + of_order(asked(power).replace(VIEW, FAVOURED % SIDES[turn % 6]), notes) + (f"\n{notes}" if notes else "") + "\nSOUNDS: " + ", ".join(PP.hit_names())
+    system = DIRECTOR + "\n\n" + of_order(asked(power).replace(VIEW, FAVOURED % SIDES[turn % 6]), notes) + (f"\n{notes}" if notes else "") + (UPRIGHT if any(s.get("upright") for s in scenes) else "") + "\nSOUNDS: " + ", ".join(PP.hit_names())
     strong = SD.strong_asks(len(scenes), PART) if money is not None else 0      # so many of the first asks are the strong director's
     for i, a in enumerate(range(0, len(scenes), PART)):
-        part = scenes[a:a + PART]; told = [{"n": s["n"], "secs": s["secs"], "words": " ".join(w for w, _t0 in said(s, rows, clock)), **({"long": True} if s.get("long") else {}), **_facts(s, rows), **({"lands": f"the deed comes down ON the word {q['word']}, the last of its line, and its loudest sound with it"} if (q := landing(s, rows, clock)) else {}), **({"height": OPENING} if s["n"] == 1 else {})} for s in part]
+        part = scenes[a:a + PART]; told = [{"n": s["n"], "secs": s["secs"], "words": " ".join(w for w, _t0 in said(s, rows, clock)), **({"long": True} if s.get("long") else {}), **({"upright": True} if s.get("upright") else {}), **_facts(s, rows), **({"lands": f"the deed comes down ON the word {q['word']}, the last of its line, and its loudest sound with it"} if (q := landing(s, rows, clock)) else {}), **({"height": OPENING} if s["n"] == 1 else {})} for s in part]
         seen = {_where(s, rows): as_first(s["place"]) for s in done[::-1]}; last_ = {_where(s, rows): NOW + s["now"] if s.get("now") else "" for k, s in enumerate(done) if any(_where(q, rows) == _where(s, rows) for q in done[:k])}; back = list(dict.fromkeys(seen[w] + last_.get(w, "") for w in (_where(s, rows) for s in part) if w and w in seen and seen[w] != as_first(done[-1]["place"])))[:8]      # as first seen (the last picture returns to the first), with how it looked the last time
         again = "the light as the story now stands" if "KIND: TIME." in notes else 'a new look in "now"'
         prompt = cast_head(cast) + f"THE STORY SO FAR AND TO COME\n{_story(rows)}\n" + (they() + (f"WORN NOW (since a change)\n{json.dumps(worn_now)}\n" if (worn_now := {n: c for q in done for n, c in (q.get("wears") or {}).items()}) else "") + (f"{power_seen(look)} It stands.\n" if look else "") + (f"THE FILM'S FIRST PICTURE\n{json.dumps({k: done[0][k] for k in ('place', 'view', 'first')})}\n" if a + PART >= len(scenes) else "") + (f"PLACES SO FAR (back in one of them, keep its words; {again})\n{json.dumps(back)}\n" if back else "") + f"THE LAST SCENE BEFORE\n{json.dumps({k: done[-1][k] for k in ('place', 'now', 'who', 'view', 'first', 'goes') if k in done[-1]})}\n" if done else they() if people else "") + "SCENES\n" + "\n".join(json.dumps(x) for x in told)
@@ -864,7 +898,11 @@ def begin(p, script, v, wd, paper, ask=None):
         if not kept:      # the number of long scenes and the cut are kept before the first part is asked: they are never asked or cut again for this film
             long = long_most(p); old = [s for v in _answered(PF._answers(p, script, wd, "flow|")) for s in v[1]]
             if old: long = next((x for x in (long, 3, 2, 1, 0) if set(_cut_of(old)) <= set(_cut_of(cut(paper, T, clock, x)))), long)      # a film half asked before its cut was kept: the cut its paid parts were made of
-            scenes = cut(paper, T, clock, long); painted["flow_cut"] = {"long": long, "scenes": scenes}; PF._dump(p, script, wd)
+            scenes = cut(paper, T, clock, long)
+            if upright_on() and not old:
+                from whatifs import scenecut as SC
+                for_phone(scenes, SC.marks_kept(script, v, p["id"], str(p.get("title") or "")))
+            painted["flow_cut"] = {"long": long, "scenes": scenes}; PF._dump(p, script, wd)
         if p.pop("flow_again", None):      # two jobs died over one part and the film has rested: that part is sent once more, and never a fourth time
             for k, was in (painted.get("asked") or {}).items():
                 if k.startswith("flow|") and "shots" not in was and int(was.get("sent") or 0) >= 2 and k not in p.setdefault("flow_more", []): painted["asked"][k] = {"sent": 1}; p["flow_more"].append(k)
@@ -949,7 +987,7 @@ def shots(flow, fields):
         pic = have.get(s["n"]) or have[near]; was = out[-1] if out else None
         close = None if own or (was and was["layers"][0]["place"] == pic and was["flow"].get("closer")) else _closer(fields.get(pic) or {})      # two borrowers in a row: near, then whole
         out.append({"n": s["n"], "lines": list(s["lines"]), "t0": s["t0"], "t1": s["t1"], "secs": s["secs"], "layers": [{"place": pic}], "camera": "still", "size": "whole", "words": (s["who"] or [""])[0], "hits": copy.deepcopy(s["hits"]),
-                    "flow": {**{k: copy.deepcopy(s[k]) for k in ("place", "view", "first", "goes", "worn", "also", "book") if k in s}, "who": [by[w] for w in s["who"] if w in by], **({"away": [w for w in by if w not in s["who"]]} if s.get("book") else {}), **({"close": True} if s.get("close") else {}), **({"power": s["power"], "power_look": flow["power_look"]} if s.get("power") and flow.get("power_look") else {}), **({} if own else {"lent": near}), **({"closer": close} if close else {})}})
+                    "flow": {**{k: copy.deepcopy(s[k]) for k in ("place", "view", "first", "goes", "worn", "also", "book", "upright") if k in s}, "who": [by[w] for w in s["who"] if w in by], **({"away": [w for w in by if w not in s["who"]]} if s.get("book") else {}), **({"close": True} if s.get("close") else {}), **({"power": s["power"], "power_look": flow["power_look"]} if s.get("power") and flow.get("power_look") else {}), **({} if own else {"lent": near}), **({"closer": close} if close else {})}})
     return out
 
 
@@ -1180,7 +1218,7 @@ def again(p, script, idxs, extra, v, wd, ask=None, keep=0.0, only=None):
         shot = painted["shots"][k]
         if s["goes"] == shot["flow"]["goes"]: continue
         shot["flow"]["goes"], shot["hits"] = s["goes"], s["hits"] or shot["hits"]; plan = painted["plans"][k]
-        shot["flow"].pop("close", None); shot["flow"].update({"close": True} if s.get("close") else {})      # the new telling's own word: paintalive.dearest ranks by it
+        shot["flow"].pop("upright", None); shot["flow"].pop("close", None); shot["flow"].update({"close": True} if s.get("close") else {})      # the new telling's own word: paintalive.dearest ranks by it
         had = PA.name_of(plan) if PA.name_of(plan) in ((painted.get("alive") or {}).get("views") or {}) else plan.get("flow_was"); painted["plans"][k] = {**marked(PA.bare(plan), shot), **({"flow_was": had} if had else {})}; changed |= {n - 1 for n in shot["lines"]} & set(idxs)
         scene = next((x for x in flow["scenes"] if x["n"] == shot["n"]), None)
         if scene:
