@@ -5,7 +5,8 @@
 # 3. ownmove.yml draws them, MACHINES machines side by side (wholemove.draw); each scene is kept in Drive the moment it is done, so a machine that dies loses only what is in its hands.
 # 4. check() is the only judge of a clip: code, on the machine that drew it. Its no is a plainer telling of the same painting, drawn there and then; it is never an order and never a refusal.
 # 5. One look at the whole film in small pictures (glance); what it names is told plainly, once.
-# A film waits for its own set for VISITS visits at most; what is not home then is drawn by the film's job itself. So no film stands still, is held or stays private for want of a clip.
+# A film waits for its own set for VISITS visits at most; what is not home then is drawn by the film's job itself. So no film stands still, is held or stays private for want of a bought clip.
+# 6. But one in which more than one scene in ten has only the barest telling (a camera over a still painting: our program broke) is not finished: it waits, those scenes are drawn anew, and the dashboard says so (ownfilm._whole).
 from __future__ import annotations
 import hashlib, json, math, os, re, shutil, subprocess, sys, time
 
@@ -61,7 +62,7 @@ def _pic(path, folder):
 def sign(j):
     """The painting, its seconds and its telling as one mark: painted or told anew, it is drawn anew; else what lies at home stays, whatever our program has become since."""
     with open(j["first"], "rb") as f: h = hashlib.sha256(f.read())
-    h.update(json.dumps([round(float(j["secs"]), 3), bool(j.get("tall")), j.get("scene"), bool(j.get("plainly"))], sort_keys=True, default=str).encode()); return h.hexdigest()[:14]
+    h.update(json.dumps([round(float(j["secs"]), 3), bool(j.get("tall")), j.get("scene"), bool(j.get("plainly")), *([j["again"]] if j.get("again") else [])], sort_keys=True, default=str).encode()); return h.hexdigest()[:14]
 
 
 def planned(jobs, folder):
@@ -230,7 +231,7 @@ def known(p, jobs):
     of = _asked(p).get("of") or {}; return {j["key"] for j in jobs if (of.get(j["key"]) or [""])[0] == sign(j)}
 
 
-def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time, here=False, draw=None):
+def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time, here=False, draw=None, without=()):
     """{scene key: [its clip]} for these scenes, in film order: [{"key", "first": its painting, "secs", "tall", "scene", "eye"}]. What is handed over and not home in time is found by the next visit; here = the rest is
     drawn by this very job, so that nothing is left out. Never raises for a scene."""
     from whatifs import builds as BLD, setfilm as SF, shorts2 as SH
@@ -249,7 +250,7 @@ def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time, h
     if todo:
         pics = {json.load(open(os.path.join(d, n + ".json"), encoding="utf-8"))["pic"] for n in todo if os.path.isfile(os.path.join(d, n + ".json"))}
         try:
-            SF._store(p, FILE, wd, [f"own/{n}" for n in [*(x + ".json" for x in todo), *sorted(pics)]], {"names": todo, "of": of})
+            SF._store(p, FILE, wd, [f"own/{n}" for n in [*(x + ".json" for x in todo), *sorted(pics)]], {"names": todo, "of": of, **({"without": list(without)} if without else {})})
             if not (start or (lambda: BLD.dispatch("ownmove.yml", {"film": p["id"]})))(): raise RuntimeError("its machines did not start")
         except Exception as e: log(f"the machines of our own movement did not take {len(todo)} scenes of {p['id']} ({scrub(e)[:100]})", "WARN", p["id"]); here = here or len(todo) <= HERE_MOST; todo = [] if here else todo
     t0, open_ = clock(), {n for n in names.values() if n not in rows}; wait = bool(todo)
@@ -257,24 +258,22 @@ def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time, h
         rows = SF._rows(p); open_ -= set(rows); left = SH.time_left_min()
         if not open_ or clock() - t0 > wait_most() * 60 or (left is not None and left < KEEP_MIN): break
         sleep(POLL_S)
-    if open_ and (here or len(open_) <= HERE_MOST): _here(p, wd, sorted(open_), draw); rows = SF._rows(p)
+    if open_ and (here or len(open_) <= HERE_MOST): _here(p, wd, sorted(open_), draw, without); rows = SF._rows(p)
     out = {}
     for key, n in names.items():
         try:
             got = json.loads((rows.get(n) or {}).get("json") or "{}"); f = os.path.join(d, n + ".mp4")
             if got.get("file") and not os.path.isfile(f): SF._back(p, wd, n)
-            if os.path.isfile(f) and os.path.getsize(f) > 0: out[key] = [f]; p.setdefault("own_marks", {})[key] = got.get("marks") or []; p.setdefault("own_faces", {})[key] = got.get("faces") or []
+            if os.path.isfile(f) and os.path.getsize(f) > 0: out[key] = [f]; p.setdefault("own_marks", {})[key] = got.get("marks") or []; p.setdefault("own_faces", {})[key] = got.get("faces") or []; p.setdefault("own_bare", {})[key] = bool(got.get("bare"))
         except Exception as e: log(f"a moved scene of {p['id']} did not come home ({type(e).__name__})", "WARN", p["id"])
     log(f"our own movement of {p['id']}: {len(out)} of {len(jobs)} scenes are home", "INFO" if len(out) == len(jobs) else "WARN", p["id"]); return out
 
 
-def _here(p, wd, names, draw=None):
+def _here(p, wd, names, draw=None, without=()):
     """The film's own job draws what the machines did not bring."""
     from whatifs import shorts2 as SH
     d = os.path.join(wd, "own"); log(f"{len(names)} scenes of {p['id']} are drawn by its own job", "INFO", p["id"])
-    if draw is None:
-        try: weights()
-        except Exception as e: log(f"the files of the drawing did not come ({type(e).__name__}): it does without", "WARN", p["id"])
+    if draw is None and (gone := set(missing()) - set(without)): log(f"nothing is drawn without {', '.join(sorted(gone))}: {len(names)} scenes of {p['id']} wait", "WARN", p["id"]); return
     for at in range(0, len(names), AT_ONCE):
         left = SH.time_left_min()
         if left is not None and left < KEEP_MIN: log(f"no time is left to draw {len(names) - at} scenes of {p['id']} here", "WARN", p["id"]); return
@@ -310,8 +309,9 @@ def part(film, k, draw=None, now=None):
     p, why = SJ._film(film, now or now_utc())
     if not p: p = _short(film)
     if not p: log(f"own movement: nothing is drawn: {why}"); return {"ok": False, "why": why}
-    wd = os.path.join(WORK, f"{p['id']}_own{k}"); os.makedirs(wd, exist_ok=True); names = (SF._back(p, wd, FILE).get(FILE) or {}).get("names") or []; made = 0; d = os.path.join(wd, "own"); mine = shares(names, k)
-    if [n for n in mine if n not in SF._rows(p)] and draw is None: weights()
+    wd = os.path.join(WORK, f"{p['id']}_own{k}"); os.makedirs(wd, exist_ok=True); ask = SF._back(p, wd, FILE).get(FILE) or {}; names = ask.get("names") or []; made = 0; d = os.path.join(wd, "own"); mine = shares(names, k)
+    if [n for n in mine if n not in SF._rows(p)] and draw is None and (gone := set(missing()) - set(ask.get("without") or [])):      # a scene without depth or sharpness is no scene of ours: the film waits (ownfilm._files)
+        log(f"own movement: {', '.join(sorted(gone))} could not be had: machine {k} draws nothing of {p['id']}", "WARN", p["id"]); return {"ok": False, "made": 0, "failed": len(mine)}
     for at in range(0, len(mine), AT_ONCE):
         have = SF._rows(p); lot = [n for n in mine[at:at + AT_ONCE] if n not in have]
         try: made += _kept(p, wd, (draw or drawn)(d, lot)) if lot else 0
@@ -506,6 +506,16 @@ def weights(fetch=None, sleep=time.sleep):
             if _right(p, w) and ids is not None and not ids: PUB.drive_upload(p, w["name"])
         except Exception as e: log(f"{w['name']} was not kept in the store ({scrub(e)[:80]})", "WARN")
     return home
+
+
+
+def missing():
+    """The names of the drawing's files that cannot be had now, neither from our own store nor from their maker's page."""
+    from whatifs import core
+    if core.FAKE: return []
+    try: home = weights()
+    except Exception as e: log(f"the files of the drawing did not come ({type(e).__name__}: {scrub(e)[:80]})", "WARN"); home = _home()
+    return [w["name"] for w in WEIGHTS if not _right(os.path.join(home, w["as"]), w)]
 
 
 if __name__ == "__main__": one(sys.argv[1], sys.argv[2])
