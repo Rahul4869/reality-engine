@@ -118,7 +118,8 @@ def test_the_table_has_exactly_the_kinds_and_fields_of_r14():
         assert isinstance(v["max_refs"], int) and 0 <= v["max_refs"] <= 6 and v["ext"] in ("png", "mp4", "wav", "mp3"), k
         assert v["start"] is k.startswith("clip_") and v["voice"] is k.startswith("voice_"), k
     assert SK.KINDS["clip_h3max_768_3s"]["max_refs"] == 2                       # R14 (1): H3 Max at most 2 references
-    assert {k: v["bound"] for k, v in SK.KINDS.items()} == {
+    assert {k: SK.KINDS[k]["bound"] for k in PAGES} == {"pic_gpt_wide_4x": 0.141, "pic_gpt_wide_6": 0.126, "pic_gpt_wide_6x": 0.169, "pic_gpt_wide_9": 0.126}
+    assert {k: v["bound"] for k, v in SK.KINDS.items() if k not in PAGES} == {
         "pic_google": 0.06, "pic_google_wide": 0.06, "pic_google_wide2k": 0.09, "pic_gpt_wide": 0.11, "pic_plain": 0.003, "clip_heygen_768_5s": 0.175, "clip_h3max_768_3s": 0.35, "clip_h3turbo_768_3s": 0.15,
         "clip_h3turbo_768_2s": 0.09, "clip_omni_720_3s": 0.25, "clip_omni_wide_3s": 0.25, "clip_omni_wide_5s": 0.38, "clip_omni_tall_5s": 0.38, "clip_omni_wide_8s": 0.6, "clip_omni_tall_8s": 0.6, "voice_el_v4": 0.04, "voice_el_turbo": 0.02, "voice_google": 0.05, "music_1min": 0.6, "music_made": 0.10,
         "clip_mischief480_wide_5s": 0.025, "clip_longcat480_wide_5s": 0.0275, "clip_longcat480_tall_5s": 0.0275, "clip_mischief1_wide_5s": 0.05, "clip_longcat_wide_5s": 0.055, "clip_longcat_tall_5s": 0.055, "clip_mischief2_wide_5s": 0.10, "clip_mischief2_tall_5s": 0.10, "clip_heygen480_wide_5s": 0.10, "clip_heygen480_tall_5s": 0.10}
@@ -168,6 +169,10 @@ for _k, _shape in (("wide", "16:9"), ("tall", "9:16")):
 for _k, _shape in (("clip_omni_wide_5s", "16:9"), ("clip_omni_tall_5s", "9:16"), ("clip_omni_wide_8s", "16:9"), ("clip_omni_tall_8s", "9:16")): WANT[_k] = dict(WANT["clip_omni_wide_3s"], response_format={"type": "video", "aspect_ratio": _shape, "resolution": "720p", "duration": _k[-2:]})      # a whole scene of a flowing film and of its Short (30 Dec 2026)
 WANT["pic_gpt_wide"] = {"prompt": "TEST WORDS", "image_urls": [_uri(REF1), _uri(REF2)], "image_size": {"width": 1920, "height": 1072}, "quality": "high", "reasoning_effort": "high", "num_images": 1,
                         "output_format": "png", "background": "opaque", "enable_safety_checker": True}      # the finer painter (30 Dec 2026)
+PAGES = {"pic_gpt_wide_4x": (1920, 1072, "xhigh"), "pic_gpt_wide_6": (2880, 1072, "high"), "pic_gpt_wide_6x": (2880, 1072, "xhigh"), "pic_gpt_wide_9": (2560, 1440, "high")}      # the larger page and the finer level (paintpage.py, 1 Jan 2027)
+KIND_NAMES |= set(PAGES)
+for _k, (_w, _h, _q) in PAGES.items():
+    WANT[_k] = dict(WANT["pic_gpt_wide"], image_size={"width": _w, "height": _h}, quality=_q); ARGS[_k] = dict(refs=(REF1, REF2))
 WANT["pic_google_wide2k"] = dict(WANT["pic_google_wide"], response_format={"type": "image", "aspect_ratio": "16:9", "image_size": "2K"})      # the painted sheet at 2K (28 Dec 2026): the same order, twice as fine
 for _k in ("pic_google_wide", "pic_google_wide2k"): WANT[_k] = dict(WANT[_k], generation_config={"thinking_level": "medium"})      # K38: a film's way back thinks at its maker's default
 WANT["music_made"] = {"model": "lyria-4", "input": [{"type": "text", "text": "TEST WORDS"}]}      # K38: a film's own piece of music

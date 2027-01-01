@@ -3,6 +3,11 @@ import collections, os, re
 from whatifs import comicfilm as CF, flowplan as FP, paintbuy as PB, paintfilm as PF, sellers as SL
 from tests.test_flowplan_30dec import LINES, answer, film
 from tests.test_k30_faces import painted, sheets_of      # noqa: F401 (painted is a fixture)
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def as_before(setting): setting("PAINT_MEND_PAGE", "FALSE")      # 1 Jan 2027: these tests pin the second painting of a whole page; the one mending page has its own (tests/test_paintpage_1jan.py)
 
 
 class Killed(BaseException):

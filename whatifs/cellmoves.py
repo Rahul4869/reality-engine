@@ -54,6 +54,7 @@ KEPT = {
     "MACHINE_EST_USD": ("sa98335b308", "money: the desk sets it, no program moves it"),
     "OBS_WATCHLIST": ("scf4a987c97", "ids of channels: the desk"),
     "PAINT_ALIVE_USD": ("s5f66ffa0d7", "money: the owner types it, no program moves it"),
+    "PAINT_GREAT_CLIPS": ("sda4b9237ba", "money: the desk sets it (2 in the Sheet since 1 January 2027: with four a film stood over its own stop), no program moves it"),
     "PICTURE_HALF_PRICE_ON": ("sfddf1df7c3", "money: the desk sets it, no program moves it"),
     "PRICE_KLING_USD": ("s3886f4c51a", "money: the desk sets it, no program moves it"),
     "PRICE_LIVING_USD": ("s3886f4c51a", "money: the desk sets it, no program moves it"),

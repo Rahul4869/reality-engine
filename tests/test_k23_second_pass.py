@@ -34,14 +34,14 @@ def doors(jan, setting, monkeypatch):
         for j in jobs:
             one = CM.take_s({**j, "n": CM.grid(j["secs"])}) * CM.RATE
             if usd + one <= most + 1e-9: usd += one; out[j["key"]] = [j["first"]]
-        FM.book(ep, usd); return out
+        machine(usd, ep); return out
     w.take = take
     monkeypatch.setattr(SL, "buy", buy); monkeypatch.setattr(SF, "_store", lambda *a, **k: None); monkeypatch.setattr(PA, "picture", lambda x, folder, to: shutil.copyfile(folder + "/fields/a.png", to))
     monkeypatch.setattr(PA, "read", lambda path, pics=8: ("", 6.0, 0.0, [None])); monkeypatch.setattr(PA, "look", lambda rows, ep, ask=None, good=None: {k: True for k, _p in rows}); monkeypatch.setattr(PA, "_large", lambda p: True)
     return w
 
 
-def machine(usd, ep="OLD"): FM.book(ep, usd)
+def machine(usd, ep="OLD"): FM.book(ep, usd); core.refresh_spend()      # a job writes its costs at its end: unwritten and read again as well they counted twice here (1 Jan 2027)
 
 
 def one_film(doors, tmp, fid, had):

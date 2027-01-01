@@ -34,7 +34,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | the music made for this film: three or four pieces, a bad one made once again, never over its cell of the most | 3 | 35.67 | 35.67 | 47.56 | 47.56 |
 | the composer's paper for that music: one short ask of our own reader, once more where it cannot be read | 1 | 2.50 | 2.50 | 4.00 | 4.00 |
 | two more titles for YouTube's own test: one small call of the title writer when a painted film's covers stand | 1 | 8.00 | 8.00 | 12.00 | 12.00 |
-| the two covers beside eight real ones, one look each; a new try after them is looked at alone and once on the shelf | 2 | 2.68 | 2.68 | 5.36 | 5.36 |
+| the two covers beside eight real ones, one look each; a new try after them is looked at alone and once on the shelf | 2 | 8.46 | 8.46 | 16.92 | 16.92 |
 | the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 44.59 | 44.59 | 225.16 | 225.16 |
 | one long film, painted places apart | | 736.25 | 643.68 | 1,739.74 | 1,428.23 |
 | its stop (the most one film may cost) | | | | | 1,500 |
@@ -57,7 +57,7 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 |---|---|---|---|
 | a Short that is a scene of a long film drawn again | 1 | 60.00 | 450.00 |
 
-## A month: 8 long films and 8 Shorts, and all else
+## A month: 7 long films and 7 Shorts, and all else
 
 | line | count | usual (Rs) |
 |---|---|---|
@@ -79,7 +79,7 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 
 ## What gives way first when it gets tight
 
-At the top the plan stands with 8 long films and 8 Shorts; what gave way: shorts.
+At the top the plan stands with 7 long films and 7 Shorts; what gave way: shorts, long films.
 The long films have the month's money and the machine's free dollars first. Then one Short for each long film, staged anew with its own upright paintings and moved by the machine; further Shorts only from what is left, and never a still one.
 
 ## The tenth of January
