@@ -1,0 +1,38 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p out; pip install -q pytest-xdist; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund >/dev/null 2>&1); set -o pipefail; rm -rf work; python tools/plan_guard.py > out/guard.log 2>&1; c=$?; WI_FAKE=1 WI_SMALL=1 WI_WORK=rh timeout 900 python -m whatifs.cli rehearsal > out/rh.log 2>&1; b=$?; rm -rf rh; timeout 4300 python -m pytest tests/test_alive_27dec.py tests/test_alonelong_25dec.py tests/test_c2_long_stop.py tests/test_checker7b_30dec.py tests/test_click_k21_second.py tests/test_comment_turns_31dec.py tests/test_covers_24dec.py tests/test_daytwo_27dec.py tests/test_deskvoices_27dec.py tests/test_duet_settled_faces.py tests/test_fire_27dec.py tests/test_first_ten_days_27dec.py tests/test_firstdeed_28dec.py tests/test_firstviewers_29dec.py tests/test_follow2_gap.py tests/test_force_29dec.py tests/test_gap_a1_24dec.py tests/test_gap_a3_24dec.py tests/test_gapmends_27dec.py tests/test_getthrough_29dec.py tests/test_hitmend_27dec.py tests/test_igsearch_28dec.py tests/test_job49_proof_prod.py tests/test_job4b_face.py tests/test_job67_handback.py tests/test_job90.py tests/test_jobk22_years.py tests/test_k23_second_pass.py tests/test_k26_titles.py tests/test_k2_losses.py tests/test_k30_private.py tests/test_k30_waits.py tests/test_k32_retired_week.py tests/test_k35_faults.py tests/test_k37_method.py tests/test_k38d_money.py tests/test_k40_31dec.py tests/test_k41c_example.py tests/test_k45_followup.py tests/test_k53_31dec.py tests/test_k58_31dec.py tests/test_k62_31dec.py tests/test_lastday_27dec.py tests/test_lessons_27dec.py tests/test_life6_28dec.py tests/test_livesim_held_28dec.py tests/test_longcold.py tests/test_longlife_26dec.py tests/test_lures2_29dec.py tests/test_m_judge_ready.py tests/test_marketeye_27dec.py tests/test_money_screen.py tests/test_movelaw_27dec.py tests/test_nowait_29dec.py tests/test_onedirection_29dec.py tests/test_ownplug_27dec.py tests/test_ownvoices_27dec.py tests/test_pace_27dec.py tests/test_painted_attack_28dec.py tests/test_partb_d_release.py tests/test_pr11_growth.py tests/test_provenwish_28dec.py tests/test_rate_27dec.py tests/test_review1_a.py tests/test_s1d_joins.py tests/test_scenecut_26dec.py tests/test_sceneshort_27dec.py tests/test_set_judge.py tests/test_shelf_lessons_25dec.py tests/test_smooth_27dec.py tests/test_standards_29dec.py tests/test_storygate_30dec.py tests/test_switch_on_audit.py tests/test_tells_27dec.py tests/test_threefinds_27dec.py tests/test_travelwords_1jan.py tests/test_twojobs_27dec.py tests/test_v101.py tests/test_v12_exec.py tests/test_v12_palace.py tests/test_v12_v4c_6.py tests/test_viewerstep_27dec.py tests/test_wears_27dec.py tests/test_worlds_27dec.py -v -n 4 --dist loadfile --no-header --tb=short -p no:cacheprovider > out/tests.log 2>&1; a=$?; grep -E 'FAILED|ERROR' out/tests.log | sort -u | head -60; tail -2 out/tests.log; echo \"TESTS $a REHEARSAL $b GUARD $c\"; exit $((a+b+c))"
+          - "mkdir -p out; pip install -q pytest-xdist; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund >/dev/null 2>&1); set -o pipefail; rm -rf work; timeout 4300 python -m pytest tests/test_alone_25dec.py tests/test_blows_27dec.py tests/test_checker4_29dec.py tests/test_click_k21.py tests/test_clickkept_29dec.py tests/test_cover_middle_27dec.py tests/test_cutwords_25dec.py tests/test_deskparts_27dec.py tests/test_docs_current.py tests/test_effects_27dec.py tests/test_first14_30dec.py tests/test_first_year_27dec.py tests/test_firsttry_29dec.py tests/test_follow1_cold.py tests/test_follow7_29dec.py tests/test_gap_a15_24dec.py tests/test_gap_a2_24dec.py tests/test_gap_a4_24dec.py tests/test_gaps_29dec.py tests/test_halfprice_26dec.py tests/test_hookwords_27dec.py tests/test_job45_stills_gate.py tests/test_job4_face.py tests/test_job61_month.py tests/test_job89.py tests/test_job_imports.py tests/test_k18_second.py tests/test_k26_named_30dec.py tests/test_k27_reach.py tests/test_k2_reading.py tests/test_k30_public.py tests/test_k32_nothing_stale.py tests/test_k32_titles.py tests/test_k36_families.py tests/test_k38c_music.py tests/test_k38e_money.py tests/test_k40b_31dec.py tests/test_k44b_31dec.py tests/test_k52_31dec.py tests/test_k56_31dec.py tests/test_k61_31dec.py tests/test_last86_29dec.py tests/test_lessons_24dec.py tests/test_levelexam_27dec.py tests/test_livesim.py tests/test_long_road.py tests/test_longlearn_26dec.py tests/test_longmoney_26dec.py tests/test_m6_people_29dec.py tests/test_madegood_30dec.py tests/test_monday_1jan.py tests/test_monthmoney_27dec.py tests/test_nightfilm_1jan.py tests/test_onecount_29dec.py tests/test_outside_27dec.py tests/test_ownscene_27dec.py tests/test_ownwrite_27dec.py tests/test_paintcut_28dec.py tests/test_part2_1jan.py tests/test_platemends_27dec.py tests/test_proof_27dec.py tests/test_q1_29dec.py tests/test_refusedrow_27dec.py tests/test_rulings2_24dec.py tests/test_s1e_checks.py tests/test_scenelearn_27dec.py tests/test_sends_2jan.py tests/test_sham_29dec.py tests/test_small_writing_31dec.py tests/test_stage1b_oldrests.py tests/test_stillsound_27dec.py tests/test_swing_27dec.py tests/test_technique_hints_31dec.py tests/test_tendays_28dec.py tests/test_told_days_30dec.py tests/test_tv_bad_day.py tests/test_upright_27dec.py tests/test_v12_b10.py tests/test_v12_owner.py tests/test_v12_release.py tests/test_v89.py tests/test_walk_30dec.py tests/test_wordlevel_29dec.py tests/test_years_24dec.py -v -n 4 --dist loadfile --no-header --tb=short -p no:cacheprovider > out/tests.log 2>&1; a=$?; grep -E 'FAILED|ERROR' out/tests.log | sort -u | head -60; tail -2 out/tests.log; echo \"TESTS $a\"; exit $a"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
