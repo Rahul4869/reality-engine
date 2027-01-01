@@ -1109,7 +1109,9 @@ def _film_look(n, files, st, sig, now, h):
     from whatifs import repairread as RR
     v, said = RR.read(n, files, sig, now, head=st.get("head"))
     if v == "harm": return "card", f"a second reader found that it does harm: {said}", ""
-    if v != "ok": return "film", said or "its second reader did not answer", ""
+    if v != "ok":      # Job 105: REPAIR_WAIT_H from the first reading, then his card; the paid reader is asked no more
+        t0 = parse_iso(f.setdefault("read", iso(now))) or now; _live_put(d)
+        return ("card" if (now - t0).total_seconds() >= REPAIR_WAIT_H * 3600 else "film"), said or "its second reader did not answer", ""
     f["went"] = iso(now); _live_put(d)      # written down before it is tried: it counts for the week whatever happens now
     _PIN[str(n)] = str(st.get("head") or ""); return "go", "", sig
 
