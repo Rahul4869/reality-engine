@@ -1,0 +1,53 @@
+"""1 Jan 2027: three Shorts out of each of 20 long films go out: two of different films on one day while more than one waits, never more, and never two of one film. Offline; every title is invented."""
+import datetime as dt
+
+import pytest
+
+from whatifs import core, release as REL, storyshort as STS
+
+T = dt.datetime(2027, 1, 20, 14, 0, tzinfo=dt.timezone.utc)      # 19:30 India time
+
+
+def _short(sid, film, status="APPROVED", out=None):
+    core.store().append("Specials", [{"ts": core.iso(T - dt.timedelta(days=2)), "id": sid, "kind": "short", "slate": f"{STS.MARK}{film}.1", "turns": f"story_scene_of={film};story_scene=1",
+                                      "status": status, "made": core.iso(T - dt.timedelta(days=2)), "yt_id": f"yt{sid}" if out else ""}])
+    if out:
+        REL._save(sid, "youtube", out, state=REL.DONE, native_id=f"yt{sid}")
+        core.store().append("Ladder", [{"id": sid, "yt_id": f"yt{sid}", "posted": core.iso(out), "state": "POSTED"}])
+
+
+@pytest.fixture
+def days(setting):
+    for k, v in (("STORY_FILMS_AHEAD", "0"), ("PUBLIC_GAP_H", "20"), ("SHORT_DAY_H", "20"), ("SHORTS_DAY_MOST", "2")): setting(k, v)
+
+
+def held(sid, at): return REL._near(sid, at) or REL._same_day(sid, at)
+
+
+def test_while_two_wait_a_short_of_another_film_goes_out_eight_hours_later(days):
+    _short("SHA", "SCone", "POSTED", T - dt.timedelta(hours=9)); _short("SHB", "SCtwo"); _short("SHC", "SCthree")
+    assert held("SHB", T) is False and held("SHB", T - dt.timedelta(hours=2)) is True
+
+
+def test_a_lone_short_keeps_the_day_between(days):
+    _short("SHA", "SCone", "POSTED", T - dt.timedelta(hours=9)); _short("SHB", "SCtwo")
+    assert held("SHB", T) is True and held("SHB", T + dt.timedelta(hours=12)) is False
+
+
+def test_never_two_of_one_film_and_never_a_third_on_one_day(days):
+    _short("SHA", "SCone", "POSTED", T - dt.timedelta(hours=9)); _short("SHB", "SCone"); _short("SHC", "SCthree")
+    assert held("SHB", T) is True
+    _short("SHD", "SCfour", "POSTED", T - dt.timedelta(minutes=5)); assert held("SHC", T + dt.timedelta(hours=4)) is True
+
+
+def test_sixty_shorts_of_twenty_films_go_out_in_a_month(days):
+    out = []
+    for n in range(60): _short(f"SH{n:02d}", f"SC{n % 20:02d}")
+    t, end = dt.datetime(2027, 1, 1, 0, 30, tzinfo=dt.timezone.utc), dt.datetime(2027, 2, 1, 0, 30, tzinfo=dt.timezone.utc); wait = [f"SH{n:02d}" for n in range(60)]
+    while t < end and wait:
+        sid = wait[0]
+        if not held(sid, t):
+            out.append(t); wait.pop(0); REL._save(sid, "youtube", t, state=REL.DONE, native_id=f"yt{sid}"); core.store().update("Specials", "id", sid, {"status": "POSTED", "yt_id": f"yt{sid}"})
+            core.store().append("Ladder", [{"id": sid, "yt_id": f"yt{sid}", "posted": core.iso(t), "state": "POSTED"}])
+        t += dt.timedelta(hours=1)
+    assert len(out) >= 58, len(out)
