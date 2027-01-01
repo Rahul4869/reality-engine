@@ -1372,7 +1372,8 @@ def film(rows, places, clock, out, lib, fps=30, procs=None, notes=None):
     files = sorted(os.path.join(parts, n) for n in os.listdir(parts) if n.endswith(".mp4") and not n.endswith(".part.mp4"))
     lst = out + ".list.txt"
     with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write("".join(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") for x in files))
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "copy", "-an", "-movflags", "+faststart", out], check=True, timeout=900)
+    from whatifs import filefix as FIX
+    FIX.join(files, out, lst)      # K86: copied only with the very same headers
     return out
 
 def read(path):

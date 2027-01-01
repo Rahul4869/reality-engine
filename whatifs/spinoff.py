@@ -167,9 +167,11 @@ def run(force=False, publish=True):
         return {"ok": False, "why": f"G1 originality {share:.0%}"}
     lst = os.path.join(wd, "list.txt"); open(lst, "w").write("".join(f"file '{p}'\n" for p in parts))
     out = os.path.join(wd, f"{ep}.mp4")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", out], check=True, timeout=1800)
+    from whatifs import filefix as FIX
+    FIX.join(parts, out, lst, sound=True)      # K86: copied only with the very same headers
     from whatifs import shortab as AB
     AB.level(out)      # RULES 7: measured on the joined file, not on its parts
+    FIX.finish(out)
     desc = (f"{plan.get('theme', '')}\n\nThis countdown contains NEW scenes, a new verdict for every case and a jury vote.\n\nChapters:\n"
             + "\n".join(f"{int(a // 60):d}:{int(a % 60):02d} {lbl}" for a, lbl in [(0, 'Cold open')] + chapters)
             + "\n\nSource episodes: " + ", ".join(f"https://youtu.be/{c['yt_id']}" for c in cases))
@@ -402,9 +404,11 @@ def compile_month(force=False, publish=True):
         cut(_comment(srcs[i], lengths[i] - a, a, wavs[i][1], os.path.join(wd, f"p_a{i}.mp4"), W, H), i, "comment", secs[i][1] > 0.3)
     lst = os.path.join(wd, "list.txt"); open(lst, "w").write("".join(f"file '{p}'\n" for p in files))
     out = os.path.join(wd, f"{ep}.mp4")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", out], check=True, timeout=1800)
+    from whatifs import filefix as FIX
+    FIX.join(files, out, lst, sound=True)
     from whatifs import shortab as AB
     AB.level(out)      # RULES 7: measured on the joined file, not on its parts
+    FIX.finish(out)
     ctx = {"parts": parts, "file_s": _dur(out)}
     ctx["words"] = judged                                                       # v12 F301-b: the check `compilation_words` reads what the judges said
     res = CON.run("compilation", ctx, ep)

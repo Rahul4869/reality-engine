@@ -2180,6 +2180,8 @@ def sound(p, script, v, wd, under=0.0, reader=None):
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", at("silent.mp4"), "-i", at("mix.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{v['seconds']:.3f}", *SH.CLEAN, "-movflags", "+faststart", out], check=True, timeout=900)
         AB.under_peak(out, at("mix.wav"), v["seconds"], (*SH.CLEAN, "-movflags", "+faststart"))      # the encoder's own peaks
         AB.level(out, (*SH.CLEAN, "-movflags", "+faststart"))      # RULES 7: -14 LUFS plus or minus 1, on the file itself
+        from whatifs import filefix as FIX      # K86: free mends of the finished file; where a painted shot begins is where a wrong picture can flash
+        FIX.finish(out, cuts=_piece_starts(script, v), what=f"comic film {p['id']}")
         chk = VH.check_file(out, at("voice.wav"), v["units"], reader=reader)
         heard = SO.phone_check(out, at("voice.wav"), SO.LAST.get("blows")) if new and (staged(script) or PF.is_painted(script)) else []; soft = {b["t"]: b["short"] for b in heard if b["short"]}
         if before:      # the mix made again for a soft blow alone: the better of the two stays, and no word is lost for it
@@ -2198,6 +2200,13 @@ def sound(p, script, v, wd, under=0.0, reader=None):
 
 
 # ------------------------------------------------------------------ the scenes
+def _piece_starts(script, v):
+    try:
+        from whatifs import paintfilm as PF
+        return [a for a, _b in PF.shot_times(script, v)][1:] if PF.is_painted(script) else []
+    except Exception: return []
+
+
 ADVICE = re.compile(r"^at \d+ s: (still: |\d+ picture changes in )")      # a count of the picture: it is mended, and a little off it holds no film (JOB K17 C)
 def only_advice(faults): return bool(faults) and all(ADVICE.match(str(f)) for f in faults)
 

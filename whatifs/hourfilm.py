@@ -416,10 +416,13 @@ def join(seq, out, night=False):
     with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write("".join(f"file '{os.path.abspath(x['video'])}'\n".replace("\\", "/") for x in seq))
     with sf.SoundFile(whole, "w", RATE, 2) as f:
         for x in seq: f.write(sf.read(x["sound"], dtype="float32", always_2d=True)[0])
-    _ff("-f", "concat", "-safe", "0", "-i", lst, "-i", whole, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", *SH.CLEAN, "-movflags", "+faststart", out); os.remove(whole)
+    from whatifs import filefix as FIX
+    pics = out + ".pics.mp4"; FIX.join([x["video"] for x in seq], pics, lst)      # K86: copied only with the very same headers
+    _ff("-i", pics, "-i", whole, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", *SH.CLEAN, "-movflags", "+faststart", out); os.remove(whole); os.remove(pics)
     if night: return      # every piece of it stands at its own, softer level already (_soft); its check measures the file
     from whatifs import shortab as AB
     AB.level(out, (*SH.CLEAN, "-movflags", "+faststart"))      # RULES 7: the hour is measured on its own file, not on its films
+    FIX.finish(out)      # K86
 
 
 # ------------------------------------------------------------------ the title, the words under it, the cover

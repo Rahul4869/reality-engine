@@ -936,6 +936,12 @@ def viewer_question(hit="", who=""):
     return DIR.head(q.replace('"gone": <the second or null>}', '"gone": <the second or null>, "viral": "yes" or "no", "thing": "<the one thing>", "thing_at": <its second>, "send": <the second you would send>' + (', "me": "yes" or "no", "me_from": <the second or null>, "others_from": <the second or null>, "empty": [{"second": <the second>, "why": "<a few words>"}]' if who else "") + "}"))
 
 
+def held_again(faults):
+    """K86: the faults viewers named in the film before its mends, which every painting is held against once more; "" = none."""
+    said = list(dict.fromkeys(" ".join(str(m.get("wrong") or "").split()) + (f" (should be: {m['instead']})" if m.get("instead") else "") for m in faults or [] if m.get("wrong")))
+    return ("\nViewers named these faults in this film before it was mended: " + "; ".join(said[:8]) + ". Hold EVERY painting of the film against each of them, not only where it was seen, and name each one still there among the moments.") if said else ""
+
+
 def viewer_inr(seconds):
     """The most the one viewer's look can cost: a look at the whole film, and the direction beside its words."""
     from whatifs import models as M
@@ -975,12 +981,12 @@ def viewer_mend(rec, answer):
     return [dict(m, why=f"the viewer: {thing}", at=float(t))] if m is not None else []
 
 
-def stranger(p, fid, seconds, watch=None, hit="", who=""):
+def stranger(p, fid, seconds, watch=None, hit="", who="", again=()):
     """What somebody who does not know the film says of it: {"about", "leave", "lost", "viral", "thing", "thing_at", "send"}, or None = not asked (no money, no answer). It holds no film: a model cannot tell a hit, its words stand beside the real curve later."""
     from whatifs import governor as G, setjudge as SJ
     try:
         if float(G.production_room_inr()) < viewer_inr(seconds): return None
-        with tempfile.TemporaryDirectory(prefix="comic_look_") as d: a = (watch or _watch)(SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4")), viewer_question(hit, who), seconds, fid)
+        with tempfile.TemporaryDirectory(prefix="comic_look_") as d: a = (watch or _watch)(SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4")), viewer_question(hit, who) + held_again(again), seconds, fid)
         if a is None: return None      # nothing answered: whoever asked says it, in one line
         a = a[0] if isinstance(a, list) and len(a) == 1 else a; about = scrub(str(a.get("about") or "")).strip()[:160]
         spots = lambda k: [{"second": int(float(x["second"])), "why": scrub(str(x.get("why") or ""))[:60]} for x in (a.get(k) or [])[:3] if 0 <= float(x["second"]) <= seconds]

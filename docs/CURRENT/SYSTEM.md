@@ -549,6 +549,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/falbill.py | WHAT FAL REALLY CHARGED (cell FAL_TRUE_BILL_ON): an order is booked at its ceiling before it leaves and goes down to the sum on fal's own bill for exactly that request. |
 | whatifs/families.py | A maker's model families by what they are: a new name is a candidate by its price, by what its maker says it reads and by its place on the maker's page. |
 | whatifs/feeling.py | The dead-film floor: does a stranger, sound off, see something done to a body that grows worse; its bars, its set and its exam, not run. |
+| whatifs/filefix.py | Free checks and mends of a finished film or Short by code: edge strips, a flash at a cut, stream headers, the loop's end. |
 | whatifs/filmjudge.py | The film judge: the code half and the model half of one judge of a finished Short, and the run that proves it on named top Shorts. |
 | whatifs/filmlaws.py | THE TEN LAWS OF A FILM'S PAPER (26 Dec 2026): faults(paper, kind) says what a paper breaks, one plain sentence each. |
 | whatifs/filmmodels.py | Every paid model a story film cannot be made without, and what the pipeline does the day its maker ends one. |

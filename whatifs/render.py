@@ -474,7 +474,8 @@ def concat(segs, path):
     lst = path + ".txt"
     with open(lst, "w") as f:
         for s in segs: f.write(f"file '{os.path.abspath(s)}'\n")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", path], check=True)
+    from whatifs import filefix as FIX
+    FIX.join(segs, path, lst)      # K86: copied only with the very same headers
     return path
 
 # ---------------- original score + SFX (no licensing risk) ----------------
@@ -603,6 +604,8 @@ def mux(video, audio, path):
                     "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-shortest", "-movflags", "+faststart", path], check=True)
     from whatifs import shortab as AB
     AB.level(path, ("-movflags", "+faststart"))      # RULES 7
+    from whatifs import filefix as FIX
+    FIX.finish(path)      # K86
     return path
 
 # ---------------- captions ----------------

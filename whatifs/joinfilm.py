@@ -176,7 +176,7 @@ def make(stories, w, ep, wd, masters=None):
         if i + 1 < len(stories): png = os.path.join(wd, f"l{i:02d}.png"); still(m, -0.2, png); put(spoken(png, lines[i + 1][0], lines[i + 1][1] + LINK_HOLD_S, os.path.join(wd, f"k{i:02d}.mp4"), i + 1))
     end = os.path.join(wd, "end.png"); still(masters[-1], -0.2, end); put(spoken(end, lines[-1][0], lines[-1][1] + 1.2, os.path.join(wd, "pzz.mp4"), 99))
     with open(os.path.join(wd, "list.txt"), "w", encoding="utf-8", newline="\n") as f: f.write("".join(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") for x in pieces))
-    raw = os.path.join(wd, "joined_raw.mp4"); _run("-f", "concat", "-safe", "0", "-i", os.path.join(wd, "list.txt"), "-c", "copy", raw)
+    raw = os.path.join(wd, "joined_raw.mp4"); from whatifs import filefix as FIX; FIX.join(pieces, raw, os.path.join(wd, "list.txt"), sound=True)
     out = os.path.join(wd, f"{ep}.mp4"); loud(raw, out); os.remove(raw)
     k = w["thumb"]["story"]; cov = os.path.join(wd, "thumb.png"); still(masters[k - 1], 0.5, cov)
     try: cover = ART.compose_thumbnail(cov, wd, w["thumb"]["words"])[0]
@@ -187,7 +187,9 @@ def loud(src, out, lufs=-14.0):
     """The whole film to one loudness, the pictures untouched."""
     _run("-i", src, "-map", "0:v", "-map", "0:a", "-c:v", "copy", "-af", f"loudnorm=I={lufs}:TP=-1.5:LRA=11", *AUDIO, "-movflags", "+faststart", out)
     from whatifs import shortab as AB
-    AB.level(out, ("-movflags", "+faststart")); return out      # RULES 7: one pass of loudnorm misses by more than 1
+    AB.level(out, ("-movflags", "+faststart"))
+    from whatifs import filefix as FIX
+    FIX.finish(out); return out      # K86      # RULES 7: one pass of loudnorm misses by more than 1
 
 
 # ------------------------------------------------------------------ its check: code alone (its Shorts were each judged)

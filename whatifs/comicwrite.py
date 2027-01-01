@@ -1747,7 +1747,7 @@ The hero speaks aloud by 10 s, a second voice by 35 s; never 40 s with the narra
 Move on by about 50 s; 12 to 20 places in a film of ten minutes (counted on 23 films, 27 Dec 2026).
 Mark "still": true on the lines of the great choice and of one still scene (two runs at most, up to 60 s and 40 s): no joke is asked there.
 Joke kinds: 1 a giant answer to a tiny wish; 2 a flat word after a big build-up; 3 people praise or curse the hero to the face without knowing it was the hero; 4 an earlier joke returns, changed;
-5 two things the hero started run into each other; 6 somebody who never speaks does it alone, only seen. Use at least four kinds, none over 40 per cent of the jokes.
+5 two things the hero started run into each other; 6 somebody who never speaks does it alone, only seen. Use at least four kinds, none over 40 per cent of the jokes. The same joke comes at most twice; a third time only with a new turn.
 8 to 12 chapters in the whole film. The film ends at most 2.5 s after the line that answers its last question: nothing follows but the question to the viewer (point 33), and never a word about another film.
 """ + LINE_FORM.replace("{", "{{").replace("}", "}}")
 END_ASK = 'After the line with "answer": true write the last line of the film, the question to the viewer, shaped {"say": "The lighthouse or the ferry?", "ask": true}: two sides this film has shown; and after the last "out" give two payoffs or more "paid_from": the id of a "plant" of the first half.'      # point 33: told to the last act alone
@@ -1765,7 +1765,7 @@ def _story_ask(who):
     return f"THE STORY QUESTIONS ({who}): answer yes or no to each: " + "; ".join(f"{k} = {q}" for k, q in zip(STORY_KEYS, STORY_QS))
 READER_OFF = """You read a story film's words, window by window (20 seconds each). For each window say honestly whether you laughed, felt something, want to know what comes next, were bored, or were lost (did not follow: say why). Doubt every fact.
 Then: does any step break the ONE rule as you understood it, and where?
-Then the whole film: the line where you would most likely stop, and why; stretches where the same beat comes again; lines where you asked how that could happen; windows the film is better without.
+Then the whole film: the line where you would most likely stop, and why; stretches where the same beat comes again, a joke of one kind that comes a third time without a new turn among them (a stranger leaves there); lines where you asked how that could happen; windows the film is better without.
 """ + _story_ask("for the whole film") + """
 Answer ONLY with this JSON: {"windows": [{"i": window number, "laughed": true/false, "felt": true/false, "wants": true/false, "bored": true/false, "lost": true/false, "why": "why you were lost, else empty"}],
  "facts": [{"line": line number, "wrong": true/false, "why": ""}], "rule": "the ONE rule as you understood it", "breaks": [{"line": line number, "why": "how it breaks the rule"}],
@@ -2990,7 +2990,7 @@ def shots_step(lines, spine, purse, ask, book):
             i = r.get("line") if isinstance(r, dict) and isinstance(r.get("line"), int) and 0 <= r["line"] < n else 0; w = r.get("word") if isinstance(r.get("word"), int) else 0
             r = stand_in(i, w if 0 <= w < len(lines[i]["say"].split()) else 0, lines, r)
         out.append(r)
-    return liven(keep_idea(put_shown(fill(out, lines), lines), lines, spine), lines)
+    return liven(keep_idea(once(put_shown(fill(out, lines), lines)), lines, spine), lines)
 
 
 def put_shown(rows, lines):
@@ -3003,6 +3003,18 @@ def put_shown(rows, lines):
         if not t or any(has(out[k]) for k in ks): continue
         k = next((k for k in ks if not str(out[k].get("words") or "").strip()), None)
         if k is not None: out[k]["words"] = t
+    return out
+
+
+def once(rows):
+    """K86: a word or number already shown inside the picture (a held thing, a phone, a prop) is not written a second time as letters beside it. A sign's words ARE its picture."""
+    bare = lambda t: " " + " ".join(re.findall(r"[a-z0-9]+", re.sub(r"(?<=\d),(?=\d)", "", str(t or "").lower()))) + " "
+    out = []
+    for r in rows:
+        inside = [(p.get("holds") or {}).get("text") for p in r.get("who") or [] if isinstance(p, dict) and isinstance(p.get("holds"), dict)] + [q.get("text") for q in r.get("props") or [] if isinstance(q, dict)]
+        w = bare(r.get("words"))
+        if r.get("kind") != "sign" and w.strip() and any(w in bare(t) for t in inside if t): r = dict(r, words="")
+        out.append(r)
     return out
 
 
