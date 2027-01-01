@@ -99,7 +99,7 @@ def rows_like(inr=0.01):
 
 def rehearsed(module, args):
     """The tool's paid form in a process of its own with the pipeline's stand-ins: does its code run to its end? Its keys are taken away, so nothing could be bought."""
-    env = {k: v for k, v in os.environ.items() if not re.search(r"KEY|REFRESH|SHEET|TOKEN|CLIENT", k)}; env.update(WI_FAKE="1", PYTHONPATH=os.getcwd())
+    env = {k: v for k, v in os.environ.items() if not re.search(r"KEY|REFRESH|SHEET|TOKEN|CLIENT", k)}; env.update(WI_FAKE="1", PYTHONPATH=os.getcwd(), FAL_KEY="stand-in", HTTPS_PROXY="http://127.0.0.1:9", HTTP_PROXY="http://127.0.0.1:9", ALL_PROXY="http://127.0.0.1:9")      # a word, no key: the voice code only asks whether there is one; and no way out of the machine
     r = subprocess.run([sys.executable, "-m", module, *args], env=env, capture_output=True, text=True, timeout=1500); print("REHEARSED", r.stdout, r.stderr); last = re.findall(r"(?m)^(\w+(?:Error|Exception|Refused|NewVoiceOnce|Held))\b", r.stderr)
     return f"{r.returncode}" + (f" ({last[-1]})" if last else "")
 

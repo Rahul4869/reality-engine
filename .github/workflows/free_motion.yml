@@ -45,7 +45,7 @@ jobs:
           python-version: "3.11"
       - uses: ./.github/actions/ffmpeg
       - name: What the proofs need of ours
-        run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "faster-whisper>=1.0,<2" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+        run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" "soundfile>=0.12,<0.14" "faster-whisper>=1.0,<2" "av>=11,<19" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
       - name: The door's own test and the tool's (no key here; one red and nothing is asked)
         env:
           WI_FAKE: "1"
