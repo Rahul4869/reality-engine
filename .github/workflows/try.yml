@@ -1,0 +1,46 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf'; pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; python -m pytest tests/test_ahead_1jan.py tests/test_blow_joined_1jan.py tests/test_deedlook_1jan.py tests/test_facewhole_1jan.py tests/test_fourfaults_1jan.py tests/test_great_30dec.py tests/test_job104_mends_b.py tests/test_job98_stops.py tests/test_k20_second.py tests/test_k26_picture.py tests/test_k30_still.py tests/test_k37_day.py tests/test_k38e_money.py tests/test_k44b_31dec.py tests/test_k52_31dec.py tests/test_killed_movers_1jan.py tests/test_lookfirst_seen_1jan.py tests/test_makers_done_1jan.py tests/test_movers_1jan.py tests/test_no_missing_module_1jan.py tests/test_order31_31dec.py tests/test_paintalive_30dec.py tests/test_recipes_1jan.py tests/test_second_channel_key.py tests/test_shortprice_1jan.py tests/test_stoprule_1jan.py tests/test_v91_matrix.py tests/test_whole_road_31dec.py -q -n 4 --tb=short > out/o0.txt 2>&1; grep -E '^FAILED|^ERROR|passed|failed' out/o0.txt | tail -60"
+          - "mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf'; pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; python -m pytest tests/test_ahead_60days_1jan.py tests/test_comesback_2jan.py tests/test_docs_current.py tests/test_filmsfirst_1jan.py tests/test_free_stories_1jan.py tests/test_greatmovers_1jan.py tests/test_job105_month.py tests/test_job_imports.py tests/test_k23_month_money.py tests/test_k26_years.py tests/test_k32_rulings.py tests/test_k37_record.py tests/test_k43_flow_31dec.py tests/test_k44c_31dec.py tests/test_k53_31dec.py tests/test_killed_own_1jan.py tests/test_m0_kinds.py tests/test_marketeye_27dec.py tests/test_nearer_1jan.py tests/test_noultra_25dec.py tests/test_ow24_cells.py tests/test_pr10_machine_time.py tests/test_recipes_seen_1jan.py tests/test_secondshort_1jan.py tests/test_smooth_31dec.py tests/test_tabs_24dec.py tests/test_walk_30dec.py tests/test_whomoved_1jan.py -q -n 4 --tb=short > out/o1.txt 2>&1; grep -E '^FAILED|^ERROR|passed|failed' out/o1.txt | tail -60"
+          - "mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf'; pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; python -m pytest tests/test_alive_asks_1jan.py tests/test_covereyes_1jan.py tests/test_ending_1jan.py tests/test_firsttry_small_1jan.py tests/test_freefirst_1jan.py tests/test_hardening.py tests/test_job88_pieces.py tests/test_jobk22_years.py tests/test_k23_second_pass.py tests/test_k27_reach.py tests/test_k33_r1.py tests/test_k38_month.py tests/test_k43b_31dec.py tests/test_k46_grave.py tests/test_k58_31dec.py tests/test_killed_ways_1jan.py tests/test_m9b.py tests/test_mend7_1jan.py tests/test_nearlaw_1jan.py tests/test_offeyes_1jan.py tests/test_ownfilm_2jan.py tests/test_private_minutes_29dec.py tests/test_safety.py tests/test_secondshort_month_1jan.py tests/test_standards_29dec.py tests/test_takepick_1jan.py tests/test_wayout_1jan.py tests/test_wordplace_1jan.py -q -n 4 --tb=short > out/o2.txt 2>&1; grep -E '^FAILED|^ERROR|passed|failed' out/o2.txt | tail -60"
+          - "mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf'; pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; python -m pytest tests/test_beside_1jan.py tests/test_dead_ends_1jan.py tests/test_evenjan_23dec.py tests/test_flowplan_30dec.py tests/test_freeshorts_1jan.py tests/test_hitlands_1jan.py tests/test_job92_own.py tests/test_k20_picture.py tests/test_k24b_second_30dec.py tests/test_k30_mends.py tests/test_k35_faults.py tests/test_k38d_money.py tests/test_k43c_31dec.py tests/test_k46_nothing_stands.py tests/test_k64_31dec.py tests/test_lookfirst_31dec.py tests/test_madegood_30dec.py tests/test_mend92_1jan.py tests/test_nextfilm_1jan.py tests/test_onestart_1jan.py tests/test_ownmoney_2jan.py tests/test_read4_31dec.py tests/test_scenemend_1jan.py tests/test_short_movers_1jan.py tests/test_steady_money_1jan.py tests/test_u1_phone_picture.py tests/test_wayout_walk_1jan.py -q -n 4 --tb=short > out/o3.txt 2>&1; grep -E '^FAILED|^ERROR|passed|failed' out/o3.txt | tail -60"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
