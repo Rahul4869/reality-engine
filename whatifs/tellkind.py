@@ -11,9 +11,9 @@ EYES = "small, narrow, natural grown-up eyes with dark irises"
 DRAWN = "clean dark ink line, painted colour and light, real grown-up proportions, the head about one seventh of the height"
 WORLD = "a muted painted world in the colours of its place, deep shadows, one warm accent light"
 LOOK = (f"A grown-up 2D animated adventure drama, everybody drawn by one and the same hand: {DRAWN}, with a neck, shoulders, long legs and real hands with five fingers. Faces with a clear jaw, ears and a nose made of one short ink line with a small shadow, "
-        f"stubble or beard where named, thick brows that do the acting. Eyes: {EYES}, drawn in exactly the same way for everybody, women too; never big, round, shining or anime. Nobody is round-headed, big-headed, cute or childlike; only a child has a child's own proportions; "
+        f"stubble or beard where named, thick brows that do the acting. Eyes: {EYES}, drawn in exactly the same way for everybody, women too; never big, round, shining or anime. Nobody is round-headed, big-headed, cute or childlike; only the very young have the proportions of their age; "
         f"whoever is no human keeps its own shape and is never cute. {WORLD[0].upper() + WORLD[1:]}; a real place with depth; every face can be read, at night too.")
-LOOK_LOVE = LOOK.replace(EYES, EYES + " under heavy lids for the two who love")
+LOOK_LOVE = LOOK.replace(EYES, EYES + " under heavy lids for the two who love")      # no word of has_child stands in it: a sheet carries it, and would count as one with a child (then nobody on it is ordered attractive)
 
 FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "crafts", "KINDS.md")
 MARKS = {"WISH": "confident, dry, mischievous", "DANGER": "confident, steady, urgent", "LOVE": "confident, light, gently amused", "MYSTERY": "confident, curious, intrigued", "NATURE": "confident, dry, full of wonder", "ESCAPE": "confident, quick, conspiratorial", "DETECTIVE": "confident, sharp, knowing",

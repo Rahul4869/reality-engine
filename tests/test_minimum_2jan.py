@@ -194,3 +194,12 @@ def test_page_one_has_its_own_60_and_no_other_card_gets_any_of_it():
     for step in ("r1s1", "r1s2", "r2", "voices"): assert left(step, "page-one-x") == 0.0, step
     card = lambda kind: {"card_id": "page-one-x", "step": "stills", "prev_runs": [], "items": [{"key": "a", "kind": kind, "text": "TEST WORDS"}]}
     assert not any("two painters" in x for k in SMP.PAGE_ONE_BUYS for x in SMP.check_card(card(k), {})) and any("two painters" in x for x in SMP.check_card(card("pic_google"), {}))
+
+
+def test_the_looks_own_words_make_no_child_of_anybody(setting):
+    """A sheet carries the look's words: with "child" in them every page counted as one with a child, and no page of any film ordered attractive grown-ups."""
+    from whatifs import flowplan as FP, tellkind as TK
+    from tests.test_k30_faces import orders_of
+    for k in ("PAINTED_ON", "TELLING_ON", "TELL_KINDS_ON", "FIRST_GO_ON"): setting(k, "TRUE")
+    assert not FP.CHILD.search(TK.LOOK) and not FP.CHILD.search(TK.LOOK_LOVE)
+    for kind in ("POWER", "DANGER", "LOVE"): assert all(TK.PEOPLE in text for text in orders_of(kind)), kind

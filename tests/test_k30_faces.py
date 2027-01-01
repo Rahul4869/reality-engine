@@ -7,9 +7,8 @@ from whatifs import flowplan as FP, loudcover as LC, paintbuy as PB, samplekinds
 @pytest.fixture(autouse=True)
 def as_before(setting): setting("PAINT_MEND_PAGE", "FALSE")      # 1 Jan 2027: these tests pin the second painting of a whole page; the one mending page has its own (tests/test_paintpage_1jan.py)
 
-APPROVED = ("perfectly round heads in warm skin tones without nose and ears", "solid black oval eyes with no white in them", "wide awake and full of character", "thick black brows that do the acting",
-            "rich saturated colour", "one strong coloured rim light", "deep painted shadow", "a real painted place with depth")
-LOVERS_WORDS = re.compile(r"\blids?\b|half-closed|\blash|full lips|stubble|dark lips", re.I)
+APPROVED = (TK.DRAWN, TK.EYES, "a nose made of one short ink line", "thick brows that do the acting", "drawn in exactly the same way for everybody", "a real place with depth")      # since 2 Jan 2027: the one grown-up look (the owner's item 1966)
+LOVERS_WORDS = re.compile(r"\blids?\b|half-closed|\blash|full lips|dark lips", re.I)
 
 
 @pytest.fixture
@@ -45,8 +44,8 @@ def test_every_kinds_order_holds_the_approved_words_and_no_lid_in_the_look(paint
     for text in orders_of(kind):
         low = text.casefold()
         love = "the two who love are grown-ups" in low      # 31 Dec 2026: on a love sheet the eye sentence is the grown-up one, as the thumbnail's (loudcover.OURS_LOVE): one order never asks for both
-        assert not [w for w in APPROVED if w.casefold() not in low and not (love and w.casefold() in FP._EYES)], text[:700]
-        assert "cream-white" not in low and ("heavy half-closed lids" in low) is love and "slim" not in low
+        assert not [w for w in APPROVED if w.casefold() not in low], text[:700]
+        assert "cream-white" not in low and ("under heavy lids" in low) is love and "slim" not in low
     assert not hasattr(FP, "LOOK_GROWN")
 
 
@@ -68,14 +67,14 @@ def test_no_lovers_word_reaches_another_kind(painted, kind):
     shot = {"secs": 5, "flow": {"goes": [{"at": 0, "does": "The tall woman runs."}], "who": people(2)}}
     for text in [*orders_of(kind), figure_order(kind), LC.order(IDEA, film(kind)), FP.words(shot, kind=kind), FP.words(shot, clip=8.0, secs=6.0, kind=kind)]:
         assert not LOVERS_WORDS.search(text), LOVERS_WORDS.search(text).group(0) + " | " + text[:900]
-    cover = LC.order(IDEA, film(kind)); assert "solid black oval eyes with no white" in cover and "without nose and ears" in cover and len(cover) <= SK.text_most(LC.WIDE_KIND)
+    cover = LC.order(IDEA, film(kind)); assert TK.EYES in cover and "a nose of one short ink line" in cover and len(cover) <= SK.text_most(LC.WIDE_KIND)
 
 
 def test_love_alone_has_its_lovers_words(painted):
     cast, wide, tall = orders_of("LOVE")
     for text in (cast, wide, tall, figure_order("LOVE"), LC.order(IDEA, film("LOVE"))):
-        assert all(w in text for w in ("full lips", "long lashes", "stubble")) and "half-closed" in text, text[:900]
-    assert "simple black cartoon eyes under heavy half-closed lids" in LC.order(IDEA, film("LOVE"))
+        assert all(w in text for w in ("full lips", "long lashes", "stubble")) and "lids" in text, text[:900]
+    assert f"{TK.EYES} under heavy lids for the two who love" in LC.order(IDEA, film("LOVE"))
 
 
 def test_the_shared_lines_say_no_eye_or_lid_of_a_lover():
@@ -169,7 +168,7 @@ def looks_no(cast_answers):
 def test_a_nose_on_the_peoples_sheet_is_a_note_and_buys_no_second_painting(tmp_path, monkeypatch, setting, noses, capsys):      # K83 (1 Jan 2027, his item 1931: no petty second tries)
     looks, seen = looks_no(noses); _got, bought = flowed(tmp_path, monkeypatch, setting, looks=looks)
     names = [b["file"] for b in bought]
-    assert 'Also answer "drawn"' in seen[0] and "without a nose" in seen[0] and "solid black" in seen[0] and "awake" in seen[0]
+    assert 'Also answer "drawn"' in seen[0] and "a jaw, a nose and small, natural eyes with dark irises" in seen[0]
     assert names[0] == "paint_flowfilm_flow_cast_1.png" and len(names) == len(set(names)) > 2, names      # every sheet once
     assert "painted sheet flow_cast_1: " + PB.FACE_FAULT in capsys.readouterr().out and not any("In the last painting" in b["text"] for b in bought)
 

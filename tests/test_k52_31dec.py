@@ -274,5 +274,5 @@ def test_januarys_page_still_holds_with_him_in_the_price(setting, monkeypatch):
     month = GEN.render_month_money().split("## A month: ")[1].split("## What gives way")[0]
     n = int(month.split(" long films")[0]); price = float(re.search(r"moving film costs \(Rs ([0-9,]+) each\)", month)[1].replace(",", ""))
     left = float(re.search(r"\| left under the top \| \| (-?[0-9,.]+) \|", month)[1].replace(",", ""))
-    assert 700 <= price <= 950 and left >= 0 and n >= 14 and "| 14,750 |" in month, month      # without a bought clip or a machine's dollar a film is Rs 900 and fourteen stand (they were eight at Rs 1,400)
+    assert 700 <= price <= 975 and left >= -0.5 and n >= 14 and "| 14,750 |" in month, month      # without a bought clip or a machine's dollar a film is Rs 900, with its eight second poses (2 Jan 2027) Rs 966, and fourteen stand (they were eight at Rs 1,400)
     setting("COMIC_FILM_MAX_INR", "1500"); assert PA.film_stop() <= 1500

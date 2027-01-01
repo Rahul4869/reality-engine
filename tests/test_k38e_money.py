@@ -100,4 +100,5 @@ def test_the_plan_and_the_page_count_the_same_films_and_then_the_shorts(monkeypa
     from tools import gen_docs as GEN
     monkeypatch.setitem(core.DEFAULTS, "MOVERS", ("own", core.DEFAULTS["MOVERS"][1]))      # the page as it ships: our own movement makes every film (the owner, 1 Jan 2027); conftest holds the older tests on the machine's road
     month = GEN.render_month_money().split("## A month: ")[1].split("## What gives way")[0]
-    films, shorts = map(int, re.match(r"(\d+) long films and (\d+) Shorts", month).groups()); assert films >= 14 and shorts == films * SC.limit() and "their moving pictures on the machine" in month and "| left under the top | | -" not in month, month
+    films, shorts = map(int, re.match(r"(\d+) long films and (\d+) Shorts", month).groups()); left = float(re.search(r"\| left under the top \| \| (-?[0-9,.]+) \|", month)[1].replace(",", ""))
+    assert films >= 14 and films * SC.limit() - 2 <= shorts <= films * SC.limit() and "their moving pictures on the machine" in month and left >= -0.5, month      # 2 Jan 2027: the second poses (the order: 8 to 12 a film) cost Rs 35 a film: two of 42 Shorts do not fit by Rs 12; half a rupee is the rounding of governor.shorts_carried
