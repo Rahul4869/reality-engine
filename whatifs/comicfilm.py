@@ -116,6 +116,7 @@ def _its_turn_again(d, now):
     old = next((x for _r, x in papers() if d.get("kept") and x.get("id") == d["kept"]), {})
     t = parse_iso(d.get("laid")); later = not t or (now.year, now.month) > (t.year, t.month)
     if old.get("alive_killed"): return PA.way_back(old, later)      # its machine money went with a killed job: no film made since and no new month alone brings it on
+    if old.get("own_torn") and t and (now - t).total_seconds() >= 24 * 3600: return True      # our own program draws it again, for nothing: once a day
     if old.get("unmoved"):      # given up in every way there is: only orders written otherwise or another maker bring it back, or one that could not be asked then and can now
         return old["unmoved"] != WO.sign() or bool(set(old.get("unmoved_shut") or ()) - set(WO.shut(old)))
     if int(old.get("brake_again") or 0) >= BRAKE_AGAIN_MOST and _brake_stands(old) and not WO.on(): return False      # with the way out on it comes back once more and takes it
@@ -4782,8 +4783,13 @@ def _lay_aside(p, why, now, unseen=False):
         if str(next((r.get("status") for r in store().rows("Specials") if str(r.get("id")) == p["id"]), "")).startswith("FILE_HELD (no film verdict"): store().update("Specials", "id", p["id"], {"status": DOOR.NO_VERDICT})
     _close(p, f"none: laid aside: {why}", now); log(f"comic film {p['id']}: laid aside, what is paid is kept, the last wait: {scrub(why)[:200]}", "WARN", p["id"])
     title = p.get("title") or p["id"]; lost = bool(p.get("alive_killed")); brake = p["alive_brake"] if not lost and _brake_stands(p) else None; last = brake and int(p.get("brake_again") or 0) >= BRAKE_AGAIN_MOST
-    key = f"comic_{'unseen' if unseen else 'lost' if lost else 'brake_last' if last else 'brake' if brake else 'aside'}|{p['id']}"
-    line = (f"Nobody could watch the film '{title}' yet, so it is not put up. It is asked again by itself." if unseen else _lost_line(title) if lost else
+    torn = bool(p.get("own_torn")) and not unseen
+    if torn:
+        from whatifs import ownfilm as OF
+        OF._closed(p, "torn", "the film is set aside, its own card says so")
+    key = f"comic_{'unseen' if unseen else 'torn' if torn else 'lost' if lost else 'brake_last' if last else 'brake' if brake else 'aside'}|{p['id']}"
+    line = (f"Nobody could watch the film '{title}' yet, so it is not put up. It is asked again by itself." if unseen else
+            f"The film '{title}' is set aside: after a day of tries too many of its scenes still came out as still pictures. Everything paid for it is kept. The next film goes on by itself, and this one is drawn again by itself, once a day at most." if torn else _lost_line(title) if lost else
             f"The film '{title}' is set aside: its pictures did not move well enough ({brake.get('no')} of its first {brake.get('of')} scenes were refused). Everything paid for it is kept. The next film goes on by itself" + (", and this one waits until its pictures can be moved in another way." if last else ", and this one is tried again after that and at each new month.") if brake else
             f"The film '{title}' is set aside for now: it could not go on. Everything paid for it is kept. The next film goes on by itself, and this one is tried again after that and at each new month. Nothing for you to do.")
     try:
@@ -4816,6 +4822,8 @@ def _waited_out(p, why, now, own=False):
     from whatifs import paintalive as PA
     held = p.get("alive_held") if isinstance(p.get("alive_held"), dict) else {}
     if not own and str(held.get("why") or "-") in why and (since := parse_iso(held.get("since"))) and now - since >= dt.timedelta(hours=0 if p.get("alive_killed") else PA.HELD_MOST_H) and _voice_paid(p): return _lay_aside(p, why, now)      # it waits for a mend of its orders or its paintings, not for a day: the next film begins, this one keeps all it has
+    from whatifs import ownfilm as OF
+    if OF.stood_a_day(p, why, now): return _lay_aside(p, why, now)      # our own drawing broke: one day, then the next film begins
     if not _dry(p, now): return None
     if not own and _voice_paid(p):      # held, with one plain card: it stays the film in the making, so it is finished first (over its own stop no money ever comes: K30's rule below)
         from whatifs import flowplan as FP

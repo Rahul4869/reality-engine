@@ -323,3 +323,19 @@ def test_a_film_whose_scenes_never_move_does_not_stop_the_channel_for_good(film,
         assert CF._dry(p, now + dt.timedelta(days=k)) is False
     with pytest.raises(CF.Waits): OF.step(p, s, None, wd, **how)
     assert CF._dry(p, now + dt.timedelta(days=core.WAIT_D, minutes=5)) is True
+
+
+def test_after_one_day_the_film_steps_aside_and_is_drawn_again_once_a_day(film, cards, monkeypatch):
+    """Help desk 5, 1 Jan 2027: redrawing costs nothing; at twenty films a month six days would be four films."""
+    import datetime as dt
+    p, s, wd, desk = film(12); how = _broken(desk, lambda n: True); now = core.now_utc(); aside = []; real = CF._lay_aside
+    with pytest.raises(CF.Waits) as x: OF.step(p, s, None, wd, **how)
+    why = str(x.value); monkeypatch.setattr(CF, "_lay_aside", lambda q, w, n, **k: aside.append(q["id"]) or {"ok": False})
+    assert CF._waited_out(p, why, now + dt.timedelta(hours=23)) is None and not aside
+    assert CF._waited_out(p, "the money of the month is used up", now + dt.timedelta(hours=25)) is None and not aside      # another wait keeps its own days
+    assert CF._waited_out(p, why, now + dt.timedelta(hours=25)) and aside == ["LOOKT"]
+    monkeypatch.setattr(CF, "_lay_aside", real); monkeypatch.setattr(CF, "_close", lambda *a, **k: None); monkeypatch.setattr(CF, "_row_told", lambda q: None); assert CF._lay_aside(p, why, now)["ok"] is False
+    assert list(cards) == ["comic_torn|LOOKT"] and "once a day" in cards["comic_torn|LOOKT"]
+    monkeypatch.setattr(CF, "papers", lambda: [({}, p)]); noon = dt.datetime(2027, 1, 10, 12, tzinfo=dt.timezone.utc); d = {"kept": "LOOKT", "laid": core.iso(noon)}
+    assert not CF._its_turn_again(d, noon + dt.timedelta(hours=20)) and CF._its_turn_again(d, noon + dt.timedelta(hours=25))
+    assert OF.step(p, s, None, wd, **desk.how) and "own_torn" not in p and "own_torn_since" not in p

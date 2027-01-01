@@ -114,7 +114,16 @@ def _joined(parts, got, wd, key):
 
 
 BARE_MOST = 0.1      # so much of a film may be a mere camera over a still painting; more, and our program is broken: such a film is not finished (the desk, 1 January 2027)
-TORN_REST_H, FILES_H = 6, 6      # after OM.VISITS quick tries it is tried again so often; and so long a film waits for a file of the drawing that nobody gives
+TORN_REST_H, FILES_H, TORN_MOST_H = 6, 6, 24      # after OM.VISITS quick tries it is tried again so often; and so long a film waits for a file of the drawing that nobody gives
+
+
+TORN = "it could not be made of moving scenes"
+
+
+def stood_a_day(p, why, now):
+    """Has this film waited TORN_MOST_H hours for scenes that our own program does not draw? Drawing costs nothing, so it does not hold the next film up for the days a bought thing gets: it steps aside with all it has and is drawn again once a day."""
+    from whatifs.core import parse_iso
+    since = parse_iso(p.get("own_torn_since")); return bool(TORN in str(why) and p.get("own_torn") and since and (now - since).total_seconds() >= TORN_MOST_H * 3600)
 
 
 def _bares(known): return [n for n, c in (known.get("views") or {}).items() if c.get("bare")]
@@ -143,12 +152,13 @@ def _whole(p, known, all_):
     import datetime as dt
     if not _torn(known, all_):
         if p.pop("own_torn", None): _closed(p, "torn", "its scenes move now")
+        p.pop("own_torn_since", None)
         p.pop("own_again", None); return
-    bad = len(_bares(known)) + int(known.get("lacks") or 0); n = p["own_torn"] = int(p.get("own_torn") or 0) + 1; again = p.setdefault("own_again", {})
+    bad = len(_bares(known)) + int(known.get("lacks") or 0); n = p["own_torn"] = int(p.get("own_torn") or 0) + 1; p.setdefault("own_torn_since", iso(now_utc())); again = p.setdefault("own_again", {})
     for x in _bares(known): again[x] = int(again.get(x) or 0) + 1
     p["after"] = iso(now_utc() + (dt.timedelta(minutes=OM.REST_MIN) if n < OM.VISITS else dt.timedelta(hours=TORN_REST_H))); CF._keep(p)
     _card(p, "torn", f"The film '{p.get('title') or p['id']}' could not be made of moving scenes: {bad} of its {all_} scenes came out as still pictures. It is not finished and does not go public. Those scenes are drawn again by themselves. If this card still stands after a day, copy it into a chat with a coding assistant.")
-    raise CF.Waits(f"it could not be made of moving scenes: {bad} of its {all_} came out as still pictures, and they are drawn again")
+    raise CF.Waits(f"{TORN}: {bad} of its {all_} came out as still pictures, and they are drawn again")
 
 
 def _files(p, files=None, keep=None):
