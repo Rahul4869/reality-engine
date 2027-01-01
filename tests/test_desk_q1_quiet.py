@@ -89,19 +89,29 @@ def test_a_watchdog_that_really_stopped_is_told_after_a_day_as_one_matter(monkey
 
 
 REAL = [k for k in NT.ALARM_KINDS if k != "org_watchdog"]
+ONE_ROAD = ("kids_flag", "risk_gone", "input_unread")      # the law of few messages (1 Jan 2027, item 1882): WhatsApp, and the mail only when WhatsApp did not take it; the others stop the films and go by both
+def test_what_whatsapp_could_not_deliver_in_a_pause_follows_by_mail_once(monkeypatch, setting):
+    """Few messages (1 Jan 2027): a card that goes by one road and that Meta could not deliver is mailed by the next tick, a paused one too; then silent."""
+    with _at("2026-12-21T16:10:53Z"):
+        bodies, box = _live(setting, monkeypatch); a = NT.send("expiry", "planted: a key ends soon.", [["Done", "DONE"]], tier="now", default="it waits", dedupe_key="expiry|q1")
+        assert _row(a)["channel"] == "whatsapp" and bodies and box == []; _refuse()
+    for t in ("2026-12-21T17:00:52Z", "2026-12-21T17:50:55Z"):
+        with _at(t): assert MG.tick() == {"action": "paused"} and len([m for m in box if "planted" in m]) == 1 and _row(a)["channel"] == "email", (box, _row(a))
+
+
 def test_the_real_alarms_are_the_ones_he_must_have():
     assert {"kids_flag", "policy", "risk_lock", "risk_gone", "uploads_private", "money_stop", "pipeline_stop", "input_unread"} <= set(REAL)
 
 
 @pytest.mark.parametrize("kind", REAL)
 def test_a_real_alarm_in_a_pause_reaches_him_once_at_once(kind, monkeypatch, setting):
-    """Money, policy, the channel's safety, a crash that stops videos: pushed and mailed in the minute they fire, paused or not; then silent."""
+    """Money, policy, the channel's safety, a crash that stops videos: pushed in the minute they fire, and mailed too when the films stop, paused or not; then silent."""
     with _at("2026-12-21T16:10:53Z"):
         bodies, box = _live(setting, monkeypatch); a = NT.send(kind, f"planted: {kind} is real", dedupe_key=f"{kind}|q1")
-        assert [r["action_id"] for r in _alarms_told()] == [a] and f"planted: {kind} is real" in json.dumps(bodies[0]) and len(box) == 1, (bodies, box)
+        assert [r["action_id"] for r in _alarms_told()] == [a] and f"planted: {kind} is real" in json.dumps(bodies[0]) and len(box) == (kind not in ONE_ROAD), (bodies, box)
     with _at("2026-12-21T17:00:52Z"):                                                                        # the next paused tick, and the same matter fired again
         assert MG.tick() == {"action": "paused"} and _row(a)["status"] == "OPEN"
-        assert NT.send(kind, f"planted: {kind} is real", dedupe_key=f"{kind}|q1") == a and len(_alarms_told()) == 1 and not [m for m in box[1:] if "planted" in m], (box, _alarms_told())
+        assert NT.send(kind, f"planted: {kind} is real", dedupe_key=f"{kind}|q1") == a and len(_alarms_told()) == 1 and not [m for m in box[int(kind not in ONE_ROAD):] if "planted" in m], (box, _alarms_told())
 
 
 def test_the_lost_sign_in_still_reaches_him_in_a_pause(monkeypatch, setting):

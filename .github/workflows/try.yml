@@ -1,0 +1,38 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "python -m pytest -q --tb=short tests/test_score_27dec.py tests/test_third_f10.py tests/test_k44_31dec.py tests/test_desk_q1_quiet.py tests/test_dash1_aged.py tests/test_m_t14b_mail_words.py tests/test_m_notify_truth.py tests/test_soundcell_1jan.py tests/test_k38c_music.py tests/test_v12_floor.py tests/test_ownred_2jan.py > out/log.txt 2>&1; tail -150 out/log.txt"
+          - "python -m pytest -q --tb=short tests/test_alarms_24dec.py tests/test_b_years_24dec.py tests/test_c2_long_stop.py tests/test_codex1_24dec.py tests/test_duet_settled_faces.py tests/test_face2.py tests/test_film_switches_24dec.py tests/test_forever_silence.py tests/test_hunt_watch_25dec.py tests/test_job2b_tick.py tests/test_job91_warnings.py tests/test_joinb.py tests/test_judge_here.py tests/test_k27_reach.py tests/test_k31_flow.py tests/test_k32_rulings.py tests/test_lifetime.py tests/test_longbyhand.py tests/test_m28_stale_lines.py tests/test_m_judge_ready.py tests/test_m_notify_truth.py tests/test_messages_1jan.py tests/test_money_screen.py tests/test_pr10_machine_time.py tests/test_pr11_growth.py tests/test_price_days_24dec.py tests/test_read69_24dec.py tests/test_rehearse_22dec.py tests/test_shown_24dec.py tests/test_steady2_24dec.py tests/test_third_t13.py tests/test_v12_cutdowns.py tests/test_v12_desk9_4.py tests/test_v12_exec.py tests/test_v12_f301.py tests/test_v12_floor.py tests/test_v12_hdgate.py tests/test_v12_org.py tests/test_v12_owner.py tests/test_v12_release.py tests/test_v12_u1fix_235.py tests/test_v12_u3fix_320.py tests/test_watch_25dec.py tests/test_weather_24dec.py tests/test_years_24dec.py  > out/log.txt 2>&1; tail -150 out/log.txt"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
