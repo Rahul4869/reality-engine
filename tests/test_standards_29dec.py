@@ -20,7 +20,7 @@ def shipped():
 
 def today(values):
     """Rows of a Sheet that holds today's standard in every cell the move looks at, `values` over them."""
-    return {**{k: core.DEFAULTS[k][0] for k in CM.OLD_STANDARDS}, **values}
+    ships = shipped(); return {**{k: ships[k][0] for k in CM.OLD_STANDARDS}, **values}      # as the file ships them: the test setup plants older ones in the running one (MOVERS)
 
 
 def gaps(defaults):

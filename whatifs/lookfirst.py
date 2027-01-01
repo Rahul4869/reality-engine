@@ -347,6 +347,11 @@ def _shown(path):
     return "image/jpeg", base64.b64encode(cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 88])[1].tobytes()).decode()
 
 
+def _told(s, n):
+    """One scene as the reader of its painting hears it: which picture it is, the words with their seconds, who does what."""
+    return {"id": s["scene"], "picture": n, "seconds": s.get("secs"), "said": [[w["w"], w["t"], *([w["who"]] if w.get("who") else [])] for w in s.get("words") or []] or s.get("said") or "", "happens": s.get("does") or s.get("painted") or "", "who": s.get("who") or []}
+
+
 def places(p, jobs, wd, fits=None, ask=None, up=False):
     """{scene key: the reader's answer, mended by recipes.read} for our own movement: one question for OWN_LOT paintings (recipes.ORDER), nothing asked twice. A scene without an answer is told plainly (recipes.plain): an
     unreadable answer, a shut eye or no room in the film's money never fails a painting, never stops a film. Never raises."""
@@ -363,7 +368,7 @@ def places(p, jobs, wd, fits=None, ask=None, up=False):
         lot = todo[a:a + OWN_LOT]; scenes = [{**j["scene"], "scene": j["key"], "secs": round(j["secs"], 2), "tall": bool(up)} for j in lot]
         try:
             if fits and not fits(own_most_inr(len(lot))): log(f"{len(todo) - a} paintings of {p['id']} are not looked at before they move, the film's stop has no room: they are told plainly", "WARN", p["id"]); break
-            got = R.read((ask or PA._ask_one)(OWN_SYSTEM, R.ORDER + "\n\nSCENES\n" + "\n".join(json.dumps({"n": k + 1, **R.told(s)}) for k, s in enumerate(scenes)), [_shown(j["first"]) for j in lot], p["id"]), scenes) or {}
+            got = R.read((ask or PA._ask_one)(OWN_SYSTEM, R.ORDER + "\n\nSCENES\n" + "\n".join(json.dumps(_told(s, k + 1)) for k, s in enumerate(scenes)), [_shown(j["first"]) for j in lot], p["id"]), scenes) or {}
             for j in lot:
                 if got.get(j["key"]): out[j["key"]] = got[j["key"]]; known["own|" + j["key"]] = {"sign": mark[j["key"]], "eye": got[j["key"]]}
             if bad := [j["key"] for j in lot if not got.get(j["key"])]: log(f"{len(bad)} of {len(lot)} paintings of {p['id']} could not be read: they are told plainly", "INFO", p["id"])

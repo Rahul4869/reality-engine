@@ -67,22 +67,23 @@ def sign(j):
 def planned(jobs, folder):
     """{scene key: its plan} for these scenes in film order; each holds the painting's file in `folder`. A scene whose telling breaks gets the plain one; only a painting nobody can open gets none."""
     from whatifs import recipes as R
-    out, last = {}, []
+    out, last, ways = {}, [], []
     for j in jobs:
         try:
-            pic = _pic(j["first"], folder); sc = {**(j.get("scene") or {}), "scene": j["key"], "pic": pic, "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall"))}
-            try: plan = R.plan(sc, None if j.get("plainly") else j.get("eye"), last)
-            except Exception as e: log(f"a scene's telling could not be planned ({type(e).__name__}: {scrub(e)[:80]}): it gets the plain one", "WARN"); plan = R.plan(sc, None, last)
-            plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"]); mended(plan, _wide(os.path.join(folder, pic))); last = (last + [plan.get("recipe") or ""])[-2:]; out[j["key"]] = plan
+            pic = _pic(j["first"], folder); sc = {**(j.get("scene") or {}), "scene": j["key"], "pic": pic, "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall"))}; wide = _wide(os.path.join(folder, pic)); sc.update(pic_w=SHARPER * wide, image=os.path.join(folder, pic))
+            try: plan = R.plan(sc, None if j.get("plainly") else j.get("eye"), last, ways)
+            except Exception as e: log(f"a scene's telling could not be planned ({type(e).__name__}: {scrub(e)[:80]}): it gets the plain one", "WARN"); plan = R.plan(sc, None, last, ways)
+            plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"]); mended(plan, wide); ways = [R.cam_direction(s["cam"]) for s in plan["shots"]][-2:]; last = (last + [plan.get("recipe") or ""])[-2:]; out[j["key"]] = plan
         except Exception as e: log(f"a painting could not be handed to our own movement ({type(e).__name__}: {scrub(e)[:80]})", "WARN")
     return out
 
 
 # What film one's own desk saw most in its 57 scenes, tried on its 279 shots before it may change anything (1 Jan 2027). Nothing here stops a scene: a shot is mended or stays.
 BODY = ("turn", "nod", "pull", "size", "flat", "bend", "draw")      # acts of a body or a thing; "wave" is hair, cloth and water, and rain, light and the camera are none: they hide that nobody acts
-COARSE, NEAR_S = 2.0, 2.5          # so many pixels of the screen for one of the painting at most; only a face may come nearer, and for so long
+COARSE, NEAR_S = 3.2, 2.5          # so many pixels of the screen for one of the painting at most (nine in ten of film one's shots stand under it; its paintings are 1672 wide); only a face may come nearer, and for so long
+SHARPER = 2                        # the sharpener makes a painting so many times as wide before the camera comes near
 BIG, HUGE = .28, .45               # a head of this half height (parts of the picture's) stands nearly still: it turns by BIG_DEG at most, a huge one by HUGE_DEG, and no hand pulls inside it
-BIG_DEG, HUGE_DEG = 4.0, 3.0
+BIG_DEG, HUGE_DEG = 6.0, 4.0
 
 
 def _wide(path):
@@ -131,6 +132,40 @@ def faces(plan, step=.25):
                 out.append([round(t0 + u * secs, 3), B])
         except Exception: continue
     return out
+
+
+STIR = 25.0                        # one pixel in fifty must change by so much while the camera, rain, light and water stand still: under it hardly anybody acts (1 Jan 2027: film one's shots have 85 in the middle, its few pictures without anybody 0 to 9)
+
+
+def stirs(plan, folder, draw):
+    """How much somebody acts in each shot: the same shots drawn very small from a small copy of the painting with the camera, the weather, the light and the water standing still (they hide that nobody acts). [] where it cannot be measured."""
+    import cv2, numpy as np
+    small, out = "stir_" + os.path.basename(plan["pic"]), os.path.join(folder, "stir_" + plan["scene"] + ".mp4"); w, h, fps = (180, 320, 6) if plan.get("tall") else (320, 180, 6)
+    try:
+        im = cv2.imread(os.path.join(folder, plan["pic"])); k = 960 / max(im.shape[:2]); cv2.imwrite(os.path.join(folder, small), cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else im)
+        shots = [{**s, "cam": [[0, *s["cam"][-1][1:4], 0, "io"], [1, *s["cam"][-1][1:4], 0, "io"]], "acts": [a for a in s.get("acts") or [] if a.get("k") in BODY], "fx": [], "hits": [], "rumble": [], "whip": 0, "to": None, "par": 1e-6, "drift": 1e-6, "hand": 1e-6} for s in plan["shots"]]
+        draw({**plan, "pic": small, "shots": shots}, folder, out, w, h, fps); P, rate = _little(out); got = []
+        for i, s in enumerate(shots):
+            a, b = round(s["at"] * fps) + 1, round((shots[i + 1]["at"] if i + 1 < len(shots) else plan["secs"]) * fps) - 1; Q = P[a:b]
+            got.append(round(max((float(np.percentile(np.abs(q - Q[0]), 98)) for q in Q[1:]), default=99.0), 1))
+        return got
+    except Exception as e: log(f"how much is acted in {plan.get('scene')} was not measured ({type(e).__name__}: {scrub(e)[:80]})", "WARN"); return []
+    finally:
+        for f in (os.path.join(folder, small), out):
+            if os.path.isfile(f): os.remove(f)
+
+
+def livelier(plan, stir):
+    """The same plan with more acted in every shot where hardly anybody did: the nearest head nods, and what turns there turns half as much again (a big face stays within its own measure). How many shots were helped."""
+    n, asp = 0, H / W if plan.get("tall") else W / H
+    for s, v in zip(plan.get("shots") or [], stir or []):
+        if v >= STIR: continue
+        x, y, z = (float(c) for c in s["cam"][-1][1:4]); inside = [q for q in plan.get("heads") or [] if abs(q["at"][0] - x) < .5 / z and abs(q["at"][1] - y) < .5 / z]
+        if not inside: continue
+        q = max(inside, key=lambda h: h["r"]); (fx, fy), r = q["at"], q["r"]; half = r * z * asp; cap = HUGE_DEG if half > HUGE else BIG_DEG if half > BIG else 8.0
+        s["acts"] = [{**a, "deg": math.copysign(max(abs(a["deg"]), min(cap, abs(a["deg"]) * 1.5)), a["deg"])} if a.get("k") == "turn" and a.get("deg") else a for a in s.get("acts") or []]
+        s["acts"].append({"k": "turn", "head": [fx, fy, r], "at": [fx, fy], "pin": [fx, min(.99, fy + r * 1.9)], "r": [r * 1.75, r * 1.75], "core": .62, "deg": min(cap, 5.0), "w": ["beat", [.3], .6]}); n += 1
+    return n
 
 
 # ------------------------------------------------------------------ the film's side
@@ -252,7 +287,9 @@ def one(d, n, barest=False, draw=None):
     from whatifs import recipes as R
     t0 = time.time(); plan = json.load(open(os.path.join(d, n + ".json"), encoding="utf-8")); w, h = (H, W) if plan.get("tall") else (W, H); raw = os.path.join(d, n + ".raw.mp4"); rep, why = {}, "the barest telling"
     if draw is None and not barest: from whatifs import wholemove as WM; draw = WM.draw
-    for go in ((lambda: plan), (lambda: {**R.plan({"scene": plan["scene"], "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"]}, None, []), "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"]})) if not barest else ():
+    stir = stirs(plan, d, draw) if plan.get("heads") and not barest else []; helped = livelier(plan, stir)
+    if helped: stir = [max(a, b) for a, b in zip(stir, stirs(plan, d, draw) or stir)]
+    for go in ((lambda: plan), (lambda: {**R.plan({"scene": plan["scene"], "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"], "image": os.path.join(d, plan["pic"]), "pic_w": SHARPER * _wide(os.path.join(d, plan["pic"]))}, None, []), "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"]})) if not barest else ():
         try: now = go(); got = draw(now, d, raw, w, h, FPS) or {}; no = check(raw, now, got)
         except Exception as e: no = f"{type(e).__name__}: {str(e)[:80]}"; got = {}
         if not no: rep = {**got, **({"plain": why} if now is not plan else {})}; why = ""; break
@@ -262,7 +299,7 @@ def one(d, n, barest=False, draw=None):
     out = os.path.join(d, n + ".mp4"); r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", raw, "-an", "-c:v", "libx264", "-preset", "medium", "-crf", CRF, "-pix_fmt", "yuv420p", *TC.TAGS, out], capture_output=True, text=True, timeout=900)
     if r.returncode or not os.path.isfile(out): shutil.copyfile(raw, out)
     strip(out, os.path.join(d, n + ".jpg"), plan); os.remove(raw)
-    rep = {"marks": rep.get("marks") or [], "faces": faces(plan), "left_out": rep.get("left_out") or [], "smaller": rep.get("smaller") or [], "plain": rep.get("plain") or "", "draw_s": round(time.time() - t0, 1)}
+    rep = {"marks": rep.get("marks") or [], "faces": faces(plan), "stir": stir, "helped": helped, "left_out": rep.get("left_out") or [], "smaller": rep.get("smaller") or [], "plain": rep.get("plain") or "", "draw_s": round(time.time() - t0, 1)}
     with open(os.path.join(d, n + ".report.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(rep, f)
     return rep
 
