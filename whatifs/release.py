@@ -1407,8 +1407,7 @@ def _near(sid, now):
         return bool(_busy(recs, now)) or any(abs((now - t).total_seconds()) < gap(i) * 3600 for i, t in outs(sid, recs))
     except Exception as e: log(f"release: {sid}: when our other films went public was not read ({scrub(e)[:120]}): it is {'kept back' if follow else 'not held up'}", "WARN", sid); return follow
 
-DAY_FILMS = 2
-DAY_H = 20      # a day between two stories: a little less, so that tomorrow's hour of the slot is free again
+def day_h(): return S("SHORT_DAY_H", float)      # shipped 20: a day between two stories, a little less, so that tomorrow's hour of the slot is free again
 def _same_day(sid, now):
     """24 Dec 2026, one film a day: a story of which nothing is out yet waits while another Short of ours went public less than DAY_H hours ago or will within them. After a rest the waiting ones go out day by day.
     A hit's follow-up stands beside the film of the day: each kind waits for its own only."""
@@ -1416,7 +1415,7 @@ def _same_day(sid, now):
     try:
         row = _short_row(sid) or {}
         if not str(row.get("slate") or "").startswith(ST.MARK): return False
-        all_ = outs(sid, long=False); h = DAY_H; hits = {str(r.get("id")) for r in SH2._rows() if SH2.tells(r)}
+        all_ = outs(sid, long=False); h = day_h(); hits = {str(r.get("id")) for r in SH2._rows() if SH2.tells(r)}
         if S("STORY_FILMS_AHEAD", int) > 0 and not SH2.tells(row):      # with a stock the films wait here and not at the maker: evenly over the month; the next film of a hit does not
             h = max(h, SH2.even_out(now, [t for i, t in all_ if i not in hits]))
         from whatifs.notify import IST
@@ -1429,7 +1428,7 @@ def _same_day(sid, now):
         if lid := SC.scene_of(row):      # two scenes of one long film never go out on the same day
             same = {str(r.get("id")) for r in SH2._rows() if SC.scene_of(r) == lid}
             if any(i in same and t.astimezone(IST).date() == now.astimezone(IST).date() for i, t in day): return True
-        if sum(1 for _i, t in day if t.astimezone(IST).date() == now.astimezone(IST).date()) >= DAY_FILMS: return True      # the film of the day and a follow-up: never a third in one India day
+        if sum(1 for _i, t in day if t.astimezone(IST).date() == now.astimezone(IST).date()) >= S("SHORTS_DAY_MOST", int): return True      # shipped 2: the film of the day and a follow-up
         return any(abs((now - t).total_seconds()) < h * 3600 for i, t in all_ if (i in hits) == SH2.tells(row))
     except Exception as e: log(f"release: {sid}: when our other Shorts went public was not read ({scrub(e)[:120]}): it is not held up", "WARN", sid); return False
 

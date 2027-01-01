@@ -48,7 +48,7 @@ def test_the_same_scene_is_refused_and_another_scene_of_the_film_goes_out_on_ano
     assert REL._twin(row("SHsame")) == "SHa" and REL._twin(row("SHother")) == "" and REL._twin(row("SHelse")) == ""
     from whatifs.notify import IST
     at = dt.datetime(2026, 12, 26, 0, 30, tzinfo=IST)
-    monkeypatch.setattr(REL, "outs", lambda *a, **k: [("SHa", at)]); monkeypatch.setattr(REL, "DAY_H", 1); monkeypatch.setattr(REL, "DAY_FILMS", 5)
+    monkeypatch.setattr(REL, "outs", lambda *a, **k: [("SHa", at)]); core.set_setting("SHORT_DAY_H", "1"); core.set_setting("SHORTS_DAY_MOST", "5")
     setting_free = at + dt.timedelta(hours=20)
     assert REL._same_day("SHother", setting_free) is True and REL._same_day("SHelse", setting_free) is False
     assert REL._same_day("SHother", at + dt.timedelta(hours=26)) is False

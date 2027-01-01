@@ -603,7 +603,7 @@ def cadence(now=None, skip_wait=False, ahead=False):
     pace = [t for t, h, r in mine if not h and not tells(r)] if even else made      # the film of the day keeps a pace of its own: a hit's follow-up never takes its place
     if even:
         apart = MU.story_gap(now, left, pace)      # evenly over what is left of the month, as many as its money pays (24 Dec 2026: spread over all the days, the last film of a simulated January came on the 27th)
-        if stock(now) < S("STORY_FILMS_AHEAD", int): apart = min(apart, float(REL.DAY_H))
+        if stock(now) < S("STORY_FILMS_AHEAD", int): apart = min(apart, REL.day_h())
     if pace and not skip_wait and now < (MU.due_from(max(pace), apart) if even else max(pace) + dt.timedelta(hours=apart)): return False, f"the last Short is {(now - max(pace)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     fresh = parse_iso(S("RESUMED_AT")); own = lambda r: STY.on() and story_no(r); off = {}
     for i, (_t, _h, r) in enumerate(mine):                   # the weather's films: each in a row waits longer
