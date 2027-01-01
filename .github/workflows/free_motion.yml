@@ -14,6 +14,11 @@ on:
         type: choice
         options: [dry, paid]
         default: dry
+      fal:
+        description: "one free question beside a dry run of the decision eye: may our key read fal's bill? one word comes back"
+        type: choice
+        options: ["no", "yes"]
+        default: "no"
 permissions:
   contents: read
 concurrency:
@@ -70,6 +75,11 @@ jobs:
           ANTHROPIC_KEY: ${{ inputs.mode == 'paid' && inputs.what == 'listener' && secrets.ANTHROPIC_KEY || '' }}
           FAL_KEY: ${{ inputs.mode == 'paid' && inputs.what == 'ear' && secrets.FAL_KEY || '' }}
         run: python -m tools.proof_run "$WHAT" "$MODE"
+      - name: May our key read fal's own bill (nothing is ordered, nothing written; one word)
+        if: inputs.fal == 'yes' && inputs.mode == 'dry' && inputs.what == 'decision'
+        env:
+          FAL_KEY: ${{ secrets.FAL_KEY }}
+        run: python -m whatifs.falbill 2>/dev/null | grep -oE '^(True|False|None)' || echo no word
       - name: Everything it said and made, locked for the desk alone
         if: always()
         run: |

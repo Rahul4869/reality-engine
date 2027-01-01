@@ -16,7 +16,7 @@ def net(monkeypatch):
         tab = next((t for t in TAB if f"/values/{t}" in url), ""); body = {"values": [TAB[tab], ["x"] * len(TAB[tab])]} if tab else {"sheets": [{"properties": {"title": t, "sheetId": 1, "gridProperties": {"columnCount": 26}}} for t in TAB]}
         r._content = json.dumps(body).encode(); return r
     monkeypatch.setattr(requests.sessions.Session, "request", send); monkeypatch.setattr(core.SheetStore, "append", core.SheetStore.append)
-    monkeypatch.setattr(core, "gheaders", lambda: {}); monkeypatch.setattr(core, "gmain_headers", lambda: {}); monkeypatch.setattr(core, "_store", core.SheetStore("SHEET")); PR.COUNT.update(refused=0, money_rows=0, stray=0, asked=0)
+    monkeypatch.setattr(core, "gheaders", lambda: {}); monkeypatch.setattr(core, "gmain_headers", lambda: {}); monkeypatch.setattr(core, "_store", core.SheetStore("SHEET")); monkeypatch.setattr(core, "SHEET_PER_MIN", 10 ** 6); PR.COUNT.update(refused=0, money_rows=0, stray=0, asked=0)
     return sent
 
 
@@ -78,4 +78,6 @@ def test_the_books_of_the_five_are_added_up_without_films():
 def test_the_public_line_holds_figures_alone():
     said = PR.summary("listener", "a secret sentence\n1. untouched: yes; told anew would be nothing\n4. dull minute: NO; told anew would be [3], planted in {2}\n5. end told early: NO ANSWER\n3 of 6 as they should be")
     assert said == ["1. untouched: yes", "4. dull minute: NO", "5. end told early: NO ANSWER", "3 of 6 as they should be"]
-    assert PR.summary("deed", "x\nfaults caught 7 of 8, sound ones refused 0 of 3") == ["7/8/0/3"]
+    row = lambda k, **r: f"{k} " + json.dumps(dict(dict(expect="no", planted="", read="", code=True, ok=False, deed="no", why="a secret"), **r))
+    rows = "\n".join([row(1), row(2, ok=True, deed="weak"), row(3, planted="ring"), row(4, expect="pass", ok=True, deed="yes")]); said = PR.summary("deed", rows + "\nfaults caught 2 of 3, sound ones refused 0 of 1")
+    assert said == ["2/3/0/1", "planted caught 1 of 1", "real caught 1 of 2", "sound refused 0 of 1", "weak refused 0 of 0"] and PR.summary("deed", rows + "\nNO VERDICT: nobody answered for [1]") == ["NO VERDICT"]

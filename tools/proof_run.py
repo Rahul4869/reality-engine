@@ -107,8 +107,14 @@ def rehearsed(module, args):
 def summary(name, text):
     """What of the tool's words may stand in the public log: its closing figures alone."""
     pats = {"deed": r"faults caught (\d+) of (\d+), sound ones refused (\d+) of (\d+)", "told": r"(planted scene named: (?:True|False|NO ANSWER)|a good scene passes: (?:True|False|NO ANSWER)|the smear found: (?:True|False|NO ANSWER)|cost Rs [\d.]+|NO ANSWER)",
-            "ear": r"(planted faults named: \d+ of 3|good passages named beside them: \d+|in the good take: (?:\d+|no answer)|PASSED|NOT PASSED)", "listener": r"(?m)^(\d\. [a-z ]+: (?:yes|NO ANSWER|NO)|\d+ of \d+ as they should be)", "decision": r"(?m)^((?:PASSED|FAILED|NO VERDICT): real faults called clean [\w ,()]+|no answer three times|its own stop)"}
-    return ["/".join(x) if isinstance(x, tuple) else x for x in re.findall(pats[name], text)]
+            "ear": r"(planted faults named: \d+ of 3|good passages named beside them: \d+|in the good take: (?:\d+|no answer)|PASSED|NOT PASSED)", "listener": r"(?m)^(\d\. [a-z ]+: (?:yes|NO ANSWER|NO)|\d+ of \d+ as they should be|IT HOLDS|IT DOES NOT HOLD|NO VERDICT)", "decision": r"(?m)^((?:PASSED|FAILED|NO VERDICT): real faults called clean [\w ,()]+|no answer three times|its own stop)"}
+    said = ["/".join(x) if isinstance(x, tuple) else x for x in re.findall(pats[name], text)]
+    if name == "deed":      # the planted and the real faults apart, as the rule counts them
+        rows = [json.loads(m) for m in re.findall(r"(?m)^\d+ (\{.*\})$", text)]
+        if "NO VERDICT" in text or not any("ok" in r for r in rows): return ["NO VERDICT"]
+        out = lambda r: bool(r.get("read")) or not r.get("code") or not r.get("ok") or r.get("deed") == "no"; n = lambda what, f: (lambda R: f"{what} {sum(map(out, R))} of {len(R)}")([r for r in rows if f(r)])
+        said += [n("planted caught", lambda r: r.get("planted")), n("real caught", lambda r: r["expect"] == "no" and not r.get("planted")), n("sound refused", lambda r: r["expect"] == "pass"), n("weak refused", lambda r: r["expect"] == "weak")]
+    return said
 
 
 def main(name, mode):
