@@ -11,6 +11,7 @@ WEAK_MOST = 6
 WAITS_MOST = 2      # so often one film waits for its early look; at the next wait it goes on without it
 TILE, BAR, ACROSS, DOWN = (384, 216), 36, 5, 6      # thirty scenes a sheet
 PAIR = (640, 360)
+AGAIN_THINK = 2000      # the room for thought of the second comparison, a quarter of the first's: a few pairs he has seen, and half the money held for it
 SYSTEM = "You are the one viewer of a story film that is not moving yet. You see its scenes as paintings, in their order. Answer with JSON only."
 ASK = ("The numbered pictures are the scenes of one film in their order, each with its second; under SCENES are the words heard over each. "
        "First, picture 1 alone: what do you ask yourself? If nothing, it is weak. "
@@ -28,17 +29,17 @@ def on():
     except Exception: return False
 
 
-def inr(system, prompt, pictures):
+def inr(system, prompt, pictures, think=None):
     """The most one question with so many pictures can cost: its one road, the whole room out."""
     from whatifs import filmjudge as FJ, models as M
     role = M.VISION_ROLES[0]; pin, pout = M._gem_prices(role, M.model(role))[:2]
     tin = M._gem_in_most(system, prompt, images=[("image/jpeg", "")] * pictures)
-    return (tin * float(pin) + (4000 + FJ.THINK_TOK) * float(pout)) / 1e6 * S("USD_INR", float)
+    return (tin * float(pin) + (4000 + (think or FJ.THINK_TOK)) * float(pout)) / 1e6 * S("USD_INR", float)
 
 
-def _ask(p, system, prompt, images):
+def _ask(p, system, prompt, images, think=None):
     from whatifs import direction as DIR, filmjudge as FJ, models as M
-    return M.ask_vision(DIR.head(system), prompt, images, p["id"], roles=M.VISION_ROLES[:1], think=FJ.THINK_TOK)
+    return M.ask_vision(DIR.head(system), prompt, images, p["id"], roles=M.VISION_ROLES[:1], think=think or FJ.THINK_TOK)
 
 
 def _pic(wd, painted, field, size):
@@ -158,10 +159,11 @@ def _side(p, script, v, wd, painted, e, by, new, changed=False):
         rows.append(row); told.append(f"scene {x['n']}: words: {_words(script, v, shot)}" + (f" | it should show: {x['shows']}" if x["shows"] else ""))
     prompt = COMPARE + "\nSCENES\n" + "\n".join(told); image = [_jpeg(np.vstack(rows))]
     system = TK.eyes(COMPARE_SYSTEM, prompt, script.get("paper"))
-    if not CF._fits(p, inr(system, prompt, 1), "pictures"): log(f"comic film {p['id']}: the early look: no room to compare{' the other way round' if changed else ': the first paintings stay'}", "INFO", p["id"]); return None
-    CF._pays(p, "the early look's comparison", inr(system, prompt, 1), "pictures")
+    think = AGAIN_THINK if changed else None; need = inr(system, prompt, 1, think)
+    if not CF._fits(p, need, "pictures"): log(f"comic film {p['id']}: the early look: no room to compare{' the other way round' if changed else ': the first paintings stay'}", "INFO", p["id"]); return None
+    CF._pays(p, "the early look's comparison", need, "pictures")
     mark = "compared2" if changed else "compared"; e[mark] = True; CF._sent(p, "eye-early3" if changed else "eye-early2")      # marked only when it goes out: a wait at the money door leaves it for the next visit
-    try: a = _ask(p, system, prompt, image)
+    try: a = _ask(p, system, prompt, image, think)
     except M.BatchLater: e.pop(mark); CF._back_in(p); raise
     CF._back_in(p)
     got = a.get("rows") if isinstance(a, dict) else None
