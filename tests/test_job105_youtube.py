@@ -18,7 +18,7 @@ def _film():
 
 
 def _cand(k):
-    return {"i": 3 * k, "j": 3 * k + 2, "scene": k + 1, "s": k, "about": {"kind": "test"}}
+    return {"i": 3 * k, "j": 3 * k + 2, "scene": k + 1, "s": k, "t0": 90.0 + 40 * k, "about": {"kind": "test"}}
 
 
 @pytest.fixture

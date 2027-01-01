@@ -93,7 +93,7 @@ def test_a_huge_being_and_a_name_for_the_ear_come_from_the_paper_and_the_caption
     assert st["figures"][0]["huge"] is True and st["ear"] == {"Oruzai": "Oh-ROO-zye"}
     asked = seller.__wrapped__(monkeypatch, setting) if hasattr(seller, "__wrapped__") else None
     if asked is None: pytest.skip("the stand-in seller cannot be called here")
-    heard = []; age = SV.age_track; monkeypatch.setattr(SV, "age_track", lambda raw, sr, rows, kinds, metas=None: heard.append(kinds) or raw)
+    heard = []; age = SV.age_track; monkeypatch.setattr(SV, "age_track", lambda raw, sr, rows, kinds, metas=None, **k: heard.append(kinds) or raw)
     v = SV.speak(st, "HUGE1", str(tmp_path)); sent = " ".join(a["text"] for a in asked); assert "Oh-ROO-zye" in sent and "Oruzai" not in sent
     units = v["timeline"]["units"]; assert units[0]["text"] == lines[0]["say"] and [w["w"] for w in units[0]["words"]] == lines[0]["say"].split() and heard[0]["Oruzai"] == "HUGE"
 
