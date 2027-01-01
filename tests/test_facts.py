@@ -16,7 +16,8 @@ def world(setting, monkeypatch):
     """Long films first, a January with money, a clock the test moves; the doors to paid work only note that they were asked."""
     now, asked = [JAN5], []
     for k, v in (("STORY_ON", "TRUE"), ("COMIC_ON", "TRUE"), ("SET_ON", "FALSE"), ("SHORTS_TRACK_ON", "TRUE"), ("PAUSED", "FALSE"), ("BUDGET_FLOOR_INR", "13250"),
-                 ("BUDGET_CEILING_INR", "13250"), ("USD_INR", "117.9"), ("REPO_VISIBILITY", "public")): setting(k, v)
+                 ("BUDGET_CEILING_INR", "13250"), ("USD_INR", "117.9"), ("REPO_VISIBILITY", "public"),
+                 ("COMIC_WEEK_FIRST", "3"), ("COMIC_WEEK_THEN", "5"), ("SHORTS_BESIDE_LONG", "20")): setting(k, v)      # the pace and the top these tests count with; they ship as 6, 7 and 75 since 1 Jan 2027 (20 to 25 films a month, three Shorts a film)
     F()
     for m in [m for k, m in sys.modules.items() if k.startswith("whatifs") and hasattr(m, "now_utc")]: monkeypatch.setattr(m, "now_utc", lambda: now[0])
     monkeypatch.setattr(SF, "start", lambda *a, **k: asked.append("film") or True)
