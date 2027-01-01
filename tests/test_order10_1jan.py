@@ -151,3 +151,32 @@ def test_a_voice_paid_under_the_older_code_is_taken_as_it_lies_and_never_bought_
     monkeypatch.setattr(BR, "tighten", lambda x, sr, ws, cuts, kind="": new(x, sr, ws, cuts)); monkeypatch.setattr(SV, "_pace_of", lambda *a: 1.0); one = SV.speak(st, "HALF1", str(tmp_path)); n = len(asked); wav = open(one["wav"], "rb").read(); assert n and SV.keep(one, str(tmp_path))      # laid beside the film's pieces, as the film does
     monkeypatch.setattr(BR, "tighten", new); monkeypatch.setattr(SV, "_pace_of", pace)
     two = SV.speak(st, "HALF1", str(tmp_path)); assert len(asked) == n and open(two["wav"], "rb").read() == wav and two["timeline"]["units"] == one["timeline"]["units"]
+
+
+# ------------------------------------------------------------------ a body turned to us has a face (1 Jan 2027: four seconds of an empty ball in the strongest moment)
+BLIND = {"eyeless": ["", "the man in the long coat", "None", ""]}
+
+
+@pytest.mark.parametrize("second,stays", [({}, 1), (BLIND, 1), ({"ok": False, "fault": "a hand is broken"}, 0)])
+def test_a_body_that_faces_us_without_an_eye_is_painted_once_more_and_never_held(tmp_path, monkeypatch, painted, second, stays):
+    from tests.test_k30_faces import deed_run
+    rec, orders, asked, pictures = deed_run(tmp_path, monkeypatch, painted, [BLIND, second], name=f"BLIND{stays}{len(second)}")
+    assert 'And "eyeless"' in asked[0] and len(orders) == 2 and "field 2 (top right)" in orders[1] and "the man in the long coat: the face is seen from the side, brow and eye both clear" in orders[1]
+    assert rec["ready"] and len(rec["fields"]) == 4 and open(rec["sheet_file"], "rb").read() == pictures[stays]
+
+
+def test_no_answer_or_an_empty_one_on_the_eyes_buys_nothing(tmp_path, monkeypatch, painted):
+    from tests.test_k30_faces import deed_run
+    for i, a in enumerate(({}, {"eyeless": ["", "None.", "nobody", ""]}, {"eyeless": "x"})): assert len(deed_run(tmp_path, monkeypatch, painted, [a], name=f"EYES{i}")[1]) == 1
+
+
+def test_only_where_somebody_looks_back_the_orders_say_how_the_face_is_seen(painted):
+    from tests.test_k30_faces import sheets_of
+    from whatifs import flowplan as FP
+    wide = sheets_of("")[1]; say = "Whoever looks at what is behind them: the face is seen from the side, brow and eye both clear."; before = FP.order(wide); assert say not in before      # every other order is the very same: nothing begun is bought again
+    f = [dict(x) for x in wide["fields"]]; f[0]["text"] = str(f[0].get("text") or "") + " He looks back over his shoulder."; assert say in FP.order({**wide, "fields": f})
+    back = "turns it to us again within a second"
+    for look in ("broad", "broad, short dark hair"):      # a head without hair and one with: two orders of their own
+        for clip in (0.0, 5.0):      # the month's machine, a bought clip
+            said = lambda does: FP.words({"secs": 5.0, "flow": {"who": [{"name": "Ben", "called": "the man in the grey coat", "look": look, "clothes": "a coat"}], "goes": [{"at": 0.0, "does": does}]}}, clip=clip)
+            assert back in said("The man in the grey coat glances back at the wave behind him.") and back not in said("The man in the grey coat leaps over the rail.") and back not in said("The man in the grey coat turns away and hides his face.")

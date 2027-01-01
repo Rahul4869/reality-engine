@@ -1290,7 +1290,8 @@ def _check_moment(field_files, sheet, look, episode):
     drawn = (' Also answer "drawn": one true or false for each picture, in order: true when every person\'s head there is round and without a nose and their eyes are solid black and awake'      # K30 L5, in the same paid look
              + (" (the two who love may keep their lids)" if isinstance(sheet.get("grown"), list) else "") + "; true where no person's face shows.") if sheet.get("flow") else ""
     deed = (' Also answer "deed": one true or false for each picture, in order: is what it is meant to show really done in it, seen at one look, whole and unmistakable (whoever hangs has nothing under the feet and is seen '
-            'to be held)? And "missing": for each picture "", or in a few plain words what of it is not seen.') if meant and sheet.get("flow") in ("wide", "tall") else ""      # part N, in the same paid look
+            'to be held)? And "missing": for each picture "", or in a few plain words what of it is not seen. And "eyeless": for each picture "", or in a few words who of its people turns the chest to us while the head shows no clear eye '
+            '(whoever the picture is meant to show from behind or with a hidden or faceless head is right so).') if meant and sheet.get("flow") in ("wide", "tall") else ""      # part N, in the same paid look
     prompt = (f"MOMENT SHEET CHECK. The {n} pictures are the fields of one painted moment sheet, in order. "
               f"The beings ARE painted in the place (do not ask that nobody is in it). "
               f"Check each field: are the named beings ({who}) present in their fields, with whole faces, and hands whole at a glance: four or five fingers are both right, six or a hand that melts is wrong? "
@@ -1327,6 +1328,9 @@ def _check_moment(field_files, sheet, look, episode):
     if deed and isinstance(ans.get("deed"), list) and len(ans["deed"]) == n:
         why = ans.get("missing") if isinstance(ans.get("missing"), list) else []
         sheet["_deed"] = [(i, " ".join(str(why[i] if i < len(why) else "").encode("ascii", "ignore").decode().split())[:160] or "the deed is not seen") for i, x in enumerate(ans["deed"]) if x is False]
+    blind = ans.get("eyeless") if deed and isinstance(ans.get("eyeless"), list) and len(ans["eyeless"]) == n else []      # 1 Jan 2027: a body turned to us under a head without an eye is an empty ball on a phone: mended as a deed that is not seen, within the same share of repaints, then a note
+    if got := [(i, " ".join(str(x).encode("ascii", "ignore").decode().split())[:60]) for i, x in enumerate(blind) if isinstance(x, str) and x.strip(" .-").lower() not in ("", "none", "no", "no one", "nobody", "nothing", "empty")]:
+        sheet["_deed"] = (sheet.get("_deed") or []) + [(i, f"{w}: the face is seen from the side, brow and eye both clear") for i, w in got]
     if drawn and isinstance(ans.get("drawn"), list) and any(x is False for x in ans["drawn"]):
         if cast: ans["ok"] = False; ans["fault"] = "; ".join(x for x in (str(ans.get("fault") or "").strip(), FACE_FAULT) if x)      # every scene copies this sheet: painted once more before any scene is bought
         else: log(f"painted sheet {_sid(sheet)}: a head with a nose or eyes that are not solid black and awake, a note", "WARN", episode or "")

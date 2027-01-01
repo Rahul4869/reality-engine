@@ -500,14 +500,14 @@ def painting(f, wd, k):
     for name in names[:4]:
         pic = str(painted["fields"][name]["pic"])
         try:
-            if SK._fetch(os.path.basename(pic), out) and good(out): return out
+            if SK._fetch(os.path.basename(pic), out) and good(out): _keep_faces(out, painted["fields"][name]); return out
         except Exception as x: log(f"joined film: a painting of {fid} did not come from the store: {scrub(x)[:100]}", "WARN", fid)
         for sh in painted.get("sheets") or []:
             if not isinstance(sh, dict) or name not in [str(x.get("name")) for x in sh.get("fields") or [] if isinstance(x, dict)]: continue
             sub = os.path.join(wd, f"sheet{k}"); os.makedirs(sub, exist_ok=True)
             try: SF._back({"id": fid}, sub, f"paint-{sh.get('id')}")
             except Exception as x: log(f"joined film: a painted sheet of {fid} did not come down: {scrub(x)[:100]}", "WARN", fid); continue
-            if good(os.path.join(sub, pic)): return os.path.join(sub, pic)
+            if good(os.path.join(sub, pic)): _keep_faces(os.path.join(sub, pic), painted["fields"][name]); return os.path.join(sub, pic)
     at = 0.25 * f["cut"]
     if names:
         spans = PF.shot_times(rec, rec); shots = painted.get("shots") or []
@@ -529,21 +529,45 @@ def lettered(size, words, *, tall=0.46, wide=0.84, at=(0.5, 0.5), ink=(255, 244,
     """The words in the films' own lettering (drawn.font) on nothing: as large as they fit into the share `tall` and `wide` of the picture, in one to four lines round `at`, no letter taller than `most` of it."""
     from PIL import Image, ImageDraw
     from whatifs import drawn as DR
-    w, h = size; im = Image.new("RGBA", size, (0, 0, 0, 0)); d = ImageDraw.Draw(im); ws = words.split(); best = (0, [words])
+    w, h = size; im = Image.new("RGBA", size, (0, 0, 0, 0)); d = ImageDraw.Draw(im); ws = words.split(); best = (0, 0, [words])
     for n in range(1, min(4, len(ws)) + 1):
         for cuts in itertools.combinations(range(1, len(ws)), n - 1):
             ls = [" ".join(ws[a:b]) for a, b in zip((0, *cuts), (*cuts, len(ws)))]; f = DR.font(100); px = int(100 * min(wide * w / max(d.textlength(x, font=f) for x in ls), tall * h / (1.25 * 100 * n), most * h / 100))
-            if px > best[0]: best = (px, ls)
-    px, ls = best; f = DR.font(max(8, px)); step = 1.25 * px; x, y = at[0] * w, at[1] * h - step * (len(ls) - 1) / 2
+            if (px, even := -max(d.textlength(x, font=f) for x in ls)) > best[:2]: best = (px, even, ls)      # of two that are as large, the one whose lines are as long as each other
+    px, _even, ls = best; f = DR.font(max(8, px)); step = 1.25 * px; x, y = at[0] * w, at[1] * h - step * (len(ls) - 1) / 2
     for i, t in enumerate(ls): d.text((x, y + i * step), t, font=f, fill=(*ink, 255), anchor="mm", stroke_width=max(1, px // 14), stroke_fill=(23, 15, 28, 255))
     return im
+
+def _keep_faces(pic, field):
+    """The faces the first look named in a painting, kept beside its file for the card that writes on it."""
+    from whatifs import facewhole as FW
+    faces = [[float(v) for v in q[:3]] for q in field.get("eyes") or field.get("faces") or [field.get("face"), field.get("face2")] if isinstance(q, (list, tuple)) and len(q) >= 2]
+    with open(pic + FW.SEEN, "w", encoding="utf-8", newline="\n") as f: json.dump(faces, f)
+
+CARD_ROWS = ((0.46, 0.5), (0.36, 0.25), (0.36, 0.76), (0.24, 0.17), (0.24, 0.84), (0.15, 0.12), (0.15, 0.89))      # (share of the picture's height, the middle of the words): as large as ever in the middle, else the sky, else the ground, else smaller
+def off_the_eyes(pic, words, size):
+    """1 Jan 2027: a card's words where nobody's eyes are, over the whole slow movement of its painting. A painting of nobody, or one that cannot be read = the middle, as before."""
+    import numpy as np
+    from whatifs import facewhole as FW, shortread as RD
+    w, h = size; E = []
+    try:
+        im = np.asarray(_wide(pic, 960, round(960 * h / w)))[..., ::-1]; E = [(x, y, r) for x, y, r in FW.rounds(np.ascontiguousarray(im), 175)]
+        if os.path.exists(pic + FW.SEEN):
+            with open(pic + FW.SEEN, encoding="utf-8") as f: E = FW._both(E, json.load(f), h / w)
+    except Exception as x: log(f"a card's faces are not known ({scrub(x)[:100]}): its words stand in the middle", "WARN")
+    grow = lambda v, s: 0.5 + (v - 0.5) * s; B = [[(grow(x, s) - RD.EYE_X * r * s) * w, grow(y, s) * h - RD.EYE_UP * r * s * w, (grow(x, s) + RD.EYE_X * r * s) * w, grow(y, s) * h + RD.EYE_DOWN * r * s * w] for x, y, r in E for s in (1.0, 1.1)]; best = None
+    for tall, y in CARD_ROWS:
+        im = lettered(size, words, tall=tall, at=(0.5, y)); a = im.getbbox() or (0, 0, 0, 0); over = sum(max(0, min(a[2], q[2]) - max(a[0], q[0])) * max(0, min(a[3], q[3]) - max(a[1], q[1])) for q in B)
+        if best is None or over < best[0]: best = (over, im)
+        if not over: break
+    return best[1]
 
 def _card(pic, words, out, frames, fps, light=1.0, close=False):
     """A painting in slow motion with the words on it, out of the dark and into the dark; close = the last one, going dark over its whole second half."""
     import cv2, numpy as np
     from whatifs import comicshots as CS
     w, h = SIZE; W, H_ = round(w * 1.2), round(h * 1.2); base = np.ascontiguousarray(np.asarray(_wide(pic, W, H_)))
-    let = np.asarray(lettered((w, h), words), np.float32); ink, a = let[..., :3], let[..., 3:] / 255
+    let = np.asarray(off_the_eyes(pic, words, (w, h)), np.float32); ink, a = let[..., :3], let[..., 3:] / 255
     from whatifs import truecolour as TC
     err = open(out + ".log", "w+b")
     pr = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-vf", TC.CODED, *CS._code(fps), out], stdin=subprocess.PIPE, stderr=err)

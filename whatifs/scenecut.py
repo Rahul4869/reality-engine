@@ -1206,12 +1206,14 @@ def hero_names(script):
     people = [q for q in ((script or {}).get("paper") or {}).get("people") or [] if isinstance(q, dict) and str(q.get("name") or "").strip()]; first = str(people[0]["name"]).strip() if people else ""
     who = {str(l.get("who") or "").strip().lower() for l in (script or {}).get("lines") or []}; return ("hero",) if {"hero", first.lower()} <= who else ("hero", first)      # both speak: the one listed first is somebody else (as the voices are cast)
 
-def captions(said, path, small=(), hero=(), hook=""):
+def captions(said, path, small=(), hero=(), hook="", eyes=(), hook_box=None):
     """The spoken words (two or three, large, in their speaker's colour: shortread), between the free column and its mirror, low: just above the apps' own rows, under a face. hero = the names the hero speaks under; hook = what
-    already stands on the picture for its first HOOK_S."""
+    already stands on the picture for its first HOOK_S, in hook_box; eyes = where the eyes of the faces are (shortread.eyes): no caption stands on them."""
     from whatifs import shortab as AB, shortread as RD
     W, H = SIZE; m = AB.measure(H); cap = AB.sizes(H, m)["Cap"]; edge = max(3, cap // 9); room = W - 2 * EDGE; least = AB.least_size(H, m)
-    foot = LOW + 40; ev = RD.events(said, lambda t: AB._width(t, least, W, H, m) / room, lambda t, most: AB._fit(t, most, room, W, H, m), cap, hero, hook, HOOK_S, S("SHORT_CAPTION_LIT_ON", bool))
+    foot = LOW + 40; ev = RD.events(said, lambda t: AB._width(t, least, W, H, m) / room, lambda t, most: AB._fit(t, most, room, W, H, m), cap, hero, hook, HOOK_S, S("SHORT_CAPTION_LIT_ON", bool),
+                                    (lambda rows: [(0 if f == H - foot else int(H - f), s) for f, s in RD.off_eyes(rows, eyes, lambda t, s: AB._width(t, s, W, H, m), H - foot, hook_box, HOOK_S)]) if eyes else None)
+    if eyes: small = [(a, e, t, x, next((q for q in (y, *range(RD.SKY, RD.SEA, 24)) if an != 8 or not any(a - .3 <= at <= e + .3 and RD._meets([x - AB._width(t, FIND_SIZE, W, H, m) / 2, q, x + AB._width(t, FIND_SIZE, W, H, m) / 2, q + FIND_SIZE], b) for at, b in eyes)), y), an) for a, e, t, x, y, an in small]
     ev += [f"Dialogue: 0,{AB._ts(a)},{AB._ts(e)},Small,,0,0,0,,{{\\an{an}\\pos({x},{y})}}{words}" for a, e, words, x, y, an in small]
     head = (f"[Script Info]\nScriptType: v4.00+\nWrapStyle: 2\nPlayResX: {W}\nPlayResY: {H}\n\n[V4+ Styles]\n" + AB._STYLE_FMT
             + f"Style: Cap,{AB.FONT},{cap},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,{edge},3,2,{EDGE},{EDGE},{foot},1\n"
@@ -1258,10 +1260,17 @@ def hook_overlay(text, path):
 
 LOOP_BACK_S = 0.6      # the last part of a Short turns into its first picture (never longer than cell SHORT_LOOP_S)
 
-def hook_on(text, silent, path):
-    """The hook high and free (shortread.hook); where a face stands in those rows, in its old place under it."""
+def hook_on(text, silent, path, eyes=()):
+    """The hook high and free (shortread.hook); where a face stands in those rows, in its old place under it; never on anybody's eyes: then in the highest rows that are free of them, smaller where there are few."""
     from whatifs import shortread as RD
-    return hook_overlay(text, path) if RD.face_up_there(silent, HOOK_S) else RD.hook(text, path)
+    E = [b for t, b in eyes if t <= HOOK_S + .3]; hit = lambda got: any(RD._meets(got[1], b) for b in E)
+    got = hook_overlay(text, path) if RD.face_up_there(silent, HOOK_S) else RD.hook(text, path)
+    if not hit(got): return got
+    for other in (RD.hook, hook_overlay):
+        if not hit(now := other(text, path)): return now
+    for tall in (192, 140, 100):
+        if (foot := RD.free_foot(E, SIZE[0] - 2 * EDGE, tall, 0, sky=True)) is not None: return RD.hook(text, path, (foot - tall, foot))
+    return RD.hook(text, path, (RD.SKY, RD.SKY + 100))
 
 def join(silent, sound, ass, out, seconds, hook_png=None, back=False):
     """The drawn picture, the opening hook, the words on it and the sound: the Short's file. back = its words do not lead into its start: its last moment turns into its first picture (31 Dec 2026, C1-2), so that it comes round without a jump; nothing runs backwards."""
@@ -1735,7 +1744,7 @@ def _run(lid, now):
         from whatifs import facewhole as FW, finish as FIN
         PC.draw(FIN.first_light(FW.known(ups, [q.get("at") for q in ups], script), [sum(q["secs"] for q in ups[:i]) for i in range(len(ups))], script), src, wd, silent)      # its first seconds readable in daylight (1 Jan 2027)
         if PC.STOOD: _worse(lid, f"{len(set(PC.STOOD))} shot(s) drawn in their plainest form")
-        SF._store(one, "silent", wd, ["silent.mp4"])
+        SF._store(one, "silent", wd, ["silent.mp4"] + [n for n in ("silent.mp4" + FW.SEEN,) if os.path.exists(os.path.join(wd, n))])      # with where its faces stand: no letter is laid on their eyes
     else:
         with CG.laid_own(script):      # the film's written own scenes, laid for this drawing and taken away after: an upright cut of a moment draws it as the film drew it
             draw(paper(script, voice, p), wd, silent)
@@ -1870,11 +1879,12 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
     try: why = end_bed(mix, said, script, voice, p, ep)
     except Exception as x: why = f"{type(x).__name__}: {scrub(x)[:80]}"
     if why: log(f"Short {ep}: the bed of its place does not reach its last moment ({why}): it goes on as it is", "WARN", ep)
-    hook_png = None
+    from whatifs import shortread as RD
+    hook_png = hook_box = None; eyes = RD.eyes(silent, total)
     if p.get("hook"):
         hook_png = os.path.join(wd, "hook.png")
-        hook_on(p["hook"], silent, hook_png)
-    ass = captions(said, os.path.join(wd, "captions.ass"), small=small_writing(script, ep, str(long_.get("title") or ""), silent, total), hero=hero_names(script), hook=p.get("hook") or "")
+        _hook, hook_box = hook_on(p["hook"], silent, hook_png, eyes)
+    ass = captions(said, os.path.join(wd, "captions.ass"), small=small_writing(script, ep, str(long_.get("title") or ""), silent, total), hero=hero_names(script), hook=p.get("hook") or "", eyes=eyes, hook_box=hook_box)
     out = join(silent, mix, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png, back=not p.get("loops"))
     title = own_title(title_of(long_["title"], p), lid, ep); shot = os.path.join(wd, "cover.png")
     if not _painted(script): sheet = paper(script, voice, p); k = next((k for k, r in enumerate(sheet["shots"]) if r["row"] == p["s"]), 0); mid = (sheet["shots"][k]["from"] + sheet["shots"][k]["to"]) / 2 / FPS      # the middle of the strongest shot
