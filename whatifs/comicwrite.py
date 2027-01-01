@@ -221,7 +221,7 @@ TOLD_OUT = ("promise", "promise_pick", "guess", "strangers", "mend", "weak", "re
 THINKS = {"telling": "high", "openings": "low", "openings_pick": "low"}      # the effort of this step, whatever its role's cell says; its thinking room is that effort's own (models.think_cap)
 ANSWER_MOST = {"telling": 6000, "openings": 700, "openings_pick": 200}      # the tokens of the answer alone: the longest telling is about 2,600; its rupees pay the thought, not a longer answer
 ROOMS = {"openings": 1600, "openings_pick": 1000}      # K41b: extras asked once: their own small thinking room, no second try with more, left out (never a hold) where the money has no room
-OPENINGS_MOST_INR = 8.0      # the most the two calls of one film's openings can cost (telling.openings)
+OPENINGS_MOST_INR = 8.0      # the most the calls of one film's openings can cost: the writer's and the first hearing at their worst, and the second hearing inside what is left (telling.openings)
 
 def _tokens(step, role, system, prompt):
     """The max_tokens of a step's answer: what its usual rupees buy, never over ANSWER_MOST."""
@@ -237,7 +237,7 @@ ROLE = {"spine": ("story_writer",), "guess": ("gem_pro", "story_reader"), "stran
         "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "thumb_check": ("story_reader",), "shots": ("story_reader",), "reshoot": ("story_reader",), "laws": ("story_writer",), "choose": ("gem_pro", "story_reader"), "moments": ("story_writer",),
         "telling": ("story_writer",), "telling_kind": ("story_reader",), "telling_reader": ("story_reader",), "telling_mend": ("story_writer",), "openings": ("story_writer",), "openings_pick": ("story_reader",), "promise": ("story_writer",), "promise_pick": ("gem_pro",), "master_acting": ("story_reader",), "master_light": ("story_reader",), "master_sound": ("story_reader",),
         "paint_sheets": ("story_reader",)}
-MORE_INR = {"choose": 12, "paint_sheets": 18, "telling": 42, "telling_kind": 0.5, "telling_reader": 3.2, "telling_mend": 6, "openings": 6, "openings_pick": 1.5}       # paint_sheets: paintplan.SHEETS_INR, here so it can be ordered at half price; the telling (T1): one call, one cheap reader, one place told anew
+MORE_INR = {"choose": 12, "paint_sheets": 18, "telling": 42, "telling_kind": 0.5, "telling_reader": 3.2, "telling_mend": 6, "openings": 6, "openings_pick": 3}       # paint_sheets: paintplan.SHEETS_INR, here so it can be ordered at half price; the telling (T1): one call, one cheap reader, one place told anew
 # a step beside the one plain road (L203, item 1471): two readers choose, blind, between the versions of a spine or of the words
 CREDIT_REPAIRS = 2              # so many repairs more while the free credit pays: ten laws are many for two tries
 CREDIT_TRIES = (3, 2)           # so many spines and so many wordings while the free credit pays the paper; else OWN_TRIES
