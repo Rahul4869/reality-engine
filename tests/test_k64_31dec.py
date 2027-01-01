@@ -136,7 +136,7 @@ def test_refused_when_a_film_to_come_would_lose_its_money(tmp_path, monkeypatch,
 
 def test_its_price_reads_the_live_cells_line_by_line(setting):
     for k, v in LIVE.items(): setting(k, v)
-    lines = OWN.price_lines(); assert len(lines) == 8 and all(x >= 0 for _w, x in lines)
+    lines = OWN.price_lines(); assert len(lines) == 10 and all(x >= 0 for _w, x in lines)      # K97: the machine road: ten lines
     assert dict(lines)[f"the machine, {PA.SHORT_USD:g} dollars"] == pytest.approx(PA.SHORT_USD * 118.9, abs=.01) and OWN.price_inr() == pytest.approx(sum(x for _w, x in lines), abs=.02)
 
 

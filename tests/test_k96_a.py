@@ -109,7 +109,8 @@ def _orders(monkeypatch):
     def model(role, system, prompt, **k): got["short"] = prompt; raise ValueError("stop here")
     monkeypatch.setattr(M, "ask", model); SS._draft("THE ORDER", "SH202701030000")
     def own(role, prompt, **k): got["own"] = prompt; raise RuntimeError("stop here")
-    with pytest.raises(Exception): OWN.write("OS20270103000000", {"title": "a door that answers"}, ask=own)
+    monkeypatch.setattr(OWN, "_six", lambda now: [{"title": "a door that answers", "idea": "I1", "tell_kind": ""}])      # K97: one call writes the stock
+    with pytest.raises(Exception): OWN.fill(ask=own)
     for step in ("telling", "words"):      # the long film's two writers: its telling and its paper
         def ask(role, prompt, **k): got[step] = prompt; return {"ok": 1}
         CW.ask_read(CW.Purse("SP202701030000", spent=lambda ep: 0.0, keep=0, stop=1e9), ask, step, "s", "P", lambda d: d)

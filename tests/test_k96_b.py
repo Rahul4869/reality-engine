@@ -161,18 +161,18 @@ def test_a_short_buys_its_first_picture_alone_only_when_there_is_no_other_view(k
 
 
 # ------------------------------------------------------------------ a Short of its own (ownshort.paint)
-def test_a_short_of_its_own_buys_its_cut_first_picture_alone_and_no_other(tmp_path, monkeypatch, setting):
-    for field, extra in ((0, 1), (1, 0)):
+def test_a_short_of_its_own_buys_no_picture_again_for_a_cut_one(tmp_path, monkeypatch, setting):
+    for field in (0, 1):      # K97: its page is painted again only when it is broken or dangerous; what its field cut off is used as it is
         p, script, v, wd, bought = film(tmp_path / str(field), monkeypatch, setting, lambda role, prompt, step="", **k: answer(prompt)); PF.prepare(p, script, v, wd); n = len(bought); draw = SL.buy; hit = []
         def buy(kind, text, ep, path, refs=()):
             draw(kind, text, ep, path, refs=refs)
-            if path.endswith("_flow_01.png") and not hit: hit.append(1); blacken(path, field, "row")
+            if not hit: hit.append(1); blacken(path, field, "row6")
         from whatifs import models as M
         monkeypatch.setattr(OS, "fits", lambda *a: True); monkeypatch.setattr(M, "ask_vision", lambda *a, **k: {"ok": True, "fault": ""})
         st = {}; one = dict(script, painted={"flow": script["painted"]["flow"]}); ep = f"OWNCUT{field}"
         fields = OS.paint(ep, one, str(tmp_path / str(field) / "own"), st, lambda: None, buy=buy); paid = [b["file"] for b in bought[n:]]
         usual = len(one["painted"]["sheets"])
-        assert len(paid) == usual + extra and ("flow_s001" in fields) and (("flow_s002" in fields) == (field == 0)), (paid, sorted(fields))
+        assert hit and len(paid) == usual and {"flow_s001", "flow_s002"} <= set(fields), (paid, sorted(fields))
         OS.paint(ep, one, str(tmp_path / str(field) / "own2"), st, lambda: None, buy=buy); assert len(bought) == n + len(paid)
 
 

@@ -26,7 +26,8 @@ NONE = "No text, no letters, no frame, no logo, no drawn movement lines."      #
 NONE_KEY = "No text, no letters, no frame, no logo."      # job 120: NONE as a sheet's order key counts it (paintbuy.order_key): a sheet painted or ordered before its last words is still the same sheet
 DEED = ("THE DEED COMES FIRST: what the field says somebody does, hangs from, falls to, throws or holds is seen at one look, whole and unmistakable, even without a word; if somebody hangs, his feet are over nothing "
         "and what carries him is seen holding him. Then the danger: how high, how deep, how close it is.")      # part N, every scene sheet
-SPOTS = {"grid": ("top left", "top right", "bottom left", "bottom right"), "row": ("far left", "second from the left", "third from the left", "far right")}
+SPOTS = {"grid": ("top left", "top right", "bottom left", "bottom right"), "row": ("far left", "second from the left", "third from the left", "far right"),
+         "row6": ("first from the left", "second from the left", "third from the left", "fourth from the left", "fifth from the left", "sixth from the left")}
 SIZES = ("from very far, the whole place over them", "whole bodies, filling the height", "from the knees up, close")
 AFAR = re.compile(r"\b(very far|very wide|from far|far away|distant|wide shot|long shot|bird'?s[- ]eye)\b", re.I)
 SIDES = ("from the front", "from the left side", "from the right side", "from low down, looking up", "from high up, looking down", "half from the side")
@@ -981,9 +982,10 @@ def order(sheet, cast=()):
     beasts = bool(sheet.get("people")) and all(x.get("creature") for x in sheet["people"])      # no film star of an animal
     more = [x for x in (TK.grown("pictures"), "" if beasts else TK.people(sheet)) if x] + more
     if lit := only_here(sheet.get("film_light"), sheet.get("away")): more.append(f"THE LIGHT of this film: {lit}")
-    spots = SPOTS["row"] if sheet.get("flow") == "tall" else PG.SPOTS.get(sheet.get("layout"), SPOTS["grid"]); people = sheet.get("people") or []; face = sheet.get("flow") == "cast"      # the cast sheet says what each face shows; a scene's words say it for itself
+    six = sheet.get("layout") == "row6"      # K97: the own Short's upright page of six
+    spots = (SPOTS["row6"] if six else SPOTS["row"]) if sheet.get("flow") == "tall" else PG.SPOTS.get(sheet.get("layout"), SPOTS["grid"]); people = sheet.get("people") or []; face = sheet.get("flow") == "cast"      # the cast sheet says what each face shows; a scene's words say it for itself
     who = "\n".join(f"{x['name']}: {x['called']}. {x['look']}. Wears at first {x['clothes']}." + (f" Face: {x['feels']}." if face and x.get("feels") else "") for x in people)
-    four = "one picture of four equal tall fields side by side" if sheet.get("flow") == "tall" else PG.SAYS.get(sheet.get("layout"), PG.SAYS["grid"])
+    four = f"one picture of {'six' if six else 'four'} equal tall fields side by side" if sheet.get("flow") == "tall" else PG.SAYS.get(sheet.get("layout"), PG.SAYS["grid"])
     kin = sheet.get("series") or "animated action"
     if sheet.get("flow") == "cast":
         again = [str(k + 1) for k, f in enumerate((sheet.get("fields") or [])[:4]) if str(f.get("name")).endswith("_back")]      # fewer than four people: these show one of them a second time

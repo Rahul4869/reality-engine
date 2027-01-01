@@ -213,7 +213,7 @@ def _waiting(fid):
 
 def _keep(p, now=None):
     from whatifs import models as M, voicefit as VFT, worse as WS
-    if _taken(p.get("id")): return      # K53: nothing is written over a film's paper
+    if p.get("step") == "own" or _taken(p.get("id")): return      # K53: nothing is written over a film's paper; K92: an own Short borrows the films' voice and music and is no film: it leaves no paper
     if M.STOOD or VFT.HEARD: WS.take(p)      # K37: what a text call did by a worse way stays on the paper, whatever becomes of this job
     quiet(p.get("title"), p.get("next"), p.get("plan"), p.get("more_titles")); SPL._row(PAPER, p["id"], now, json=SPL._js(_record(p)))
 def _record(p):
