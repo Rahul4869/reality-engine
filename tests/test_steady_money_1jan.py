@@ -13,6 +13,7 @@ def jan(setting, monkeypatch):
     """A month limit of Rs 13,250 that carries seven films: the count itself is planted, the purse alone is asked here."""
     for k, v in ON: setting(k, v)
     now = [T("2027-01-03 06:00")]; at(monkeypatch, now); monkeypatch.setenv("FAL_KEY", "made-up"); setting("FAL_FUNDED_USD", "")
+    setting("PAINTED_ON", "TRUE")      # 1 Jan 2027: the count is bounded for painted films, by whatever they move (paintalive.planned)
     monkeypatch.setattr(CF, "week_most", lambda n: 7); monkeypatch.setattr(PA, "by_machine", lambda: True); monkeypatch.setattr(PA, "month_inr", lambda n, shorts=0: 0.0)
     monkeypatch.setattr(PA, "stop_holds", lambda n, price: n <= 7); monkeypatch.setattr(PA, "affordable", lambda: True); core._base["v"] = None
     return now
