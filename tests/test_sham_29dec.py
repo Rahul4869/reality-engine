@@ -407,6 +407,7 @@ def test_first14_F9_only_the_last_chapter_lasts_ten_seconds_too(setting):
 
 # ---- M2: falling snow or running water counts a standing being as flying or running
 import pytest
+import tests.test_realwalk_28dec      # noqa: F401 (read while the real checker stands: it keeps the real prices of its looks)
 
 
 @pytest.mark.parametrize("seen", ["hero waits, falling snow all round", "running water under the bridge", "hero stands. Flying sparks fill the night"])

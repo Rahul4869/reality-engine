@@ -1,6 +1,7 @@
 """The ready film of tools/livesim.py: where the pipeline cuts, zooms and measures a film with ffmpeg, a small finished file stands in its place, with the cuts of the Short's own plan as its record. See docs/CURRENT/SYSTEM.md."""
 import hashlib, os, re, shutil, struct, subprocess, sys
-from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
+try: from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
+except ImportError: TC = type("Older", (), {"TAGS": []})      # a life on an older ref: its code has no such part, its files said nothing
 
 # Kinder than the real render in one thing, said in the report: every planned cut is seen by the cut counter, nothing is ever dark, silent or torn. What stays real: every purchase before it (voice,
 # pictures, clips, sounds), the looks at the pictures, the plan's own pace against the judge's gates, the cover, frame 1's light, the file's shape, length and hash.
