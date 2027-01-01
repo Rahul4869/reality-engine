@@ -652,10 +652,6 @@ def viewer_usual():
     from whatifs import realprice, viewer as VW
     return realprice.usual("viewer", VIEWER_USUAL_INR if VW.sheets_on() else VIEWER_USUAL_INR / 3)      # RULES 24: while V1 keeps the sheet looks silent, only the strips are held
 
-def _beside_room(p, sec):
-    """The beside-hit look is never left out for a later step: its own payment passes the stop at its most."""
-    return True
-
 def _redraw_room(p, sec, painted):
     """The misfit redraw, the first addition to yield: its shots asked again, the door's full look in place of one watch (the bytes change), and the third loud cover kept."""
     from whatifs import paintfilm as PF, paintplan as PP
@@ -672,7 +668,7 @@ def drawn_later_inr(p, sec):
     if VW.on() and not p.get("viewer_done"): later += viewer_usual()
     from whatifs import eyemend as EYE
     later += EYE.usual_inr(p, sec)
-    if BH.on(): later += BH.inr()
+    later += BH.still_inr(p)
     ideas = LC.IDEAS_INR if not _loud_n(p) and LC.on() and not p.get("loud_ideas") else 0.0      # with loud covers planned, rest_inr holds the ideas call
     return later + look_inr(sec) + rest_inr(p, "check") + ideas
 
@@ -1736,7 +1732,7 @@ def _viewer_room(p, sec):
 
 
 def _one_viewer(p, rec, made, v):
-    """THE ONE VIEWER of the finished film: the stranger who sees it in motion and with sound, asked once the check passes. His NO to "viral-worthy beside the named hit" gives the mend of his one thing, once a
+    """THE ONE VIEWER of the finished film: the stranger who sees it in motion and with sound, asked once the check passes. His NO to "viral-worthy" gives the mend of his one thing, once a
     film; a second no is a note for the next plan. His word never holds a film: no money, no answer or any fault of this step = nothing is mended and the film goes on. Returns the mend rows, [] = none."""
     if p.get("viewer_closed"): return []
     try:
@@ -2020,6 +2016,19 @@ def _more_titles(p, script, wd):
         if got: CK.note(p["id"], more_titles=got); DEC.mark("MORE_TITLES_ON", p["id"])
         return got
     except Exception as x: log(f"comic film {p.get('id')}: no more titles, it goes on with its one ({scrub(x)[:120]})", "WARN", p.get("id")); return []
+
+def _title_that_goes(p, cv, titles, rec):
+    """1 Jan 2027: of a film's paid titles the one that is tapped under the cover that won, among real covers with theirs (besidehit.title_of); in doubt the first. Once a film; the others stay for YouTube's own test and for day two. Returns those others."""
+    from whatifs import besidehit as BH, clickrules as CK
+    if titles and cv and not p.get("title_beside"):
+        p["title_beside"] = True; _keep(p); best = BH.title_of(p, cv[0], [p["title"], *titles])
+        if best != p["title"]:
+            titles = [p["title"], *(t for t in titles if t != best)]; log(f"comic film {p['id']}: '{best}' is tapped under its cover before '{p['title']}': it goes up with it", "INFO", p["id"])
+            p.update(title_was=p["title"], title=best, more_titles=titles); CK.note(p["id"], more_titles=titles, title_first=p["title_was"]); _keep(p)
+    if isinstance(rec, dict):
+        rec["title"] = p["title"]
+        if p.get("unjudged"): rec["unjudged"] = p["unjudged"]
+    return titles
 
 def _title_words(title, num=None):
     """A cover's words when the story gives none: the title's number, else two or three whole words of it, never its "What if you" alone."""
@@ -2713,36 +2722,22 @@ def _viewer(p, script, v, wd, measure=None, ask=None):
     def more(n):
         try: _pays(p, "the viewer's second road", n, "check"); return True
         except Exception: return False
-    from whatifs import besidehit as BH
-    bh_done = False
     try:
         for rnd in range(VW.rounds() + 1):
-            seen = True
             try:
                 rows_now = script.get("rows") or []
                 only_s = None if only is None else sum(b - a for a, b, i in VW.intervals_of(rows_now, v["clock"]) if i in only)
                 _pays(p, "the viewer's looks", VW.inr(v["seconds"], len(rows_now), only_s), "check")
             except Exception as x:
                 log(f"comic film {p['id']}: the viewer was not paid for ({scrub(x)[:120]}): the film goes on", "WARN", p["id"])
-                if bh_done: break
-                seen = False      # the beside-hit look has its own gate: it runs without the viewer
+                break
             kept = {} if measure else {"ask": _kept_viewer(p, VW._asker(more))}
-            got = (measure or VW.measure)(os.path.join(wd, "film.mp4"), script, v["clock"], p["id"], only=only, more=more, **kept) if seen else {}
-            if seen: left = (left if only is not None else []) + list(got.get("lame") or [])
+            got = (measure or VW.measure)(os.path.join(wd, "film.mp4"), script, v["clock"], p["id"], only=only, more=more, **kept)
+            left = (left if only is not None else []) + list(got.get("lame") or [])
             back = got.get("back") or []
             if got.get("strongest") is not None and only is None: script["viewer_strongest"] = got["strongest"]
             if got.get("move"): p["move"] = got["move"]
             if only is None and isinstance(got.get("strips"), dict) and got["strips"].get("told") is not None: script["told"] = sorted(int(r) for r in (got["strips"].get("told") or {}) if isinstance(r, int) or str(r).isdigit()); script["told_unasked"] = [int(r) for r in got["strips"].get("unasked") or []]
-            if not bh_done and rnd < VW.rounds() and BH.on() and _beside_room(p, v["seconds"]):
-                bh_done = True
-                try:
-                    bh = BH.run(p, script, v, wd, film=os.path.join(wd, "film.mp4"), keep=True,
-                                pay=lambda n: _pays(p, "the beside-hit look", n, "check"))
-                except Exception as x:
-                    bh = None
-                    log(f"comic film {p['id']}: the beside-hit look was not finished ({scrub(x)[:120]}): the film goes on", "WARN", p["id"])
-                if bh and bh.get("mend"):
-                    got["mend"] = list(got.get("mend") or []) + list(bh["mend"])
             if not got.get("mend") and not back: break
             if rnd >= VW.rounds(): break
             ev_rows = []; ev_whys = {}
@@ -3060,6 +3055,7 @@ def make(p, wd, now, have=None):
     else: SF._clock(MINUTES["cover"]); cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv + _third(wd)])
     p["covers_done"] = True; _keep(p)      # no thumbnail is ordered after this: nothing is held for one any more
     titles = _more_titles(p, script, wd)      # K40: two more, for YouTube's own test, told the words the covers carry
+    titles = _title_that_goes(p, cv, titles, rec)
     try: _note_click_s(p, script, wd)
     except Exception as x: log(f"comic film {p['id']}: click_s was not noted ({scrub(x)[:120]})", "WARN", p.get("id"))
     if isinstance(rec, dict):
@@ -3208,7 +3204,7 @@ def record(p, script, v, made):
     if p.get("move_still"): more["move"] = {**(p.get("move") or {}), "still": p["move_still"]}      # the move law: what could not be made to move still stands in the film's record (27 Dec 2026)
     elif p.get("move"): more["move"] = p["move"]
     paper = script.get("paper") if isinstance(script.get("paper"), dict) else {}
-    for k in ("promise", "world", "form", "new_world", "hit", "goes_on", "power", "lame", "tells", "yardstick", "viewer", "inside", "sound_worlds", "dead_seconds", "no_dead_second"):
+    for k in ("promise", "world", "form", "new_world", "hit", "goes_on", "power", "lame", "tells", "yardstick", "viewer", "inside", "sound_worlds", "dead_seconds", "no_dead_second", "unjudged"):
         val = pl.get(k) or paper.get(k) or script.get(k) or p.get(k)
         if val not in (None, "", False, [], {}): more[k] = val
     for k in ("first_deed_s", "act_every_shot", "act_layer", "viewer_done", "sound_worlds", "hit_teaches", "cover_painted", "captions", "thumbnails", "desc_chapters"):

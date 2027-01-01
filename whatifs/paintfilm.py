@@ -344,7 +344,7 @@ def _never_falls(p, sec):
     got = CF.look_inr(sec) + CF.door_inr(sec)
     if MA.on(): got += CW.inr(CW.usual("master_sound")) * (0.5 if CF._masters_wait(p) else 1.0)
     if VW.on() and not p.get("viewer_done"): got += CF.viewer_usual()
-    if BH.on(): got += BH.inr()
+    got += BH.still_inr(p)
     return got + CF._loud_left_inr(p, least=True)
 
 

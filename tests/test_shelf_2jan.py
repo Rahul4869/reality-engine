@@ -1,4 +1,4 @@
-"""The shelf (1 Jan 2027): our two covers among eight real ones and the better one goes up; a title taken by the day of upload; ONE change on day two, the other one three days later; the wake list.
+"""The shelf (1 Jan 2027): our two covers among real ones of their own kind, on one board, and the better one goes up; a title taken by the day of upload; ONE change on day two, the other one three days later; the wake list.
 Offline: a fake look, a fake painter, a fake channel; every film, name and title here is made up."""
 import base64, datetime as dt, io, json, os, sys, types
 import pytest
@@ -25,24 +25,38 @@ def _colour(path):
     return max(zip(px, ("red", "green", "blue")))[1]
 
 
+GREY = (120, 120, 120)
+
+
+def _tiles(image, tall=False):
+    """The colour name of each tile of a board, grey = somebody else's."""
+    im = Image.open(io.BytesIO(base64.b64decode(image[1]))).convert("RGB"); size, across = (BH.TALL_TILE, 4) if tall else (BH.SHELF_TILE, 3); w, h = size[0] + BH.SHELF_GAP, size[1] + BH.SHELF_BAR
+    assert abs(im.size[0] - 1080) <= 4, im.size      # a phone's width
+    out = []
+    for k in range(im.size[0] // (w - 20) * (im.size[1] // h)):
+        px = im.getpixel((k % across * w + 100, k // across * h + 20))
+        if min(px) < 250: out.append("grey" if max(px) - min(px) < 30 else max(zip(px, ("red", "green", "blue")))[1])
+    return out
+
+
 def _eye(taps, seen, plain=True):
-    """A look that knows our place, sees which cover lies there by its colour and taps it where `taps` says so."""
+    """A look at the one board: it finds our covers by their colour and taps each at the place `taps` says."""
     def ask(system, prompt, images, episode=None, **kw):
-        assert len(images) == 1 and "nine thumbnails" in prompt
-        im = Image.open(io.BytesIO(base64.b64decode(images[0][1]))).convert("RGB"); w, h = BH.SHELF_TILE[0] + BH.SHELF_GAP, BH.SHELF_TILE[1] + BH.SHELF_BAR
-        assert im.size == (1080, 3 * h)      # a phone's width
-        place = BH.shelf_place(episode); px = im.getpixel((place % 3 * w + 180, place // 3 * h + 20)); colour = max(zip(px, ("red", "green", "blue")))[1]
-        assert "ours" not in prompt.lower() and str(place + 1) + " is" not in prompt      # he is never told which is ours
-        seen.append(colour); others = [n for n in range(1, 10) if n != place + 1]
-        at = taps.get(colour); tap = others[:3] if at is None else (others[:at] + [place + 1] + others[at:])[:3]
-        return {"tap": tap, "seen": [{"n": n, "happens": "a hand lets go of a rope", "strong": "the calm one" if plain else "", "shocked": "the crowd" if plain else "nobody"} for n in range(1, 10)]}
+        lot = _tiles(images[0]); assert len(images) == 1 and f"{len(lot)} thumbnails" in prompt and "ours" not in prompt.lower()      # he is never told which are ours
+        ours = [c for c in lot if c != "grey"]; seen.append(sorted(ours)); tap = [n for n, c in enumerate(lot, 1) if c == "grey"][:3]
+        for c in sorted(ours, key=lambda c: taps.get(c, 9)):
+            if c in taps: tap.insert(taps[c], lot.index(c) + 1)
+        return {"tap": tap[:3], "seen": [{"n": n, "happens": "a hand lets go of a rope", "strong": "the calm one" if plain else "", "shocked": "the crowd" if plain else "nobody"} for n in range(1, len(lot) + 1)]}
     return ask
+
+
+def _others(n=None, tall=False): return [(Image.new("RGB", BH.TALL_TILE if tall else BH.SHELF_TILE, GREY), f"What others made {k}") for k in range(n or BH.SHELF_N)]
 
 
 @pytest.fixture
 def board(monkeypatch, setting):
     setting("SHELF_ON", "TRUE")
-    monkeypatch.setattr(BH, "shelf_others", lambda now=None: [Image.new("RGB", BH.SHELF_TILE, (120, 120, 120)) for _ in range(BH.SHELF_N)])
+    monkeypatch.setattr(BH, "shelf_others", lambda now=None, kind="", tall=False: _others(tall=tall))
     monkeypatch.setattr(CF, "_optional", lambda p, name, need, after, reserve=0.0: True)
 
 
@@ -54,22 +68,23 @@ def test_the_better_cover_goes_up_and_its_row_says_so(board, tmp_path, monkeypat
     seen = []; monkeypatch.setattr(M, "ask_vision", _eye({"blue": 0}, seen))
     p = {"id": "SFSHELF", "title": "What If You Held A Rope"}; cv = _covers(tmp_path)
     CK.note("SFSHELF", loud_covers=[{"n": 1, "moment": "one", "at_s": 4.0}, {"n": 3, "moment": "two", "at_s": 8.0}], loud_chosen=[1, 3])
-    assert LC.shelved(p, {}, str(tmp_path), cv) == cv and seen == ["red", "blue"]
+    assert LC.shelved(p, {}, str(tmp_path), cv) == cv and seen == [["blue", "red"]]      # both on one board: one look
     assert _colour(cv[0]) == "blue" and _colour(cv[1]) == "red"
     row = CK.row("SFSHELF"); assert [c["moment"] for c in row["loud_covers"]] == ["two", "one"] and row["loud_chosen"] == [3, 1] and row["shelf"]["swapped"] is True
     assert row["shelf"]["said"][0]["strong"] == "the calm one"
 
 
 def test_the_first_stays_when_it_does_as_well_and_a_look_is_never_paid_twice(board, tmp_path, monkeypatch):
-    seen = []; monkeypatch.setattr(M, "ask_vision", _eye({"red": 1, "blue": 1}, seen)); p = {"id": "SFEVEN", "title": "T"}; cv = _covers(tmp_path)
-    LC.shelved(p, {}, str(tmp_path), cv); assert _colour(cv[0]) == "red" and len(seen) == 2
-    LC.shelved(p, {}, str(tmp_path), cv); assert len(seen) == 2
+    seen = []; monkeypatch.setattr(M, "ask_vision", _eye({"red": 1, "blue": 2}, seen)); p = {"id": "SFEVEN", "title": "T"}; cv = _covers(tmp_path)
+    LC.shelved(p, {}, str(tmp_path), cv); assert _colour(cv[0]) == "red" and len(seen) == 1
+    LC.shelved(p, {}, str(tmp_path), cv); assert len(seen) == 1
 
 
 @pytest.mark.parametrize("answer", [None, {}, {"tap": "one"}, {"tap": [1, 1, 2]}, {"tap": [1, 2, 44]}, "text"])
 def test_an_answer_nobody_can_read_leaves_the_first_cover_and_the_film_goes_on(board, tmp_path, monkeypatch, answer):
     monkeypatch.setattr(M, "ask_vision", lambda *a, **k: answer); cv = _covers(tmp_path)
     assert LC.shelved({"id": "SFMUTE", "title": "T"}, {}, str(tmp_path), cv) == cv and _colour(cv[0]) == "red" and "shelf" not in CK.row("SFMUTE")
+    p = {"id": "SFMUTE2", "title": "T"}; LC.shelved(p, {}, str(tmp_path), cv); assert "no answer" in p["unjudged"]["its cover beside real ones"]      # no answer never counts as good
 
 
 def test_a_broken_look_or_no_money_or_too_few_real_covers_never_holds_the_film(board, tmp_path, monkeypatch):
@@ -79,7 +94,7 @@ def test_a_broken_look_or_no_money_or_too_few_real_covers_never_holds_the_film(b
     assert LC.shelved({"id": "SFAWAY", "title": "T"}, {}, str(tmp_path), cv) == cv and len(asked) == 1
     monkeypatch.setattr(CF, "_optional", lambda *a, **k: False)
     assert LC.shelved({"id": "SFPOOR", "title": "T"}, {}, str(tmp_path), cv) == cv and len(asked) == 1
-    monkeypatch.setattr(BH, "shelf_others", lambda now=None: [])
+    monkeypatch.setattr(BH, "shelf_others", lambda now=None, kind="", tall=False: [])
     assert LC.shelved({"id": "SFBARE", "title": "T"}, {}, str(tmp_path), cv) == cv and len(asked) == 1 and _colour(cv[0]) == "red"
 
 
@@ -107,7 +122,7 @@ def test_neither_tapped_is_one_new_try_told_why_and_it_goes_up_when_it_does_bett
     p = paper(); cv = _loud(p, tmp_path); bought = _painter(monkeypatch, rig); seen = []; monkeypatch.setattr(M, "ask_vision", _eye({"green": 0}, seen))
     LC.shelved(p, script(), str(tmp_path), cv)
     assert len(bought) == 1 and "one person calm and one person shocked" in bought[0] and "BEFORE it is decided" in bought[0]
-    assert seen == ["red", "blue", "green"] and _colour(cv[0]) == "green" and _colour(cv[1]) == "red"
+    assert seen == [["blue", "red"], ["blue", "green", "red"]] and _colour(cv[0]) == "green" and _colour(cv[1]) == "red"
     assert p["loud_paid"][-1] == "loudcover1b" and CK.row(p["id"])["shelf"]["new"] is True and CK.row(p["id"])["loud_chosen"] == [1, 1]
     assert _colour(LC.third(str(tmp_path))[0]) == "blue" and CK.row(p["id"])["cover3"]["moment"] == "two"      # the one that gave way is kept for day two
 
@@ -148,10 +163,59 @@ def test_the_board_takes_the_waves_films_first_then_the_freshest_long_hits_and_n
     assert BH.shelf_ids() == ["w2", "w1", "new", "old"]
 
 
-def test_fewer_than_eight_real_covers_are_no_shelf(monkeypatch):
-    monkeypatch.setattr(BH, "shelf_ids", lambda now=None: [f"v{k}" for k in range(20)]); tile = Image.new("RGB", BH.SHELF_TILE)
+def test_four_real_covers_are_enough_and_fewer_are_no_shelf(monkeypatch):
+    monkeypatch.setattr(BH, "_shelf_rows", lambda now=None, kind="": [(f"v{k}", "t") for k in range(20)]); tile = Image.new("RGB", BH.SHELF_TILE)
     monkeypatch.setattr(BH, "_shelf_thumb", lambda vid: tile if vid in ("v1", "v2", "v3") else None); assert BH.shelf_others() == []
-    monkeypatch.setattr(BH, "_shelf_thumb", lambda vid: None if vid == "v1" else tile); assert len(BH.shelf_others()) == 8
+    monkeypatch.setattr(BH, "_shelf_thumb", lambda vid: tile if vid in ("v1", "v2", "v3", "v9") else None); assert len(BH.shelf_others()) == 4
+    monkeypatch.setattr(BH, "_shelf_thumb", lambda vid: tile); assert len(BH.shelf_others()) == BH.SHELF_N
+
+
+def test_films_of_its_own_kind_stand_beside_it_first():
+    ago = lambda d: core.iso(core.now_utc() - d * D)
+    core.store().append("Small_Watch", [{"ts": ago(d), "video_id": v, "title": t, "channel": v, "channel_id": v, "views": 900000, "published": ago(d), "length_s": 600} for v, t, d in (("a", "A big fight", 1), ("b", "Her last kiss", 5), ("c", "The girlfriend from tomorrow", 3))])
+    assert BH.shelf_ids(None, "LOVE") == ["c", "b", "a"] and BH.shelf_ids() == ["a", "c", "b"]
+
+
+# ------------------------------------------------------------------ the title beside the cover that won; the Short's clothes
+def _one(pick, boards):
+    """A look that taps the tile whose clothes `pick` names: told the numbers of the one video."""
+    def ask(system, prompt, images, episode=None, **kw):
+        import re
+        ns = sorted({int(x) for x in re.findall(r"\d+", prompt.split("Numbers ")[1].split(" are ONE")[0])}); boards.append((ns, images[0], prompt))
+        return pick(ns)
+    return ask
+
+
+def _numbers(p, cover, titles, others):
+    """Which number each title has on the board of this look."""
+    return [k + 1 for k in BH._places(BH._key(p, "one", [(cover, t) for t in titles]), len(titles) + len(others), len(titles))]
+
+
+def test_the_title_that_is_tapped_under_the_winning_cover_goes_up_and_in_doubt_the_first(board, tmp_path, monkeypatch):
+    cover = _covers(tmp_path)[0]; T = ["First Title", "Second Title", "Third Title"]; others = _others(BH.SHELF_LEAST + 1); boards = []
+    for want in range(3):
+        p = {"id": f"SFT{want}"}; n = _numbers(p, cover, T, others)[want]
+        assert BH.title_of(p, cover, T, others=others, ask=_one(lambda ns: {"tap": (ns + [x for x in range(1, 9) if x not in ns])[:3], "one": n, "why": ""}, boards)) == T[want] and "unjudged" not in p
+    assert all(len(ns) == 3 and _tiles(im).count("red") == 3 and "First Title" not in q for ns, im, q in boards)      # the same cover three times, its title under it
+    p = {"id": "SFT9"}; assert BH.title_of(p, cover, T, others=others, ask=_one(lambda ns: {"tap": [1, 2, 3], "one": 0}, [])) == T[0] and "unjudged" not in p      # he cannot tell them apart
+    for bad in (None, {}, {"tap": [1, 2, 3]}, {"tap": [1, 1, 1], "one": 2}):
+        p = {"id": "SFT" + str(bad)}; assert BH.title_of(p, cover, T, others=others, ask=lambda *a, **k: bad) == T[0] and p["unjudged"]["its title beside real ones"]
+    p = {"id": "SFTB"}; assert BH.title_of(p, cover, T, others=others, ask=lambda *a, **k: 1 / 0) == T[0] and p["unjudged"]
+
+
+def test_a_film_goes_up_with_the_tapped_title_once_and_the_others_wait(board, tmp_path, monkeypatch):
+    asked = []; monkeypatch.setattr(BH, "title_of", lambda p, cover, titles, **k: asked.append(titles) or titles[2]); cv = _covers(tmp_path); p = {"id": "SFPAIR", "title": "One", "more_titles": ["Two", "Three"]}; rec = {"title": "One"}
+    assert CF._title_that_goes(p, cv, ["Two", "Three"], rec) == ["One", "Two"] and p["title"] == rec["title"] == "Three" and p["more_titles"] == ["One", "Two"] and CK.row("SFPAIR")["more_titles"] == ["One", "Two"]
+    assert CF._title_that_goes(p, cv, p["more_titles"], rec) == ["One", "Two"] and len(asked) == 1      # a later job asks nothing
+
+
+def test_a_shorts_pictures_in_their_hooks_are_looked_at_once_among_real_shorts(board, tmp_path):
+    fs = []
+    for k, c in enumerate((RED, BLUE, GREEN)): fs.append((str(tmp_path / f"t{k}.jpg"), "")); Image.new("RGB", (1080, 1920), c).save(fs[-1][0], quality=95)
+    boards = []; p = {"id": "SHX"}; others = _others(5, tall=True); at = BH._places(BH._key(p, "one", fs), 8, 3)
+    assert BH.short_of(p, fs, others=others, ask=_one(lambda ns: {"tap": [at[1] + 1, 1, 2] if at[1] not in (0, 1) else [1, 2, 3], "one": at[1] + 1}, boards)) == 1
+    assert sorted(c for c in _tiles(boards[0][1], tall=True) if c != "grey") == ["blue", "green", "red"] and "covers of short videos" in boards[0][2]
+    q = {"id": "SHY"}; assert BH.short_of(q, fs, others=[], ask=lambda *a, **k: 1 / 0) == 0 and q["unjudged"]
 
 
 def test_three_films_of_three_channels_are_a_wave(monkeypatch):

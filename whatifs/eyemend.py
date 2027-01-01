@@ -59,6 +59,15 @@ def _faults(a, flows):
     return sorted(got, key=lambda m: not grave([m]))      # a grave fault is taken up first
 
 
+def _beside(p, script, v, wd, faults):
+    """The same round also takes up what a real hit of the film's own kind shows (besidehit.look, once a film): where ours holds less. Not on a later day of a grave fault: those rounds are of that fault alone."""
+    from whatifs import besidehit as BH
+    e = p["eye"]
+    if e.get("grave_days"): return faults
+    if not BH.done(p): BH.look(p, script, v, wd, room=lambda need, what: _room(p, v["seconds"], need, what))
+    return BH.with_others(faults, e.get("beside") or [])
+
+
 def usual_inr(p, sec):
     """What the step adds to the walk of a film's cost: the second look and, on a painted film, the shots asked again. The first look is the door's look, counted there already."""
     if not on() or (p.get("eye") or {}).get("done"): return 0.0
@@ -338,7 +347,7 @@ def _step(p, script, v, wd):
         first = _look(p, film, v["seconds"], "first", PF.is_painted(script))
         if not first: _done(p, script, v, []); return None
         e["first"], e["first_sha"] = first, REL.sha(film); CF._keep(p)
-    faults = _faults(e["first"], _flows(script))
+    faults = _beside(p, script, v, wd, _faults(e["first"], _flows(script)))
     if not faults: _done(p, script, v, []); return None
     if not e.get("state"): _keep_first(p, script, wd)
     if e["state"] == "drawn": made = _made(wd)

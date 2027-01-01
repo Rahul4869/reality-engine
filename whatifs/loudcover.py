@@ -32,7 +32,7 @@ TWO = "TWO FEELINGS AGAINST EACH OTHER IN ONE PERSON, both at their highest: the
 BUILD = "LEFT, big, from the waist up, cut by the edge: {HERO}. RIGHT, enormous, with one calm empty stretch of sky behind the words: {OTHERS}. Opposite feelings, seen in half a second. {TWO}"
 STRETCH = "with one calm empty stretch"
 # only a power film (and one without a kind) is built by BUILD; every other kind has its own picture and its own rule c, from KINDS.md and HOOKS.md (K30)
-BUILDS = {"WISH": "BIG, from the chest up, almost bored, lids half down, one corner of the mouth up: {HERO}. AROUND him, in an everyday place: {OTHERS}, the second in which the rule goes too far. {TWO}",
+BUILDS = {"WISH": "BIG, from the chest up, almost bored, one brow up, one corner of the mouth up: {HERO}. AROUND him, in an everyday place: {OTHERS}, the second in which the rule goes too far. {TWO}",
           "DANGER": "BIG, from the waist up, cut by the edge, hand steady: {HERO}. BEHIND him: {OTHERS}, which WE see and he does not: the last safe second. {TWO}",
           "NATURE": "BIG, from the chest up: {HERO}, his hand on it or changed by it. BEYOND him, immense: {OTHERS}. {TWO}",
           "ESCAPE": "BIG, from the chest up, meek outside: {HERO}. CLOSE BEHIND him: {OTHERS}, looking straight at him and missing what WE see. {TWO}",
@@ -1194,17 +1194,23 @@ def _put(covers, fid, files, feats, chosen, order=None):
         with open(f, "wb") as h: h.write(data)
 
 
-def _quiet_ones(p, wd, covers, chosen, got):
-    """Each cover that has a quieter version: that one looked at on the same shelf, once; it takes the place only where it does better, and the plain one is kept (plain_<n>_<its word>.jpg). Changes got["said"]; {n: which one goes up}."""
+def _quiet_ones(wd, covers, chosen):
+    """[(which of the two covers, its number, its quieter version)]: each cover that has one."""
     import glob
-    from whatifs import besidehit as BH, comicfilm as CF, governor as G, storyrun as STR
-    out = {}
+    out = []
     for i, n in enumerate(chosen[:len(covers)]):
         q = next((f for f in sorted(glob.glob(os.path.join(wd, f"quiet_{n}_*.jpg"))) if not f.endswith("_before.jpg")), "")
-        if not q: continue
-        if not CF._optional(p, "its covers beside real ones", STR.look_inr(), "check") or not G.extras_allowed(STR.look_inr(), kind="film", ref=p.get("id"))[0]: break
-        seen = BH.shelf_look(p, q, got["others"]); out[n] = "plain"
-        if seen and BH.shelf_score(seen) > BH.shelf_score(got["said"][i]): shutil.copyfile(covers[i], os.path.join(wd, "plain_" + os.path.basename(q)[len("quiet_"):])); os.replace(q, covers[i]); got["said"][i] = seen; out[n] = "quiet"
+        if q: out.append((i, n, q))
+    return out
+
+
+def _take_quiet(wd, covers, quiet, got):
+    """Of a plain and a quiet version the one that did better on the same board goes up, in doubt the plain one; the other is kept beside it (plain_<n>_<its word>.jpg). Changes got["said"]; {n: which one goes up}."""
+    from whatifs import besidehit as BH
+    out = {}
+    for (i, n, q), seen in zip(quiet, got["more"]):
+        out[n] = "plain"
+        if BH.shelf_score(seen) > BH.shelf_score(got["said"][i]): shutil.copyfile(covers[i], os.path.join(wd, "plain_" + os.path.basename(q)[len("quiet_"):])); os.replace(q, covers[i]); got["said"][i] = seen; out[n] = "quiet"
     if out: got["best"] = 1 if BH.shelf_score(got["said"][1]) > BH.shelf_score(got["said"][0]) else 0
     return out
 
@@ -1237,13 +1243,13 @@ def _again_once(p, script, wd, numbers):
 
 
 def shelved(p, script, wd, covers):
-    """The film's two covers as they go up: looked at among eight real ones (besidehit.shelf), the better one first. Neither tapped = one new try told why, and it goes up only if it does better there. It never holds a film back: whatever fails, the covers stay as they were."""
-    from whatifs import besidehit as BH, clickrules as CK
+    """The film's two covers as they go up: looked at on one board among real ones of its own kind (besidehit.shelf), the better one first. Neither tapped = one new try told why, and it goes up only if it does better there. It never holds a film back: whatever fails, the covers stay as they were."""
+    from whatifs import besidehit as BH, clickrules as CK, storyrun as STR
     fid = p.get("id")
     try:
-        got = BH.shelf(p, covers)
+        row = CK.row(fid); two = _quiet_ones(wd, covers, list(row.get("loud_chosen") or [])); got = BH.shelf(p, covers, more=[q for _i, _n, q in two])
         if not got: return covers
-        row = CK.row(fid); quiet = _quiet_ones(p, wd, covers, list(row.get("loud_chosen") or []), got); said = got["said"]; best = got["best"] if got["best"] == 0 or _may_lead(row, said) else 0
+        quiet = _take_quiet(wd, covers, two, got); said = got["said"]; best = got["best"] if got["best"] == 0 or _may_lead(row, said) else 0
         feats, chosen, order = list(row.get("loud_covers") or []), list(row.get("loud_chosen") or []), row.get("order") or {}
         if best == 1:
             if len(feats) == 1: feats.append({})      # one loud picture and one that is not
@@ -1251,8 +1257,9 @@ def shelved(p, script, wd, covers):
             feats, chosen, said = feats[::-1], chosen[::-1], said[::-1]
         new = None
         if all(x["place"] is None for x in said) and (c := _again_once(p, script, wd, chosen)):
-            f = _resize_under(c["path"], os.path.join(wd, "cover_new.jpg")); seen = BH.shelf_look(p, f, got["others"])
-            if seen and BH.shelf_score(seen) > BH.shelf_score(said[0]):
+            f = _resize_under(c["path"], os.path.join(wd, "cover_new.jpg")); again = BH.shelf_look(p, [f, *covers], got["others"]) if BH._may_pay(p, "its new cover beside real ones", STR.look_inr()) else None      # the new one beside the old two on one board
+            if again and BH.shelf_score(again[0]) > max(map(BH.shelf_score, again[1:])):
+                seen, said = again[0], again[1:]
                 i = c["idea"]; new = {"n": c["n"], **{k: i.get(k) for k in ("moment", "thing_giant", "from_line")}, "word": i.get("word") or "", **({"at_s": i["at_s"]} if "at_s" in i else {})}
                 if _may_lead({"loud_covers": [(feats or [{}])[0], new]}, [said[0], seen]):
                     if not third(wd) and len(feats) > 1 and feats[1].get("moment"): shutil.copyfile(covers[1], os.path.join(wd, "cover3.jpg")); CK.note(fid, cover3=feats[1])      # the one that gives way is kept for day two

@@ -204,7 +204,7 @@ def test_a_painted_short_is_finished_without_the_stage_paper(tmp_path, monkeypat
     monkeypatch.setattr(SC, "paper", lambda *a: 1 / 0)
     class Reached(Exception): pass
     def reached(*a): raise Reached()
-    monkeypatch.setattr(SC, "cover_second", reached)
+    monkeypatch.setattr(SC, "_clothes", reached)
     with pytest.raises(Reached): SC._finish("L", {}, c, {"title": "A long title"}, script, voice, str(tmp_path), str(tmp_path), "s.mp4", TS.NOW)
 
 

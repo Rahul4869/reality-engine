@@ -220,7 +220,7 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
 
     def gemini(role, system, prompt, *a, **k):
         from whatifs import direction as DIR
-        called("beside-hit" if system == DIR.head(BH.SYSTEM) else f"gemini {role}")
+        called("beside-hit" if BH.SYSTEM in system else f"gemini {role}")
         return "{}"
     monkeypatch.setattr(M, "_gemini", gemini)
     def plain_ask(role, prompt, *a, **k):

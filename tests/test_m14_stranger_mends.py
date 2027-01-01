@@ -474,3 +474,15 @@ def test_a_usual_film_on_the_real_road_gets_its_first_look_and_is_never_held(roa
     monkeypatch.setattr(CF, "make", make)
     _film_walk(road, setting, monkeypatch, sec)
     assert asked == [1], asked      # the first look fits; the second is dropped first
+
+
+def test_what_a_real_hit_shows_is_mended_in_the_same_one_round_and_the_better_film_stays(eye, monkeypatch):
+    """1 Jan 2027: the film itself stands beside a hit of its kind; the stranger had nothing to say, and the seconds in which ours holds less get the one mend round."""
+    from whatifs import besidehit as BH
+    other = "B" if BH.places(FID) == "A" else "A"; asked = []
+    monkeypatch.setattr(BH, "hit", lambda *a, **k: {"video_id": "h1", "title": "t", "link": "https://www.youtube.com/watch?v=h1", "length_s": 400, "same": "kind"}); monkeypatch.setattr(BH, "_clip", lambda film, parts, out: film)
+    monkeypatch.setattr(M, "_gemini", lambda *a, **k: asked.append(1) or json.dumps({"start": {"better": other, "weak_from": 2, "weak_to": 3, "loses_in": "who acts", "instead": "he runs at the gate"}, "highest": {"better": "even"}}))
+    was = []; real = PF.replan; monkeypatch.setattr(PF, "replan", lambda p, script, lines, words, **k: was.append(words) or real(p, script, lines, words, **k))
+    p = make(eye); rec = disk(eye, "comic.json"); e = (CF.current() or p)["eye"] if isinstance(CF.current() or p, dict) else {}
+    assert len(asked) == 1 and len(was) == 1 and "he runs at the gate" in was[0][0] and rec["beside_hit"]["start"] == "hit", (asked, was)
+    assert len(eye.eye.asked) == 2 and e.get("kept") in ("first", "mended")      # the mended film is looked at once more, and the better of the two stands

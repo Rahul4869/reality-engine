@@ -89,7 +89,7 @@ def test_true_and_false_written_as_strings_count_everywhere(monkeypatch, setting
     assert out[0]["layers"][1]["speaks"] is False and out[0]["secs"] == 3.0 and out[0]["camera"] == "push"
     from whatifs import besidehit as BH, paintbuy as PB
     assert PB._parsed('```json\n{"same": "true"}\n```') == {"same": True}
-    assert BH.first_frame({"first_frame": {"strange": "false", "better_s": "3"}}, {"rows": [{}]})["second"] == 3.0
+    even = {"better": "even"}; assert BH.read({"start": even, "highest": even, "first_frame": {"A": {"strange": "false", "better_s": "3"}}}, "A", [("f", 0.0, 40.0)], {})["first"] == 3.0
 
 
 def test_the_question_lists_the_lines_a_move_sheet_may_have(monkeypatch, setting):

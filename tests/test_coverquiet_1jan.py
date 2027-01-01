@@ -88,10 +88,11 @@ def test_the_look_is_asked_for_the_places_only_where_a_cover_is_crowded(tmp_path
 
 @pytest.fixture
 def board(no_cut, monkeypatch, setting):
-    setting("SHELF_ON", "TRUE"); monkeypatch.setattr(BH, "shelf_others", lambda now=None: [Image.new("RGB", BH.SHELF_TILE, (120, 120, 120))] * BH.SHELF_N); monkeypatch.setattr(CF, "_optional", lambda *a, **k: True)
+    setting("SHELF_ON", "TRUE"); monkeypatch.setattr(BH, "shelf_others", lambda now=None, kind="", tall=False: [(Image.new("RGB", BH.SHELF_TILE, (120, 120, 120)), "t")] * BH.SHELF_N); monkeypatch.setattr(CF, "_optional", lambda *a, **k: True)
     def eye(likes):
         looked = []
-        def look(p, f, others, ask=None): quiet = "quiet" in os.path.basename(f); looked.append("quiet" if quiet else "plain"); return {"place": 0 if quiet == (likes == "quiet") else None if likes != "same" else 1, "happens": "x", "strong": "x", "shocked": "x"}      # "same": both do as well
+        def look(p, fs, others, ask=None):      # "same": both do as well
+            quiet = ["quiet" in os.path.basename(f) for f in fs]; looked.append(["quiet" if q else "plain" for q in quiet]); return [{"place": 0 if q == (likes == "quiet") else None if likes != "same" else 1, "happens": "x", "strong": "x", "shocked": "x"} for q in quiet]
         monkeypatch.setattr(BH, "shelf_look", look); return looked
     return eye
 
@@ -99,7 +100,7 @@ def board(no_cut, monkeypatch, setting):
 def test_the_quieter_one_goes_up_where_it_does_better_and_the_plain_one_is_kept(board, tmp_path):
     looked = board("quiet"); cv = LC.pick([made(tmp_path, 1), made(tmp_path, 2, fault="")], str(tmp_path), "SFQ"); assert (tmp_path / "quiet_1_no.jpg").exists() and not list(tmp_path.glob("quiet_2*"))      # the file says which word stands on it
     was = open(cv[0], "rb").read(); LC.shelved({"id": "SFQ"}, {}, str(tmp_path), cv)
-    assert looked == ["plain", "plain", "quiet"] and town(cv[0]) < .9 * town(tmp_path / "plain_1_no.jpg") and (tmp_path / "plain_1_no.jpg").read_bytes() == was and CK.row("SFQ")["shelf"]["quiet"] == {"1": "quiet"}
+    assert looked == [["plain", "plain", "quiet"]] and town(cv[0]) < .9 * town(tmp_path / "plain_1_no.jpg") and (tmp_path / "plain_1_no.jpg").read_bytes() == was and CK.row("SFQ")["shelf"]["quiet"] == {"1": "quiet"}
     assert [os.path.basename(f) for f in CF._third(str(tmp_path))] == ["plain_1_no.jpg"]      # stored beside the two
 
 
@@ -107,7 +108,7 @@ def test_the_quieter_one_goes_up_where_it_does_better_and_the_plain_one_is_kept(
 def test_the_plain_one_stays_unless_the_other_does_better_and_where_there_is_no_shelf(board, tmp_path, monkeypatch, likes):
     board(likes); cv = LC.pick([made(tmp_path, 1), made(tmp_path, 2, fault="")], str(tmp_path), "SFQ"); was = busy(cv[0]); LC.shelved({"id": "SFQ"}, {}, str(tmp_path), cv)
     assert busy(cv[0]) == was and CK.row("SFQ")["shelf"]["quiet"] == {"1": "plain"} and (tmp_path / "quiet_1_no.jpg").exists()
-    monkeypatch.setattr(BH, "shelf_others", lambda now=None: []); LC.shelved({"id": "SFQ"}, {}, str(tmp_path), cv); assert busy(cv[0]) == was
+    monkeypatch.setattr(BH, "shelf_others", lambda now=None, kind="", tall=False: []); LC.shelved({"id": "SFQ"}, {}, str(tmp_path), cv); assert busy(cv[0]) == was
 
 
 def test_an_older_quiet_one_never_stands_beside_a_new_cover(no_cut, tmp_path):
