@@ -35,8 +35,8 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | the composer's paper for that music: one short ask of our own reader, once more where it cannot be read | 1 | 2.50 | 2.50 | 4.00 | 4.00 |
 | two more titles for YouTube's own test: one small call of the title writer when a painted film's covers stand | 1 | 8.00 | 8.00 | 12.00 | 12.00 |
 | the two covers beside eight real ones, one look each; a new try after them is looked at alone and once on the shelf | 2 | 8.46 | 8.46 | 16.92 | 16.92 |
-| the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 44.59 | 44.59 | 225.16 | 225.16 |
-| one long film, painted places apart | | 814.28 | 721.71 | 1,890.02 | 1,578.51 |
+| the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 44.65 | 44.65 | 225.36 | 225.36 |
+| one long film, painted places apart | | 814.34 | 721.77 | 1,890.22 | 1,578.71 |
 | its stop (the most one film may cost) | | | | | 1,500 |
 
 ## The directing of its scenes
@@ -47,9 +47,9 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 |---|---|---|---|
 | the strong director, 30 scenes an ask | 2 | 75.05 | 37.53 |
 | the second reader, 30 scenes an ask | 2 | 21.15 | 10.57 |
-| all scenes read one after the other (Google) | 1 | 14.00 | 14.00 |
-| its whole directing | | 110.20 | 62.10 |
-| a whole painted, moving film with its Short's room, written and directed so | | 1,391.55 | 1,250.88 |
+| all scenes read one after the other (Google) | 1 | 15.55 | 15.55 |
+| its whole directing | | 111.75 | 63.65 |
+| a whole painted, moving film with its Short's room, written and directed so | | 1,393.19 | 1,252.52 |
 
 ## One Short
 
@@ -61,7 +61,7 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 
 | line | count | usual (Rs) |
 |---|---|---|
-| 8 long films at what a painted, moving film costs (Rs 1,392 each) | 8 | 11,132.40 |
+| 8 long films at what a painted, moving film costs (Rs 1,393 each) | 8 | 11,145.52 |
 | their moving scenes past the machine's free dollars | 8 | 523.16 |
 | 8 Shorts, each staged anew from a scene of a film | 8 | 48.00 |
 | their moving pictures on the machine | 8 | 1,488.96 |
@@ -74,8 +74,8 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 | one repair: a build and its second reading | 1 | 235.03 |
 | kept free for what no estimate knows (not spent) | 1 | 300.00 |
 | the month's top | | 14,750 |
-| planned | | 14,180.40 |
-| left under the top | | 569.60 |
+| planned | | 14,193.52 |
+| left under the top | | 556.48 |
 
 ## What gives way first when it gets tight
 
