@@ -48,9 +48,10 @@ def test_a_film_that_fits_to_the_rupee_is_counted_though_its_short_has_nothing(m
     assert G.long_kept(JAN1) == 5 and G.shorts_carried(JAN1, 5, 1.0)[0] == 0
 
 
-def test_a_cheap_second_maker_gives_more_films_not_more_money_left(month, setting):
-    alone = G.long_kept(JAN1)
-    for name in CHEAP: setting("MOVERS", f"modal,{name}"); assert G.long_kept(JAN1) > alone, name
+def test_a_cheap_second_maker_brings_the_next_film_nearer_and_takes_none_away(month, setting):
+    """How many films more it is hangs on the day's prices (tools/staircase.py walks them): here, that the next one's moving scenes are bought at his price and not at a dear maker's."""
+    alone = G.long_kept(JAN1); lacks = G.film_lacks(JAN1, 14)(alone + 1)[0]
+    for name in CHEAP: setting("MOVERS", f"modal,{name}"); assert G.long_kept(JAN1) >= alone and G.film_lacks(JAN1, 14)(alone + 1)[0] < lacks - 500, name
 
 
 def test_the_shorts_move_only_by_what_no_film_needs(month, monkeypatch):
@@ -65,7 +66,7 @@ def test_the_shorts_move_only_by_what_no_film_needs(month, monkeypatch):
 @pytest.mark.parametrize("which", ["a film's first Short", "its second"])
 def test_a_short_is_refused_where_a_film_still_to_come_would_lose_its_money_by_one_rupee(month, monkeypatch, which):
     monkeypatch.setattr(G, "begun_next", lambda now=None: None); monkeypatch.setattr(G, "short_held", lambda now=None: ""); monkeypatch.setattr(G, "long_kept", lambda now=None, left=None, pace=True: 3)
-    need = G.long_keep_inr(3); asks = G.film_short_inr() + (FP.short_inr() if which == "its second" else 0.0); monkeypatch.setattr(G, "film_room_inr", lambda *a, **k: need + asks)
+    need = G.long_keep_inr(3) + 300.0; asks = G.film_short_inr() + (FP.short_inr() if which == "its second" else 0.0); monkeypatch.setattr(G, "film_room_inr", lambda *a, **k: need + asks)
     assert SH._budget_ok(asks, JAN1)[0] and not SH._budget_ok(asks + 1.0, JAN1)[0]
 
 
@@ -101,5 +102,39 @@ def test_the_plan_counts_a_look_at_clips_as_it_is_billed_and_the_money_doors_at_
         for x in inr: core.store().append("Cost_Log", [{"ts": core.iso(), "episode_id": film, "item": "gemini_flash", "provider": "google", "inr": x, "role": "alive:vision", "basis": "measured"}])
         RP.CACHE.clear()
     bill("F1", 4.0, 5.0); bill("F2", 6.0, 90.0); assert PA.looks_inr(3, True, True) == plan      # two films tell nothing yet
-    bill("F3", 5.5); assert PA.looks_inr(3, True, True) == pytest.approx(3 * 2 * 5.5) and PA.looks_inr(3, True) == most      # the middle of 4, 5, 5.5, 6, 90
+    large = PA.looks_inr(0, True, True); lot = (plan - large) / 3      # the few large clips of a film are counted once beside its looks
+    bill("F3", 5.5); assert PA.looks_inr(3, True, True) == pytest.approx(3 * 2 * 5.5 + large) and PA.looks_inr(3, True) == most      # the middle of 4, 5, 5.5, 6, 90
     assert usual - FP.usual_inr() == pytest.approx(4 * (lot - 11.0), abs=0.03); bill("F4", 99.0, 99.0, 99.0, 99.0, 99.0); assert PA.looks_inr(3, True, True) == most      # never more than its door keeps
+
+
+def test_a_proven_google_credit_is_room_for_films_from_that_day_on_and_only_in_its_month(month, setting):
+    bare = [G.film_lacks(JAN1, 14)(n)[0] for n in range(1, 15)]; films = G.films_carried(JAN1, 14); setting("GOOGLE_CREDIT_MONTH_INR", "924")
+    for proven in ("", core.iso(FEB1)): setting("GOOGLE_CREDIT_PROVEN_AT", proven); assert [G.film_lacks(JAN1, 14)(n)[0] for n in range(1, 15)] == bare and G.google_room_inr(JAN1, 9) == 0      # asked for, or proven in another month: nothing
+    setting("GOOGLE_CREDIT_PROVEN_AT", core.iso(JAN1)); one = G._long_google(); assert 40 < one < G.long_price() / 2
+    for n in range(1, 15): assert G.film_lacks(JAN1, 14)(n)[0] == pytest.approx(bare[n - 1] - min(924.0, n * one), abs=.05)      # never more than Google's own bill for these films
+    assert G.films_carried(JAN1, 14) >= films; m = plan(month, JAN1); line = next(x for x in m["lines"] if x["key"] == "google_credit")
+    assert line["usual_inr"] == pytest.approx(-G.google_room_inr(JAN1, m["n_long"])) and m["left_inr"] >= 0
+    lacks = G.film_lacks(JAN1, 14)(films + 1); setting("GOOGLE_CREDIT_PAUSED", core.iso(JAN1)); assert G.film_lacks(JAN1, 14)(films + 1)[0] > lacks[0] and G.google_room_inr(JAN1, 9) == 0      # Google holds it back: gone at once
+
+
+def test_a_short_leaves_the_reserve_so_that_the_last_film_is_not_counted_away(month, monkeypatch):
+    monkeypatch.setattr(PA, "month_inr", lambda n, shorts=0: 0.0); monkeypatch.setattr(PA, "stop_holds", lambda n, price: True); left(2 * G.long_price() + 20.0); assert G.long_kept(JAN1) == 2
+    assert not SH._budget_ok(21.0, JAN1)[0] and SH._budget_ok(20.0, JAN1)[0]
+
+
+def test_the_page_takes_off_what_the_free_credit_paid_of_the_films_in_the_line(month, setting, monkeypatch):
+    setting("CLAUDE_CREDIT_LINES", '[{"usd": 200, "from": "2026-12-13", "until": "2027-01-10"}]'); monkeypatch.setattr(G, "_line_ids", lambda: ["SCF1"])
+    def row(provider, inr, ts, who="SCF1"): core.store().append("Cost_Log", [{"ts": ts, "episode_id": who, "item": "x", "provider": provider, "inr": inr, "basis": "measured"}]); core._base["v"] = None
+    assert G.line_free_inr(JAN1) == 0; row("anthropic", 90.0, "2027-01-02T06:00:00Z"); row("fal", 75.0, "2027-01-02T06:00:00Z"); row("anthropic", 40.0, "2027-01-12T06:00:00Z"); row("anthropic", 7.0, "2027-01-02T06:00:00Z", "OTHER")
+    from whatifs.org import finance as FIN
+    FIN.forget(); assert G.line_free_inr(JAN1) == 90.0 and next(x for x in plan(month, JAN1)["lines"] if x["key"] == "line_free")["usual_inr"] == -90.0      # the voice is fal's, the later one was paid in money
+
+
+def test_what_the_google_credit_has_paid_already_is_not_counted_twice(month, setting, monkeypatch):
+    from whatifs.org import finance as FIN
+    setting("GOOGLE_CREDIT_MONTH_INR", "924"); setting("GOOGLE_CREDIT_PROVEN_AT", core.iso(JAN1)); whole = G.google_room_inr(JAN1, 14)
+    monkeypatch.setattr(FIN, "google_cover", lambda now=None: 800.0); assert G.google_room_inr(JAN1, 14) == pytest.approx(min(124.0, whole)) and G.google_room_inr(JAN1, 0) == 0
+
+
+def test_a_great_scene_google_does_not_make_is_none_of_its_bill(month, setting):
+    setting("GREAT_MOVERS", "google"); ours = G._long_google(); setting("GREAT_MOVERS", "clip_mischief2_wide_5s"); assert 0 < G._long_google() < ours - 50

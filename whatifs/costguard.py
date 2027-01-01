@@ -756,7 +756,8 @@ def month_counted(top=None, now=None):
     now = (now or now_utc()).replace(day=1, hour=12, minute=0, second=0, microsecond=0); top = month_top(now) if top is None else int(top)
     n = G.long_kept(now); price = G.long_price()
     other = [x for x in month_plan(1, 1, top=top, now=now)["lines"] if x["key"] not in ("long_films", "shorts")]; rest = sum(x["usual_inr"] for x in other)
-    films = lambda k: k * price + PA.month_inr(k) + rest - G.stories_off_inr(k, now)
+    gone = G.line_free_inr(now)
+    films = lambda k: k * price + PA.month_inr(k) + rest - G.stories_off_inr(k, now) - G.google_room_inr(now, k) - gone
     planned_n = n
     while n > 0 and films(n) > top: n -= 1
     want = min(G.shorts_plan(now), n * max(1, SC.limit()) if SC.on() else G.shorts_plan(now))
@@ -764,11 +765,13 @@ def month_counted(top=None, now=None):
     cuts = (["shorts"] if shorts < want else []) + (["long films"] if n < planned_n else [])
     lines = [_mline("long_films", f"{n} long films at what a painted, moving film costs (Rs {price:,.0f} each)", n, n * price),
              *([_mline("stories_written", "less their stories that are written and wait, or that a free credit writes", G.stories_free(n, now), -off)] if (off := G.stories_off_inr(n, now)) else []),
+             *([_mline("line_free", "less what a free credit has paid already of the films in the line", 1, -gone)] if gone else []),
+             *([_mline("google_credit", "less what the Google credit proven this month still pays of Google's bills for them", 1, -google)] if (google := G.google_room_inr(now, n)) else []),
              _mline("machine", "their moving scenes past the machine's free dollars", n, PA.month_inr(n)),
              _mline("shorts", f"{shorts} Shorts, each staged anew from a scene of a film", shorts, own),
              _mline("shorts_machine", "their moving pictures on the machine", shorts, moving)] + other
     planned = round(sum(x["usual_inr"] for x in lines), 2)
-    lacks = G.film_lacks(now, n + 3) if G.long_first() and PA.by_machine() else None; held = [(k, *lacks(k)) for k in range(n + 1, n + 4)] if lacks else []      # what holds the next three films back
+    lacks = G.film_lacks(now, n + 3) if G.long_first() and PA.by_machine() else None; held = [(k, round(max((x := lacks(k))[0], films(k) - top), 2), *x[1:]) for k in range(n + 1, n + 4)] if lacks else []      # what holds the next three films back: the plan's own sum or this page's, whichever lacks more
     return {"held": held, "lines": lines, "top_inr": top, "planned_inr": planned, "left_inr": round(top - planned, 2), "n_long": n, "n_short": shorts, "long_inr": round(price, 2), "short_inr": round(own / shorts, 2) if shorts else 0.0, "cuts": cuts}
 
 def month_money_text(top=None, now=None):
