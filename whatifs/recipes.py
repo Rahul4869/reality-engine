@@ -1,10 +1,8 @@
-"""Director's recipes for moving finished paintings by code (OWN_MOVE contract).
-
-Turns a single compact vision-look answer (places + chosen recipe + landing word)
-into bounded, deterministic, engine_free.py-compatible shots with all 10 OWN_MOVE
-laws enforced in code. Pure Python stdlib; numpy/cv2/PIL are optional and only
-used by plain() when inspecting an image file or array.
-"""
+"""Director's recipes for moving finished paintings by code (OWN_MOVE contract). See docs/CURRENT/SYSTEM.md."""
+# Turns a single compact vision-look answer (places + chosen recipe + landing word)
+# into bounded, deterministic, engine_free.py-compatible shots with all 10 OWN_MOVE
+# laws enforced in code. Pure Python stdlib; numpy/cv2/PIL are optional and only
+# used by plain() when inspecting an image file or array.
 from __future__ import annotations
 
 import copy
@@ -241,11 +239,6 @@ def _clamp(v, lo, hi):
 
 def _is_num(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(float(x))
-
-
-def _sm(x):
-    u = max(0.0, min(1.0, x))
-    return u * u * (3.0 - 2.0 * u)
 
 
 def _asp(tall=False):
@@ -952,11 +945,6 @@ def _unstretched(acts, asp):
 
 
 # ------------------------------------------------------------------ place selectors
-def _pick_heads(places):
-    hs = list(places["heads"])
-    return hs
-
-
 def _head_at(heads, i=0):
     if not heads:
         return None
