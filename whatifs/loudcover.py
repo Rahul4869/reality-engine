@@ -1300,7 +1300,7 @@ def _next_still(p, script, wd, others, first):
         if not CF._optional(p, "one more still cover on the shelf", need, "check") or not G.extras_allowed(need, kind="film", ref=p.get("id"))[0]: return None
         try: f = _resize_under(PF.still_cover(p, script, wd, k), os.path.join(wd, f"cover_still{k + 1}.jpg"))
         except Exception as x: log(f"comic film {p.get('id')}: no more still could be drawn for the shelf ({scrub(x)[:120]})", "WARN", p.get("id")); return None
-        seen = BH.shelf_look(p, f, others)
+        seen = (BH.shelf_look(p, [f], others) or [None])[0]
         if seen and seen["place"] is not None and BH.shelf_score(seen) > BH.shelf_score(first): return f, seen
     return None
 

@@ -10,10 +10,10 @@ SR = 8000
 
 # ------------------------------------------------------------------ 1. nothing paid is thrown away
 def test_one_failed_piece_of_three_leaves_two_playing_and_its_neighbour_covers_it(film):      # noqa: F811
-    film.lyria.make = lambda k: tune(118.0, loud=1.0, rise=0.0, seed=k) if k in (2, 3) else tune(118.0, seed=k)      # the second piece is bad both times
+    film.lyria.make = lambda k: tune(30.0, seed=k) if k in (2, 3) else tune(118.0, seed=k)      # the second piece is bad both times
     got = film.ready(); assert len(got) == 2 and [x["k"] for x in got] == [0, 2] and len(film.lyria) == 4 and FID in MM.LAID and not film.p["music"].get("off")
     a, b = (film.p["music"]["slots"][1][x] for x in ("a", "b")); y = MM.LAID[FID]; assert min(db(y[int(t * SS._SR):int((t + 4) * SS._SR)]) for t in np.arange(a, b - 5, 4)) > -60      # no hole where it failed
-    assert "The last try came back: too loud. This one must not." in film.lyria[2]["words"] and "last try" not in film.lyria[3]["words"]
+    assert "The last try came back: cut off" in film.lyria[2]["words"] and "last try" not in film.lyria[3]["words"]
     MM.LAID.clear(); assert len(film.ready()) == 2 and len(film.lyria) == 4 and FID in MM.LAID      # the next mix buys nothing
 
 
@@ -30,7 +30,7 @@ def test_no_time_left_waits_for_the_next_job_and_is_no_failure(film, monkeypatch
 
 
 def test_a_half_made_film_whose_music_was_switched_off_gets_its_good_pieces_back(film):      # noqa: F811
-    film.ready(); kept = film.p["music"]; kept["pieces"] = [{k: v for k, v in x.items() if k != "k"} for x in kept["pieces"][:2]]; kept.pop("slots", None); kept.update(off=True, asked={"0": 1, "1": 1, "2": 2}); MM.LAID.clear()
+    film.ready(); kept = film.p["music"]; kept["pieces"] = [{k: v for k, v in x.items() if k != "k"} for x in kept["pieces"][:2]]; kept.pop("slots", None); kept.update(off=True, asked={"0": 1, "1": 1, "2": 2}, heard={"2": "a voice in it"}); MM.LAID.clear()
     assert len(film.ready()) == 2 and FID in MM.LAID and len(film.lyria) == 3
 
 
