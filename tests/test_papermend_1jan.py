@@ -114,7 +114,7 @@ def test_a_drive_that_is_away_stops_no_film_and_the_row_waits(desk, monkeypatch)
     monkeypatch.setattr(PUB, "drive_upload", away); assert film(desk, monkeypatch) == script_of() and not rows()[0]["note"] and kept(desk.dir) == script_of()
     with open(os.path.join(desk.wd, "script.json"), encoding="utf-8") as f: assert json.load(f) == script_of()
     CF.write_ahead(NOW); assert not rows()[0]["note"]
-    monkeypatch.setattr(PUB, "drive_upload", up); CF.write_ahead(NOW); assert kept(desk.dir)["lines"][0]["seen"] == NEW and rows()[0]["note"].startswith("done")
+    monkeypatch.setattr(PUB, "drive_upload", up); film(desk, monkeypatch); assert kept(desk.dir)["lines"][0]["seen"] == NEW and rows()[0]["note"].startswith("done")      # its film has begun (its paper says "voice"): the film's own next job lays it, not the visit (papermend.visit)
 
 
 def test_whatever_breaks_inside_the_film_goes_on(desk, monkeypatch):

@@ -22,7 +22,7 @@ def p2_idea(at=NOW, hit="HIT"): idea("P2", at, first=True, goes_on=hit, hit=hit,
 def month(setting, monkeypatch):
     """A month of six long films, five of them begun; every other door of room() is open."""
     for k, v in (("COMIC_FILMS_MONTH", "6"), ("COMIC_WEEK_FIRST", "9"), ("COMIC_WEEK_THEN", "9"), ("PAINTED_ON", "FALSE"), ("HIT_VIEWS", "20000"), ("COMIC_PAPERS_ON", "TRUE"), ("COMIC_STOCK", "3"), ("COMIC_STOCK_CREDIT", "3"), ("LONG_COLD_ON", "TRUE")): setting(k, v)
-    monkeypatch.setattr(G, "comic_month", lambda: 6); monkeypatch.setattr(G, "long_first", lambda: False); monkeypatch.setattr(FCT, "held", lambda now=None: ""); monkeypatch.setattr(CF, "_full_by_hand", lambda: False); monkeypatch.setattr(CF, "_voice_rest", lambda now: False)
+    monkeypatch.setattr(G, "comic_month", lambda *_a: 6); monkeypatch.setattr(G, "long_first", lambda: False); monkeypatch.setattr(FCT, "held", lambda now=None: ""); monkeypatch.setattr(CF, "_full_by_hand", lambda: False); monkeypatch.setattr(CF, "_voice_rest", lambda now: False)
     monkeypatch.setattr(CF, "old_paper", lambda p: ""); monkeypatch.setattr(CF, "_our_stop", lambda now: False); more = [True]; monkeypatch.setattr(G, "one_more_film", lambda now: more[0])
     for i in range(5): made(f"M{i}", NOW - dt.timedelta(days=12 - i))
     return more
@@ -95,7 +95,7 @@ def _parts2(now): return sum(1 for r, d in CF.papers() if CF._alive(r) and (d.ge
 @pytest.mark.parametrize("left", [0, 1, 2])
 def test_a_hit_gets_exactly_one_part_2_with_the_month_full_one_place_left_or_a_place_free(month, monkeypatch, left):
     if left == 0: made("M5", NOW - 6 * D)
-    if left == 2: monkeypatch.setattr(G, "comic_month", lambda: 7)
+    if left == 2: monkeypatch.setattr(G, "comic_month", lambda *_a: 7)
     paper("filler", iso(NOW - 6 * D)); _hit(monkeypatch)
     assert CF.room(NOW) and CF.begin(NOW)["id"] == "SCP2" and _parts2(NOW) == 1      # never none: it is begun first, above the number where the month is full (one_more_film)
     CF._close(dict(next(d for r, d in CF.papers() if d["id"] == "SCP2")), "made", NOW + D)
@@ -133,7 +133,7 @@ def play(monkeypatch, setting):
     import os
     from whatifs import papermend as PMD
     for k, v in (("PART2_VIEWS", "20000"), ("COMIC_ON", "TRUE")): setting(k, v)
-    t0 = dt.datetime(2026, 12, 10, 8, tzinfo=dt.timezone.utc); got = []; monkeypatch.setattr(G, "comic_month", lambda: 8)      # seven begun (five, the hit, the one in the making): one place left
+    t0 = dt.datetime(2026, 12, 10, 8, tzinfo=dt.timezone.utc); got = []; monkeypatch.setattr(G, "comic_month", lambda *_a: 8)      # seven begun (five, the hit, the one in the making): one place left
     monkeypatch.setattr(LL, "films", lambda: {"HIT": {"title": "What If The Door Opened Twice", "yt_id": "vHIT"}}); monkeypatch.setattr(LL, "_part1_short", lambda f: ("HOW PART 1 ENDED: the door closed.", ""))
     import whatifs.reachhelps as RH, whatifs.notify as NT; monkeypatch.setattr(RH, "_took_down", lambda yt: False); monkeypatch.setattr(NT, "send", lambda *a, **k: None); monkeypatch.setattr(PMD, "visit", lambda now: None)
     monkeypatch.setattr(CF, "method_off", lambda: ""); monkeypatch.setattr(CF, "_budget_blocked", lambda now: False); monkeypatch.setattr(CF, "_refused_row", lambda now: False)

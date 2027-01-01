@@ -188,6 +188,7 @@ def _stub_eleven(monkeypatch, tmp_path, freq=440.0):
         def __init__(self, voices, episode=None, take=False, model=None):
             self.spk = dict(voices)
             self.ep = episode
+            self.seed = 0      # storyvoice.speak moves it on for a reading said again (1 Jan 2027)
             self.parts = {}
             self.align = {}
             self.notes = []
