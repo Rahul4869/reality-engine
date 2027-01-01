@@ -18,6 +18,7 @@ SAID.update(premise="its promise", world="its world", colours="its main colours"
 ASK = ('\nAlso "run", how the film runs, at most 50 words in all, plain words and no names: {"against": "who stands against him", "place": "where most of it plays", '
        '"wrong": "what goes wrong first", "turn": "the great turn", "end": "how it ends"}.')
 ANEW = "Keep the promise of the title; another place, another turn, another end than in {}."
+WORDS = ("look", "look_no", "told_act1", "act1")      # the Book's keys of words already divided from a telling or written from a plot
 ROW = "sameshape"               # the row of tab Stories that holds the shape of a film made before this file
 SHAPE_LETTERS = 160
 
@@ -192,6 +193,7 @@ def _first_alike(idea, spine):
 def line(idea, spine, purse, book):
     """"" = the plot is its own; else the order for its one new telling. Asked of code once a paper (kept in the Book), before any voice or picture. Never raises."""
     if not on(): return ""
+    if not book.has("same_story") and any(book.has(k) for k in WORDS): return ""      # words divided before this file: they stand, nothing is told anew
     def find():
         try: got = _first_alike(idea, spine)
         except Exception as e: log(f"same story: the plot was not compared ({scrub(e)[:100]})", "WARN", purse.ep); return ""
@@ -207,14 +209,15 @@ def told_anew(idea, spine, told, purse, ask, book, lost=()):
     can be had: no film is thrown away, nothing stops. A story that came told (its idea's "told") is its writer's and stands."""
     from whatifs import comicwrite as CW, telling as TL
     order = "" if TL.ready(idea) else line(idea, spine, purse, book)
-    if not order: return told, spine
+    if not order or book.has("same_no"): return told, spine      # same_no: the first pair went on at an earlier visit: it stands
     try:
         new = book.get("same_telling", purse, lambda: TL.anew(idea, told, order, purse, ask))
         if not new: return told, spine
         plot = CW.spine_step(dict(idea, told_now=new), purse, ask, book, lost, "anew", ())
         return new, plot
     except CW.Held as e:
-        log(f"same story: the new telling was not had, the first one stands ({scrub(e)[:100]})", "WARN", purse.ep); return told, spine
+        why = scrub(e)[:100]; book.get("same_no", purse, lambda: why)      # kept: a later visit asks and pays nothing again
+        log(f"same story: the new telling was not had, the first one stands ({why})", "WARN", purse.ep); return told, spine
 
 
 # ------------------------------------------------------------------ 4. the Shorts of one film open differently

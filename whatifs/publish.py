@@ -729,9 +729,10 @@ _clock = time.monotonic
 def round_start():
     """The tick begins: its clock, and what the last round left (cell LOOK_STATE)."""
     ROUND.clear()
-    try: was = json.loads(S("LOOK_STATE") or "{}"); day = dict(was.get("day") or {}); owed = list(was.get("owed") or [])
+    try:
+        was = json.loads(S("LOOK_STATE") or "{}"); day = dict(was.get("day") or {}); owed = list(was.get("owed") or [])
+        day = {v: x for v, x in day.items() if (t := parse_iso(x[0])) and (now_utc() - t).total_seconds() < REST_H * 3600}      # a broken cell is an empty one: the round never stops on it
     except Exception: day, owed = {}, []
-    day = {v: x for v, x in day.items() if (t := parse_iso(x[0])) and (now_utc() - t).total_seconds() < REST_H * 3600}
     ROUND.update(t0=_clock(), got={}, alone=set(), known=None, day=day, owed=owed)
 
 def round_end():
