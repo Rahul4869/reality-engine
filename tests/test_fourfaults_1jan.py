@@ -35,3 +35,9 @@ def test_where_nobody_else_can_be_asked_the_machines_missing_key_is_told(film, m
     p, *_ = film(3); known = {"why": "the machine's key or its client is missing"}; [monkeypatch.delenv(k, raising=False) for k in FM.KEYS]; monkeypatch.setattr(PA, "FAKE", False); monkeypatch.setattr(PA, "ready", lambda: False)
     assert MV.paid(p) == MV.able(p) == [NEXT] and PA._shut(p, known) == "" and PA._reach(p)      # another maker stands behind it, and can be asked
     monkeypatch.setattr(SK, "_key", lambda pr: ""); assert MV.paid(p) and not MV.able(p) and PA._shut(p, known) == "key" and not PA._reach(p)
+
+
+def test_a_judge_who_falls_silent_at_the_second_way_brakes_nobody(film):      # noqa: F811
+    p, s, wd, desk = film(20, brings=lambda n, go: False, bad=lambda n, k: True); real, twice = desk.ask, lambda n: sum(1 for m, _k, _t in desk.sold if m == n) > 1
+    def ask(system, prompt, images, ep): return None if system != PA.DIRECT and Moved.table and all(twice(desk.of[k]) for k in Moved.table) else real(system, prompt, images, ep)
+    known = PA.order(p, s, wd, desk.take, ask, room=9.0); assert len(desk.sold) == 24 and len(known["bought"]) == 12 and not p.get("alive_brakes")      # what nobody looked at lies ready for the next visit

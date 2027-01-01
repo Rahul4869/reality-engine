@@ -1412,7 +1412,10 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
             while todo:
                 some, todo = todo[:FIRST_LOT], todo[FIRST_LOT:]; got, no = lot_of(name, some)
                 if 2 * len(set(got) - unread) < len(got): return made or p.pop("alive_lots", None)      # the judge does not answer: nothing more is bought that nobody can look at
-                if len(no) > REFUSED_FEW and last_ and made.get(name) != LF.sign(): lot_of(name, [j for j in some if j["key"] in no]); no = {k for k in no if not good.get(k)}      # each in two ways, as with the machine; where another maker stands behind, the second way is his
+                if len(no) > REFUSED_FEW and last_ and made.get(name) != LF.sign():
+                    got2, _no = lot_of(name, [j for j in some if j["key"] in no])
+                    if 2 * len(set(got2) - unread) < len(got2): return made or p.pop("alive_lots", None)      # here too: a judge who is away brakes nobody
+                    no = {k for k in no if not good.get(k)}      # each in two ways, as with the machine; where another maker stands behind, the second way is his
                 if len(no) > REFUSED_FEW and made.get(name) != LF.sign(): _brake(p, some, sorted(no), whys, name, not up); refused = []; break
                 if not got: break      # no room, no time or a maker that takes nothing: the next one is asked
                 made[name] = LF.sign(); refused += [j for j in some if j["key"] in no]
