@@ -863,13 +863,15 @@ def _slot_h(episode):
     return None if not t else (t - now_utc()).total_seconds() / 3600
 
 FLEX_FILM_S = 15 * 60            # JOB 68 part 4 (b): the waits of one film together never take more of its job than this
+FLEX_PAINTED_S = 45 * 60         # 2 Jan 2027: ... of a painted film whose hour is unknown or far (FLEX_FAR_H): two dozen pages are looked at, and nobody waits for it
+FLEX_FAR_H = 30.0
 FLEX_WAIT_MIN_S = 60             # a wait shorter than this asks at the normal price (Google's usual flex wait is 1 to 15 minutes)
 
 def _flex_wait(episode):
     """JOB 68 part 4 (b, c): the seconds this look may wait for a half-price answer, 0 = it asks at the normal price. The smaller of FLEX_WAIT_S, what the
     film's waits have left of FLEX_FILM_S, the job's time left beyond what must still be done (shorts2.time_left_min less shorts2.MAKE_MIN, and the film
-    judge's own judgejob.LEFT_MIN), and the time to two hours before the film's hour. Kept for the film at once (side by side looks share it); _flex_back
-    gives back what was not waited."""
+    judge's own judgejob.LEFT_MIN), and the time to two hours before the film's hour. Looks that wait side by side count once, by the clock: the film's waits are
+    the time in which at least one of them is out (2 Jan 2027; until then each look put its whole wait on the film's account and the third one found nothing left)."""
     ep = _film(episode); room = float(FLEX_WAIT_S)
     try:
         from whatifs import shorts2 as SH, judgejob as JJ
@@ -879,13 +881,25 @@ def _flex_wait(episode):
     h = _slot_h(ep)
     if h is not None: room = min(room, (h - FLEX_SLOT_MIN_H) * 3600)
     with _FLEX_LOCK:
-        used = _REFUSED.get(("flex_film", ep), 0.0); room = min(room, FLEX_FILM_S - used)
+        most = FLEX_PAINTED_S if _REFUSED.get(("flex_roomy", ep)) and (h is None or h > FLEX_FAR_H) else FLEX_FILM_S
+        o = _REFUSED.setdefault(("flex_film", ep), {"used": 0.0, "out": 0, "since": 0.0}); now = _flex_now()
+        room = min(room, most - o["used"] - (now - o["since"] if o["out"] else 0.0))
         if room < FLEX_WAIT_MIN_S: return 0.0
-        _REFUSED[("flex_film", ep)] = used + room
+        if not o["out"]: o["since"] = now
+        o["out"] += 1
     return room
 
-def _flex_back(episode, seconds):
-    with _FLEX_LOCK: _REFUSED[("flex_film", _film(episode))] = max(0.0, _REFUSED.get(("flex_film", _film(episode)), 0.0) - max(0.0, seconds))
+def _flex_back(episode):
+    """One wait of this film has ended; the clock of its waits stands still when none is out."""
+    with _FLEX_LOCK:
+        o = _REFUSED.get(("flex_film", _film(episode)))
+        if not o or not o["out"]: return
+        o["out"] -= 1
+        if not o["out"]: o["used"] += max(0.0, _flex_now() - o["since"])
+
+def flex_roomy(episode):
+    """A painted film's pages are looked at now: while its hour is far its looks may wait FLEX_PAINTED_S together in this job (paintfilm.prepare says so)."""
+    with _FLEX_LOCK: _REFUSED[("flex_roomy", _film(episode))] = True
 
 class normal_looks:
     """JOB 68 part 4 (a): inside this block every look of this thread asks at the normal price - a look with a clock of its own (shorts2.PICTURE_LOOK_S),
@@ -979,7 +993,9 @@ def _flex_post(url, hdrs, body, dear, episode, mid, est, item, answered, key, wa
         except Exception as e: out = e                                     # NoRoom: nothing was sent
         with lock: st["out"] = out; cid = st.get("cid")
         if cid: _flex_late(cid, out, answered, mid, episode)
-    t = threading.Thread(target=send, name=f"gemini-flex-{mid}", daemon=True); t0 = _flex_now(); t.start(); _flex_join(t, wait); _flex_back(episode, wait - (_flex_now() - t0))
+    t = threading.Thread(target=send, name=f"gemini-flex-{mid}", daemon=True)
+    try: t.start(); _flex_join(t, wait)
+    finally: _flex_back(episode)
     with lock: done = "out" in st; out = st.get("out")
     if done:
         if isinstance(out, Exception):
