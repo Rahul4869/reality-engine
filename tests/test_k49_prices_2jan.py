@@ -44,10 +44,10 @@ def test_a_price_read_today_is_not_read_again(road):
 
 
 def test_a_changed_price_counts_at_once(road):
-    assert CF._unsound(NOW) == "" and SC.moved("maker/a") == 1.0
+    assert CF._unsound(NOW) == "" and SC.moved("maker/a") == SC.moved("maker/b") == 1.0
     road.fal = lambda i: {i[0]: {"unit_price": 0.12, "unit": "second", "currency": "USD"}}; road.g = {"in": 2.0, "out": 9.0, "next": None}; road.a = dict(road.a, **{"in": 6.0, "out": 30.0})
     assert CF._unsound(NOW + D) == ""
-    assert SC.moved("maker/a") == pytest.approx(1.2)
+    assert SC.moved("maker/a") == SC.moved("maker/b") == pytest.approx(1.2)      # every model of the list, not the first alone
     assert (_rows()["g-flash"]["in"], _rows()["g-flash"]["out"]) == (2.0, 9.0) and (_rows()["m-opus"]["in"], _rows()["m-opus"]["out"]) == (6.0, 30.0)
     assert M.prices("opus", "m-opus")["out"] == 30.0
 
