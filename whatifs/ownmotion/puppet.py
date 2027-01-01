@@ -328,10 +328,10 @@ def keys(t, K, ease="s"):
 def spring(t, t0, f=3., d=4.): s = t - t0; return 0. if s < 0 else math.exp(-d * s) * math.sin(TAU * f * s)
 def settle(t, t0, f=3., d=4.): s = t - t0; return 0. if s < 0 else 1 - math.exp(-d * s) * math.cos(TAU * f * s)
 def blink(t, L, lo=0.):
-    """drawings of a blink: half, shut, shut, half"""
+    """drawings of a blink: half, shut, half; a face with its eyes shut longer than one drawing reads as another face"""
     for b in L:
         s = (t - b) * 12
-        if 0 <= s < 4: return max(lo, (.55, 1., 1., .5)[int(s)])
+        if 0 <= s < 3: return max(lo, (.55, 1., .5)[int(s)])
     return lo
 class Follow:
     """what hangs on a moving thing comes after it: a damped spring driven by the anchor's path and the wind. path(t)->(x,y), gives the angle for the time t and each link"""

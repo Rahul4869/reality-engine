@@ -7,7 +7,8 @@ import numpy as np, cv2, math; from puppet import *; import puppet, fx, find
 A_ = np.float64; VC = A_((VW / 2, VH / 2)); GW, GH = (428, 241) if VW > VH else (241, 428); FPS = 24; AMT = [1.]      # AMT: the self-check lessens the movement when a picture is not as beautiful as the painting
 FULL, NEAR, FACE, LONG = 2.0, 1.6, 2.0, 2.5      # the crop law: the whole painting for two seconds; then up to 1.6 times; up to 2.0 only for a face or a hand and 2.5 seconds at most
 # what a feeling does to a face, in shares of the head's half width: brow inside, outside, both (up +), lid, size of the eyes, corners of the mouth, a shut mouth opens, width and height of the mouth
-FLOOR = dict(face=.08, arm=.50, head=.20, turn=.12, body=.30)      # in radii of the head: under all of them a scene is not acted (Person.acted)
+FACE_LEAST = .08      # in radii of the head (Person.acted): under it no face has changed
+NEED = dict(look=("turn", .12), nod=("turn", .10), shake_head=("turn", .12), lean_in=("go", .35), lean_back=("go", .35), rise=("go", .26), sink=("go", .26), raise_hand=("arm", .90), lower_hand=("arm", .80), plead=("arm", .55), laugh=("go", .16), sob=("go", .12), talk=("face", .12), chew=("face", .08), hold=("go", .12), swing=("go", .70), draw_close=("near", .22))      # and so far must the deed itself go
 MO = dict(angry=dict(bi=-.085, bo=.03, by=-.015, lid=.22, mc=-.05, mw=.95, mh=1.25), afraid=dict(bi=.09, bo=-.01, by=.05, big=1.12, mc=-.05, mo=.13, mw=.9, mh=1.25), amazed=dict(bi=.03, bo=.04, by=.10, big=1.15, mo=.17, mw=.84, mh=1.35), sad=dict(bi=.10, bo=-.05, by=.01, lid=.25, mc=-.08, mw=.9, mh=.85), happy=dict(by=.06, bo=.01, lid=.10, mc=.11, mw=1.2, mh=1.15), strain=dict(bi=-.09, by=-.03, lid=.34, mc=-.06, mw=1.15, mh=1.05), calm=dict(by=.05, mc=.04, big=1.04))
 MZ = dict(bi=0., bo=0., by=0., lid=0., big=1., mc=0., mo=0., mw=1., mh=1.); WIDE = ("swing",)
 def ease(t, at, dur, wind=.16, over=.07):
@@ -55,23 +56,23 @@ class Person:
             g = s.tgt - s.c; L = max(np.hypot(*g), 1e-6); g = g / max(L, 2.2 * r); ve = float(sm((t - at - lag + .12) / .10)); vh = ease(t, at + lag + .04, max(.34, min(dur, .8) if k == "look" else .4))
             amp = 1. if k == "look" else .75 if k in ("see", "lower_hand", "raise_hand", "plead", "draw_close") else .45; o["ex"], o["ey"] = g[0] * ve, g[1] * ve; o["hx"], o["hy"] = g[0] * vh * amp * quiet, g[1] * vh * amp * quiet
         v = ease(t, at, dur) if s.actor else 0.; o["v"] = v
-        if k == "lean_in": g = np.clip((s.tgt - s.c) / (1.2 * r), -1, 1) if s.tgt is not None else A_((.5, .3)); o["lean"] = 7. * g[0] * v; o["up"] = -.10 * max(0, g[1]) * v; o["near"] = .03 * v
-        elif k == "lean_back": g = np.sign(s.tgt[0] - s.c[0]) if s.tgt is not None and abs(s.tgt[0] - s.c[0]) > 4 else -np.sign(s.c[0] - s.f.J["hip"][0] or 1); o["lean"] = 6.5 * g * v; o["up"] = .05 * v; o["tr"] = .35 * v
-        elif k == "rise": o["up"] = float(np.clip((s.c[1] - s.tgt[1]) / r if s.tgt is not None else .4, .22, .42)) * v; o["tr"] = .8 * float(sm((t - at + .2) / .3)); o["hy"] = -.5 * v
-        elif k == "sink": o["up"] = -.18 * v; o["hy"] = .5 * v
+        if k == "lean_in": g = np.clip((s.tgt - s.c) / (1.2 * r), -1, 1) if s.tgt is not None else A_((.5, .3)); o["lean"] = 11. * g[0] * v; o["up"] = -.18 * max(0, g[1]) * v; o["near"] = .03 * v
+        elif k == "lean_back": g = np.sign(s.tgt[0] - s.c[0]) if s.tgt is not None and abs(s.tgt[0] - s.c[0]) > 4 else -np.sign(s.c[0] - s.f.J["hip"][0] or 1); o["lean"] = 10. * g * v; o["up"] = .07 * v; o["tr"] = .35 * v
+        elif k == "rise": o["up"] = float(np.clip((s.c[1] - s.tgt[1]) / r if s.tgt is not None else .5, .32, .55)) * v; o["tr"] = .8 * float(sm((t - at + .2) / .3)); o["hy"] = -.5 * v
+        elif k == "sink": o["up"] = -.34 * v; o["hy"] = .8 * v
         elif k == "hold": o["lean"] = 2.6 * v * (1 if s.c[0] < s.f.J["hip"][0] else -1); o["tr"] = .9 * float(sm((t - at + .2) / .25)); o["up"] = -.05 * v
-        elif k == "talk": o["say"] = float(sm((t - .15) / .15) * sm((s.T - .1 - t) / .2)); o["lean"] = 1.8 * noise(t, 1.1, 5 + s.i); o["hy"] += .22 * noise(t, 2.2, 9 + s.i)
+        elif k == "talk": o["say"] = float(sm((t - .15) / .15) * sm((s.T - .1 - t) / .2)); o["lean"] = 3.4 * noise(t, 1.1, 5 + s.i) * on + 2. * v; o["hy"] += .40 * noise(t, 2.2, 9 + s.i)
         elif k in ("laugh", "sob"):      # the shoulders go up and down with every breath of it, the head goes with them
-            on_ = float(sm((t - at) / .25) * (1 - .45 * sm((t - at - 1.5) / .5) * (1 - sm((t - s.b2) / .2)))); b = abs(math.sin(TAU * (1.9 if k == "laugh" else 1.35) * q)) ** 1.3 if q > 0 else 0.; o["up"] = on_ * ((.13 * b) if k == "laugh" else .09 * b - .10); o["hy"] += on_ * (-.55 + .5 * b if k == "laugh" else .75 - .3 * b); o["lean"] = on_ * (2.5 * math.sin(TAU * .8 * q) + 1.5 * b); o["say"] = on_ * (k == "laugh"); o["beat"] = b * on_
+            on_ = float(sm((t - at) / .25) * (1 - .45 * sm((t - at - 1.5) / .5) * (1 - sm((t - s.b2) / .2)))); b = abs(math.sin(TAU * (1.9 if k == "laugh" else 1.35) * q)) ** 1.3 if q > 0 else 0.; o["up"] = on_ * ((.20 * b) if k == "laugh" else .14 * b - .14); o["hy"] += on_ * (-.55 + .5 * b if k == "laugh" else .75 - .3 * b); o["lean"] = on_ * (4. * math.sin(TAU * .8 * q) + 2. * b); o["say"] = on_ * (k == "laugh"); o["beat"] = b * on_
         elif k == "nod": o["hy"] += .9 * v * math.exp(-.5 * max(0, q)) * math.sin(TAU * 1.5 * max(0, q)) + .7 * spring(t, s.b2, 1.6, 3.); o["lean"] = 1.5 * v
         elif k == "shake_head": o["hx"] += (1.1 * v * math.exp(-.45 * max(0, q)) * math.sin(TAU * 1.35 * max(0, q)) + .8 * spring(t, s.b2, 1.5, 2.6)); o["lean"] = -1.5 * v
         elif k == "chew": o["hy"] += .12 * on * math.sin(TAU * 1.7 * t); o["say"] = .6 * on
-        elif k == "plead": o["hand"] = v; o["lean"] = 5. * v * np.sign((s.tgt - s.c)[0] if s.tgt is not None else 1); o["hy"] -= .2 * v
+        elif k == "plead": o["hand"] = v; o["lean"] = 7. * v * np.sign((s.tgt - s.c)[0] if s.tgt is not None else 1); o["hy"] -= .2 * v
         elif k == "swing": o["sw"] = 9. * s.plan["dir"] * (1 - math.cos(TAU * max(0, t - at + .3) / 2.9)) / 2 * float(sm((t - at + .3) / .5)) * 1.25; o["sl"] = 7. * s.plan["dir"] * math.sin(TAU * max(0, t - at + .3) / 2.9 - .5) * float(sm((t - at + .2) / .6))
-        elif k == "draw_close": o["lean"] = 2.5 * v * np.sign((s.tgt - s.c)[0] if s.tgt is not None else 1); o["up"] = -.10 * v; o["hy"] += .45 * v
+        elif k == "draw_close": o["lean"] = 4. * v * np.sign((s.tgt - s.c)[0] if s.tgt is not None else 1); o["up"] = -.26 * v; o["hy"] += .8 * v
         elif k.endswith("_hand"): o["hand"] = v; o["lean"] = 1.6 * v * np.sign((s.tgt - s.c)[0] if s.tgt is not None else 1)
         if s.actor: b = spring(t, s.b2, 1.6, 3.); o["hy"] += .55 * b; o["lean"] += (2.0 * b + 1.6 * o["v2"]) * (1 if s.c[0] > s.f.J["hip"][0] else -1); o["hand"] -= .22 * b * (o["hand"] > 0); o["acc"] = .62 * v + .38 * o["v2"] - .30 * float(sm((t - at - 1.1) / .5)) * (1 - float(sm((t - s.b2) / .15))) + .2 * b; o["side"] = .06 * v - .10 * o["v2"]      # the deed has an echo: nobody does one thing and freezes
-        elif s.p.get("touches") and s.plan["act"] == "draw_close" and s.tgt is not None: w = ease(t, at + .12, s.plan["dur"]); g = np.clip((s.tgt - s.c) / (2 * r), -1, 1); o["side"] = .13 * g[0] * w; o["up"] = .05 * w; o["lean"] = 2.5 * g[0] * w
+        elif s.p.get("touches") and s.plan["act"] == "draw_close" and s.tgt is not None: w = ease(t, at + .12, s.plan["dur"]); g = np.clip((s.tgt - s.c) / (2 * r), -1, 1); o["side"] = .30 * np.sign(g[0]) * min(1., 2.5 * abs(g[0])) * w; o["up"] = .10 * w; o["lean"] = 5. * np.sign(g[0]) * w
         else: w = ease(t, s.b1, .5); o["lean"] += 1.6 * w * np.sign(s.c[0] - s.f.J["hip"][0] or 1) * (-1 if s.p.get("becomes", s.p.get("feels")) in ("afraid", "amazed") else 1); o["up"] += .035 * w * quiet
         a = on * (1 - .5 * min(1, abs(v) * (abs(v) < .98))); o["up"] += a * .018 * math.sin(TAU * t / 2.5) * 1.6; o["breath"] = on * math.sin(TAU * t / 2.5); o["lean"] += a * .55 * noise(t, .55, 20 + s.i); o["hx"] += a * .10 * noise(t, .8, 40 + s.i); o["hy"] += a * .09 * noise(t, .7, 60 + s.i) + .05 * o["breath"]; o["tilt"] = a * 1.5 * noise(t, .6, 80 + s.i) + 3.5 * o["hx"] * (1 if s.p.get("seen") != "side" else .6); o["tr"] *= quiet; z = AMT[0]
         if s.carry: o["lean"] *= .15; o["side"] = 0.; o["up"] *= .8
@@ -88,7 +89,7 @@ class Person:
             z = a["z"]
             if a["fast"]: ik(f, P, "sh" + z, "el" + z, "wr" + z, hold[z], ("ha" + z,), 1.10)
             elif a["mine"] and s.tgt is not None:
-                g = s.tgt - f.J["ha" + z]; L = np.hypot(*g); g = g * min(1., .9 * a["L"] / max(L, 1e-6)); w = o["hand"] if not s.plan.get("pump") else o["hand"] * (.55 + .45 * math.cos(TAU * 1.5 * (t - s.plan["at"] - s.plan["dur"]))) if t > s.plan["at"] + s.plan["dur"] else o["hand"]; side = A_((-g[1], g[0])) * .18 * math.sin(math.pi * float(np.clip(w, 0, 1))); w0 = P["wr" + z] + g * w + side; ik(f, P, "sh" + z, "el" + z, "wr" + z, w0, (), 1.08); d = P["wr" + z] - P["el" + z]; d0 = f.J["wr" + z] - f.J["el" + z]; th = math.atan2(d[1], d[0]) - math.atan2(d0[1], d0[0]) - 6 * math.sin(math.pi * float(np.clip(w, 0, 1))) * .02; h = f.J["ha" + z] - f.J["wr" + z]; P["ha" + z] = P["wr" + z] + (math.cos(th) * h[0] - math.sin(th) * h[1], math.sin(th) * h[0] + math.cos(th) * h[1])
+                g = s.tgt - f.J["ha" + z]; L = np.hypot(*g); u_ = g / max(L, 1e-6); g = g * min(1., .9 * a["L"] / max(L, 1e-6)); at, du = s.plan["at"], min(s.plan["dur"], .34); back = float(np.clip(1.25 * r - np.hypot(*g), 0, .85 * a["L"])) * AMT[0] * max(float(sm((t - at + .40) / .30)) * (1 - ease(t, at, du)), .8 * float(sm((t - s.b2 + .42) / .32)) * (1 - ease(t, s.b2, du))); w = o["hand"] if not s.plan.get("pump") else o["hand"] * (.55 + .45 * math.cos(TAU * 1.5 * (t - s.plan["at"] - s.plan["dur"]))) if t > s.plan["at"] + s.plan["dur"] else o["hand"]; side = A_((-g[1], g[0])) * .18 * math.sin(math.pi * float(np.clip(w, 0, 1))); w0 = P["wr" + z] + g * w + side - u_ * back; ik(f, P, "sh" + z, "el" + z, "wr" + z, w0, (), 1.08); d = P["wr" + z] - P["el" + z]; d0 = f.J["wr" + z] - f.J["el" + z]; th = math.atan2(d[1], d[0]) - math.atan2(d0[1], d0[0]) - 6 * math.sin(math.pi * float(np.clip(w, 0, 1))) * .02; h = f.J["ha" + z] - f.J["wr" + z]; P["ha" + z] = P["wr" + z] + (math.cos(th) * h[0] - math.sin(th) * h[1], math.sin(th) * h[0] + math.cos(th) * h[1])
             else:
                 m = o["on"] * (1.4 * noise(t, .7, 200 + s.i * 3 + ord(z)) + 1.1 * o["breath"]) + 5. * o.get("beat", 0.) - .6 * o.get("sl", 0.); rot(f, P, "sh" + z, m - .4 * o["lean"]); rot(f, P, "el" + z, .9 * m)
                 if z == s.acc and abs(o["acc"]) > .01:      # the one limb that says it too: the hand comes up on the word, falls a little, comes again
@@ -151,10 +152,10 @@ class Person:
     def acted(s, T):
         """how far this person acts, in radii of the head, measured on the person's own body: the camera, blinks, the eyes' wandering, breath and a sway of the whole figure do not count. face = the brow or mouth that goes farthest from its
         painted form, arm = the wrist against its own trunk, head = the crown against the trunk, turn = how far the face goes round on the ball of the head, body = the head against the place on which the person stands"""
-        b = dict(face=0., arm=0., head=0., turn=0., body=0.); F0 = None
+        b = dict(face=0., arm=0., head=0., turn=0., body=0., go=0.); F0 = None
         for i in range(int(T * 12) + 1):
             t = i / 12; P, o = s.pose(t); F = [(f["w"], f["h"], off, sx, sy, ang, bend, gap) for f, off, sx, sy, ang, line, bend, gap in (s.parts(t, {**o, "ex": 0., "ey": 0.}, A_((0., 0.))) if s.feat else ()) if f["kind"] != "eye"]
-            up = P["neck"] - P["hip"]; w = math.atan2(up[1], up[0]); R = A_(((math.cos(w), math.sin(w)), (-math.sin(w), math.cos(w)))); q = dict(arm=[R @ (P["wr" + z["z"]] - P["neck"]) for z in s.arms if "wr" + z["z"] in P], head=[R @ (P["head"] - P["neck"])], turn=[np.broadcast_to(np.float64(s.verts(t, P, o)[1]), (2,))], body=[P["head"] - P["low"]])
+            up = P["neck"] - P["hip"]; w = math.atan2(up[1], up[0]); R = A_(((math.cos(w), math.sin(w)), (-math.sin(w), math.cos(w)))); q = dict(arm=[R @ (P["wr" + z["z"]] - P["neck"]) for z in s.arms if "wr" + z["z"] in P], head=[R @ (P["head"] - P["neck"])], turn=[np.broadcast_to(np.float64(s.verts(t, P, o)[1]), (2,))], body=[P["head"] - P["low"]], go=[P["head"].copy()])
             if F0 is None: F0, q0 = F, q; continue
             b["face"] = max([b["face"], *(float(np.hypot(*(x[2] - y[2])) + abs(x[3] - y[3]) * x[0] / 2 + abs(x[4] - y[4]) * x[1] / 2 + abs(math.sin(math.radians(x[5] - y[5]))) * x[0] / 2 + abs(x[6] - y[6]) + abs(x[7] - y[7])) / s.r for x, y in zip(F, F0))])
             for k in q: b[k] = max([b[k], *(float(np.hypot(*(x - y))) / s.r for x, y in zip(q[k], q0[k]))])
@@ -167,7 +168,7 @@ class Person:
     def stamp(s, st, f, A, tt, off, sx, sy, ang, line, bend=0.):
         c = f["c"]
         if line:
-            x = np.linspace(-1, 1, 11); w = float(np.clip(f["w"] * 1.3, .075 * s.r, .22 * s.r)); q = np.stack([x * w, .42 * w * (1 - x * x) + f["h"] * .22], 1) + c + off; p = st.to(q @ A.T + tt, s.d); m = np.zeros((st.H, st.W), np.uint8); th = max(1., min(.055 * s.r, .6 * min(f["w"], f["h"])) * st.k * st.cam.z * 2); x0, y0 = np.floor(p.min(0) - th - 2).astype(int); x1, y1 = np.ceil(p.max(0) + th + 3).astype(int); x0, y0, x1, y1 = max(0, x0), max(0, y0), min(st.W, x1), min(st.H, y1)
+            x = np.linspace(-1, 1, 11); w = float(f["w"]) * 1.12; q = np.stack([x * w, .30 * w * (1 - x * x) + f["h"] * .12], 1) + c + off; p = st.to(q @ A.T + tt, s.d); m = np.zeros((st.H, st.W), np.uint8); th = max(1., min(.022 * s.r, .30 * min(f["w"], f["h"])) * st.k * st.cam.z * 2); x0, y0 = np.floor(p.min(0) - th - 2).astype(int); x1, y1 = np.ceil(p.max(0) + th + 3).astype(int); x0, y0, x1, y1 = max(0, x0), max(0, y0), min(st.W, x1), min(st.H, y1)
             if x1 <= x0 or y1 <= y0: return
             m = np.zeros(((y1 - y0) * 2, (x1 - x0) * 2), np.uint8); cv2.polylines(m, [((p - (x0, y0)) * 32).round().astype(np.int32)], False, 255, int(round(th * 2)), cv2.LINE_AA, 4); a = cv2.resize(m, (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA).astype(np.float32)[..., None] / 255; im = st.im[y0:y1, x0:x1]; im *= 1 - a; im += a * np.float32(f["ink"]); return
         th = math.radians(ang); R = A_(((math.cos(th), -math.sin(th)), (math.sin(th), math.cos(th)))) @ np.diag((sx, sy)); h, w = f["tex"].L[0].shape[:2]; u0 = A_((f["x0"] / KX, f["y0"] / KY)); g = lambda q: st.to((((u0 + A_(q) / (KX, KY)) - c) @ R.T + c + off) @ A.T + tt, s.d); C = g([(0, 0), (w, 0), (0, h), (w, h)]); M = np.stack([(C[1] - C[0]) / w, (C[2] - C[0]) / h], 1); bx = A_(f["box"]) - (f["x0"], f["y0"], f["x0"], f["y0"]); e_ = 9 + abs(bend) * KY; K = g([(bx[0] - 9, bx[1] - e_), (bx[2] + 9, bx[1] - e_), (bx[0] - 9, bx[3] + e_), (bx[2] + 9, bx[3] + e_)]); x0, y0 = np.maximum(0, np.floor(K.min(0)).astype(int) - 1); x1, y1 = np.ceil(K.max(0)).astype(int) + 2; x1, y1 = min(st.W, x1), min(st.H, y1)
@@ -198,7 +199,7 @@ class World:
         if s.water is not None:
             z = np.clip((Y - s.y0) / 260., .12, 1.); L = 20 + 70 * z; q = s.water * on; dx += q * (3.4 * z * np.sin(Y / (L * .32) + 2.6 * t) + 1.8 * z * np.sin(X / L + Y / (L * .5) - 2.1 * t)); dy += q * (2.0 * z * np.sin(X / (L * 1.3) + 2.2 * t) + 1.3 * z * np.sin(X / (L * .6) - 3.1 * t + Y / L))
         if s.crowd:
-            b = s.crowd; m = s.box(b, 24) * np.clip((b[3] - Y) / max(1, b[3] - b[1]) * 1.4, 0, 1) * on; h = max(4., (b[3] - b[1]) * .016); k = np.floor(X / 34.); ph = np.sin(k * 12.9898) * 43758.5453; ph = (ph - np.floor(ph)) * TAU; ph = cv2.GaussianBlur(ph, (0, 0), 2.2); dy += m * h * .55 * np.sin(TAU * .9 * t + ph); dx += m * h * .5 * np.sin(TAU * .6 * t + ph * 1.7)
+            b = s.crowd; m = s.box(b, 24) * np.clip((b[3] - Y) / max(1, b[3] - b[1]) * 1.4, 0, 1) * on; h = max(4., (b[3] - b[1]) * .016); k = np.floor(X / 34.); ph = np.sin(k * 12.9898) * 43758.5453; ph = (ph - np.floor(ph)) * TAU; ph = cv2.GaussianBlur(ph, (0, 0), 4.); dy += m * h * 1.15 * np.sin(TAU * 1.35 * t + ph); dx += m * h * .6 * np.sin(TAU * .7 * t + ph * 1.7)
         for c, w, j in s.fly:
             a, b, c_, d_, e_ = s.R[j]; g = np.exp(-(((X - c[0]) ** 2 + (Y - c[1]) ** 2) / (w * 1.25) ** 2) ** 2); v = A_((8 * (a - .5), 9 * (.4 + b))) * (t / s.T) + A_((math.sin(t * 2.2 + c_ * 9) - math.sin(c_ * 9), math.sin(t * 2.9 + d_ * 9) - math.sin(d_ * 9))) * 1.6; th = .10 * (e_ - .3) * t; dx -= g * (v[0] - th * (Y - c[1])); dy -= g * (v[1] + th * (X - c[0]))
         return np.float32(dx), np.float32(dy)
@@ -336,15 +337,23 @@ def main():
             im = s.frame(st, i / FPS); ref = cv2.resize(beauty.piece(st, whole), OUT, interpolation=cv2.INTER_AREA)
             if s.aim: m = cv2.resize(s.seen, OUT, interpolation=cv2.INTER_AREA)[..., None] > .5; im = np.where(m, im, ref)      # only what is seen in the glass went
             r = beauty.ratio(im, ref); B.append(dict(t=round(i / FPS, 2), **{q: round(v, 3) for q, v in r.items()}))
-        return B, max(q.stretch(i / 12.) for q in s.P for i in range(0, int(s.T * 12), 2)) if s.P else 0.
+        return B
     def dull():
-        """acting in name only: nobody's face changes and nobody's head, arm or body goes anywhere. A thing that glides and the view in a glass are their own deed"""
-        rep["acted"] = [dict(who=q.p.get("who"), does=q.actor, **q.acted(s.T)) for q in s.P]; return bool(s.P) and s.act not in ("glide", "aim") and not any(q[k] >= v for q in rep["acted"] for k, v in FLOOR.items())
-    for a in (1., .7, .45):
-        AMT[0] = a; B, far = look(10); low = [b for b in B if min(b["detail"], b["light"], b["colour"]) < .90]; rep.setdefault("tries", []).append(dict(amount=a, low=len(low), of=len(B), stretch=round(far, 3)))
+        """acting in name only. Somebody's face must change, and the deed itself must go far enough to be read on a phone (NEED). A thing that glides and the view in a glass are their own deed"""
+        rep["acted"] = A = [dict(who=q.p.get("who"), does=q.actor, **q.acted(s.T)) for q in s.P]
+        if not s.P or s.act in ("glide", "aim"): return ""
+        if max(q["face"] for q in A) < FACE_LEAST: return "nobody's face would change"
+        if s.act == "still": return ""
+        k, least = NEED.get(s.act, ("go", .30)); d = next((q for q in A if q["does"]), A[0])
+        if s.act == "draw_close": w = next(q for q in s.P if q.actor); T_ = s.plan["at"] + s.plan["dur"] + .3; d["near"] = round(max([0., *(float(np.hypot(*(q.c - w.c)) - np.hypot(*(q.pose(T_)[0]["head"] - w.pose(T_)[0]["head"]))) / w.r for q in s.P if q is not w and q.p.get("touches"))]), 3)
+        return "" if d.get(k, 0.) >= least else f"the deed would be too small to be seen ({s.act}: {d.get(k, 0.)} of {least})"
+    for a in (1., .8, .6, .45):
+        AMT[0] = a; far = max(q.stretch(i / 12.) for q in s.P for i in range(0, int(s.T * 12), 2)) if s.P else 0.
+        if far >= .05: rep.setdefault("tries", []).append(dict(amount=a, stretch=round(far, 3))); low = []; continue
+        B = look(10); low = [b for b in B if min(b["detail"], b["light"], b["colour"]) < .90]; rep.setdefault("tries", []).append(dict(amount=a, low=len(low), of=len(B), stretch=round(far, 3)))
         if len(low) <= .04 * len(B) and far < .05: break
     else: rep["movement"], rep["refused"] = "", "the moved picture does not stay as beautiful as the painting" if low else "a body would be pulled out of its shape"; json.dump(rep, open(rp, "w"), indent=1); print(json.dumps(rep)); return
-    if dull(): rep["movement"], rep["refused"] = "", "nobody would act: only the camera and the breath would move"; json.dump(rep, open(rp, "w"), indent=1); print(json.dumps(rep)); return
+    if why := dull(): rep["movement"], rep["refused"] = "", why; json.dump(rep, open(rp, "w"), indent=1); print(json.dumps(rep)); return
     p = sp.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{OUT[0]}x{OUT[1]}", "-r", str(FPS), "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-c:v", "libx264", "-crf", "13", "-preset", "medium", "-pix_fmt", "yuv420p", out], stdin=sp.PIPE); last, still, worst = None, 0, 0
     for i in range(N):
         im = s.frame(st, i / FPS); p.stdin.write(im.tobytes()); q = cv2.resize(im, (VW // 8, VH // 8), interpolation=cv2.INTER_AREA).astype(np.int16)
