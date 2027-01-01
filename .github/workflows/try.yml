@@ -1,0 +1,38 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p fonts out; for k in \"anton/Anton-Regular.ttf Anton-Regular.ttf\" \"inter/Inter%5Bopsz,wght%5D.ttf Inter-Bold.ttf\"; do set -- $k; curl -sfL --retry 4 --retry-all-errors -o fonts/$2 \"https://github.com/google/fonts/raw/main/ofl/$1\"; done; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > /dev/null 2>&1; export WI_FAKE=1 PYTHONUTF8=1; pip install -q pytest-xdist; python -m pytest -n 4 --dist loadfile -q --tb=short tests/test_k86.py tests/test_longmoney_26dec.py tests/test_k45_stage_repair.py tests/test_v12_b10.py tests/test_repair_hears_shorts.py tests/test_v12_release.py tests/test_telling_29dec.py tests/test_proof_27dec.py tests/test_cover_over_k82.py tests/test_samestory_1jan.py tests/test_paintbuy_27dec.py tests/test_voiceear_1jan.py  tests/test_coverlearn_1jan.py tests/test_cover_middle_27dec.py tests/test_k85.py tests/test_k84.py tests/test_job118_walk.py tests/test_job118_overlap.py tests/test_k69_1_1jan.py tests/test_k77_one_look.py tests/test_recheck_c_walk.py tests/test_covereyes_1jan.py tests/test_decision_proof_1jan.py tests/test_job120_s2_reading.py tests/test_recheck_k82.py tests/test_recheck_k77.py tests/test_job120_s2_sheet.py tests/test_job120_s2_picwait.py tests/test_job118_shorts.py tests/test_coverreal_27dec.py tests/test_coverpage_26dec.py tests/test_job122_viewer.py tests/test_k69_3_1jan.py tests/test_job120_s3_seconds.py tests/test_job118_waits.py tests/test_job120_s3_closedvoid.py tests/test_job120_s3_firstcover.py tests/test_k69_4_1jan.py > out/part0.txt 2>&1; rc=$?; tail -60 out/part0.txt; exit $rc'"
+          - "bash -c 'mkdir -p fonts out; for k in \"anton/Anton-Regular.ttf Anton-Regular.ttf\" \"inter/Inter%5Bopsz,wght%5D.ttf Inter-Bold.ttf\"; do set -- $k; curl -sfL --retry 4 --retry-all-errors -o fonts/$2 \"https://github.com/google/fonts/raw/main/ofl/$1\"; done; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > /dev/null 2>&1; export WI_FAKE=1 PYTHONUTF8=1; pip install -q pytest-xdist; python -m pytest -n 4 --dist loadfile -q --tb=short tests/test_flowplan_30dec.py tests/test_daytwo_27dec.py tests/test_covers_24dec.py tests/test_k83_firstgo.py tests/test_paintbuy2_28dec.py tests/test_recheck_e.py tests/test_k88.py tests/test_job124.py tests/test_postlist_1jan.py tests/test_coverquiet_1jan.py tests/test_firsttry_29dec.py tests/test_partb_d_release.py tests/test_k81_samequestion.py tests/test_firsttry_24dec.py tests/test_k45_judge_proof.py tests/test_job49_proof_prod.py tests/test_firsttry_small_1jan.py tests/test_coverstep_25dec.py tests/test_cover_field_25dec.py tests/test_recheck_c.py tests/test_storyproof_24dec.py tests/test_recheck_k80.py tests/test_k69_2_1jan.py tests/test_job120_s1_fixedalike.py tests/test_job120_s2_longer.py tests/test_recheck_k83.py tests/test_job118_calendar.py tests/test_job120_s1_pettyear.py tests/test_beside_proof_1jan.py tests/test_recheck_k81.py tests/test_job120_s1_doorseconds.py tests/test_job120_s2_machines.py tests/test_job120_s3_proofword.py tests/test_job118_grave.py > out/part1.txt 2>&1; rc=$?; tail -60 out/part1.txt; exit $rc'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
