@@ -309,7 +309,7 @@ def _petty(p, wd, painted, by, weak):
     for x in weak:
         if not PETTY_WHY.search(x["why"]): out.append(x); continue
         if "dark" in x["why"].lower() and x["n"] in by: _lift(p, wd, painted, painted["shots"][by[x["n"]]]["layers"][0]["place"])
-        log(f"comic film {p['id']}: the early look on scene {x['n']}: {x['why']}: a note, nothing is painted again", "INFO", p["id"])
+        log(f"comic film {p['id']}: the early look on scene {x['n']}: {PETTY_WHY.search(x['why'])[0].lower()}: a note, nothing is painted again", "INFO", p["id"])      # job 120: the log is public: the kind, never the viewer's words
     return out
 
 
