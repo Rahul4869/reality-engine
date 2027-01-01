@@ -363,7 +363,8 @@ def link_next(now=None):
         if not best or PUB.resting(t["yt"], best["yt"]) or PUB.look_later(t["yt"]): continue
         got = PUB.yt_read(t["yt"])
         if not got: continue
-        desc = str(got.get("description") or ""); want = with_next_line(desc, best["yt"], t["id"] in part2, _listed(best) if t["kind"] == "long" else "", best["title"] if t["kind"] == "short" else "")
+        lst, named = _listed(best) if t["kind"] == "long" else "", best["title"] if t["kind"] == "short" else ""
+        desc = str(got.get("description") or ""); want = with_next_line(desc, best["yt"], t["id"] in part2, lst, named)
         if want == desc:
             if t["id"] in part2: st[t["yt"]] = {**(st.get(t["yt"]) or {}), "at": iso(now), "to": best["yt"], "ok": True}; _keep_next_state(st)      # it stands: not read again
             else: PUB.rest(t["yt"], best["yt"])
@@ -372,7 +373,7 @@ def link_next(now=None):
         if at and (now - at).total_seconds() < 86400: continue                           # one change a film in 24 hours
         PUB.fresh(t["yt"]); got = PUB.yt_read(t["yt"])                                   # what is written back is what stands there now
         if not got: continue
-        desc = str(got.get("description") or ""); want = with_next_line(desc, best["yt"], t["id"] in part2)
+        desc = str(got.get("description") or ""); want = with_next_line(desc, best["yt"], t["id"] in part2, lst, named)      # the same line as above: the list and the name are kept
         if want == desc: continue
         if not DR.yt_allowed("update", now): log("seo: YouTube's day is spent for the main bucket: the next-film lines wait", "WARN"); break
         DR.yt_spend("main", None, "update", now)                                         # counted before the request, as yt_finish counts its update

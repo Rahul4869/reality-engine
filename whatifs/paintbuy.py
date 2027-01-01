@@ -1327,14 +1327,17 @@ def _better_people(sheet, first, second, folder, look, episode):
 
 
 def _judge_places(places, ep, sid, look, pays):
-    """One look at places cut out beside their source. places = [(picture's name, final file, source file, spot)]; each has its own number in the question and in the answer. A no lays that source back; no answer = UNJUDGED."""
+    """One look at places cut out beside their source. places = [(picture's name, final file, source file, spot)]; each has its own number in the question and in the answer. A no lays that source back; no answer = UNJUDGED.
+    Returns the numbers of the places the answer speaks of; None = no answer."""
     from whatifs import storyrun as STR
     names = ", ".join(dict.fromkeys(p[0] for p in places)); k = len(places)
     try:
-        no = BS.said_no(_parsed(_ask(look, "You compare places of one painting. Answer with JSON only.", BS.ASK.format(k=k).strip(), [BS.picture(BS.piece(x, src, q, n + 1)) for n, (_name, x, src, q) in enumerate(places)], ep)), k) if pays is None or _pays(ep, float(STR.look_inr()), pays) else None
+        a = _parsed(_ask(look, "You compare places of one painting. Answer with JSON only.", BS.ASK.format(k=k).strip(), [BS.picture(BS.piece(x, src, q, n + 1)) for n, (_name, x, src, q) in enumerate(places)], ep)) if pays is None or _pays(ep, float(STR.look_inr()), pays) else None
+        no = BS.said_no(a, k)
         if no is None: log(f"painted sheet {sid}: {names}: its {k} changed place(s) are UNJUDGED", "WARN", ep)
         for n in sorted(no or ()):
             name, x, src, q = places[n - 1]; BS.back(x, src, q); log(f"painted sheet {sid}: {name}: what we had cleaned there was worse than the painting: the painting is back", "WARN", ep)
+        return None if no is None else BS.said_no({"changed": [dict(x, same=False) for x in a["changed"] if isinstance(x, dict) and isinstance(x.get("same"), bool)]}, k)      # every place it spoke of, read as a no: the places heard
     except Exception as e: log(f"painted sheet {sid}: {names}: its {k} changed place(s) are UNJUDGED ({scrub(e)[:80]})", "WARN", ep)
 
 
@@ -1359,7 +1362,10 @@ def _changed(sheet, files, ep, sid, look=None, pays=None):
             continue
         try: os.remove(src)
         except OSError: pass
-    for a in range(0, len(places), BS.MOST): _judge_places(places[a:a + BS.MOST], ep, sid, look, pays)      # never more places a look than the early look is shown at once
+    for a in range(0, len(places), BS.MOST):      # never more places a look than the early look is shown at once
+        part = places[a:a + BS.MOST]; heard = _judge_places(part, ep, sid, look, pays)
+        for name in dict.fromkeys(x[0] for x in part):      # a picture the answer says nothing of: its own look, as the old way asked it
+            if heard and not any(n + 1 in heard for n, x in enumerate(part) if x[0] == name): _judge_places([x for x in part if x[0] == name], ep, sid, look, pays)
     for src in sources:
         try: os.remove(src)
         except OSError: pass

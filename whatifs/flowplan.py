@@ -951,7 +951,10 @@ def order(sheet, cast=()):
     first = lambda f: f"{f['count']} " if f.get("count") else ""
     after = lambda f: (f" Changed earlier and still so: {f['state']}." if f.get("state") else "") + (f" {f['under']}" if f.get("under") else "")
     L += [f"field {k + 1} ({spots[k]}): {first(f)}{_t(f['text'], max(120, room - len(first(f)) - len(after(f)) - len(f.get('in') or '') - len(f.get('worn') or '') - len(hidden(f)) - len(f.get('again') or '') - 2))} {f.get('in') or ''}".rstrip() + after(f) + (f" {f['worn']}" if f.get("worn") else "") + hidden(f) + (f.get("again") or "") for k, f in enumerate(fields)]      # the names and what has changed are never what is shortened
-    if said := FT.taught("sheets"): L.append(f"{FT.SEE} {said}")      # K83: what came back to the painter before; after the fields, so that no field's words are shortened for it
+    if said := FT.taught("sheets"):      # K83: what came back to the painter before; after the fields, so that no field's words are shortened for it
+        see = f"{FT.SEE} {said}"
+        while len("\n".join(L)) + len(see) + len(NONE) + 2 > ORDER_MOST and ". " in see: see = see.rsplit(". ", 1)[0] + "."      # a long order takes fewer sentences, or none: the painter cuts what is over off the longest field
+        if len("\n".join(L)) + len(see) + len(NONE) + 2 <= ORDER_MOST: L.append(see)
     return "\n".join(L) + "\n" + NONE
 
 

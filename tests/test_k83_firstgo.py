@@ -19,10 +19,13 @@ def _sheet():
 def test_the_flowing_sheet_order_carries_what_came_back_and_stays_the_same_order():
     before = FP.order(_sheet()); key = PB.order_key({"text": before})
     assert FT.SEE not in before
-    FT.sheet("F1", "flow_01", ["the picture is one flat colour with no painted ground"])
+    for fid in ("F0", "F1"):      # a kind is told to the painter once it stands in more than one film
+        for n in range(6): FT.sheet(fid, f"flow_{n:02d}", ["a dog comes from nowhere"], names=["Mira"])
+        FT.record({"id": fid, "closed": "2026-12-29T10:00:00Z"}, ended=True)
     after = FP.order(_sheet())
     line = next(l for l in after.split("\n") if l.startswith(FT.SEE))
-    assert "one flat colour" in line and after.endswith(FP.NONE)
+    assert next(s for k, _w, s in FT.KINDS if k in FT.active()) in line and "a dog" not in line      # the kind's own sentence, never the words of a refusal
+    assert after.endswith(FP.NONE)
     assert PB.order_key({"text": after}) == key and PB.order_key({"text": after + PB.AGAIN_SAY + " x"}) == key      # a lesson never makes a sheet another order
 
 

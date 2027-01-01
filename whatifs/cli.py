@@ -14,6 +14,7 @@ def _on_stop(signum, frame):
     try:
         from whatifs.core import flush_costs
         flush_costs(); flush_log()
+        from whatifs import publish as PUB; PUB.round_end()      # K77: what the stopped round had no time to look at comes first in the next (never raises)
     finally:
         os._exit(143)
 
