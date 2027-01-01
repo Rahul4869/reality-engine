@@ -148,3 +148,77 @@ def test_the_reader_job_fetches_its_model_before_it_listens():
     test = next(k for k, s in enumerate(steps) if "tests/test_lock_1jan.py" in str(s.get("run")))
     fetch = [k for k, s in enumerate(steps) if "WhisperModel" in str(s.get("run")) and "MODEL" in str(s.get("run"))]
     assert fetch and fetch[0] < test and "for k in 1 2 3" in steps[fetch[0]]["run"]
+
+
+# JOB 114 item 2: the list renews itself, once a week, in rooms of its own; all green or nothing changes
+class _Week:
+    """Stand-ins for the rooms, the proof, the road and the Sheet of one renewal."""
+    def __init__(s, monkeypatch, tmp_path, old, newest, red=(), road_on=True, gone=(), versions=(), passes=lambda pin: True):
+        s.road, s.said, s.marks, s.pins = [], [], [], []
+        monkeypatch.setattr(L, "kept", lambda text=None: dict(old) if text is None else {m[1]: m[2] for l in text.splitlines() if (m := re.match(r"([\w.\-]+)==(\S+)", l))})
+        def make(out, pin=None):
+            os.makedirs(out, exist_ok=True)
+            if pin: s.pins.append(open(pin).read()); return "pin:" + pin
+            open(os.path.join(out, L.FILE), "w").write(L._text_of(newest)); return "newest"
+        monkeypatch.setattr(L, "make", make)
+        monkeypatch.setattr(L, "proof", lambda py, work: (list(red) if py == "newest" else ([] if passes(open(py[4:]).read()) else ["sound (heard NOTHING)"])))
+        monkeypatch.setattr(L, "road", lambda text, changes: (s.road.append(text), road_on)[1]); monkeypatch.setattr(L, "_say", s.said.append)
+        monkeypatch.setattr(L, "_mark", s.marks.append); monkeypatch.setattr(L, "_on", lambda key, default="TRUE": True)
+        monkeypatch.setattr(L, "had", lambda o: list(gone)); monkeypatch.setattr(L, "_versions", lambda n: list(versions)); monkeypatch.setattr(L, "named", lambda: {"abc": {">=1.0", "<2"}})
+
+
+def test_the_newer_list_goes_only_when_its_whole_proof_is_green(monkeypatch, tmp_path):
+    old = {"abc": "1.2", "xyz": "3.0"}; new = {"abc": "1.4", "xyz": "3.0"}
+    w = _Week(monkeypatch, tmp_path, old, new); assert L.renew(str(tmp_path / "a")) == "renewed" and "abc==1.4" in w.road[0] and w.said == [""] and w.marks == ["renewed"]
+    w = _Week(monkeypatch, tmp_path, old, new, red=["sound (heard NOTHING)"]); assert L.renew(str(tmp_path / "b")) == "kept" and w.road == []
+    assert len(w.said) == 1 and w.said[0].startswith("newer versions wait: abc 1.2 -> 1.4") and "sound" in w.said[0]      # ONE line, with what failed
+    w = _Week(monkeypatch, tmp_path, old, new, road_on=False); assert L.renew(str(tmp_path / "c")) == "kept" and "switched off" in w.said[0] and w.marks == ["kept"]
+    w = _Week(monkeypatch, tmp_path, old, dict(old)); assert L.renew(str(tmp_path / "d")) == "kept" and w.road == [] and w.said == [""]      # nothing newer: nothing waits
+
+
+def test_a_version_taken_back_alone_goes_to_its_nearest_that_passes(monkeypatch, tmp_path):
+    old = {"abc": "1.2", "xyz": "3.0"}
+    w = _Week(monkeypatch, tmp_path, old, {"abc": "1.9", "xyz": "4.0"}, red=["rehearsal (red)"], gone=["abc"], versions=["1.0", "1.1", "1.3", "2.0"], passes=lambda pin: "abc==1.1" in pin)
+    assert L.renew(str(tmp_path / "a")) == "renewed" and [re.search(r"abc==\S+", p)[0] for p in w.pins] == ["abc==1.3", "abc==1.1"]      # the nearest first, the newer one on a tie
+    assert "abc==1.1" in w.road[0] and "xyz==3.0" in w.road[0] and all("xyz==3.0" in p for p in w.pins)      # the others stay as they were proven
+    w = _Week(monkeypatch, tmp_path, old, dict(old), gone=["abc"], versions=["1.0", "1.3"], passes=lambda pin: False)
+    assert L.renew(str(tmp_path / "b")) == "kept" and w.road == [] and "abc 1.2 is gone" in w.said[0]
+    assert L.nearest("1.2", ["1.0", "1.1", "1.3", "2.0", "1.2"], [">=1.0", "<2"]) == ["1.3", "1.1", "1.0"]
+
+
+def test_the_small_proof_is_the_five_steps_and_two_of_them_really_run(monkeypatch, tmp_path):
+    ran = []; monkeypatch.setattr(L, "_freeze", lambda py: {"numpy": "2.0.2", "pillow": "12.3.0", "modal": "1"}); monkeypatch.setattr(L, "_sh", lambda a, **k: (ran.append(a), (True, ""))[1])
+    assert L.PROOF == ("imports", "picture", "sound", "film", "rehearsal") and L.proof("py", str(tmp_path)) == [] and len(ran) == 5
+    assert {"numpy", "PIL", "modal"} <= set(ran[0]) and "cv2" not in ran[0] and ran[2][-2:] == ["hear", L.SPOKEN] and ran[4][-2:] == ["whatifs.cli", "rehearsal"]
+    import subprocess as sp
+    assert sp.run([sys.executable, "-c", L.PICTURE, str(tmp_path / "one.png")]).returncode == 0      # one picture written and read back, for real
+    assert sp.run([sys.executable, "-c", L.FILM, str(tmp_path)]).returncode == 0 and os.path.getsize(tmp_path / "joined.mp4") > 0      # two seconds joined, for real
+
+
+def test_the_renewal_is_a_job_of_learn_and_no_new_schedule(monkeypatch):
+    wf = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "learn.yml"), encoding="utf-8")); on = wf.get("on") or wf.get(True)
+    assert on["schedule"] == [{"cron": "41 9 * * *"}]      # the learning loop's own clock; the renewal asks for Monday itself (tools/lock.py due)
+    j = wf["jobs"]["renew"]; steps = j["steps"]; at = {s.get("id"): k for k, s in enumerate(steps) if s.get("id")}
+    go = next(k for k, s in enumerate(steps) if "tools/lock.py renew" in str(s.get("run")))
+    assert at["due"] < go and steps[go]["if"] == "steps.due.outputs.due == 'yes'" and j["permissions"]["contents"] == "write" and j["timeout-minutes"] >= 150
+    import datetime as dt
+    assert L.due(dt.datetime(2027, 1, 4, tzinfo=dt.timezone.utc))      # a Monday
+    from whatifs import core
+    monkeypatch.setattr(core, "store", lambda: type("S", (), {"rows": lambda self, tab: [{"id": "LOCK_ON", "ts": "2027-01-04T10:00:00Z"}]})())
+    assert not L.due(dt.datetime(2027, 1, 6, tzinfo=dt.timezone.utc)) and L.due(dt.datetime(2027, 1, 13, tzinfo=dt.timezone.utc))      # marked two days ago / nine days ago
+
+
+def test_the_renewal_never_mails_never_cards_never_holds_a_film():
+    import ast, inspect
+    def code(f):      # the code alone, without its words
+        t = ast.parse(inspect.getsource(f)); [n.body.pop(0) for n in ast.walk(t) if isinstance(n, ast.FunctionDef) and isinstance(n.body[0], ast.Expr)]; return ast.unparse(t)
+    src = "".join(code(f) for f in (L.renew, L.road, L._say, L._mark, L.proof, L.had))
+    assert not re.search(r"notify|\bNT\.|\.send\(|send_mail|email_mime|gmail|_tell_owner|main_failed|\bhold", src) and "set_setting(WAITS" in src
+
+
+def test_the_dashboard_shows_the_one_line():
+    from whatifs import core, dash as DS
+    core.set_setting(L.WAITS, "newer versions wait: abc 1.2 -> 1.4 (their proof failed: sound)"); assert DS._health()["lock_waits"].startswith("newer versions wait: abc")
+    core.set_setting(L.WAITS, ""); assert DS._health()["lock_waits"] == ""
+    page = open(os.path.join(ROOT, "mission_control", "mission_control.html"), encoding="utf-8").read(); assert "h.lock_waits" in page
+    assert core.DEFAULTS[L.WAITS][0] == ""

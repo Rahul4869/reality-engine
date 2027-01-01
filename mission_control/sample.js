@@ -44,7 +44,7 @@ const DEMO = {
     credit: {}, savings: { line: "", src: "Cost_Log, Cache_Stats, Decisions" } },
   health: { expiring: [ { name: "Google sign-in (YouTube upload)", date: "2027-01-14" }, { name: "Meta page key (WhatsApp)", date: "2027-02-20" } ],
             last_runs: [ { workflow: "tick", ok: true, at: iso(now - 6 * MIN) }, { workflow: "learn", ok: true, at: iso(now - 5 * H) }, { workflow: "money", ok: true, at: iso(now - 9 * H) } ],
-            read: "ok", note: "", expiry_read: true, wa_refused: "" },
+            read: "ok", note: "", expiry_read: true, wa_refused: "", lock_waits: "" },
   settings: { localizations: false, visual_lab: true, facts_watch: true },
   acks: [], whatsapp: "",
   alarms: [],

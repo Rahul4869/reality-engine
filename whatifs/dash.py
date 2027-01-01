@@ -395,6 +395,7 @@ def _health():
     try: out["expiring"] = list(CT.expiring() or [])
     except Exception as e: out["expiry_read"] = False; log(f"dashboard health: the renewal dates could not be read ({type(e).__name__})", "WARN")
     out["note"] = HEALTH_NOTE[out["read"]]
+    out["lock_waits"] = str(S("LOCK_WAITS") or "")[:300]                  # Job 114 (1 Jan 2027): the weekly renewal's one line, "newer versions wait: ..." (tools/lock.py renew)
     out["wa_refused"] = ""                                                # U3Q-319 (R1-109, CR-4-2): a template Meta refused in the last 48 hours is said here
     try:
         since = (now_utc() - dt.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ")

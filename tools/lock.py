@@ -1,10 +1,13 @@
-"""THE EXACT VERSIONS EVERY MACHINE INSTALLS (constraints.txt), made on a fresh machine and proven by listening there. See docs/CURRENT/SYSTEM.md.
-    python tools/lock.py make OUT        everything requirements.txt and the workflows name, and all it pulls in, as pip chooses it today: OUT/constraints.txt
-    python tools/lock.py hear WAV        what the pipeline's own speech reader hears in a file; exit 1 when it hears nothing
-    python tools/lock.py speak FLAC      two seconds of speech by the pipeline's own voice model (the spoken test file)
-    python tools/lock.py gate            before a job's first install: the cell LOCK_ON FALSE empties the list on this machine (.github/actions/lock)
-It changes nothing in the repository by itself. Python's standard library only, so that it runs before anything is installed."""
+"""THE EXACT VERSIONS EVERY MACHINE INSTALLS (constraints.txt), made on a fresh machine and proven by listening there. See docs/CURRENT/SYSTEM.md."""
 import glob, os, re, subprocess, sys
+USAGE = """    python tools/lock.py make OUT        everything requirements.txt and the workflows name, and all it pulls in, as pip chooses it today: OUT/constraints.txt
+    python tools/lock_room.py hear WAV   what the pipeline's own speech reader hears in a file; exit 1 when it hears nothing (inside a room: tools/lock_room.py)
+    python tools/lock_room.py speak FLAC two seconds of speech by the pipeline's own voice model (the spoken test file)
+    python tools/lock.py renew OUT       once a week (learn.yml, job renew): the newest versions inside our bounds in a room of their own, the small proof there; only if it is all green
+                                         the new list goes by the road of the small repairs (when it is switched on), else one line on the dashboard
+    python tools/lock.py due             whether the renewal is due today (Mondays, or no mark of it for eight days)
+    python tools/lock.py gate            before a job's first install: the cell LOCK_ON FALSE empties the list on this machine (.github/actions/lock)
+make, gate and due need Python's standard library and the one line they run under; only renew's road changes the repository (a branch, Checks, the merge: tools/repair.py's way)."""
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); FILE = "constraints.txt"
 CPU = "https://download.pytorch.org/whl/cpu"
@@ -93,7 +96,7 @@ def entries(job):
         elif eof: out.append(("inline", text[m.end():].split("\n", 1)[1].split("\n" + eof)[0] if "\n" + eof in text[m.end():] else ""))
         else: out.append(path)
     for f in [e for e in out if isinstance(e, str) and e.endswith(".py") and os.path.exists(os.path.join(ROOT, e))]:
-        if '"pytest"' in open(os.path.join(ROOT, f), encoding="utf-8").read() and "tests/conftest.py" not in out:      # a program of ours that starts the tests itself (tools/bitten.py)
+        if re.search(r'"-m", "py' + 'test"', open(os.path.join(ROOT, f), encoding="utf-8").read()) and "tests/conftest.py" not in out:      # a program of ours that starts the tests itself (tools/bitten.py)
             out += ["tests/conftest.py"] + sorted(os.path.relpath(g, ROOT).replace(os.sep, "/") for g in glob.glob(os.path.join(ROOT, "tests", "test_*.py")))
     return out
 
@@ -236,13 +239,14 @@ def _freeze(py):
     got.pop("pip", None); return got
 
 
-def make(out):
-    """Installs as a film's machine does, in a room of its own, and writes down what came. The client of the rented machines goes into a second room under the same versions."""
-    os.makedirs(out, exist_ok=True); all_ = named(); spec = lambda n: n + ",".join(sorted(all_[n])); tmp = os.environ.get("RUNNER_TEMP") or out; py = _room(os.path.join(tmp, "film"))
-    _run(py, "-m", "pip", "install", "-q", spec("torch"), "--index-url", CPU)
-    _run(py, "-m", "pip", "install", "-q", "--prefer-binary", "-r", os.path.join(ROOT, "requirements.txt"), *[spec(n) for n in sorted(all_) if n not in ("torch", CLIENT)])
+def make(out, pin=None):
+    """Installs as a film's machine does, in a room of its own, and writes down what came. The client of the rented machines goes into a second room under the same versions.
+    pin: a list whose versions the room must take (a try of the renewal); without it pip chooses the newest inside our bounds."""
+    os.makedirs(out, exist_ok=True); all_ = named(); spec = lambda n: n + ",".join(sorted(all_[n])); tmp = out; py = _room(os.path.join(tmp, "film")); c = ["-c", pin] if pin else []
+    _run(py, "-m", "pip", "install", "-q", spec("torch"), "--index-url", CPU, *c)
+    _run(py, "-m", "pip", "install", "-q", "--prefer-binary", "-r", os.path.join(ROOT, "requirements.txt"), *[spec(n) for n in sorted(all_) if n not in ("torch", CLIENT)], *c)
     got = _freeze(py); first = os.path.join(out, "film_only.txt"); _write(first, got)
-    two = _room(os.path.join(tmp, "client")); _run(two, "-m", "pip", "install", "-q", spec(CLIENT), "-c", first); more = _freeze(two)
+    two = _room(os.path.join(tmp, "client")); _run(two, "-m", "pip", "install", "-q", spec(CLIENT), "-c", first, *c); more = _freeze(two)
     if bad := {n: (got[n], v) for n, v in more.items() if n in got and got[n] != v and n != "setuptools"}: sys.exit(f"the client wants other versions: {bad}")
     got = {**more, **got}; _write(os.path.join(out, FILE), got)
     print(f"{len(got)} libraries; {len([n for n in got if n not in all_])} of them nobody had named", flush=True); return py
@@ -252,21 +256,171 @@ def _write(path, got):
     with open(path, "w", encoding="utf-8", newline="\n") as f: f.write("# The exact version of everything our machines install, direct or pulled in (Python 3.11). Made by tools/lock.py make on a fresh machine; never by hand.\n" + "".join(f"{n}=={got[n]}\n" for n in sorted(got)))
 
 
-def hear(wav):
-    sys.path.insert(0, ROOT); from whatifs import voiceheard as VH
-    words = " ".join(w for _a, _b, w in VH._whisper_words(wav) or []); print("heard:", words or "NOTHING", flush=True); return 0 if words else 1
+# THE LIST RENEWS ITSELF (Job 114 item 2, 1 Jan 2027): once a week the newest versions inside our bounds are tried in rooms of their own, with the small proof of a film's
+# machine; the list changes only when all of it is green, and only by the road the program takes for its own small repairs. Never a mail, never a card, never a film held.
+WAITS = "LOCK_WAITS"      # the dashboard's one line (dash._health), written here alone
+PROOF = ("imports", "picture", "sound", "film", "rehearsal")
+SPOKEN = os.path.join(ROOT, "tests", "data", "spoken_2s.flac")
+PICTURE = ("import sys, cv2, numpy as np\nfrom PIL import Image, ImageDraw\nim = Image.new('RGB', (64, 48), (20, 30, 40)); ImageDraw.Draw(im).ellipse((8, 8, 40, 40), fill=(200, 180, 0))\n"
+           "im.save(sys.argv[1]); a = cv2.imread(sys.argv[1]); assert a is not None and a.shape == (48, 64, 3) and int(a[24, 24].sum()) > 300, 'the picture did not come back'")
+FILM = ("import os, subprocess, sys, cv2, numpy as np\nd = sys.argv[1]; parts = []\nfor k, c in enumerate(((0, 0, 200), (0, 200, 0))):\n"
+        "    p = os.path.join(d, f'part{k}.mp4'); w = cv2.VideoWriter(p, cv2.VideoWriter_fourcc(*'mp4v'), 25, (64, 48))\n"
+        "    for _ in range(25): w.write(np.full((48, 64, 3), c, np.uint8))\n    w.release(); parts.append(p)\n"
+        "open(os.path.join(d, 'parts.txt'), 'w').write(''.join(f\"file '{p}'\\n\" for p in parts)); out = os.path.join(d, 'joined.mp4')\n"
+        "subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', os.path.join(d, 'parts.txt'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', out], check=True, timeout=300)\n"
+        "s = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', out], capture_output=True, text=True, check=True).stdout)\n"
+        "assert 1.9 <= s <= 2.1, f'the joined film is {s} s'")
 
 
-def speak(wav):
-    import numpy as np, soundfile as sf; from kokoro import KPipeline
-    x = np.concatenate([np.asarray(a) for _g, _p, a in KPipeline(lang_code="a", repo_id="hexgrad/Kokoro-82M")(SAID, voice="am_michael")]); n = int(len(x) * 16000 / 24000)
-    sf.write(wav, np.interp(np.arange(n) * 1.5, np.arange(len(x)), x), 16000, subtype="PCM_16"); print("spoken:", round(n / 16000, 2), "s", flush=True)
+def _sh(args, timeout=900, **k):
+    """(it ran well, all it said) of one command."""
+    try: p = subprocess.run(args, capture_output=True, text=True, timeout=timeout, cwd=ROOT, **k); return p.returncode == 0, p.stdout + p.stderr
+    except subprocess.TimeoutExpired: return False, f"it did not end within {timeout} s"
+
+
+def proof(py, work):
+    """[what failed] of the small proof in a room: every library our code imports that the room has, one picture written and read, two seconds of speech read by the
+    speech reader, one film of two seconds joined, the free rehearsal. Nothing is paid: the rehearsal runs with its fake answers."""
+    os.makedirs(work, exist_ok=True); there = _freeze(py)
+    env = dict(os.environ, WI_FAKE="1", WI_SMALL="1", WI_WORK=os.path.join(work, "rh"), PYTHONPATH=ROOT)
+    for k in ("SHEET_ID", "G_REFRESH", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "GH_TOKEN", "GH_MERGE_TOKEN"): env.pop(k, None)      # a proof reads no key and writes no Sheet
+    steps = {"imports": [py, "-c", "import importlib, sys\nfor n in sys.argv[1:]: importlib.import_module(n)", *sorted(i for i, d in IMPORTS.items() if d in there)],
+             "picture": [py, "-c", PICTURE, os.path.join(work, "one.png")], "sound": [py, os.path.join(ROOT, "tools", "lock_room.py"), "hear", SPOKEN],
+             "film": [py, "-c", FILM, work], "rehearsal": [py, "-m", "whatifs.cli", "rehearsal"]}
+    bad = []
+    for k in PROOF:
+        ok, said = _sh(steps[k], timeout=5400 if k == "rehearsal" else 900, env=env); print(f"proof {k}:", "green" if ok else "RED", flush=True)
+        if not ok: bad.append(f"{k} ({(said.strip().splitlines() or ['no word'])[-1][:140]})")
+    return bad
+
+
+def _num(v): return tuple(int(x) for x in re.findall(r"\d+", v)[:4])
+
+
+def _fits(v, bounds):
+    """Whether a version stands inside our bounds (>=, <=, <, >, ==, !=), read as numbers."""
+    for b in bounds:
+        m = re.fullmatch(r"(>=|<=|==|!=|<|>|~=)\s*(\S+)", b.strip())
+        if not m: continue
+        a, w = _num(v), _num(m[2]); op = m[1]
+        if op == ">=" and a < w or op == "<=" and a > w or op == "<" and a >= w or op == ">" and a <= w or op == "==" and a != w or op == "!=" and a == w: return False
+    return True
+
+
+def nearest(old, versions, bounds=()):
+    """The versions to try for a library whose exact one is gone, nearest first (the next newer one before the next older one at the same distance), inside our bounds."""
+    vs = sorted({v for v in versions if v != old and _fits(v, bounds) and re.fullmatch(r"[\d.]+", v)}, key=_num); at = sum(_num(v) < _num(old) for v in vs)
+    return sorted(vs, key=lambda v: (at - vs.index(v) - 1 if _num(v) < _num(old) else vs.index(v) - at, _num(v) < _num(old)))
+
+
+def _versions(name):
+    """The versions the index gives today (pip's own word)."""
+    ok, said = _sh([sys.executable, "-m", "pip", "index", "versions", name] + (["--index-url", CPU] if name == "torch" else []), timeout=120)
+    m = re.search(r"Available versions:\s*(.+)", said); return [v.strip() for v in m[1].split(",")] if ok and m else []
+
+
+def had(old):
+    """The libraries of the list whose exact version the index no longer gives (taken back), found one at a time from pip's own words."""
+    gone, rest, tmp = [], {n: v for n, v in old.items() if n != "torch"}, os.path.join(os.environ.get("RUNNER_TEMP") or "/tmp", "lock_had.txt")
+    for _ in range(12):
+        _write(tmp, rest); ok, said = _sh([sys.executable, "-m", "pip", "install", "-q", "--dry-run", "--ignore-installed", "--no-deps", "-r", tmp], timeout=600)
+        m = re.search(r"No matching distribution found for ([A-Za-z0-9_.\-]+)==", said)
+        if ok or not m: break
+        gone.append(plain(m[1])); rest.pop(plain(m[1]), None)
+    if "torch" in old:
+        ok, said = _sh([sys.executable, "-m", "pip", "install", "-q", "--dry-run", "--ignore-installed", "--no-deps", f"torch=={old['torch']}", "--index-url", CPU], timeout=600)
+        if not ok and "No matching distribution" in said: gone.append("torch")
+    return gone
+
+
+def _text_of(got): return "# The exact version of everything our machines install, direct or pulled in (Python 3.11). Made by tools/lock.py make on a fresh machine; never by hand.\n" + "".join(f"{n}=={got[n]}\n" for n in sorted(got))
+
+
+def _changes(old, new): return [f"{n} {old.get(n, '-')} -> {new.get(n, '-')}" for n in sorted(set(old) | set(new)) if old.get(n) != new.get(n)]
+
+
+def _on(key, default="TRUE"):
+    try:
+        sys.path.insert(0, ROOT); from whatifs.core import S
+        return str(S(key) or default).strip().upper() not in OFF
+    except Exception as e: print(f"{key} could not be read ({type(e).__name__})", flush=True); return default not in OFF
+
+
+def _say(line):
+    """The dashboard's one line: written only when it changes (an empty one when nothing waits). Never a mail, never a card."""
+    sys.path.insert(0, ROOT); from whatifs.core import S, set_setting
+    if str(S(WAITS) or "") != line: set_setting(WAITS, line)
+
+
+def _mark(how):
+    try:
+        sys.path.insert(0, ROOT); from whatifs import decided as DC; DC.mark("LOCK_ON", "", {"list": how})
+    except Exception as e: print("the renewal's mark was not written:", type(e).__name__, flush=True)
+
+
+def due(now=None):
+    """Mondays, or when the renewal left no mark for eight days (its first week too)."""
+    import datetime as dt
+    now = now or dt.datetime.now(dt.timezone.utc)
+    if now.weekday() == 0: return True
+    try:
+        sys.path.insert(0, ROOT); from whatifs.core import store
+        since = (now - dt.timedelta(days=8)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return not [r for r in store().rows("Decided_Traces") if r.get("id") == "LOCK_ON" and str(r.get("ts") or "") >= since]
+    except Exception as e: print("the renewal's last mark could not be read:", type(e).__name__, flush=True); return False
+
+
+def road(text, changes):
+    """The road the program takes for its own small repairs (tools/repair.py): a branch, the whole suite on Checks, the merge; only while AUTO_MERGE_REPAIRS is TRUE.
+    True when the new list is merged; False leaves the old list as it is."""
+    from tools import repair as REP
+    if str(REP._setting("AUTO_MERGE_REPAIRS", "FALSE")).strip().upper() not in ("TRUE", "YES", "1", "ON"): return False
+    import time
+    br = f"lock-renew-{time.strftime('%Y%m%d%H%M')}"; git = lambda *a: subprocess.run(["git", *a], cwd=ROOT, check=False).returncode == 0
+    if not git("checkout", "-b", br): return False
+    with open(os.path.join(ROOT, FILE), "w", encoding="utf-8", newline="\n") as f: f.write(text)
+    if not (git("-c", "user.name=repair-bot", "-c", "user.email=bot@users.noreply.github.com", "commit", "-am", "renew constraints.txt: " + ", ".join(changes)[:200]) and git("push", "origin", br)): return False
+    if not REP._suite_green(br): git("push", "origin", "--delete", br); return False
+    subprocess.run(["gh", "pr", "create", "--title", "Renew constraints.txt", "--head", br, "--body", "The weekly renewal (tools/lock.py renew): the newest versions inside our bounds passed the "
+                    "small proof (imports, a picture, the speech reader, a joined film, the free rehearsal) and the whole suite.\n\n" + "\n".join(changes[:60])], cwd=ROOT, check=False)
+    if subprocess.run(["gh", "pr", "merge", br, "--squash", "--delete-branch"], cwd=ROOT, check=False).returncode: git("push", "origin", "--delete", br); return False
+    return True
+
+
+def renew(out):
+    """Once a week: the newest versions inside our bounds in rooms of their own, the small proof there. All green: the new list goes by the road of the small repairs (when it is
+    switched on). A version of today's list that is gone (taken back): that library alone goes to its nearest version that passes. Else the old list stays and ONE line waits on
+    the dashboard. Returns what became of the list."""
+    if not _on("LOCK_ON"): print("LOCK_ON is FALSE: no list is kept, so none is renewed", flush=True); return "off"
+    old, got, why, new = kept(), None, "", {}
+    try: py = make(os.path.join(out, "newest")); new = kept(open(os.path.join(out, "newest", FILE), encoding="utf-8").read())
+    except (subprocess.CalledProcessError, SystemExit) as e: py, why = None, f"the newest versions do not install together ({str(e)[:100]})"
+    if py and new != old:
+        bad = proof(py, os.path.join(out, "newest", "proof")); got = None if bad else new; why = why or (f"their proof failed: {bad[0]}" if bad else "")
+    gone = [] if got else had(old); bounds = named()
+    if gone and not got:
+        trial = dict(old)
+        for name in gone:
+            for k, v in enumerate(nearest(old.get(name, ""), _versions(name), sorted(bounds.get(name, ())))[:3]):
+                room = os.path.join(out, f"try-{name}-{k}"); os.makedirs(room, exist_ok=True); pin = os.path.join(room, "pin.txt"); _write(pin, {**{n: x for n, x in trial.items() if n != name}, name: v})
+                try: py2 = make(room, pin)
+                except (subprocess.CalledProcessError, SystemExit): continue
+                if not proof(py2, os.path.join(room, "proof")): trial[name] = v; break
+            else: why = f"{name} {old.get(name)} is gone and no version near it passes"; trial = None; break
+        got = trial
+    changes = _changes(old, got or new)
+    if got and got != old:
+        if road(_text_of(got), changes): _say(""); _mark("renewed"); return "renewed"
+        why = why or "proven, and the road of the small repairs is switched off (AUTO_MERGE_REPAIRS)"
+    more = f" and {len(changes) - 5} more" if len(changes) > 5 else ""
+    _say((f"newer versions wait: {', '.join(changes[:5])}{more} ({why})" if changes else f"newer versions wait: {why}" if why and gone else "")[:300])
+    _mark("kept"); return "kept"
 
 
 if __name__ == "__main__":
     do, at = (sys.argv[1:] + ["", ""])[:2]
     if do == "make": make(at)
-    elif do == "hear": sys.exit(hear(at))
-    elif do == "speak": speak(at)
+    elif do == "renew": print("renewal:", renew(at or os.path.join(os.environ.get("RUNNER_TEMP") or "/tmp", "renew")), flush=True)
+    elif do == "due": print("due=" + ("yes" if due() else "no"), flush=True)
     elif do == "gate": gate()
-    else: sys.exit(__doc__)
+    else: sys.exit(USAGE)
