@@ -522,6 +522,7 @@ def _look_for(row, rec, now):
             if not SH._as_long(row, f.get("sec")) or f and SH._other_cut(row, f): vid = ""      # nor is an older cut of it (25 Dec 2026)
         if vid: PUB._ledger_add(vid, "short", "", said, now)      # 24 Dec 2026: a title proves no file - no fingerprint, so the public door stays shut for it and he is told (publicdoor.record_adopted)
     if not vid: return False
+    PUB.fresh(vid)
     out = (rec or {}).get("state") != SENDING and (PUB.yt_read(vid) or {}).get("privacy") == "public"      # everyone sees it already (a Sheet put back to an older copy): there is no door left to ask
     if not out and HB.by_hand(row) and ST.told(row) and not DOOR.hand_vid(sid): DOOR.record_hand(sid, vid, own=True)      # the late upload of a job that died: hand_late has just looked, no other one is there
     if out: PUB.seen_public(vid, now)
@@ -725,7 +726,7 @@ def _extras_youtube(vid, rc, row, cov, got, first, now, was_paid=""):
         else:
             left = 0 if FAKE else max(0.0, S("SHORT_THUMB_WAIT_S", float) - _VISIT_WAITED[0]) if first else 0      # the cell is the visit's budget, not each upload's
             while not got.get("processed") and left >= POLL_S:
-                time.sleep(POLL_S); left -= POLL_S; _VISIT_WAITED[0] += POLL_S; got = PUB.yt_read(vid) or got
+                time.sleep(POLL_S); left -= POLL_S; _VISIT_WAITED[0] += POLL_S; PUB.fresh(vid); got = PUB.yt_read(vid) or got
             if got.get("processed"):
                 ok = PUB.yt_thumbnail(vid, cov)
                 rc["thumbnail"] = [SENT, "set after processing had succeeded"] if ok else [OFF, COVER_NOT_YET] if ok is None else [REFUSED, "YouTube refused the thumbnail (custom thumbnails need a phone-verified channel)"]
@@ -812,6 +813,7 @@ def _youtube(row, path, digest, cov, tx, rec, now):
     if gated: body["status"]["privacyStatus"] = "private"; want.pop("privacy", None)      # the gate's own receipt judges that row, never compare
     elif gated is None: want.pop("privacy", None)                                   # CG-1: HD_Wait unread - `compare` is not asked about the privacy this pass
     if not (rec or {}).get("receipts") and DOOR.hand_in(row["id"]) == vid: PUB.yt_dress(vid, body)      # row L36: put up by a person (our own upload has its words), it bears the file's name and nothing else yet; a refusal raises: it stays private, asked again
+    PUB.fresh(vid)
     got = PUB.yt_read(vid); rc = dict((rec or {}).get("receipts") or {}); was_paid = (rc.get("paid") or [""])[0]
     rc.update(compare("youtube", want, got) if got else {k: [SENT, "the upload could not be read back"] for k in want})
     if gated is False and got.get("privacy") == "private" and not REACH.waking(vid):      # asked public, came back private: the lock - the detector alerts and production pauses (a gated Short: hdgate.go_public reads it; unread: not judged)
@@ -1580,6 +1582,7 @@ def _off_the_row(row, now):
             if DOOR.hand_vid(row["id"]) != nid and not any(str(r.get("yt_id")) == nid for r in store().rows(PUB.LEDGER)):
                 if why := _typed(row, m, recs.get(p) or {}, now): return why
                 continue
+        if p == "youtube": PUB.fresh(nid)
         up = p != "youtube" or (PUB.yt_read(nid) or {}).get("privacy") == "public"      # ours and still private: the pass goes on with it and opens it
         _save(row["id"], p, now, native_id=nid, note=ON_ROW, **(dict(state=DONE, checked=iso(now)) if up else dict(state=OPEN, sent={"status": {"privacyStatus": "private"}}))); log(f"Short {row['id']}: {NAMES[p]}: {ON_ROW}: not sent again", "WARN", row["id"])
     return ""
