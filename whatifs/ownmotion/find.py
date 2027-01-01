@@ -95,6 +95,10 @@ def _pick(m, core):
         q = lb == i; s = (q & core).sum()
         if s > .45 * st[i, 4] or s > .30 * core.sum(): o |= q.astype(np.uint8)
     return o
+EDGE = .075      # so much skin, in radii of the head, must lie between an eye and the outline of the face
+def alive(feats):
+    """can one face in this scene change? feats: what features() gave for each person. Two eyes of somebody, or an eye and a mouth seen from the side"""
+    return any([f["kind"] for f in F].count("eye") + any(f["kind"] == "mouth" for f in F) > 1 and any(f["kind"] == "eye" for f in F) for F in feats)
 def features(im, p, K, inside=False):
     """im: the painting, K of its dots for one unit. -> [{kind, i, box (dots), m (0..255), ink}] ; the list is empty when the face stays as it is painted"""
     H, W = im.shape[:2]; h = p["head"]; r = p["size"]; O = []; g = cv2.GaussianBlur(im, (0, 0), max(.6, .5 * K)).astype(np.float32); hx = [int(max(0, v * K)) for v in h]; hd = g[hx[1]:hx[3], hx[0]:hx[2]]
@@ -142,7 +146,7 @@ def features(im, p, K, inside=False):
         x0, y0, x1, y1 = _grow(b, .30, K, W, H); c = g[y0:y1, x0:x1]; yy, xx = np.mgrid[y0:y1, x0:x1]; bw, bh = (b[2] - b[0]) * K, (b[3] - b[1]) * K; e = .10 * max(bw, bh) + 1.5 * K; core = (xx > b[0] * K - e) & (xx < b[2] * K + e) & (yy > b[1] * K - e) & (yy < b[3] * K + e); ring = ~core; ground = np.median(c[ring], 0) if ring.sum() > 20 else skin; d = np.linalg.norm(c - ground, axis=2); th = max(30., .20 * np.linalg.norm(skin)); dark = ground.mean() < .45 * sl   # dark: a mouth in a beard
         m = _pick((d > th) & (taken[y0:y1, x0:x1] == 0), core) & core.astype(np.uint8)
         ys, xs = np.where(m > 0)
-        if .15 * bw * bh < m.sum() < .86 * core.sum() and m.sum() < .92 * (np.ptp(ys) + 1) * (np.ptp(xs) + 1):      # a full square is a piece of the picture, not a mouth
+        if .15 * bw * bh < m.sum() < .86 * core.sum() and (np.ptp(ys) < .4 * np.ptp(xs) or m.sum() < .92 * (np.ptp(ys) + 1) * (np.ptp(xs) + 1)):      # a full square is a piece of the picture, not a mouth; a flat line may be one
             cs, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); m = cv2.drawContours(m.copy(), cs, -1, 1, -1); near = cv2.dilate(m, np.ones((3, 3), np.uint8), iterations=max(1, int(1.1 * K))); in_ = cv2.erode(m, np.ones((3, 3), np.uint8)); al = np.maximum(np.clip(d / th * 1.1 - .25, 0, 1) * near, in_); ys, xs = np.where(m > 0); O.append(dict(kind="mouth", i=0, x0=x0, y0=y0, a=(al * 255).astype(np.uint8), box=[x0 + xs.min(), y0 + ys.min(), x0 + xs.max() + 1, y0 + ys.max() + 1], ink=[14., 11., 12.], beard=bool(dark)))
     E = [o for o in O if o["kind"] == "eye"]; n = len(E)
     if n == 2:      # two eyes of one face are about equally high: what one has more on top is its brow
@@ -162,5 +166,10 @@ def features(im, p, K, inside=False):
         if o["kind"] == "mouth" or o["i"] >= len(p[o["kind"] + "s"]): continue
         b = p[o["kind"] + "s"][o["i"]]; t, v = max(b[2] - b[0], b[3] - b[1]) * K, o["box"]; w, h = v[2] - v[0], v[3] - v[1]
         if max(w, h) > 1.75 * t + .05 * r * K or max(w, h) < .5 * t or o["kind"] == "eye" and w > 1.5 * h and b[2] - b[0] < b[3] - b[1] or math.hypot((v[0] + v[2] - (b[0] + b[2]) * K) / 2, (v[1] + v[3] - (b[1] + b[3]) * K) / 2) > .9 * t + .05 * r * K: n = -1
+    E = sorted((o for o in O if o["kind"] == "eye"), key=lambda o: o["box"][0])
+    for o, s in zip(E, (-1, 1)) if len(E) == 2 else ():      # the far eye of a turned head lies at the outline: moved, it would slide off the face
+        v = o["box"]; row = (np.linalg.norm(g[int(v[1] + .3 * (v[3] - v[1])):int(v[1] + .7 * (v[3] - v[1])) + 1] - skin, axis=2) < .25 * np.linalg.norm(skin)).mean(0) > .5; x, k = (v[2] + 4 if s > 0 else v[0] - 5), 0
+        while 0 < x + s * k < W and row[x + s * k] and k < rk: k += 1
+        if k + 4 < EDGE * rk: n = -1
     if sum(o["kind"] == "brow" for o in O) == 1 and len(p["brows"]) == 2 and len(p["eyes"]) == 2: O = [o for o in O if o["kind"] != "brow"]      # one brow alone never moves: the other one would stay behind
     return O if n == len(p["eyes"]) else [o for o in O if o["kind"] == "mouth"]

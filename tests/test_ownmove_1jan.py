@@ -123,6 +123,22 @@ def test_the_view_in_a_round_glass_slides_and_the_glass_stays(room):
     dark = lambda v: v[100:140, 312:329].mean((0, 2)); mid = lambda v: float(np.average(np.arange(17), weights=np.maximum(0, (dark(v).max() + dark(v).min()) / 2 - dark(v)))); assert abs(mid(a) - mid(b)) < 1 and dark(b).min() < dark(b).max() - 20      # and so do its lines
 
 
+def _turned(im, x, far):
+    """The face drawn anew, half turned away: one eye in the middle, the other one at far, grown together with a slanting brow."""
+    cv2.circle(im, (x, 215), 84, SKIN, -1, cv2.LINE_AA)
+    for c, s in ((x + 4, -1), (x + far, 1)): cv2.ellipse(im, (c, 212), (8, 16), 0, 0, 360, LINE, -1, cv2.LINE_AA); cv2.line(im, (c - 4 * s, 196), (c + 9 * s, 176), LINE, 8, cv2.LINE_AA)
+    cv2.line(im, (x + 24, 262), (x + 44, 262), LINE, 6, cv2.LINE_AA)
+
+
+def test_a_scene_in_which_no_face_can_be_moved_whole_is_refused_by_the_program(room):
+    """1 Jan 2027: of a face turned away the far eye was taken in two pieces and slid off the face. Such a face stays as it is painted, and a scene without one face that can change is not ours."""
+    d, n = room; im = picture(); e = eye()
+    for p, x in zip(e["people"], (380, 900)): _turned(im, x, 75); p.update(eyes=[[x - 4, 196, x + 12, 228], [x + 67, 196, x + 83, 228]], brows=[[x - 9, 172, x + 12, 200], [x + 67, 172, x + 88, 200]], mouth=[x + 21, 259, x + 47, 265])
+    OM._engine(); import find; at = lambda im_, p: [f["kind"] for f in find.features(im_, {**p, "size": 92.0}, 1.0)]; assert at(im, e["people"][0]) in ([], ["mouth"]) and at(picture(), _seen(380, 1)).count("eye") == 2
+    m = "own_face"; assert _again(d, n, m, "One of them looks at the other, amazed.", eye())["act"] == "look"; json.dump(e, open(os.path.join(d, m + ".eye.json"), "w"))      # with its whole faces the same scene is ours
+    cv2.imwrite(os.path.join(d, m + ".png"), im); _run(d, "cut.py", d, m); rep = json.load(open(os.path.join(d, "layers", m + ".json"))); assert rep["act"] == "" and "no face" in rep["why"]
+
+
 def test_a_joint_outside_the_outline_is_a_no(room):
     d, n = room; m = "own_bad"; e = eye("raise_hand", (300, 200), 0); e["people"][0]["arms"][0].update(elbow=[268, 560], hand=[262, 640], wrist=[264, 610])
     rep = _again(d, n, m, "One of them raises a hand.", e); assert rep["act"] == "" and "arm" in rep["why"]
