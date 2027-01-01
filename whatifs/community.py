@@ -501,5 +501,49 @@ def _reply_answer(row, choice):
     if not PUB.yt_reply(p[1], r["draft"]): return "the reply could not be posted: try again later"
     st.update("Comment_Queue", "comment_id", p[1], {"status": "REPLIED", "replied_at": iso()}); return "your reply is posted"
 
+# ---------------------------------------------------------------- Job 94 (e): the hole in a film's rule, told back as a story of its own
+HOLE_D, HOLE_KIND, HOLE_FIT = 5, "hole", 2      # five days after the film; its row on tab Stories (one a month, id YYYY-MM); so many telling words of the hole a liked comment shares to fit it
+YOU_SAID = "THIS TIME tell this story of its own: viewers of our film '{title}' found what nobody in it says. You said: {hole_l}. Tell what happens when he does exactly that; the film's rule stays as it is. Name no viewer and copy no viewer's words."
+WHAT_IF = "THIS TIME tell this story of its own: our film '{title}' has a way round its own rule that nobody in it says. What if he had known it: {hole_l}? Tell what happens when he does; the film's rule stays as it is."
+
+
+def _hole_of(lid):
+    """The hole its paper names (comicwrite.on_paper), "" = none."""
+    from whatifs import comicfilm as CF, storyshort as ST
+    r = next((x for x in ST.rows(CF.PAPER) if str(x.get("id")) == str(lid)), None)
+    try: d = json.loads((r or {}).get("json") or "{}")
+    except ValueError: return ""
+    for x in (d, d.get("paper") if isinstance(d, dict) else None, *(v for v in (d.values() if isinstance(d, dict) else ()) if isinstance(v, dict))):
+        if isinstance(x, dict) and str(x.get("hole") or "").strip(): return " ".join(str(x["hole"]).split())[:240]
+    return ""
+
+
+def hole_order(now=None, fetch=None):
+    """Job 94 (e): the free order of ONE planned own-story place, at most one a month: the newest long film public for HOLE_D days whose paper names a hole. A liked comment under it that
+    fits the hole gives 'You said ...', else 'What if he had ...'. Its words are the hole's own: no viewer's name and no viewer's words go on. {"say", "hole_of", "from"} or None."""
+    from whatifs import shown as SHOWN, storyshort as ST
+    now = now or now_utc(); month = now.strftime("%Y-%m")
+    try:
+        if any(str(r.get("id")) == month for r in ST.rows(HOLE_KIND)): return None
+        for f, t in SHOWN.long_films(now):
+            if now - t < dt.timedelta(days=HOLE_D): continue
+            hole = _hole_of(f.get("id"))
+            if not hole: continue
+            try: kept, _drop = sift((fetch or fetch_comments)(f["yt_id"]), stems(hole))
+            except Exception as e: log(f"the comments under film {f.get('id')} were not read for its hole ({scrub(e)[:100]})", "WARN"); kept = []
+            fits = any(int(c.get("likes") or 0) >= 1 and len(stems(c.get("text")) & stems(hole)) >= HOLE_FIT and not BAD.search(str(c.get("text") or "")) for c in kept)
+            low = hole[0].lower() + hole[1:] if hole else hole; low = low.rstrip(" .?!")
+            say = (YOU_SAID if fits else WHAT_IF).format(title=" ".join(str(f.get("title") or "").split())[:100], hole_l=low)
+            return {"say": say, "hole_of": str(f.get("id")), "from": "comment" if fits else "what_if"}
+    except Exception as e: log(f"no hole of a film was read this time ({type(e).__name__}: {scrub(e)[:100]})", "WARN")
+    return None
+
+
+def hole_taken(order, ep, now=None):
+    """The month's one place is taken by this order (its row on tab Stories)."""
+    from whatifs import setplan as SPL
+    now = now or now_utc(); SPL._row(HOLE_KIND, now.strftime("%Y-%m"), now, short_id=str(ep), json=json.dumps({"hole_of": order.get("hole_of"), "from": order.get("from")}))
+
+
 def register():
     NT.register("comment_reply", on_answer=_reply_answer)
