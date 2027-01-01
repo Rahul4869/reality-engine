@@ -1,8 +1,8 @@
-"""The clip judge's small proof: real clips with planted faults beside sound ones, put to him in the very question a film puts (paintalive.look). See docs/CURRENT/SYSTEM.md.
-    python -m tools.deed_proof FOLDER          draws the sheets and the question into FOLDER/proof and asks nobody: free
-    python -m tools.deed_proof FOLDER --ask    asks the real judge once (the price is printed first); it needs the keys of the machine it runs on
-FOLDER/rows.json = [{"clip", "painting", "deed", "code": what code ordered (words), "expect": "pass" | "weak" | "no"}]; "no" = broken or another deed. Of the sound ones four are also planted:
-another scene's clip under this painting, the clip slowed to almost nothing, a part of the picture wiped out halfway, a ring of another colour grown on the head of the picture's middle."""
+"""The clip judge's small proof: real clips with planted faults beside sound ones, put to him in the very question a film puts (paintalive.look). See docs/CURRENT/SYSTEM.md."""
+# python -m tools.deed_proof FOLDER          draws the sheets and the question into FOLDER/proof and asks nobody: free
+# python -m tools.deed_proof FOLDER --ask    asks the real judge once (the price is printed first); it needs the keys of the machine it runs on
+# FOLDER/rows.json = [{"clip", "painting", "deed", "code": what code ordered (words), "expect": "pass" | "weak" | "no"}]; "no" = broken or another deed. Of the sound ones four are also planted:
+# another scene's clip under this painting, the clip slowed to almost nothing, a part of the picture wiped out halfway, a ring of another colour grown on the head of the picture's middle.
 import base64, json, os, sys
 
 import cv2, numpy as np
