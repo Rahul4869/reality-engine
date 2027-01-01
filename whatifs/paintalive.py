@@ -956,7 +956,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
         room = _purse(max(0.0, min(film_usd() - spent, share_usd(n), FM.credit_left())), lambda inr: CF._fits(p, (inr if cap is None else min(inr, cap)) + last + FP.short_inr(), "pictures"))      # past the free credit a clip is this film's rupees, its even share at most: never those of its own check, which asks its most, and of its Short
     from whatifs import movers as MV
     film_ = any(FP.flows(x) for _i, _j, x in views(painted["plans"])) and not up and not film and not instead      # a long film's own asking: only there another maker takes over
-    alone = MV.list_() == [MV.MODAL]; own_on = film_ and not alone and MV.own_stands(); idle = film_ and _off(p, take)      # the machine is not asked at all
+    alone = MV.list_() == [MV.MODAL]; own_on = (film_ or up and not instead and MV.own_up()) and not alone and MV.own_stands(); idle = film_ and _off(p, take)      # the machine is not asked at all
     jobs, keep, line = [], {}, {}; rich = 0      # so many great moments the film's own purse carries: they need no free credit
     flowing = any(FP.flows(x) for _i, _j, x in views(painted["plans"])); first_lot = flowing and not up and not instead and not (had or {}).get("lot")
     if (had or {}).get("lot"): out["lot"] = True
@@ -999,7 +999,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
         j = {"key": key, "secs": row[2], "w": CLIP_H if up else CLIP_W, "h": CLIP_W if up else CLIP_H, "tries": 1, "looked": True, "sharp": True}
         if key in own or (row[1] in dear if flowing else key not in closed and sum(x["key"] not in own and bool(x.get("great")) for x in jobs) < rich): j["great"] = True
         elif idle or not _room([x for x in jobs if not (x.get("great") or x.get("beyond"))] + [j], room):
-            if next_ or (own_on and (idle or not short)): j["beyond"] = True      # the machine is not asked for it: it is the next maker's
+            if next_ or (own_on and (idle or not short or up and room <= 0)): j["beyond"] = True      # the machine is not asked for it: it is the next maker's
             elif not short: break
             else: j["great"] = j["spill"] = True      # the month's machine does not reach this scene: it is bought instead, never left a still
         if row[0] == "pic": j.update(first=os.path.join(wd, row[1]), words=words([texts.get(row[1], ("", ""))[1]]))
@@ -1298,24 +1298,35 @@ def there(plan, wd):
 PHONE_USD, PHONE_MIN = 1.2, 25      # one phone Short's share of the machine, and the minutes its job must still have
 
 
+def free_up(lid, shots=None):
+    """Can our own movement (whatifs/ownmove.py) move this Short whole, for nothing? shots = the film's shots it would show. True only where it stands, the blind look has passed upright paintings (ownmove.UPRIGHT) and so many of these
+    very shots are ours that the Short may go out (MOVING_LEAST). Without shots it is a no: most scenes of a film are not ours, and upright paintings are not bought for a Short that could never move. Reads words only; never raises."""
+    try:
+        from whatifs import flowplan as FP, movers as MV
+        if not shots or not MV.own_up(): return False
+        return MV._own().share([{"words": FP.words(s, 0.0, float(s.get("secs") or 0)), "secs": float(s.get("secs") or 0), "w": CLIP_H, "h": CLIP_W} if isinstance(s, dict) and s.get("flow") else {} for s in shots]) >= MOVING_LEAST
+    except Exception as e: log(f"whether our own movement could move a Short of {lid} was not known ({type(e).__name__}): it does not", "INFO", lid); return False
+
+
 def phone(p, ups, script, wd, keep, fits, take=None, ask=None, film=None, again=False):
     """A phone Short's own views really move, each as it is staged for the phone: asked once a Short (p = its record: its mark is kept before the machine is asked). Every no is a view as it was. The answer: how much of the Short really moves."""
     from whatifs import freemotion as FM, setfilm as SF, shorts2 as SH
-    one, known, had = {"id": p["ep"]}, None, None
+    one, known, had = {"id": p["ep"]}, None, None; shots_ = (script.get("painted") or {}).get("shots") or []; free = lambda: free_up(film, [shots_[x["at"]] if isinstance(x.get("at"), int) and 0 <= x["at"] < len(shots_) else None for _i, _j, x in views(ups)])
     if again:      # K37: the second try asks only for what still stands; what came home stays
         try: had = json.loads((SF._rows(one).get("alive") or {}).get("json") or "{}").get("alive"); had and SF._back(one, wd, "alive")
         except Exception as e: log(f"the moving pictures of {p['ep']} did not come down ({type(e).__name__})", "WARN", p["ep"])
     if p.get("alive_asked") and not again:
         try: known = json.loads((SF._rows(one).get("alive") or {}).get("json") or "{}").get("alive"); known and SF._back(one, wd, "alive")
         except Exception as e: log(f"the moving pictures of {p['ep']} did not come down ({type(e).__name__})", "WARN", p["ep"])
-    elif on() and (take is not None or (all(os.environ.get(k) for k in FM.KEYS) and FM._py())) and (SH.time_left_min() is None or SH.time_left_min() >= PHONE_MIN) and short_usd() >= _price("SHORT_USD") - 1e-9:      # the long films first; a Short moves whole or is not made
+    elif on() and (SH.time_left_min() is None or SH.time_left_min() >= PHONE_MIN) and ((money := (take is not None or (all(os.environ.get(k) for k in FM.KEYS) and FM._py())) and short_usd() >= _price("SHORT_USD") - 1e-9) or free()):      # the long films first; a Short moves whole or is not made. Without the machine's dollars only one that our own movement carries whole
         try:
             from whatifs import flowplan as FP
-            looks = looks_inr(1, all(FP.flows(x) for _i, _j, x in views(ups))); room = max(0.0, min(PHONE_USD * max(1, int(p.get("tries") or 1)) - FM.spent_usd(p["ep"]), FM.credit_left(), short_usd()))      # its machine is the month plan's own line (governor.shorts_carried), not its film's stop
+            looks = looks_inr(1, all(FP.flows(x) for _i, _j, x in views(ups))); room = max(0.0, min(PHONE_USD * max(1, int(p.get("tries") or 1)) - FM.spent_usd(p["ep"]), FM.credit_left(), short_usd())) if money else 0.0      # its machine is the month plan's own line (governor.shorts_carried), not its film's stop
             if fits(looks):
-                painted = script.get("painted") or {}; shots = painted.get("shots") or []; left = 0 if p.get("great_asked") else great_most() - int((painted.get("alive") or {}).get("great") or 0)
+                painted = script.get("painted") or {}; shots = shots_; left = 0 if p.get("great_asked") or not money else great_most() - int((painted.get("alive") or {}).get("great") or 0)
                 p["alive_asked"] = p["great_asked"] = True; keep()      # its one bought scene is asked for once, however often the machine is
                 known = order(one, {**script, "painted": {**painted, "plans": [[x] for x in ups], "shots": [shots[x["at"]] if isinstance(x.get("at"), int) and 0 <= x["at"] < len(shots) else {} for x in ups]}}, wd, take, ask, room, up=True, had=had, film=(film, left, lambda inr: fits(inr + looks)) if film else None)
+                if one.get("own_lands"): p["own_lands"] = one["own_lands"]      # the seconds of its blows, for its sound
         except Exception as e: log(f"the phone version of {p['ep']} is drawn without clips of its own ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["ep"])
     if had: known = {**had, **(known or {}), "views": {**(had.get("views") or {}), **((known or {}).get("views") or {})}}
     own = (known or {}).get("views") or {}      # only a view whose own clip was asked for and failed may borrow the film's wide scene

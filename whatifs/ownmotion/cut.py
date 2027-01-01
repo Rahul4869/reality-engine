@@ -3,7 +3,7 @@ python cut.py FOLDER NAME ... reads NAME.png, NAME.eye.json, NAME.json and write
 import sys, os, json, time, urllib.request, numpy as np, cv2, torch
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import ask, find
 from PIL import Image
-TW = int(os.environ.get("TEXW", "3344")); TH = round(TW * 941 / 1672); T0 = time.time(); EL = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)); torch.set_num_threads(os.cpu_count() or 2)
+VW, VH = (int(v) for v in os.environ.get("VIEW", "1280x720").split("x")); MW, MH = (1672, 941) if VW > VH else (941, 1672); TW = int(os.environ.get("TEXW", str(2 * MW))); TH = round(TW * MH / MW); T0 = time.time(); EL = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)); torch.set_num_threads(os.cpu_count() or 2)
 def say(*a): print(round(time.time() - T0), *a, flush=True)
 def get(u, f):
     if not os.path.exists(f): urllib.request.urlretrieve(u, f)
@@ -19,8 +19,8 @@ def load():
     dep = pipeline("depth-estimation", model=at("depth", "depth-anything/Depth-Anything-V2-Small-hf"), device="cpu"); say("models")
 @torch.no_grad()
 def mask(im, box, pos, neg):
-    """im 1672 wide; box and points in units"""
-    h, w = im.shape[:2]; k = w / 1280; b = [v * k for v in box]; mx, my = (b[2] - b[0]) * .10 + 10, (b[3] - b[1]) * .10 + 10; x0, y0, x1, y1 = int(max(0, b[0] - mx)), int(max(0, b[1] - my)), int(min(w, b[2] + mx)), int(min(h, b[3] + my)); c = im[y0:y1, x0:x1, ::-1].copy()
+    """im as large as M (1672 on its long side); box and points in units"""
+    h, w = im.shape[:2]; k = w / VW; b = [v * k for v in box]; mx, my = (b[2] - b[0]) * .10 + 10, (b[3] - b[1]) * .10 + 10; x0, y0, x1, y1 = int(max(0, b[0] - mx)), int(max(0, b[1] - my)), int(min(w, b[2] + mx)), int(min(h, b[3] + my)); c = im[y0:y1, x0:x1, ::-1].copy()
     pt = [[p[0] * k - x0, p[1] * k - y0] for p in pos + neg]; lb = [1] * len(pos) + [0] * len(neg); i = spr(images=Image.fromarray(c), input_points=[[pt]], input_labels=[[lb]], input_boxes=[[[b[0] - x0, b[1] - y0, b[2] - x0, b[3] - y0]]], return_tensors="pt")
     o = sam(**i, multimask_output=False); o = sam(**i, input_masks=o.pred_masks[:, 0].clamp(-20, 20), multimask_output=False); m = torch.nn.functional.interpolate(o.pred_masks[0].float(), size=c.shape[:2], mode="bicubic", align_corners=False)[0, 0]; f = np.zeros((h, w), np.float32); f[y0:y1, x0:x1] = torch.sigmoid(m * 1.5).numpy(); return f, float(o.iou_scores.flatten()[0])
 @torch.no_grad()
@@ -56,8 +56,8 @@ def inside(p):
         if a["ok"]: P += [a["elbow"], a["hand"], [(a["elbow"][0] + a["shoulder"][0]) / 2, (a["elbow"][1] + a["shoulder"][1]) / 2]]
     return [v for v in P if b[0] < v[0] < b[2] and b[1] < v[1] < b[3]]
 def hairs(M, b):
-    """the thin dark lines that cross in the middle of a round glass: they belong to the glass and never slide with the view. M 1672 wide, b in units -> mask or None"""
-    k = 1672 / 1280; c, r = ((b[0] + b[2]) / 2 * k, (b[1] + b[3]) / 2 * k), (b[2] - b[0]) / 2 * k; g = cv2.cvtColor(M, cv2.COLOR_BGR2GRAY).astype(np.int16); o = np.zeros(g.shape, np.uint8)
+    """the thin dark lines that cross in the middle of a round glass: they belong to the glass and never slide with the view. M: the sharp painting, 1672 on its long side; b in units -> mask or None"""
+    k = MW / VW; c, r = ((b[0] + b[2]) / 2 * k, (b[1] + b[3]) / 2 * k), (b[2] - b[0]) / 2 * k; g = cv2.cvtColor(M, cv2.COLOR_BGR2GRAY).astype(np.int16); o = np.zeros(g.shape, np.uint8)
     for turn in (False, True):
         q, (x, y) = (g.T, c[::-1]) if turn else (g, c); a, z = int(max(0, x - .9 * r)), int(min(q.shape[1], x + .9 * r)); e = 9; Y = np.arange(max(e, int(y - .05 * r)), min(q.shape[0] - e, int(y + .05 * r))); d = np.array([np.mean(np.minimum(q[v - e, a:z], q[v + e, a:z]) - q[v, a:z] > 14) for v in Y])
         if not len(d) or d.max() < .55: continue
@@ -65,14 +65,14 @@ def hairs(M, b):
     return o if o.any() else None
 def soft(m): return np.clip((m - .35) / .32, 0, 1)
 def one(D, n):
-    im = ask.frame(cv2.imread(f"{D}/{n}.png")); e = json.load(open(f"{D}/{n}.eye.json", encoding="utf-8")); w = json.load(open(f"{D}/{n}.json", encoding="utf-8")); O = f"{D}/layers/{n}"; os.makedirs(D + "/layers", exist_ok=True); t0 = time.time(); act, why = find.check(e, w["words"]); rep = dict(act=act, why=why)
+    im = ask.frame(cv2.imread(f"{D}/{n}.png"), (VW, VH)); e = json.load(open(f"{D}/{n}.eye.json", encoding="utf-8")); w = json.load(open(f"{D}/{n}.json", encoding="utf-8")); O = f"{D}/layers/{n}"; os.makedirs(D + "/layers", exist_ok=True); t0 = time.time(); act, why = find.check(e, w["words"], (VW, VH)); rep = dict(act=act, why=why)
     def done(): rep["cut_s"] = round(time.time() - t0, 1); rep["eye"] = e; json.dump(rep, open(O + ".json", "w"), indent=1, default=float); say(n, rep["act"], rep["why"], rep["cut_s"], "s")
     if not act: return done()
-    if im.shape[1] > 1344: im = cv2.resize(im, (1344, 756), interpolation=cv2.INTER_AREA)
-    h, wd = im.shape[:2]; U = cv2.resize(up4(im), (TW, TH), interpolation=cv2.INTER_AREA); say(n, "sharp"); M = cv2.resize(U, (1672, 941), interpolation=cv2.INTER_AREA); cv2.imwrite(O + "_x.jpg", U, [1, 95]); S, hole = im.copy(), np.zeros((h, wd), np.uint8); SU = U; P = sorted(range(len(e["people"])), key=lambda i: e["people"][i]["near"]); took = np.zeros((941, 1672), np.float32); TQ = []
+    if max(im.shape[:2]) > 1344: im = cv2.resize(im, (1344, 756) if VW > VH else (756, 1344), interpolation=cv2.INTER_AREA)
+    h, wd = im.shape[:2]; U = cv2.resize(up4(im), (TW, TH), interpolation=cv2.INTER_AREA); say(n, "sharp"); M = cv2.resize(U, (MW, MH), interpolation=cv2.INTER_AREA); cv2.imwrite(O + "_x.jpg", U, [1, 95]); S, hole = im.copy(), np.zeros((h, wd), np.uint8); SU = U; P = sorted(range(len(e["people"])), key=lambda i: e["people"][i]["near"]); took = np.zeros((MH, MW), np.float32); TQ = []
     hs = hairs(M, e["deed"]["thing"]["box"]) if act == "aim" else None
     if hs is not None:
-        hole = (cv2.resize(hs, (wd, h), interpolation=cv2.INTER_AREA) > 20).astype(np.uint8) * 255; S = behind(im, hole); SU = patch(S, S, U, hole); M = cv2.resize(SU, (1672, 941), interpolation=cv2.INTER_AREA); L0, L1 = [v.astype(np.float32).mean(2) for v in (SU, U)]; a = np.clip((L0 - L1) / np.maximum(L0, 20) * 1.5, 0, 1) * (cv2.resize(hs, (TW, TH), interpolation=cv2.INTER_LINEAR) / 255.); cv2.imwrite(O + "_h.png", np.dstack([U, (a * 255).astype(np.uint8)])); say(n, "the lines in the glass")
+        hole = (cv2.resize(hs, (wd, h), interpolation=cv2.INTER_AREA) > 20).astype(np.uint8) * 255; S = behind(im, hole); SU = patch(S, S, U, hole); M = cv2.resize(SU, (MW, MH), interpolation=cv2.INTER_AREA); L0, L1 = [v.astype(np.float32).mean(2) for v in (SU, U)]; a = np.clip((L0 - L1) / np.maximum(L0, 20) * 1.5, 0, 1) * (cv2.resize(hs, (TW, TH), interpolation=cv2.INTER_LINEAR) / 255.); cv2.imwrite(O + "_h.png", np.dstack([U, (a * 255).astype(np.uint8)])); say(n, "the lines in the glass")
     for q in e.get("swings") or []:      # what hangs lies before the wall: cut like a person
         if find.num(q.get("box"), 4) and find.num(q.get("top"), 2) and 24 < q["box"][3] - q["box"][1] < 420: TQ.append(q)
     e["swings"] = []
@@ -80,28 +80,28 @@ def one(D, n):
         p = e["people"][i]; oth = [[(q["head"][0] + q["head"][2]) / 2, (q["head"][1] + q["head"][3]) / 2] for j, q in enumerate(e["people"]) if j != i and not (p["head"][0] < (q["head"][0] + q["head"][2]) / 2 < p["head"][2] and p["head"][1] < (q["head"][1] + q["head"][3]) / 2 < p["head"][3]) and e["people"][j]["near"] > p["near"]]
         m, iou = mask(M, p["box"], inside(p), oth); a = soft(m); nb, lb, st, _ = cv2.connectedComponentsWithStats((a > .4).astype(np.uint8))
         if nb > 2: big = 1 + int(st[1:, 4].argmax()); a = a * ~np.isin(lb, [j for j in range(1, nb) if j != big and st[j, 4] < .03 * st[big, 4]])
-        k = 1672 / 1280; on = lambda q: a[int(np.clip(q[1] * k, 0, 940)), int(np.clip(q[0] * k, 0, 1671))] > .4; b = p["box"]; share = float(a.sum() / ((b[2] - b[0]) * (b[3] - b[1]) * k * k)); near = cv2.dilate(a, EL(25)); J = [q for z in p["arms"] if z["ok"] for q in (z["elbow"], z["wrist"], z["hand"])]; out = [q for q in J if near[int(np.clip(q[1] * k, 0, 940)), int(np.clip(q[0] * k, 0, 1671))] < .4]; say(n, i, p["who"], "iou", round(iou, 3), "share", round(share, 2), "joints outside", len(out)); p["iou"], p["share"] = iou, share
+        k = MW / VW; on = lambda q: a[int(np.clip(q[1] * k, 0, MH - 1)), int(np.clip(q[0] * k, 0, MW - 1))] > .4; b = p["box"]; share = float(a.sum() / ((b[2] - b[0]) * (b[3] - b[1]) * k * k)); near = cv2.dilate(a, EL(25)); J = [q for z in p["arms"] if z["ok"] for q in (z["elbow"], z["wrist"], z["hand"])]; out = [q for q in J if near[int(np.clip(q[1] * k, 0, MH - 1)), int(np.clip(q[0] * k, 0, MW - 1))] < .4]; say(n, i, p["who"], "iou", round(iou, 3), "share", round(share, 2), "joints outside", len(out)); p["iou"], p["share"] = iou, share
         if iou < .72 or share < .18 or not on([(p["head"][0] + p["head"][2]) / 2, (p["head"][1] + p["head"][3]) / 2]): rep["act"], rep["why"] = "", f"person {i} could not be cut out cleanly (sureness {iou:.2f}, share {share:.2f})"; return done()
         if out and i == (e["deed"].get("who") or 0) and act.endswith("_hand"): rep["act"], rep["why"] = "", "the arm that should move does not lie where it was told"; return done()
         for z in p["arms"]: z["ok"] = z["ok"] and not any(q in out for q in (z["elbow"], z["wrist"], z["hand"]))
-        cv2.imwrite(f"{O}_p{i}.png", (cv2.resize(a, (TW, TH), interpolation=cv2.INTER_CUBIC).clip(0, 1) * 255).astype(np.uint8)); F = find.features(SU, p, TW / 1280); T = SU
+        cv2.imwrite(f"{O}_p{i}.png", (cv2.resize(a, (TW, TH), interpolation=cv2.INTER_CUBIC).clip(0, 1) * 255).astype(np.uint8)); F = find.features(SU, p, TW / VW); T = SU
         if F:      # the bare face: eyes, brows and mouth painted over with skin, in the head's own cut-out
             x0, y0 = min(f["x0"] for f in F), min(f["y0"] for f in F); x1, y1 = max(f["x0"] + f["a"].shape[1] for f in F), max(f["y0"] + f["a"].shape[0] for f in F); hm = np.zeros((TH, TW), np.uint8)
             for f in F: q = hm[f["y0"]:f["y0"] + f["a"].shape[0], f["x0"]:f["x0"] + f["a"].shape[1]]; q |= np.uint8(f["a"] > 12) * 255
-            g = max(3, int(.03 * p["size"] * TW / 1280)) | 1; hm = cv2.dilate(hm, EL(g)); pad = int(.35 * (x1 - x0)); x0, y0, x1, y1 = max(0, x0 - pad), max(0, y0 - pad), min(TW, x1 + pad), min(TH, y1 + pad); c, cm = SU[y0:y1, x0:x1], hm[y0:y1, x0:x1]; s = min(1., 420 / max(c.shape[:2])); sz = (max(64, int(c.shape[1] * s)), max(64, int(c.shape[0] * s))); f_ = fill(cv2.resize(c, sz, interpolation=cv2.INTER_AREA), (cv2.resize(cm, sz, interpolation=cv2.INTER_AREA) > 0).astype(np.uint8) * 255); f_ = cv2.resize(f_, (c.shape[1], c.shape[0]), interpolation=cv2.INTER_CUBIC); al = cv2.GaussianBlur(cm, (0, 0), 2.)[..., None] / 255.; T = SU.copy(); T[y0:y1, x0:x1] = (c * (1 - al) + f_ * al).astype(np.uint8); p["feat"] = []
+            g = max(3, int(.03 * p["size"] * TW / VW)) | 1; hm = cv2.dilate(hm, EL(g)); pad = int(.35 * (x1 - x0)); x0, y0, x1, y1 = max(0, x0 - pad), max(0, y0 - pad), min(TW, x1 + pad), min(TH, y1 + pad); c, cm = SU[y0:y1, x0:x1], hm[y0:y1, x0:x1]; s = min(1., 420 / max(c.shape[:2])); sz = (max(64, int(c.shape[1] * s)), max(64, int(c.shape[0] * s))); f_ = fill(cv2.resize(c, sz, interpolation=cv2.INTER_AREA), (cv2.resize(cm, sz, interpolation=cv2.INTER_AREA) > 0).astype(np.uint8) * 255); f_ = cv2.resize(f_, (c.shape[1], c.shape[0]), interpolation=cv2.INTER_CUBIC); al = cv2.GaussianBlur(cm, (0, 0), 2.)[..., None] / 255.; T = SU.copy(); T[y0:y1, x0:x1] = (c * (1 - al) + f_ * al).astype(np.uint8); p["feat"] = []
             for j, f in enumerate(F): r_ = SU[f["y0"]:f["y0"] + f["a"].shape[0], f["x0"]:f["x0"] + f["a"].shape[1]]; cv2.imwrite(f"{O}_p{i}_f{j}.png", np.dstack([r_, f["a"]])); p["feat"].append({k_: v for k_, v in f.items() if k_ != "a"})
-        cv2.imwrite(f"{O}_p{i}_t.jpg", T, [1, 95]); took = np.maximum(took, a); m8 = cv2.dilate((cv2.resize(a, (wd, h), interpolation=cv2.INTER_AREA) > .12).astype(np.uint8) * 255, EL(11 if wd > 1000 else 9)); hole = np.maximum(hole, m8); S = behind(im, hole)
-        SU = patch(S, S, U, hole); M = cv2.resize(SU, (1672, 941), interpolation=cv2.INTER_AREA); say(n, "behind", i)
+        cv2.imwrite(f"{O}_p{i}_t.jpg", T, [1, 95]); took = np.maximum(took, a); m8 = cv2.dilate((cv2.resize(a, (wd, h), interpolation=cv2.INTER_AREA) > .12).astype(np.uint8) * 255, EL(11 if max(h, wd) > 1000 else 9)); hole = np.maximum(hole, m8); S = behind(im, hole)
+        SU = patch(S, S, U, hole); M = cv2.resize(SU, (MW, MH), interpolation=cv2.INTER_AREA); say(n, "behind", i)
     if act == "glide":      # the thing that moves as one whole, and what it leaves: the ground where it stood, without its shadow
-        b = e["deed"]["thing"]["box"]; cx, cy, bw, bh = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[2] - b[0], b[3] - b[1]; m, iou = mask(M, b, [[cx, cy], [cx - .22 * bw, cy + .1 * bh], [cx + .22 * bw, cy + .1 * bh]], []); a = soft(m); share = float(a.sum() / (bw * bh * (1672 / 1280) ** 2))
+        b = e["deed"]["thing"]["box"]; cx, cy, bw, bh = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[2] - b[0], b[3] - b[1]; m, iou = mask(M, b, [[cx, cy], [cx - .22 * bw, cy + .1 * bh], [cx + .22 * bw, cy + .1 * bh]], []); a = soft(m); share = float(a.sum() / (bw * bh * (MW / VW) ** 2))
         if iou < .8 or share < .3 or (a * took).sum() > .01 * a.sum(): rep["act"], rep["why"] = "", f"the thing that should glide could not be cut out cleanly (sureness {iou:.2f}, share {share:.2f})"; return done()
-        cv2.imwrite(f"{O}_g.png", (cv2.resize(a, (TW, TH), interpolation=cv2.INTER_CUBIC).clip(0, 1) * 255).astype(np.uint8)); took = np.maximum(took, a); q = (cv2.resize(a, (wd, h), interpolation=cv2.INTER_AREA) > .12).astype(np.uint8) * 255; s = max(3, int(.10 * bh * h / 720)); q = cv2.dilate(q, EL(11)); z = q.copy(); z[s:] = np.maximum(z[s:], q[:-s]); hole = np.maximum(hole, z); say(n, "glides")
+        cv2.imwrite(f"{O}_g.png", (cv2.resize(a, (TW, TH), interpolation=cv2.INTER_CUBIC).clip(0, 1) * 255).astype(np.uint8)); took = np.maximum(took, a); q = (cv2.resize(a, (wd, h), interpolation=cv2.INTER_AREA) > .12).astype(np.uint8) * 255; s = max(3, int(.10 * bh * h / VH)); q = cv2.dilate(q, EL(11)); z = q.copy(); z[s:] = np.maximum(z[s:], q[:-s]); hole = np.maximum(hole, z); say(n, "glides")
     for j, q in enumerate(TQ[:3]):
         b = q["box"]; m, iou = mask(M, b, [[(b[0] + b[2]) / 2, b[1] + .7 * (b[3] - b[1])], [(b[0] + b[2]) / 2, b[1] + .45 * (b[3] - b[1])]], []); a = soft(m)
         if iou < .85 or (a * took).sum() > .01 * a.sum() or a.sum() < .15 * (b[2] - b[0]) * (b[3] - b[1]): continue
         cv2.imwrite(f"{O}_s{len(e['swings'])}.png", (cv2.resize(a, (TW, TH), interpolation=cv2.INTER_CUBIC).clip(0, 1) * 255).astype(np.uint8)); e["swings"].append(q); hole = np.maximum(hole, cv2.dilate((cv2.resize(a, (wd, h), interpolation=cv2.INTER_AREA) > .12).astype(np.uint8) * 255, EL(9))); say(n, "swings", q["what"])
-    hole = cv2.dilate(hole, EL(21 if wd > 1000 else 15)); S = behind(im, hole) if hole.any() else im; SU = patch(S, S, U, hole); cv2.imwrite(O + "_back.jpg", SU, [1, 95])      # the last background: the painted rim of light round a figure goes with the figure
-    d = np.array(dep(Image.fromarray(im[..., ::-1]))["predicted_depth"]).squeeze(); d = (d - d.min()) / max(1e-6, d.max() - d.min()); cv2.imwrite(O + "_depth.png", cv2.resize((d * 255).astype(np.uint8), (836, 470))); done()
+    hole = cv2.dilate(hole, EL(21 if max(h, wd) > 1000 else 15)); S = behind(im, hole) if hole.any() else im; SU = patch(S, S, U, hole); cv2.imwrite(O + "_back.jpg", SU, [1, 95])      # the last background: the painted rim of light round a figure goes with the figure
+    d = np.array(dep(Image.fromarray(im[..., ::-1]))["predicted_depth"]).squeeze(); d = (d - d.min()) / max(1e-6, d.max() - d.min()); cv2.imwrite(O + "_depth.png", cv2.resize((d * 255).astype(np.uint8), (MW // 2, MH // 2))); done()
 if __name__ == "__main__":
     load()
     for n in sys.argv[2:]:

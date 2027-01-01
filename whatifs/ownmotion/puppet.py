@@ -1,11 +1,11 @@
-"""puppet.py: takes painted figures apart and moves them like an animator does. Units everywhere: the painting laid on 1280 x 720.
+"""puppet.py: takes painted figures apart and moves them like an animator does. Units everywhere: the painting laid on 1280 x 720 (an upright one on 720 x 1280).
 Fig = one painted figure (mask, mesh, joints, bones); its drawing follows posed joints. Face = eyes, brows, mouth drawn on the ball of the head and turned with it.
 Stage = camera with depth, layers, light. Nothing here knows a story."""
 import cv2, numpy as np, math, os
 from numba import njit, prange
 cv2.setNumThreads(int(os.environ.get("CVT", "0")) or cv2.getNumberOfCPUs())
-VW, VH = 1280, 720
-SRC = os.environ.get("SRC", "prep/"); TEXW = int(os.environ.get("TEXW", "3344")); TEXH = round(TEXW * 941 / 1672); KX, KY = TEXW / VW, TEXH / VH
+VW, VH = (int(v) for v in os.environ.get("VIEW", "1280x720").split("x"))      # a wide painting, or 720x1280: an upright one for the phone
+SRC = os.environ.get("SRC", "prep/"); TEXW = int(os.environ.get("TEXW", "3344" if VW > VH else "1882")); TEXH = round(TEXW * (941 / 1672 if VW > VH else 1672 / 941)); KX, KY = TEXW / VW, TEXH / VH
 TAU = 2 * math.pi
 def sm(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
 def mix(a, b, u): return a + (b - a) * u
@@ -242,13 +242,13 @@ class Face:
         return S
 # ---------------------------------------------------------------- the stage
 class Cam:
-    def __init__(s, x=640, y=360, z=1., rot=0., sx=0., sy=0., push=0.): s.x, s.y, s.z, s.rot, s.sx, s.sy, s.push = x, y, z, rot, sx, sy, push
+    def __init__(s, x=VW / 2, y=VH / 2, z=1., rot=0., sx=0., sy=0., push=0.): s.x, s.y, s.z, s.rot, s.sx, s.sy, s.push = x, y, z, rot, sx, sy, push
 def lens(a, b, u): return Cam(*[math.exp(mix(math.log(getattr(a, k)), math.log(getattr(b, k)), u)) if k == "z" else mix(getattr(a, k), getattr(b, k), u) for k in ("x", "y", "z", "rot", "sx", "sy", "push")])
 def wet(tex):
     """where the painting may ripple: water and air, not the solid things in them (whatever is brown, grey or skin and thicker than a streak of light)"""
     if not hasattr(tex, "wet"):
-        i = cv2.resize(tex.L[-1], (640, 360), interpolation=cv2.INTER_AREA).astype(np.float32); b, g, r = i[..., 0], i[..., 1], i[..., 2]; ok = ((b - r > 10) | (i.min(2) > 135) | (i.max(2) < 16)).astype(np.uint8) * 255; no = cv2.morphologyEx(255 - ok, cv2.MORPH_OPEN, cv2.getStructuringElement(2, (5, 5))); no = cv2.dilate(cv2.morphologyEx(no, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)), np.ones((7, 7), np.uint8)); tex.wet = cv2.GaussianBlur(1 - no.astype(np.float32) / 255, (0, 0), 3.)
-        for m in getattr(tex, "solid", ()): tex.wet = tex.wet * (1 - cv2.GaussianBlur(cv2.dilate(cv2.resize(m, (640, 360), interpolation=cv2.INTER_AREA), np.ones((5, 5), np.uint8)).astype(np.float32) / 255, (0, 0), 2.))
+        i = cv2.resize(tex.L[-1], (VW // 2, VH // 2), interpolation=cv2.INTER_AREA).astype(np.float32); b, g, r = i[..., 0], i[..., 1], i[..., 2]; ok = ((b - r > 10) | (i.min(2) > 135) | (i.max(2) < 16)).astype(np.uint8) * 255; no = cv2.morphologyEx(255 - ok, cv2.MORPH_OPEN, cv2.getStructuringElement(2, (5, 5))); no = cv2.dilate(cv2.morphologyEx(no, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)), np.ones((7, 7), np.uint8)); tex.wet = cv2.GaussianBlur(1 - no.astype(np.float32) / 255, (0, 0), 3.)
+        for m in getattr(tex, "solid", ()): tex.wet = tex.wet * (1 - cv2.GaussianBlur(cv2.dilate(cv2.resize(m, (VW // 2, VH // 2), interpolation=cv2.INTER_AREA), np.ones((5, 5), np.uint8)).astype(np.float32) / 255, (0, 0), 2.))
     return tex.wet
 class Stage:
     def __init__(s, W=1920, H=1080): s.W, s.H = W, H; s.k = W / VW; s.gx, s.gy = np.meshgrid((np.arange(W) + .5) / W, (np.arange(H) + .5) / H); s.gx, s.gy = s.gx.astype(np.float32), s.gy.astype(np.float32)
@@ -297,7 +297,7 @@ class Stage:
                 th = max(1, int(round(sw * k * q * min(1, .55 + z)))); cv2.polylines(m, [i], kind == "loop", 255, th, cv2.LINE_AA, 4)
                 if kind == "line": [cv2.circle(m, tuple(int(v) for v in e_), int(th * 8), 255, -1, cv2.LINE_AA, 4) for e_ in (i[0], i[-1])]
             m = cv2.resize(m, (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA).astype(np.float32)[..., None] / 255; r *= 1 - m; r += m * np.float32(col) * (np.float32(light) if col != INK else 1)
-    def out(s, W=1280, H=720): return cv2.resize(np.clip(s.im, 0, 255), (W, H), interpolation=cv2.INTER_AREA).astype(np.uint8) if W != s.W else np.clip(s.im, 0, 255).astype(np.uint8)
+    def out(s, W=VW, H=VH): return cv2.resize(np.clip(s.im, 0, 255), (W, H), interpolation=cv2.INTER_AREA).astype(np.uint8) if W != s.W else np.clip(s.im, 0, 255).astype(np.uint8)
 @njit(cache=True, parallel=True)
 def _boil(mx, my, seed, a, L):
     H, W = mx.shape; ox, oy = np.empty_like(mx), np.empty_like(my); s = seed * 2.399

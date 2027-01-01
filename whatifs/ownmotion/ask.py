@@ -1,6 +1,6 @@
 """ask.py: the one question about a painting, asked once of a picture-reading model (Claude): who is where, in numbers, and which tested movement carries the deed. python ask.py PAINTING.png WORDS.json OUT_FOLDER writes the picture as it is sent (1280 x 720) and the question."""
 import sys, os, json, cv2
-W, H = 1280, 720
+WIDE, UP = (1280, 720), (720, 1280)      # the units of a wide painting, and of an upright one for the phone
 KINDS = {"look": "turns the head or the eyes to something, slowly or suddenly", "lean_in": "leans or bends the upper body forward or to one side", "lean_back": "leans back, pulls the upper body away", "rise": "straightens up, pushes the shoulders up, lifts the chest; the feet, knees or the waterline stay where they are",
          "sink": "the shoulders drop, the body sinks or bows a little, together with a thing that both hands hold (a tray, a box)", "raise_hand": "one free arm or hand goes up, a fist is pumped, a hand points; it ends less than a forearm's length from where it is painted", "lower_hand": "one free arm or hand goes down by less than a forearm's length", "hold": "strains, holds firm, trembles, shakes, holds on with the whole weight, without going anywhere",
          "laugh": "laughs, the shoulders shake", "sob": "cries or sobs, the shoulders shake", "nod": "nods", "shake_head": "shakes the head", "plead": "one free hand is held out, begs, asks, offers or explains", "chew": "chews or eats what is already at the mouth",
@@ -21,16 +21,16 @@ crowd: the box of a group of people who are not in "people", or null. alone: the
 deed: who = the entry of people, counted from 0, who does it; kind = the one of these that carries it WHOLE:
 %s
 "none" = anything else, above all when a body steps, wades, runs, climbs, jumps, falls, throws, catches, hits, turns round, when one body lifts, carries or pushes another or takes it into the arms, when a hand closes, opens, grips something new or lets go, or when a solid thing bends, opens or breaks. Be strict: a wrong yes gives an ugly picture, a no costs nothing. to: where it goes: for look the point that is looked at, for a hand the place where the hand ends, for glide the middle of the thing at the end of the shot, for aim the point that stands in the middle of the glass at the end, for the others the place where the head ends. thing: for aim {"box": the round inside of the glass, without its rim}; for glide {"box": its whole box without its shadow, "on": "water" | "ice" | "ground" | "air", "rolls": true when it turns over and over, "size": how large it is at the end, 1 = as painted, 1.3 = nearer to us, 0.8 = farther away}. arm: 0 or 1 = which entry of arms moves, or null. why: one short sentence, and for "none" what is missing."""
-def frame(im):
-    """the painting as the film shows it: 16 to 9, cut evenly above and below or at the sides"""
-    h, w = im.shape[:2]
+def frame(im, view=WIDE):
+    """the painting as the film shows it: 16 to 9 (or 9 to 16), cut evenly above and below or at the sides"""
+    (W, H), (h, w) = view, im.shape[:2]
     if w / h < W / H: k = round(w * H / W); y = (h - k) // 2; im = im[y:y + k]
     elif w / h > W / H: k = round(h * W / H); x = (w - k) // 2; im = im[:, x:x + k]
     return im
-def many(words):
+def many(words, view=WIDE):
     """one question about several paintings: the long rules are paid for once. words: what happens next in each, in the order of the pictures"""
-    a = ASK.split("\n\n"); head = a[0].replace("This is one finished painting", f"These are {len(words)} finished paintings, each", 1).replace("of a hand-drawn film, %d pixels wide and %d high.", f"of a hand-drawn film and each a picture of its own, {W} pixels wide and {H} high; picture 1 is the first one sent. The numbers of a picture are counted from ITS OWN upper left corner.", 1); rest = "\n\n".join(a[2:]) % "\n".join(f'"{k}" = {v}' for k, v in KINDS.items())
+    (W, H), a = view, ASK.split("\n\n"); head = a[0].replace("This is one finished painting", f"These are {len(words)} finished paintings, each", 1).replace("of a hand-drawn film, %d pixels wide and %d high.", f"of a hand-drawn film and each a picture of its own, {W} pixels wide and {H} high; picture 1 is the first one sent. The numbers of a picture are counted from ITS OWN upper left corner.", 1); rest = "\n\n".join(a[2:]) % "\n".join(f'"{k}" = {v}' for k, v in KINDS.items())
     return head.replace("of this picture", "of that picture") + "\n\nWHAT SHOULD HAPPEN NEXT:\n" + "\n".join(f"Picture {i + 1}: {w}" for i, w in enumerate(words)) + "\n\nFinish one picture before you go to the next, and take as much care with the last as with the first. Answer with JSON only, on one line and without spaces, whole numbers only: {\"pictures\": [{\"picture\": 1, ...}, {\"picture\": 2, ...}]}, one entry for every picture, each in the form below.\n" + rest
-def text(words): return ASK % (W, H, words, "\n".join(f'"{k}" = {v}' for k, v in KINDS.items()))
+def text(words, view=WIDE): return ASK % (*view, words, "\n".join(f'"{k}" = {v}' for k, v in KINDS.items()))
 if __name__ == "__main__":
-    n = os.path.splitext(os.path.basename(sys.argv[1]))[0]; im = frame(cv2.imread(sys.argv[1])); cv2.imwrite(f"{sys.argv[3]}/{n}.ask.png", cv2.resize(im, (W, H), interpolation=cv2.INTER_CUBIC if im.shape[1] < W else cv2.INTER_AREA)); open(f"{sys.argv[3]}/{n}.ask.txt", "w", encoding="utf-8", newline="\n").write(text(json.load(open(sys.argv[2], encoding="utf-8"))["words"]))
+    n = os.path.splitext(os.path.basename(sys.argv[1]))[0]; im = frame(cv2.imread(sys.argv[1])); cv2.imwrite(f"{sys.argv[3]}/{n}.ask.png", cv2.resize(im, WIDE, interpolation=cv2.INTER_CUBIC if im.shape[1] < WIDE[0] else cv2.INTER_AREA)); open(f"{sys.argv[3]}/{n}.ask.txt", "w", encoding="utf-8", newline="\n").write(text(json.load(open(sys.argv[2], encoding="utf-8"))["words"]))

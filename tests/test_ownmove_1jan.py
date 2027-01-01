@@ -51,7 +51,7 @@ if sys.argv[1].endswith("cut.py"):
         def __call__(s, f=None): return f or s
     t = types.ModuleType("torch"); t.no_grad = lambda: (lambda f: f); t.set_num_threads = lambda n: 0; sys.modules["torch"] = t; sys.path.insert(0, os.path.dirname(sys.argv[1])); import cut
     def mask(im, box, pos, neg):
-        h, w = im.shape[:2]; k = w / 1280; s = .5; g = cv2.resize(im, None, fx=s, fy=s); m = np.zeros(g.shape[:2], np.uint8); b = [int(v * k * s) for v in box]; m[b[1]:b[3], b[0]:b[2]] = 3
+        h, w = im.shape[:2]; k = w / cut.VW; s = .5; g = cv2.resize(im, None, fx=s, fy=s); m = np.zeros(g.shape[:2], np.uint8); b = [int(v * k * s) for v in box]; m[b[1]:b[3], b[0]:b[2]] = 3
         for p in pos: cv2.circle(m, tuple(int(v * k * s) for v in p), 8, 1, -1)
         cv2.grabCut(g, m, None, np.zeros((1, 65)), np.zeros((1, 65)), 3, cv2.GC_INIT_WITH_MASK); return cv2.resize(np.float32((m == 1) | (m == 3)), (w, h)), .95
     cut.load = lambda: None; cut.mask = mask; cut.fill = lambda im, m: cv2.inpaint(im, m, 4, cv2.INPAINT_TELEA); cut.up4 = lambda im: cv2.resize(im, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC)
@@ -235,6 +235,49 @@ def test_machines_that_do_not_start_and_an_eye_that_is_blind_cost_the_film_nothi
 def test_one_film_asks_for_no_more_than_its_rupees_and_its_number(store, tmp_path, setting, monkeypatch):
     asked = []; jobs = _jobs(tmp_path, 5); setting("OWN_MOVE_ASK_INR", "2"); OM.make(jobs, {"id": "F"}, str(tmp_path / "a"), _eyes(lambda: None, asked), lambda: True); assert len(asked) == 2
     setting("OWN_MOVE_SCENES", "1"); asked.clear(); OM.make(jobs, {"id": "F"}, str(tmp_path / "b"), _eyes(lambda: None, asked), lambda: True); assert len(asked) == 1
+
+
+# ------------------------------------------------------------------ the phone's upright paintings
+def test_an_upright_picture_moves_by_the_same_program(tmp_path):
+    im = np.zeros((1280, 720, 3), np.uint8); im[:] = (196, 160, 118); cv2.ellipse(im, (360, 1420), (760, 560), 0, 0, 360, (84, 140, 96), -1, cv2.LINE_AA); big = im.copy(); _person(big[300:1020], 360, (70, 60, 176)); d = str(tmp_path); f = os.path.join(d, "up.png"); cv2.imwrite(f, big)
+    p = _seen(360, 1); low = lambda q: [v + 300 * (i % 2) for i, v in enumerate(q)]
+    for k in ("box", "head", "mouth", "neck", "hip"): p[k] = low(p[k])
+    for k in ("eyes", "brows"): p[k] = [low(q) for q in p[k]]
+    for a in p["arms"]: a.update({k: low(a[k]) for k in ("shoulder", "elbow", "wrist", "hand")})
+    e = {**eye("look", (600, 400)), "people": [p]}; job = {"key": "a", "first": f, "w": 720, "h": 1280, "secs": 3.0, "words": "He looks at the light, amazed."}; n = OM.name_of(job); assert OM._hand_over(job, n, d).shape[:2] == (1280, 720)
+    json.dump(e, open(os.path.join(d, n + ".eye.json"), "w")); open(os.path.join(d, "stand.py"), "w").write(STAND_IN); up = dict(VIEW="720x1280", TEXW="720", SIZE="136x240", OUT="136x240"); _run(d, "cut.py", d, n, **up); rep = json.load(open(os.path.join(d, "layers", n + ".json"))); assert rep["act"] == "look", rep["why"]
+    g = os.path.join(d, "s.jpg"); _run(d, "auto.py", d, n, g, "0.0", "1.6", "2.6", **up); v = cv2.imread(g).astype(np.float32); assert v.shape[:2] == (640, 1080); a, b = v[:, :360], v[:, 360:720]; own = cv2.resize(cv2.resize(big, (136, 240), interpolation=cv2.INTER_AREA), (360, 640), interpolation=cv2.INTER_AREA).astype(np.float32)
+    assert np.abs(cv2.GaussianBlur(a, (0, 0), 4) - cv2.GaussianBlur(own, (0, 0), 4)).mean() < 2.5 and np.abs(b[205:310, 132:228] - a[205:310, 132:228]).mean() > 3      # it begins as the painting, and the face changes
+
+
+def test_a_short_moves_for_nothing_only_when_nearly_all_of_it_is_ours(setting, monkeypatch):
+    from whatifs import flowplan as FP, paintalive as PA
+    monkeypatch.setattr(FP, "words", lambda s, *a, **k: s["says"]); mine, other = {"flow": {}, "secs": 4.0, "says": "She laughs."}, {"flow": {}, "secs": 4.0, "says": "She falls."}; setting("OWN_MOVE_ON", "TRUE"); setting("MOVERS", "own,modal")
+    monkeypatch.setattr(OM, "UPRIGHT", False); assert PA.free_up("F", [mine] * 7) is False and not MV.takes(MV.OWN, _job("She laughs.", w=480, h=832))      # before the blind look no upright painting is ours
+    monkeypatch.setattr(OM, "UPRIGHT", True); assert PA.free_up("F", [mine] * 7) is True is PA.free_up("F", [mine] * 6 + [other]) and PA.free_up("F", [mine] * 5 + [other]) is PA.free_up("F", [mine] * 7 + [None, None]) is PA.free_up("F", []) is PA.free_up("F") is False
+    setting("OWN_MOVE_ON", "FALSE"); assert PA.free_up("F", [mine] * 7) is False; setting("OWN_MOVE_ON", "TRUE"); monkeypatch.setattr(FP, "words", lambda *a, **k: 1 / 0); assert PA.free_up("F", [mine]) is False
+
+
+def test_a_short_without_the_machines_dollars_moves_by_us_alone_and_with_them_our_share_comes_first(tmp_path, monkeypatch, setting):
+    from tests.test_flowplan_30dec import _bought
+    from whatifs import paintalive as PA
+    p, script, wd, buys, jobs, take, look = _bought(tmp_path, monkeypatch, setting, 1e4); monkeypatch.setattr(SF, "_store", lambda *a, **k: None); monkeypatch.setattr(SF, "_back", lambda *a, **k: None); pt = script["painted"]; setting("OWN_MOVE_ON", "TRUE"); setting("MOVERS", "own,modal"); monkeypatch.setattr(OM, "UPRIGHT", True)
+    ups = [{**json.loads(json.dumps(pt["plans"][k])), "w": 1080, "h": 1920, "at": k} for k in (4, 5, 6)]; got = []
+    def make(todo, p_, wd_):
+        out = {}
+        for j in todo:
+            assert j["h"] > j["w"]; got.append(j["key"]); f = os.path.join(wd_, j["key"] + "_own.mp4"); w = cv2.VideoWriter(f, cv2.VideoWriter_fourcc(*"mp4v"), 24, (480, 832)); im = cv2.resize(np.random.default_rng(3).integers(0, 255, (52, 30, 3), np.uint8), (480, 832)); [w.write(np.roll(im, 3 * k, axis=1)) for k in range(120)]; w.release(); out[j["key"]] = [f]
+        p_["own_lands"] = {j["key"]: 1.0 for j in todo}; return out
+    monkeypatch.setattr(OM, "make", make); go = lambda sp: PA.phone(sp, json.loads(json.dumps(ups)), script, wd, lambda: None, lambda inr: True, take, look, film="FLOWFILM")
+    monkeypatch.setattr(PA, "short_usd", lambda *a: 0.0); monkeypatch.setattr(OM, "can", lambda j: "look"); sp = {"ep": "SH1"}; assert go(sp) == 1.0 and len(got) == 3 and not buys and not jobs and len(sp["own_lands"]) == 3      # no dollar, no purchase
+    monkeypatch.setattr(OM, "can", lambda j: ""); got.clear(); sp = {"ep": "SH2"}; assert go(sp) == 0.0 and not got and not buys and not jobs and "alive_asked" not in sp      # not ours: it waits, and nothing is marked as asked
+    monkeypatch.setattr(PA, "short_usd", lambda *a: 9.0); keys = []; monkeypatch.setattr(OM, "can", lambda j: "look" if j.get("first") and (j["key"] in keys or len(keys) < 1 and not keys.append(j["key"])) else ""); assert go({"ep": "SH3"}) == 1.0 and len(got) == 1 and len(jobs) + len(buys) == 2      # with the dollars: one scene is ours, two are paid
+
+
+def test_a_machine_finds_a_shorts_scenes_only_where_they_were_handed_over(store, monkeypatch):
+    from whatifs import manage as MG
+    monkeypatch.setattr(MG, "paused", lambda: False); monkeypatch.setattr(__import__("whatifs.stagejob", fromlist=["x"]), "_film", lambda film, now: (None, "this film is not in the making"))
+    assert OM.part("SH1", 0)["ok"] is False; store["own_ask"] = ({}, json.dumps({"names": []})); assert OM.part("SH1", 0)["ok"] is True; monkeypatch.setattr(MG, "paused", lambda: True); assert OM.part("SH1", 0)["ok"] is False
 
 
 # ------------------------------------------------------------------ the models' files

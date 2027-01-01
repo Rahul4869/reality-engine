@@ -16,7 +16,7 @@ def new(st): return np.zeros((st.H, st.W), np.uint8)
 RN = rnd(5).random((900, 5))
 def rain(st, t, n=.6, wind=.16, near=True, col=(255, 226, 190)):
     """three depths; the near drops are long, soft and fast"""
-    z = st.cam.z ** .5; ox, oy = -(st.cx - 640) * st.k * .5, -(st.cy - 360) * st.k * .5
+    z = st.cam.z ** .5; ox, oy = -(st.cx - VW / 2) * st.k * .5, -(st.cy - VH / 2) * st.k * .5
     for lay, (cnt, L, w, v, a, blur) in enumerate(((330, 13, 1.0, 1.7, .26, 0), (130, 30, 1.7, 2.6, .34, 0), (16, 95, 4.5, 4.2, .20, 3.2))):
         if lay == 2 and not near: continue
         m = new(st)

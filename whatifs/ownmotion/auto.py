@@ -2,7 +2,7 @@
 Rules of the animator kept here: first the eyes, then the head, then the body; a small move against the deed before it, a fast middle, a little too far, rest; the others answer a moment later; nobody is ever quite still; the first picture is the painting itself."""
 import sys, os, json, time, subprocess as sp; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cv2, math; from puppet import *; import puppet, fx, find
-A_ = np.float64; VC = A_((640, 360)); FPS = 24; AMT = [1.]      # AMT: the self-check lessens the movement when a picture is not as beautiful as the painting
+A_ = np.float64; VC = A_((VW / 2, VH / 2)); GW, GH = (428, 241) if VW > VH else (241, 428); FPS = 24; AMT = [1.]      # AMT: the self-check lessens the movement when a picture is not as beautiful as the painting
 FULL, NEAR, FACE, LONG = 2.0, 1.6, 2.0, 2.5      # the crop law: the whole painting for two seconds; then up to 1.6 times; up to 2.0 only for a face or a hand and 2.5 seconds at most
 # what a feeling does to a face, in shares of the head's half width: brow inside, outside, both (up +), lid, size of the eyes, corners of the mouth, a shut mouth opens, width and height of the mouth
 MO = dict(angry=dict(bi=-.085, bo=.03, by=-.015, lid=.22, mc=-.05, mw=.95, mh=1.25), afraid=dict(bi=.09, bo=-.01, by=.05, big=1.12, mc=-.05, mo=.13, mw=.9, mh=1.25), amazed=dict(bi=.03, bo=.04, by=.10, big=1.15, mo=.17, mw=.84, mh=1.35), sad=dict(bi=.10, bo=-.05, by=.01, lid=.25, mc=-.08, mw=.9, mh=.85), happy=dict(by=.06, bo=.01, lid=.10, mc=.11, mw=1.2, mh=1.15), strain=dict(bi=-.09, by=-.03, lid=.34, mc=-.06, mw=1.15, mh=1.05), calm=dict(by=.05, mc=.04, big=1.04))
@@ -159,9 +159,9 @@ class Person:
 # ------------------------------------------------------------------ the world: water, light, what hangs and flies, the crowd
 class World:
     def __init__(s, n, e, words, T, seed):
-        s.e, s.T, s.seed = e, T, seed; s.tex = Tex(pic(n + "_back.jpg")); s.tex.wet = np.ones((360, 640), np.float32); d = cv2.imread(f"{puppet.SRC}{n}_depth.png", 0); s.depth = cv2.GaussianBlur(d.astype(np.float32) / 255, (0, 0), 14); s.raw = d.astype(np.float32) / 255; s.X, s.Y = np.meshgrid((np.arange(428) + .5) * VW / 428, (np.arange(241) + .5) * VH / 241); s.water = None; i = cv2.resize(pic(n + "_x.jpg"), (428, 241), interpolation=cv2.INTER_AREA).astype(np.float32); s.small = i
+        s.e, s.T, s.seed = e, T, seed; s.tex = Tex(pic(n + "_back.jpg")); s.tex.wet = np.ones((VH // 2, VW // 2), np.float32); d = cv2.imread(f"{puppet.SRC}{n}_depth.png", 0); s.depth = cv2.GaussianBlur(d.astype(np.float32) / 255, (0, 0), 14); s.raw = d.astype(np.float32) / 255; s.X, s.Y = np.meshgrid((np.arange(GW) + .5) * VW / GW, (np.arange(GH) + .5) * VH / GH); s.water = None; i = cv2.resize(pic(n + "_x.jpg"), (GW, GH), interpolation=cv2.INTER_AREA).astype(np.float32); s.small = i
         if find.num(e.get("water"), 4):
-            b = e["water"]; w = cv2.resize(puppet.wet(Tex(pic(n + "_back.jpg"))), (428, 241)); m = s.box(b, 14, top=8); s.water = m * w; s.y0 = b[1]
+            b = e["water"]; w = cv2.resize(puppet.wet(Tex(pic(n + "_back.jpg"))), (GW, GH)); m = s.box(b, 14, top=8); s.water = m * w; s.y0 = b[1]
         s.swings = []
         for k, q in enumerate(e.get("swings") or []):
             b = q["box"]; top = A_(q["top"]); J = dict(a=top, b=A_(((b[0] + b[2]) / 2, b[3]))); s.swings.append(Fig(n, "", J, [("hang", "a", "b", 40, 1)], cell=14., tex=pic(n + "_x.jpg"), mask=cv2.imread(f"{puppet.SRC}{n}_s{k}.png", 0).astype(np.float32) / 255))
@@ -185,7 +185,7 @@ class World:
         return np.float32(dx), np.float32(dy)
     def back(s, st, t):
         dx, dy = s.field(t)
-        def warp(mx, my): u, v = mx * (428 / VW) - .5, my * (241 / VH) - .5; return mx + cv2.remap(dx, u, v, 1, borderMode=cv2.BORDER_REPLICATE), my + cv2.remap(dy, u, v, 1, borderMode=cv2.BORDER_REPLICATE)
+        def warp(mx, my): u, v = mx * (GW / VW) - .5, my * (GH / VH) - .5; return mx + cv2.remap(dx, u, v, 1, borderMode=cv2.BORDER_REPLICATE), my + cv2.remap(dy, u, v, 1, borderMode=cv2.BORDER_REPLICATE)
         st.back(s.tex, s.depth, warp)
         for j, f in enumerate(s.swings): P = f.rest(); rot(f, P, "a", float(sm(t / .4)) * 3.4 * math.sin(TAU * t / 1.9 + j)); st.layer(f, f.verts(P), .25)
         if s.glide: s.glides(st, t)
@@ -198,7 +198,7 @@ class World:
         if g["on"] in ("water", "air"): c = c + A_((0, 2.6 * math.sin(2.3 * t) * soft)); a = 1.3 * math.sin(1.7 * t) * soft
         else: c = c + A_((0, -.8 * abs(math.sin(23 * t)) * min(1., v / 60.)))
         if g["rolls"]: a = math.degrees(float(np.hypot(*go)) * u / max(8., g["h"] / 2)) * (1 if go[0] >= 0 else -1)
-        f = g["fig"]; r = math.radians(a); R = A_(((math.cos(r), -math.sin(r)), (math.sin(r), math.cos(r)))) * k; low = c + (0, g["h"] / 2 * k); W, H = 320, 180; z = st.k * st.cam.z
+        f = g["fig"]; r = math.radians(a); R = A_(((math.cos(r), -math.sin(r)), (math.sin(r), math.cos(r)))) * k; low = c + (0, g["h"] / 2 * k); W, H = VW // 4, VH // 4; z = st.k * st.cam.z
         if g["on"] != "air":      # its shadow goes with it
             p = st.to(low, g["d"]); X, Y = np.meshgrid((np.arange(W) + .5) * st.W / W, (np.arange(H) + .5) * st.H / H); m = np.float32(.42 * np.exp(-(((X - p[0]) / (.50 * g["w"] * k * z)) ** 2 + ((Y - p[1]) / (max(5., .085 * g["w"] * k) * z)) ** 2) ** 1.5)); st.im *= 1 - cv2.resize(m, (st.W, st.H), interpolation=cv2.INTER_LINEAR)[..., None]
         st.layer(f, (f.V - g["c"]) @ R.T + c, g["d"])
@@ -209,7 +209,7 @@ class World:
             fx.put(st, m, tuple(float(q_) for q_ in g["dust"]), .9)
     def light(s, st, t):
         """lamps that breathe, a glow that beats with rings going out from it"""
-        on = float(sm(t / .4)); W, H = 320, 180; X, Y = np.meshgrid((np.arange(W) + .5) * st.W / W, (np.arange(H) + .5) * st.H / H); M = np.ones((H, W), np.float32); k = st.k * st.cam.z
+        on = float(sm(t / .4)); W, H = VW // 4, VH // 4; X, Y = np.meshgrid((np.arange(W) + .5) * st.W / W, (np.arange(H) + .5) * st.H / H); M = np.ones((H, W), np.float32); k = st.k * st.cam.z
         for j, (x, y, r) in enumerate(s.lamps): p = st.to(A_((x, y)), .3); R = (max(r, 10) * 4.2) * k; M += np.float32(on * (.13 * noise(t, 7, 600 + j) + .08 * noise(t, 2.3, 700 + j)) * np.exp(-((X - p[0]) ** 2 + (Y - p[1]) ** 2) / R ** 2))
         C = np.dstack([M] * 3)
         if s.glow:
@@ -236,15 +236,15 @@ class Scene:
         s.P.sort(key=lambda q: -q.p["near"]); ds = .2
         for q in s.P: q.d = ds = max(ds + .03, min(.85, q.d))
         # the crop law: the whole painting first and long enough for the deed, then near to the face (and the hand) for the second beat
-        A = next((q for q in s.P if q.actor), None) or max((q for q in s.P if q.feat), key=lambda q: q.r, default=None); s.cut = None; s.a0 = Cam(push=.0); s.a1 = Cam(640, 360, 1.02, 0, 0, 0, .10)
-        if s.world.glide: q = s.world.glide["to"]; s.a1 = Cam(mix(640, q[0], .22), mix(360, q[1], .22), 1.14, 0, 0, 0, .14)
+        A = next((q for q in s.P if q.actor), None) or max((q for q in s.P if q.feat), key=lambda q: q.r, default=None); s.cut = None; s.a0 = Cam(push=.0); s.a1 = Cam(VW / 2, VH / 2, 1.02, 0, 0, 0, .10)
+        if s.world.glide: q = s.world.glide["to"]; s.a1 = Cam(mix(VW / 2, q[0], .22), mix(VH / 2, q[1], .22), 1.14, 0, 0, 0, .14)
         if A is None: return
         h = A.p["head"]; r = A.r; bx = [h[0] - .35 * r, h[1] - .25 * r, h[2] + .35 * r, h[3] + .7 * r]; J = A.f.J      # with hair, hat and collar: who it is stays in the picture
         for z in [a["z"] for a in A.arms if a["mine"] or a["z"] == A.acc]: q = J["ha" + z]; bx = [min(bx[0], q[0] - .4 * r), min(bx[1], q[1] - .9 * r), max(bx[2], q[0] + .4 * r), max(bx[3], q[1] + .4 * r)]
-        c = A_(((bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2)); z = float(min(VW / (1.25 * (bx[2] - bx[0])), VH / (1.25 * (bx[3] - bx[1])))); s.a1 = Cam(mix(640, c[0], .10), mix(360, c[1], .10), 1.03, 0, 0, 0, .10)
+        c = A_(((bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2)); z = float(min(VW / (1.25 * (bx[2] - bx[0])), VH / (1.25 * (bx[3] - bx[1])))); s.a1 = Cam(mix(VW / 2, c[0], .10), mix(VH / 2, c[1], .10), 1.03, 0, 0, 0, .10)
         zm = FACE if A.feat and s.act == "still" else NEAR; best = None      # a near view cuts nobody through the face: every head is whole in it or quite outside
         for zz in np.arange(min(z, zm), 1.17, -.06):
-            hw, hh = 640 / zz, 360 / zz
+            hw, hh = VW / 2 / zz, VH / 2 / zz
             for dx in np.linspace(-.5, .5, 9):
                 for dy in np.linspace(-.5, .5, 9):
                     x, y = float(np.clip(c[0] + dx * hw, hw, VW - hw)), float(np.clip(c[1] + dy * hh, hh, VH - hh))
@@ -258,7 +258,7 @@ class Scene:
                     if not bad: k_ = zz - .9 * math.hypot(dx, dy); best = max(best, (k_, zz, x, y)) if best else (k_, zz, x, y)
         if best: _, z, *c = best; c = A_(c)
         if T >= FULL + 1.2 and best and A.act not in ("swing", "aim"):
-            cut = float(np.clip(max(FULL, at + s.plan["dur"] + .75), FULL, T - 1.2)); s.cut = round(cut * FPS) / FPS; z = min(z, FACE if T - s.cut <= LONG else NEAR); s.b0, s.b1 = Cam(c[0], c[1], z / 1.05, 0, 0, 0, .08), Cam(c[0], c[1] - 3, z, 0, 0, 0, .12); s.plan["b2"] = s.cut + min(.55, .3 * (T - s.cut)); near = [q for q in s.P if abs(q.c[0] - c[0]) < 640 / z and abs(q.c[1] - c[1]) < 360 / z]
+            cut = float(np.clip(max(FULL, at + s.plan["dur"] + .75), FULL, T - 1.2)); s.cut = round(cut * FPS) / FPS; z = min(z, FACE if T - s.cut <= LONG else NEAR); s.b0, s.b1 = Cam(c[0], c[1], z / 1.05, 0, 0, 0, .08), Cam(c[0], c[1] - 3, z, 0, 0, 0, .12); s.plan["b2"] = s.cut + min(.55, .3 * (T - s.cut)); near = [q for q in s.P if abs(q.c[0] - c[0]) < VW / 2 / z and abs(q.c[1] - c[1]) < VH / 2 / z]
         else: s.plan["b2"] = min(at + s.plan["dur"] + 1.0, T - .9)
         for q in s.P: d_ = s.plan["b2"] + q.lag - q.b2; q.blinks = sorted([b for b in q.blinks if abs(b - q.b2 - d_) > .5 and abs(b - q.b2 + .06) > 1e-6] + [q.b2 + d_ - .06]); q.b2 += d_
     def f_depth(s, p, d, n, i):
@@ -275,9 +275,9 @@ class Scene:
     def aimed(s, st, t, td, n):
         """the view in the round glass slides to its aim and comes nearer: what stood at the edge never leaves a gap, the glass itself and all round it stay where they are"""
         if s.ring is None: s.ring = s.glass()
-        c, R = s.ring; st.begin(Cam(640, 360, 1.)); s.layers(st, t, td, n); out = st.im; R_ = R + .5; v = A_(s.aim["to"]) - c; L = max(1., float(np.hypot(*v))); z1 = min(NEAR, R_ / max(1., R_ - L)) * 1.02; off1 = -v / L * min(z1 * L, (z1 - 1) * R_); at = s.plan["at"]; d = max(.9, min(2.2, .45 * s.T)); u = float(keys(t, [(at - .22, 0.), (at, -.02), (at + d * .8, 1.02, "s"), (at + d, 1.)])); u = max(0., u); z = 1 + (z1 - 1) * u; on = float(sm((t - at - d) / .6)); off = off1 * u
+        c, R = s.ring; st.begin(Cam(VW / 2, VH / 2, 1.)); s.layers(st, t, td, n); out = st.im; R_ = R + .5; v = A_(s.aim["to"]) - c; L = max(1., float(np.hypot(*v))); z1 = min(NEAR, R_ / max(1., R_ - L)) * 1.02; off1 = -v / L * min(z1 * L, (z1 - 1) * R_); at = s.plan["at"]; d = max(.9, min(2.2, .45 * s.T)); u = float(keys(t, [(at - .22, 0.), (at, -.02), (at + d * .8, 1.02, "s"), (at + d, 1.)])); u = max(0., u); z = 1 + (z1 - 1) * u; on = float(sm((t - at - d) / .6)); off = off1 * u
         off = off * min(1., (z - 1) * R_ / max(1e-6, float(np.hypot(*off)))) if u > 0 else off * 0; off = off + on * A_((math.sin(t * 1.5), .7 * math.sin(t * 2.3 + 1))) * .010 * R * min(1., max(0., (z - 1) * 4))      # the hand that aims breathes
-        p = (A_((640, 360)) + z * c - c - off) / z; st.begin(Cam(p[0], p[1], z)); s.layers(st, t, td, n); k = st.k; Y, X = np.mgrid[0:st.H, 0:st.W].astype(np.float32); m = np.clip((R_ * k - np.hypot(X + .5 - c[0] * k, Y + .5 - c[1] * k)) / (2.5 * k) + .5, 0, 1)[..., None]
+        p = (VC + z * c - c - off) / z; st.begin(Cam(p[0], p[1], z)); s.layers(st, t, td, n); k = st.k; Y, X = np.mgrid[0:st.H, 0:st.W].astype(np.float32); m = np.clip((R_ * k - np.hypot(X + .5 - c[0] * k, Y + .5 - c[1] * k)) / (2.5 * k) + .5, 0, 1)[..., None]
         s.seen = m[..., 0]
         if s.hairs is not None: h = cv2.resize(s.hairs, (st.W, st.H), interpolation=cv2.INTER_AREA).astype(np.float32); a = h[..., 3:] / 255; st.im = st.im * (1 - a) + h[..., :3] * a
         st.im = st.im * m + out * (1 - m); return st.out(*OUT)
@@ -291,13 +291,13 @@ class Scene:
         if s.cut and t >= s.cut - 1e-6: u = (t - s.cut) / (s.T - s.cut); c = lens(s.b0, s.b1, u)
         else: u = t / (s.cut or s.T); c = lens(s.a0, s.a1, float(sm(u)))
         st.begin(c); s.layers(st, t, td, n); return st.out(*OUT)
-OUT = [int(v) for v in os.environ.get("OUT", "1280x720").split("x")]
+OUT = [int(v) for v in os.environ.get("OUT", f"{VW}x{VH}").split("x")]
 def main():
     D, n, out = sys.argv[1:4]; t0 = time.time(); s = Scene(D, n); rp = f"{os.path.splitext(out)[0]}.report.json"; rep = dict(name=n, movement=s.act, refused=s.why)
     if not s.act: json.dump(rep, open(rp, "w"), indent=1); print(n, "REFUSED:", s.why); return
-    st = Stage(*[int(v) for v in os.environ.get("SIZE", "1920x1080").split("x")]); rep["seconds"] = s.T; rep["cut"] = s.cut; rep["lands"] = round(s.plan["at"] + .72 * s.plan["dur"], 2) if find.blow(s.act, s.words) else None      # where a sound belongs
+    st = Stage(*[int(v) for v in os.environ.get("SIZE", "1920x1080" if VW > VH else "1080x1920").split("x")]); rep["seconds"] = s.T; rep["cut"] = s.cut; rep["lands"] = round(s.plan["at"] + .72 * s.plan["dur"], 2) if find.blow(s.act, s.words) else None      # where a sound belongs
     if out.endswith(".jpg"):
-        F = [cv2.resize(s.frame(st, float(t)), (640, 360), interpolation=cv2.INTER_AREA) for t in sys.argv[4:]]
+        F = [cv2.resize(s.frame(st, float(t)), (VW // 2, VH // 2), interpolation=cv2.INTER_AREA) for t in sys.argv[4:]]
         while len(F) % 3: F.append(F[0] * 0)
         cv2.imwrite(out, np.vstack([np.hstack(F[i:i + 3]) for i in range(0, len(F), 3)]), [1, 90]); return
     import beauty
@@ -316,8 +316,8 @@ def main():
     else: rep["movement"], rep["refused"] = "", "the moved picture does not stay as beautiful as the painting" if low else "a body would be pulled out of its shape"; json.dump(rep, open(rp, "w"), indent=1); print(json.dumps(rep)); return
     p = sp.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{OUT[0]}x{OUT[1]}", "-r", str(FPS), "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-c:v", "libx264", "-crf", "13", "-preset", "medium", "-pix_fmt", "yuv420p", out], stdin=sp.PIPE); last, still, worst = None, 0, 0
     for i in range(N):
-        im = s.frame(st, i / FPS); p.stdin.write(im.tobytes()); q = cv2.resize(im, (160, 90), interpolation=cv2.INTER_AREA).astype(np.int16)
-        if i == 0: o = cv2.resize(pic(n + "_x.jpg"), (640, 360), interpolation=cv2.INTER_AREA); z = cv2.GaussianBlur(np.abs(cv2.resize(im, (640, 360), interpolation=cv2.INTER_AREA).astype(np.float32) - o).max(2), (0, 0), 2); rep["first_picture_off"] = [round(float(z.mean()), 2), round(float(z.max()), 1)]
+        im = s.frame(st, i / FPS); p.stdin.write(im.tobytes()); q = cv2.resize(im, (VW // 8, VH // 8), interpolation=cv2.INTER_AREA).astype(np.int16)
+        if i == 0: o = cv2.resize(pic(n + "_x.jpg"), (VW // 2, VH // 2), interpolation=cv2.INTER_AREA); z = cv2.GaussianBlur(np.abs(cv2.resize(im, (VW // 2, VH // 2), interpolation=cv2.INTER_AREA).astype(np.float32) - o).max(2), (0, 0), 2); rep["first_picture_off"] = [round(float(z.mean()), 2), round(float(z.max()), 1)]
         still = still + 1 if last is not None and np.abs(q - last).mean() < .05 else 0; worst = max(worst, still); last = q
     p.stdin.close(); p.wait(); rep.update(frames=N, longest_still=worst, draw_s=round(time.time() - t0, 1)); json.dump(rep, open(rp, "w"), indent=1); print(json.dumps(rep))
 if __name__ == "__main__": main()

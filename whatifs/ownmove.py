@@ -19,6 +19,8 @@ KEEP_MIN, POLL_S = 35, 30          # what the film's job must still have after t
 AT_ONCE, ONE_MOST_S = 4, 1500     # so many scenes one machine cuts and draws side by side; and where a drawing is hanging
 SHEET = 4                          # so many paintings in one question
 ASK_INR = 1.0                      # what one painting costs in it, about, at the prices of 1 Jan 2027 (USD 1.50 in, 7.50 out a million): 1,700 in and some 800 out, most of them the numbers themselves
+UPRIGHT = False                    # upright paintings (the phone's): drawn by the same program, but no Short gets them before the blind look that judged the wide ones has passed upright ones too
+SHORT_LEAST = 0.85                 # paintalive.MOVING_LEAST: a Short of which less moves does not go out
 SYSTEM = "You measure paintings for an animation program. You answer with exact numbers, as JSON only."
 # The models that find and fill, each free for a channel that earns: code and weights Apache-2.0 (SAM 2.1, LaMa, Depth Anything V2 in its size Small) and BSD-3 (Real-ESRGAN), read on their makers' pages 1 Jan 2027.
 _HF = "https://huggingface.co/{}/resolve/{}/{}".format
@@ -77,10 +79,15 @@ def deed(j):
 def seconds(j): return float(j.get("for") or j.get("secs") or 0)
 
 
+def view(j):
+    """The units in which this scene is measured and drawn: 1280 x 720, or 720 x 1280 for the phone's upright one."""
+    a, _f = _engine(); return a.UP if float(j.get("h") or 0) > float(j.get("w") or 1) else a.WIDE
+
+
 def can(j):
     """The name of the tested movement that carries this scene's deed, or "". It reads words only and costs nothing: it keeps away what surely is no scene for us.
     The eye in make() decides the rest (ask.py: a wrong yes is worse than a no); an answer of it that is already there is checked here."""
-    if not on() or not LEAST_S <= seconds(j) <= MOST_S or float(j.get("h") or 0) > float(j.get("w") or 1): return ""      # the phone's upright pictures are not proven
+    if not on() or not LEAST_S <= seconds(j) <= MOST_S or not UPRIGHT and float(j.get("h") or 0) > float(j.get("w") or 1): return ""
     _a, F = _engine(); t = deed(j); seen = j.get("seen") or {}
     if not t.strip(): return ""
     if sum(bool(x.get("near")) for x in seen.get("people") or []) > 5: return ""
@@ -88,8 +95,13 @@ def can(j):
     m = F.NEVER.search(F.plain(t)) or MORE_NO.search(F.plain(t))
     if m and not (k == "draw_close" and re.match(r"hug|embrac|pull", m[0], re.I) or k == "glide" and re.match(r"roll|plung|tears|spin|whirl|climb|bump", m[0], re.I) or k == "aim" and m[0].lower().startswith("drag")): return ""
     if k == "glide" and re.search(r"\b(?:legs?|feet|arms?|hands?|fingers?|back|chin)\b", t, re.I): return ""      # somebody slides, not a thing
-    if k and isinstance(j.get("eye"), dict): k = F.check(json.loads(json.dumps(j["eye"])), t)[0]
+    if k and isinstance(j.get("eye"), dict): k = F.check(json.loads(json.dumps(j["eye"])), t, view(j))[0]
     return k
+
+
+def share(jobs):
+    """How much of these scenes our own movement may make, by their words: 0.0 to 1.0. Nothing is asked and nothing is paid; the eye and the cutting refuse some of them later."""
+    return sum(bool(can(j)) for j in jobs) / len(jobs) if jobs else 0.0
 
 
 # ------------------------------------------------------------------ the scene as it is handed over
@@ -109,9 +121,9 @@ def name_of(j):
 
 
 def _hand_over(j, n, d):
-    """NAME.png (16 to 9) and NAME.json (words, seconds, seed) in the folder d, as the drawing program reads them."""
+    """NAME.png (16 to 9, or 9 to 16) and NAME.json (words, seconds, seed) in the folder d, as the drawing program reads them."""
     import cv2
-    a, _f = _engine(); im = a.frame(cv2.imread(j["first"])); cv2.imwrite(os.path.join(d, n + ".png"), im)
+    a, _f = _engine(); im = a.frame(cv2.imread(j["first"]), view(j)); cv2.imwrite(os.path.join(d, n + ".png"), im)
     with open(os.path.join(d, n + ".json"), "w", encoding="utf-8", newline="\n") as f: json.dump({"name": n, "words": deed(j), "seconds": round(seconds(j), 3), "seed": int(n[4:11], 16)}, f)
     return im
 
@@ -121,13 +133,13 @@ def _asked(lot, p, ask=None):
     the long rules are paid for once. Seven paintings asked four and three at a time were answered as well as one by one (1 Jan 2027)."""
     import base64, cv2
     from whatifs import paintalive as PA
-    a, F = _engine(); pics = []
-    for _j, im in lot: ok, b = cv2.imencode(".png", cv2.resize(im, (a.W, a.H), interpolation=cv2.INTER_CUBIC if im.shape[1] < a.W else cv2.INTER_AREA)); pics.append(("image/png", base64.b64encode(b.tobytes()).decode()))
-    got = (ask or PA._ask_one)(SYSTEM, a.many([deed(j) for j, _im in lot]), pics, p["id"]); rows = got.get("pictures") if isinstance(got, dict) else None; out = []
+    a, F = _engine(); pics, V = [], view(lot[0][0])      # one film's or one Short's: all of one shape
+    for _j, im in lot: ok, b = cv2.imencode(".png", cv2.resize(im, V, interpolation=cv2.INTER_CUBIC if im.shape[1] < V[0] else cv2.INTER_AREA)); pics.append(("image/png", base64.b64encode(b.tobytes()).decode()))
+    got = (ask or PA._ask_one)(SYSTEM, a.many([deed(j) for j, _im in lot], V), pics, p["id"]); rows = got.get("pictures") if isinstance(got, dict) else None; out = []
     for k, (j, _im) in enumerate(lot):
         mine = [e for e in rows or [] if isinstance(e, dict) and e.get("picture") == k + 1]
         if len(mine) != 1: out.append((None, "the painting was not read")); continue
-        try: name, why = F.check(json.loads(json.dumps(mine[0])), deed(j))
+        try: name, why = F.check(json.loads(json.dumps(mine[0])), deed(j), V)
         except Exception as e: name, why = "", f"the answer could not be used ({type(e).__name__})"
         out.append((mine[0], "") if name else (None, why))
     return out
@@ -195,11 +207,18 @@ def shares(names, k):
     return sorted(names)[k::MACHINES]
 
 
+def _short(ep):
+    """A Short whose scenes were handed over (its own record holds them), while the engine runs; None for anything else."""
+    from whatifs import manage as MG, setfilm as SF
+    return {"id": ep} if re.fullmatch(r"[A-Za-z0-9_-]{3,40}", str(ep or "")) and not MG.paused() and "own_ask" in SF._rows({"id": ep}) else None
+
+
 def part(film, k, draw=None, now=None):
     """Machine k's share, each scene kept as it is done; what is kept is not drawn again. (ownmove.yml)"""
     from whatifs import setfilm as SF, stagejob as SJ
     from whatifs.core import now_utc
     p, why = SJ._film(film, now or now_utc())
+    if not p: p = _short(film)
     if not p: log(f"own movement: nothing is drawn: {why}"); return {"ok": False, "why": why}
     wd = os.path.join(WORK, f"{p['id']}_own{k}"); os.makedirs(wd, exist_ok=True); names = (SF._back(p, wd, "own_ask").get("own_ask") or {}).get("names") or []; mine = [n for n in shares(names, k) if n not in SF._rows(p)]; made = 0
     w = weights() if mine and draw is None else ""; d = os.path.join(wd, "own")
@@ -215,7 +234,9 @@ def part(film, k, draw=None, now=None):
 
 def drawn(d, names, w, env=None):
     """These scenes cut by one process (the models are loaded once), then moved side by side, each in a process of its own: (name, its report), as each one is done. One that breaks brings nothing and is asked again."""
-    e = {**os.environ, "OWN_WEIGHTS": w, "TEXW": "3344", "SIZE": "1920x1080", "OUT": "1920x1080", "SRC": os.path.join(d, "layers") + "/", **(env or {})}; run = lambda *a: [sys.executable, os.path.join(ENGINE, a[0]), d, *a[1:]]
+    import cv2
+    h, b = (cv2.imread(os.path.join(d, names[0] + ".png"))).shape[:2]; wide = b >= h; size = "1920x1080" if wide else "1080x1920"
+    e = {**os.environ, "OWN_WEIGHTS": w, "VIEW": "1280x720" if wide else "720x1280", "TEXW": "3344" if wide else "1882", "SIZE": size, "OUT": size, "SRC": os.path.join(d, "layers") + "/", **(env or {})}; run = lambda *a: [sys.executable, os.path.join(ENGINE, a[0]), d, *a[1:]]
     r = subprocess.run(run("cut.py", *names), env=e, capture_output=True, text=True, timeout=ONE_MOST_S)
     if r.returncode: raise RuntimeError(f"cut.py: {(r.stderr or '').strip().splitlines()[-1:]}")
     one = {**e, "NUMBA_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "CVT": "1"}; on_ = {n: subprocess.Popen(run("auto.py", n, os.path.join(d, n + ".mp4")), env=one, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for n in names}; t0 = time.time()
