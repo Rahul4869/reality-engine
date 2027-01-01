@@ -237,16 +237,6 @@ def test_no_letter_of_ours_lies_on_a_face_that_our_movement_put_there():
     there = {"own": True, "faces": [[t, [[.0, .0, 1.0, .5]]] for t, _b in F]}; F = there["faces"]; assert not lies(there) and lies({"own": True, "faces": []})
 
 
-def test_a_shot_in_which_nobody_acts_is_found_behind_rain_and_camera_and_helped(tmp_path):
-    cv2.imwrite(str(tmp_path / "p.jpg"), np.full((180, 320, 3), 90, np.uint8)); asked = []
-    def draw(plan, folder, out, w, h, fps):
-        asked.append(plan); deep = max([a["s"] for a in plan["shots"][0]["acts"] if a["k"] == "size"] or [0]); clip(out, plan["secs"], "jumps" if deep > .05 else "stands", rate=fps); return {}
-    p = {**told_shot(acts=[{"k": "turn", "head": [.5, .4, .05], "deg": .1}, {"k": "wave", "at": [.5, .9]}]), "scene": "a", "pic": "p.jpg"}; p["shots"][0].update(fx=[{"k": "rain"}], rumble=[[0, 1, .1]])
-    got = OM.stirs(p, str(tmp_path), draw); s = asked[0]["shots"][0]; assert got[0] < OM.STIR and not s["fx"] and not s["rumble"] and s["cam"][0][1:4] == s["cam"][1][1:4] and [a["k"] for a in s["acts"]] == ["turn"]
-    assert OM.livelier(p, got) == 1 and OM.stirs(p, str(tmp_path), draw)[0] > OM.STIR and p["shots"][0]["fx"] and not [n for n in os.listdir(tmp_path) if n.startswith("stir_")]
-    assert OM.livelier({**p, "heads": []}, [0.0]) == 0 and OM.livelier(p, [99.0]) == 0 and OM.stirs(p, "nowhere", draw) == []      # nobody there, or enough: nothing is changed
-
-
 def test_the_camera_over_our_own_clip_stands():
     from whatifs import facewhole as FW
     plan = {"secs": 2.0, "cam": {"push": [1, 1]}, "layers": [{"film": {"own": True}}]}; assert FW.settle(plan, [None])["cam"] == {"push": [1, 1]}

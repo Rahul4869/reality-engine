@@ -17,7 +17,7 @@ FIGURE_KINDS = ("figure", "faces", "move", "back")   # the kinds whose fields ca
 LAYOUTS = {"row": (4, 1), "row6": (6, 1), "grid": (2, 2), "six": (3, 2), "page6": (3, 2), "page9": (3, 3)}   # (columns, rows) of a sheet's fields, by its "layout"
 REF_SENTENCE = "exactly this character, same face, armour or clothes, colours and proportions"
 STYLE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "style")      # our own picture: how people and places are drawn
-STYLE_SENTENCE = ("The FIRST attached picture is the drawing style and nothing else: the same ink line, the same painted shading, the same hot and cold rim light, the same force in body, hair and cloth, the same open faces, the same strong colours. "
+STYLE_SENTENCE = ("The FIRST attached picture is the drawing style and nothing else: the same clean ink line, the same painted colour and light, the same grown-up proportions, faces and small natural eyes, the same muted world with one warm light. "
                   "Take over only how it is drawn: not its people, not their clothes, not its things, not its poses.")
 FOOD = re.compile(r"\b(?:eats?|eating|ate|bites?|chews?|food|cakes?|pies?|sauce|ketchup|jam|soup|stew|chocolate|pizza|tomato(?:es)?|berr(?:y|ies)|cherr(?:y|ies)|feast|crumbs?|burgers?|noodles|meat|bread)\b", re.I)
 FOOD_SAY = "Food on a face is a pale orange-brown smear, never red, never a drop."      # 1 Jan 2027: a red drop on a cheek was read as blood
@@ -1461,7 +1461,7 @@ def _beside(sheet, folder):
 
 STILL = {}      # {a people's sheet on this machine: what is still wrong in it}, filled where the sheet is taken along as a picture (flowplan.refs)
 PEOPLE_ASK = ("PEOPLE'S SHEETS A AND B. The first picture is sheet A, the second is sheet B: two paintings of the same people of one film, in four equal fields, painted from the same words. Every face of the film is painted after the one that is kept. "
-              "THE WORDS: {}. Which one is kept: where everybody is as the words say, with whole faces and hands, a round head without a nose and solid black, awake eyes, a grown-up one likes to look at, and where nobody is made for children? "
+              "THE WORDS: {}. Which one is kept: where everybody is as the words say, with whole faces and hands, real grown-up proportions, a jaw, a nose and small, natural eyes drawn the same way for everybody, a grown-up one likes to look at, and where nobody is made for children? "
               'Say also in wrong what is still plainly wrong in each, in a few words, or "" where nothing is. Answer with JSON only: {{"better": "A" or "B", "wrong": {{"A": "", "B": ""}}}}')
 
 
@@ -1520,7 +1520,7 @@ def _changed(sheet, files, ep, sid, look=None, pays=None):
         except OSError: pass
 
 
-FACE_FAULT = "every head is round without nose and ears, every eye a solid black oval, wide awake"
+FACE_FAULT = "every grown person has real proportions, a jaw, a nose and small, natural eyes, all drawn the same way"
 
 
 def _check_moment(field_files, sheet, look, episode):
@@ -1531,7 +1531,7 @@ def _check_moment(field_files, sheet, look, episode):
     from whatifs import tellkind as TK
     grown = TK.eye(sheet["grown"]) if isinstance(sheet.get("grown"), list) else ""; cast = sheet.get("flow") == "cast"
     kids = (" " + TK.one(be=True) + ' Also answer "kids": one true or false for each picture, in order: would somebody of 25 think this is made for children (a stubby body, big baby eyes, cute, candy colours)?') if TK.one() else ""
-    drawn = (' Also answer "drawn": one true or false for each picture, in order: true when every person\'s head there is round and without a nose and their eyes are solid black and awake'      # K30 L5, in the same paid look
+    drawn = (' Also answer "drawn": one true or false for each picture, in order: true when every grown person there has real adult proportions, a jaw, a nose and small, natural eyes with dark irises, all drawn by the same hand'      # K30 L5, in the same paid look
              + (" (the two who love may keep their lids)" if isinstance(sheet.get("grown"), list) else "") + "; true where no person's face shows.") if sheet.get("flow") else ""
     deed = (' Also answer "deed": one true or false for each picture, in order: is what it is meant to show really done in it, seen at one look, whole and unmistakable (whoever hangs has nothing under the feet and is seen '
             'to be held)? And "missing": for each picture "", or in a few plain words what of it is not seen. And "eyeless": for each picture "", or in a few words who of its people turns the chest to us while the head shows no clear eye '
@@ -1586,7 +1586,7 @@ def _check_moment(field_files, sheet, look, episode):
     if drawn and isinstance(ans.get("drawn"), list) and any(x is False for x in ans["drawn"]):
         if cast: log(f"painted sheet {_sid(sheet)}: {FACE_FAULT}: not so on the people's sheet, a note", "WARN", episode or "")      # K83: a nose sends nobody away
         else:
-            log(f"painted sheet {_sid(sheet)}: a head with a nose or eyes that are not solid black and awake, a note", "WARN", episode or "")
+            log(f"painted sheet {_sid(sheet)}: a head that is too large or round, or big or dotted eyes, a note", "WARN", episode or "")
             for f, x in zip([x for x in sheet.get("fields") or [] if isinstance(x, dict)], ans["drawn"] if len(ans["drawn"]) == n else ()):      # the early look paints it once more
                 if x is False: f["nose"] = True
     if grown:      # a lover who could be a child is never used: that picture goes, or the whole sheet; an eye that did not say it has not looked

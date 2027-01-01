@@ -31,6 +31,15 @@ def _from(speaks, t, secs):
     return {k: c for k, L in speaks.items() if (c := cut(L))} if isinstance(speaks, dict) else [{**q, "at": c} for q in speaks or [] if isinstance(q, dict) and (c := cut(q.get("at")))]
 
 
+POWERS_MOST = 3      # so many scenes of a film may show light and lines drawn over the painting
+
+
+def powers(shots):
+    """The places of the scenes where the power is seen at its greatest, three at most: the first, the last and the longest between them."""
+    great = [i for i, s in enumerate(shots) if isinstance(s, dict) and (s.get("flow") or {}).get("power") == "great"]
+    return set(great if len(great) <= POWERS_MOST else [great[0], great[-1], max(great[1:-1], key=lambda i: float(shots[i].get("secs") or 0))])
+
+
 def scene_of(script, v, i, x, wave=None):
     """What is told in this view, for the reader and for the code that plans its shots."""
     from whatifs import flowplan as FP
@@ -42,7 +51,9 @@ def scene_of(script, v, i, x, wave=None):
     hits = [{"t": round(float(h.get("told", h["t"])) - t0, 2), "what": str(h.get("what") or "")} for h in shot.get("hits") or [] if isinstance(h, dict) and isinstance(h.get("t"), (int, float)) and 0 <= float(h.get("told", h["t"])) - t0 < secs]
     from whatifs import ownmove as OM
     voice = OM.loud(*wave, t0, secs) if wave and said else ""
-    return {**({"voice": voice} if voice else {}), "said": " ".join(text.split())[:400], "words": said, "does": FP.steps(shot, skip, secs) if f.get("goes") else [], "who": [{"name": str(w.get("name")), "looks": str(w.get("called") or "")} for w in f.get("who") or [] if isinstance(w, dict)],
+    from whatifs import eyelaws as EL
+    place = str(f.get("place") or ""); more = {**({"power": "great"} if i in powers(shots) else {}), **({"outside": True} if place and not EL._INDOOR.search(place) else {})}
+    return {**({"voice": voice} if voice else {}), **more, "said": " ".join(text.split())[:400], "words": said, "does": FP.steps(shot, skip, secs) if f.get("goes") else [], "who": [{"name": str(w.get("name")), "looks": str(w.get("called") or "")} for w in f.get("who") or [] if isinstance(w, dict)],
             "hits": hits, "painted": str(f.get("first") or "")[:300], **({"mid": f["upright"]["mid"]} if isinstance(f.get("upright"), dict) and f["upright"].get("mid") else {})}
 
 

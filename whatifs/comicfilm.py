@@ -4481,7 +4481,8 @@ def send(row, private, now=None):
     struck = LD.strike_until(now)      # JOB K22: a strike takes no upload until a known day: the film waits, nothing is tried or counted
     if struck and was != SENDING: _try(fid, dict(old, struck=iso(struck)), now); return {"status": was}
     if was != SENDING and (his := _asked_him(row, was)) is not None: return his      # K53 (a SENDING one asks our list of uploads below)
-    if was != SENDING and not private and not _handfile(fid) and (by := _by_hand_road(row, now)) is not None: return by      # JOB K16: the film is a person's to put up (a handed-in film is the program's)
+    from whatifs import handback as HB
+    if was != SENDING and not private and (not _handfile(fid) or not HB.program()) and (by := _by_hand_road(row, now)) is not None: return by      # JOB K16: the film is a person's to put up (a handed-in film is the program's)
     if was == SENDING:
         try: got = _found(row, private, now, wd)
         except GoogleSignInDead: raise
@@ -4715,12 +4716,13 @@ def _by_hand_road(row, now):
     """Is this passed film, about to go public, a person's to put up? None = no: the ordinary upload goes on. Else what `send` returns."""
     from whatifs import handback as HB, publicdoor as DOOR, release as REL
     fid = row["id"]; h = _hand(fid)
-    if h.get("state") == "program":      # nobody put it up in time: looked once more right before the upload, never a second copy on a guess
+    if h.get("state") == "program" and HB.program():      # nobody put it up in time: looked once more right before the upload, never a second copy on a guess
         twins = []; vid, doubt = _on_channel_by_hand(row, h, now, twins=twins)
         if vid: return {"yt_id": vid, "status": "POSTED"} if _found_by_hand(row, h, vid, now, twins) else {"status": row["status"]}
         if doubt is not None: return None
         return _unread(row, h, now) or {"status": row["status"]}
-    if not HB.long_word() or HB.long_word() == "public" and not publish_slot(now, but=fid): return None      # JOB K30 G3: no hour to name = no "put it up now" card: the ordinary road waits
+    if HB.program() and not HB.long_word(): return None
+    if HB.long_word() == "public" and not publish_slot(now, but=fid): return None if HB.program() else {"status": row["status"]}      # JOB K30 G3: no hour to name = no "put it up now" card: the ordinary road waits
     path, sha = REL.master(row)
     if not DOOR.may_go_public(fid, "R9", path, KIND)[0] or HB.long_trial(fid): return None      # held at the door: the ordinary road says so
     if len(waiting_by_hand()) >= WAIT_MOST: return {"status": row["status"]}
@@ -4783,8 +4785,8 @@ def card_words(row, h):
                       "7. Upload it, then tap Done."])
 
 def _send_card(row, h):
-    from whatifs import notify as NT
-    NT.send("post_film", card_words(row, h), [("Done", "OK")], tier="now", episode=row["id"], default=f"after {HAND_OWN_H} hours without the film the pipeline uploads it itself", dedupe_key=f"special|{row['id']}")
+    from whatifs import handback as HB, notify as NT
+    NT.send("post_film", card_words(row, h), [("Done", "OK")], tier="now", episode=row["id"], default=f"after {HAND_OWN_H} hours without the film the pipeline uploads it itself" if HB.program() else "it waits until somebody puts it up", dedupe_key=f"special|{row['id']}")
 
 def _view(row, h):
     """The row as shorts2 reads a film a person puts up: the file he was given, its length, the moment he was asked."""
@@ -4850,9 +4852,10 @@ def _hand_wait(row, h, now):
     if doubt is not None and c and c.get("status") in ("OPEN", "QUEUED"):
         text = NT.no_hour(card_words(row, h) + (f"\n{doubt}" if doubt else ""))
         if c.get("text") != text: store().update("Owner_Actions", "id", c["id"], {"text": text})
-    SH._hand_again(now, [row], HAND_AGAIN_H, HAND_OWN_H, reopen=True)
+    from whatifs import handback as HB
+    SH._hand_again(now, [row], HAND_AGAIN_H, HAND_OWN_H if HB.program() else 0, reopen=True)
     since = parse_iso(h.get("since"))
-    if doubt is not None and not paused() and S("COMIC_ON", bool) and since and now - since >= dt.timedelta(hours=HAND_OWN_H): _take_back(row, h, now)
+    if doubt is not None and not paused() and S("COMIC_ON", bool) and since and HB.program() and now - since >= dt.timedelta(hours=HAND_OWN_H): _take_back(row, h, now)
     elif doubt is None and not paused(): _unread(row, h, now)
     return 0
 

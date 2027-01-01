@@ -11,7 +11,7 @@ from whatifs import paintlive as PL
 from whatifs.core import S, log, scrub, store
 from whatifs.skyfx import PIECES
 
-PAINT_STYLE = "Drawn like a top cartoon film with cinematic light: bold clean ink lines of changing width, rich painted shading in flat steps, hot rim light from one side and cold rim light from the other, deep shadows, colours at full strength, hair and cloth in motion, big open faces with their whole feeling. Original, not resembling any known film, comic, game or anime. No text, no watermark, no frame lines."
+PAINT_STYLE = "Drawn like an animated adventure drama for grown-ups: clean dark ink line, painted colour and light, real grown-up proportions, small natural eyes, a muted world with deep shadows and one warm accent light, hair and cloth in motion, faces with their whole feeling. Original, not resembling any known film, comic, game or anime. No text, no watermark, no frame lines."
 PAINT_ROLE, SHEETS_INR, SHOTS_INR = "story_reader", 18, 18
 SHEETS_STEP, SHOTS_STEP = "paint_sheets", "paint_shots"
 KINDS = ("figure", "faces", "place", "things", "move", "force")
@@ -206,7 +206,7 @@ def _misfit_note():
     return (out + ("\n" + ft if ft else "")).strip("\n")
 
 
-DEFAULT_LIGHT = "burning warm rim light along the right side, cold fill light from the left"
+DEFAULT_LIGHT = "one warm light from the right, quiet cool shadow from the left"
 LONG_LINE_S, SHORT_LINE_S, PART_LINES = 7.0, 3.5, 40
 SPLIT_LINE_S, HELD_MIN = 2.4, 0.3      # a line from this length may be told in two shots; the shortest held breath
 CUT_FIRST_MIN_S, CUT_LATER_S = 3.5, 5.0
@@ -3057,7 +3057,7 @@ def order(sheet):
                 fword = m.group(1).strip() if m else (re.findall(r"\b[A-Z]{1,6}\b", str(text or "")) or [""])[0]
             text = _force_sentence(role, fword)
         lines.append(f"field {i + 1} ({spot}): {nm} - {text}")
-    lines.append(PAINT_STYLE if (is_moment or kind not in ("place", "things")) else PAINT_STYLE.replace(", hair and cloth in motion, big open faces with their whole feeling", ""))      # nobody lives in a place: a word of faces there paints one
+    lines.append(PAINT_STYLE if (is_moment or kind not in ("place", "things")) else PAINT_STYLE.replace(", real grown-up proportions, small natural eyes", "").replace(", hair and cloth in motion, faces with their whole feeling", ""))      # nobody lives in a place: a word of faces there paints one
     return "\n".join(lines)
 
 

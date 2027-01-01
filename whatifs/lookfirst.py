@@ -222,7 +222,7 @@ def least(shot):
     return dict(shot, flow=dict(f, goes=[dict(goes[0], does=re.sub(r"^[^.!?]*[.!?]", lambda _m: f"{who[0]['name']} {LEAST}.", str(goes[0].get("does") or "."), count=1))]))
 
 
-EYES = "solid black oval eyes that stay solid black"      # as the painter is told to draw our people (flowplan.LOOK): where they are hidden in the painting the model gave a man white eyeballs (1 Jan 2027)
+EYES = "small, natural eyes with dark irises"      # as the painter is told to draw our people (tellkind.EYES): where they are hidden in the painting the model gave a man white eyeballs (1 Jan 2027)
 
 
 def sign():
@@ -258,7 +258,7 @@ def words(seen, shot, why="", little=False):
     deed = seen["deed"]
     if why: deed = LEAST if little and one else re.split(r",| and (?=\w+s\b)", deed)[0]
     air = "" if PA.WET.search(" ".join([seen["light"], deed, *(x["looks"] + " " + x["at"] for x in all_)])) else ", in clear air"
-    out = [f"A hand-drawn comic painting with bold ink outlines and rich painted colours is alive as full feature animation: {seen['light'] or 'one place'}{air}."]
+    out = [f"A hand-drawn painting with clean dark ink lines and quiet painted colours is alive as full feature animation: {seen['light'] or 'one place'}{air}."]
     if one: out.append(f"{up(a(one['looks']))}{at(one)}.")
     out += [f"{up(a(x['looks']))}{at(x)}, and {calm(x)} there, breathing." for x in near[:NEAR_MOST - bool(one)]]
     back = [f"{a(x['looks'])}{with_(x)}{' ' + x['at'] if x['at'] else ''}" for x in near[NEAR_MOST - bool(one):]] + [f"{a(x['looks'])}{with_(x)}, small and far off{', ' + x['at'] if x['at'] else ''}" for x in far] + ([f"{seen['crowd']}, small and far behind"] if seen["crowd"] else [])

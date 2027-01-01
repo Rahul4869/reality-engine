@@ -289,17 +289,18 @@ def nobody_row(most=NOBODY_ROW):
 def hand_words(r=None, now=None):
     """What becomes of a film nobody puts up, as its card says it."""
     if r and _past(r, now): return "it waits until somebody puts it up: it is too old for the pipeline to do that itself"
-    h = S("POST_BY_HAND_H", float)
+    from whatifs import handback as HB
+    h = HB.hours()
     if h > 0 and nobody_row() >= NOBODY_ROW: return "nobody put the last films up: the pipeline puts this one up itself at its hour, unless somebody puts it up first"
     return f"{h:g} hours after this card the pipeline puts it up itself" if h > 0 else "it waits until somebody puts it up"
 
 def _hand_again(now, rows=None, hours=HAND_AGAIN_H, own=None, reopen=False):
     """The two reminders, on the card's own way (mail, WhatsApp): `count` on its row says how often it went out. One message a day at most: it speaks for every film that waits. Never in a pause.
     JOB K16, a long film: its own `rows`, `hours` and `own` hours until the program takes over; `reopen`: a card he tapped Done on comes back while the film is not there."""
-    from whatifs import notify as NT
+    from whatifs import handback as HB, notify as NT
     from whatifs.manage import paused
     if paused(): return
-    own = S("POST_BY_HAND_H", float) if own is None else own; again = [h for h in hours if own <= 0 or h < own]
+    own = HB.hours() if own is None else own; again = [h for h in hours if own <= 0 or h < own]
     cards = sorted((c for r in (_rows() if rows is None else rows) if r.get("status") == HAND_WAITS and (c := _hand_card(r)) and (reopen or c.get("status") == "OPEN") and parse_iso(c.get("created"))), key=lambda c: str(c["created"]))
     told = max((t for c in cards if (t := parse_iso(c.get("last_at")))), default=None)
     for c in cards:
@@ -412,7 +413,8 @@ def _too_late(clear, now):
     still be faster; as soon as a person puts one up, the hours hold again. `clear` = the ids that are surely not on the channel. One too old for release.settle to send stays the person's (_past)."""
     from whatifs import handback as HB, publicdoor as DOOR, release as REL, scenecut as SC
     from whatifs.manage import paused
-    h = S("POST_BY_HAND_H", float); rows = _rows()
+    if not HB.program(): return None
+    h = HB.hours(); rows = _rows()
     if not HB.asked():      # 1 Jan 2027: the cell says FALSE, so nobody is waited for: a film that still waited for a person goes to the queue at once, one a tick, the oldest first
         return None if paused() else min((r for r in rows if r["id"] in clear and r.get("status") == HAND_WAITS and not _past(r, now) and DOOR.verdict(r["id"])[0] == "pass" and not SC.post_wait(r, now)), key=lambda r: str(r.get("made")), default=None)
     if h <= 0 or paused() or any(r.get("status") != HAND_WAITS for r in on_way(rows, now)): return None

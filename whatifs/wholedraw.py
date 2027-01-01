@@ -56,8 +56,14 @@ def depth_of(im, folder):
 
 
 # ------------------------------------------------------------------ a drawn blink
+def _bare(im,e):
+    """Is there nothing but even skin round this eye (no white, no lid line)?"""
+    x,y,p,q=e[:4]; a=[im[min(im.shape[0]-1,max(0,int(round(y+(q*1.5+2)*math.sin(t))))),min(im.shape[1]-1,max(0,int(round(x+(p*1.7+2)*math.cos(t)))))].astype(int) for t in np.linspace(0,2*np.pi,16,endpoint=False)]
+    a=np.array(a); m=np.median(a,0); return float((np.abs(a-m).max(1)>34).mean())<=.25
+
+
 def eyes(im, heads):
-    """The two solid black oval eyes of every head: [(x, y, rx, ry, lean)]."""
+    """The two solid black oval eyes of every older round head: [(x, y, rx, ry, lean)]. The small natural eyes of 2 January have a white and a lid round them: they are left open, a filled one would be a hole in the face."""
     h,w=im.shape[:2]; mx=im.max(2); E=[]
     for hx,hy,hr in heads:
         x,y,r=hx*w,hy*h,hr*w; x0,y0,x1,y1=[int(v) for v in(max(0,x-r*1.15),max(0,y-r*1.15),min(w,x+r*1.15),min(h,y+r*1.15))]; best=None
@@ -70,7 +76,7 @@ def eyes(im, heads):
                 C.append((cx,cy,p/2,q/2,an,s))
             P=[(abs(np.log(a[5]/b[5]))+abs(a[1]-b[1])/r+abs(a[4]-b[4])/60-.6*np.sqrt(a[5]*b[5])/(.05*r*r)*.5,a,b) for i,a in enumerate(C) for b in C[i+1:] if abs(np.log(a[5]/b[5]))<.9 and abs(a[1]-b[1])<.42*r and .14*r<abs(a[0]-b[0])<1.35*r and abs(a[4]-b[4])<24]
             if P: best=min(P,key=lambda p:p[0]); break
-        if best: E+=[best[1][:5],best[2][:5]]
+        if best and all(_bare(im,e) for e in best[1:]): E+=[best[1][:5],best[2][:5]]
     return E
 
 

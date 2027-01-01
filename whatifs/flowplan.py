@@ -17,11 +17,7 @@ STEPS_MOST, STEPS_LONG, HITS_MOST = 2, 3, 4
 ORDER_MOST = 7800         # letters of one order to the painter
 CAST, CASTS_MOST = "flow_cast_", 2      # the people of the film whole, four a sheet: the reference of every other sheet
 TOLD_DAYS = 2             # a film that waits this long for its flowing scenes is told him, once
-LOOK = ("Very simple, bold characters: perfectly round heads in warm skin tones without nose and ears, solid black oval eyes with no white in them, wide awake and full of character, thick black brows that do the acting, a simple mouth, "
-        "thick clean ink outlines, simple bodies with real hands; hair only where named; whoever is no human keeps its own shape, line and eyes. Rich saturated colour, one strong coloured rim light, deep painted shadow, "
-        "a real painted place with depth; faces bright, at night too.")      # the one look that was approved, for every kind; grown bodies come from the people's looks and tellkind's pictures line, lovers' words from tellkind
-_EYES = "solid black oval eyes with no white in them, wide awake and full of character"
-LOOK_LOVE = LOOK.replace(_EYES, "simple black cartoon eyes under heavy half-closed lids, full of character")      # as loudcover.OURS_LOVE does
+from whatifs.tellkind import LOOK, LOOK_LOVE      # the one look of every kind; lovers' lids for a love film alone
 NONE = "No text, no letters, no frame, no logo, no drawn movement lines."      # white shake lines painted round a tray moved on as lines in the air (1 Jan 2027)
 NONE_KEY = "No text, no letters, no frame, no logo."      # job 120: NONE as a sheet's order key counts it (paintbuy.order_key): a sheet painted or ordered before its last words is still the same sheet
 DEED = ("THE DEED COMES FIRST: what the field says somebody does, hangs from, falls to, throws or holds is seen at one look, whole and unmistakable, even without a word; if somebody hangs, his feet are over nothing "
@@ -38,7 +34,7 @@ CLOSED = "all of it thick, closed and long, with long sleeves and long trousers"
 
 DIRECTOR = "You are the director of the most watched animated films. You see a story as a few great unbroken pictures in which every body tells it. Answer with JSON only."
 ORDER = """THE SCENES OF A FLOWING FILM. Each scene of the story is ONE painting that comes alive as ONE unbroken shot.
-PEOPLE. "people": all who are seen: {"name": as the lines call them, "called": how a stranger points them out (the round-headed tall woman in the blue coat), "look": age, build, skin tone, head, hair if any, what they carry, "clothes": of their first scene, neck to shoes, each with its colour, closed, "child": true or false, "creature": true for an animal or being that is not round-headed}. A stranger tells any two of them apart at a glance by colour and shape. Whoever does the same work in another place is another person: the captain of a second ship, the guard of the next gate has his own name, face and clothes. A god, king, monster, legend or machine of wonder is made of and dressed in what its name promises, at its greatest: a storm king is cloud and lightning. Grown-ups look grown up, attractive, well dressed; in a love story one wants to look at both. A child is warmly dressed, long sleeves, long trousers.
+PEOPLE. "people": all who are seen: {"name": as the lines call them, "called": how a stranger points them out (the tall woman in the blue coat), "look": age, build, skin tone, head, hair if any, what they carry, "clothes": of their first scene, neck to shoes, each with its colour, closed, "child": true or false, "creature": true for an animal or being that is no human}. A stranger tells any two of them apart at a glance by colour and shape. Whoever does the same work in another place is another person: the captain of a second ship, the guard of the next gate has his own name, face and clothes. A god, king, monster, legend or machine of wonder is made of and dressed in what its name promises, at its greatest: a storm king is cloud and lightning. Grown-ups look grown up, attractive, well dressed; in a love story one wants to look at both. A child is warmly dressed, long sleeves, long trousers.
 Each scene:
 "place": where, hour, weather, its one light and colour (warm while all is well, cold in danger), and what is near and far; a place seen again keeps its words; each scene there puts in "now" its new light, what broke or was left. The greatest place these words can happen in, never a bare room where the story has a world.
 "who": all in it by name, at most four; a crowd belongs to the place.
@@ -48,7 +44,7 @@ Each scene:
 Whatever falls or flies through a picture is a thing known at one look.
 "view": how near, which side; nearer or farther than the scene before; in one place, a new side too. Faces are seen: nobody from behind; before a turn, half turned; whoever looks at what is behind them: the face from the side, brow and eye clear. Close when an eye or a hand decides; wide when the size is the news, with a person or a door beside it; the mighty from below.
 "first": the painting, in 3 or 4 sentences: where each stands, how large and which way turned, what each face shows and looks at, and each body just BEFORE the deed: arm drawn back, foot lifted, rock already tilting. But in Scene 1, where a stranger stays or leaves, and in a great moment (marked "height"), the first picture stands IN the deed as it breaks loose; a great moment's quiet run-up is the scene before. Nothing is held over a head. An ending where it began repaints the first picture, visibly changed. Paint its first line: no later gift or turn. Who sat or lay still does.
-"goes": ONE deed: one step, or a second: what the first does to others (a scene marked "long": up to three). Each step {"on": the word it falls on, as spoken, "does": 1 or 2 sentences}; the first has "on": "" and starts from "first". It tells the words with the sound off: a whole body does something large and clear, with weight: who moves which part which way, how a face changes when the feeling does, and that feeling by its name, how whoever it happens to takes it in his own way, others keep standing, and what hair and cloth (a moment late), things and the ground do in answer. First a short pull the other way, the deed, a little too far, settled; what is heavy starts slowly and cannot stop; what is struck gives way at once. Nobody only stands, waits or looks. Yet the strongest is the quietest: one finger, a set jaw, the fear is in the others; a mighty foe, losing, loses that face step by step: smile, doubt, rage, fear, begging. And many never move as one: one sees it first, it runs through the rest; eyes lead, head follows, hands last. Light changes on the deed: a shadow over them, a blow lights every face. Name only what is seen: what you name is painted, even after "no", "not" or "like". Name people here as in "called", never by name. Clothes stay on and closed.
+"goes": ONE deed: one step, or a second: what the first does to others (a scene marked "long": up to three). Each step {"on": the word it falls on, as spoken, "does": 1 or 2 sentences}; the first has "on": "" and starts from "first". It tells the words with the sound off: a whole body does something large and clear, with weight: who moves which part which way, how a face changes when the feeling does, and that feeling by its name, how whoever it happens to takes it in his own way, others keep standing, and what hair and cloth (a moment late), things and the ground do in answer. First a short pull the other way, the deed, a little too far, settled; what is heavy starts slowly and cannot stop; what is struck gives way at once. Yet the strongest is the quietest: one finger, a set jaw, the fear is in the others; a mighty foe, losing, loses that face step by step: smile, doubt, rage, fear, begging. And many never move as one: one sees it first, it runs through the rest; eyes lead, head follows, hands last. Light changes on the deed: a shadow over them, a blow lights every face. Name only what is seen: what you name is painted, even after "no", "not" or "like". Name people here as in "called", never by name. Clothes stay on and closed.
 "close": true where two touch, hand or take something; only if the story needs it.
 An ordinary scene counts as much: in it too a body fights, struggles or gives in.
 "hits": 1 to 3 loudest sounds, each {"on": the word it is heard on, "what": one of SOUNDS}.
@@ -68,8 +64,7 @@ FAVOURED = '"view": distance, side (often %s); nearer or farther than the last s
 FIGHT = "An ordinary scene counts as much: in it too a body fights, struggles or gives in."
 
 
-_STANDS = (" Nobody only stands, waits or looks.", "")      # its own lines ask for long looks
-OWN_WAY = {"LOVE": (_STANDS,), "UNCANNY": (_STANDS, ("The greatest place these words can happen in, never a bare room where the story has a world.", "It is where these words happen, still and ordinary, as this kind shows it."),
+OWN_WAY = {"UNCANNY": (("The greatest place these words can happen in, never a bare room where the story has a world.", "It is where these words happen, still and ordinary, as this kind shows it."),
                                           ("something large and clear, with weight", "something small and clear, slowly"))}
 WINS = " Where they differ, the kind's way wins."
 NOW, NOW_MOST = " Now: ", 160      # a place seen again: its first words, then what is different there this time (K57)
@@ -542,7 +537,7 @@ def people_of(raw, had=()):
         full = _t(x["name"]); q = {"name": _t(full, 60), "called": _t(x.get("called") or x["name"], 120), "look": _t(x.get("look"), 320), "clothes": _t(x.get("clothes"), 320).rstrip(". ")}
         if full != q["name"]: q["full"] = full
         if x.get("creature") is True or creature(q["called"]): q["creature"] = True; q["called"] = plainly(q["called"])
-        elif "round-headed" not in q["called"]: q["called"] = "the round-headed " + re.sub(r"^(?:the|an?)\s+", "", q["called"], flags=re.I)      # the machine keeps the heads it is told of
+        else: q["called"] = "the " + re.sub(r"^(?:the|an?)\s+", "", plainly(q["called"]), flags=re.I)      # nobody is round-headed any more: said, it was painted
         if x.get("child") is True or CHILD.search(f"{q['called']} {q['look']}"):
             q["child"] = True; q["clothes"] = _closed_up(q["clothes"])
         if any(_full(y) == _full(q) and all(y.get(k) == q.get(k) for k in ("called", "look", "clothes")) for y in out): continue      # the very same entry twice
@@ -1271,7 +1266,7 @@ def steps(shot, skip=0.0, secs=None):
 
 
 FIXED = (" One fixed shot from one place: what fills the picture at the start still fills it at the end. Bodies, faces and cloth move fast, with weight and force, from the first frame to the last. "
-         "Only the round-headed characters drawn here are ever in the picture, each with the same smooth round head, the same ink lines, colours and light as drawn, and every coat, sweater and shirt stays on and closed as drawn. No cut, no text.")      # word for word what kept heads, people and clothes in the ten clips of 30 Dec 2026
+         "Only the people drawn here are ever in the picture, each with the same face, the same ink lines, colours and light as drawn, and every coat, sweater and shirt stays on and closed as drawn. No cut, no text.")      # word for word what kept heads, people and clothes in the ten clips of 30 Dec 2026
 
 
 BEAST = re.compile(r"\b(?:bull|ox|bear|lion|wolf|hawk|eagle|bird|pig|rat|fox|horse|goose|swan|dog|cat|fish|frog|snake)-\w+ ", re.I)      # "bull-necked" grew horns (31 Dec 2026)
@@ -1335,7 +1330,7 @@ def kept(shot, S_, secs, who, film="a big animated action film", how="fast, with
     said_ = _told(S_, secs, who, lambda x: [x["name"]], lambda x: shown(x, False))
     act = " ".join(said_) or "Everybody in the picture goes on from this very moment."; look = f.get("power_look") if f.get("power") == "great" else None      # a small one stands in the picture: named, it lit glasses that were none of it
     light = f" The {look['colour']} light drawn in the picture flares up as it works." if look else "" if PA.WET.search(act) else PA.CLEAR
-    return ("The picture is the first frame of a hand-drawn anime film with bold ink lines. In it: " + "; ".join(PA.plain([shown(x)]) for x in who) + f". ONE unbroken {_n(secs)}-second shot of {film}. " + act + light + KEEPS.replace("fast, with weight and force", how))
+    return ("The picture is the first frame of a hand-drawn 2D adventure drama for grown-ups with clean ink lines. In it: " + "; ".join(PA.plain([shown(x)]) for x in who) + f". ONE unbroken {_n(secs)}-second shot of {film}. " + act + light + KEEPS.replace("fast, with weight and force", how))
 
 
 def _mentioned(x, text): return any(re.search(r"(?<![-\w])" + re.escape(w) + r"(?![-\w])", text, re.I) for f in _forms(x) for w in (f, re.sub(r"^the ", "", f, flags=re.I)))
@@ -1358,7 +1353,7 @@ def bought(shot, S_, secs, who, clip, film, how, kind):
     one = actor(str(S_[0]["does"]), who) if S_ else None; lead = PA.plain([_label(one, who)]).rstrip(".") if one else "The one whose moment it is"; quick = "clearly and fast enough" if kind not in TK.MOVES else "clearly"
     acts = f"{lead} acts with the whole body, {quick}" + (", the others answer with their bodies, smaller, each a moment later, and everybody stays in motion" if len(who) > 1 else ", and stays in motion")
     once = f", and each of these {NUMBER[len(here)]} is there exactly once" if len(here) > 1 and not COPIED.search(goes) else ""
-    return ("Make a video from this picture. The picture is the first frame of a hand-drawn anime film with bold ink lines. "
+    return ("Make a video from this picture. The picture is the first frame of a hand-drawn 2D adventure drama for grown-ups with clean ink lines. "
             + (f"In it: {'; '.join(PA.plain([shown(x)]).rstrip('.') for x in here)}. " if here else "") + f"Everybody keeps the very same face, hair and closed clothes{once}. "
             + "".join(PA.plain([f"{_label(x, who)} looks so: {x.get('look')}; wears {x.get('clothes')}"]).rstrip(".") + ". " for x in later)
             + f"Make ONE unbroken {_n(clip)}-second scene of {film}: no cut. " + acts + ". The camera moves with them like a film camera. " + act
@@ -1436,7 +1431,7 @@ def words(shot, skip=0.0, secs=None, clip=0.0, kind=""):
     head = "Make a video from this picture. The picture is the first frame. Keep its drawn anime style, ink lines and colours and everybody in it exactly as drawn" + (f", in the same clothes from the first to the last frame, all of them on and closed: {dressed}. " if dressed else ". ")
     if struck: act += " " + (f"The {PA.plain([struck['colour']]).rstrip('.')} light drawn in the picture flares up as it works." if clip else PA.plain([power_seen(struck)]))
     fixed = FIXED if who else PA.PLACE
-    if any(x.get("creature") for x in who): fixed = fixed.replace("Only the round-headed characters drawn here are ever in the picture, each with the same smooth round head,", "Only those drawn here are ever in the picture, each with the same head," if all(x.get("creature") for x in who) else "Only those drawn here are ever in the picture, the people with the same smooth round head, an animal with its own,")      # an animal is no round-headed person
+    if any(x.get("creature") for x in who): fixed = fixed.replace("Only the people drawn here are ever in the picture, each with the same face,", "Only those drawn here are ever in the picture, each with the same head,")      # an animal is no person
     if not clip: return head + f"ONE unbroken {_n(secs)}-second scene of {film}. " + act + clear + fixed.replace("fast, with weight and force", how)
     one = actor(str(S_[0]["does"]), who) if S_ else None; lead = PA.plain([_label(one, who)]).rstrip(".") if one else "The one whose moment it is"; quick = "clearly and fast enough" if kind not in TK.MOVES else "clearly"
     drag = ("hair and " if any(HAIR.search(re.sub(r"\b(?:no|without|hair only)\b[^,;.]*", "", str(x.get("look")))) for x in who) else "") + "cloth a moment behind, " if who else ""      # no hair is named where nobody has any: the model paints what it is told of
