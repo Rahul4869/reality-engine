@@ -144,9 +144,9 @@ def read(ans, T, unsure):
         should = str(x.get("should") or "").strip().lower()
         out.append({"n": k + 1, "fault": fault, "words": " ".join(ws)[:80], "should": should if should in FEELINGS and fault in ("feeling", "flat", "machine") else ""})
     felt = ans.get("felt") if isinstance(ans.get("felt"), dict) else {}
-    for k, t in enumerate(T):      # glad where dark was asked, or dark where glad was: the feelings asked for all lie on one side, the one heard on the other
+    for k, t in enumerate(T):      # glad where dark was asked, or dark where glad was. A passage is told whole now and may ask for more than one feeling (dread, then awe): it is wrong where the other side alone was asked for, whatever stands beside it
         want = {FEEL.get(str(a).strip().lower(), 0) for a in t.get("asked") or ()}; hears = FEEL.get(str(felt.get(str(k + 1)) or "").strip().lower(), 0)
-        if hears and want == {-hears} and not any(o["n"] == k + 1 for o in out): out.append({"n": k + 1, "fault": "feeling", "words": " ".join(own[k][:8])[:80], "should": str(t["asked"][0]).strip().lower()})
+        if hears and -hears in want and hears not in want and not any(o["n"] == k + 1 for o in out): out.append({"n": k + 1, "fault": "feeling", "words": " ".join(own[k][:8])[:80], "should": next(s for a in t["asked"] if FEEL.get(s := str(a).strip().lower(), 0) == -hears)})
     for x in ans.get("doubts") or []:
         n = x.get("n") if isinstance(x, dict) else None
         if type(n) is int and str(x.get("said") or "").strip().lower() == "no" and _norm(x.get("word")) in ((unsure or {}).get(n) or {}) and not any(o["n"] == n for o in out):

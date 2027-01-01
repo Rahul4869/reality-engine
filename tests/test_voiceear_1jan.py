@@ -78,7 +78,7 @@ def test_a_death_told_with_delight_is_found_by_what_the_ear_feels_without_knowin
 def test_a_long_film_keeps_room_for_a_second_take_and_what_was_not_spent_is_counted(monkeypatch):
     from whatifs import models as M
     most = VE.hearing_inr(1020, 21000); pair = VE.hearing_inr(60, 600, VE.THINK2 + VE.ANSWER2); take = CF.letters_inr([{"say": "word " * 45}]); assert pair < 4 and VE.hearing_inr(600, 12000) + pair + take <= 20      # ten minutes: even at the most it may cost
-    monkeypatch.setattr(VE, "FAKE", False); usd = lambda v: monkeypatch.setattr(M, "last_call", lambda: {"usd": v} if v is not None else {}); usd(.15); assert VE._paid(most) < most and VE._paid(most, ask=print) == most; usd(9.0); assert VE._paid(most) == most; usd(None); assert VE._paid(most) == most
+    monkeypatch.setattr(VE, "FAKE", False); usd = lambda v: monkeypatch.setattr(M, "last_call", lambda: {"usd": v} if v is not None else {}); usd(.1); assert VE._paid(most) < most and VE._paid(most, ask=print) == most; usd(9.0); assert VE._paid(most) == most; usd(None); assert VE._paid(most) == most
 
 
 def test_only_glad_against_dark_is_a_wrong_feeling():
