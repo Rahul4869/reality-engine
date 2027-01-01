@@ -1,0 +1,37 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p fonts out; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; pip install -q \"opencv-python-headless>=4.13.0.92,<=4.13.0.92\"; pip install -q --only-binary :all: \"skia-python>=144,<145\"; H=$(pwd); mkdir -p /tmp/old /tmp/a /tmp/b; git fetch -q --depth 1 origin try/alone2-01112059 && git archive FETCH_HEAD | tar -x -C /tmp/old; cp tools/livesim.py /tmp/old/tools/livesim.py; cp -r fonts /tmp/old/; (cd /tmp/old && LIVESIM_WHOLE=1 timeout 2400 python -u tools/alone60.py short /tmp/a 3 > $H/out/old.txt 2>&1); tail -3 out/old.txt; timeout 3000 python -u tools/alone60.py goon /tmp/b 5 /tmp/a 3 > out/goon.txt 2>&1; rc=$?; cp /tmp/b/goon.json /tmp/b/alone.json out/; tail -30 out/goon.txt | cut -c1-400; for f in $(ls -t $(find /tmp/b -name \"*.log\") | head -8); do echo \"== $f\"; tail -n 30 $f | cut -c1-260; done > out/last.txt; exit $rc'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
