@@ -557,6 +557,7 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
     failed is cancelled, read once more, and bought once at full price."""
     import requests
     if kind not in SK.KINDS or SK.KINDS[kind]["provider"] != "google" or SK.KINDS[kind]["ext"] != "png":
+        if before_full is not None: before_full()      # JOB 125 6c: bought at once, at the full price: "out" is set before the money goes, as for a single order, so a killed job never orders it again
         return buy(kind, text, ep, path, refs=refs, **({"model": model} if model else {}))
     _BOOKED.inr = None
     k = SK.KINDS[kind]
