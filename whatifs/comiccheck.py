@@ -460,7 +460,7 @@ WATCH_Q = ("This is ONE drawn comic film with its sound, from its first second t
            "Answer ONLY with this JSON: {\"broken\": [{\"second\": <the second>, \"what\": \"<a few words>\"}], \"misfit\": [{\"second\": <the second>, \"is\": \"<what contradicts>\", \"should\": \"<what it should be>\"}]}; empty lists when none.")
 GRAVE_WRONG = ("extra head or arm", "wrong person", "adult as child", "suddenly bare", "torn face", "wrong letters", "deed not as told")      # orders 766 and 768: one laughs at it, is disgusted or does not know who is who; never posted
 PICTURE_WRONG = GRAVE_WRONG + ("slides like a cutout", "hangs in the air", "still picture", "looks cheap", "wrong face or gesture", "cannot tell what happens", "looks made for children")
-SOUND_WRONG = ("silent blow", "too quiet", "too loud", "wrong mood", "words not understood", "sound at the wrong moment", "sounds made for children")
+SOUND_WRONG = ("silent blow", "too quiet", "too loud", "wrong mood", "words not understood", "sound at the wrong moment", "sounds made for children", "voice of the wrong person")      # JOB 119 (6): the paid look hears a line in the wrong voice (a man for a girl, a child too old)
 MOMENTS_MOST = 4
 STRANGER_Q = ("You are a stranger who found this video by chance; you watch it once, with its sound. Retell its story in one plain sentence. Then name at most four moments that would make you leave: "
               "the second, what looks or sounds wrong, and what you should see or hear instead in a few words. For the picture say one of (the first seven before all others): " + ", ".join(PICTURE_WRONG) + ". For the sound say one of: "

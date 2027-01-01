@@ -210,3 +210,10 @@ def test_no_second_mend_when_the_second_listener_finds_no_empty_stretch(tmp_path
     got, ask, _parts = _tell_road(tmp_path, "A3", [_empty(2), _FULL], [first])
     assert "runs away with its string" in got and ask.steps().count("telling_mend") == 1 and ask.steps().count("telling_reader") == 2
 
+
+# ------------------------------------------------------------------ point 6: a line in the wrong voice is heard by the look that is paid anyway
+def test_the_paid_look_can_name_a_line_in_the_wrong_voice_and_its_answer_is_kept():
+    from whatifs import comiccheck as CC
+    assert "voice of the wrong person" in CC.STRANGER_Q and "voice of the wrong person" in CC.viewer_question()
+    got = CC.read_moments([{"second": 12, "wrong": "Voice of the wrong person.", "instead": "a girl's voice"}], 60)
+    assert got == [{"second": 12.0, "kind": "sound", "wrong": "voice of the wrong person", "instead": "a girl's voice"}]      # before: an unknown word, dropped
