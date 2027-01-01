@@ -2303,7 +2303,7 @@ def cuttable(lines, W, ks):
 
 def bored_step(lines, bored, wrong, purse, ask, book, notes=(), found=None, spine=None):
     """Step 8: the windows that BOTH readers found bored (and those of K2 B), and the facts a reader calls wrong, once. Left out for the money only while NO_DEAD_SECOND_ON is off: a wrong fact goes, the bored windows stay.
-    The windows found["cut"] go, by code, whatever the money. While NO_DEAD_SECOND_ON stands, the mend is kept like the other steps, and one reader then checks old against new in the mended windows (thumb_check, which may be left out): where the old holds better the old lines come back with their facts."""
+    The windows found["cut"] go, by code, whatever the money. While NO_DEAD_SECOND_ON stands, the mend is kept like the other steps, and one reader then checks old against new in the mended windows (thumb_check, which may be left out): where the old holds better in both orders the old lines come back with their facts."""
     cut = [c["window"] for c in (found or {}).get("cut") or []]
     if not bored and not wrong and not cut: return lines
     W = windows(lines); out = {i for k in cut for i in W[k]}
@@ -2335,17 +2335,21 @@ def bored_step(lines, bored, wrong, purse, ask, book, notes=(), found=None, spin
         ks = sorted(new_windows); flags = ([True, False] * ((len(ks) + 1) // 2))[:len(ks)]; random.Random(20261227).shuffle(flags)      # A or B is the old lines, mixed by a fixed seed: no hint which is new
         old_letter = {k: "A" if f else "B" for k, f in zip(ks, flags)}
         show = lambda ls: "\n".join("- " + _heard_seen(l) for l in ls) or "(nothing)"
-        blocks = []
-        for k in ks:
-            a, b = ([lines[i] for i in W[k]], new_windows[k]) if old_letter[k] == "A" else (new_windows[k], [lines[i] for i in W[k]])
-            blocks.append(f"WINDOW {k}\nBEFORE\n{show([lines[i] for i in W[k - 1]] if k else [])}\nA\n{show(a)}\nB\n{show(b)}\nAFTER\n{show([lines[i] for i in W[k + 1]] if k + 1 < len(W) else [])}")
-        verdicts = None
-        try: verdicts = book.get("thumb_check", purse, lambda: ask_read(purse, ask, "thumb_check", THUMB_CHECK, "\n".join(blocks), _read_thumb_check(set(ks)), role=ROLE["readers"][1]))
-        except (Held, Away) as e:
-            from whatifs.core import log, scrub
-            log(f"comic writing: the thumb check was not asked ({scrub(e)[:120]}): the new lines stand", "WARN", getattr(purse, "ep", None))
-        if isinstance(verdicts, dict):
-            restored = {k for k in ks if verdicts.get(k) == old_letter[k]}
+        def block(k, old):
+            a, b = ([lines[i] for i in W[k]], new_windows[k]) if old == "A" else (new_windows[k], [lines[i] for i in W[k]])
+            return (f"WINDOW {k}\nBEFORE\n{show([lines[i] for i in W[k - 1]] if k else [])}\nA\n{show(a)}\nB\n{show(b)}\nAFTER\n{show([lines[i] for i in W[k + 1]] if k + 1 < len(W) else [])}")
+        def held_old(key, old):
+            """The windows of `old` ({window: the letter of its old lines}) whose old lines the reader says hold better; None = not asked or not answered."""
+            try: said = book.get(key, purse, lambda: ask_read(purse, ask, "thumb_check", THUMB_CHECK, "\n".join(block(k, l) for k, l in old.items()), _read_thumb_check(set(old)), role=ROLE["readers"][1]))
+            except (Held, Away) as e:
+                from whatifs.core import log, scrub
+                log(f"comic writing: the thumb check was not asked ({scrub(e)[:120]}): the new lines stand", "WARN", getattr(purse, "ep", None)); return None
+            if not isinstance(said, dict): return None
+            said = {int(k): v for k, v in said.items()}; return {k for k in old if said.get(k) == old[k]}      # kept in the book its numbers are words
+        first = held_old("thumb_check", old_letter)
+        if first is not None:
+            # 2 Jan 2027: a reader may love a letter's place and not its text. Only what he took back the first time is asked once more with the letters changed; the old lines come back when he takes them both times, else the mend stands.
+            restored = (held_old("thumb_check2", {k: "B" if old_letter[k] == "A" else "A" for k in ks if k in first}) or set()) if first else set()
             if restored: segments = [(k, old_segment(k), "old") if k in restored else (k, seg, kind) for k, seg, kind in segments]
             from whatifs.core import log
             log(f"comic writing: thumb check: {len(restored)} of {len(ks)} mended window(s) held worse than the old: the old lines are back where the old held", "INFO", getattr(purse, "ep", None))

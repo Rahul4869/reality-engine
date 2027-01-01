@@ -211,6 +211,30 @@ def test_where_the_old_holds_better_the_old_lines_come_back(tmp_path, setting):
     w = CW.windows(out); assert out[w[k - 1][0]]["say"] in prompt and out[w[k + 1][-1]]["say"] in prompt, "one window before and after go with it"
 
 
+@pytest.mark.parametrize("letter", ["A", "B"])
+def test_a_reader_who_loves_one_letter_brings_no_old_line_back(tmp_path, setting, letter):
+    """2 Jan 2027: the order-lover answers the same letter whatever stands under it. Asked again with the letters changed he contradicts himself, and the mend stands."""
+    out, k, found = _thumb_case(tmp_path, setting, "THO" + letter)
+    ask = Ask(bored=mend_new_word, check=lambda p: {"pairs": [{"i": int(n), "holds": letter} for n in re.findall(r"(?m)^WINDOW (\d+)$", p)]})
+    got = CW.bored_step(out, [k], [], purse("THO" + letter), ask, CW.Book("THO" + letter, str(tmp_path / letter)), [], found)
+    asked = [x[3] for x in ask.step("thumb_check")]
+    assert any("NEWWORD" in l["say"] for l in got) and found["thumb"]["restored"] == 0
+    first_old = ("NEWWORD" in asked[0].split("\nA\n", 1)[1].split("\nB\n", 1)[0]) == (letter == "B")
+    assert len(asked) == (2 if first_old else 1), "a second ask only where the old won the first; never a third"
+
+
+def test_the_second_ask_shows_only_what_the_old_won_with_the_letters_changed_and_a_later_job_asks_nothing(tmp_path, setting):
+    out, k, found = _thumb_case(tmp_path, setting, "THB"); other = 0 if k else 1
+    def check(p):      # the old holds in window k alone
+        return {"pairs": [x if x["i"] == k else dict(x, holds="same") for x in check_holds(p, True)["pairs"]]}
+    ask = Ask(bored=mend_new_word, check=check); book = CW.Book("THB", str(tmp_path / "b")); go = lambda: CW.bored_step(out, sorted({k, other}), [], purse("THB"), ask, book, [], found)
+    got = go(); one, two = [x[3] for x in ask.step("thumb_check")]
+    wins = lambda p: [int(n) for n in re.findall(r"(?m)^WINDOW (\d+)$", p)]; part = lambda p: p.split(f"WINDOW {k}\n", 1)[1].split("\nA\n", 1)[1].split("\nB\n", 1)[0]
+    assert wins(one) == sorted({k, other}) and wins(two) == [k] and ("NEWWORD" in part(one)) != ("NEWWORD" in part(two))
+    assert found["thumb"]["restored"] == 1 and sum("NEWWORD" in l["say"] for l in got) == 1
+    assert [l["say"] for l in go()] == [l["say"] for l in got] and len(ask.step("thumb_check")) == 2, "both answers are kept: a later job pays and decides nothing anew"
+
+
 def test_where_the_new_holds_better_the_new_lines_stand(tmp_path, setting):
     out, k, found = _thumb_case(tmp_path, setting, "THN")
     ask = Ask(bored=mend_new_word, check=lambda p: check_holds(p, False))
