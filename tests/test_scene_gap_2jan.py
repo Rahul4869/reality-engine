@@ -69,3 +69,12 @@ def test_in_the_evening_the_newest_films_short_goes_first_and_else_the_oldest(da
     for n in (1, 2, 3): _short(f"SH{n}", f"SC2027010{n}")
     made = {r["id"]: r for r in core.store().rows("Specials")}; order = [(f"SH{n}", {}) for n in (1, 2, 3)]; at = lambda h: dt.datetime(2027, 1, 20, h, 30, tzinfo=dt.timezone.utc)
     assert [x[0] for x in REL._evening_first(order, made, at(23))] == ["SH3", "SH2", "SH1"] and REL._evening_first(order, made, at(14)) == order
+
+
+@pytest.mark.parametrize("rests, hours, turn", [(True, 7, False), (True, 9, True), (False, 9, False), (False, 13, True)])
+def test_a_short_gets_its_job_also_while_the_eldest_film_never_rests(monkeypatch, rests, hours, turn):
+    """With twenty films a month one is always at work: a Short waited for its rest and could wait for ever."""
+    from whatifs import comicfilm as CF, scenecut as SC, setfilm as SF
+    monkeypatch.setattr(CF, "due", lambda now: "film"); monkeypatch.setattr(CF, "current", lambda: {"id": "SC1"}); monkeypatch.setattr(CF, "asleep", lambda p, now: rests); monkeypatch.setattr(SC, "due", lambda now=None, but=(): "SC0")
+    monkeypatch.setattr(SF.ST, "rows", lambda kind: [{"ts": core.iso(T - dt.timedelta(hours=hours))}])
+    assert SF._scene_turn(T) is turn

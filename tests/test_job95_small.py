@@ -52,6 +52,8 @@ def test_the_second_short_of_a_film_waits_for_another_post_at_most_six_days(monk
     pub = NOW - dt.timedelta(days=4); _long(LID, pub)
     _short("SH1", LID, pub + dt.timedelta(days=1), posted=True)
     two = _short("SH2", LID, pub + dt.timedelta(days=2))
+    assert SC.post_wait(two, NOW) == ""                                                       # 1 Jan 2027: nothing else lies ready: an empty day is worse
+    core.store().append("Specials", [{"ts": core.iso(NOW - dt.timedelta(days=1)), "made": core.iso(NOW - dt.timedelta(days=1)), "id": "SH9", "kind": "short", "format": "D", "slate": "story:own.1", "title": "S", "status": "APPROVED"}])
     assert "another post" in SC.post_wait(two, NOW)                                          # the newest post is its own film's first Short
     assert SC.post_wait(two, pub + dt.timedelta(days=6, minutes=1)) == ""                     # day 6 after the film: it goes anyway
     _long(OTHER, NOW - dt.timedelta(hours=1))

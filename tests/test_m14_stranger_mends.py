@@ -48,7 +48,6 @@ def eye(road, monkeypatch, setting, tmp_path):
     monkeypatch.setattr(SJ, "WORK", str(tmp_path / "machines"))      # every test its own drawing machines: what one drew is not on the next one's disk
     monkeypatch.setitem(sys.modules, "whatifs.comiccheck", CC); monkeypatch.setattr(whatifs, "comiccheck", CC, raising=False)      # the real one, its two looks stood in
     monkeypatch.setattr(CC, "verdict", lambda rec, path=None: ("pass", {"why": "", "faults": [], "mend": [], "not_checked": [], "digest": REL.sha(path)}))
-    monkeypatch.setattr(CC, "alike", lambda row, last: [])
     stranger = Eye(road.wd); monkeypatch.setattr(M, "ask_video", stranger)
     moods = []
     real_music = CF.music

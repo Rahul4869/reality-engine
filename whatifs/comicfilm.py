@@ -4112,7 +4112,10 @@ def publish_slot(now, but=""):
     except Exception: shift = dt.timedelta(0)
     from whatifs import reachhelps as REACH      # but = whose hour it is: its minute is moved off the quarter mark, later only, so the lead after the upload still holds
     even = lambda d: d not in held and fixed(d) and apart(d) and evenly(d, held, n); today = now.astimezone(MG.ET).date()
-    hours = [t for t in (x + shift for x in MG.next_slots(62, after=now, days=range(7))) if t >= now + dt.timedelta(hours=HD_LEAD_H) and even(t.astimezone(MG.ET).date())]
+    from whatifs import release as REL
+    try: gap, shorts = dt.timedelta(hours=S("LONG_SHORT_GAP_H", float)), [t for _i, t in REL.outs(but, long=False)]      # K79: a Short that is public already keeps its hours from this film too (release._near asks only the other way round)
+    except Exception as x: log(f"the Shorts' hours were not read for a film's hour: {scrub(x)[:120]}", "WARN"); gap, shorts = dt.timedelta(0), []
+    hours = [t for t in (x + shift for x in MG.next_slots(62, after=now, days=range(7))) if t >= now + dt.timedelta(hours=HD_LEAD_H) and even(t.astimezone(MG.ET).date()) and all(abs(t - s) >= gap for s in shorts)]
     at = next((t for t in hours if month_even(t.astimezone(MG.ET).date(), held, today)), hours[0] if hours else None)      # the month even where a day for it is left; the week's pace always
     return None if at is None else REACH.odd_hour(iso(at), but, now)
 
