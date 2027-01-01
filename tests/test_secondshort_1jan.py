@@ -125,7 +125,7 @@ def test_with_our_own_movement_a_further_short_never_takes_a_film_from_the_month
     setting("MOVERS", "own"); setting("SCENE_SHORTS", "3"); late.beside["on"] = False; monkeypatch.setattr(PA, "month_usd_left", lambda: (0.0, 0.0)); monkeypatch.setattr(PA, "month_inr", lambda n: 0.0)
     now = late.now[0] + 2 * D; late.now[0] = now; SC._keep(LID, {"made": [{"ep": f"SH{k}", "scene": k + 2, "at": core.iso(now)} for k in range(had)], "now": None, "no": ""}, now); seen = set()
     assert PA.own_only() and SC.carried(LID, now) and SC.due(now) == LID
-    for k in range(48):
+    for k in range(56):      # to the month's very end: 48 steps left Rs 221 of the room, where one Short of its film's own paintings is still paid for
         n, yes = G.long_kept(now), SC.carried(LID, now); seen.add(yes)
         if yes: pay("TRY", G.SHORT_ASKS_INR, now); OB.forget(); assert G.long_kept(now) == n, k; pay("TRY", -G.SHORT_ASKS_INR, now); OB.forget()
         else: assert SC.due(now) == "", k
