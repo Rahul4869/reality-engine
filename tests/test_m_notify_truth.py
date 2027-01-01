@@ -1,9 +1,9 @@
 """Job 26 T17 (F61): a "now" message says only what happened - a mail that did not go is not stamped delivered, does not fill the daily cap,
 and its row stays OPEN on his dashboard. Run with TWO_SCREENS_ON TRUE, as production. Fake mode."""
-from whatifs import core, notify as NT, publish as PUB
+from whatifs import core, notify as NT, publish as PUB, wa as WA
 
 
-def _row(kind="build_wait"):
+def _row(kind="contract_hold"):      # a kind that still starts a message of its own under the law of few messages (1 Jan 2027); build_wait stands on the dashboard alone
     aid = NT._new_id()
     row = {"id": aid, "created": core.iso(), "tier": "now", "kind": kind, "episode_id": "", "text": f"A {kind} row.", "buttons": "[]", "default_action": "",
            "expires_at": "", "status": "OPEN", "answered_at": "", "answer": "", "channel": "", "delivered_at": "", "dedupe_key": f"{kind}|{aid}", "urgent": ""}
@@ -15,7 +15,7 @@ def _get(aid): return next(r for r in core.store().rows("Owner_Actions") if r["i
 
 def _setup(setting, monkeypatch, mail_ok):
     setting("TWO_SCREENS_ON", "TRUE"); monkeypatch.setattr(NT, "in_quiet_hours", lambda *a, **k: False)
-    calls = []
+    calls = []; monkeypatch.setattr(WA, "send_action", lambda row: "")      # WhatsApp takes nothing: the mail is the road
     monkeypatch.setattr(PUB, "email", lambda *a, **k: calls.append(a) or mail_ok)
     return calls
 
