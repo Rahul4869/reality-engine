@@ -1,0 +1,37 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "pip install -q \"imageio==2.39.0\" \"imageio-ffmpeg==0.8.2\"; python probe_craft2.py; for i in bookworm trixie; do echo \"== $i\"; docker run --rm -v \"$PWD\":/w -w /w python:3.12-slim-$i sh -c 'apt-get -qq update >/dev/null 2>&1; apt-get -qq install -y ffmpeg git >/dev/null 2>&1; ffmpeg -version | head -1; pip install -q --root-user-action=ignore \"opencv-python-headless==4.13.0.92\" \"numpy>=1.26,<2.1\" \"pillow>=10,<13\" \"soundfile>=0.12,<0.14\" \"requests>=2.31,<3\" \"cryptography>=42,<46\" \"time-machine>=2.13,<4\" pytest pyyaml python-docx 2>&1 | tail -1; python -c \"from whatifs import truecolour as T; print(\\\"reads old\\\", T._reads_old())\"; python -m pytest -q -p no:cacheprovider tests/test_cannot_1jan.py tests/test_truecolour_1jan.py tests/test_flowplan_30dec.py -k \"cannot or step or rented or short or disk or colour or finish or join or silent or jump or making or machine\" 2>&1 | grep -E \"^E  |^FAILED|passed|failed|rror\" | cut -c1-240 | tail -15'; done"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
