@@ -505,8 +505,8 @@ def road(name):
 
 def _begun_comics():
     """Ruling 13 (26 Dec): [(its id, what it may still cost)] of the long films of the film road that are in the making and have something spent, the eldest first. While COMIC_ON is FALSE they do not go on and keep nothing."""
-    CF = road("comicfilm") if S("COMIC_ON", bool) else None; F = CF.open_films() if CF else []
-    return [(str(p["id"]), max(0.0, CF.stop(p) - had)) for i, p in enumerate(F) if (had := CF._had(p["id"])) > 0 or i < len(F) - 1]      # what is spent and what is ordered; what it may still cost is up to its own stop. Job 120: an elder one before it paid a rupee too (a half-price order is billed when it answers)
+    CF = road("comicfilm") if S("COMIC_ON", bool) else None
+    return [(str(p["id"]), max(0.0, CF.stop(p) - had)) for p in (CF.open_films() if CF else []) if (had := CF._had(p["id"])) > 0]      # what is spent and what is ordered; what it may still cost is up to its own stop
 
 def film_room_inr(ref="", but=(), now=None, owed=True):
     """LONG FILMS FIRST: what a film may take now - production's room, less what other jobs hold, less what is begun and has no living job still needs, so that no half-made Short or film is left standing. A Short that is not
