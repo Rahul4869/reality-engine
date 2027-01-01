@@ -12,9 +12,9 @@ def test_a_little_dearer_film_takes_no_two_films_from_january(doors, monkeypatch
     from tests import test_k23_second_pass as K
     inner = K.one_film
     monkeypatch.setattr(K, "one_film", lambda d, tmp, fid, had: inner(d, tmp, fid, had + more))
-    made, lost, _shorts, _wasted, left = K.month_of_films(doors, monkeypatch, tmp_path, 1, 31)
+    made, lost, shorts, _wasted, left = K.month_of_films(doors, monkeypatch, tmp_path, 1, 31)
     print(f"January with Rs {more:.0f} more a film: films {made}, lost {lost}, left Rs {left}")
-    assert made >= 9 and not lost and left >= 0
+    assert made >= 8 and shorts >= made and not lost and left >= 0      # eight films, each with its own Short (governor.unit_shorts, 1 Jan 2027): at every one of these prices the same
 
 
 def finished(k, inr, clips):

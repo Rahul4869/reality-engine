@@ -110,9 +110,11 @@ def test_the_brake_does_not_catch_a_film_that_already_moves_well(moving, monkeyp
     bad = [PA.name_of(s["painted"]["plans"][k]) for k in gone]; key = lambda n: "v" + hashlib.sha256(n.encode()).hexdigest()[:10]
     old = {"pics": {}, "views": {k: v for k, v in known["views"].items() if k not in bad}, "asked": 40, "why": "", "refused": {key(b): "an arm too many" for b in bad}}      # as the code before the brake left it: no "lot"
     p = {"id": "LOOKT", "flags": {}, "alive_days": 1}; SF._store(p, "alive", wd, [], {"alive": old}); hard = {k + 1 for k, n in enumerate(want) if n in bad}; desk = Moved(wd, s["painted"], lambda n, go: n in hard or n == 0)
+    if not goes_on:      # a film that hardly moves is braked as before; since the stop rule (1 Jan 2027) a braked film takes its way out at once and holds nobody's place
+        with pytest.raises(CF.Unmoved, match="25% of its scenes move"): visits(monkeypatch, p, s, wd, desk.take, desk.ask, 6, ends=False)
+        assert p["alive_brake"]["no"] == 12 and not p.get("alive_held"); return
     at, said = visits(monkeypatch, p, s, wd, desk.take, desk.ask, 6, ends=False)
-    if goes_on: assert len(at) <= 3 and len(said) == len(at) - 1 and not any("brake" in x for x in said) and "alive_brake" not in p and "alive_held" not in p and not p.get("still") and PA.share(s["painted"]["plans"], s["painted"]["alive"]) == 0.875, (at, said)
-    else: assert len(said) == 6 and all("the brake" in x for x in said) and p["alive_brake"]      # a film that hardly moves is braked as before
+    assert len(at) <= 3 and len(said) == len(at) - 1 and not any("brake" in x for x in said) and "alive_brake" not in p and "alive_held" not in p and not p.get("still") and PA.share(s["painted"]["plans"], s["painted"]["alive"]) == 0.875, (at, said)
 
 
 def test_old_private_films_do_not_hold_the_next_ones():

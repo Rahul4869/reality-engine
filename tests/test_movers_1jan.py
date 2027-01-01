@@ -62,9 +62,11 @@ def machine_alone(film, monkeypatch, setting, tmp_path):
         said.append(json.dumps([[{**j, "first": os.path.basename(j["first"])} for j in lot] for lot in desk.lots] + [desk.made, desk.sold, known, p], sort_keys=True).replace(json.dumps(wd)[1:-1], ""))
         for f in os.listdir(os.path.join(wd, "fields")): os.remove(os.path.join(wd, "fields", f))
     if os.environ.get("GOLD_OUT"): open(os.environ["GOLD_OUT"], "w", newline="\n").write("\n".join(said))      # every letter of it, for a look beside another version of the code
-    said = [x.replace(LF.sign(), "SIGN") for x in said]; words = {}
+    said = [re.sub(r'"deed": "unjudged",? ?', "", x.replace(LF.sign(), "SIGN")) for x in said]; words = {}      # the clip sorter's note is nobody's order: since 1 Jan 2027 only the clips seen in large carry it
     for k, x in enumerate(said): said[k] = re.sub(r'("words": |v[0-9a-f]{10}: )"((?:[^"\\\\]|\\\\.)*)"', lambda m: m[1] + str(words.setdefault(m[2], len(words))), x)      # which scene got the same words as before and which got others; how they are worded is other tests' matter
-    return [hashlib.sha256(x.encode()).hexdigest()[:16] for x in said]
+    said = [hashlib.sha256(x.encode()).hexdigest()[:16] for x in said]
+    if os.environ.get("GOLD_OUT"): open(os.environ["GOLD_OUT"] + ".hash", "w", newline="\n").write(json.dumps(said))
+    return said
 
 
 BEFORE = ['f4e5e31f94971055', 'b230f476ecf6fe06', 'eb6e1acea2dfb268', '523c77c054715f25']      # the same four films, one start of the machine each (pull request 92). On 1 Jan 2027 every letter of them was compared on the code right before MOVERS (13b76f30) and right after it (af827349): the same; since then only the note "deed: unjudged" of the clip sorter came to each clip

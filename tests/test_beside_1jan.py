@@ -34,7 +34,7 @@ def test_a_wrong_person_is_painted_anew_before_any_movement_and_the_right_ones_s
     script["painted"]["flow"]["people"].append({"name": "Ada", "called": "the round-headed old woman in the grey shawl", "look": "white hair", "clothes": "a grey shawl"}); was = MG.paintings(script); assert len(was) >= 8
     EL.step(p, script, v, wd); now = MG.paintings(script)
     assert [n for n in was if now[n] != was[n]] == [2, 4, 5] and len(bought) == 1 and not script["painted"].get("alive"), "the three, on one sheet, although the comparison would have kept every first painting"
-    q = eye.of("people"); assert len(q) == 1 and "SHEETS OF ITS PEOPLE" in q[0][1] and q[0][2] == -(-len(was) // LF.PER_SHEET) + 1      # the sheet of the people lies beside them
+    q = eye.of("people"); assert all("SHEETS OF ITS PEOPLE" in x[1] for x in q) and [x[2] for x in q] == [-(-min(LF.LOT, len(was) - a) // LF.PER_SHEET) + 1 for a in range(0, len(was), LF.LOT)]      # the sheet of the people lies beside them
     assert set(script["painted"]["early"]["people"]) == {"2", "4", "5"} and "Seen large and clear in it: Nora, Tim." in bought[0]["text"] and not script["painted"]["early"].get("unjudged_people")
 
 

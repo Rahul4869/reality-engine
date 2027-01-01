@@ -478,5 +478,5 @@ def test_a_usual_film_on_the_real_road_gets_its_first_look_and_is_never_held(roa
         try: return made(p, *a, **k)
         finally: CF._pays = booked
     monkeypatch.setattr(CF, "make", make)
-    _film_walk(road, setting, monkeypatch, sec)
+    _film_walk(road, lambda k, x: setting(k, "480" if k == "COMIC_FILM_MAX_INR" else x), monkeypatch, sec)      # Rs 450 was this old road's stop before the prices of 1 January 2027; a painted film's is Rs 1,500
     assert asked == [1], asked      # the first look fits; the second is dropped first

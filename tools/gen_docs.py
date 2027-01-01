@@ -443,15 +443,15 @@ def render_month_money():
         from whatifs import core
         old, read14 = core._settings_cache, core.settings; ship14 = {k: v[0] for k, v in core.DEFAULTS.items()}; ship14.update(MONTH_START_CELLS); core.settings = lambda refresh=False: ship14
         try:
-            from whatifs import costguard as CG, realprice
-            real = realprice.usual
+            from whatifs import costguard as CG, models as M, realprice
+            real, names = realprice.usual, M._models; M._models = None      # the list of models lies in the books: one read from other books has no price in these, and every ask would be counted at the dearest
             realprice.usual = lambda s, g: float(g or 0)
             CG._WSYS.clear()      # the law's text is kept by module and not by cell (29 Dec 2026, law 16's cell): the page is made with the paper's cells, never with an earlier caller's
             import tempfile
             kept = core._store; core._store = core.LocalStore(os.path.join(tempfile.mkdtemp(), "page.json")); core._store.ensure_tabs(); core._base["v"] = None      # the month's books are empty on its first day
             try:
                 return CG.month_money_text()
-            finally: realprice.usual = real; CG._WSYS.clear(); core._store = kept; core._base["v"] = None
+            finally: realprice.usual = real; M._models = names; CG._WSYS.clear(); core._store = kept; core._base["v"] = None
         finally: core._settings_cache, core.settings = old, read14
 
 def main():
