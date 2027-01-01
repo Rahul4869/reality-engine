@@ -1,11 +1,12 @@
 # Report, job 104: what a hostile reader found in the line 89, 91, 95, 97, 92
 
 Branch duet/job104-mends-b from duet/job101-openings (6e3b342). Red = the new test on a git-archive copy of 6e3b342; green = on this branch.
-Tests: tests/test_job104_mends_b.py (10) and tests/test_daytwo_27dec.py (one new, one changed). Machine: Python 3.13, cv2, soundfile, dill and
-time-machine NOT installed (the owner's yes to install was asked, not yet given): empty stand-ins outside the repo; every test of this job needs none of them.
+Tests: tests/test_job104_mends_b.py (10), tests/test_daytwo_27dec.py (one new, one changed). The DAY_RULES packages installed (owner's yes, 03:24 UTC).
+Neighbours: 97 test files that name what changed (2,135 tests), beside the same files on 6e3b342: no new failure; 3 older tests asserted the old faults and
+were changed (test_job91_firstwait: dated first film; test_k45_judge_proof, test_typed_28dec: needed(now)). test_v12_money's two whole-film tests still ran at 05:30.
 
-What a viewer or the lonely channel gains: no clip and no ideas round paid twice, no own Short money line passed, a title and cover never changed on a film
-that may have been seen, the first painted film's private look kept for the next one, a pause's warnings not lost, a month set to no film makes none.
+Gains: no clip or ideas round paid twice, no own Short money line passed, no title changed on a film that may have been seen, the first film's
+private look kept for the next one, a pause's warnings not lost, a month set to no film makes none.
 
 1. Clips paid twice. whatifs/ownshort.py:489 the move state is p["move"] on the paper; :564 clips bought but not yet looked at live in one["bought"], kept after EACH
    bought clip; a refused clip leaves it so the second try buys it again. The machine road (paintalive.phone) keeps its alive_asked on the same paper now too.
@@ -35,6 +36,5 @@ that may have been seen, the first painted film's private look kept for the next
 11. The run's own now. comicfilm.room and facts.py (113, 261) already pass it on this branch; the one read left was governor.max_long_videos -> comic_month() with no now,
     used by long_kept: governor.py:396 max_long_videos(now), long_kept passes it. test_the_films_kept_for_a_month_read_that_months_own_count (red: TypeError / 5).
 
-Cost a film: nothing new; fewer double purchases. No new paid call, no limit raised. Cells to set: none. Plan guard GREEN. gen_docs: SYSTEM.md unchanged; MONTH_MONEY.md moves the same way on the start commit on this machine, so it is not committed.
-NOT proven without a real film: HeyGen's real files and timeouts; YouTube's answer for a dated private film and its public hour; GitHub's issue states;
-when the Reach reader really writes its rows. Tests of cv2/soundfile files could not run here (stand-ins): the desk's whole suite decides.
+Cost a film: nothing new; fewer double purchases. No new paid call, no limit raised. Cells to set: none. Plan guard GREEN. gen_docs: SYSTEM.md unchanged.
+NOT proven without a real film: HeyGen's real files and timeouts, YouTube's answer for a dated private film, GitHub's issue states, the Reach reader's hours.
