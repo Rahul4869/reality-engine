@@ -24,7 +24,7 @@ def test_a_short_with_a_hole_and_a_ringing_end_is_filled_and_goes_softly_out_in_
     _run("-i", at("film.mp4"), "-an", "-vf", "scale=1080:1920", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", at("silent.mp4"))
     mix = SC.cut_sound(at("film.mp4"), [(0.0, 8.0, 8.0)], at("mix.wav"))
     said = [{"line": 0, "who": "hero", "text": "Wait here.", "start": 1.0, "end": 2.5, "words": [{"w": "Wait", "s": 1.0, "e": 1.6}, {"w": "here.", "s": 1.7, "e": 2.5}]}]
-    row = {"kind": "scene", "place": "forest", "set": ""}; script = {"rows": [row], "lines": [{"who": "hero", "say": "Wait here."}]}; voice = {"clock": {"words": [], "lines": []}}; p = {"s": 0}
+    row = {"kind": "scene", "place": "forest", "set": ""}; script = {"rows": [row], "lines": [{"who": "hero", "say": "Wait here."}]}; voice = {"clock": {"words": [], "lines": []}, "units": said}; p = {"s": 0, "t0": 0.0, "t1": 8.0, "i": 0, "j": 0}
     assert SC.end_fade(mix, said, script, voice, p) is True and SC.end_bed(mix, said, script, voice, p, "S1", faded=True) == ""
     filled = CC.fill_holes(mix, script, voice["clock"], rows=[row], spans=[(0, 200)], units=said, seed="S1", fps=25, least_s=CC.SHORT_HOLE_S)
     assert len(filled) == 1 and abs(filled[0][0] - 3.0) < 0.2, filled
