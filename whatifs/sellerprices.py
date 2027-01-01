@@ -145,11 +145,11 @@ def answer(row, choice):
 
 
 # ------------------------------------------------------------------ one seller's week
-def _read_seller(d, key, day, items, odd_key, moved, pages, show, seller, page_vals, was_of, take):
+def _read_seller(d, key, day, items, odd_key, moved, pages, show, seller, page_vals, was_of, take, every=EVERY_D):
     """Read one seller's used pages under Google's laws. True when a page was due and tried."""
     from whatifs import googleprices as GP
     g = d.setdefault(key, {})
-    if not due(g, day): return False
+    if not due(g, day, every): return False
     g["try"] = day.isoformat(); _save(d)
     items_st = d.setdefault(odd_key, {})
     odd = g.setdefault("odd", {})
@@ -192,11 +192,11 @@ def _silent(d, key, day, label):
     _save(d); return out
 
 
-def read(now=None):
-    """In the daily tick beside Google's weekly read. Returns the line he was sent ("" = none)."""
+def read(now=None, have=None, every=EVERY_D):
+    """In the daily tick beside Google's weekly read. Returns the line he was sent ("" = none). have, every: as googleprices.read."""
     from whatifs import notify as NT
     now = now or now_utc(); day = now.date(); d = _listed(); was = json.dumps(d, sort_keys=True); moved = []; silent = []
-    pages = {}
+    pages = dict(have or {})
     def page(url):
         if url not in pages:
             try: pages[url] = _fetch(url)
@@ -209,7 +209,7 @@ def read(now=None):
         def anth_take(uid, mid, cell, out, day_): _take_anth(uid, mid, out, day_)
         def anth_was(uid, mid, cell): return _before_anth(uid, mid)
         did_anth = _read_seller(d, "anthropic", day, lambda: [(r, m, None, w) for r, m, w in used_anthropic()], "anthropic_items", moved, page,
-                     "Anthropic", ANTH_SELLER, anth_values, anth_was, anth_take)
+                     "Anthropic", ANTH_SELLER, anth_values, anth_was, anth_take, every)
         if did_anth:
             silent += _silent(d, "anthropic", day, "Anthropic's price page")
     say = ""
