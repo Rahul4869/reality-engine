@@ -897,6 +897,14 @@ def marks_of(script, voice, lid, long_title="", ask=None):
     return [dict(m, by=by) for m in kept]
 
 
+def marks_kept(script, voice, lid, long_title=""):
+    """The film's little stories while it is still being directed: asked here once and kept for its Shorts. Nothing stood or could be asked = [], and its Shorts ask in their own time."""
+    try:
+        st = _state(lid)
+        if "marks" not in st and marks_on() and (got := marks_of(script, voice, lid, long_title=long_title)): st["marks"] = got; _keep(lid, st)
+        return st.get("marks") or []
+    except Exception as e: log(f"the little stories of {lid} were not marked before its scenes ({type(e).__name__}: {scrub(e)[:100]})", "WARN", lid); return []
+
 def _kind_of(script):
     """The film's kind in plain words: whatifs/topickinds.py when it exists (another job builds it), else the paper's own word, else "not known"."""
     try:
@@ -2295,9 +2303,4 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     except Exception as x: log(f"Short {ep}: its ladder step was not written ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)
     held = not gf["ok"]
     if held: rec.update(SH._file_hold(rec, gf, True)); SH._put(rec)
-    elif HB.by_hand(rec): rec["status"] = SH.HAND_WAITS; SH._put(rec)
-    else:
-        reviewed = sum(1 for r in SH._rows() if not SH._unmade(r) and not SH._kept(r))
-        rec.update(SH._hand_over(rec, {"title": title, "beats": [{"line": u["text"]} for u in said]}, out, cov, reviewed, now, gates=(g, gf)))
-    done = {"id": ep, "path": out, "status": rec.get("status"), "seconds": rec["sec"]}
-    return _closed(lid, st, p, now, {"ok": False, "why": "its finished file did not pass: held for him, not posted", **done} if held else {"ok": True, **done}, failed=held, wd=wd)      # a held scene is no success of the day and never counts among the film's made scenes
+    elif HB.by_hand(rec): rec["status"] = SH.HAND_WAIT
