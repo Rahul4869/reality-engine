@@ -276,7 +276,7 @@ def _covered(p, script, wd, v, ask, known, how, without):
 def _whole(p, known, all_, covered=None):
     """Is this film made of moving scenes? One that is not gets its still scenes covered (covered, cell COVER_OVER_ON); with the cell off it is no finished film: it waits, its broken scenes are drawn anew at the next visit, and the dashboard says so for as long as it lasts."""
     from whatifs import comicfilm as CF, ownmove as OM
-    from whatifs.core import iso, now_utc
+    from whatifs.core import iso, now_utc, parse_iso
     import datetime as dt
     if not _torn(known, all_):
         if p.pop("own_torn", None): _closed(p, "torn", "its scenes move now"); CF._torn_told(but=p["id"])
@@ -290,7 +290,7 @@ def _whole(p, known, all_, covered=None):
     bad = len(_bares(known)) + int(known.get("lacks") or 0); n = p["own_torn"] = int(p.get("own_torn") or 0) + 1; p.setdefault("own_torn_since", iso(now_utc())); again = p.setdefault("own_again", {})
     for x in _bares(known): again[x] = int(again.get(x) or 0) + 1
     p["after"] = iso(now_utc() + (dt.timedelta(minutes=OM.REST_MIN) if n < OM.VISITS else dt.timedelta(hours=TORN_REST_H))); CF._keep(p)
-    _card(p, "torn", f"The film '{p.get('title') or p['id']}' could not be made of moving scenes: {bad} of its {all_} scenes came out as still pictures. It is not finished and does not go public. Those scenes are drawn again by themselves. If this card still stands after a day, copy it into a chat with a coding assistant.")
+    if now_utc() - (parse_iso(p["own_torn_since"]) or now_utc()) < dt.timedelta(hours=TORN_MOST_H): _card(p, "torn", f"The film '{p.get('title') or p['id']}' could not be made of moving scenes: {bad} of its {all_} scenes came out as still pictures. It is not finished and does not go public. Those scenes are drawn again by themselves. If this card still stands after a day, copy it into a chat with a coding assistant.")
     CF._torn_told()
     raise CF.Waits(f"{TORN}: {bad} of its {all_} came out as still pictures, and they are drawn again")
 
@@ -331,7 +331,7 @@ def order(p, script, wd, v=None, ask=None, fits=None, up=False, had=None, here=F
             jobs.append({"key": key, "first": first, "still": still, "secs": float(x.get("secs") or 0), "tall": bool(up), "scene": scene_of({**script, "painted": {"shots": [script["painted"]["shots"][k]] if k < len(script["painted"].get("shots") or []) else []}}, v, 0, x, wave), **({"again": p["own_again"][n]} if (p.get("own_again") or {}).get(n) else {})}); of[key] = n
         except Exception as e: log(f"a view of {p['id']} could not be made one picture ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
     out["asked"] = len(jobs)
-    if not jobs: return out
+    if not jobs: out["lacks"] = len(rows); return out      # job 115 (2): none could be made a picture: they lack like any other scene without a clip
     _looks_back(p, wd); had_eyes = LF._known(wd)
     seen = OM.known(p, jobs); handed = OM._asked(p).get("of") or {}
     seen |= {j["key"] for j in jobs if j["key"] + "a" in handed}      # a split scene was handed over as its looks or poses: their names are its own with a letter

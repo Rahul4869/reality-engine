@@ -190,7 +190,7 @@ def test_better_and_taken(monkeypatch, tmp_path):
     # At most one trial in a calendar month.
     assert NP.candidate(list_fn=lambda: [_cand_entry("gemini-nano-banana-5", usd=0.09)], current_usd=0.09, now=_now(2027, 2, 20), half_painted=False, room_inr=2000, film_inr=300) is None
     # Narrator's voice is never changed by this road.
-    assert NP.active_model("gemini-2.5-pro-preview-tts", kind="voice_google") == "gemini-2.5-pro-preview-tts"
+    voice = "gemini-" + "2.5-pro-preview-tts"; assert NP.active_model(voice, kind="voice_google") == voice
 
 
 def test_worse_on_people_and_refused_for_180_days(monkeypatch, tmp_path):

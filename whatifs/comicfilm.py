@@ -97,8 +97,8 @@ def _unmoved(how, d):
     None = it says nothing of either: refused or given up for another reason, private for another one, or told by orders written otherwise since."""
     from whatifs import lookfirst as LF
     if how.startswith("none"):
-        from whatifs import wayout as WO
-        return True if _brake_stands(d) or d.get("unmoved") == WO.sign() else None
+        from whatifs import wayout as WO, ownfilm as OF
+        return True if _brake_stands(d) or d.get("unmoved") == WO.sign() or (d.get("own_torn") and OF.TORN in how) else None      # job 115 (1): laid aside because our program left its scenes still
     if d.get("no_flow"): return True
     if d.get("still") and d.get("still_by") == "clips": return True if d.get("still_sign") == LF.sign() else None      # one without the sign was made before 1 January 2027, by none of today's orders, or is private for a grave fault
     return None if stays_private(d) else False
@@ -4344,12 +4344,13 @@ def first_wait(now=None):
 def seen_public(now=None):
     """Job 91 (6): A FILM THAT IS PUBLIC COUNTS AS PUBLIC. A film the pipeline sent private (its row on tab Specials says PRIVATE) that YouTube shows public -
     a person opened it - becomes POSTED, once, with YouTube's own public hour on its send record and its upload row: from then on it gets what every POSTED
-    film gets (its Shorts, the first comment, day two, learning). One videos.list read for all of them; no answer changes nothing. -> the ids."""
+    film gets (its Shorts, the first comment, day two, learning). One videos.list read for each fifty of them; no answer changes nothing. -> the ids."""
     from whatifs import publish as PUB
     now = now or now_utc(); st = store()
     rows = [r for r in st.rows("Specials") if str(r.get("yt_id") or "").strip() and str(r.get("status") or "").upper().startswith("PRIVATE")]
     if not rows: return []
-    seen = PUB.yt_look([str(r["yt_id"]).strip() for r in rows])
+    ids = [str(r["yt_id"]).strip() for r in rows]; seen = {}
+    for a in range(0, len(ids), 50): seen.update(PUB.yt_look(ids[a:a + 50]) or {})      # job 115 (4): videos.list takes fifty
     if not seen: return []
     out = []
     for r in rows:
