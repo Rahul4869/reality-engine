@@ -220,8 +220,8 @@ def test_at_most_rs_14_and_counted_like_the_directors_call(setting, monkeypatch)
     for k, x in (("PAINTED_ON", "TRUE"), ("PAINT_FLOW_ON", "TRUE"), ("PAINT_ALIVE_ON", "TRUE")): setting(k, x)
     setting("SCRIPT_SUPERVISOR_ON", "FALSE"); p = {"id": "X", "seconds": 525.0}; off = (CF.price_inr(p), PF.paint_asks_inr(), PF.paint_asks_inr(most=True), FP.usual_inr()); stop = core.S("COMIC_FILM_MAX_INR")
     setting("SCRIPT_SUPERVISOR_ON", "TRUE")
-    assert CF.price_inr(p) - off[0] == pytest.approx(SUP.MOST_INR) == 14 and PF.paint_asks_inr(most=True) - off[2] == pytest.approx(14)
-    usual = SUP.usual_inr(); assert 0 < usual <= 14 and PF.paint_asks_inr() - off[1] == pytest.approx(usual, abs=.02) and FP.usual_inr() - off[3] == pytest.approx(usual, abs=.02)
+    assert CF.price_inr(p) - off[0] == pytest.approx(SUP.most_inr()) == 19 and PF.paint_asks_inr(most=True) - off[2] == pytest.approx(19)      # his reading 14, and 5 for the reader who sees his changes before they are painted (mend 7, 1 Jan 2027)
+    usual = SUP.usual_inr(); assert 0 < usual <= 19 and PF.paint_asks_inr() - off[1] == pytest.approx(usual, abs=.02) and FP.usual_inr() - off[3] == pytest.approx(usual, abs=.02)
     assert core.S("COMIC_FILM_MAX_INR") == stop
     assert CI.BOUNDS[SUP.STEP] == {"most_inr": 14.0, "letters": 3}
 
@@ -270,5 +270,5 @@ def test_januarys_page_still_holds_with_him_in_the_price(setting):
     month = GEN.render_month_money().split("## A month: ")[1].split("## What gives way")[0]
     n = int(month.split(" long films")[0]); price = float(re.search(r"moving film costs \(Rs ([0-9,]+) each\)", month)[1].replace(",", ""))
     left = float(re.search(r"\| left under the top \| \| (-?[0-9,.]+) \|", month)[1].replace(",", ""))
-    assert 1300 <= price <= 1500 and left >= 0 and n == 7 and "| 14,750 |" in month, month      # seven with a Short each: a film and its Shorts are one, and a look at what it costs on the bill, 4.2 and not 1.3 rupees: with four bought scenes and four pictures a page a film stands at its own stop, and the eighth has no room in it (1 Jan 2027)
+    assert 1300 <= price <= 1480 and left >= 0 and n == 8 and "| 14,750 |" in month, month      # 1,480 as its sister in test_k38d_money: the clip judge sees the scenes a film hangs on in large (Rs 4 a film, 1 Jan 2027); the eight films, the top and the stop stand
     setting("COMIC_FILM_MAX_INR", "1500"); assert PA.film_stop() <= 1500

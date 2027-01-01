@@ -83,6 +83,8 @@ SHEET_ROWS, PICS, THUMB = 8, 4, (256, 144)
 BIG = (2 * THUMB[0], 2 * THUMB[1])            # a flowing scene's painting and its clip's last picture stand over the eight, in double size
 WEAK_MOST = 1                                 # so many scenes whose deed is not fully seen go along in a second start that is made anyway; none opens one of its own (a take is about USD 0.03, a start USD 0.48)
 STRIKE_MOVE_S, STRIKE_SAME_S = 1.0, 0.08      # the blow's sound goes to the second its deed strikes in the picture: so far at most, and not for less
+DEED_BELIEVED = False                         # his small proof on real clips (1 Jan 2027): what vanishes, appears or is another scene he saw 5 of 5 times and refused no sound clip, a deed that is not done only 2 of 4. So his "ok" counts;
+                                              # what he says of the deed, its second and its neighbour is asked (the question stays the proven one) and not used: no second start, no moved sound, no other neighbour comes of it. Each such clip says "unjudged"
 DEEDS = {"full": 2, "weak": 1, "no": 0}       # how much of its deed a clip shows; nobody said = it is not called weak, and "unjudged" stands on the film
 FLOW_PICS = 8                                 # a scene of up to 7.6 seconds (flowplan) is looked at in so many pictures, two rows of four
 HEAD = "A hand-drawn comic painting with bold ink outlines comes fully alive as big-budget feature animation. "
@@ -101,6 +103,9 @@ ASK = ('Each row is one clip: its first picture is the painting, the next three 
 ASK_FLOW = ASK.replace("Each row is one clip: its first picture is the painting, the next three are what became of it. For each row say", "Each numbered block is one clip of up to eight seconds. On top, large, stand the painting it was made from and the clip's last picture; under them eight pictures of the clip in their order. Hold them against the painting: who and what stands in it, and what they wear and hold, is still there and the same at the end. For each number say").replace("one entry for every row.", "one entry for every number.").replace(
     "or when white puffs", "when somebody who was in the painting is gone without having walked or fallen out of the picture, when hair grows or a hat or a crown becomes another thing or is lost, when two bodies melt into one or two people swap heads or hair, when a thing held in a hand turns into something else, or when white puffs").replace(
     '"ok": true, "why"', '"ok": true, "good": how many of its eight pictures, counted from the first, are still right (8 = all), "why"')      # a whole scene (flowplan)
+OLD_, NEW_ = "Each numbered block of two rows is one clip of up to eight seconds, eight pictures in their order: the first is the painting, the others are what became of it.", ASK_FLOW[:ASK_FLOW.index(" For each number say")]
+ASK_SMALL = ASK_FLOW.replace(NEW_, OLD_)      # the same question without the large pictures, word for word as it was until 1 January 2027: for every clip the film does not hang on (hung_on)
+ASK_BOTH = ASK_FLOW.replace(NEW_, OLD_ + " Some blocks are larger: on top, large, stand" + NEW_.split("On top, large, stand")[1])      # both kinds in one question: a second question of its own would cost far more than the pictures
 ASK_DEED = (' Then say how the deed written under its number below is seen, which changes nothing about "ok": "deed": "full" when somebody who never read it would name it from the pictures, "weak" when it is only begun, small or taken back, '
             '"no" when it is not seen or the opposite is done; "hit": the number of the picture in which it strikes or is done, 0 when none; "goes_on": under which other words this clip could go on without a lie, "before", "after", "both" or "none". '
             'Put "deed", "hit" and "goes_on" into each row. Where a line says what to look at, look there first; it may be wrong.\n\nTHE DEEDS\n')
@@ -646,13 +651,32 @@ def span(x, secs):
 DEED_LETTERS = 480      # one clip's line in the question at most: its deed, the words before and after it, what code doubts
 
 
+def large_most():
+    """So many clips of one film, or of its Short, may the judge see in large (cell PAINT_LARGE_LOOKS); 0 = none."""
+    try: return max(0, min(LOT, int(float(S("PAINT_LARGE_LOOKS") or 0))))
+    except (TypeError, ValueError, KeyError): return 0
+
+
+def hung_on(painted, lines, want, up=False):
+    """The names of the scenes a film hangs on, which the judge sees in large: the first one and its one great one (the early look's strongest, else the strongest hit after the opening); of a Short every one, for it has few."""
+    from whatifs import flowplan as FP
+    shots = painted.get("shots") or []; rows = [r for r in want if r[0] == "view" and r[3][0] < len(shots) and isinstance(shots[r[3][0]], dict) and shots[r[3][0]].get("flow")]
+    if up or not rows: return [r[1] for r in rows][:large_most()]
+    of = {r[1]: shots[r[3][0]] for r in rows}; names = dearest(painted, lines, rows); best = (painted.get("early") or {}).get("strongest")
+    great = [n for n in names if best is not None and of[n].get("n") == best] + [n for n in names if float(of[n].get("t0") or 0) >= FP.OPEN_S and not of[n]["flow"].get("close")] + names
+    first = min(rows, key=lambda r: r[3][:2])[1]
+    return [first, *[n for n in great if n != first][:1]][:large_most()]
+
+
 LOOK_OUT_TOK = 6470      # what the plan counts one look at a lot of clips to write, the thinking with it, until three films have a bill (the five of the first painted film, 30 Dec 2026, wrote 3,713 to 6,182); the doors before a look keep its whole room of 10,000
 def looks_inr(lots, flow=False, usual=False):
     """What the looks at a film's clips cost at most: a scene is seen in twice as many pictures, what is refused comes back in one new try, and nobody has to be asked what happens in it. usual = what they come to, for the month's plan alone: the middle of the last real bills once three films have one (realprice.middle)."""
     from whatifs import models as M, realprice, tellkind as TK, viewer as VW
     spare = 2 * max(0, 4000 + M.THINK_ROOM_BY_EFFORT["low"] - LOOK_OUT_TOK) * float(M._gem_prices(M.VISION_ROLES[0], M.model(M.VISION_ROLES[0]))[1]) / 1e6 * S("USD_INR", float) if usual else 0.0
-    most = (2 * VW.look_inr(4 * LOT // SHEET_ROWS, len(TK.eyes(EYE)) + len(ASK_FLOW) + len(ASK_DEED) + DEED_LETTERS * LOT) if flow else VW.look_inr(LOT // SHEET_ROWS, len(TK.eyes(EYE)) + len(ASK)) + VW.look_inr(LOT // DIRECT_PICS, len(TK.at_head(DIRECT, craft="movement")) + len(MOVES) + 240 * LOT))
-    return lots * (2 * realprice.middle("alive", most / 2 - spare / 2, most / 2) if usual else most)
+    small = VW.look_inr(2 * LOT // SHEET_ROWS, len(TK.eyes(EYE)) + len(ASK_SMALL)); n = large_most() if flow else 0
+    large = 2 * (VW.look_inr(2 * LOT // SHEET_ROWS + -(-n // 4) + 1, len(TK.eyes(EYE)) + len(ASK_BOTH) + len(ASK_DEED) + DEED_LETTERS * n) - small) if n else 0.0      # two large clips fill the sheet that holds four small ones; a film has its few large ones once, however many questions it takes
+    most = 2 * small if flow else VW.look_inr(LOT // SHEET_ROWS, len(TK.eyes(EYE)) + len(ASK)) + VW.look_inr(LOT // DIRECT_PICS, len(TK.at_head(DIRECT, craft="movement")) + len(MOVES) + 240 * LOT)
+    return lots * (2 * realprice.middle("alive", most / 2 - spare / 2, most / 2) if usual else most) + large
 
 
 def look(rows, ep, ask=None, good=None):
@@ -661,24 +685,27 @@ def look(rows, ep, ask=None, good=None):
     from whatifs import tellkind as TK
     if not rows: return {}
     ask = ask or _ask_one
-    images = []; rows = [(r[0], r[1], r[2] if len(r) > 2 else {}) for r in rows]; deep = max(1, max(len(pics) for _k, pics, _m in rows) // PICS); top = BIG[1] if deep > 1 else 0; high = top + deep * THUMB[1]; each = SHEET_ROWS * THUMB[1] // high      # a long scene stands in two rows of its own, under its painting and its end
-    for a in range(0, len(rows), each):
-        part = rows[a:a + each]; sheet = np.full((len(part) * high, PICS * THUMB[0] + 60, 3), 255, np.uint8)
-        for k, (_key, pics, more) in enumerate(part):
-            if top: sheet[k * high:k * high + top, 60:] = np.hstack([cv2.resize(x, BIG) for x in (more.get("painting") if more.get("painting") is not None else pics[0], more.get("last") if more.get("last") is not None else pics[-1])])
-            for z in range(len(pics) // PICS): sheet[k * high + top + z * THUMB[1]:k * high + top + (z + 1) * THUMB[1], 60:] = np.hstack([cv2.resize(x, THUMB) for x in pics[z * PICS:(z + 1) * PICS]])
-            cv2.putText(sheet, str(a + k + 1), (6, k * high + 84), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 0, 0), 2, cv2.LINE_AA)
-        ok, buf = cv2.imencode(".jpg", sheet, [cv2.IMWRITE_JPEG_QUALITY, 88])
-        if ok: images.append(("image/jpeg", base64.b64encode(buf.tobytes()).decode()))
+    images = []; rows = [(r[0], r[1], r[2] if len(r) > 2 else {}) for r in rows]; deep = max(1, max(len(pics) for _k, pics, _m in rows) // PICS); large = {k for k, r in enumerate(rows) if deep > 1 and r[2]}
+    for some, top in ((sorted(large), BIG[1]), ([k for k in range(len(rows)) if k not in large], 0)):      # a long scene stands in two rows of its own, one the film hangs on under its painting and its end
+        high = top + deep * THUMB[1]; each = SHEET_ROWS * THUMB[1] // high
+        for a in range(0, len(some), each):
+            part = some[a:a + each]; sheet = np.full((len(part) * high, PICS * THUMB[0] + 60, 3), 255, np.uint8)
+            for k, n in enumerate(part):
+                pics, more = rows[n][1:]
+                if top: sheet[k * high:k * high + top, 60:] = np.hstack([cv2.resize(x, BIG) for x in (more.get("painting") if more.get("painting") is not None else pics[0], more.get("last") if more.get("last") is not None else pics[-1])])
+                for z in range(len(pics) // PICS): sheet[k * high + top + z * THUMB[1]:k * high + top + (z + 1) * THUMB[1], 60:] = np.hstack([cv2.resize(x, THUMB) for x in pics[z * PICS:(z + 1) * PICS]])
+                cv2.putText(sheet, str(n + 1), (6, k * high + 84), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 0, 0), 2, cv2.LINE_AA)
+            ok, buf = cv2.imencode(".jpg", sheet, [cv2.IMWRITE_JPEG_QUALITY, 88])
+            if ok: images.append(("image/jpeg", base64.b64encode(buf.tobytes()).decode()))
     deeds = [f"{k + 1}: {more['deed']}" + "".join(f" | {name}: {more[z]}" for z, name in (("before", "words before"), ("after", "words after"), ("look", "look at this")) if more.get(z)) for k, (_key, _pics, more) in enumerate(rows) if more.get("deed")]
-    got = ask(TK.eyes(EYE), (ASK_FLOW if deep > 1 else ASK) + (ASK_DEED + "\n".join(deeds) if deeds else ""), images, ep); said = {}
+    got = ask(TK.eyes(EYE), (ASK if deep < 2 else ASK_FLOW if len(large) == len(rows) else ASK_BOTH if large else ASK_SMALL) + (ASK_DEED + "\n".join(deeds) if deeds else ""), images, ep); said = {}
     for r in (got.get("rows") if isinstance(got, dict) and isinstance(got.get("rows"), list) else []):
         try: n = int(r["row"]); said[n] = r.get("ok") is True; why = str(r.get("why") or "")[:80]
         except (TypeError, ValueError, KeyError): continue
         if good is not None and 0 < n <= len(rows):
             try: good[rows[n - 1][0]] = max(0, min(len(rows[n - 1][1]), int(r.get("good") or 0)))
             except (TypeError, ValueError): pass
-            if rows[n - 1][2].get("deed") and r.get("deed") in DEEDS:
+            if DEED_BELIEVED and rows[n - 1][2].get("deed") and r.get("deed") in DEEDS:
                 good.setdefault("deed", {})[rows[n - 1][0]] = r["deed"]
                 if r.get("goes_on") in ("before", "after", "both", "none"): good.setdefault("goes_on", {})[rows[n - 1][0]] = r["goes_on"]
                 if r["deed"] != "no" and isinstance(r.get("hit"), int) and 0 < r["hit"] <= len(rows[n - 1][1]): good.setdefault("hit", {})[rows[n - 1][0]] = r["hit"]
@@ -1157,6 +1184,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
     def ask_for(lot, seed=0, watch=None): return (door("clip", [dict({k: v for k, v in j.items() if k not in ("great", "said", "flow", "kind", "buy", "for", "spill", "surplus", "seen")}, **({"words": LF.flat(j["words"])} if LF.on() and not j.get("seen") else {}), **({"seed": seed + n} if seed else {})) for n, j in enumerate(lot)], p["id"], film=spent + room, **({"watch": watch} if watch and _watched(door) else {})) or {}) if lot else {}
     if ONE.gathers(p["id"]): ask_for([j for j in jobs if not j.get("great") and not j.get("beyond")]); return out      # a Short's orders are only written down here (onestart): nothing is bought
     told_ = [(name_of(x), line.get(name_of(x), "")) for _i, _j, x in views(painted["plans"])]; beside = {n: ((told_[k - 1][1] if k else "")[:80], (told_[k + 1][1] if k + 1 < len(told_) else "")[:80]) for k, (n, _s) in enumerate(told_)}; against, deeds, said_of, looked = {}, {}, {}, set()      # what a clip is held against; how its deed is seen; the rest the judge said of it; the files that were looked at
+    hung = set(hung_on(painted, script.get("lines") or [], want, up))      # large pictures only where the film hangs on the scene
     def held_to(key):
         if key in against: return against[key]
         import cv2
@@ -1186,7 +1214,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
                         whys.setdefault(key, bad_); looked.add(path); no.add(key); log(f"a moving picture of {p['id']} is not shown: {bad_}", "INFO", p["id"])
                         if good_s > tried.get(key, (0,))[0]: tried[key] = (good_s, (path, secs, head))
                         continue
-                    more = {**held_to(key), "last": last, "look": eye}
+                    if keep[key][1] in hung: more = {**held_to(key), "last": last, "look": eye}
                 rows.append(((key, n), pics, more)); of[key, n] = (path, secs, head); steps_[key, n] = (step, rate)
         for a in range(0, len(rows), LOT):
             right = {}

@@ -14,7 +14,7 @@ class Eye:
     """Looks at each page: bad = {words of a picture's order: "wrong" or "deed"}; a picture is judged by the field it stands in. seen = how many pictures each look had."""
     def __init__(self, bad=()): self.bad, self.seen, self.page = bad if callable(bad) else lambda page, k, n: dict(bad).get((page, k)), [], None
     def __call__(self, prompt):
-        n = int(re.search(r"The (\d+) pictures are the fields", prompt)[1]) if "The " in prompt and re.search(r"The (\d+) pictures are the fields", prompt) else 4; self.seen.append(n)
+        n = int(m[1]) if (m := re.search(r"The (\d+) (?:pictures|fields) are the fields", prompt)) else 4; self.seen.append(n)
         how = [self.bad(self.page, k, n) for k in range(n)]
         return {"ok": True, "fault": "somebody else stands there" if "wrong" in how else "", "faces": [[[.5, .4]]] * n, "wrong": [x == "wrong" for x in how], "deed": [x != "deed" for x in how], "missing": ["his feet stand on the deck" if x == "deed" else "" for x in how]}
 
@@ -135,5 +135,5 @@ def test_a_film_of_six_costs_less_and_each_page_asks_its_own_price(setting):
     assert PB.kind_of({"layout": "page6"}) == "pic_gpt_wide_6" and PB.kind_of({"layout": "page6", "level": "xhigh"}) == "pic_gpt_wide_6x" and PB.kind_of({"layout": "grid", "level": "xhigh"}) == "pic_gpt_wide_4x" and PB.kind_of({"layout": "grid"}) == PB.FINE_KIND == PB.kind_of(None)
     for k in ("pic_gpt_wide_4x", "pic_gpt_wide_6", "pic_gpt_wide_6x", "pic_gpt_wide_9"):
         body = SK.BODY[k]("words", None, [(b"x", "image/png")], None, 1, None); w, h = body["image_size"]["width"], body["image_size"]["height"]
-        assert w % 16 == h % 16 == 0 and w <= 3840 and w * h <= 8294400 and w <= 3 * h and SK.KINDS[k]["model"] == SK.KINDS[PB.FINE_KIND]["model"] and SK.text_most(k) == SK.text_most(PB.FINE_KIND)
-    a, b = SK.BODY["pic_gpt_wide_6"]("w", None, [], None, 1, None)["image_size"], SK.BODY[PB.FINE_KIND]("w", None, [], None, 1, None)["image_size"]; assert (a["width"] / 3, a["height"] / 2) == (b["width"] / 2, b["height"] / 2)      # each picture exactly as large as today
+        assert w % 16 == h % 16 == 0 and w <= 3840 and w * h <= 8294400 and w <= 3 * h and SK.KINDS[k]["model"] == SK.KINDS[PB.FINE_KIND]["model"] and SK.text_most(k) >= SK.text_most(PB.FINE_KIND)
+    a, b = SK.BODY["pic_gpt_wide_6"]("w", None, [], None, 1, None)["image_size"], SK.BODY[PB.FINE_KIND]("w", None, [], None, 1, None)["image_size"]; assert SK.text_most("pic_gpt_wide_6") / 6 == SK.text_most(PB.FINE_KIND) / 4; assert (a["width"] / 3, a["height"] / 2) == (b["width"] / 2, b["height"] / 2)      # each picture exactly as large as today

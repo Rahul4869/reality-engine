@@ -152,7 +152,7 @@ def test_6_a_look_whose_order_is_still_out_is_asked_at_the_next_visit(monkeypatc
                          (CF, "_fits", lambda *a: True), (CF, "_pays", lambda *a: None), (CF, "_keep", lambda *a, **k: None)):
         monkeypatch.setattr(mod, name, f)
     p = {"id": "F6"}
-    with pytest.raises(M.BatchLater): EL._look(p, {}, {}, str(tmp_path), {"shots": [{"n": 1, "flow": True, "t0": 0}]})
+    with pytest.raises(M.BatchLater): EL._look(p, {}, {}, str(tmp_path), {"shots": [{"n": 1, "flow": {}, "t0": 0, "layers": [{"place": "a"}]}], "sheets": []})
     assert not p["early"].get("asked") and not p.get("out")
 
 

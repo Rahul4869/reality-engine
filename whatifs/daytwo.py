@@ -413,13 +413,16 @@ def _change(fid, vid, row_s, cc, rec, what, door, nums, days, now):
     old_title = " ".join(str(row_s.get("title") or "").split()); ch = {"at": iso(now), "door": door, "what": what, "old_title": old_title, "new_title": old_title, "numbers": nums, "days": days}      # new_title on a cover change too: the code before this update reads it
     if what == "title":
         if _in_two_parts(fid, vid): log(f"daytwo {fid}: it is a part of a story in two parts, its title stays", "INFO", fid); return None, rec
+        was = rec.get("doing") or {}; again = str(was.get("new_title") or "") if old_title.lower() in {str(was.get(k) or "").lower() for k in ("old_title", "new_title")} else ""      # K69 1: a job killed after YouTube took it: the same title, the first one stays the old one
+        if again: old_title = str(was.get("old_title") or old_title); ch["old_title"] = old_title
         tried = {str(x["change"].get(k) or "").lower() for x in _steps(rec) for k in ("old_title", "new_title")} | {old_title.lower()}      # a title that was on the film is never its next one
-        fresh = lambda t: t if t and t.lower() not in tried else ""; new = _second_title(row_s, cc, old_title, tried); src = "second"
+        fresh = lambda t: t if t and t.lower() not in tried else ""; new = again or _second_title(row_s, cc, old_title, tried); src = str(was.get("src") or "second") if again else "second"
         if not new: new = fresh(str(rec.get("wrote") or "")); src = "writer"
         if not new and not ((t := parse_iso(rec.get("wrote_at"))) and (now - t).total_seconds() < WAKE_FILM_D * 86400.0):
             new = fresh(_write_title(_first_10s(row_s), old_title, fid, _cover_text(cc)))
             rec = dict(rec, wrote=new, wrote_at=iso(now)); _save(fid, rec, now)      # paid once: a refusal of today finds it tomorrow, and a poor answer is not bought again each day
         if not new: log(f"daytwo {fid}: no replacement title available, nothing changed", "WARN", fid); return None, rec
+        rec = dict(rec, doing={"old_title": old_title, "new_title": new, "src": src}); _save(fid, rec, now)      # K69 1: on record before YouTube is asked
         if not _apply(fid, vid, title=new): log(f"daytwo {fid}: its new title was refused, everything stays as it was", "WARN", fid); return None, rec
         store().update("Specials", "id", fid, {"title": new}); ch.update(new_title=new, title_source=src)
     else:
@@ -432,7 +435,7 @@ def _change(fid, vid, row_s, cc, rec, what, door, nums, days, now):
         CK.note(fid, now, swap={"step": "done", "kept": "day two"}, **({"changes": (cc.get("changes") or []) + [{"at": iso(now), "to": "B", "why": "day two", **seen}]} if what == "cover" else {}))
     except Exception as e: log(f"daytwo {fid}: the thumbnail rule was not told ({scrub(e)[:100]})", "WARN", fid)
     log(f"daytwo {fid}: door {door}, only its {what} was changed", "INFO", fid)
-    return ch, {k: v for k, v in rec.items() if k != "wrote"}
+    return ch, {k: v for k, v in rec.items() if k not in ("wrote", "doing")}
 
 
 def _put_back(fid, vid, ch):
@@ -501,6 +504,7 @@ def _evaluate(fid, row_s, rec, step, now):
     if verdict == "worse" and not step.get("reverted"):
         reverted = _put_back(fid, vid, ch); what = ch.get("what") or "title and cover"
         log(f"daytwo {fid}: " + (f"the old {what} is back ({metric} {before_val} -> {after_val})" if reverted else f"the old {what} could not be put back"), "INFO" if reverted else "WARN", fid)
+        if not reverted and not late: return None      # K69 2: judged again tomorrow, so it is put back then; the worse one never stays for good on one refusal
     after_nums = {
         "impressions": round(after_imp, 1),
         "ctr": round(after_ctr, 5),

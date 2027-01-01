@@ -17,6 +17,64 @@ class Judge(Desk):
         return {"rows": [dict({"row": k + 1, "ok": True, "good": 8, "deed": "full", "hit": 5, "goes_on": "both"}, **(self.say(len(self.questions), k + 1) or {})) for k in range(n)]}
 
 
+SHIPPED, HUNG = PA.DEED_BELIEVED, PA.hung_on
+
+
+@pytest.fixture(autouse=True)
+def believed(monkeypatch): monkeypatch.setattr(PA, "hung_on", lambda painted, lines, want, up=False: [r[1] for r in want]); monkeypatch.setattr(PA, "DEED_BELIEVED", True)      # how it works once a proof says so; as it ships: the next test
+
+
+def test_as_it_ships_only_his_word_on_the_picture_counts(flowing, monkeypatch):
+    monkeypatch.setattr(PA, "DEED_BELIEVED", SHIPPED); assert SHIPPED is False      # a test that says True here needs a proof that says it first
+    p, script, wd = flowing(); d = Judge(wd, lambda q, r: {"ok": False, "good": 1, "why": "the lamp is gone"} if (q, r) == (1, 1) else {"deed": "no", "hit": 3, "goes_on": "none"}); known = PA.order(p, script, wd, d.take, d.ask, room=9.0)
+    assert "THE DEEDS" in d.questions[0] and len(d.lots) == 2 and [j["key"] for j in d.lots[1]] == [d.lots[0][0]["key"]]      # the question is the proven one; what vanished is made again, a deed he calls undone is not
+    assert len(known["views"]) == 8 and all(c["deed"] == "unjudged" and "hit" not in c and "goes_on" not in c for c in known["views"].values())
+
+
+# ------------------------------------------------------------------ large only where the film hangs on it (1 January 2027: large everywhere cost about Rs 27 more a film)
+class Eye(Judge):
+    """A judge who answers for every number on his sheets, large or small."""
+    def ask(self, system, prompt, images, ep):
+        if "\nSCENES\n" in prompt: return super().ask(system, prompt, images, ep)
+        self.questions.append(prompt); self.sheets.append([cv2.imdecode(np.frombuffer(base64.b64decode(b), np.uint8), 1) for _m, b in images]); return {"rows": [{"row": k + 1, "ok": k != 2 or len(self.questions) > 1, "good": 8, "why": "the lamp is gone"} for k in range(60)]}
+
+
+def seen(flowing, monkeypatch, n=8, up=False, strong=6, **more):
+    monkeypatch.setattr(PA, "hung_on", HUNG); p, script, wd = flowing([shot(k) for k in range(1, n + 1)]); script["painted"]["early"] = {"strongest": strong}; d = Eye(wd, None); known = PA.order(p, script, wd, d.take, d.ask, room=9.0, up=up, **more); return d, known
+
+
+def test_a_film_shows_its_first_and_its_one_great_scene_in_large_and_all_others_small(flowing, monkeypatch):
+    d, known = seen(flowing, monkeypatch); q = d.questions[0]; lines = q.split("THE DEEDS\n")[1].splitlines(); high = PA.BIG[1] + 2 * PA.THUMB[1]
+    assert q.startswith(PA.ASK_BOTH) and [l.split(":")[0] for l in lines] == ["1", "6"] and [s.shape[0] for s in d.sheets[0]] == [2 * high, 8 * PA.THUMB[1], 4 * PA.THUMB[1]]      # two large on the first sheet, four and two small
+    assert len(d.lots) == 2 and [j["key"] for j in d.lots[1]] == [d.lots[0][2]["key"]] and len(known["views"]) == 8      # the third is a small one: his no counts there as before, and only it is made again
+    assert "THE DEEDS" not in d.questions[1] and d.questions[1] == PA.ASK_SMALL and len(d.sheets[1]) == 1
+
+
+def test_the_small_question_is_the_old_one_word_for_word():
+    import hashlib
+    assert hashlib.sha256(PA.ASK_SMALL.encode()).hexdigest()[:16] == "0c179092bdab1a27" and "On top, large" not in PA.ASK_SMALL      # as it was asked until 1 January 2027
+    both = PA.ASK_BOTH; assert "the first is the painting" in both and "Some blocks are larger: on top, large, stand the painting it was made from" in both and both.split(" For each number say")[1] == PA.ASK_FLOW.split(" For each number say")[1]
+
+
+def test_without_an_early_look_the_great_one_is_the_strongest_hit_after_the_opening():
+    shots = [shot(k) for k in range(1, 9)]; shots[6]["hits"] = [{"at": 1}] * 4; want = [("view", f"v{k}", 4.5, (k, 0, {})) for k in range(8)]; assert HUNG({"shots": shots}, [], want) == ["v0", "v6"]
+    assert HUNG({"shots": shots, "early": {"strongest": 4}}, [], want) == ["v0", "v3"] and HUNG({"shots": shots}, [], want, True) == [f"v{k}" for k in range(8)] and HUNG({"shots": shots}, [], []) == []
+
+
+def test_every_scene_of_a_short_is_seen_in_large_up_to_the_cell(flowing, monkeypatch, setting):
+    setting("PAINT_LARGE_LOOKS", "5"); d, _k = seen(flowing, monkeypatch, up=True, film=("LONGT", 0, lambda inr: True)); assert [l.split(":")[0] for l in d.questions[0].split("THE DEEDS\n")[1].splitlines()] == ["1", "2", "3", "4", "5"]
+
+
+def test_the_cell_at_0_is_the_way_it_was(flowing, monkeypatch, setting):
+    setting("PAINT_LARGE_LOOKS", "0"); d, _k = seen(flowing, monkeypatch); assert d.questions[0] == PA.ASK_SMALL and [s.shape[0] for s in d.sheets[0]] == [8 * PA.THUMB[1]] * 2
+
+
+def test_the_large_pictures_cost_a_film_with_its_short_less_than_eight_rupees(setting):
+    from whatifs import flowplan as FP
+    setting("PAINTED_ON", "TRUE"); setting("PAINT_FLOW_ON", "TRUE"); setting("PAINT_ALIVE_ON", "TRUE"); setting("PAINT_LARGE_LOOKS", "0"); small, one = FP.usual_inr(), PA.looks_inr(1, True); setting("PAINT_LARGE_LOOKS", "12")
+    assert 0 < FP.usual_inr() - small < 8 and abs(PA.looks_inr(4, True) - PA.looks_inr(1, True) - 3 * one) < .01      # large ones are paid once a film, not once a question
+
+
 @pytest.fixture(autouse=True)
 def moves(monkeypatch, request):
     """The stand-in of read() says how much moves from picture to picture, as the real one does."""

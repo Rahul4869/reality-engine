@@ -1,0 +1,48 @@
+"""K69 1: a job killed between YouTube taking a day-two title and the record of it. The next job must put the SAME title on and keep the film's first title as the old one. Fake mode, no keys, no network."""
+import datetime as dt, json
+import pytest
+from whatifs import core
+
+NOW = dt.datetime(2027, 6, 10, 12, 0, tzinfo=dt.timezone.utc)
+FIRST, B, ALT = "What If You Froze Time", "What If Every Clock Stopped For You", "What If Time Forgot You"
+
+
+def _iso(t): return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class Killed(BaseException): pass
+
+
+@pytest.fixture(autouse=True)
+def _on(setting, monkeypatch):
+    from whatifs import daytwo as DT
+    monkeypatch.setattr(DT, "_lawful", lambda t, words="": True)
+    setting("DAY_TWO_ON", "TRUE"); setting("CLICK_RULES_ON", "TRUE"); setting("LONG_COLD_ON", "TRUE")
+
+
+def test_a_killed_title_change_is_not_a_second_title_and_keeps_the_first(monkeypatch):
+    from whatifs import daytwo as DT, publish as PUB, setplan as SPL
+    pub = NOW - dt.timedelta(hours=48); yt = "yt_K1"
+    core.store().append("Specials", [{"id": "K1", "kind": "setfilm", "format": "comic", "status": "POSTED", "yt_id": yt, "ts": _iso(pub), "title": FIRST, "sec": 600,
+                                      "premise": "to stop every clock", "stranger": json.dumps({"curve": {"7": {"ret30": 68.0, "drop15": 3}}})}])
+    for off in (0, 1):
+        d = (pub.date() + dt.timedelta(days=off)).isoformat()
+        core.store().append("Reach", [{"key": f"{d}|{yt}", "date": d, "video_id": yt, "impressions": 60, "ctr": 0.05}])
+    core.store().append("Analytics", [{"episode_id": "K1", "yt_id": yt, "avg_view_pct": 42.0}])
+    SPL._row("comicclick", "K1", pub, json=json.dumps({"vid": yt, "posted": _iso(pub), "title_b": B, "alt_title": ALT}))
+    titles = []
+    monkeypatch.setattr(PUB, "yt_status", lambda vid: "public")
+    monkeypatch.setattr(PUB, "yt_set_title", lambda vid, t: titles.append(t) or True)
+    monkeypatch.setattr(PUB, "yt_retention", lambda vid, d: (None, None))
+    real = DT._save
+    def killed(fid, data, now):
+        if "change" in data: raise Killed()      # the job dies right before the change is on record
+        return real(fid, data, now)
+    monkeypatch.setattr(DT, "_save", killed)
+    with pytest.raises(Killed): DT.read(NOW)
+    assert titles == [B]
+    monkeypatch.setattr(DT, "_save", real)
+    DT.read(NOW + dt.timedelta(minutes=10))      # the next job
+    assert set(titles) == {B}, f"a second new title went on the film: {titles}"
+    rec = DT.row("K1")
+    assert rec["change"]["old_title"] == FIRST and rec["change"]["new_title"] == B

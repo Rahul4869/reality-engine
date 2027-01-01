@@ -151,7 +151,7 @@ def test_the_better_film_is_kept_when_the_second_is_worse(eye):
     assert any("slides like a cutout" in x for x in lame) and any("wrong mood" in x for x in lame)
 
 
-@pytest.mark.parametrize("second, kept", [(said(FOUR[:1], gone=15), "mended"), (said(FOUR, gone=16), "mended"), (said(FOUR, gone=15), "first"), (said(FOUR[:3], gone=15), "mended"), (said([], gone=14), "first"), (said(FOUR[:2], gone=None), "mended"), (None, "mended")])
+@pytest.mark.parametrize("second, kept", [(said(FOUR[:1], gone=15), "mended"), (said(FOUR, gone=16), "mended"), (said(FOUR, gone=15), "first"), (said(FOUR[:3], gone=15), "mended"), (said([], gone=14), "first"), (said(FOUR[:2], gone=None), "mended"), (None, "first")])      # None = nobody compared them: the first stays (mend 7, 1 Jan 2027)
 def test_later_leaving_wins_then_fewer_faults(eye, second, kept):
     eye.eye.answers = [said(FOUR[:3], gone=15), second]
     make(eye)
@@ -176,15 +176,14 @@ def test_killed_after_the_look_it_goes_on_and_pays_nothing_twice(eye, monkeypatc
     assert len(eye.eye.asked) == 2 and mends == [1] and paper()["eye"]["kept"] == "mended"
 
 
-def test_killed_in_the_second_look_the_mended_film_stays_on_the_disk(eye):
+def test_killed_in_the_second_look_nobody_compared_them_and_the_first_film_stays(eye):
     def die(): raise Killed()
     eye.eye.answers = [said(FOUR, gone=15), die]
     with pytest.raises(Killed): make(eye)
-    mended = disk(eye, "script.json")["painted"]["shots"]
     for n in ("film.mp4", "comic.json", "script.json"): os.remove(os.path.join(eye.wd, n))      # the next job has another machine: everything comes back from the Drive
     make(eye)
-    assert len(eye.eye.asked) == 2 and sha(eye) != eye.eye.first["sha"] and disk(eye, "script.json")["painted"]["shots"] == mended != eye.eye.first["script.json"]["painted"]["shots"]
-    assert paper()["eye"]["kept"] == "mended"
+    assert len(eye.eye.asked) == 2 and sha(eye) == eye.eye.first["sha"] and disk(eye, "script.json")["painted"]["shots"] == eye.eye.first["script.json"]["painted"]["shots"]      # the look is not paid twice, and what nobody compared is not kept (mend 7, 1 Jan 2027)
+    assert paper()["eye"]["kept"] == "first"
 
 
 def test_the_painted_mend_leaves_the_checks_money_alone(eye, monkeypatch):

@@ -361,6 +361,7 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
     left = set(p.get("left_out") or [])
     may = ({"third loud cover", "light master", "acting master"} if at_most else {"third loud cover"} if dear or mended else set())      # 29 Dec 2026: a mended film that also bought the cause re-ask may lose the third loud cover (paintfilm._never_falls names it as what a dear painter ask may eat), never the two below
     if dearer or retell: may = may | {"third loud cover", "acting master", "light master", "cause law's extra sheet"}      # 29 Dec 2026, what yields first in a tight film
+    if sec > 510: may = may | {"light master"}      # 1 Jan 2027: a longer film under this old stop of Rs 450, with the reader of the changed scenes counted (supervisor.READ_INR)
     may = may | {"two more titles"}      # K40 (31 Dec 2026): two more titles for YouTube's own test are an addition on top: short of money they yield, the film keeps its one title
     assert left <= may, left
     assert spent[0] <= 450.0, spent[0]

@@ -169,7 +169,7 @@ def test_a_misread_picture_goes_to_the_films_one_mending_page(tmp_path, monkeypa
     setting("PAINT_MEND_PAGE", "TRUE")
     def eye(prompt):
         n = prompt.count("field_") or 4; import re
-        n = int(re.search(r"The (\d+) pictures are the fields", prompt)[1]) if "pictures are the fields" in prompt else 4; first = not eye.done; eye.done = eye.done or "misread" in prompt
+        n = int(m[1]) if (m := re.search(r"The (\d+) (?:pictures|fields) are the fields", prompt)) else 4; first = not eye.done; eye.done = eye.done or "misread" in prompt
         return look_of(["child", "faces", *[""] * (n - 2)] if first and "misread" in prompt else [""] * n, n)("", prompt, [])
     eye.done = False; p, script, v, wd, bought = film(tmp_path, monkeypatch, setting, lambda role, prompt, **k: answer(prompt), looks=eye); painted = PF.prepare(p, script, v, wd)["painted"]
     page = next(s for s in painted["sheets"] if s.get("mends")); again = [f["again"] for f in page["fields"] if not f["name"].endswith("_b")]
@@ -184,4 +184,4 @@ def test_a_fault_of_our_own_in_the_rules_never_stops_a_film_and_no_word_of_the_s
 
 def test_the_facts_of_the_longest_film_fit_into_the_sum_the_reading_may_cost(setting):
     [setting(k, "TRUE") for k in ("SCRIPT_SUPERVISOR_ON", "PAINTED_ON", "PAINT_FLOW_ON", "PAINT_ALIVE_ON")]; prompt = "x" * 150 * 600      # a hundred and fifty scenes of six hundred letters
-    assert SUP.answer_room(SUP.order(), prompt, 150) >= 1200 + 95 * 150 and SUP.usual_inr() <= 9.0 < SUP.most_inr() == 14.0
+    assert SUP.answer_room(SUP.order(), prompt, 150) >= 1200 + 95 * 150 and SUP.usual_inr() <= 16.0 < SUP.most_inr() == 19.0      # with the reader of his changes (mend 7) and the prices of January 2027

@@ -103,7 +103,7 @@ def test_the_machines_dollars_are_spread_over_the_films_the_money_carries(jan, s
 
 def test_a_films_stop_is_read_and_never_raised(jan, setting):
     january_cells(setting); setting("COMIC_FILM_MAX_INR", "900"); assert PA.film_stop() == 900
-    setting("COMIC_FILM_MAX_INR", "5000"); assert 1400 < PA.film_stop() < 1520      # the film's own price holds it, whatever the cell says (K38: with its scene director at most and its own music)
+    setting("COMIC_FILM_MAX_INR", "5000"); assert 1400 < PA.film_stop() < 1560      # the film's own price holds it, whatever the cell says (K38: with its scene director at most and its own music)
 
 def test_scenes_the_machine_cannot_reach_are_bought_and_none_stays_a_still(jan, setting, monkeypatch, tmp_path):
     from whatifs import setfilm as SF

@@ -67,7 +67,7 @@ def machine_alone(film, monkeypatch, setting, tmp_path):
     return [hashlib.sha256(x.encode()).hexdigest()[:16] for x in said]
 
 
-BEFORE = ['07454ca42bfbb111', '259fd3f527ae2fd8', '700e168b44cc1342', 'bea1c8861a9e2497']      # the same four films on the code before MOVERS (5ccee540, 1 Jan 2027; that day every letter of it was compared too)
+BEFORE = ['f4e5e31f94971055', 'b230f476ecf6fe06', 'eb6e1acea2dfb268', '523c77c054715f25']      # the same four films, one start of the machine each (pull request 92). On 1 Jan 2027 every letter of them was compared on the code right before MOVERS (13b76f30) and right after it (af827349): the same; since then only the note "deed: unjudged" of the clip sorter came to each clip
 
 
 def test_named_alone_the_machine_is_sent_the_same_orders_and_the_same_is_bought(film, monkeypatch, setting, tmp_path):
@@ -99,7 +99,7 @@ def test_without_a_key_for_the_machine_it_is_never_asked(film, monkeypatch):
 
 
 def test_what_the_months_machine_has_no_room_for_reaches_the_next_maker(film):
-    p, s, wd, desk = film(20); known = go(p, s, wd, desk, 1.3); made = [n for lot in desk.made for n in lot]
+    p, s, wd, desk = film(20); known = go(p, s, wd, desk, .9); made = [n for lot in desk.made for n in lot]
     assert len(desk.made) == 1 and 0 < len(made) < 12 and sorted(made + [n for n, _k, _t in desk.sold]) == list(range(1, 21)) and BY(known) == [NEXT] * (20 - len(made)) + ["modal"] * len(made)
     p, s, wd, desk = film(20); known = go(p, s, wd, desk, 0.0); assert not desk.made and BY(known) == [NEXT] * 20      # an empty month
 
@@ -188,7 +188,7 @@ def test_our_own_movement_gets_only_what_it_can_and_a_film_short_of_acting_scene
 
 def test_our_own_movement_goes_first_then_the_machine_then_the_next_maker(film, ours):
     p, s, wd, desk = film(20, f"modal,own,{NEXT}", brings=lambda n, go: n < 15); ours.of, ours.desk, ours.can_ = desk.of, desk, {1, 2, 3}
-    known = go(p, s, wd, desk); assert BY(known) == sorted(["own"] * 3 + ["modal"] * 11 + [NEXT] * 6) and len(desk.made) == 1 and not {1, 2, 3} & set(desk.made[0]) and sorted(n for n, _k, _t in desk.sold) == list(range(15, 21))
+    known = go(p, s, wd, desk); assert BY(known) == sorted(["own"] * 3 + ["modal"] * 11 + [NEXT] * 6) and [sorted(x) for x in desk.made] == [list(range(4, 21)), list(range(15, 21))] and not {1, 2, 3} & set(desk.made[0]) and sorted(n for n, _k, _t in desk.sold) == list(range(15, 21))      # what the machine did not bring it is asked for once more, as in every film; then it is the next maker's
 
 
 def test_where_our_own_movement_does_not_stand_the_word_changes_nothing(film):

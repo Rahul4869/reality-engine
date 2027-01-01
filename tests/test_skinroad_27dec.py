@@ -106,9 +106,9 @@ def _no_buyer(monkeypatch):
 def test_a_film_without_any_painted_picture_keeps_todays_fixed_scene_name():
     rows = [{"line": i, "word": 0, "kind": "scene", "place": p} for i, p in enumerate(("kitchen", "street", "bus", "hall", "field"))]
     clock = _clock(5)
-    assert CG.files(rows, clock)[0] == "scene000_db5551effefa.mp4"      # today's name, exactly (the joined head's scene paper, 27 Dec 2026: its paper now also says the out rate of 60 pictures a second): a film with no painted picture keeps it
+    assert CG.files(rows, clock)[0] == "scene000_5cd9129aed96.mp4"      # today's name, exactly (the joined head's scene paper, 27 Dec 2026: its paper now also says the out rate of 60 pictures a second; 1 Jan 2027: and that its colours are true, so an older file is drawn anew): a film with no painted picture keeps it
     with CG.laid_own({"rows": rows}):
-        assert CG.files(rows, clock)[0] == "scene000_db5551effefa.mp4"
+        assert CG.files(rows, clock)[0] == "scene000_5cd9129aed96.mp4"
 
 
 def test_scene_names_carry_the_script_pictures_of_their_place_and_persons_not_the_disk():

@@ -82,7 +82,7 @@ class Moved(Desk):
 def on_table(monkeypatch):
     """The judge knows which clips lie before it (Moved.table), whichever order they came in."""
     real = PA.look
-    def look(rows, *a, **k): Moved.table = [key for (key, _n), _pics in rows]; return real(rows, *a, **k)
+    def look(rows, *a, **k): Moved.table = [r[0][0] for r in rows]; return real(rows, *a, **k)
     monkeypatch.setattr(PA, "look", look)
 
 

@@ -37,7 +37,7 @@ def doors(jan, setting, monkeypatch):
         machine(usd, ep); return out
     w.take = take
     monkeypatch.setattr(SL, "buy", buy); monkeypatch.setattr(SF, "_store", lambda *a, **k: None); monkeypatch.setattr(PA, "picture", lambda x, folder, to: shutil.copyfile(folder + "/fields/a.png", to))
-    monkeypatch.setattr(PA, "read", lambda path, pics=8: ("", 6.0, 0.0, [None])); monkeypatch.setattr(PA, "look", lambda rows, ep, ask=None, good=None: {k: True for k, _p in rows}); monkeypatch.setattr(PA, "_large", lambda p: True)
+    monkeypatch.setattr(PA, "read", lambda path, pics=8: ("", 6.0, 0.0, [None])); monkeypatch.setattr(PA, "look", lambda rows, ep, ask=None, good=None: {r[0]: True for r in rows}); monkeypatch.setattr(PA, "_large", lambda p: True)
     return w
 
 

@@ -99,4 +99,4 @@ def test_a_short_with_one_failed_clip_borrows_the_wide_scene_only_where_nobody_c
 def test_the_plan_and_the_page_count_the_same_films_each_with_its_shorts():      # 1 Jan 2027: a film and its Shorts are one: never nine films and no Short
     from tools import gen_docs as GEN
     month = GEN.render_month_money().split("## A month: ")[1].split("## What gives way")[0]
-    assert month.startswith("7 long films and 7 Shorts") and "their moving pictures on the machine" in month and "| left under the top | | -" not in month, month
+    assert month.startswith("8 long films and 8 Shorts") and "their moving pictures on the machine" in month and "| left under the top | | -" not in month, month
