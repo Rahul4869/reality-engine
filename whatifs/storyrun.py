@@ -15,7 +15,7 @@ WRITE_TOK, JUDGE_TOK, READ_TOK, RETELL_TOK, DRAW_TOK, VIEW_TOK, IDEA_TOK, SAME_T
 _D = DIR.tokens()      # V1: the direction at the head of each of these questions is paid too (two writer's calls)
 WRITE_TOK, JUDGE_TOK, READ_TOK, DRAW_TOK, IDEA_TOK = [(a + n * _D, b) for (a, b), n in ((WRITE_TOK, 2), (JUDGE_TOK, 1), (READ_TOK, 1), (DRAW_TOK, 1), (IDEA_TOK, 1))]
 SECOND_TOK, PICK_TOK = (SECOND_TOK[0] + _D, SECOND_TOK[1]), (PICK_TOK[0] + _D, PICK_TOK[1])
-LOOK_TOK = (6000, 300)                  # an ESTIMATE: one look at a picture, or at five frames of a clip, with the sheet: tokens in and out, at Flash's price of the day (look_inr)
+LOOK_TOK = (6010, 3540)                 # MEASURED on 33 looks of the first painted film (30 Dec 2026), their mean on the bill, the thinking with it (300 were counted until 1 Jan 2027, a third of the price); at Flash's price of the day (look_inr)
 STILL_MOST, STILL_GOOD = 25.0, 10.0     # per cent of the film in which nothing at all moves (filmjudge.still_time), its ordered stillness left out: over the first it is refused, over the second its row says so. MEASURED 23 and 25 Dec 2026: 40 films of the niche
 #                                         with a million views and more 0 to 8, one of 878,000 views 10, our own made by hand 0 to 8.5, our first one by this road 21.7. Films that failed read 0 to 9 too: standing still explains no failure below ten
 STANDS_MOST = 60.0                      # ... in which nothing moves by itself, whatever the camera does (storycam.stands): over it the film is a row of standing pictures. Our films 0 to 25, pictures that only come nearer 100
