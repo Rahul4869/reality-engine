@@ -249,11 +249,13 @@ def cap_inr():
 
 def _allin_clamp(c, ov):
     """T27 of job 26 (his Rs 20,000 tap; the desk's rulings DI and D-PRE of 18 Dec): his own month override is all-in (the fund and any revenue
-    share inside it), and after his tap no month is above allin.limit. Never raises: an unread limit leaves the cap as computed."""
+    share inside it), and after his tap no month is above allin.limit. Never raises: an unread limit leaves the cap at the last limit read this month (Job 125 (2): _kept_limit)."""
     try:
         from whatifs import allin as AI
-        lim = AI.limit(now_utc().strftime("%Y-%m"), ov)
-    except Exception as e: log(f"the all-in limit could not be read ({str(e)[:100]}) - the cap as computed", "WARN"); lim = None
+        lim = _kept_limit("allin", AI.limit(now_utc().strftime("%Y-%m"), ov))
+    except Exception as e:
+        lim = _kept_limit("allin"); log(f"the all-in limit could not be read ({str(e)[:100]}) - the cap stays at most Rs {lim:,.0f}", "WARN")
+        return min(c, lim)
     return c if lim is None else min(c, lim)
 
 def _push_clamp(c):
@@ -262,9 +264,34 @@ def _push_clamp(c):
     the cap cells hold it less GITHUB_MONTH_MOST_INR (January's Rs 9,000 = Rs 8,875 for AI and services + at most Rs 125 for GitHub)."""
     try:
         from whatifs import push as PU
-        lim = PU.limit_all_in()
-    except Exception as e: log(f"push: its limit could not be read ({str(e)[:100]}) - the cap as before", "WARN"); lim = None
+        lim = _kept_limit("push", PU.limit_all_in())
+    except Exception as e:
+        kept = _kept_limit("push", unread=True)
+        if kept is None:
+            most = _kept_limit("push"); log(f"push: its limit could not be read ({str(e)[:100]}) and none was read this month - the cap stays at most Rs {most:,.0f}", "WARN"); return min(c, most)
+        log(f"push: its limit could not be read ({str(e)[:100]}) - the last one read this month stands", "WARN"); lim = kept
     return c if lim is None else min(c, lim - max(0.0, S("GITHUB_MONTH_MOST_INR", float)))
+
+_NOT_READ = object()
+def _kept_limit(name, lim=_NOT_READ, unread=False):
+    """Job 125 (2): a month's limit as read (lim: its figure, None = no limit) is kept for the month - in memory and in the one state cell (core.money_seen).
+    Unread (lim not given): the last figure read this month, in the clamp's own terms; none read this month = the lower of BUDGET_CEILING_INR and the cap
+    cells' most (cells_most_inr), never a figure above the cap as computed. unread=True: the last figure read, or None when there is none."""
+    from whatifs.core import money_seen, money_seen_keep
+    mk = now_utc().strftime("%Y-%m")
+    if lim is not _NOT_READ:
+        try:
+            if lim is not None:
+                seen = money_seen(); got = seen["limits"].setdefault(mk, {}); x = round(float(lim), 2)
+                if got.get(name) != x: got[name] = x; money_seen_keep()
+        except Exception as e: log(f"the month's {name} limit was read but not kept ({str(e)[:100]})", "WARN")
+        return lim
+    try: kept = money_seen()["limits"].get(mk, {}).get(name)
+    except Exception: kept = None
+    if unread: return None if kept is None else float(kept)
+    if kept is not None: return float(kept)
+    try: return min(S("BUDGET_CEILING_INR", float), float(cells_most_inr()))
+    except Exception: return S("BUDGET_CEILING_INR", float)
 
 def _push_winner_left():
     """ROLES B5: the push's winner part not yet spent this month - never production money; 0 when the push is off or on a failed read."""
