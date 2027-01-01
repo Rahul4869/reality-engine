@@ -149,7 +149,7 @@ def test_still_covers_the_shelf_taps_neither_of_give_way_to_the_next_strong_stil
     seen, drawn = [], []; monkeypatch.setattr(M, "ask_vision", _eye({"green": 0}, seen)); _stills(monkeypatch, drawn)
     p = {"id": "SFSTILL", "title": "What If You Held A Rope", "cover_stills": True}; cv = _covers(tmp_path)
     LC.shelved(p, {}, str(tmp_path), cv)
-    assert _colour(cv[0]) == "green" and _colour(cv[1]) == "red" and seen == ["red", "blue", "green"] and drawn == [2]      # before: red stayed first, untapped
+    assert _colour(cv[0]) == "green" and _colour(cv[1]) == "red" and seen == [["blue", "red"], ["green"]] and drawn == [2]      # before: red stayed first, untapped
 
 
 def test_the_next_still_is_not_shown_when_a_still_was_tapped_or_the_covers_are_loud(board, tmp_path, monkeypatch):
