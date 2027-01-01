@@ -149,3 +149,48 @@ def test_the_painted_film_compares_its_shots_after_the_finish():
     assert "FIN.neighbours(" in src and src.index("FIN.neighbours(") < src.index("CG.joined_list(paths)")
     from whatifs import core
     assert core.DEFAULTS["NEAR_SHOTS_ON"][0] == "TRUE"
+
+
+# ------------------------------------------------------------------ lesson 3: one speaker sounds like one person through the whole film
+R3 = 24000
+
+
+def _voice(f0, tilt, secs=1.2, seed=0):
+    rng = np.random.default_rng(seed); t = np.arange(int(secs * R3)) / R3
+    ph = 2 * np.pi * np.cumsum(f0 * (1 + 0.03 * np.sin(2 * np.pi * 5 * t) + 0.02 * rng.standard_normal())) / R3; x = sum((k ** -tilt) * np.sin(k * ph) for k in range(1, 25))
+    return (0.3 * x * np.clip(np.sin(np.pi * t / secs) * 3, 0, 1) / np.max(np.abs(x))).astype(np.float32)
+
+
+def _film(odd_line=3, f0s=None):
+    """Six lines of one speaker, the odd one spoken by another voice; (voice.json, its sound)."""
+    f0s = f0s or [118, 122, 120, 175, 119, 121]; parts, units, at = [], [], 0.0
+    for i, f in enumerate(f0s):
+        y = _voice(f, 0.9 if i == odd_line else 1.2, seed=i); parts += [y, np.zeros(int(0.3 * R3), np.float32)]
+        units.append({"line": i, "start": at, "end": at + len(y) / R3, "words": [{"w": "word", "s": at, "e": at + len(y) / R3}]}); at += len(y) / R3 + 0.3
+    return {"units": units, "seconds": at}, np.concatenate(parts)
+
+
+def test_a_line_far_off_its_speaker_is_found_and_the_others_are_not():
+    from whatifs import comicfilm as CF
+    v, x = _film(); feats = {u["line"]: ("hero", CF.voice_of(x[int(u["start"] * R3):int(u["end"] * R3)], R3)) for u in v["units"]}
+    assert set(CF.far_off(feats)) == {3}
+    v, x = _film(odd_line=-1, f0s=[118, 122, 120, 121, 119, 121]); feats = {u["line"]: ("hero", CF.voice_of(x[int(u["start"] * R3):int(u["end"] * R3)], R3)) for u in v["units"]}
+    assert CF.far_off(feats) == {}
+
+
+def test_the_far_line_is_told_in_its_paid_second_take_when_that_one_is_nearer():
+    from whatifs import comicfilm as CF
+    v, x = _film(); lines = [{"who": "hero", "say": "word"} for _ in range(6)]
+    good = _voice(120, 1.2, seed=7); t = {"lines": [3], "units": [{"line": 3, "start": 0.0, "end": len(good) / R3, "words": []}]}
+    assert CF.one_voice(v, x, R3, t, good, R3, lines, {}) == {3: 2}
+    bad = _voice(178, 0.9, seed=8)      # its second take is as far off: the line stays, and the log names it
+    assert CF.one_voice(v, x, R3, dict(t, units=[dict(t["units"][0], end=len(bad) / R3)]), bad, R3, lines, {}) == {}
+    assert CF.one_voice(v, x, R3, t, good, R3, lines, {3: 1}) == {3: 1}      # the desk's own choice stands
+    assert CF.one_voice(v, x, R3, {}, None, R3, lines, {}) == {}      # no second take: nothing is bought
+
+
+def test_the_own_films_voice_is_measured_before_its_takes_are_chosen():
+    import inspect
+    from whatifs import comicfilm as CF, core
+    src = inspect.getsource(CF._used)
+    assert src.index("one_voice(") < src.index("take_in(") and core.DEFAULTS["ONE_VOICE_ON"][0] == "TRUE"

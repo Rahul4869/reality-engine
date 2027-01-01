@@ -15,6 +15,8 @@ IDEA, REC, PAPER, FORMAT = "comicidea", "comicrec", "comicfilm", "comic"      # 
 KIND = SF.KIND                  # its row on Specials is a long film's ("setfilm"), format "comic"
 MARK = "SC"                     # its id begins so
 SELLER = "pic_google_wide"      # the wide seller of the long films (setfilm.WideStandIn)
+VOICE_FAR, VOICE_FLOOR = 6.5, (0.04, 0.06)      # job 117 lesson 3: a line this many robust spreads (1.4826 x the median distance) from its own speaker's median pitch or brightness is far off; the spread is never under these shares (pitch in octaves, brightness of its median) - found on synthetic voices (1 Jan 2027, 20 synthetic speakers of 8 lines, pitch 4 % and tilt apart: a line of their own stood at most 5.7 from the others, a line of another voice at least 7.5)
+VOICE_LEAST_LINES = 3      # a speaker with fewer lines has no measure of his own
 SECONDS = (480.0, 660.0)        # its voices, all of them: else it is held before any picture
 OWN_LEAST_S = 400.0             # ... a paper of the desk may be shorter: its words are counted, and spoken at the pace of the films that win they need less time (27 Dec 2026)
 VOICE_LEAST_S = 440.0           # 30 Dec 2026: a voice that is there and paid makes the film from here on: some seconds under SECONDS throw nothing away (what is told is still ordered for SECONDS)
@@ -4450,12 +4452,85 @@ def take_in(v, x, rate, t, tx, trate, use):
     if len(miss) < sum(n == 2 for n in use.values()): v["clock"] = clock_of(U)
     return v, x, miss
 
+def voice_of(x, rate):
+    """Job 117 lesson 3: (median pitch in Hz, median brightness in Hz) of a spoken piece of sound, numpy alone: pitch by the autocorrelation of 40 ms frames (70 to 400 Hz, voiced frames only), brightness by the spectral centre. None = too little voice."""
+    import numpy as np
+    x = np.asarray(x, np.float64); x = x.mean(1) if x.ndim > 1 else x; n = int(0.04 * rate); hop = n // 2
+    if len(x) < 2 * n: return None
+    top = float(np.max(np.abs(x))); P, B = [], []; lo, hi = int(rate / 400), int(rate / 70); win = np.hanning(n); f = np.fft.rfftfreq(n, 1 / rate)
+    for a in range(0, len(x) - n, hop):
+        fr = x[a:a + n] * win
+        if float(np.max(np.abs(fr))) < 0.1 * top: continue
+        sp = np.abs(np.fft.rfft(fr)); B.append(float((sp * f).sum() / max(sp.sum(), 1e-12)))
+        ac = np.fft.irfft(np.abs(np.fft.rfft(fr, 2 * n)) ** 2)[:n]
+        if ac[0] <= 0 or hi >= n: continue
+        k = lo + int(np.argmax(ac[lo:hi]))
+        if ac[k] / ac[0] > 0.45: P.append(rate / k)
+    return (float(np.median(P)), float(np.median(B))) if len(P) >= 3 and B else None
+
+
+def far_off(feats):
+    """Job 117 lesson 3 (pure): {line: distance} of the lines far off their own speaker: feats = {line: (speaker, (pitch, brightness))}. The distance is robust (median and the median distance of the speaker's lines, in spreads); a speaker with fewer than VOICE_LEAST_LINES lines is not judged."""
+    import numpy as np
+    by = {}
+    for i, (who, f) in feats.items():
+        if f: by.setdefault(who, []).append((i, f))
+    out = {}
+    for who, xs in by.items():
+        if len(xs) < VOICE_LEAST_LINES: continue
+        p = np.log2([f[0] for _i, f in xs]); b = np.array([f[1] for _i, f in xs])
+        mp, mb = np.median(p), np.median(b); sp = max(1.4826 * np.median(np.abs(p - mp)), VOICE_FLOOR[0]); sb = max(1.4826 * np.median(np.abs(b - mb)), VOICE_FLOOR[1] * mb)
+        for k, (i, _f) in enumerate(xs):
+            d = max(abs(p[k] - mp) / sp, abs(b[k] - mb) / sb)
+            if d > VOICE_FAR: out[i] = round(float(d), 2)
+    return out
+
+
+def distance(f, feats, who):
+    """How far one piece of voice (pitch, brightness) stands from a speaker's own lines (feats as far_off), in the same spreads; None = no measure."""
+    import numpy as np
+    xs = [g for w, g in feats.values() if w == who and g]
+    if not f or len(xs) < VOICE_LEAST_LINES: return None
+    p = np.log2([g[0] for g in xs]); b = np.array([g[1] for g in xs]); mp, mb = np.median(p), np.median(b)
+    sp = max(1.4826 * np.median(np.abs(p - mp)), VOICE_FLOOR[0]); sb = max(1.4826 * np.median(np.abs(b - mb)), VOICE_FLOOR[1] * mb)
+    return float(max(abs(np.log2(f[0]) - mp) / sp, abs(f[1] - mb) / sb))
+
+
+def one_voice(v, x, rate, t, tx, trate, lines, use, fid=""):
+    """Job 117 lesson 3: after the takes are home, every speaker sounds like one person: each line's median pitch and brightness against its own speaker's; a line far off is told in its other take where that
+    take is already paid for and nearer (use gets {line: 2}); otherwise it stays and is named in the log. Never a new purchase; a line the desk chose a take for is not touched. Returns the new use."""
+    at = lambda s: max(0, int(round(s * rate)))
+    who = lambda i: str((lines[i] if 0 <= i < len(lines) and isinstance(lines[i], dict) else {}).get("who") or "")
+    feats = {}
+    for u in v.get("units") or []:
+        i = u.get("line")
+        if isinstance(i, int) and i not in feats and any(w.get("w") for w in u.get("words") or []): feats[i] = (who(i), voice_of(x[at(u["start"]):at(u["end"])], rate))
+    far, use = far_off(feats), dict(use)
+    if not far: return use
+    seconds = dict(zip((t or {}).get("lines") or [], (t or {}).get("units") or []))
+    for i, d in sorted(far.items()):
+        if i in use: continue
+        n = seconds.get(i); g = voice_of(tx[int(round(n["start"] * trate)):int(round(n["end"] * trate))], trate) if n is not None and tx is not None and trate == rate else None
+        e = distance(g, {k: f for k, f in feats.items() if k != i}, who(i)) if g else None
+        if e is not None and e < d and e <= VOICE_FAR: use[i] = 2; log(f"comic film {fid}: line {i} stood {d:g} spreads off {who(i)}'s own voice: its second take ({e:.1f}) is told", "INFO", fid)
+        else: log(f"comic film {fid}: line {i} stands {d:g} spreads off {who(i)}'s own voice and no nearer take is paid for: it stays", "WARN", fid)
+    return use
+
+
 def _used(q, p, wd):
     """The kept voice as the desk wants it (its paper's "use_take": {"51": 2}, the lines counted from 0 as in the paper): (voice, its new sound or None, rate). Buys nothing; what cannot be used leaves the first take and says so in the log."""
     import soundfile as sf
     at = lambda n: os.path.join(wd, n)
     with open(at("voice.json"), encoding="utf-8") as f: v = json.load(f)
     use = {int(k): n for k, n in (q.get("use_take") or {}).items()}
+    if S("ONE_VOICE_ON", bool) and os.path.exists(at("voice.wav")):      # job 117 lesson 3: a line far off its own speaker is told in its other paid take, if that one is nearer
+        try:
+            x, rate = sf.read(at("voice.wav"), dtype="float32"); t, tx, trate = {}, None, rate
+            if os.path.exists(at("takes.json")) and os.path.exists(at("takes.wav")):
+                tx, trate = sf.read(at("takes.wav"), dtype="float32")
+                with open(at("takes.json"), encoding="utf-8") as f: t = json.load(f)
+            use = one_voice(v, x, rate, t, tx, trate, q.get("lines") or [], use, p["id"])
+        except Exception as e: log(f"comic film {p['id']}: its speakers were not measured ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
     if 2 not in use.values(): return v, None, 0
     try:
         x, rate = sf.read(at("voice.wav"), dtype="float32"); tx, trate = sf.read(at("takes.wav"), dtype="float32")
