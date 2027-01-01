@@ -41,7 +41,7 @@ def test_the_three_post_one_three_and_five_days_after_the_film(setting, monkeypa
 def test_the_second_and_third_are_cut_on_their_day_without_waiting_for_views(setting, monkeypatch):
     setting("SCENE_ON", "TRUE"); setting("SCENE_SHORTS", "3")
     pub = NOW - dt.timedelta(days=10); _add_long(pub)
-    monkeypatch.setattr(PA, "by_machine", lambda: True); monkeypatch.setattr(G, "long_first", lambda: True)      # the month's machine is shared: before, a second waited for 1,500 views
+    monkeypatch.setattr(PA, "by_machine", lambda: False); monkeypatch.setattr(G, "long_first", lambda: True)      # Job 105: a month whose machine is shared waits for strangers again (tests/test_job105_month.py)
     monkeypatch.setattr(PA, "spare_usd", lambda *a, **k: 1000.0); monkeypatch.setattr(SC, "views", lambda ep: 0)
     SC._keep(LID, {"made": [{"ep": "SH1", "scene": 2, "at": core.iso(pub)}], "now": None, "no": ""}, NOW)
     assert SC.due(pub + dt.timedelta(days=2)) == "" and SC.due(pub + dt.timedelta(days=3, minutes=1)) == LID
