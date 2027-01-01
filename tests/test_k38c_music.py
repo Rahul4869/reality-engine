@@ -110,8 +110,8 @@ def paid(setting):
     return p, script, clock, total, raw
 
 
-@pytest.mark.parametrize("answer, by, asks", [("good", "composer", 1), ("holed", "code", 2), ("broken", "code", 2)])
-def test_the_composer_is_asked_once_twice_at_most_and_the_answer_kept(paid, monkeypatch, answer, by, asks):
+@pytest.mark.parametrize("answer, by, asks", [("good", "composer", 1), ("holed", "code", 1), ("broken", "code", 1)])      # K83 (1 Jan 2027, his item 1931): a paid paper nobody can read is not paid for again, code writes it
+def test_the_composer_is_asked_once_and_the_answer_kept(paid, monkeypatch, answer, by, asks):
     from whatifs import models as M
     p, script, clock, total, raw = paid; asked = []
     def ask(role, prompt, system, episode):
