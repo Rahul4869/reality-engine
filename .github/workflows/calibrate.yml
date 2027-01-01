@@ -60,7 +60,7 @@ jobs:
         with:
           extra: fonts-dejavu-core
       - name: Python packages (the judge's own list)
-        run: pip install -q -r tools/judge_requirements.txt
+        run: pip install -q -r tools/judge_requirements.txt --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q -r tools/judge_requirements.txt; }
       - name: Prove the stills look (job 45, mode stills only - the known films read by their public address, nothing downloaded; our plants frame by frame)
         if: inputs.mode == 'stills'
         run: python -m whatifs.stillsproof calibrate
