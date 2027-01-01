@@ -112,3 +112,23 @@ def test_a_blow_makes_a_face_white_for_one_picture_only(tmp_path):
     s = {"at": 0.0, "cam": [[0, .5, .5, 1.0, 0, "io"], [1, .5, .5, 1.0, 0, "io"]], "acts": [], "hits": [], "rumble": [], "drift": 0, "hand": 0, "par": 0, "fx": [{"k": "flash", "t": 0.0, "dur": .5, "a": .6, "col": [255, 255, 255], "screen": 1}]}
     P = [D.frame(s, n, 24).astype(int) for n in (0, 2, 20)]; face, sky = (lambda o: o[80:100, 150:170].mean()), (lambda o: o[80:100, 20:40].mean())
     assert face(P[0]) > 1.3 * face(P[2]) and face(P[1]) < 1.25 * face(P[2]) and sky(P[1]) > 1.3 * sky(P[2])
+
+
+def test_a_near_face_keeps_its_margin_and_the_room_is_where_he_looks():
+    from whatifs import recipes as R
+    king = {"who": "K", "at": [.548, .33], "r": .278, "mouth": [.7, .405, .05]}; hand = [.8166, .58, .158]; asp = 9 / 16
+    places = {"heads": [king], "does": [{"who": "K", "how": "push", "hand": hand, "joint": [.55, .62]}], "hands": [], "lights": []}
+    make = lambda: [{"at": 0.0, "cam": [[0.0, .5, .5, 1.0, 0.0, "io"], [1.0, .537, .463, 1.1241, 0.0, "lin"]], "acts": [], "fx": []},
+                    {"at": 1.5, "cam": [[0.0, .548, .3467, 1.5782, 0.0, "io"], [1.0, .548, .3305, 1.7811, 0.0, "lin"]], "fx": [], "acts": [{"k": "pull", "at": [.548, .6741], "r": [1.168, 1.5295], "d": [.0445, .0219], "core": .45, "w": ["pop", .373, 1.1]}]}]
+    inside = lambda k: ((.548 - .278 - k[1]) * k[3] + .5, 1 - ((.548 + .278 + .0445 - k[1]) * k[3] + .5))
+    s = make(); R._close_face(s, places, asp, 2.9, "quiet_talk"); assert R._differs(s[0]["cam"][-1], s[1]["cam"][0]) and all(inside(k)[0] >= .039 and inside(k)[1] >= .099 for k in s[1]["cam"])
+    s = make(); R._close_face(s, places, asp, 2.9, "begging"); assert all(R._in_view(k, hand, .126, asp) for k in s[1]["cam"]) and R._differs(s[0]["cam"][-1], s[1]["cam"][0])
+    assert all(min(inside(k)) >= .039 for q in s for k in q["cam"]) and max(k[3] for k in s[0]["cam"]) > 1.3      # the face first, its hands last
+
+
+def test_the_light_of_a_throw_starts_at_the_hand():
+    from whatifs import recipes as R
+    places = {"heads": [{"who": "G", "at": [.7, .17], "r": .09}], "does": [{"who": "G", "how": "push", "hand": [.4, .18, .07], "joint": [.55, .2]}]}
+    fx = [{"k": "ring", "at": [.7, .17], "t": [0]}, {"k": "burst", "at": [.7, .17], "t": 0}, {"k": "glow", "at": [.7, .17]}]; s = [{"cam": [[0, .5, .5, 1, 0, "io"]] * 2, "fx": copy.deepcopy(fx)}]
+    R._throws(s, places, 9 / 16); assert [f["at"] for f in s[0]["fx"]] == [[.4, .18], [.4, .18], [.7, .17]]
+    places["does"][0].update(how="raise", joint=[.41, .5]); s[0]["fx"] = copy.deepcopy(fx); R._throws(s, places, 9 / 16); assert s[0]["fx"] == fx
