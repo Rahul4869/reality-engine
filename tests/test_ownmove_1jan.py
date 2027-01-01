@@ -139,6 +139,15 @@ def test_a_scene_in_which_no_face_can_be_moved_whole_is_refused_by_the_program(r
     cv2.imwrite(os.path.join(d, m + ".png"), im); _run(d, "cut.py", d, m); rep = json.load(open(os.path.join(d, "layers", m + ".json"))); assert rep["act"] == "" and "no face" in rep["why"]
 
 
+def test_acting_in_name_only_is_refused_and_every_report_says_how_far_they_acted(room):
+    """1 Jan 2027: a clip in which only the camera, a blink or the breath moves is no acting: it goes to the next maker."""
+    d, n = room; _run(d, "auto.py", d, n, os.path.join(d, "act.mp4")); rep = json.load(open(os.path.join(d, "act.report.json"))); a = next(q for q in rep["acted"] if q["does"]); assert not rep["refused"] and a["face"] > .15 and a["turn"] > .1 and os.path.getsize(os.path.join(d, "act.mp4")) > 1000
+    e = eye("still")
+    for p in e["people"]: p.update(eyes=[], brows=[], mouth=None, feels="calm", becomes="calm")
+    rep = _again(d, n, "own_dull", "The wind is quiet.", e); assert rep["act"] == "still", rep["why"]
+    _run(d, "auto.py", d, "own_dull", os.path.join(d, "dull.mp4")); rep = json.load(open(os.path.join(d, "dull.report.json"))); assert "nobody would act" in rep["refused"] and not rep["movement"] and not os.path.exists(os.path.join(d, "dull.mp4")), rep["acted"]
+
+
 def test_a_joint_outside_the_outline_is_a_no(room):
     d, n = room; m = "own_bad"; e = eye("raise_hand", (300, 200), 0); e["people"][0]["arms"][0].update(elbow=[268, 560], hand=[262, 640], wrist=[264, 610])
     rep = _again(d, n, m, "One of them raises a hand.", e); assert rep["act"] == "" and "arm" in rep["why"]
