@@ -193,6 +193,7 @@ def words(row, now=None, **vals):
     if rank == DEADLINE and not t: rank = OPEN
     out = {k: _fill(x, v).strip() for k, x in (("title", title), ("tap", tap), ("cost", cost), ("leave", leave))}
     if kind == "recharge" and default and not vals: out["leave"] = default      # it happens when the balance ends, not when the card does
+    if row.get("dedupe_key") == "expiry|hiskey" and not vals: out.update(title=own_title(row), tap="make the new key on GitHub; the card closes by itself when it works", leave=default or out["leave"])      # it has ended already, and it has no Done (builds._his_key)
     if kind in OWN_TITLE and not vals: out["title"] = own_title(row) or out["title"]
     out["title"] = out["title"][:1].upper() + out["title"][1:]
     out["leave"] = out["leave"] or WAITS

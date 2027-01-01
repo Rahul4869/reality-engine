@@ -43,7 +43,7 @@ def dispatch(workflow, inputs, ref="main"):
     if ok and est is not None: _book(inputs, est)
     return ok
 
-HIS_KEY = "pipeline_stop|hiskey"      # not under REFUSED_KEY: its headline would say a job was not started
+HIS_KEY = "expiry|hiskey"      # not under REFUSED_KEY: its headline would say a job was not started. 1 Jan 2027: a card by one road, never in the quiet hours: nothing is lost by the morning
 def his_key_expired():
     """True = GitHub refuses GH_MERGE_TOKEN as no key at all (asked now)."""
     if not FAKE: _his_key()
@@ -60,8 +60,8 @@ def _his_key():
         if code not in (200, 401): return
         _EXPIRED[0] = code == 401
         if _EXPIRED[0]:
-            NT.send("pipeline_stop", "Your GitHub key GH_MERGE_TOKEN is refused (it has most likely expired): no new long film is begun and your Merge button does not work. Make a new key on GitHub "
-                    "(Settings, Developer settings) and save it as the secret GH_MERGE_TOKEN. Shorts and finished films go on.", tier="now", default="long films wait for the new key", dedupe_key=HIS_KEY)
+            NT.send("expiry", "Your GitHub key has ended. Until you make a new one, no new long film is begun and your Merge button does not work. Shorts and finished films go on. "      # true as long as special.yml may only read: its own key cannot start the drawing machines (setfilm.start asks before a film is paid for)
+                    "Make a new key on GitHub (Settings, Developer settings) and save it as the secret GH_MERGE_TOKEN.", tier="now", default="Shorts go on; no new long film is begun until the new key is there", dedupe_key=HIS_KEY)
         elif any(x.get("dedupe_key") == HIS_KEY for x in NT.open_rows()): NT.close_key(HIS_KEY, "your GitHub key works again")
     except Exception as x: log(f"the GitHub key was not asked about: {scrub(x)[:120]}", "WARN")
 
