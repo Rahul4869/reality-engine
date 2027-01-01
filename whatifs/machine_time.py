@@ -56,9 +56,11 @@ def _when(t):
 
 FILMS_WF = ("Films", "Special reel")      # special.yml's name, and the name its runs of before 31 Dec 2026 still carry
 
+DRAW_WF = ("Stage", "Own movement")      # a long film's drawing: stage.yml, and our own movement (ownmove.yml, six machines a film; 1 Jan 2027)
+
 def klass(wf, job):
     """Which share of the month a job's minutes belong to: "test" (a change's tests and builds), "prod" (a long video, a Short, a fix), "stage" (the drawing of a long film, its own share) or "base"."""
-    if wf == "Stage": return "stage"
+    if wf in DRAW_WF: return "stage"
     if wf in TEST_WF: return "test"
     if (wf == "Pipeline" and str(job).startswith("produce")) or (wf in FILMS_WF and job == "special") or wf == "Fix held video": return "prod"
     return "base"
@@ -146,9 +148,9 @@ def _private():
     return str(S("REPO_VISIBILITY") or "").strip().lower() == "private"
 
 def _stage_free():
-    """Does a drawing cost no minute of GitHub: the code is public (the last read), or it is drawn on Modal (stagejob.where)?"""
-    from whatifs import stagejob as SJ
-    seen = str(S("REPO_VISIBILITY") or "").strip().lower(); return seen == "public" or SJ.where(False if seen == "private" else None) == "modal"
+    """Does a drawing cost no minute of GitHub: the code is public (the last read), or it is drawn on Modal (stagejob.where)? Our own movement is never drawn on Modal: free only while the code is public."""
+    from whatifs import movers as MV, stagejob as SJ
+    seen = str(S("REPO_VISIBILITY") or "").strip().lower(); return seen == "public" or not MV.whole() and SJ.where(False if seen == "private" else None) == "modal"
 
 def _stage_left(now, each):
     """The drawing's own share: `each` for every long film still planned this month."""
@@ -213,7 +215,7 @@ def count(now=None):
             if wf == "Checks" and run.get("conclusion") in ("success", "failure"):
                 key = "bitten" if any(str(j.get("name") or "") == "bitten" and j.get("conclusion") != "skipped" for j in jobs) else "checks"
                 if mins >= (5 if key == "bitten" else 60): avg[key] = (avg.get(key, []) + [round(total, 4)])[-3:]
-            if wf == "Stage" and run.get("conclusion") == "success" and total: avg["stage"] = (avg.get("stage", []) + [round(total, 4)])[-3:]
+            if wf in DRAW_WF and run.get("conclusion") == "success" and total: avg["stage"] = (avg.get("stage", []) + [round(total, 4)])[-3:]
             done.update({f"{rid}:{a}": d.isoformat() for a in range(1, n + 1)})
         d += dt.timedelta(days=1)
     st["day"] = (open_day or today).isoformat()
