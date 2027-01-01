@@ -552,6 +552,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/filmjudge.py | The film judge: the code half and the model half of one judge of a finished Short, and the run that proves it on named top Shorts. |
 | whatifs/filmlaws.py | THE TEN LAWS OF A FILM'S PAPER (26 Dec 2026): faults(paper, kind) says what a paper breaks, one plain sentence each. |
 | whatifs/filmmodels.py | Every paid model a story film cannot be made without, and what the pipeline does the day its maker ends one. |
+| whatifs/filmrecord.py | THE RECORD OF EACH FILM (job 119): how it was made, kept in the Drive for good, for an appeal. |
 | whatifs/filmteaser.py | THE FILM'S TEASER: every upright Short cut out of a long film ends with 3 to 5 seconds that make a stranger want that whole film. |
 | whatifs/finish.py | The finishing look of a painted scene: one light for the whole scene, colour, depth, glow and crisp lines, in the pass that encodes it. |
 | whatifs/firstrun.py | v12 B10 step 10: the first-run verification is code (issues 18, 92, 117, 212, 214; 01 section 12). |
