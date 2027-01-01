@@ -1,0 +1,37 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p out; echo aW1wb3J0IG9zLHN5cyx0aW1lLHN1YnByb2Nlc3Msc2h1dGlsCnN5cy5wYXRoLmluc2VydCgwLCIuIik7IG9zLmVudmlyb25bIldJX0ZBS0UiXT0iMSIKZnJvbSB3aGF0aWZzIGltcG9ydCBmaWxlZml4IGFzIEYKZGVmIGZmKCphKTogc3VicHJvY2Vzcy5ydW4oWyJmZm1wZWciLCIteSIsIi1sb2dsZXZlbCIsImVycm9yIiwqYV0sY2hlY2s9VHJ1ZSkKQj0id2hhdGlmcy9kYXRhL2p1ZGdlX2Jhc2VzLyIKZm9yIG4gaW4gc29ydGVkKG9zLmxpc3RkaXIoQikpOgogICAgaWYgbi5lbmRzd2l0aCgiLm1wNCIpOgogICAgICAgIHM9Ri5zdHJlYW0oQituKTsgcHJpbnQobixzWyJ3aWR0aCJdLHNbImhlaWdodCJdLEYuX2ZwcyhzKSwic3RyaXBzIixGLnN0cmlwcyhCK24pLGZsdXNoPVRydWUpCnNyYz1CKyJiYXNlX2gzdHVyYm9fdjEubXA0IgpmZigiLXNzIiwiMiIsIi1pIixCKyJiYXNlX2hleWdlbl92MS5tcDQiLCItdmYiLCJzY2FsZT0xOTIwOjEwODA6Zm9yY2Vfb3JpZ2luYWxfYXNwZWN0X3JhdGlvPWluY3JlYXNlLGNyb3A9MTkyMDoxMDgwLG5lZ2F0ZSIsIi1mcmFtZXM6diIsIjEiLCJvZGQucG5nIikKZmYoIi1zdHJlYW1fbG9vcCIsIi0xIiwiLWkiLHNyYywiLWYiLCJsYXZmaSIsIi1pIiwic2luZT1mPTIyMDpyPTQ4MDAwIiwiLXQiLCI0ODAiLCItdmYiLCJzY2FsZT0xOTIwOjEwODA6Zm9yY2Vfb3JpZ2luYWxfYXNwZWN0X3JhdGlvPWluY3JlYXNlLGNyb3A9MTkyMDoxMDgwLGZwcz0yNCxodWU9aD0naWYoZ3RlKHQsMjAwKSw5MCwwKSciLCItbWFwIiwiMDp2IiwiLW1hcCIsIjE6YSIsIi1jOnYiLCJsaWJ4MjY0IiwiLXByZXNldCIsImZhc3QiLCItY3JmIiwiMTciLCItcGl4X2ZtdCIsInl1djQyMHAiLCItYzphIiwiYWFjIiwiZ29vZC5tcDQiKQpmZigiLWkiLCJnb29kLm1wNCIsIi1sb29wIiwiMSIsIi1pIiwib2RkLnBuZyIsIi1maWx0ZXJfY29tcGxleCIsIlswOnZdWzE6dl1vdmVybGF5PWVuYWJsZT0nZXEobiw0ODAwKSc6c2hvcnRlc3Q9MVt2XSIsIi1tYXAiLCJbdl0iLCItbWFwIiwiMDphIiwiLWM6diIsImxpYngyNjQiLCItcHJlc2V0IiwiZmFzdCIsIi1jcmYiLCIxNyIsIi1waXhfZm10IiwieXV2NDIwcCIsIi1jOmEiLCJjb3B5IiwiYmFkLm1wNCIpCmN1dHM9WzYwLDEyMCwyMDAsMzAwLDQwMF0KZm9yIG4gaW4gKCJnb29kLm1wNCIsImJhZC5tcDQiKToKICAgIHdhcz1vcGVuKG4sInJiIikucmVhZCgpOyB0PXRpbWUudGltZSgpOyBnb3Q9Ri5mbGFzaGVzKG4sW2MqMjQgZm9yIGMgaW4gY3V0c10pOyBwcmludChuLCJmbGFzaGVzIixnb3QsZiJsb29rIHt0aW1lLnRpbWUoKS10Oi4wZn1zIixmbHVzaD1UcnVlKQogICAgdD10aW1lLnRpbWUoKTsgZG9uZT1GLmZpbmlzaChuLGN1dHM9Y3V0cyk7IHNhbWU9b3BlbihuLCJyYiIpLnJlYWQoKT09d2FzCiAgICBwcmludChuLCJmaW5pc2giLGRvbmUsZiJ7dGltZS50aW1lKCktdDouMGZ9cyIsInVudG91Y2hlZCIgaWYgc2FtZSBlbHNlICJjb2RlZCBhZ2FpbiIsb3MucGF0aC5nZXRzaXplKG4pLy8xMDAwMDAwLCJNQiB3YXMiLGxlbih3YXMpLy8xMDAwMDAwLCJhZnRlciIsRi5mbGFzaGVzKG4sW2MqMjQgZm9yIGMgaW4gY3V0c10pLGZsdXNoPVRydWUpCnNodXRpbC5jb3B5KCJnb29kLm1wNCIsIngubXA0Iik7IHc9b3BlbigieC5tcDQiLCJyYiIpLnJlYWQoKTsgRi5fcnVuPWxhbWJkYSAqYSwqKms6KF8gZm9yIF8gaW4gKCkpLnRocm93KFJ1bnRpbWVFcnJvcigic3Rvb2QgaW4iKSkKc2h1dGlsLmNvcHkoImJhZC5tcDQiLCJ5Lm1wNCIpCnByaW50KCJhIGZhaWxpbmcgY29kZXI6IixGLmZpbmlzaCgieC5tcDQiLGN1dHM9Y3V0cyxsb29wcz1UcnVlKSwiZmlsZSBhcyBpdCB3YXMiLG9wZW4oIngubXA0IiwicmIiKS5yZWFkKCk9PXcpCg== | base64 -d > prf.py; python prf.py 2>&1 | tee out/proof.txt'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
