@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ownmove
+  group: ownmove-${{ inputs.film }}      # job 120: each film in the making (K79: two at once) has its own six machines; the eldest never waits behind a younger one, and no pending run of another film is cancelled
   cancel-in-progress: false
 env:
   WI_CRASH_FILE: last_error.txt
