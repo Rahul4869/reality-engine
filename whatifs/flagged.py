@@ -117,13 +117,13 @@ def changed(st, lines):
 
 
 def lay(p, lines, paper, new):
-    """The words really spoken take the place of the old ones in the script (its lines, and the telling they were cut from); what stood there is kept on the film (p["retold"]), for a job that reads its older script."""
+    """The words really spoken take the place of the old ones in the script (its lines, and the telling they were cut from); what stood there is kept on the film (p["reworded"]), for a job that reads its older script."""
     from whatifs import papermend as PMD, telling as TL
     old = copy.deepcopy(lines)
     for i, say in new.items():
         was = lines[i]["say"]; lines[i]["say"] = say; lines[i].pop("goes_on", None)
         if not TL._ends(say): lines[i]["goes_on"] = True
-        before = (p.get("retold") or {}).get(str(i)) or {}; p.setdefault("retold", {})[str(i)] = {"was": before["was"] if before.get("say") == was else was, "say": say}
+        before = (p.get("reworded") or {}).get(str(i)) or {}; p.setdefault("reworded", {})[str(i)] = {"was": before["was"] if before.get("say") == was else was, "say": say}
     if isinstance(paper, dict) and paper.get("telling"):
         try:
             if not TL.faults(paper["telling"], old): paper["telling"] = PMD._retell(paper["telling"], old, dict(new))
@@ -133,10 +133,10 @@ def lay(p, lines, paper, new):
 def again(p, script):
     """A script read anew gets the words its voice really says. True = it was changed."""
     lines = script.get("lines") or []
-    new = {int(i): x["say"] for i, x in (p.get("retold") or {}).items() if int(i) < len(lines) and lines[int(i)].get("say") == x["was"] != x["say"]}
+    new = {int(i): x["say"] for i, x in (p.get("reworded") or {}).items() if int(i) < len(lines) and lines[int(i)].get("say") == x["was"] != x["say"]}
     if new: lay(p, lines, script.get("paper"), new)
     for r in script.get("rows") or []:      # a shot that begins at a word the shorter line no longer has
-        x = (p.get("retold") or {}).get(str(r.get("line"))) if isinstance(r, dict) else None
+        x = (p.get("reworded") or {}).get(str(r.get("line"))) if isinstance(r, dict) else None
         if not x: continue
         if r.get("wants") == x["was"]: r["wants"] = x["say"]
         if isinstance(r.get("word"), int): r["word"] = min(r["word"], max(0, len(x["say"].split()) - 1))
@@ -145,4 +145,4 @@ def again(p, script):
 
 def as_cut(p, lines):
     """The lines as they were when the film was cut into voice pieces: a piece that is paid is never cut anew because a later line was told anew."""
-    r = p.get("retold") or {}; return [dict(l, say=x["was"]) if (x := r.get(str(i))) and l.get("say") == x["say"] else l for i, l in enumerate(lines)]
+    r = p.get("reworded") or {}; return [dict(l, say=x["was"]) if (x := r.get(str(i))) and l.get("say") == x["say"] else l for i, l in enumerate(lines)]

@@ -1286,7 +1286,7 @@ def two_texts(prompt, ep, now=None):
     if said is None: return a, fa
     k = 0 if said[0] >= said[1] else 1; best, other, score = (a, b)[k], (a, b)[1 - k], said[k]
     if score < CLEAR_LEAST:
-        c, _fc = _draft(prompt + "\n\n" + UNCLEAR + json.dumps({x: v for x, v in best.items() if x not in ("id", "openings", "opened", "screen", "followed", "retold", "cut")}, separators=(",", ":")), ep)
+        c, _fc = _draft(prompt + "\n\n" + UNCLEAR + json.dumps({x: v for x, v in best.items() if x not in ("id", "openings", "opened", "screen", "followed", "retold", "reworded", "cut")}, separators=(",", ":")), ep)
         got = sent_read([c], ep) if c else None
         if c and got and got[0] > score: best = c      # the rewrite goes when the reader finds it clearer; else the better first text
     try: keep(other, f"{ep}-other", ["the other text of this place: kept as an idea"], now, kind="idea_kept")
@@ -1388,7 +1388,7 @@ def write(ep, order=None, now=None, draft=None, patient=False, judged=None, two=
     if not notes and all(c == "sound" for c, _say in found): return ends(st, found)      # a sound nobody has is left out of the film: no rewrite is paid for it
     def mended(st, say, how):
         """One more version of st with what `say` names mended: (story, its faults), or (None, [why it could not be read])."""
-        before = "YOUR DRAFT:\n" + json.dumps({k: v for k, v in st.items() if k not in ("id", "openings", "opened", "screen", "followed", "retold", "dream", "by", "cut")}, separators=(",", ":"))
+        before = "YOUR DRAFT:\n" + json.dumps({k: v for k, v in st.items() if k not in ("id", "openings", "opened", "screen", "followed", "retold", "reworded", "dream", "by", "cut")}, separators=(",", ":"))
         two, found2 = _draft(prompt + "\n\n" + before + "\n\n" + how + " Mend exactly this:\n" + "\n".join(f"- {x}" for _c, x in say) + ("\nBeat 1's first line and its first picture were chosen by a reader out of five: keep both word for word and let the rest of beat 1 follow from them."
                                 + (" Only its line and its words on the screen may change so far that they name the topic." if [n for n in unnamed(st) if n != "the title"] and st["topic_words"] else "")
                                 + " In the field openings hand in this ONE alone, as it stands then: " + json.dumps(st["openings"][k - 1]) if k else "")

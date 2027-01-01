@@ -556,6 +556,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/firstrun.py | v12 B10 step 10: the first-run verification is code (issues 18, 92, 117, 212, 214; 01 section 12). |
 | whatifs/firsttry.py | The long film's first-try book: one row a finished or given-up film, the steps right at their first go, what was made again and what its second goes cost. |
 | whatifs/fixes.py | Repairs for problems full QC finds, in a fixed order with limits: free fixes first, paid fixes only up to a rupee cap. |
+| whatifs/flagged.py | A PASSAGE THE VOICE'S SELLER WILL NOT SAY (1 Jan 2027): its content checker refuses WORDS, never the voice; the story's own writer tells the passage anew, then it is asked in its halves, then the one refused line plainly. |
 | whatifs/flowplan.py | FLOW: one painting with everybody in it becomes one unbroken scene of whole-body action, for the film and for its Short. |
 | whatifs/follow7.py | A long film that runs is followed for seven days: the follow's day rows on tab Stories (kind "follow7"), the Shorts it may cut beyond limit() and the one plain card when the follow ends. |
 | whatifs/format_engine.py | Presentation-format controls (Settings cell PRESENTATION_FORMAT) and the code check of the script's format. |
@@ -645,7 +646,6 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/paintplan.py | FROM A FINISHED SCRIPT TO PAINTINGS AND SHOTS: painter sheets, painted shots and one plan a shot, all written by code and the shot writer's model, buying and drawing nothing. |
 | whatifs/paintseat.py | SEATING A BEING IN ITS PLACE: the place's light and rim on the figure, and a soft ground shadow or water entry with moving mirror and foam where it stands. |
 | whatifs/paintshot.py | ONE SMALL LIBRARY FOR EVERY PAINTED SHOT: place, living, poses and the pieces of the sky, all by the second t, joined to one plan. |
-| whatifs/flagged.py | A PASSAGE THE VOICE'S SELLER WILL NOT SAY (1 Jan 2027): its content checker refuses words, never the voice: the story's writer tells the passage anew (twice at most), then it is asked in its halves, then the one refused line plainly; the script, letters and captions take the words that are spoken, and one lesson row a month names the kinds of words that were refused. |
 | whatifs/papermend.py | THE MEND OF A WRITTEN PAPER (1 Jan 2027): picture orders, and words with their speaker and place, laid by the desk on tab Stories replace the written ones before a film's voices are ordered; asks no model, costs nothing, stops no film. |
 | whatifs/path.py | The camera path (Visual Production, D6): one place per act seen from where the viewer stands, one direction of travel inside an act, no picture of another act. |
 | whatifs/pilots.py | Pilot Shorts' measurement: `measure` scores the rows of tab Pilots that were posted before; no pilot Short is made any more. |
