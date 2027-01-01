@@ -160,7 +160,7 @@ def test_a_held_scene_is_no_success_of_the_day(tmp_path, monkeypatch):
     monkeypatch.setattr(VH, "duck_file", lambda *a, **k: None)
     monkeypatch.setattr(VH, "check_file", lambda *a, **k: {"fail": False, "line": "ok", "bad_lines": []})
     monkeypatch.setattr(SC, "join", lambda silent, mix, cap, out, total, hook_png=None, **more: (open(out, "wb").write(b"x"), out)[1])
-    monkeypatch.setattr(SC, "cover", lambda shot, text, out: out)
+    monkeypatch.setattr(SC, "cover", lambda shot, text, out, **k: out)
     monkeypatch.setattr(SC.subprocess, "run", lambda *a, **k: types.SimpleNamespace(returncode=0, stdout="", stderr=""))
     monkeypatch.setattr(SC, "_shape", lambda path: "1080,1920")
     monkeypatch.setattr(CF, "missed", lambda *a, **k: [])

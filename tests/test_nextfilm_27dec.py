@@ -152,4 +152,4 @@ def test_a_long_film_leads_to_a_long_film_never_to_a_short_even_one_cut_out_of_i
     plant("L2", "vL2", now, "long", "What If Your Shadow Left?", "a shadow walks off"); now += H; SEO.link_next(now); assert "watch?v=vL2" in desc_of("vL1") and "vS1" not in desc_of("vL1")
     plant("L3", "vL3", now, "long", "The bus he could pause", "What If You Could Pause Everyone? everything waits"); r = next(r for r in core.store().rows("Specials") if r["id"] == "L3")
     assert LAD._older_tail(r, now, now + H).endswith("youtu.be/vL1")      # its first comment too
-    s = next(r for r in core.store().rows("Specials") if r["id"] == "S1"); assert LAD._older_tail(s, now, now + H).endswith(("vL1", "vL3"))      # a Short still leads to the film
+    s = next(r for r in core.store().rows("Specials") if r["id"] == "S1"); assert LAD._older_tail(s, now, now + H).endswith(": What If You Could Pause Everyone?")      # a Short still leads to the film; 1 Jan 2027: by its name, for an address under a Short is dead
