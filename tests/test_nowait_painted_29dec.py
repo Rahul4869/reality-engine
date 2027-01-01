@@ -21,7 +21,7 @@ def _december():
 def test_a_painted_film_killed_at_this_call_is_still_finished(road, setting, monkeypatch, name, nth):
     monkeypatch.setattr(core, "WORK", road.wd + "_books")
     paid = []
-    shipped = lambda k, v: setting(k, "FALSE" if k == "REPEAT_JUDGES_ON" else "500" if k == "COMIC_FILM_MAX_INR" else v)      # RULES 15 (V1): the judges that only repeat are silent, as the cell ships (the walk of 28 Dec switches them on). 1 Jan 2027: the look beside a hit came in, and a job killed in its check pays one look twice: Rs 5 over the old stop of this resting road, far under what ships (comicfilm.cap_inr)
+    shipped = lambda k, v: setting(k, "FALSE" if k == "REPEAT_JUDGES_ON" else "500" if k == "COMIC_FILM_MAX_INR" else v)      # RULES 15 (V1): the judges that only repeat are silent, as the cell ships (the walk of 28 Dec switches them on). 1 Jan 2027: the look beside a hit came in, and a look whose job was killed before it left is counted again when it is asked anew (never paid twice): Rs 5 over the old stop of Rs 450. Under our own movement a film stops at comicfilm.OWN_STOP_INR, Rs 1,050, where the cell allows it
     ended = RW._film_walk(road, shipped, monkeypatch, 500.0, paid=paid, die_at=(name, nth))
     got = collections.Counter(re.sub(r"paint_screal500r?_", "", x) for x in paid)
     assert ended == "film done", (ended, got)
