@@ -1,0 +1,37 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "pip install -q numpy soundfile; echo aW1wb3J0IHN1YnByb2Nlc3MsdGVtcGZpbGUsb3MsbnVtcHkgYXMgbnAsc291bmRmaWxlIGFzIHNmClNSPTQ4MDAwCmRlZiBzcG9rZW4oaHosc2VjLHNyPVNSKToKICAgIG49aW50KHNlYypzcik7IHQ9bnAuYXJhbmdlKG4pL3NyOyB4PW5wLnplcm9zKG4pCiAgICBmb3IgayBpbiByYW5nZSgxLGludCg3MDAwL2h6KSk6CiAgICAgICAgZj1rKmh6OyB4Kz0oMS9rKSooMS8oMSsoKGYtNzAwKS8yNTApKioyKSswLjYvKDErKChmLTE5MDApLzMwMCkqKjIpKzAuMDUpKm5wLnNpbigyKm5wLnBpKmYqdCkKICAgIGU9bnAubWluaW11bSgxLG5wLm1pbmltdW0odCx0Wzo6LTFdKS8wLjAyKTsgeD14KmU7IHJldHVybiAoMC4zKngvbnAuYWJzKHgpLm1heCgpKS5hc3R5cGUobnAuZmxvYXQzMikKZGVmIHJ1bih4LGFmKToKICAgIGQ9dGVtcGZpbGUubWtkdGVtcCgpOyBhLGI9ZCsiL2Eud2F2IixkKyIvYi53YXYiOyBzZi53cml0ZShhLG5wLmNvbmNhdGVuYXRlKFtucC56ZXJvcyg5NjAwLG5wLmZsb2F0MzIpLHhdKSxTUixzdWJ0eXBlPSJGTE9BVCIpCiAgICByPXN1YnByb2Nlc3MucnVuKFsiZmZtcGVnIiwiLXkiLCItbG9nbGV2ZWwiLCJlcnJvciIsIi1pIixhLCItYWYiLGFmLCItYXIiLHN0cihTUiksIi1hYyIsIjEiLCItYzphIiwicGNtX2YzMmxlIixiXSxjYXB0dXJlX291dHB1dD1UcnVlLHRleHQ9VHJ1ZSkKICAgIGlmIHIucmV0dXJuY29kZTogcmV0dXJuIE5vbmUKICAgIHJldHVybiBzZi5yZWFkKGIsZHR5cGU9ImZsb2F0MzIiKVswXQpkZWYgbWlkZGxlKHYpOgogICAgcz1ucC5hYnMobnAuZmZ0LnJmZnQodikpKioyOyBmPW5wLmZmdC5yZmZ0ZnJlcShsZW4odiksMS9TUik7IG09KGY+MTIwMCkmKGY8MzQwMCk7IHJldHVybiBmbG9hdCgoc1ttXSpmW21dKS5zdW0oKS9zW21dLnN1bSgpKQpkZWYgbG93KHYpOgogICAgcz1ucC5hYnMobnAuZmZ0LnJmZnQodikpKioyOyBmPW5wLmZmdC5yZmZ0ZnJlcShsZW4odiksMS9TUik7IG09KGY+MzAwKSYoZjwxMjAwKTsgcmV0dXJuIGZsb2F0KChzW21dKmZbbV0pLnN1bSgpL3NbbV0uc3VtKCkpCmRlZiBoeih2KToKICAgIHY9dltsZW4odikvLzQ6MypsZW4odikvLzRdOyBuPWxlbih2KTsgUz1ucC5mZnQucmZmdCh2LDIqbik7IGM9bnAuZmZ0LmlyZmZ0KG5wLmFicyhTKSoqMilbOm5dOyBhLGI9aW50KFNSLzQyMCksaW50KFNSLzgwKTsgcmV0dXJuIFNSLyhhK2ludChucC5hcmdtYXgoY1thOmJdKSkpCnQscD0xLjEzLDEuMwpyYj1sYW1iZGEgeCxmLHE9InF1YWxpdHkiLHRyPSI6dHJhbnNpZW50cz1zbW9vdGgiOiBmInJ1YmJlcmJhbmQ9cGl0Y2g9e3g6LjVmfTpmb3JtYW50PXtmfTpwaXRjaHE9e3F9e3RyfTpjaGFubmVscz10b2dldGhlciIKYXNlPWxhbWJkYSBmOiBmImFzZXRyYXRlPXtpbnQocm91bmQoU1IqZikpfSxhcmVzYW1wbGU9e1NSfSxhdGVtcG89ezEvZjouNWZ9IgpXPXsibm93IjpyYih0LCJzaGlmdGVkIikrIiwiK3JiKHAvdCwicHJlc2VydmVkIiksIm9ubHkgdGhyb2F0IChzaGlmdGVkKSI6cmIodCwic2hpZnRlZCIpLCJvbmx5IHBpdGNoIChwcmVzZXJ2ZWQpIjpyYihwL3QsInByZXNlcnZlZCIpLCJyYXRlIHRoZW4gcGl0Y2ggcHJlc2VydmVkIjphc2UodCkrIiwiK3JiKHAvdCwicHJlc2VydmVkIiksInJhdGUgb25seSI6YXNlKHQpLCJwbGFpbiB3YXkiOmFzZSgodCpwKSoqLjUpLCJub3csIG5vIHRyYW5zaWVudHMiOnJiKHQsInNoaWZ0ZWQiLHRyPSIiKSsiLCIrcmIocC90LCJwcmVzZXJ2ZWQiLHRyPSIiKSwic2hpZnRlZCBzcGVlZCI6cmIodCwic2hpZnRlZCIsInNwZWVkIikrIiwiK3JiKHAvdCwicHJlc2VydmVkIiwic3BlZWQiKSwic2hpZnRlZCBjb25zaXN0ZW5jeSI6cmIodCwic2hpZnRlZCIsImNvbnNpc3RlbmN5IikrIiwiK3JiKHAvdCwicHJlc2VydmVkIiwiY29uc2lzdGVuY3kiKX0KcHJpbnQoc3VicHJvY2Vzcy5ydW4oWyJmZm1wZWciLCItdmVyc2lvbiJdLGNhcHR1cmVfb3V0cHV0PVRydWUsdGV4dD1UcnVlKS5zdGRvdXQuc3BsaXRsaW5lcygpWzBdKQpmb3Igc3JjIGluICgyMDAsMTcwLDIzMCk6CiAgICB4PXNwb2tlbihzcmMsMS41KTsgcHJpbnQoIlNSQyIsc3JjLHJvdW5kKG1pZGRsZSh4KSkscm91bmQobG93KHgpKSxyb3VuZChoeih4KSkpCiAgICBmb3IgayxhZiBpbiBXLml0ZW1zKCk6CiAgICAgICAgeT1ydW4oeCxhZik7IHByaW50KCIgICIsay5sanVzdCgyOCksIm5vIiBpZiB5IGlzIE5vbmUgZWxzZSAocm91bmQobWlkZGxlKHkpL21pZGRsZSh4KSwzKSxyb3VuZChsb3coeSkvbG93KHgpLDMpLHJvdW5kKGh6KHkpKSxsZW4oeSktbGVuKHgpLTk2MDApKQo= | base64 -d > /tmp/throat.py; python /tmp/throat.py; dpkg -l | grep -i rubberband | cut -c1-90"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
