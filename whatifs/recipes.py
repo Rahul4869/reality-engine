@@ -111,6 +111,7 @@ ORDER = (
     "- air: what flies in the air of this painting or belongs to its place, one of dust, rain, spray, snow, sparks, leaves, mist, none.\n"
     "- same: only for a painting whose scene says \"after\": true when it is the painting just before it one beat later (the same place, people, faces, clothes and side), else false.\n"
     "- crowd: [x,y,w,h] round the faces of a crowd behind or over the main people, null when there is none (no picture may show its bodies without their faces).\n"
+    "- great: {\"at\":[x,y,rx,ry],\"goes\":\"presses\",\"word\":\"lifts\"} or null: the one huge thing over or behind the people (a fist, wave, beast, ship, moon) and what the words say it does here: presses, lifts, falls, sinks, rises or stays; word = the spoken word at which it does it, or \"\".\n"
     "- recipe: one name from RECIPES.\n"
     "- second: a different backup name from RECIPES.\n"
     "- land: the single spoken word where the deed lands, or \"\".\n"
@@ -118,6 +119,8 @@ ORDER = (
     "- speaks: [{\"who\":\"A\",\"at\":[[t0,t1]]}] (seconds from scene start; empty for narrator).\n"
     "RECIPES: " + ", ".join(RECIPE_FALLBACK_ORDER) + "."
 )
+
+GOES = ("presses", "lifts", "falls", "sinks", "rises", "stays")
 
 SCHEMA = {
     "type": "object",
@@ -134,6 +137,8 @@ SCHEMA = {
                     "id": {"type": "string"},
                     "ok": {"type": "boolean"},
                     "same": {"type": "boolean"},
+                    "great": {"anyOf": [{"type": "null"}, {"type": "object", "additionalProperties": False, "required": ["at", "goes", "word"], "properties": {
+                        "at": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4}, "goes": {"type": "string", "enum": list(GOES)}, "word": {"type": "string"}}}]},
                     "crowd": {"anyOf": [{"type": "null"}, {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4}]},
                     "air": {"type": "string", "enum": list(AIRS)},
                     "leftover": {"anyOf": [{"type": "null"}, {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}]},
@@ -2020,6 +2025,15 @@ def _scene_id(scene, idx=0):
     return str(scene or f"s{idx + 1:03d}")
 
 
+def _clean_great(q):
+    """The huge thing of a painting: where it is and what it does, or None."""
+    at = q.get("at") if isinstance(q, dict) else None
+    if not (isinstance(at, (list, tuple)) and len(at) == 4 and all(_is_num(v) for v in at) and -0.3 <= at[0] <= 1.3 and -0.3 <= at[1] <= 1.3 and min(at[2:]) >= 0.05 and max(at[2:]) <= 1.0):
+        return None
+    goes = str(q.get("goes") or "").strip().lower()
+    return {"at": [round(float(v), 4) for v in at], "goes": goes if goes in GOES else "stays", "word": str(q.get("word") or "").strip()[:40]}
+
+
 def _clean_item(raw, scene):
     if not isinstance(raw, dict):
         return None
@@ -2092,6 +2106,7 @@ def _clean_item(raw, scene):
         "land": land,
         "same": raw.get("same") is True,
         **({"crowd": [round(float(v), 4) for v in raw["crowd"]]} if isinstance(raw.get("crowd"), (list, tuple)) and len(raw["crowd"]) == 4 and all(_is_num(v) and 0 < v <= 1 for v in raw["crowd"]) else {}),
+        **({"great": great} if (great := _clean_great(raw.get("great"))) else {}),
         "about": [{"word": str(q.get("word") or "")[:40], "who": _mend_who(q.get("who"), known)} for q in (raw.get("about") if isinstance(raw.get("about"), (list, tuple)) else []) if isinstance(q, dict)][:3],
         "air": str(raw.get("air") or "").strip().lower() if str(raw.get("air") or "").strip().lower() in AIRS else "",
         "speaks": speaks_map,
@@ -2512,6 +2527,88 @@ def _faceless(k, crowd):
     return round(max(0.0, across) / (2 * half), 2) if y - 0.4 * h < top < y + 2.2 * h and across > 0.16 * half else 0.0
 
 
+def _stray(cam, places, asp):
+    """1 where a hand hangs in the picture for a good part of the shot while the face it belongs to is outside (1 Jan 2027: a man's loose hand beside the girl who was told). A view of the hand itself has nobody else in it, and a giant's hand is a threat, not a stray."""
+    heads, owned = places["heads"], [(d["hand"], next((h for h in places["heads"] if h["who"].casefold() == d["who"].casefold()), None)) for d in places.get("does") or () if d.get("hand")]
+    for q in places.get("hands") or ():
+        near = min(heads, key=lambda h: math.hypot(h["at"][0] - q[0], (h["at"][1] - q[1]) / asp), default=None)
+        if near and math.hypot(near["at"][0] - q[0], (near["at"][1] - q[1]) / asp) < 6 * near["r"] and all(math.hypot(o[0] - q[0], o[1] - q[1]) > 0.03 for o, _h in owned):
+            owned.append((q, near))
+    worst = 0
+    for q, h in owned:
+        n = 0
+        for u in (0.0, 0.25, 0.5, 0.75, 1.0):
+            x, y, z = (cam[0][j] + (cam[-1][j] - cam[0][j]) * u for j in (1, 2, 3))
+            there = [p for p in heads if _head_state(x, y, z, p, asp)[0] == "whole"]
+            n += bool(h and there) and h["r"] < 1.5 * max(p["r"] for p in there) and abs(h["at"][0] - x) * z > 0.5 and abs(q[0] - x) < 0.5 / z + 0.8 * q[2] and abs(q[1] - y) < 0.5 / z + 0.8 * q[2] / asp
+        worst = max(worst, n)
+    return float(worst > 1)
+
+
+HOLD_MOST, HOLD_MOST_TALL = 4.0, 2.8      # so long a painting may stand without a deed, a thing not seen before, or an event of its own
+
+
+def _news(shots, places):
+    """The seconds at which this painting gives a viewer something new: somebody or something shown near for the first time, a blow, a second pose."""
+    things = [(h["who"], h["at"], h["r"]) for h in places["heads"]] + [(f"{g}{n}", q[:2], q[2]) for g in ("hands", "lights", "floats", "hangs") for n, q in enumerate(places.get(g) or [])]
+    seen, out = {}, [0.0]
+    for i, s in enumerate(shots):
+        n = (shots[i + 1]["at"] if i + 1 < len(shots) else s["at"] + 1.5) - s["at"]
+        for u, k in ((0.0, s["cam"][0]), (0.6, s["cam"][-1])):
+            for who, at, r in things:
+                big = r * k[3] if abs(at[0] - k[1]) < 0.4 / k[3] and abs(at[1] - k[2]) < 0.4 / k[3] else 0.0
+                if big >= 0.09 and big > 1.5 * seen.get(who, 0.0):
+                    out.append(s["at"] + u * n)
+                seen[who] = max(big, seen.get(who, 0.0))
+        out += [s["at"] + h[0] for h in s.get("hits") or () if h[1] >= 0.3] + ([s["at"] + s["to"]["t"]] if s.get("to") else []) + [s["at"] + t for t in s.get("event") or ()]
+    return sorted(out)
+
+
+def _alive(shots, secs, places, asp, z_max, most, air, seed):
+    """No painting stands longer than `most` without something happening in it: the great thing comes a good way nearer, lightning lights it, or a gust goes through all that hangs. Counted before a picture is drawn."""
+    great, turn = places.get("great"), 0
+    for _ in range(6):
+        T = [*_news(shots, places), secs]
+        a, b = next(((a, b) for a, b in zip(T, T[1:]) if b - a > most + 0.02), (None, None))
+        if a is None:
+            break
+        room = [s["at"] + 0.35 for s in shots if a + 1.2 <= s["at"] + 0.35 <= a + most]
+        t = _snap_t(min(max(room) if room else a + 0.8 * most, b - 0.5))
+        i = max(j for j, s in enumerate(shots) if s["at"] <= t + 1e-6)
+        s = shots[i]
+        at = round(t - s["at"], 4)
+        n = (shots[i + 1]["at"] if i + 1 < len(shots) else secs) - s["at"]
+        s.setdefault("event", []).append(at)
+        turn += 1
+        if great and great["goes"] in ("presses", "stays", "falls") and turn <= 3:
+            x, y, rx, ry = great["at"]
+            f = max(places["heads"], key=lambda h: h["r"], default={"at": [0.5, 0.6]})["at"]
+            dx, dy = f[0] - x, (f[1] - y) / asp
+            far = math.hypot(dx, dy) or 1.0
+            step = 0.032 * 0.65 ** (turn - 1)      # each time a little less: under it nothing may fold
+            act = lambda w: {**_act_pull((x, y), (rx * 1.15, ry * 1.15 / asp), step * dx / far, step * dy / far * asp, w, core=0.35), "great": 1}
+            s["acts"].append(act(["go", at, round(at + 0.25, 3), "out"]))
+            for later in shots[i + 1:]:
+                later["acts"].append(act(["on"]))
+            s["hits"] = sorted([*(s.get("hits") or []), [at, 0.3]])
+            s["fx"].append(_fx_burst((_clamp(x + dx * 0.5, 0.05, 0.95), _clamp(y + ry * 0.9, 0.05, 0.95)), at, 46, 90, 150, 0.22, 0.6, 7, COL_SPRAY if air in ("rain", "spray", "snow") else COL_DUST, 0.9, wide=min(0.5, rx), seed=_seed_int(seed) % 900 + turn))
+            k = s["cam"][0]
+            if len(s["cam"]) == 2 and abs(y - k[2]) > 0.5 / k[3]:      # it is seen doing it
+                wide = [_clamp_cam_key([0.0, (x + f[0]) / 2, (y + f[1]) / 2, 1.2, 0.0, "io"], asp, z_max), _clamp_cam_key([1.0, (x + f[0]) / 2, (y + f[1]) / 2, 1.05, 0.0, "lin"], asp, z_max)]
+                if not any(_cut_heads_count(k, places["heads"], asp) for k in wide) and (not i or _differs(shots[i - 1]["cam"][-1], wide[0])) and (i + 1 >= len(shots) or _differs(wide[1], shots[i + 1]["cam"][0])):
+                    s["cam"] = wide
+            continue
+        if air == "rain":
+            s["fx"].append({**_fx_flash(at, 0.4), "screen": 1})
+        lamp = max(places["lights"], key=lambda q: q[2], default=[0.5, 0.06, 0.2])
+        s["fx"].append(_fx_glow(lamp[:2], min(0.5, max(0.22, lamp[2] * 3)), COL_BLUE if air in ("rain", "snow") else COL_WARM, 0.5, at, round(min(n, at + 1.5), 3), 0.1, 0.6))
+        for q in places["hangs"][:4]:
+            s["acts"].append(_act_turn(q[:2], (q[0], q[1] - q[2] / asp), (q[2] * 1.1, q[2] * 1.1), 6.0, ["shake", at, round(min(n, at + 1.3), 3)]))
+        s["fx"].append(_fx_fall(40, 6, 0.1, 0.55, "line", COL_SPRAY if air in ("rain", "spray", "snow") else COL_DUST, t0=at, seed=_seed_int(seed) % 900 + turn))
+    T = [*_news(shots, places), secs]
+    return round(max(b - a for a, b in zip(T, T[1:])), 2)
+
+
 def _going(shots, secs, places, asp, z_max, quiet):
     """The camera is always on its way, never so slow that the picture stands and never so fast that nobody can read it. A way that would cut a head, or show the cut before or after it as the same view, is not taken."""
     heads, least = places["heads"], 0.6 if quiet else 1.0
@@ -2523,7 +2620,7 @@ def _going(shots, secs, places, asp, z_max, quiet):
             continue
         a, b = cam
         before, after = shots[i - 1]["cam"][-1] if i else None, shots[i + 1]["cam"][0] if i + 1 < len(shots) else None
-        ok = lambda p, q: not any(_cut_heads_count(k, heads, asp) or _headless(k, heads, asp) for k in (p, q)) and whole(q) >= whole(b) and whole(p) >= whole(a) and (before is None or _differs(before, p)) and (after is None or _differs(q, after)) and max(_faceless(p, places.get("crowd")), _faceless(q, places.get("crowd"))) <= max(_faceless(a, places.get("crowd")), _faceless(b, places.get("crowd")))
+        ok = lambda p, q: not any(_cut_heads_count(k, heads, asp) or _headless(k, heads, asp) for k in (p, q)) and whole(q) >= whole(b) and whole(p) >= whole(a) and (before is None or _differs(before, p)) and (after is None or _differs(q, after)) and max(_faceless(p, places.get("crowd")), _faceless(q, places.get("crowd"))) <= max(_faceless(a, places.get("crowd")), _faceless(b, places.get("crowd"))) and _stray([p, q], places, asp) <= _stray(cam, places, asp)
         now = pace(a, b, n)
         if now < least:
             far = math.exp(0.13 * least * n)
@@ -2547,7 +2644,7 @@ def _fresh(cam, before, places, asp, z_max, prev, says=None, hand=None, last=Fal
     """A view more than half empty, or one the scene has had already, goes nearer, farther, aside or to somebody else, by as little as will do. What cannot be had stays as it is; nobody is cut, whoever speaks or acts stays in it."""
     heads, things = places["heads"], [q for g in ("lights", "floats", "hands") for q in places.get(g) or []]
     empty = lambda c: max(0.0, max(even(k) for k in (c[0], c[-1])) - EVEN_MOST) if even else 0.0
-    bad = lambda c: round(_twice(c, before, heads, asp), 2) + round(4 * empty(c), 2) + 2 * max(_faceless(k, places.get("crowd")) for k in (c[0], c[-1]))
+    bad = lambda c: 1.5 * _stray(c, places, asp) + round(_twice(c, before, heads, asp), 2) + round(4 * empty(c), 2) + 2 * max(_faceless(k, places.get("crowd")) for k in (c[0], c[-1]))
     was = bad(cam)
     if was <= 0.02:
         return cam
@@ -3066,8 +3163,9 @@ def plan(scene, answer, last=(), last_dirs=()):
             if isinstance(sp, list):
                 h["speaks"] = sorted(h["speaks"] + [[round(float(a), 3), round(float(b), 3)] for a, b in sp if b > a])
 
-    if ans.get("crowd"):
-        places["crowd"] = ans["crowd"]
+    for k in ("crowd", "great"):
+        if ans.get(k):
+            places[k] = ans[k]
     if re.fullmatch(r"[0-9]{3,}", str(sc.get("voice") or "")):
         for h in places["heads"]:
             h["voice"] = sc["voice"]
@@ -3112,6 +3210,7 @@ def plan(scene, answer, last=(), last_dirs=()):
             break
         shots, marks = final(raw_shots)
     _going(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), quiet)
+    stands = _alive(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), HOLD_MOST_TALL if tall else HOLD_MOST, ans.get("air") or "", sid)
     _dims(shots, secs, places, _asp(tall))
     _reasons(shots, secs, places["heads"], lands)
     _says(shots, secs, places["heads"])
@@ -3137,6 +3236,7 @@ def plan(scene, answer, last=(), last_dirs=()):
         "shots": shots,
         "marks": marks,
         "recipe": recipe_used,
+        "stands": stands,      # the longest time without anything new in it
         "variant": variant,
     }
 

@@ -137,3 +137,25 @@ def test_a_mouth_painted_shut_opens_when_its_man_speaks():
     assert WD.open_of(["said", 0.0, 1.0, "9" * 25], .5) == 1 and WD.open_of(["said", 0.0, 1.0, "0" * 25], .5) < .05 and WD.open_of(["said", 0.0, 1.0, "9" * 25], 1.2) == 0
     im = np.full((450, 800, 3), 180, np.uint8); y0, y1, x0, x1, was = WD.said_open(im, 450 / 800, [.31, .41, .012], 1.0); assert im[int(.41 * 450) - 2, int(.31 * 800)].max() < 60 and (im != 180).any(axis=2).sum() < 1500
     im[y0:y1, x0:x1] = was; assert (im == 180).all()                                            # the painting itself is never spoiled
+
+
+def test_no_strange_hand_hangs_in_from_the_edge():
+    heads = [{"who": "A", "at": [.43, .475], "r": .046, "mouth": None}, {"who": "B", "at": [.71, .58], "r": .044, "mouth": None}]; does = [{"who": "A", "how": "raise", "hand": [.54, .655, .032], "joint": [.44, .6]}]
+    P = R._clean_places({"heads": heads, "does": does}); near = lambda x, z=2.8: [[0, x, .58, z, 0, "io"], [1, x, .58, z, 0, "io"]]
+    assert R._stray(near(.71), P, 16 / 9) == 1 and R._stray(near(.78), P, 16 / 9) == 0 and R._stray(near(.57, 1.5), P, 16 / 9) == 0      # aside, or so wide that its man is there
+    giant = R._clean_places({"heads": [{**heads[0], "r": .09}, heads[1]], "does": does}); assert R._stray(near(.71), giant, 16 / 9) == 0      # the hand of a giant is a threat
+    for name in R.RECIPES:
+        for tall in (False, True):
+            p = R.plan(scene(tall=tall), eye(heads=heads, does=does, lights=[], recipe=name, second=name, speaks=[])); S = p["shots"]
+            bad = [i for i, s in enumerate(S) if R._stray(s["cam"], P, 9 / 16 if tall else 16 / 9) and (S[i + 1]["at"] if i + 1 < len(S) else 5) - s["at"] > .5]; assert not bad, (name, tall, bad)
+
+
+def test_no_painting_stands_longer_than_four_seconds_without_something_new():
+    words = [{"w": w, "t": t, "e": t + .3, "who": ""} for w, t in (("it", .2), ("hangs", 4.0), ("there", 8.0))]
+    for great in (None, {"at": [.5, .12, .4, .2], "goes": "presses", "word": ""}):
+        for air in ("rain", "dust"):
+            for tall in (False, True):
+                p = R.plan({"scene": "s1", "secs": 9.0, "tall": tall, "words": words}, eye(recipe="quiet_talk", second="stare", land="", speaks=[], air=air, **({"great": great} if great else {})))
+                assert p["stands"] <= (R.HOLD_MOST_TALL if tall else R.HOLD_MOST) + .1, (great, air, tall, p["stands"]); assert any(s.get("event") for s in p["shots"])
+                if great: assert [a for s in p["shots"] for a in s["acts"] if a.get("great")]      # the great thing itself comes nearer
+    assert "stands" in R.plan(scene(), eye()) and R._clean_great({"at": [.5, .1, .4, .2], "goes": "flies"})["goes"] == "stays" and R._clean_great({"at": [.5, .1]}) is None
