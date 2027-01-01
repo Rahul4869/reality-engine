@@ -1764,7 +1764,7 @@ def _run(lid, now):
     ok, why = DOOR.may_start("short", now, form=STR.FORM, scene=True)
     own = free_short(p)
     if ok: ok, why = SH._budget_ok(G.SHORT_ASKS_INR, now, free=True) if own else SH._budget_ok(0.0, now)      # a scene costs no rupee of its own; the month's room for a Short is asked as for every Short
-    if ok and not own and free_most() and not p.get("alive_asked") and not p.get("follow_up") and len(good) >= _room_new(now) + F7.extra(lid): ok, why = False, "it needs new pictures, and the month has no second Short of that kind for this film"; _no_dollars(lid, st, now)
+    if ok and not own and free_most() and not p.get("alive_asked") and (_month_made(now) >= S("SCENE_SHORTS_MONTH", int) if p.get("follow_up") else len(good) >= _room_new(now) + F7.extra(lid)): ok, why = False, "it needs new pictures, and the month has no place for one more Short of that kind"; _no_dollars(lid, st, now)      # a hit's next scene is one Short more than its film's own, but never one more than the month's (follow_due leaves that to this line while the cell stands)
     if ok and not own and not p.get("alive_asked"):      # fewer Shorts, never still ones: none is begun whose pictures the machine could not move
         from whatifs import onestart as ONE, paintalive as PA
         if PA.by_machine() and G.long_first() and PA.short_usd() < PA.SHORT_USD - 1e-9 and not ONE.waiting(p): ok, why = False, "the month's machine money is the long films': no moving Short today"; _waits(lid, ep, long_); _no_dollars(lid, st, now)

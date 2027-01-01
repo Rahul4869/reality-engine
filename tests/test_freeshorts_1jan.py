@@ -62,6 +62,13 @@ def test_the_second_short_of_a_film_is_a_free_one_or_waits(gate, setting, monkey
     setting("FREE_SHORTS_FILM", "2"); monkeypatch.setattr(PA, "short_usd", lambda shorts=1: 99.0)      # dollars enough: it is the month's count that has no second one with new pictures
     assert "tries" in gate(good=1, new=[])[0]["why"] and gate(good=1, new=[1])[0]["skipped"] == "no room" and "tries" in gate(good=0, new=[1])[0]["why"]
 
+def test_a_hits_next_scene_with_new_pictures_is_counted_by_the_month_and_a_free_one_is_not(gate, setting, monkeypatch):
+    from whatifs import ladder as LAD
+    setting("FREE_SHORTS_FILM", "1"); monkeypatch.setattr(PA, "short_usd", lambda shorts=1: 99.0); monkeypatch.setattr(LAD, "open_orders", lambda rs=None: [{"video_key": "SH0"}]); hit = {"good": 1, "follow_up": "SH0"}
+    setting("SCENE_SHORTS_MONTH", "1"); r, st, _ = gate(new=[1], **hit); assert r["skipped"] == "no room" and st["now"]["follow_up"] == "SH0" and SC._rests(st, NOW)      # the month is full: it waits, and is not lost
+    assert "tries" in gate(new=[], **hit)[0]["why"]
+    setting("SCENE_SHORTS_MONTH", "2"); assert "tries" in gate(new=[1], **hit)[0]["why"]      # a place is left: one Short more than its film's own
+
 def test_a_short_that_rests_holds_no_other_films_short_up_and_a_second_free_one_needs_no_views(gate, setting, monkeypatch):
     other = "SC20261224090000"; setting("FREE_SHORTS_FILM", "1"); _long(other, NOW - dt.timedelta(days=2)); gate(new=[4]); assert SC.due(NOW) == other      # LID's Short is begun, and rests
     setting("FREE_SHORTS_FILM", "2"); monkeypatch.setattr(SC, "views", lambda *_: 0); monkeypatch.setattr(SC, "_shared_machine", lambda: True); day = NOW + dt.timedelta(days=SC.SECOND_AFTER_D + 1)
