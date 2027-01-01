@@ -57,6 +57,7 @@ FLASH_GAP_S = 0.36
 MAX_ANSWER_TOKENS = 260
 
 MARK_KINDS = ("blow", "fall", "magic", "water", "door", "step")
+AIRS = ("none", "dust", "rain", "spray", "snow", "sparks", "leaves", "mist")
 EASE_WORDS = ("lin", "in", "out", "io", "snap", "back")
 RECIPE_FALLBACK_ORDER = (
     "arrival", "towering", "shock", "disbelief", "command", "begging",
@@ -106,9 +107,13 @@ ORDER = (
     "- floats: [[x,y,r]] (up to 2 boats or things afloat).\n"
     "- water: [[x,y,rx,ry]] (up to 2 water areas).\n"
     "- lights: [[x,y,r]] (up to 3 lamps, fire, eyes, sun or glowing things).\n"
+    "- leftover: [x,y,r] or null (a ghost of something that was painted out: a half-erased wing or limb, a smear, a round thing that lost its shape; null where the painting is clean).\n"
+    "- air: what flies in the air of this painting or belongs to its place, one of dust, rain, spray, snow, sparks, leaves, mist, none.\n"
+    "- same: only for a painting whose scene says \"after\": true when it is the painting just before it one beat later (the same place, people, faces, clothes and side), else false.\n"
     "- recipe: one name from RECIPES.\n"
     "- second: a different backup name from RECIPES.\n"
     "- land: the single spoken word where the deed lands, or \"\".\n"
+    "- about: [{\"word\":\"she\",\"who\":\"A\"}] (up to 3: from which spoken word on the words are about whom in this painting; empty when about the same one all the time).\n"
     "- speaks: [{\"who\":\"A\",\"at\":[[t0,t1]]}] (seconds from scene start; empty for narrator).\n"
     "RECIPES: " + ", ".join(RECIPE_FALLBACK_ORDER) + "."
 )
@@ -127,6 +132,9 @@ SCHEMA = {
                 "properties": {
                     "id": {"type": "string"},
                     "ok": {"type": "boolean"},
+                    "same": {"type": "boolean"},
+                    "air": {"type": "string", "enum": list(AIRS)},
+                    "leftover": {"anyOf": [{"type": "null"}, {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}]},
                     "fault": {"type": "string", "enum": list(FAULTS)},
                     "heads": {
                         "type": "array",
@@ -170,6 +178,7 @@ SCHEMA = {
                     "recipe": {"type": "string", "enum": list(RECIPE_FALLBACK_ORDER)},
                     "second": {"type": "string", "enum": list(RECIPE_FALLBACK_ORDER)},
                     "land": {"type": "string"},
+                    "about": {"type": "array", "maxItems": 3, "items": {"type": "object", "required": ["word", "who"], "properties": {"word": {"type": "string"}, "who": {"type": "string"}}}},
                     "speaks": {
                         "type": "array",
                         "items": {
@@ -755,6 +764,12 @@ def _speaker(heads, t0, t1):
     return best if best and sum(max(0.0, min(t1, b) - max(t0, a)) for a, b in best.get("speaks") or ()) > 0.15 else None
 
 
+def _told(heads, t0, t1):
+    """Whom the words are about at this time (the reader's "about"), or nobody."""
+    best = max(heads, key=lambda h: sum(max(0.0, min(t1, b) - max(t0, a)) for a, b in h.get("told") or ()), default=None)
+    return best if best and sum(max(0.0, min(t1, b) - max(t0, a)) for a, b in best.get("told") or ()) > 0.35 else None
+
+
 def _safe_key(target, heads, asp, z_max, prev_end=None, need_diff=False, focus_head=None):
     """Find a valid camera key nearest target that avoids cutting heads and obeys Law 1/2/3/10."""
     base = _clamp_cam_key(target, asp, z_max)
@@ -985,6 +1000,26 @@ def _unstretched(acts, asp):
 
 
 # ------------------------------------------------------------------ place selectors
+LEAP, STARTS = 0.013, {"back": 4.2, "snap": 7.0, "out": 3.0, "in": 3.0, "io": 1.5, "lin": 1.0}      # a body that fills the view goes at most so much of it from one picture to the next; how fast each ease is at its fastest
+
+
+def _paced(acts, z, dur):
+    """A great body near the camera gathers itself: thrown from one picture to the next it is a jump, not a deed (a giant who filled the phone, 1 Jan 2027). A small one may be as quick as it likes."""
+    out = []
+    for a in acts:
+        r, w = a.get("r"), a.get("w")
+        wide = max(r) if isinstance(r, (list, tuple)) else r
+        if a.get("k") == "pull" and isinstance(w, list) and w and w[0] == "go" and wide and 2 * wide * z > 0.7:
+            far, T = math.hypot(*a["d"]) * z, max(0.05, w[2] - w[1])
+            need = far * STARTS.get(w[3] if len(w) > 3 else "io", 1.5) / (LEAP * FPS)
+            if need > T:
+                end = min(max(w[2], dur - 0.05), w[1] + need)
+                share = min(1.0, (end - w[1]) / need)
+                a = {**a, "w": [w[0], w[1], round(end, 3), *w[3:]], "d": [round(v * share, 5) for v in a["d"]]}
+        out.append(a)
+    return out
+
+
 def _head_at(heads, i=0):
     if not heads:
         return None
@@ -1043,14 +1078,13 @@ def _living_acts(places, r, include_heads=True):
     out = []
     if include_heads:
         for i, h in enumerate(places["heads"][:4]):
-            out.append(_act_head(h, deg=2.2 if i == 0 else 1.6, f=0.28 + 0.06 * i, phase=i * 0.9))
-            if i == 0:
+            if i == 0:      # no head rocks to and fro by itself: it moves for a reason (_reasons) or stays
                 out.append(_act_breathe(h, s=0.022, f=0.26, phase=r.random() * 3.0))
     for i, hg in enumerate(places["hangs"][:2]):
-        out.append(_act_wave(hg[:2], [hg[2], hg[2] * 1.3], amp=0.004, f=0.52 + 0.08 * i, length=0.14, direction=1.25))
+        out.append(_act_wave(hg[:2], [hg[2], hg[2] * 1.3], amp=0.0065, f=0.62 + 0.08 * i, length=0.14, direction=1.25))
     for w in places["water"][:1]:
-        out.append(_act_wave(w[:2], w[2:4], amp=0.0028, f=0.48, length=0.11, direction=0.0, core=0.68))
-        out.append(_act_wave(w[:2], w[2:4], amp=0.0035, f=0.9, length=0.05, direction=1.5708, core=0.68))      # the path of light runs
+        out.append(_act_wave(w[:2], w[2:4], amp=0.004, f=0.52, length=0.11, direction=0.0, core=0.68))
+        out.append(_act_wave(w[:2], w[2:4], amp=0.005, f=0.95, length=0.05, direction=1.5708, core=0.68))      # the path of light runs
     for i, b in enumerate(places.get("floats") or ()):
         x, y, rr = b
         out.append({"k": "turn", "at": [x, y], "pin": [x, round(min(0.99, y + rr), 4)], "r": [round(rr * 1.9, 4), round(rr * 1.9, 4)], "core": 0.6, "deg": 5.0, "w": ["swing", 0.42, i * 1.3]})
@@ -1060,6 +1094,9 @@ def _living_acts(places, r, include_heads=True):
 
 def _place_lights(places, col=COL_WARM, a=0.32, fl=0.35):
     return [_fx_glow(l[:2], max(0.04, l[2]), col=col, a=a, fl=fl) for l in places["lights"][:2]]
+
+
+CALM_MIN_S = 1.15      # a calm scene is not chopped: its shots stand so long at least
 
 
 def _timing_plan(secs, weights, lands, quiet=False, deed=None):
@@ -1072,7 +1109,7 @@ def _timing_plan(secs, weights, lands, quiet=False, deed=None):
     n_min = 1
     while (n_min - 1) * SHOT_MAX_S + last_max < secs - 1e-6:
         n_min += 1
-    n_max = max(n_min, int(math.floor(secs / SHOT_MIN_S + 1e-6)))
+    n_max = max(n_min, int(math.floor(secs / (CALM_MIN_S if quiet else SHOT_MIN_S) + 1e-6)))
     want_n = max(2, min(4, len(weights)))
     n = max(n_min, min(n_max, want_n))
     if n < 2 and n_max >= 2:
@@ -2030,7 +2067,11 @@ def _clean_item(raw, scene):
     if second == recipe:
         second = None
     land = str(raw.get("land") or "").strip()[:40]
+    left = raw.get("leftover")
+    left = left[0] if isinstance(left, (list, tuple)) and len(left) == 1 and isinstance(left[0], (list, tuple)) else left
+    left = [round(float(v), 4) for v in left[:3]] if isinstance(left, (list, tuple)) and len(left) >= 3 and all(_is_num(v) for v in left[:3]) and 0 <= left[0] <= 1 and 0 <= left[1] <= 1 and 0.004 <= left[2] <= 0.25 else None
     return {
+        **({"leftover": left} if left else {}),
         "id": str(raw.get("id") or _scene_id(scene)),
         "ok": ok,
         "fault": fault,
@@ -2044,6 +2085,9 @@ def _clean_item(raw, scene):
         "recipe": recipe,
         "second": second,
         "land": land,
+        "same": raw.get("same") is True,
+        "about": [{"word": str(q.get("word") or "")[:40], "who": _mend_who(q.get("who"), known)} for q in (raw.get("about") if isinstance(raw.get("about"), (list, tuple)) else []) if isinstance(q, dict)][:3],
+        "air": str(raw.get("air") or "").strip().lower() if str(raw.get("air") or "").strip().lower() in AIRS else "",
         "speaks": speaks_map,
         "plain": (not ok) or (recipe is None and not places["heads"]),
     }
@@ -2158,7 +2202,8 @@ def _enforce_mouths(acts, heads, shot_t0, shot_t1):
         for sp in h.get("speaks") or ():
             a, b = max(shot_t0, float(sp[0])), min(shot_t1, float(sp[1]))
             if b - a > 0.06:
-                out.append(_act_talk(mouth, a - shot_t0, b - shot_t0))
+                said = str(h.get("voice") or "")[int(round(a * 24)):int(round(b * 24)) + 1]
+                out.append({**_act_talk(mouth, a - shot_t0, b - shot_t0), **({"s": 0.55, "w": ["said", round(a - shot_t0, 3), round(b - shot_t0, 3), said]} if len(said) > 2 else {})})      # by the loudness of the real voice, where it is at hand
     return out
 
 
@@ -2242,7 +2287,7 @@ def _body_acts(places, asp, t, dur, main, seed, z=1.7):
         at, r = _circle_of(h, asp)
         whole = {"head": [*h["at"], h["r"]], "core": 0.68}      # a whole body takes its head along
         if not main:
-            out.append({**_act_pull(at, r, 0.0, -0.10 * h["r"] * asp, ["swing", 0.34, _seed_int(seed) % 3]), **whole})
+            out.append(_act_breathe(h, s=0.045, f=0.4, phase=_seed_int(seed) % 3))      # it breathes; it does not bob
         elif d["how"] == "hold":
             out.append({**_act_pull(at, r, 0.0, 0.34 * far * h["r"] * asp, ["go", t - 0.02, t + 0.16, "back"]), **whole})
             if d["hand"] and d["hand"][1] < h["at"][1]:      # the weight above him comes down with the blow
@@ -2386,6 +2431,105 @@ def _again(cam, first):
     return min(_same_view(cam[0], k) for k in (first[0], first[-1])) > AGAIN or _same_view(cam[-1], first[-1]) > AGAIN or _same_view(cam[-1], first[0]) > AGAIN
 
 
+EVEN_SD, EVEN_MOST = 9.0, 0.45      # a place is even where its colours differ by less than this (Lab, summed, a 1/38 of the width about it); more of a view than this is empty. 1 Jan 2027, ten scenes: 0.40 at most in the good ones, 0.49 and more in the one with an empty dark sea
+TWICE_Z, TWICE_X = 1.6, 0.33        # a second look at the same figure is so many times nearer or farther, or has it so far (of the view) to the other side
+
+
+def _even(path):
+    """A measure for one painting: how much of a view (camera key) is even ground with nothing in it, 0 to 1. None where the painting cannot be read."""
+    try:
+        import cv2
+        import numpy as np
+        im = cv2.imread(path) if isinstance(path, str) else None
+        if im is None:
+            return None
+        h = max(8, round(480 * im.shape[0] / im.shape[1]))
+        L = cv2.cvtColor(cv2.resize(im, (480, h), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2LAB).astype(np.float32)
+        m = cv2.blur(L, (13, 13))
+        flat = (np.sqrt(np.maximum(0, cv2.blur(L * L, (13, 13)) - m * m)).sum(2) < EVEN_SD).astype(np.uint8)
+        T = cv2.integral(flat)
+    except Exception:
+        return None
+
+    def share(k):
+        a, b = (int(round(_clamp(k[1] + s * 0.5 / k[3], 0, 1) * 480)) for s in (-1, 1))
+        c, d = (int(round(_clamp(k[2] + s * 0.5 / k[3], 0, 1) * h)) for s in (-1, 1))
+        return float(T[d, b] - T[c, b] - T[d, a] + T[c, a]) / max(1, (b - a) * (d - c))
+    return share
+
+
+def _mid(cam):
+    return [0.5, *((cam[0][j] + cam[-1][j]) / 2 for j in (1, 2, 3)), 0.0, "io"]
+
+
+def _figure(k, heads, asp):
+    """Whom a view is about: the biggest head that is whole in it."""
+    return max((h for h in heads if _head_state(k[1], k[2], k[3], h, asp)[0] == "whole"), key=lambda h: h["r"], default=None)
+
+
+def _twice(cam, before, heads, asp):
+    """0 where this view is new in its scene, up to 1 where it is an earlier one over again."""
+    k, worst = _mid(cam), 0.0
+    f = _figure(k, heads, asp)
+    for b in before:
+        q = _mid(b)
+        g = _figure(q, heads, asp)
+        if (f or {}).get("who") != (g or {}).get("who"):
+            continue
+        size = (max(k[3] / q[3], q[3] / k[3]) - 1) / (TWICE_Z - 1)
+        at = f["at"][0] if f else 0.5
+        side = abs((at - k[1]) * k[3] - (at - q[1]) * q[3]) / TWICE_X if f else (1 - _same_view(k, q)) / 0.6
+        worst = max(worst, 1 - max(size, side))
+    return worst
+
+
+def _fresh(cam, before, places, asp, z_max, prev, says=None, hand=None, last=False, even=None):
+    """A view more than half empty, or one the scene has had already, goes nearer, farther, aside or to somebody else, by as little as will do. What cannot be had stays as it is; nobody is cut, whoever speaks or acts stays in it."""
+    heads, things = places["heads"], [q for g in ("lights", "floats", "hands") for q in places.get(g) or []]
+    empty = lambda c: max(0.0, max(even(k) for k in (c[0], c[-1])) - EVEN_MOST) if even else 0.0
+    bad = lambda c: round(_twice(c, before, heads, asp), 2) + round(4 * empty(c), 2)
+    was = bad(cam)
+    if was <= 0.02:
+        return cam
+    k0, top = _mid(cam), max(k[3] for k in cam)
+    whole = lambda c: [h["who"] for h in heads if all(_head_state(k[1], k[2], k[3], h, asp)[0] == "whole" for k in (c[0], c[-1]))]
+    had = whole(cam)
+    need = [says["who"]] if says and says["who"] in had else []
+    held = bool(hand) and all(_in_view(k, hand, 0.8 * hand[2], asp) for k in (cam[0], cam[-1]))
+    own = [q for q in things if _in_view(k0, q[:2], 0.0, asp)]
+    was_again = bool(before) and last and _again(cam, before[0])
+    zs = [k0[3] * m for m in (1.0, 1.15, 1.3, 1.5, 1.7, 2.0, 2.5, 0.85, 0.7, 0.6, 0.5)] + [_mid(b)[3] * m for b in before for m in (TWICE_Z + 0.02, 1 / (TWICE_Z + 0.02))]
+    spots = [(k0[1] + dx, k0[2] + dy, 0.0) for dx in (0, -0.06, 0.06, -0.13, 0.13, -0.22, 0.22, -0.34, 0.34) for dy in (0, -0.07, 0.07, -0.16, 0.16, -0.28, 0.28)]
+    if not need and not held:
+        spots += [(h["at"][0] + dx, h["at"][1] + dy, 0.3) for h in heads for dx in (0, -0.06, 0.06) for dy in (0, 0.06)] + [(q[0], q[1], 0.45 if heads else 0.1) for q in things]
+    def airy(k):      # hair, hat or crown of whoever it is about has room too
+        f = _figure(k, heads, asp)
+        return f is None or 0.5 / k[3] - abs(f["at"][0] - k[1]) >= 1.5 * f["r"]
+
+    best = (was - 0.1, 9.0, None)      # a change is made only where it helps
+    for z in zs:
+        z = _clamp(z, Z_MIN, min(z_max, NEAR_MAX))
+        for x, y, more in spots:
+            c = [_clamp_cam_key([k[0], x + (k[1] - k0[1]) * k0[3] / z, y + (k[2] - k0[2]) * k0[3] / z, _clamp(z * k[3] / k0[3], Z_MIN, min(z_max, NEAR_MAX)), *k[4:]], asp, z_max) for k in cam]
+            v = bad(c)
+            cost = more + math.hypot(c[0][1] - cam[0][1], c[0][2] - cam[0][2]) + 0.35 * abs(math.log(z / k0[3]))
+            if (v, cost) >= best[:2] or v > best[0]:
+                continue
+            if any(_cut_heads_count(k, heads, asp) or _headless(k, heads, asp) or _child_adult_violation(k, heads, asp) for k in c) or (prev is not None and not _differs(prev, c[0])):
+                continue
+            if not all(airy(k) for k in (c[0], c[-1])) and all(airy(k) for k in (cam[0], cam[-1])):
+                continue
+            seen = whole(c)
+            if (had and not seen) or any(w not in seen for w in need) or (last and heads and not seen) or (last and not was_again and before and _again(c, before[0])):
+                continue
+            if held and not all(_in_view(k, hand, 0.8 * hand[2], asp) for k in (c[0], c[-1])):
+                continue
+            if not seen and own and not any(_in_view(k, q[:2], 0.0, asp) for q in things for k in (c[-1],)):
+                continue
+            best = (v, cost, c)
+    return best[2] or cam
+
+
 def _other_end(first, focus, places, asp, z_max, prev, shown=(), deed=False):
     """A last shot that is not the first one over again: the other person, or nearer, or what changed, or the whole."""
     heads, (d, owner) = places["heads"], _actor(places)
@@ -2498,7 +2642,7 @@ def _split_long(pool, durs, heads, lands, land_idx):
         i += 2
 
 
-def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=False, last_dirs=(), loud=False):
+def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=False, last_dirs=(), loud=False, even=None):
     """Apply all 10 laws to a recipe's draft shots and emit contract shots + marks."""
     asp = _asp(tall)
     z_max = _z_max(places, tall)
@@ -2550,7 +2694,7 @@ def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=Fals
     for i, (sh, st, dur) in enumerate(zip(pool, starts, durs)):
         fhead = sh.get("_focus_head")
         cam = [list(k) for k in (sh.get("cam") or _wide_cam())]
-        says = _speaker(heads, st, st + dur)
+        says = _speaker(heads, st, st + dur) or (_told(heads, st, st + dur) if i != main or n == 1 else None)
         if says is not None and min(k[3] for k in cam) >= 1.35 and (fhead is None or fhead["who"] != says["who"]) and sh.get("_mark_kind") is None:
             fhead = says      # whoever speaks is looked at
             cam = [[k[0], says["at"][0], says["at"][1], *k[3:]] for k in cam]
@@ -2632,6 +2776,11 @@ def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=Fals
             if face:
                 fhead, safe_cam = face
                 by_hand = False
+        if not by_hand:      # no half empty picture, and never the same look twice in one scene
+            new = _fresh(safe_cam, [q["cam"] for q in out_shots], places, asp, z_max, prev_end, says, doer["hand"] if doer and i == main else None, i == n - 1 and n > 1, even)
+            if new is not safe_cam:
+                safe_cam = _foreheads(new, heads, asp, z_max, bool(sh.get("hits")) or i == land_idx)
+                fhead = _figure(_mid(safe_cam), heads, asp) or fhead
         cur_dir = cam_direction(safe_cam)
         if len(dir_hist) >= 2 and dir_hist[-1] == dir_hist[-2] == cur_dir:      # never three the same way: the other way round, else held
             k = safe_cam[0]
@@ -2648,7 +2797,7 @@ def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=Fals
         # Clamp/guard acts (Law 4 + Law 6)
         t_deed = _clamp(lands - st if lands is not None and i == land_idx else dur * 0.35, min(0.3, dur * 0.3), max(0.3, dur - 0.35))
         acts = _unstretched(_guard_acts([*_body_acts(places, asp, t_deed, dur, i == main, seed, safe_cam[-1][3] * (1.5 if by_hand else 1.0)), *(sh.get("acts") or [])], asp, dur, heads), asp)
-        acts = _enforce_mouths(acts, heads, st, st + dur)
+        acts = _paced(_enforce_mouths(acts, heads, st, st + dur), max(k[3] for k in safe_cam), dur)
 
         # Clamp fx times into shot
         fx = []
@@ -2758,6 +2907,60 @@ def _dims(shots, secs, places, asp):
     for i, s in enumerate(shots):
         if not s["fx"] and not s["acts"] and not s["to"]:      # never only a slow zoom
             s["fx"].append(_fx_fall(18, 5, -0.025, col=COL_DUST, seed=i + 5))
+# ------------------------------------------------------------------ what every shot has: a reason for each head, air, gloss
+NOD_REST_S = 0.7      # between two words that move the speaker's head
+
+
+def _stresses(voice, a, b):
+    """The seconds of the loudest words between a and b."""
+    got = []
+    for i in sorted(range(int(a * 24), min(len(voice), int(b * 24))), key=lambda i: (-int(voice[i]), i)):
+        if int(voice[i]) < 5 or len(got) >= 3:
+            break
+        if all(abs(i / 24 - t) >= NOD_REST_S for t in got):
+            got.append(i / 24)
+    return sorted(got)
+
+
+def _reasons(shots, secs, heads, lands):
+    """A head moves because its owner speaks (on the loudest words) or because the blow lands; else it stays. Heads that rocked all the time were refused by the owner on 27 December 2026."""
+    for i, s in enumerate(shots):
+        st, en = s["at"], shots[i + 1]["at"] if i + 1 < len(shots) else secs
+        s["acts"] = [a for a in s["acts"] if not (a.get("head") and a.get("k") == "turn" and a.get("core") == 0.62 and a["w"][0] in ("swing", "beat"))]
+        struck = None
+        for h in heads[:4]:
+            spoken = [(max(st, x[0]), min(en, x[1])) for x in h["speaks"] if min(en, x[1]) - max(st, x[0]) > 0.15]
+            if spoken:
+                beats = [t for a, b in spoken for t in (_stresses(h.get("voice") or "", a, b) or [a + 0.05])][:3]
+                s["acts"].append(_act_nod(h, [max(0.0, t - st - 0.06) for t in beats], 3.0, 0.36))
+            elif struck is None and lands is not None and st <= lands < en - 0.25:      # the blow moves one head, never all of them together
+                struck = h
+                s["acts"].append(_act_nod(h, [lands - st + 0.05], -4.0, 0.42))
+
+
+def _dressed(shots, secs, places, air, quiet, seed):
+    """Weather over the whole picture, the painting's own light that breathes, full colours, and a camera that never stands at either end of its way."""
+    lamps = [[*q[:3]] for q in places["lights"][:3]]
+    for i, s in enumerate(shots):
+        n = _seed_int(f"{seed}{i}") % 900
+        for f in s["fx"]:
+            if f["k"] in ("ring", "bolt"):
+                f["core"] = 1
+            if f["k"] == "flash":
+                f["screen"] = 1
+        k = 0.6 if quiet else 1.0
+        if not any(f["k"] == "rain" for f in s["fx"]):
+            s["fx"] += {"rain": [_fx_rain(int(110 * k), 12, 0.55 * k)],
+                        "spray": [_fx_fall(int(54 * k), 5, 0.62, -0.07, "line", COL_SPRAY, seed=n), _fx_fall(int(26 * k), 5, 0.30, -0.05, "dot", COL_SPRAY, seed=n + 1)],
+                        "snow": [_fx_fall(int(90 * k), 9, 0.16, 0.03, "dot", COL_WHITE, seed=n)],
+                        "sparks": [_fx_fall(int(44 * k), 6, -0.20, 0.03, "dot", COL_GOLD, seed=n)],
+                        "leaves": [_fx_fall(int(16 * k), 13, 0.20, 0.08, "petal", COL_GOLD, seed=n)],
+                        "mist": [_fx_fall(int(30 * k), 7, -0.05, 0.05, "dot", COL_WHITE, seed=n)],
+                        "none": []}.get(air or "dust", [_fx_fall(int(34 * k), 5, -0.06, 0.02, "dot", COL_DUST, seed=n)])
+        s["fx"].insert(0, {"k": "gloss", "a": 0.3, "full": 0.12, "lamps": lamps})
+        en = shots[i + 1]["at"] if i + 1 < len(shots) else secs
+        if len(s["cam"]) == 2 and en - s["at"] >= 0.8 and s["cam"][1][5] == "io":
+            s["cam"][1][5] = "lin"
 
 
 # ------------------------------------------------------------------ public API: plan()
@@ -2801,6 +3004,14 @@ def plan(scene, answer, last=(), last_dirs=()):
             if isinstance(sp, list):
                 h["speaks"] = sorted(h["speaks"] + [[round(float(a), 3), round(float(b), 3)] for a, b in sp if b > a])
 
+    if re.fullmatch(r"[0-9]{3,}", str(sc.get("voice") or "")):
+        for h in places["heads"]:
+            h["voice"] = sc["voice"]
+    turns = sorted((t, str(q["who"])) for q in ans.get("about") or () for t in [_resolve_land_sec({"words": sc.get("words")}, {"land": q["word"]}, secs)] if t is not None)
+    for k, (t, who) in enumerate(turns):
+        for h in places["heads"]:
+            if h["who"] == who:
+                h["told"] = [*(h.get("told") or []), [max(0.0, t - 0.2), turns[k + 1][0] - 0.2 if k + 1 < len(turns) else secs]]
     lands = _resolve_land_sec(sc, ans, secs)
     recipe_name = _choose_recipe(ans, sc, last=last, seed=sid)
     variant = _v(sid, sc.get("variant"))
@@ -2824,8 +3035,10 @@ def plan(scene, answer, last=(), last_dirs=()):
             s["fx"] = [f for f in s.get("fx") or [] if f.get("k") != "ring"]
 
     quiet = recipe_name in QUIET_RECIPES
-    shots, marks = _finalize_shots(raw_shots, places, secs, lands, sid, tall=tall, quiet=quiet, last_dirs=last_dirs, loud=recipe_used in LOUD)
+    shots, marks = _finalize_shots(raw_shots, places, secs, lands, sid, tall=tall, quiet=quiet, last_dirs=last_dirs, loud=recipe_used in LOUD, even=_even(sc.get("image")))
     _dims(shots, secs, places, _asp(tall))
+    _reasons(shots, secs, places["heads"], lands)
+    _dressed(shots, secs, places, ans.get("air"), quiet, sid)
 
     heads_out = [
         {
