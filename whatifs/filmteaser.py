@@ -7,7 +7,7 @@
 # The ways of its picture, in this order: "a" an upright moving scene made for another Short of the film, "b" a tall painting of another one with the program's slow push (paintshot.film),
 # "c" the film's own moving scene WHOLE across the width as a window, the same scene large, blurred and dark behind it. Never a wide scene cropped to upright.
 from __future__ import annotations
-import json, os, re, subprocess
+import itertools, json, os, re, subprocess
 
 from whatifs.core import S, iso, log, now_utc, parse_iso, scrub
 
@@ -25,6 +25,7 @@ LEAVE_N, LEAVE_SHARE = 5, 0.5                     # five shown Shorts in a row w
 WORDS_Y, WORDS_PX, PTR_PX, ROW_GAP, LINE_H = 1285, 96, 64, 16, 1.25      # the last row's foot (under a face, over the captions, inside the free width), the large row's largest size, the pointer's, the room between them, a row's height per size
 ASK_WORDS, TOLD_MOST, REST_MOST = 8, 900, 1500    # the question in letters: its most words (it stands to the last picture); the letters of this Short's own text and of the film's other lines the look reads
 POINTERS = {"p1": "THE ANSWER IS ONE TAP DOWN", "p2": "ONE TAP DOWN: WHAT HAPPENS"}      # JOB 116: the one thing a viewer can tap in a Short is the Related video under the channel's name: the last words point there, by turns, with a drawn arrow
+POINTER_CUT = {"p1": "THE ANSWER IS\\NONE TAP DOWN", "p2": "ONE TAP DOWN:\\NWHAT HAPPENS"}      # where a pointer breaks when one row would be set under what a phone reads
 ASK_ROW = 18                                      # a question longer than so many letters stands in two rows
 THEN_WORDS = 5                                    # JOB 116: what happens next in the film, over the pointer where its narrator's sentence is said: at most so many words
 LEARN_KIND, LEARN_ID = "filmteaser", "length"     # its row on tab Stories: {"short": true, "since": the hour it was said}
@@ -454,14 +455,19 @@ def _arrow(px, m):
     return f"{{\\p1}}m {s0} 0 l {s1} 0 l {s1} {k} l {w} {k} l {w // 2} {h} l 0 {k} l {s0} {k}{{\\p0}} ", w + round(0.3 * px)
 
 
-def _letters(text, a, b, y=WORDS_Y, most=WORDS_PX, arrow=False):
+def _letters(text, a, b, y=WORDS_Y, most=WORDS_PX, arrow=False, cut=""):
     """Words over the teaser's scene, as scenecut.captions takes a small writing: ((from, to, words, x, y, anchor), the rows' height). Each row stays inside the free width: the right 15 per cent holds the apps' buttons.
     A question longer than ASK_ROW letters, or a row that would be set under the size a phone can read (READ_PX), stands in two rows; arrow = a drawn arrow down before the last row."""
     from whatifs import scenecut as SC, shortab as AB
-    W, H = SC.SIZE; m = AB.measure(H); room = W - 2 * SC.EDGE; extra = _arrow(most, m)[1] if arrow else 0
+    W, H = SC.SIZE; m = AB.measure(H); room = W - 2 * SC.EDGE; most = max(most, read_px(m)); extra = _arrow(most, m)[1] if arrow else 0      # JOB 116: never designed under what a phone reads
     fit = lambda rows: min(AB._fit(r, most, room - (extra if k == len(rows) - 1 else 0), W, H, m) for k, r in enumerate(rows))
     rows = text.split("\\N")
-    if len(rows) == 1 and " " in text and (len(text) > ASK_ROW and text.endswith("?") or fit(rows) < read_px(m)): rows = SC._two_rows(text).split("\\N")
+    if cut and fit(rows) < read_px(m): rows = cut.split("\\N")
+    if len(rows) == 1 and " " in text and (len(text) > ASK_ROW and text.endswith("?") or fit(rows) < read_px(m)):
+        w = text.split(); cuts = lambda n: [[" ".join(w[a:b]) for a, b in zip((0, *c), (*c, len(w)))] for c in itertools.combinations(range(1, len(w)), n - 1)]
+        for n in range(2, min(3, len(w)) + 1):      # two rows, three where two would still be set under what a phone reads: the widest row as narrow as it can be
+            rows = max(cuts(n), key=fit)
+            if fit(rows) >= read_px(m): break
     px = fit(rows)
     if arrow: rows[-1] = _arrow(px, m)[0] + rows[-1]
     return (round(a, 3), round(b, 3), f"{{\\fs{px}\\b1\\1a&H00&\\3a&H00&\\bord5}}" + "\\N".join(rows), 540, int(y), 2), round(len(rows) * px * LINE_H)
@@ -529,7 +535,7 @@ def words_line(t, total):
     """The teaser's rows, from its first picture to its last: the large row (its question) and under it, smaller, the pointer with its drawn arrow; [] = nothing stands."""
     a, b = total, total + float(t["s"]); big, end = ending(t); out, y = [], WORDS_Y
     if end in POINTERS:
-        row, h = _letters(POINTERS[end], a, b, y, PTR_PX, arrow=True); out.append(row); y -= h + ROW_GAP
+        row, h = _letters(POINTERS[end], a, b, y, PTR_PX, arrow=True, cut=POINTER_CUT[end]); out.append(row); y -= h + ROW_GAP
     if big: out.insert(0, _letters(big, a, b, y)[0])
     return out
 

@@ -138,3 +138,50 @@ def test_the_reading_says_per_last_row_who_went_on_and_who_subscribed(monkeypatc
     got = FT.end_reading(life)
     assert got["p1"]["went"] == pytest.approx(9.0) and got["p2"]["subs"] == pytest.approx(4.0) and got["p1"]["n"] == 6
     line = " ".join(FT.went_line(life)); assert "THE ANSWER IS ONE TAP DOWN" in line and "9.0 went on" in line and "4.0 subscribed" in line
+
+
+# ------------------------------------------------------------------ 5. out of the apps' corner and bottom, read on a phone
+CASES = {"question and pointer": dict(line="Who pays for the kettle's little table?"), "then and pointer": dict(then="The cat pours tea.", said=True), "pointer alone": dict(said=True),
+         "subscribe": dict(then="The cat pours tea.", said=True, sure="FALSE")}
+
+
+def _rows(setting, case):
+    c = dict(CASES[case]); setting("RELATED_LINK_SURE", c.pop("sure", "TRUE"))
+    _t, p = said(then=c.get("then", "")) if c.pop("said", False) else go(**c)
+    rows = FT.small(p); assert rows, case
+    return rows
+
+
+def _frame(rows, path, W=1080, H=1920):
+    """The rows as libass burns them on a grey picture of the Short's size, shown at W x H."""
+    import subprocess
+    import numpy as np
+    from whatifs import scenecut as SC, shortab as AB
+    SC.captions([], path, small=[(0.0, 1.0, *r[2:]) for r in rows])
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=0x707070:s=1080x1920:d=0.1", "-vf", f"ass={path}:fontsdir={AB.fonts_dir()},scale={W}:{H}:flags=area",
+                          "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, timeout=120).stdout
+    return np.frombuffer(raw, np.uint8).reshape(H, W, 3)
+
+
+@pytest.mark.parametrize("case", sorted(CASES))
+def test_the_rows_stay_out_of_the_right_15_and_the_lowest_20_per_cent_and_are_read_at_360_by_640(yt_only, setting, tmp_path, case):
+    import numpy as np
+    from whatifs import shortab as AB
+    rows = _rows(setting, case); big = _frame(rows, str(tmp_path / "r.ass")); ink = (big.min(2) >= 200) | (big.max(2) <= 60); ys, xs = np.where(ink)
+    assert len(xs) and xs.max() < 0.85 * 1080 and ys.max() < 0.80 * 1920, (case, xs.max(), ys.max())      # the letters, their edge and the arrow
+    prof = ink.any(1); bands, y = [], 0
+    while y < len(prof):
+        if prof[y]:
+            a = y
+            while y < len(prof) and prof[y]: y += 1
+            bands.append((a, y))
+        y += 1
+    phone = _frame(rows, str(tmp_path / "r.ass"), 360, 640)
+    assert len(bands) >= len(rows) and all(AB.text_height(phone, max(0, a // 3 - 2), b // 3 + 2) >= FT.READ_640 for a, b in bands), (case, bands)      # every row's capitals, measured at phone size
+
+
+@pytest.mark.parametrize("case", sorted(CASES))
+def test_with_the_letters_the_check_machines_measured_every_row_is_still_read_at_360_by_640(yt_only, setting, monkeypatch, case):
+    from whatifs import shortab as AB
+    real = AB.measure(1920); monkeypatch.setattr(AB, "measure", lambda H: dict(real, ratio=0.485))      # Anton as GitHub measured it (shortab.RATIO_SAFE's note): its capitals are lower per size than this machine's font
+    for r in _rows(setting, case): assert 0.485 * px(r) / 3 >= FT.READ_640, (case, r[2][:40])
