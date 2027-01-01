@@ -94,6 +94,7 @@ def group(kind):
     return KINDS.get(kind, (CARD, "needs"))[1]
 
 NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or alarm him - what a list row and the dashboard call it (within 24 characters, WhatsApp's limit for a row's title); a layman reads these, never the code's word
+    "away_day": "One message a day",      # job 107 (1)
     "channel_text": "Channel text kept", "cover_swap": "A second cover?", "longcold_phone": "Upload by phone",
     "cold_start": "Shorts not shown yet",      # UPDATE 1 U5
     "kids_flag": "Marked made for kids", "policy": "Policy watch", "risk_lock": "Uploads locked", "risk_gone": "A video is gone",
@@ -778,6 +779,7 @@ def send(kind, text, buttons=(), episode=None, tier="week", default=None, expire
         log(f"not sent: {kind} for {episode}, which is public already", "WARN"); return ""
     if kind in PAUSE_TELLS: by_github(kind)      # job 97 (1): a balance, a key or a credit that ends and a stopped pipeline also ring through GitHub (once a day a kind)
     if _on() and klass(kind) == ALARM: return _alarm(kind, text, buttons, episode, default, expires_h, dedupe_key, mailed=mailed)
+    quiet = kind != AWAY_KIND and klass(kind) != ALARM and kind not in PAUSE_TELLS and away()      # job 107 (1): he is away: the card is written (its default runs), on no road
     if _on(): buttons, default, expires_h, dedupe_key = _shape(kind, episode, buttons, default, expires_h, dedupe_key)
     st = store(); key = dedupe_key or f"{kind}|{episode or ''}"; text = no_hour(text)
     if _on() and kind == "ypp_tier":                              # v12 B-OWNER (R7's round 2): the tier is told ONCE - any row with its key, open or closed, stands
@@ -788,15 +790,54 @@ def send(kind, text, buttons=(), episode=None, tier="week", default=None, expire
     aid = _new_id(); exp = (now_utc() + dt.timedelta(hours=float(expires_h))).strftime("%Y-%m-%dT%H:%M:%SZ") if expires_h else ""
     row = {"id": aid, "created": iso(), "tier": tier, "kind": str(kind)[:40], "episode_id": episode or "", "text": str(text)[:1500],
            "buttons": json.dumps([[str(l)[:30], str(v)[:120]] for l, v in buttons]), "default_action": default or "", "expires_at": exp,
-           "status": "OPEN", "answered_at": "", "answer": "", "channel": "", "delivered_at": "", "dedupe_key": key, "urgent": "TRUE" if urgent else ""}
+           "status": "OPEN", "answered_at": "", "answer": "", "channel": AWAY_ROAD if quiet else "", "delivered_at": "", "dedupe_key": key, "urgent": "TRUE" if urgent else ""}
     old = _said_row(kind, key, episode)
     if old: aid = row["id"] = _again(old, row, fresh=not hushed)      # CARDS 5: one matter = one row, updated in place
     else: st.append("Owner_Actions", [row])
+    if quiet: return aid      # job 107 (1): no mail, no push, no dashboard publish of its own; the day's one message names it
     if tier == "now" and (not own(row) or kind in TOLD_ONCE and not old): _deliver_now(row)          # CARDS 4: what the pipeline decides itself is never a push, never a mail of its own - but a hit is told, once
     if env("CF_KV_TOKEN") and (needs([row]) or cards_on() and optional(row)):      # finish-7dec 11 (02 item 596): a row that asks him is on his dashboard in the run that wrote it - an optional tap of his too (G2: a new Short's Good and Don't publish waited for the next tick)
         _ASKED.append(aid)
         if not DEFER[0]: show()
     return aid
+
+
+# ------------------------------------------------------------------ job 107 (1): alone for months without a flood of cards
+AWAY_DAYS = 3                      # no card answered for so many days: he is away
+AWAY_KIND = "away_day"             # the ONE plain message a day while he is away
+AWAY_ROAD = "away"                 # the channel of a card written while he is away: on no road (its default still runs), named in the day's message
+
+def _asks(r):
+    try: return bool(json.loads(r.get("buttons") or "[]"))
+    except ValueError: return False
+
+def away(now=None, rows=None):
+    """Job 107 (1): has a card that asks waited AWAY_DAYS days with no answer of his since (a tap or a typed answer; what closed by itself is none)? Alarms never wait for this."""
+    now = now or now_utc(); rows = store().rows("Owner_Actions") if rows is None else rows
+    his = [t for r in rows if r.get("status") == "ANSWERED" and str(r.get("channel") or "") not in ("", "self") and (t := parse_iso(r.get("answered_at")))]
+    last = max(his, default=None)
+    first = min((t for r in rows if _asks(r) and (t := parse_iso(r.get("created"))) and (last is None or t > last)), default=None)
+    return bool(first) and now - first >= dt.timedelta(days=AWAY_DAYS)
+
+def _first_line(r):
+    if r.get("kind") in DASH_PRIVATE: return name(r.get("kind"))
+    t = " ".join(str(r.get("text") or "").split()); return (re.split(r"(?<=[.!?])\s", t, maxsplit=1)[0] or name(r.get("kind")))[:140]
+
+def away_day(now=None):
+    """Job 107 (1), from the tick: while he is away, ONE plain message a day at most (the India day) with the day's three most useful lines - what went up, what was
+    learned, what waits. His first answer ends it: the cards go their own roads again. -> "sent" or ""."""
+    now = now or now_utc(); rows = store().rows("Owner_Actions"); held = [r for r in rows if r.get("channel") == AWAY_ROAD]
+    if not away(now, rows): return ""
+    key = f"{AWAY_KIND}|{now.astimezone(IST):%Y-%m-%d}"
+    if any(r.get("dedupe_key") == key for r in rows): return ""
+    since = max((parse_iso(r.get("created")) for r in rows if r.get("kind") == AWAY_KIND and parse_iso(r.get("created"))), default=None)
+    new = [r for r in held if not since or (parse_iso(r.get("created")) or now) > since]
+    up = next((r for r in reversed(new) if group(r.get("kind")) == "posted"), None); learned = next((r for r in reversed(new) if group(r.get("kind")) == "learned"), None)
+    waits = sum(1 for r in open_rows() if _asks(r) and r.get("kind") != AWAY_KIND)
+    lines = [f"Went up: {_first_line(up)}" if up else "Nothing new went up.", f"Learned: {_first_line(learned)}" if learned else "", f"Waiting for you: {waits} question(s), each with its default."]
+    send(AWAY_KIND, f"No card was answered for {AWAY_DAYS} days or more, so you get this one message a day; alarms still come at once. " + " ".join(x for x in lines if x),
+         buttons=(("I am back", "BACK"),), tier="now", default="one message a day until you answer", dedupe_key=key)
+    return "sent"
 
 
 _ASKED = []          # finish-7dec 11: ids of rows that ask him, written in this process since the dashboard was last published from here
@@ -1462,6 +1503,7 @@ def week_line(now=None):
 def digest(now=None, force=False):
     """The Tue/Sat/Sun evening message: this week's videos, money vs cap, open actions (the 'This week' tier lives here). One per day at most."""
     if not force and not _digest_due(now): return False
+    if not force and away(now): return False      # job 107 (1): while he is away the day's one message stands in its place
     from whatifs import governor as G
     raw = str(S("DIGEST_SENT_AT") or ""); prev = digest_at()      # PK1 (R6): the last digest, BEFORE anything is written
     if prev is None and raw.strip(): log("digest: DIGEST_SENT_AT not read - the self-closed alarms of the last 7 days are listed", "WARN")      # CR-PKMS SF5
@@ -1547,7 +1589,7 @@ def tick():
     except Exception: pass
     out = {}
     from whatifs import settle as SETTLE                               # JOB 23: a card settled by another route leaves before any default runs
-    for name, fn in (("alarms", alarm_retry), ("old", close_old), ("settled", SETTLE.run), ("ready", close_ready), ("flushed", flush), ("defaulted", expire_defaults), ("digest", digest)):
+    for name, fn in (("alarms", alarm_retry), ("old", close_old), ("settled", SETTLE.run), ("ready", close_ready), ("flushed", flush), ("defaulted", expire_defaults), ("away", away_day), ("digest", digest)):
         try: out[name] = fn()
         except Exception as e: log(f"notify {name} failed: {scrub(e)[:120]}", "WARN")
     return out
