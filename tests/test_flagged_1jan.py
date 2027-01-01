@@ -133,3 +133,11 @@ def test_a_long_film_goes_on_with_its_next_passage_and_the_next_job_keeps_what_i
     assert stored == ["voice0", "voice1"] and [l["say"] for l in script["lines"]] == want == heard(v) and script["paper"]["telling"] == " ".join(want) and len({a["voice"] for a in seller.asked}) == 1 and not core.S("SHORT_VOICE_OUT")
     n, calls = len(seller.asked), len(writer.calls); p = json.loads(json.dumps(p)); os.remove(wd / "voice.wav"); shutil.rmtree(wd / "voice_0")
     assert FG.again(p, older); w = CF.speak(p, older["lines"], str(wd), paper=older["paper"]); assert heard(w) == want and len(seller.asked) == n and len(writer.calls) == calls and older == script
+
+def test_a_figures_talk_is_told_anew_in_its_own_voice_with_what_is_said_around_it(seller, writer, tmp_path):
+    """The second refusal of that evening was a figure's line: seven passages were spoken, the eighth not."""
+    lines = [{"say": "He came back at noon.", "who": ""}, {"say": "Did you bring the zorble?", "who": "Bram"}, {"say": "I left it outside.", "who": "Ada"}, {"say": "Then we wait.", "who": "Bram"}]
+    people = [{"name": "Bram", "sex": "he"}, {"name": "Ada", "sex": "she"}]; st = CF._story(lines, people); cast = SV.voices(st); v = SV.speak(st, "FX11", str(tmp_path))
+    assert said(v) == [lines[0]["say"], "Did you bring the lantern?", lines[2]["say"], lines[3]["say"]] and v["timeline"]["eleven_voices"] == {k.upper(): x for k, x in cast.items()} and not core.S("SHORT_VOICE_OUT")
+    prompt = writer.calls[0][1]; assert len(writer.calls) == 1 and "WHO SPEAKS: Bram" in prompt and "Ada: I left it outside." in prompt and "(your line 1)" in prompt and "NARRATOR: He came back at noon." in prompt
+    bad = [a for a in seller.asked if "zorble" in a["text"]]; assert len(bad) == 1 and {a["voice"] for a in seller.asked} == {EL._voice_id(x) for x in cast.values()}
