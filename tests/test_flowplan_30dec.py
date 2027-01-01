@@ -98,7 +98,7 @@ def test_a_child_is_closed_and_long_and_everybody_is_dressed_in_every_order():
     assert "shorts" not in tim["clothes"] and tim["child"] and FP.CLOSED in tim["clothes"] and FP.CLOSED not in people[0]["clothes"]
     assert FP.people_of([{"name": "Bo", "called": "the little girl with the kite", "look": "", "clothes": "a green dress"}])[0]["clothes"].endswith(FP.CLOSED)
     assert FP._long("an open short-sleeved shirt, a red skirt") == "an long-sleeved shirt, a red long skirt over thick leggings" and "swim" not in FP._long("blue swimming trunks")
-    assert people[0]["called"] == "the round-headed tall woman in the red coat" and FP.people_of([{"name": "Rex", "called": "the shaggy grey dog", "clothes": "a collar"}])[0]["called"] == "the shaggy grey dog"
+    assert people[0]["called"] == "the tall woman in the red coat" and FP.people_of([{"name": "Rex", "called": "the shaggy grey dog", "clothes": "a collar"}])[0]["called"] == "the shaggy grey dog"
     shot = {"n": 1, "secs": 4.6, "flow": {"goes": [{"at": 0.0, "does": "The tall woman in the red coat pulls the wheel round, her hair, coat and boots flying."}, {"at": 2.6, "does": "The small boy in the green jumper falls off the lever."}], "who": people}}
     w = FP.words(shot)
     assert "closed clothes" in w and "For the first three seconds: The tall woman pulls" in w.replace(" in the red coat", "") and "For the last two seconds: The small boy" in w and w.endswith(FP.KEEPS) and "round-headed" not in w and w.isascii() and len(w) < 4000      # 31 Dec 2026: where somebody has hair the picture says what is worn (tests/test_kept_words_31dec.py)

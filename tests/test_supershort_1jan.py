@@ -58,7 +58,7 @@ def test_a_cut_answer_counts_and_the_scenes_after_its_last_one_are_asked_again(t
     desk = Seller(CUT, rest); _p, got, S_, _b = TK.made(tmp_path, monkeypatch, setting, desk); kept = got["painted"]["supervisor"]
     assert "hangs from his hand" in S_[3]["first"] and S_[5]["worn"]["Bruno"] == TK.SNAPPED and S_[6]["place"].startswith("high over") and "holds the loaf out" in S_[8]["first"] and "5 mended" in capsys.readouterr().out
     assert desk.most == [pytest.approx(11.0), pytest.approx(10.0)] and kept["seen"] == 8 and kept["unread"] == []      # 14 less the 4 that were paid
-    q = desk.asks[1]["prompt"]; assert scenes_of(q) == [4, 5, 6, 7, 8] and "Look only at scenes 6 to 8" in q and f"Bruno: the round-headed broad man in the white apron. Wears at first: {TK.SNAPPED}." in q      # his mend of scene 5 stands in it
+    q = desk.asks[1]["prompt"]; assert scenes_of(q) == [4, 5, 6, 7, 8] and "Look only at scenes 6 to 8" in q and f"Bruno: the broad man in the white apron. Wears at first: {TK.SNAPPED}." in q      # his mend of scene 5 stands in it
 
 
 def test_silence_is_no_pass_the_scenes_he_did_not_look_at_are_asked(tmp_path, monkeypatch, setting):

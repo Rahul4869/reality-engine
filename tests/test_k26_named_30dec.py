@@ -46,7 +46,7 @@ def test_the_teller_hears_the_opening_steps_before_he_tells():
 def test_an_animal_is_never_given_a_round_head():
     said = FP.words(_shot(creature=True))
     assert "round-headed" not in said and "smooth round head" not in said
-    assert "smooth round head" in FP.words(_shot())
+    assert "round head" not in FP.words(_shot())      # since 2 Jan 2027 nobody has one
 
 
 def test_a_scene_told_again_keeps_its_third_deed():
