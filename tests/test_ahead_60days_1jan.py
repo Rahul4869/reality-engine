@@ -2,7 +2,7 @@
 The figures are the plan's own: a film about Rs 700 with its two Shorts, the first two dearer, a lost one Rs 300, 3 dollars of movement a film of which 30 a month are free, about 30 hours a film."""
 import datetime as dt, json
 import pytest
-from whatifs import comicfilm as CF, comicidea as CI, core, costguard as CG, facts as F, governor as G, manage as MG, paintalive as PA, proof as PRF, publicdoor as DOOR, quietday as QD, setfilm as SF, shorts2 as SH, storyshort as ST, telling as TL, unwatched as UNW
+from whatifs import comicfilm as CF, comicidea as CI, core, costguard as CG, facts as F, governor as G, manage as MG, ladder as LAD, paintalive as PA, proof as PRF, publicdoor as DOOR, publish as PUB, quietday as QD, release as REL, scenecut as SC, setfilm as SF, shorts2 as SH, storyrun as STR, storyshort as ST, telling as TL, unwatched as UNW
 from whatifs.org import finance as FIN
 from tests.test_k23_month_money import ON
 from tests.test_longmoney_26dec import T, at, pay
@@ -19,11 +19,11 @@ class Play:
     def __init__(self, monkeypatch, setting, lost=(), dead=(), february=640.0):
         self.now, self.lost, self.dead, self.february, self.usd, self.shorts, self.jobs, self.slots, self.line_h = [START], lost, dead, february, {}, [], [], [], 0.0; self.noes = {}
         for k, v in (*ON, ("PAINTED_ON", "TRUE"), ("PAINT_FLOW_ON", "TRUE"), ("TELLING_ON", "TRUE"), ("TELL_KINDS_ON", "TRUE"), ("COMIC_FILM_MAX_INR", "1500"), ("MONTH_CAP_OVERRIDES", "2027-01=14110,2027-02=12610"),
-                     ("COMIC_FILMS_MONTH", "16"), ("COMIC_WEEK_FIRST", "4"), ("COMIC_WEEK_THEN", "4"), ("SHORTS_BESIDE_LONG", "28")): setting(k, v)
+                     ("COMIC_FILMS_MONTH", "16"), ("COMIC_WEEK_FIRST", "4"), ("COMIC_WEEK_THEN", "4"), ("SHORTS_BESIDE_LONG", "75"), ("SCENE_SHORTS_MONTH", "75"), ("SCENE_SHORTS", "3"), ("SCENE_AFTER_D", "0,2,4"), ("SHORTS_DAY_MOST", "3")): setting(k, v)
         at(monkeypatch, self.now); core._base["v"] = None; M = monkeypatch.setattr
         M(type(core.store()), "save", lambda s: None); steps, had = CG.paid_steps, {}      # sixty days in seconds: nothing is written to the disk, one price list is reckoned once
         M(CG, "paid_steps", lambda *a, **k: [dict(x) for x in had.setdefault(repr((a, sorted(k.items()))), None) or had.__setitem__(repr((a, sorted(k.items()))), steps(*a, **k)) or had[repr((a, sorted(k.items())))]])
-        usual = G._usual_flow_inr(); M(G, "_usual_flow_inr", lambda: usual); M(CF, "make", self.make); M(CF, "send", self.send); M(CF, "_unsound", lambda now: ""); M(PRF, "make", lambda *a: None); M(MG, "_learned_hour", lambda: None); M(DOOR, "youtube_refuses", lambda: "")
+        usual = G._usual_flow_inr(); M(G, "_usual_flow_inr", lambda: usual); M(CF, "make", self.make); M(CF, "send", self.send); M(CF, "_unsound", lambda now: ""); M(PRF, "make", lambda *a: None); M(MG, "_learned_hour", lambda: None); M(DOOR, "youtube_refuses", lambda: ""); M(PUB, "yt_status", lambda vid: "public")
         M(FIN, "wide_open", lambda now, lane="": now < CREDIT_END); M(SF, "start", lambda *a: True); M(CI, "weekly", lambda *a, **k: 0); M(QD, "_preprod", lambda *a: True); M(SH, "time_left_min", lambda: None)
         M(PA, "affordable", lambda: True); M(PA, "by_machine", lambda: True); M(PA, "stop_holds", lambda n, price: True); M(PA, "month_inr", lambda n: self.over(3.0 * n)); M(CF, "rest_inr", lambda p, after: 0.0)
         for k in range(45):
@@ -67,22 +67,22 @@ class Play:
         core.store().append("Specials", [{"id": fid, "kind": "setfilm", "format": "comic", "ts": core.iso(when), "yt_id": f"v{fid}", "status": "POSTED", "title": fid, "sec": 600}])
         if fid == "ONE": self.slots.append((when, fid))
 
-    # --- the Shorts: two of each film, one a morning, made when no film job is due
+    # --- the Shorts: three of each film by the real rules (scenecut.due says whose turn it is, shorts2 pays, release says the hour)
     def short(self):
-        n = {}; now = self.now[0]
-        for fid, _t in self.shorts: n[fid] = n.get(fid, 0) + 1
-        fid = next((f for t, f in self.slots if n.get(f, 0) < 2), None); days = {t.astimezone(IST).date() for _f, t in self.shorts}
+        now = self.now[0]; fid = SC.due(now)
         def no(why): k = f"{now.astimezone(IST):%m} {why}"; self.noes[k] = self.noes.get(k, 0) + 1; return False      # told where a count is missed: which rule held the Short
-        if not fid: return no("no film without its two")
-        if SH.made_this_month(now) >= G.shorts_plan(now): return no("the month's count is full")
-        ok, why = SH._budget_ok(30.0, now)
+        if not fid: return no("no film waits for one")
+        st = SC._state(fid); n = len(st["made"]) + 1; ok, why = SH._budget_ok(6.0, now, free=True) if n > 1 else SH._budget_ok(0.0, now)
         if not ok: return no("money: " + "".join("#" if c.isdigit() else c for c in why)[:90])
-        out = next(t for t, f in self.slots if f == fid) + 8 * H; out = max(out, now + 3 * H).astimezone(IST); day = out.date() if (out.hour, out.minute) <= (4, 30) else out.date() + D
-        while day in days: day += D
-        when = dt.datetime(day.year, day.month, day.day, 4, 30, tzinfo=IST).astimezone(dt.timezone.utc)
-        if when - now > 4 * D: return no("its morning is over four days away")
-        self.go(1.0); sid = f"S{len(self.shorts):03d}"; pay(sid, 30.0, self.now[0]); self.shorts.append((fid, when))
-        core.store().append("Specials", [{"id": sid, "kind": "short", "ts": core.iso(when), "made": core.iso(self.now[0]), "status": "POSTED", "sec": 30, "turns": ""}]); return True
+        self.go(1.0); sid = f"SH{fid}x{n}"; pay(sid, 30.0 if n == 1 else 6.0, self.now[0])
+        core.store().append("Specials", [{"id": sid, "kind": "short", "format": STR.FORM, "title": sid, "ts": core.iso(self.now[0]), "made": core.iso(self.now[0]), "status": "MADE", "yt_id": "", "sec": 30, "slate": f"{ST.MARK}{fid}.{n}", "turns": f"story_scene_of={fid};story_scene={n}"}])
+        st["made"].append({"ep": sid, "scene": n, "at": core.iso(self.now[0]), "lid": fid}); SC._keep(fid, st, self.now[0]); return True
+    def put_up(self):
+        now = self.now[0]
+        for row in [r for r in core.store().rows("Specials") if r.get("kind") == "short" and not r.get("yt_id")]:
+            sid = row["id"]
+            if REL._near(sid, now) or REL._same_day(sid, now) or SC.post_wait(row, now): continue
+            core.store().append(LAD.TAB, [{"id": sid, "yt_id": f"y{sid}", "state": "POSTED", "posted": core.iso(now)}]); core.store().update("Specials", "id", sid, {"yt_id": f"y{sid}", "status": "POSTED"}); self.shorts.append((sid[2:].split("x")[0], now))
 
     # --- the clock
     def run(self):
@@ -96,7 +96,7 @@ class Play:
                 if what: last = now; self.jobs.append((now, what))
                 if what == "film": CF.run(now)
                 if what == "line": CF.line_ahead(now)
-            self.now[0] = max(self.now[0], now + H)
+            self.now[0] = max(self.now[0], now + H); self.put_up()
         return self
 
     # --- what came out
@@ -121,7 +121,7 @@ def free(): return sum(1 for r in core.store().rows("Cost_Log") if r["provider"]
 
 def test_january_fifteen_february_sixteen_with_one_lost_film(monkeypatch, setting):
     p = Play(monkeypatch, setting, lost=("P06",), february=515.0).run(); laws(p)      # 515 + two Shorts = the plan's Rs 575 a film in February
-    assert p.out(1)[0] == 15 and p.out(2)[0] == 16 and all(27 <= p.out(m)[1] <= 30 for m in (1, 2)), p.told()      # the long films to the number; of the Shorts never fewer than 27 (28 in January since the further Shorts pass one door)
+    assert p.out(1)[0] == 15 and p.out(2)[0] == 16 and all(3 * p.out(m)[0] - 6 <= p.out(m)[1] <= 3 * p.out(m)[0] for m in (1, 2)), p.told()      # the long films to the number; of the Shorts all three of each film but those whose day lies in the next month
     assert 13000 <= p.rupees(1) <= 13900 and 11000 <= p.rupees(2) <= 12100, p.told()
     assert [f"{t:%a}" for t, _f in p.films(2)] == ["Tue", "Thu", "Sat", "Sun"] * 4 and free() >= 10 and p.line_h > 20      # directed on the free credit: 6 without the line
 
