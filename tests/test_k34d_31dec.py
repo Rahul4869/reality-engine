@@ -24,22 +24,10 @@ def four_worlds():
 
 
 # ------------------------------------------------------------------ 1: a counting rule never throws good ideas away
-def test_an_answer_with_four_worlds_keeps_its_ideas_and_asks_once_for_the_missing_ones():
-    ask = asker({"ideas": four_worlds()}, {"ideas": [FIGHT, idea("What If You Slept In The Same Desert Twice", "to see it again", "survival", "free")]})
+def test_an_answer_with_four_worlds_keeps_its_ideas_and_no_second_call_is_paid_for_it():      # K83: fewer than five worlds is petty: no second call
+    ask = asker({"ideas": four_worlds()}, {"ideas": [FIGHT]})
     stand, out = CI.make(["to make it out alive"], ask)
-    titles = [i["title"] for i in stand]
-    assert all(i["title"] in titles for i in four_worlds()) and FIGHT["title"] in titles and len(ask.calls) == 2, (titles, out)
-    assert "What If You Slept In The Same Desert Twice" not in titles      # only ideas of a missing world are taken from the second ask
-    more = ask.calls[1]["prompt"]
-    assert all(w in more for w in ("survival", "escape", "throne", "school")) and "THE WISHES:" in more
-    assert not any("five worlds" in why for _t, why in out)
-
-
-@pytest.mark.parametrize("second", [{}, ValueError("unreadable"), CW.Held("money: no room")])
-def test_when_the_second_ask_brings_nothing_what_is_there_goes_on(second):
-    ask = asker({"ideas": four_worlds()}, second)
-    stand, out = CI.make(["to make it out alive"], ask)
-    assert len(stand) == 6 and len(ask.calls) == 2 and not any("five worlds" in why for _t, why in out), out
+    assert [i["title"] for i in stand] == [i["title"] for i in four_worlds()] and len(ask.calls) == 1 and not any("five worlds" in why for _t, why in out), out
 
 
 def test_five_worlds_and_three_forms_are_asked_once():

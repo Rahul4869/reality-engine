@@ -167,7 +167,7 @@ def test_world_and_form_go_with_the_idea_through_the_pitch_the_row_and_a_new_tit
     assert stand[0]["world"] == "survival" and stand[0]["form"] == "survive"
     assert "survival" in stand[0]["pitch"] and "survive" in stand[0]["pitch"], stand[0]["pitch"]
     monkeypatch.setattr(CI, "_title_rules", lambda t: ["too long"] if "Desert" in t else [])
-    first = [SURV, ESC, THRONE]
+    first = [SURV]      # K83: a new title is asked for only where no idea of the answer keeps the title rules
     ask = lambda role, prompt, step="", **k: {"titles": ["What If You Crossed The Burning Sands Alone"]} if step == "titles" else {"ideas": first}
     stand2, _o = CI.make(["to make it out alive"], ask)
     retitled = [i for i in stand2 if i["title"].startswith("What If You Crossed")]
