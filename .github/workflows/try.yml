@@ -1,0 +1,43 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p out fonts; pip install -q -c constraints.txt numpy opencv-python-headless; export WI_FAKE=1 PYTHONUTF8=1; echo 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 | base64 -d | gunzip > tests/test_zz_own60t.py; timeout 3000 python -m pytest -q -s --tb=short -p no:cacheprovider tests/test_zz_own60t.py 2>&1 | grep -E \"^(cells|FILM|TOLD|E |FAILED)|passed|failed\"'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
