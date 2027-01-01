@@ -20,14 +20,26 @@ RING_S = 0.25                                     # the film's sound comes up so
 BED_DB, BED_ALONE_DB = -14.0, -4.0                # the film's own sound under the sentence; where no sentence is said
 LOOK_ROLE, LOOK_TOKENS, LOOK_MOST = "flash", 300, 5
 MOVE_LEAST = 1.5                                  # mean change of grey level between pictures a quarter second apart: under it the window does not move clearly (ESTIMATED on drawn test pictures)
+WENT_DAYS = 7                                     # who goes on from a Short to its film is counted for so many days
 LEAVE_N, LEAVE_SHARE = 5, 0.5                     # five shown Shorts in a row where most who reached the teaser left within its first second: it becomes LEARNED_S
 WORDS_Y, WORDS_PX = 1285, 96                      # the one line's foot row and its largest size: under a face, over the captions, inside the free width
+ASK_WORDS, ASK_TAKES, TOLD_MOST, REST_MOST = 8, 0.58, 900, 1500      # the question in letters: its most words, its part of the teaser (FULL FILM has the rest); the letters of this Short's own text and of the film's other lines the look reads
+ASK_ROW = 18                                      # a question longer than so many letters stands in two rows
 LEARN_KIND, LEARN_ID = "filmteaser", "length"     # its row on tab Stories: {"short": true, "since": the hour it was said}
 DANGER = frozenset("danger dangerous trap fire burn burning crash fall falling collapse explode explosion drown drowning dying die dies dead kill killed storm flood poison bomb monster hunt hunted chase chased caught lost trapped alone dark sink sinking".split())
 SOLVED = frozenset("safe saved solved fixed over finally rescued escaped survived answer because".split())
 PRONOUN = frozenset("he she it that him her his its they them their this".split())
-LOOK_SYS = ("From numbered lines a film's narrator speaks, pick the ONE that makes a stranger who never saw the film want to see it: understood alone, a question or a danger it does not solve. "
-            'Answer ONLY with JSON: {"pick": the number, or null when none is good}.')
+COMMON = frozenset(("who what why when where how which whose whom will would can could should shall may might must do does did is are was were be been being am has have had not no yes never ever "
+                    "a an the and or but if of in on at to from for with without by into onto out off up down over under after before about than then so as "
+                    "i me my we us our you your yours he she it they him her his hers its them their theirs this that these those one ones "
+                    "only just still really even again next first last left else more most much many all any some every other another own same now here there "
+                    "anyone anybody everyone everybody someone somebody nobody nothing something anything everything "
+                    "know knows known happen happens happened cost costs pay pays paid say says said tell tells told want wants take takes took get gets got make makes made "
+                    "go goes went gone come comes came keep keeps find finds found mean means need needs stop stops let lets give gives gave truth secret price real true").split())      # what is no name and no thing: the rest of a question must stand in the film
+LOOK_SYS = ("A stranger has just seen this Short out of a film and nothing else. From the numbered lines the film's narrator speaks, pick the ONE that raises a NEW question for that stranger: understood alone, "
+            "a question or a danger it does not solve, and not one the Short has already answered. When none does, write \"line\" yourself: ONE question of at most 8 words in simple English that the Short leaves open and the film "
+            "answers (who, what it costs, what nobody knows), made only of people and things in the film's lines below, the answer not given away, not the film's title. "
+            'Answer ONLY with JSON: {"pick": the number or null, "line": "the question, or empty when you picked"}.')
 
 
 def on(): return S("SCENE_TEASER_ON", bool)
@@ -91,6 +103,33 @@ def learned_short(now=None, rows=None):
     return short
 
 
+def went(key, rows):
+    """How many went on from this Short to its film: the film's views through the link in the Shorts player (SHORTS_CONTENT_LINKS, read day by day for every film already), from this Short's public day to the next Short of the
+    same film, at most WENT_DAYS days. None = the film's sources are not read, or it has none. YouTube counts that link only where it is set on the Short in Studio: without it this is 0, whatever the teaser does."""
+    from whatifs import brain as BR, scenecut as SC
+    from whatifs.core import safe_rows
+    sp = {str(r.get("id")): r for r in safe_rows("Specials")}; lid = SC.scene_of(sp.get(str(key)) or {}); day = lambda r: BR.pacific_date(parse_iso(r.get("published")))
+    film = next((r for r in rows if lid and str(r.get("video_key")) == lid), None); own = next((r for r in rows if str(r.get("video_key")) == str(key)), None)
+    if not film or not own or not str(film.get("sources") or "").strip() or not parse_iso(film.get("published")) or not parse_iso(own.get("published")): return None
+    a = (day(own) - day(film)).days; later = [(day(r) - day(film)).days for r in rows if r is not own and r.get("kind") == "short" and parse_iso(r.get("published")) and SC.scene_of(sp.get(str(r.get("video_key"))) or {}) == lid]
+    b = min([a + WENT_DAYS, *(d for d in later if d > a)])
+    return sum(int(d[1]) for d in json.loads(film["sources"]).get("SHORTS_CONTENT_LINKS") or [] if a <= int(d[0]) < b)
+
+
+def went_line(rows):
+    """The weekly mail: of 1,000 views of a Short how many went on to its film, with a question in letters on its teaser and without one; [] until LEAVE_N Shorts of each kind are read and somebody went."""
+    from whatifs.core import safe_rows
+    turn = {str(r.get("id")): str(r.get("turns") or "") for r in safe_rows("Specials")}; got = {"1": [], "0": []}
+    for r in rows:
+        m = re.search(r"(?:^|;)tease_ask=([01])", turn.get(str(r.get("video_key")), ""))
+        try: n = json.loads(r.get("held") or "{}").get("went"); v = sum(float(d[1]) for d in json.loads(r.get("days") or "[]"))
+        except (ValueError, TypeError, AttributeError): continue
+        if m and n is not None and v: got[m[1]].append((n, v))
+    if min(map(len, got.values())) < LEAVE_N or not any(n for x in got.values() for n, _v in x): return []
+    per = {k: 1000 * sum(n for n, _v in x) / sum(v for _n, v in x) for k, x in got.items()}
+    return [f"Of 1,000 views of a Short {per['1']:.1f} went on to its film where its teaser asks a question in letters, {per['0']:.1f} where it does not"]
+
+
 def start(video_key):
     """The second a Short's teaser begins, from its row (turns tease_at), 0 = it has none."""
     try:
@@ -142,22 +181,62 @@ def sentences(script, voice, p, used=(), film_s=None, most=SAY_S[1]):
     return out[:LOOK_MOST]
 
 
-def look(cands, lid, long_title="", ask=None):
-    """ONE cheap look picks the best sentence or none: (line or None, asked). Booked in the film's own stop; no room or a failed call = none."""
-    if not cands: return None, False
+def _root(w):
+    """A word without its ending, so that kettle's and kettles are the kettle."""
+    w = re.sub(r"'s?$", "", w.lower()); w = w[:-3] + "y" if w.endswith("ies") and len(w) > 4 else re.sub(r"(?<=\w{3})(ing|ed|es|s)$", "", w); return w.rstrip("e") or w
+
+
+def told(script, p):
+    """What this Short itself says, in a few lines."""
+    lines = script.get("lines") or []; mine = [p["w"]] if p.get("pre") and isinstance(p.get("w"), int) else []; mine += [k for k in range(int(p.get("i", 0)), int(p.get("j", -1)) + 1) if k not in mine]
+    return "\n".join(str(lines[k].get("say") or "").strip() for k in mine if 0 <= k < len(lines))
+
+
+def _open_lines(script, voice, film_s=None):
+    """The numbers of the film's lines a teaser may lean on: the first four fifths, none that gives its answer."""
+    from whatifs import scenecut as SC
+    at = SC.times(voice); end = film_s or max([b for _a, b in at.values()] or [0.0])
+    return [k for k, l in enumerate(script.get("lines") or []) if k in at and at[k][1] <= EARLY * end and not (l.get("answer") or l.get("pay") or l.get("climax"))]
+
+
+def rest(script, voice, p, film_s=None):
+    """The film's other lines the look may make its question of: what follows this Short first, then what came before it, at most REST_MOST letters."""
+    i, j = int(p.get("i", 0)), int(p.get("j", -1)); free = [k for k in _open_lines(script, voice, film_s) if not i <= k <= j]; out, n = [], 0
+    for k in [k for k in free if k > j] + [k for k in free if k < i]:
+        say = str(script["lines"][k].get("say") or "").strip(); n += len(say) + 1
+        if n > REST_MOST: break
+        out.append(say)
+    return "\n".join(out)
+
+
+def question(text, script, voice, p, title="", taken=(), film_s=None):
+    """The look's own question when the program lets it stand, else "": one question of at most ASK_WORDS words, every name and thing of it in the film's first four fifths, not the title, not said in this Short, not asked by another one."""
+    from whatifs import packaging as PK
+    q = " ".join(str(text or "").split()) if isinstance(text, str) else ""; w = _words(q); bare = lambda x: " ".join(_words(x)).lower()
+    if not q.isascii() or not re.fullmatch(r"[A-Za-z0-9 ,'-]+\?", q) or not 3 <= len(q.split()) <= ASK_WORDS: return ""
+    lines = script.get("lines") or []; has = {_root(x) for k in _open_lines(script, voice, film_s) for x in [*re.findall(r"[A-Za-z0-9']+", str(lines[k].get("say") or "")), *_words("" if _narrator(lines[k].get("who")) else lines[k].get("who"))]}
+    if any(x.lower() not in COMMON and _root(x) not in has for x in re.findall(r"[A-Za-z0-9']+", q)): return ""
+    if bare(q) in {bare(title), *map(bare, taken)} or f" {bare(q)} " in f" {bare(told(script, p))} " or PK.ad_risk(q): return ""
+    return q if w else ""
+
+
+def look(cands, lid, long_title="", ask=None, told="", rest=""):
+    """ONE cheap look picks the best sentence, or writes the question no sentence asks: (line or None, asked, its question or ""). It reads what this Short has told. Booked in the film's own stop; no room or a failed call = neither."""
+    if not cands and not rest: return None, False, ""
     from whatifs import comicfilm as CF, comicwrite as CW, governor as G, models as M, scenecut as SC
-    prompt = f"Film: {long_title or 'untitled'}\n" + "\n".join(f"[{n}] {c['text'][:200]}" for n, c in enumerate(cands))
+    prompt = (f"Film: {long_title or 'untitled'}\nThis Short tells:\n{told[-TOLD_MOST:]}\n\nThe narrator's lines to pick from:\n" + ("\n".join(f"[{n}] {c['text'][:200]}" for n, c in enumerate(cands)) or "none")
+              + f"\n\nOther lines of the film:\n{rest}")
     try: need = CW.most(LOOK_ROLE, LOOK_SYS, prompt, LOOK_TOKENS)
     except Exception: need = CW.price(LOOK_ROLE, LOOK_TOKENS)
-    if CF._had(lid) + need > SC._film_stop(lid) + 1e-9: log(f"teaser of {lid}: no room in the film's stop for its look: no sentence", "INFO", lid); return None, False
+    if CF._had(lid) + need > SC._film_stop(lid) + 1e-9: log(f"teaser of {lid}: no room in the film's stop for its look: no sentence", "INFO", lid); return None, False, ""
     ok, why = G.extras_allowed(need, kind="film", ref=lid)
-    if not ok: log(f"teaser of {lid}: no look ({scrub(why)[:100]}): no sentence", "INFO", lid); return None, False
+    if not ok: log(f"teaser of {lid}: no look ({scrub(why)[:100]}): no sentence", "INFO", lid); return None, False, ""
     try:
         raw = ask(LOOK_ROLE, LOOK_SYS, prompt) if ask else M.ask(LOOK_ROLE, LOOK_SYS, prompt, want_json=True, max_tokens=LOOK_TOKENS, temperature=0.2, episode=lid, fake_key="filmteaser_look")
-        d = M.parse_json(raw) if isinstance(raw, str) else raw; n = d.get("pick") if isinstance(d, dict) else None
-        return (cands[n]["line"] if isinstance(n, int) and not isinstance(n, bool) and 0 <= n < len(cands) else None), True
+        d = M.parse_json(raw) if isinstance(raw, str) else raw; d = d if isinstance(d, dict) else {}; n = d.get("pick")
+        return (cands[n]["line"] if isinstance(n, int) and not isinstance(n, bool) and 0 <= n < len(cands) else None), True, d.get("line") or ""
     except Exception as x:
-        log(f"teaser of {lid}: its look failed ({type(x).__name__}: {scrub(x)[:100]}): no sentence", "WARN", lid); return None, True
+        log(f"teaser of {lid}: its look failed ({type(x).__name__}: {scrub(x)[:100]}): no sentence", "WARN", lid); return None, True, ""
 
 
 # ------------------------------------------------------------------ the picture
@@ -313,25 +392,38 @@ def unit(t, voice, script, total):
     return {"line": int(t["line"]), "who": u.get("who") or "", "text": str(script["lines"][int(t["line"])]["say"]), "start": words[0]["s"], "end": words[-1]["e"], "words": words}
 
 
-def words_line(t, total):
-    """The one line on screen, as scenecut.captions takes a small writing: (from, to, words, x, y, anchor)."""
-    name = " ".join(str(S("CHANNEL_NAME") or "").split()); text = f"FULL FILM: {name.upper()}" if name else "FULL FILM ON YOUTUBE"
+def _letters(text, a, b):
+    """Words over the teaser's scene, as scenecut.captions takes a small writing: (from, to, words, x, y, anchor). Each row stays inside the free width: the right 15 per cent holds the apps' buttons."""
     from whatifs import scenecut as SC, shortab as AB
-    W, H = SC.SIZE; px = AB._fit(text, WORDS_PX, W - 2 * SC.EDGE, W, H, AB.measure(H))      # one line inside the free width: the right 15 per cent holds the apps' buttons
-    return (round(total, 3), round(total + t["s"], 3), f"{{\\fs{px}\\b1\\1a&H00&\\3a&H00&\\bord5}}{text}", 540, WORDS_Y, 2)
+    W, H = SC.SIZE; m = AB.measure(H); rows = SC._two_rows(text) if len(text) > ASK_ROW and text.endswith("?") and " " in text else text
+    px = min(AB._fit(r, WORDS_PX, W - 2 * SC.EDGE, W, H, m) for r in rows.split("\\N"))
+    return (round(a, 3), round(b, 3), f"{{\\fs{px}\\b1\\1a&H00&\\3a&H00&\\bord5}}{rows}", 540, WORDS_Y, 2)
+
+
+def asks(t):
+    """The question that stands in letters on this teaser: only where no narrator speaks, and only with the time to read it."""
+    return str(t.get("ask") or "") if t.get("way") and t.get("line") is None and float(t.get("s") or 0) >= LEAST_S else ""
+
+
+def words_line(t, total):
+    """The film's name on screen, to the teaser's last picture; a question stands in its place before it."""
+    name = " ".join(str(S("CHANNEL_NAME") or "").split())
+    return _letters(f"FULL FILM: {name.upper()}" if name else "FULL FILM ON YOUTUBE", total + (float(t["s"]) * ASK_TAKES if asks(t) else 0.0), total + t["s"])
 
 
 def turns(p):
-    """What the row keeps of it in its turns: ;tease=a|b|c;tease_at=its start second;tease_line=the film's line used ('' = none)."""
+    """What the row keeps of it in its turns: ;tease=a|b|c;tease_at=its start second;tease_line=the film's line used ('' = none);tease_ask=1 where a question of its own stands in letters, else 0."""
     t = (p or {}).get("tease") or {}
     if not t.get("way"): return ""
-    return f";tease={t['way']};tease_at={t['at']:.2f};tease_line={'' if t.get('line') is None else t['line']}"
+    return f";tease={t['way']};tease_at={t['at']:.2f};tease_line={'' if t.get('line') is None else t['line']};tease_ask={1 if asks(t) else 0}"
 
 
 def small(p):
-    """The one line on screen, in the list scenecut.captions takes ([] = no teaser)."""
+    """What stands in letters on the teaser, in the list scenecut.captions takes ([] = no teaser): its question, then the film's name."""
     t = (p or {}).get("tease") or {}
-    return [words_line(t, float(t["at"]))] if t.get("way") else []
+    if not t.get("way"): return []
+    at, name = float(t["at"]), words_line(t, float(t["at"])); q = asks(t)
+    return [_letters(q.upper(), at, name[0]), name] if q else [name]
 
 
 def extra(p):
@@ -360,9 +452,10 @@ def plan(lid, st, p, long_, script, voice, src, total, keep=None, now=None, ask=
     if "look" not in t:      # ONE look a Short, kept before anything else: a job killed after it never asks again
         used = [x["kept"]["tease"]["line"] for x in st.get("made") or [] if isinstance(x.get("kept"), dict) and isinstance(x["kept"].get("tease"), dict) and x["kept"]["tease"].get("line") is not None]
         cands = sentences(script, voice, p, used, film_s, most=min(room, MOST_S) - LEAD_S - TAIL_S if not learned else L - LEAD_S - TAIL_S)
-        k, asked = look(cands, lid, str(long_.get("title") or ""), ask=ask)
+        title = str(long_.get("title") or ""); k, asked, own = look(cands, lid, title, ask=ask, told=told(script, p), rest=rest(script, voice, p, film_s))
+        others = [x["kept"]["tease"].get("ask") or "" for x in st.get("made") or [] if x.get("ep") != p.get("ep") and isinstance(x.get("kept"), dict) and isinstance(x["kept"].get("tease"), dict)]
         c = next((c for c in cands if c["line"] == k), None)
-        t = dict(t, look={"asked": asked, "of": len(cands)}, line=k if c else None, t0=c["t0"] if c else None, t1=c["t1"] if c else None)
+        t = dict(t, look={"asked": asked, "of": len(cands)}, line=k if c else None, t0=c["t0"] if c else None, t1=c["t1"] if c else None, ask="" if c else question(own, script, voice, p, title, others, film_s))
         p["tease"] = t; keep and keep()
     if t.get("line") is not None and not learned: L = min(room, MOST_S, max(L, float(t["t1"]) - float(t["t0"]) + LEAD_S + TAIL_S))
     if t.get("line") is not None and float(t["t1"]) - float(t["t0"]) + LEAD_S + TAIL_S > L + 1e-6: t = dict(t, line=None, t0=None, t1=None)

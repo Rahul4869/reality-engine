@@ -187,7 +187,9 @@ def _read(row, marks, t, now, rows):
                 from whatifs import filmteaser as FT, storyshort as ST
                 sec = _n(next((r.get("sec") for r in core.safe_rows("Specials") if str(r.get("id")) == str(row.get("video_key"))), 0)); at = _points(y, t, sec, round(sec * ST.turn_of(row.get("video_key")), 1), now, **({"tease": tz} if (tz := FT.start(row.get("video_key"))) else {}))
             except Exception as e: at = {}; log(f"lifetime: where the viewers of {y} were at second 3 was not read: {scrub(e)[:120]}", "WARN")
-            if at: out["held"] = json.dumps(at)
+            try: gone = FT.went(row.get("video_key"), rows) if at else None
+            except Exception as e: gone = None; log(f"lifetime: who went on from {y} to its film was not read: {scrub(e)[:120]}", "WARN")
+            if at: out["held"] = json.dumps(at if gone is None else dict(at, went=gone))
             if at.get("3") is not None: out["at3"] = at["3"]
     out.update(days=json.dumps(shape(table)), covered=covered, best=max([d[1] for d in table] or [0]), state=state, verdict=words, closed=iso(now) if end else "")
     if src is not None: out["sources"] = json.dumps({k: shape([d for d in v if 0 <= d[0] < LAST]) for k, v in src.items()})
@@ -212,11 +214,12 @@ STAYED_DAYS, STAYED_MOST = 10, 3      # the weekly line: the Shorts of the last 
 
 def stayed_line(now=None):
     """The weekly mail: who stayed on the newest Shorts, by the stand-in. [] while none has the views a share needs."""
+    from whatifs import filmteaser as FT
     now = now or now_utc(); name = {str(r.get("id")): " ".join(str(r.get("title") or "a Short").split())[:55] for r in core.safe_rows("Specials")}; got = []
     for r in sorted(store().rows(TAB), key=lambda r: str(r.get("published")), reverse=True):
         t = parse_iso(r.get("published")); s = standin(r) if t and now - dt.timedelta(days=STAYED_DAYS) <= t <= now else {}
         if s: got.append(f"\"{name.get(str(r.get('video_key')), 'a Short')}\" {s['glance']} of 100 watched past the first moment" + (f", {s['at3']} of 100 were still there at second 3" if s["at3"] != "" else ""))
-    return ["Who stayed on the newest Shorts, by a stand-in (YouTube shows its own figure only in Studio): " + "; ".join(got[:STAYED_MOST])] if got else []
+    return ["Who stayed on the newest Shorts, by a stand-in (YouTube shows its own figure only in Studio): " + "; ".join(got[:STAYED_MOST])] + FT.went_line(store().rows(TAB)) if got else []
 
 def _owed(row, age, now):
     """Is this video's daily series due? From two days old (YouTube is 48 to 72 hours late), daily to DAILY_TO, then weekly, and daily again once its last read is due."""
