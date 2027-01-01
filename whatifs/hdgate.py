@@ -196,7 +196,10 @@ def finish(vid, wait_s=0, now=None):
         else:
             n = None; _read_ok(vid); act, _m = short_step(up, got, t, cap)
             if got.get("privacy") == "public": act = "public"      # JOB K33 c: opened by hand: written down now, so that a later private is never undone
-            if act in ("public", "cap"): go_public(vid, t, act); break
+            if act in ("public", "cap"):
+                ok, why = go_public(vid, t, act)
+                if not ok and not str(why).startswith("blocked") and _mins(up, t) >= cap: log(f"HD gate: {vid} is {_mins(up, t)} min on the channel and still private: {scrub(why)[:160]}", "WARN")      # 1 Jan 2027: a Short stayed private for days and no log said why
+                break
         if left <= 0: break
         time.sleep(REL.POLL_S); left -= REL.POLL_S; t = t + dt.timedelta(seconds=REL.POLL_S)
     r = row(vid) or {}

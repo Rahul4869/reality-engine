@@ -175,7 +175,7 @@ def came_out(life):
     for r in rows("Cost_Log"): month[str(r.get("ts"))[:7]] += float(r.get("inr") or 0)
     cids = collections.Counter(r.get("cid") for r in rows("Cost_Log") if r.get("cid"))
     stories = rows("Stories"); runs = w.runs
-    out = {"play": life.name, "said": life.special["said"], "days": life.days, "first_day": FIRST_DAY,
+    out = {"play": life.name, "gate": [[r.get(k) for k in ("vid", "kind", "uploaded", "state", "public_at", "note")] for r in rows("HD_Wait")], "channel": {k: [(v.get("status") or {}).get("privacyStatus"), v.get("at"), v.get("public_at")] for k, v in w.videos.items()}, "said": life.special["said"], "days": life.days, "first_day": FIRST_DAY,
            "ideas": collections.Counter(str(r.get("kind")) + ":" + str(r.get("state")) for r in stories),
            "long_made": len(longs), "long_public": sum(1 for v in longs if v.get("public_at")), "long_public_days": sorted(L.day_of(v["public_at"]) for v in longs if v.get("public_at")),
            "shorts_made": len(shorts), "shorts_public": sum(1 for v in shorts if v.get("public_at")), "posts": collections.Counter(p.get("where", "?") for p in getattr(w, "posts", []) if isinstance(p, dict)),
