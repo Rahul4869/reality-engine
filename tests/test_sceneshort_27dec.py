@@ -388,4 +388,6 @@ def test_6_cleanup_work_and_drive_intermediates(tmp_path, setting, monkeypatch):
         assert not (wd / junk).exists(), f"{junk} left behind in {wd}"
     # Drive intermediates for ep cleaned up via setfilm.clean -> publish.drive_delete
     silent_id = SF._rows({"id": ep})["silent"]["short_id"]
-    assert silent_id in deleted
+    assert silent_id not in deleted      # 1 Jan 2027: kept for the film judge's one mend (scenemend), until he has spoken, KEPT_D days at most
+    from whatifs import scenemend as MEND
+    assert MEND.tidy(NOW + dt.timedelta(days=MEND.KEPT_D)) == 1 and silent_id in deleted and MEND.tidy(NOW + dt.timedelta(days=MEND.KEPT_D)) == 0

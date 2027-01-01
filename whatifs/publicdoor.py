@@ -736,7 +736,7 @@ def _mended(sid, ev, kind="short"):
     try:
         if kind == SETFILM: from whatifs import setfilm as SF; return SF.again(sid, (ev or {}).get("why") or "")
         from whatifs import storyrun as STR
-        return STR.again(sid, (ev or {}).get("why") or "")
+        return STR.again(sid, (ev or {}).get("why") or "", ev)
     except Exception as x: log(f"Short {sid} was not mended after the judge's no ({scrub(x)[:160]})", "WARN", sid); return ""
 
 

@@ -2,6 +2,8 @@
  "SCENE_QUESTION_ON": "Job 96: its trace is the standing line in every scene Short's file (stand.png in its work folder); it adds words on the picture and is no law of the paper this check counts",
  "PAPERMEND_ON": "its own row is its trace: the note of the row (tab Stories, kind papermend) says the day, the lines changed and every refusal; it is no law of the paper this check counts",
  "BUILDUP_ON": "Job 93: its trace is the sound plan of each painted film (whence build) and the film's own sound; it adds a sound before a moment the paper already holds and is no law of the paper this check counts",
+ "PIECE_MARKS_ON": "Job 88: its trace is the film's scene-cut row (its marks, kept once a film) and the made pieces under SCENE_ON; it chooses which lines a piece holds and is no law of the paper this check counts",
+ "PIECE_LOOK_ON": "Job 88: its trace is a piece left out on record (its made row says a stranger could not tell it) under SCENE_ON; it is no law of the paper this check counts",
  "FILM_MUSIC_MADE_ON": "its own trace: each piece is kept with its film (made row music) and named on tab Stories (kind music_piece), its fault on the film's paper; no key, no money or a bad piece = the library by rule, so a film without it is no fault",
  "CARDS_TO_WRITER_ON": "the cards stand before the writer as hints (craft.hints) and cell CARDS_SHOWN is their trace; they are no law of the paper this check counts",
  "COMMENT_TURNS_ON": "it shapes the channel's comment under a public film (ladder.next_turn) and is no law of the paper this check counts",
@@ -87,6 +89,7 @@
  "CUTMAP_VIDEO_SCAN": "existing TRUE cell outside the story, look, sound, thumbnail, learning and repair laws this check watches",
  "DASH_ON": "existing TRUE cell outside the story, look, sound, thumbnail, learning and repair laws this check watches",
  "DASH_TIDY_ON": "existing TRUE cell outside the story, look, sound, thumbnail, learning and repair laws this check watches",
+ "MONDAY_ON": "it orders the papers that lie ready and keeps its choice on its own row once a week; a week with an empty shelf is no fault",
  "SEND_HOT_ON": "it reads how often a reel was sent on and marks the hot ones on the film's own signals; a week without a hot reel is no fault",
  "SHELF_ON": "its trace is the film's own row of the click rules (comicclick, shelf: what was seen of each cover, whether the second or a new one went up); too few real covers to be had = the first cover goes, which is no fault",
  "WAKE_ON": "it acts only on a day when an old film of ours fits one of this week's waves: a week without its mark is no fault; what it did stands on the film's day-two row (wakes)",
@@ -405,5 +408,6 @@
   "PAINT_CONTACT_ON": "a drawing switch of paintlive/paintseat: figures are seated in light, ground and water while a frame is drawn, a film holds no mark of it",
   "ODD_MINUTE_ON": "it is no law of a film's paper this check counts: the planned hour itself shows it (never a quarter mark), and whatifs/reachhelps.py writes its line on the log tab; decided.json holds 35 entries at most (tests/test_decided_28dec.py) and was at 32",
   "IDEA_JUDGE_CHECK_ON": "it runs once for a model and wording of the judge and then has nothing to do for weeks, so no weekly mark is owed: its row on tab Stories says what it found; decided.json holds 36 entries at most (tests/test_decided_28dec.py)",
-  "WHO_WATCHES_ON": "who watches each long film (age and sex) stands on its row of tab Stories, kind whowatches; tests/test_whowatches_1jan.py proves it, a film holds no mark of it"
+  "WHO_WATCHES_ON": "who watches each long film (age and sex) stands on its row of tab Stories, kind whowatches; tests/test_whowatches_1jan.py proves it, a film holds no mark of it",
+ "SCENE_TEASER_ON": "its own trace is on each Short's row (turns tease=a|b|c, tease_at, tease_line) and the Short's paper keeps why none was made (scenecut p tease no); decided.json holds 36 entries at most (tests/test_decided_28dec.py)"
 }

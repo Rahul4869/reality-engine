@@ -89,9 +89,15 @@ def _direct(notes=""):
     return FP.direct(rows, [(0, 4.5), (4.5, 9.0)], None, None, ask, notes)["scenes"]
 
 
+class _NoStop:
+    """The stand-in for the film's money stop (paintplan._PaintPurse): it takes what the real one takes, and its door is the ask itself."""
+    def __init__(self, *a): pass
+    def door(self, ask): return ask
+
+
 def test_a_place_seen_twice_keeps_the_first_words(monkeypatch):
     from whatifs import comicwrite as CW, paintplan as PP
-    monkeypatch.setattr(PP, "_PaintPurse", lambda m: m); monkeypatch.setattr(CW, "ask_read", lambda purse, ask, step, system, prompt, reader: reader(ask(step, system, prompt)))
+    monkeypatch.setattr(PP, "_PaintPurse", _NoStop); monkeypatch.setattr(CW, "ask_read", lambda purse, ask, step, system, prompt, reader: reader(ask(step, system, prompt)))
     assert [s["place"] for s in _direct()] == ["a grey stone tower at dawn"] * 2
     assert [s["place"] for s in _direct("THIS FILM'S KIND: TIME. Then and now.")] == ["a grey stone tower at dawn", "a golden tower at noon"]
 
@@ -112,7 +118,7 @@ def test_the_director_favours_another_side_in_another_film(monkeypatch):
     from whatifs import comicwrite as CW, paintplan as PP
     seen = []
     def heard(purse, ask, step, system, prompt, reader): seen.append(system); raise RuntimeError("stop here")
-    monkeypatch.setattr(PP, "_PaintPurse", lambda m: m); monkeypatch.setattr(CW, "ask_read", heard)
+    monkeypatch.setattr(PP, "_PaintPurse", _NoStop); monkeypatch.setattr(CW, "ask_read", heard)
     for turn in range(6):
         with pytest.raises(RuntimeError): FP.direct([{"say": "Go."}], [(0, 4.0)], None, None, None, turn=turn)
     assert all(f"often {FP.SIDES[k]}" in s for k, s in enumerate(seen)) and all(len(s) <= len(FP.DIRECTOR + FP.asked()) + len("\nSOUNDS: " + ", ".join(PP.hit_names())) + 2 for s in seen)

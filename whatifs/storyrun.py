@@ -664,11 +664,16 @@ def _mended(st, sc, made, gf, v, pl, got, rec, ep, wd, notes, m=None):
     ST.reopened(two, ep, [*notes, m["said"]]); log(f"Short {ep}: {m['said']}; judged again: {'whole' if gf2['ok'] else 'still held'}", episode=ep)
     return two, dict(ST.script(two), story_notes=notes, frame_zero=sc.get("frame_zero")), film2, gf2
 
-def again(ep, why):
+def again(ep, why, ev=None):
     """THE FILM JUDGE SAID NO (publicdoor.sweep) to a made story film nobody can see yet: when it is for ONE thing that can be mended, that is made once more from the film's own archives (_mended), out of the film's own money, and the new file takes the
     place of the old one on its record. Its path, for the judge's second look, or "" - it is no such film, it was mended before, or it is not whole yet."""
     from whatifs import governor as G, ladder as LAD, release as REL, remake as RMK, shorts2 as SH, storypics as PICS
     no = re.findall(r"(\w+) is a no", str(why)); rec = next((dict(r) for r in store().rows("Specials") if r.get("id") == ep), None); step = LAD.row(ep) or {}
+    if rec and ST.told(rec) and RMK.on() and not SH.on_youtube(rec):
+        from whatifs import scenecut as SC
+        if SC.scene_of(rec):      # 1 Jan 2027: a Short out of a long film has no footage of its own: it is mended from its kept picture
+            from whatifs import scenemend as MEND
+            return MEND.again(rec, why, ev)
     if not rec or not ST.told(rec) or not RMK.on() or len(no) != 1 or no[0] not in ("look_ok", "ends_clean") or not step.get("footage") or SH.on_youtube(rec): return ""
     steps = {**RMK._steps(rec), **(SH._STEPS_SEEN.get(ep) or {})}
     if steps.get("remake"): log(f"Short {ep}: the film judge said no, and it was mended once already", "WARN", ep); return ""

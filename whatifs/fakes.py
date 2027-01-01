@@ -654,6 +654,35 @@ def _fake_comic_wish(prompt):
         except ValueError: continue
     return json.dumps({"wish": "to be seen"})
 
+def _fake_piecemarks(prompt):
+    """Job 88: the offline writer marks the little stories of the lines in the prompt (scenecut.marks_of): runs of whole lines in one or two places, 25 to 45 s, never on a question, never the film's end, never sharing a line."""
+    rows = []
+    for m in re.finditer(r"^\[(\d+)\] \(([^,]*), ([0-9.]+)-([0-9.]+) s\) (.*)$", prompt, re.M):
+        rows.append((int(m.group(1)), m.group(2), float(m.group(3)), float(m.group(4)), m.group(5)))
+    joins = re.compile(r"(?i)^\W*(and|but|so|then|because|which|or|also|too|still|anyway)\b")
+    marks, k = [], 0
+    while k < len(rows) and len(marks) < 3:
+        a = rows[k]
+        if a[4].endswith("(THE FILM'S END)") or joins.match(a[4]) or (k and rows[k - 1][1] == a[1] and rows[k - 1][4].rstrip().endswith("?")): k += 1; continue
+        got = None; seen = set()
+        for e in range(k, len(rows)):
+            b = rows[e]; seen.add(b[1])
+            if len(seen) > 2 or b[4].endswith("(THE FILM'S END)"): break
+            if b[3] - a[2] > 45.0: break
+            if b[3] - a[2] >= 25.0 and not b[4].rstrip().endswith("?") and not (e + 1 < len(rows) and rows[e + 1][1] == b[1] and joins.match(rows[e + 1][4])): got = e
+        if got is None: k += 1; continue
+        marks.append({"first": a[0], "last": rows[got][0], "who": "the one it is about", "can": "what the wish lets him do", "deed": a[4][:80], "turn": rows[got][4][:80],
+                      "ends": rows[got][4][:80], "end_kind": "laugh"})
+        k = got + 1
+    return json.dumps({"marks": marks})
+
+def _fake_stranger(prompt):
+    """Job 88: the offline stranger says who, what and how it ends from the words alone; a piece that opens on "he" names nobody, one that ends on a question has no end he can name."""
+    said = [x.strip() for x in prompt.split("THE SHORT VIDEO'S WORDS:\n", 1)[-1].splitlines() if x.strip()]
+    if not said: return json.dumps({"who": "", "what": "", "ends": ""})
+    who = "" if re.match(r"(?i)^\W*(he|she|they|it|his|her|their)\b", said[0]) else " ".join(said[0].split()[:4])      # "he" names nobody to a stranger
+    return json.dumps({"who": who, "what": " ".join(said[len(said) // 2].split()[:8]), "ends": "" if said[-1].endswith("?") else " ".join(said[-1].split()[:8])})
+
 def _fake_hookwords(prompt):
     """27 Dec 2026: the scene Short's hook words and titles, built from the wish, the Short's lines and its first picture in the prompt, so the offline writer holds the law (scenecut.hook_words)."""
     wish = re.search(r"^THE FILM'S WISH \(one line\): (.*)$", prompt, re.M)
@@ -787,6 +816,8 @@ def fake_reply(key, prompt):
     if key == "comic_ourkinds": return json.dumps({"best": ["only_you"], "worst": ["plain_love"]})
     if key == "comic_wish": return _fake_comic_wish(prompt)
     if key == "comic_hookwords": return _fake_hookwords(prompt)
+    if key == "comic_piecemarks": return _fake_piecemarks(prompt)
+    if key == "sceneshort_stranger": return _fake_stranger(prompt)
     if key == "comic_ideas": return _fake_comic_ideas(prompt)
     if key == "comic_judge": return _fake_comic_judge(prompt)
     if key == "comic_promise": return _fake_promise(prompt)

@@ -714,6 +714,8 @@ def tick():
         try:                                                    # v11 (K164/K165): Monday money re-plan, weekly tool scout, month restore
             from whatifs import replan as RPL, scout as SCT; RPL.month_restore(); RPL.weekly(); SCT.weekly()
         except Exception as x: log(f"re-plan / tool scout skipped: {scrub(x)}", "WARN")
+        try: from whatifs import monday as MONW; MONW.weekly()               # 1 Jan 2027: the next four films, chosen once a week out of what lies ready
+        except Exception as x: log(f"Monday's choice skipped: {scrub(x)}", "WARN")
         try:                                                    # v11: month rollover (breakout fund) + month close records
             from whatifs import governor as GVR; GVR.rollover_month(); GVR.record_month_close(); GVR.split_tell()      # v12 V2d: once a month, when fewer Shorts fit the money than planned
         except Exception as x: log(f"month records skipped: {scrub(x)}", "WARN")

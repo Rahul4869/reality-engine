@@ -1244,7 +1244,7 @@ def film_verdict(film_id, kind, path=None):
     except Exception as e: return void(f"the looks could not be made: {type(e).__name__}: {e}", digest=digest)
     finally: shutil.rmtree(work, ignore_errors=True)
     read = [a for a in looks if a is not None]
-    ev.update(rows=word, scores=[a.get("score") for a in read], said=[str(a.get("why") or "")[:80] for a in read])
+    ev.update(rows=word, scores=[a.get("score") for a in read], said=[str(a.get("why") or "")[:80] for a in read], opening=[a.get("opening") for a in read])      # 1 Jan 2027: what each look said of the first three seconds is kept; it refuses nothing, a mend uses it (scenemend.again)
     def tried(code, why):          # a try that ended void: counted, so a film nobody can settle is not bought again for ever
         if code in ("transport", "cap") and word == "hold" and choice is None:          # 24 Dec 2026: Google was away or the month's cap was reached: what it refused is not billed and what was read is kept - no try, or an outage gives a finished film up
             from whatifs import judgejob as JJ
