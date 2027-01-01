@@ -98,11 +98,14 @@ def _shared_machine():
     from whatifs import governor as G, paintalive as PA
     return PA.by_machine() and G.long_first()
 
-def _free_up(lid):
-    """Can our own movement move this film's upright paintings for nothing (paintalive.free_up)? Where there is none, or it cannot be read: no."""
-    from whatifs import paintalive as PA
-    try: return getattr(PA, "free_up", lambda _lid: False)(lid) is True
-    except Exception as x: log(f"whether our own movement can move a Short of {lid} could not be read ({type(x).__name__}): it does not", "WARN", lid); return False
+def _free_up(lid, script, voice, p):
+    """Can our own movement carry this chosen scene for nothing (paintalive.free_up, asked with the scene's own shots before a painting of it is ordered)? Where there is none, or it cannot be read: no."""
+    from whatifs import paintalive as PA, paintcut as PC
+    try:
+        ask = getattr(PA, "free_up", None); shots = (script.get("painted") or {}).get("shots") or []
+        if not ask or not shots: return False
+        at = times(voice); a, b = PC.slice_for_window(shots, at[p["w"]][0] if p.get("pre") and p.get("w") in at else p["t0"], p["t1"]); return ask(lid, shots[a:b]) is True
+    except Exception as x: log(f"whether our own movement can carry a Short of {lid} could not be read ({type(x).__name__}): it does not", "WARN", lid); return False
 
 def phone_inr():
     """The most one upright Short's own scenes cost in rupees where a bought maker makes them: its one bought first scene, and the others with one in five made again at the dearest maker that stands ready. None = nobody does."""
@@ -112,7 +115,7 @@ def phone_inr():
 
 def carried(lid, now=None):
     """Can this film's SECOND Short be made without a dollar or a rupee of a long film still owed? One answer for everybody who asks (due, room, a follow-up, a film that takes its Shorts along).
-    Its movement: the month's machine has it left over, a bought maker of upright scenes stands ready, or our own movement moves them for nothing. Its rupees: every film still owed keeps its whole price, its machine and its own first Short, the month its reserve, and its own film's stop holds it: what is left over waits for a further film first, and becomes second Shorts once none can be paid. What cannot be read is a no."""
+    Its movement: the month's machine has it left over, or a bought maker of upright scenes stands ready. Its rupees: every film still owed keeps its whole price, its machine and its own first Short, the month its reserve, and its own film's stop holds it: what is left over waits for a further film first, and becomes second Shorts once none can be paid. What cannot be read is a no."""
     import calendar
     from whatifs import comicfilm as CF, flowplan as FP, governor as G, paintalive as PA
     now = now or now_utc()
@@ -126,7 +129,6 @@ def carried(lid, now=None):
             ways.append((0.0, cost(n * (PA.FILM_USD + PA.SHORT_USD) + PA.SHORT_USD) - cost(n * PA.FILM_USD)))
         beside = getattr(PA, "phone_beside", None)
         if beside and beside(lid) and (one := phone_inr()) is not None: ways.append((one, (n + 1) * one))
-        if _free_up(lid): ways.append((0.0, 0.0))      # the cheap one: its paintings alone are bought, no dollar of the machine and no clip
         paint = FP.short_inr(); under = _film_stop(lid) - CF._had(lid) - paint
         over = G.film_room_inr(now=now) - max(0.0, S("MONTH_RESERVE_INR", float)) * left / days - paint - (n + 1) * G.film_short_inr() - G.long_keep_inr(n)
         return any(own <= under + 1e-9 and month <= over + 1e-9 for own, month in ways)
@@ -1793,7 +1795,7 @@ def _run(lid, now):
     if ok and not p.get("alive_asked"):      # fewer Shorts, never still ones: none is begun whose pictures the machine could not move
         from whatifs import governor as G, paintalive as PA
         beside = getattr(PA, "phone_beside", None)      # 1 Jan 2027: a bought maker that may be asked now moves this Short while the machine is shut or its dollars are the films'
-        if PA.by_machine() and G.long_first() and PA.spare_usd() < PA.SHORT_USD - 1e-9 and not (beside and beside(lid)) and not _free_up(lid): ok, why = False, "the month's machine money is the long films': no moving Short today"
+        if PA.by_machine() and G.long_first() and PA.spare_usd() < PA.SHORT_USD - 1e-9 and not (beside and beside(lid)) and not _free_up(lid, script, voice, p): ok, why = False, "the month's machine money is the long films': no moving Short today"
     if not ok: _no_room(lid, st, p, now); log(f"scene of {lid}: no room for a Short now: {scrub(why)[:200]}", "INFO", lid); return {"ok": False, "skipped": "no room", "why": str(why)[:200], "id": ep}
     if p["tries"] >= TRIES: return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": f"{TRIES} tries did not finish it"}, failed=True, wd=wd)
     p["tries"] += 1; _keep(lid, st, now)

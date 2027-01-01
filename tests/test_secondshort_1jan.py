@@ -100,11 +100,10 @@ def test_what_is_left_over_waits_for_a_film_and_is_second_shorts_once_none_can_b
     kept["n"] = 5; assert SC.carried(LID, now)      # every one it wants
 
 
-def test_our_own_movement_carries_a_second_short_where_the_machine_and_the_makers_cannot(late, monkeypatch):
-    """A stand-in for paintalive.free_up. Without it, with a no or with a fault in it the rule is as before; with it the paintings alone must fit."""
-    from whatifs import flowplan as FP
-    now = late.now[0]; late.beside["on"] = False; assert not SC.carried(LID, now) and SC.due(now) == ""
-    for no in (False, None, "yes"): monkeypatch.setattr(PA, "free_up", lambda lid, no=no: no, raising=False); assert not SC.carried(LID, now)
-    monkeypatch.setattr(PA, "free_up", lambda lid: 1 / 0, raising=False); assert not SC.carried(LID, now)
-    monkeypatch.setattr(PA, "free_up", lambda lid: lid == LID, raising=False); assert SC.carried(LID, now) and SC.due(now) == LID
-    monkeypatch.setattr(SC, "_film_stop", lambda lid: CF._had(lid) + FP.short_inr() - 1); assert not SC.carried(LID, now)      # its film's own stop holds
+def test_our_own_movement_is_asked_with_the_shots_of_the_chosen_scene_and_only_a_plain_yes_counts(monkeypatch):
+    """A stand-in for paintalive.free_up(lid, shots). None, a no, another answer or a fault in it: no."""
+    from whatifs import paintcut as PC
+    script = {"painted": {"shots": [{"n": k} for k in range(6)]}}; p = {"t0": 10.0, "t1": 30.0}; asked = []; monkeypatch.setattr(SC, "times", lambda voice: {}); monkeypatch.setattr(PC, "slice_for_window", lambda shots, a, b: (2, 4) if (a, b) == (10.0, 30.0) else (0, 6))
+    monkeypatch.delattr(PA, "free_up", raising=False); assert not SC._free_up(LID, script, {}, p)
+    for said in (False, None, "yes", True): monkeypatch.setattr(PA, "free_up", lambda lid, shots, said=said: asked.append((lid, [x["n"] for x in shots])) or said, raising=False); assert SC._free_up(LID, script, {}, p) is (said is True)
+    assert asked == [(LID, [2, 3])] * 4; monkeypatch.setattr(PA, "free_up", lambda *a: 1 / 0, raising=False); assert not SC._free_up(LID, script, {}, p) and not SC._free_up(LID, {}, {}, p)
