@@ -382,6 +382,7 @@ def test_the_doors_money_gate_asks_nothing_only_where_the_door_asks_nothing(eye,
 
 def test_the_step_yields_first_no_gate_counts_it_against_the_painter_or_the_masters(setting, monkeypatch):
     setting("PAINTED_ON", "TRUE")
+    from whatifs import besidehit as BH; monkeypatch.setattr(BH, "still_inr", lambda p: 0.0)      # the look beside a hit (1 Jan 2027) hangs on the same cell and IS kept for (_never_falls): left out here, the mends alone are meant
     p = {"id": "SCWALK", "seconds": 500.0}
     def sums():
         s = PF._sheet_purse(p); a = PF._ask_purse(p); return s.keep, getattr(s, "all_usual", None), a.keep, a.all_usual, PF._never_falls(p, 500.0)
@@ -449,7 +450,8 @@ def test_a_dead_service_writes_one_line(eye):
 
 
 # ------------------------------------------------------------------ the walk of the money
-def test_the_walk_of_a_films_cost_counts_the_step(setting):
+def test_the_walk_of_a_films_cost_counts_the_step(setting, monkeypatch):
+    from whatifs import besidehit as BH; monkeypatch.setattr(BH, "still_inr", lambda p: 0.0)      # the look beside a hit (1 Jan 2027) has its own line in the walk
     p = {"id": "SCWALK", "seconds": 500.0}
     with_it = CF.drawn_later_inr(p, 500.0); setting("STRANGER_MENDS_ON", "FALSE")
     from whatifs import paintplan as PP

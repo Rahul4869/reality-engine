@@ -112,20 +112,24 @@ def test_f_a_film_given_up_does_not_count_as_begun():
     _done(1); _done(2, state="none")
     assert CF.begun(NOW) == 1
 
-def test_f_three_a_week_and_five_only_after_three_films_that_passed_every_look(road):
-    assert core.DEFAULTS["COMIC_WEEK_FIRST"][0] == "6" and core.DEFAULTS["COMIC_WEEK_THEN"][0] == "7"
+def _three_five(setting): setting("COMIC_WEEK_FIRST", "3"); setting("COMIC_WEEK_THEN", "5")      # the pace these were written for; 6 and 7 ship since (20 to 25 long films a month)
+
+def test_f_three_a_week_and_five_only_after_three_films_that_passed_every_look(road, setting):
+    assert core.DEFAULTS["COMIC_WEEK_FIRST"][0] == "6" and core.DEFAULTS["COMIC_WEEK_THEN"][0] == "7"; _three_five(setting)
     for n in range(3): _done(n, days=2)
     assert CF.week_most(NOW) == 5 and CF.due(NOW) == "film"
     _done(7, days=3, rounds=1); assert CF.week_most(NOW) == 3 and CF.due(NOW) == ""
 
-def test_f_a_film_that_did_not_pass_clean_holds_the_first_pace_for_a_week():
+def test_f_a_film_that_did_not_pass_clean_holds_the_first_pace_for_a_week(setting):
+    _three_five(setting)
     _done(9, days=6, again=1)
     for n in range(3): _done(n, days=1)
     assert CF.week_most(NOW) == 3 and CF.week_most(NOW + dt.timedelta(days=2)) == 5
 
 
 # ------------------------------------------------------------------ G: at the hour of the plan, one long film a day
-def test_g_a_public_film_is_scheduled_at_the_plans_hour_on_a_day_of_its_own(road, monkeypatch):
+def test_g_a_public_film_is_scheduled_at_the_plans_hour_on_a_day_of_its_own(road, monkeypatch, setting):
+    _three_five(setting)
     from whatifs import spinoff as SPO, manage as MG
     at = []; monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, publish_at=None, **k: at.append(publish_at) or {"yt_id": f"vid{len(at)}", "status": "POSTED"})
     assert CF.run(NOW)["ok"] and CF.run(NOW)["ok"]
@@ -160,7 +164,8 @@ def test_h_no_paper_without_the_credit_while_the_road_is_off_or_past_the_stock(r
     setting("COMIC_ON", "FALSE"); _lane(monkeypatch, "no room"); assert CF.write_ahead(NOW)["written"] == 0 and paper() == [] and road.calls == []
     _lane(monkeypatch); setting("COMIC_STOCK", "1"); assert CF.write_ahead(NOW)["written"] == 1 and CF.write_ahead(NOW)["written"] == 0 and len(paper()) == 1
 
-def test_h_a_paper_refused_by_its_own_faults_is_closed_with_its_reason(road, monkeypatch):
+def test_h_a_paper_refused_by_its_own_faults_is_closed_with_its_reason(road, monkeypatch, setting):
+    _three_five(setting)
     from whatifs import comicwrite as CW
     _lane(monkeypatch)
     def no(*a, **k): raise CW.Held("the strangers do not agree")
@@ -184,9 +189,9 @@ def test_h_the_hourly_jobs_question_says_yes_for_a_paper_in_a_pause_too(road, se
     setting("COMIC_PAPERS_ON", "TRUE"); _lane(monkeypatch, "no room"); assert not CF.ahead_due(NOW)      # paused: never from the month's money
     setting("COMIC_STOCK", "0"); _lane(monkeypatch); assert not CF.ahead_due(NOW)
 
-def test_h_while_the_credit_that_ends_is_open_twentyfour_papers_wait_then_six(setting, monkeypatch):
+def test_h_while_the_credit_that_ends_is_open_many_papers_wait_then_six(setting, monkeypatch):
     from whatifs.org import finance as FIN
-    monkeypatch.setattr(FIN, "wide_open", lambda now=None, lane="": lane == "story"); assert CF.stock_most(NOW) == 24
+    monkeypatch.setattr(FIN, "wide_open", lambda now=None, lane="": lane == "story"); assert CF.stock_most(NOW) == 45      # 24 until 1 Jan 2027: COMIC_STOCK_CREDIT ships 45
     monkeypatch.setattr(FIN, "wide_open", lambda now=None, lane="": False); assert CF.stock_most(NOW) == 6
 
 def test_h_an_idea_whose_paper_broke_twice_is_not_tried_a_third_time(road, setting, monkeypatch):
