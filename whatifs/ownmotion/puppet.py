@@ -246,7 +246,8 @@ def wet(tex):
 class Stage:
     def __init__(s, W=1920, H=1080): s.W, s.H = W, H; s.k = W / VW; s.gx, s.gy = np.meshgrid((np.arange(W) + .5) / W, (np.arange(H) + .5) / H); s.gx, s.gy = s.gx.astype(np.float32), s.gy.astype(np.float32)
     def begin(s, cam, shake=(0, 0)):
-        c = s.cam = cam; h = .5 / max(c.z, 1); s.cx = np.clip(c.x + shake[0], VW * h, VW * (1 - h)); s.cy = np.clip(c.y + shake[1], VH * h, VH * (1 - h)); s.im = np.zeros((s.H, s.W, 3), np.float32); s.c_, s.s_ = math.cos(c.rot), math.sin(c.rot)
+        f = 1 - .5 * abs(cam.push); c = s.cam = Cam(cam.x, cam.y, max(cam.z, 1 / f), cam.rot, cam.sx, cam.sy, cam.push); h = .5 / (c.z * f);      # the farthest thing comes in by half the push: never so wide that the picture ends before the frame does (a mirrored corner)
+        s.cx = np.clip(c.x + shake[0], VW * h, VW * (1 - h)); s.cy = np.clip(c.y + shake[1], VH * h, VH * (1 - h)); s.im = np.zeros((s.H, s.W, 3), np.float32); s.c_, s.s_ = math.cos(c.rot), math.sin(c.rot)
     def to(s, P, d=.5):
         P = np.float64(P); c = s.cam; q = np.asarray(d, np.float64) - .5; q = q[:, None] if q.ndim else q; C = np.float64([s.cx, s.cy]); D = P + q * np.float64([c.sx, c.sy]) + (P - C) * q * c.push - C; k = c.z * s.k
         return np.stack([(D[..., 0] * s.c_ - D[..., 1] * s.s_) * k + s.W / 2, (D[..., 0] * s.s_ + D[..., 1] * s.c_) * k + s.H / 2], -1)

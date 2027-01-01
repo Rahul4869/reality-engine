@@ -125,8 +125,9 @@ class Person:
         if s.actor and s.act in HEADUP:
             q = s.acted(s.T)
             if max(q["go"], q["arm"]) < SEEN["path"]:
-                s.headup = HEADUP[s.act]
-                if s.far() >= .05: s.headup = 0.
+                for h in (1., .7, .45, 0.):
+                    s.headup = h * HEADUP[s.act]
+                    if s.far() < .05: break
         return True
     def draw(s, st, t, td, n):
         P, o = s.pose(td); V, g = s.verts(td, P, o)
@@ -326,6 +327,16 @@ class Scene:
         s.seen = m[..., 0]
         if s.hairs is not None: h = cv2.resize(s.hairs, (st.W, st.H), interpolation=cv2.INTER_AREA).astype(np.float32); a = h[..., 3:] / 255; st.im = st.im * (1 - a) + h[..., :3] * a
         st.im = st.im * m + out * (1 - m); return st.out(*OUT)
+    def apart(s):
+        """nobody's eye or mouth goes behind the head of one who stands nearer, and two faces do not slide into one another: what the painting shows of a face stays seen. Both go less far until it does"""
+        def hid(w, q, t):
+            P, _ = w.pose(t); Q, _ = q.pose(t); A, tt = w.f.headmat(P); c = Q["head"]; X = A_([f["c"] + (k * f["w"], l * f["h"]) for f in w.feat if f["kind"] != "brow" for k, l in ((0, 0), (1, 0), (-1, 0), (0, 1))]); return np.hypot(*(((X @ A.T + tt) - c) / (1.04 * q.half)).T) < 1
+        for i, w in enumerate(s.P):
+            for q in s.P[i + 1:] if any(f["kind"] != "brow" for f in w.feat) else ():
+                was = hid(w, q, 0.); T_ = [k / 12 for k in range(0, int(s.T * 12), 2)]
+                for k in range(16):
+                    if not any((hid(w, q, t) & ~was).any() for t in T_): break
+                    v = (w, q)[k % 2]; v.bear[0] *= .8
     def layers(s, st, t, td, n):
         s.world.back(st, t, [(q.f.V, q.verts(td, *q.pose(td))[0], q.d) for q in s.P])
         for q in s.P: q.draw(st, t, td, n)
@@ -341,7 +352,7 @@ def main():
     D, n, out = sys.argv[1:4]; t0 = time.time(); s = Scene(D, n); rp = f"{os.path.splitext(out)[0]}.report.json"; rep = dict(name=n, movement=s.act, refused=s.why)
     if not s.act: json.dump(rep, open(rp, "w"), indent=1); print(n, "REFUSED:", s.why); return
     st = Stage(*[int(v) for v in os.environ.get("SIZE", "1920x1080" if VW > VH else "1080x1920").split("x")]); rep["seconds"] = s.T; rep["cut"] = s.cut; rep["lands"] = round(s.plan["at"] + .72 * s.plan["dur"], 2) if find.blow(s.act, s.words) else None      # where a sound belongs
-    fits = all([q.fit() for q in s.P])
+    fits = all([q.fit() for q in s.P]); s.apart()
     if out.endswith(".jpg"):
         F = [cv2.resize(s.frame(st, float(t)), (VW // 2, VH // 2), interpolation=cv2.INTER_AREA) for t in sys.argv[4:]]
         while len(F) % 3: F.append(F[0] * 0)

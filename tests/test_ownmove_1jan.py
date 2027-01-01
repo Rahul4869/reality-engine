@@ -154,7 +154,7 @@ def test_a_body_that_cannot_do_the_deed_says_it_with_the_head_and_is_not_folded(
     for a in p["arms"]: a.update(free=False, holds="the ground")
     rep = _again(d, n, "own_kneel", "One of them slowly rises.", e); assert rep["act"] == "rise", rep["why"]
     _run(d, "auto.py", d, "own_kneel", os.path.join(d, "kneel.mp4")); rep = json.load(open(os.path.join(d, "kneel.report.json"))); b = rep["bears"][0]; a = next(q for q in rep["acted"] if q["does"])
-    assert b["head_says_it"] and not rep["refused"] and a["face"] >= .05 and max(t["stretch"] for t in rep["tries"]) < .05 and os.path.getsize(os.path.join(d, "kneel.mp4")) > 1000, rep
+    assert b["head_says_it"] and not rep["refused"] and a["face"] >= .05 and max(t["stretch"] for t in rep["tries"]) < .05 and os.path.getsize(os.path.join(d, "kneel.mp4")) > 1000, json.dumps([rep["refused"], rep["bears"], rep["acted"], rep["tries"]])
 
 
 def test_a_joint_outside_the_outline_is_a_no(room):
@@ -332,3 +332,19 @@ def test_the_machines_hold_no_key_of_a_seller_and_as_many_as_the_shares():
     import yaml
     t = open(os.path.join(ROOT, ".github", "workflows", "ownmove.yml"), encoding="utf-8").read(); j = yaml.safe_load(t)["jobs"]["move"]
     assert j["strategy"]["matrix"]["part"] == list(range(OM.MACHINES)) and j["timeout-minutes"] <= 60 and "schedule" not in t and not any(k in t for k in ("WA_TOKEN", "GH_MERGE_TOKEN", "API_KEY", "MODAL", "GEMINI"))
+
+
+def test_a_camera_that_goes_in_never_shows_where_the_painting_ends():
+    """1 Jan 2027: the far wall came in by half the push and its corners were filled with a mirrored piece."""
+    code = '''
+import sys, types
+try: import numba
+except ImportError: n = types.ModuleType("numba"); n.prange = range; n.njit = lambda *a, **k: a[0] if a and callable(a[0]) else (lambda f: f); sys.modules["numba"] = n
+sys.path.insert(0, sys.argv[1]); import numpy as np, puppet
+S = puppet.Stage(960, 540); W, H = puppet.VW, puppet.VH
+for push in (0., .08, .10, .14):
+    for z in (1., 1.03, 1.5):
+        for x in (0., W / 2, W):
+            S.begin(puppet.Cam(x, x / W * H, z, 0, 0, 0, push)); P = S.to(np.float64([(0, 0), (W, H)]), np.zeros(2)); assert P[0].max() < .01 and P[1][0] > 959.99 and P[1][1] > 539.99, (push, z, x, P)
+'''
+    r = subprocess.run([sys.executable, "-c", code, OM.ENGINE], capture_output=True, text=True); assert not r.returncode, r.stderr[-900:]
