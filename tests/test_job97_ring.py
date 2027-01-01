@@ -6,7 +6,8 @@ from tests.test_b_years_24dec import T0, H, DAY, _at, hub, roads  # noqa: F401 -
 from whatifs import core, notify as NT
 
 
-def test_a_money_card_opens_one_issue_without_its_own_words_and_closes_when_settled(roads):
+def test_a_money_card_opens_one_issue_without_its_own_words_and_closes_when_settled(roads, setting):
+    setting("MESSAGES_FEW_ON", "FALSE")      # as before item 1882 (1 Jan 2027): since then the issue opens only where no road took the card (the next test)
     hub = roads.hub; roads.mail = True
     with _at(T0): aid = NT.send("recharge", "Recharge fal: Rs 2,400 is left of your card ending 4242", tier="now", dedupe_key="recharge|fal")
     i, = hub.issues
@@ -27,6 +28,15 @@ def test_a_money_card_opens_one_issue_without_its_own_words_and_closes_when_sett
 def test_a_stopped_pipeline_rings_its_own_issue_and_no_second_for_the_same_fault(roads):
     with _at(T0): NT.send("pipeline_stop", "Something stopped", dedupe_key="pipeline_stop|x"); NT.third_road()
     assert [i["title"] for i in roads.hub.issues] == [NT.GH_SAYS["pipeline_stop"][0]]       # not a second issue "an alarm that could not reach you"
+
+
+def test_under_the_law_of_few_messages_a_money_card_no_road_took_rings_and_one_he_got_does_not(roads):
+    """1 Jan 2027: item 1882 took the ring out of the sending, and the end of the tick left these kinds out too: an empty balance was told nowhere."""
+    with _at(T0): NT.send("recharge", "Recharge fal", tier="now", dedupe_key="recharge|fal"); NT.third_road(); NT.third_road()
+    i, = roads.hub.issues; assert i["title"] == NT.GH_SAYS["recharge"][0] and i["comments"] == []
+    roads.mail = True
+    with _at(T0 + H): NT.send("expiry", "A key ends", tier="now", dedupe_key="expiry|x"); NT.third_road()
+    assert len(roads.hub.issues) == 1
 
 
 def test_an_ordinary_card_rings_nothing(roads):

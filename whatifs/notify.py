@@ -1825,6 +1825,9 @@ def third_road(now=None):
         if kv is not None and kv.get(SHEET_KEY): kv.put(SHEET_KEY, "")
         if not (env("GH_ACTIONS_TOKEN") and env("GH_REPO")): return
         if lost: by_github(NO_ROAD, now)
+        if few_on():
+            told = [r for r in open_rows() if r.get("kind") in WARN_ROADS and r.get("tier") == "now" and r.get("channel") == "dashboard" and not r.get("delivered_at") and road(r) != BOARD and not hushed(r)]
+            for k in sorted({r.get("kind") for r in unheard() + told} & set(WARN_ROADS)): by_github(k, now)      # 1 Jan 2027: under the law of few messages send() leaves these to this place; a balance, a key or a stop neither WhatsApp nor the mail took was told nowhere
         for i, what, settled in _gh_mine():
             if i.get("state") != "open" or settled or what not in GH_SAYS or what == NO_ROAD and (lost or S("CHANNEL_SHUT_AT")): continue
             if what in WARN_ROADS:      # job 97 (1): closed by the program once no card of its kind stands open

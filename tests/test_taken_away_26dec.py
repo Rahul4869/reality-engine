@@ -88,16 +88,16 @@ def test_9_mail_gone_flush_still_delivers_all_queued_messages_via_whatsapp(setti
     pushed = []
     monkeypatch.setattr(WA, "send_action", lambda row: pushed.append(row["id"]) or True)
     ids = []
-    for i in range(3):
+    for i in range(2):      # so many go in one day since the law of few messages (NOTIFY_NOW_MAX_PER_DAY ships 2, item 1882); a third waits for the next
         aid = NT._new_id()
         ids.append(aid)
         core.store().append("Owner_Actions", [{
-            "id": aid, "created": core.iso(NOW), "tier": "now", "kind": "build_wait", "episode_id": "",
+            "id": aid, "created": core.iso(NOW), "tier": "now", "kind": "recharge", "episode_id": "",      # a kind that still goes to his phone: the older one stands on the dashboard alone since item 1882 (1 Jan 2027)
             "text": f"Queued {i}", "buttons": "[]", "default_action": "", "expires_at": "",
             "status": "QUEUED", "answered_at": "", "answer": "", "channel": "", "delivered_at": "",
             "dedupe_key": f"q|{i}", "urgent": "",
         }])
-    assert NT.flush() == 3
+    assert NT.flush() == 2
     assert pushed == ids
     got = {r["id"]: r["status"] for r in _owners() if r["id"] in ids}
     assert all(s == "OPEN" for s in got.values()), got
