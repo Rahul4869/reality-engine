@@ -330,7 +330,7 @@ def look(p, rows, people, wd, fits, ask=None, how="", up=False):
 
 
 # ------------------------------------------------------------------ the same look where our own movement makes the film (movers.whole): no order is written, only where everything is and which telling fits
-OWN_LOT, OWN_TILE = 5, (1024, 576)      # paintings a question, each a picture of its own, so that a place is read exactly; an answer is at most 220 tokens
+OWN_LOT, OWN_TILE = 5, (1024, 576)      # paintings a question, each a picture of its own, so that a place is read exactly; an answer is at most 260 tokens
 OWN_SYSTEM = "You are the director of a hand-drawn film and you measure its finished paintings for the camera. Answer with exact numbers, as JSON only."
 
 

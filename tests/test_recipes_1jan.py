@@ -163,7 +163,7 @@ class TestRecipes(unittest.TestCase):
             self.assertGreaterEqual(nvar, 2, f"{name} needs >= 2 variants")
             self.assertIn(name, RC.ORDER)
         self.assertIn("items", RC.SCHEMA["properties"])
-        self.assertLessEqual(RC.MAX_ANSWER_TOKENS, 220)
+        self.assertLessEqual(RC.MAX_ANSWER_TOKENS, 260)      # 1 Jan 2027: the acting hand and what floats are named too
 
     def test_all_recipes_variants_wide_and_tall_on_30_sets(self):
         place_sets = _make_place_sets(30)
