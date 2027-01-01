@@ -3780,7 +3780,8 @@ def make(p, wd, now, have=None):
         if not kept.get("file"): _away(p, "drive", f"The comic film '{p['title']}' waits: Google Drive did not keep its finished file. It tries again by itself.", now); raise Waits("Drive did not keep the finished film: the next job tries again")
         store().update("Specials", "id", p["id"], {"status": DOOR.NO_VERDICT, "sec": round(v["seconds"], 1), **kept, **({"stranger": WM.stamp(row.get("stranger"), script, v, p)} if PFm2.is_painted(script) else {})}); p["mastered"] = int(p.get("again") or 0); _keep(p)
     if p.get("door_covered") and DOOR.verdict(p["id"])[0] == "void" and p.get("covered_judged"):      # its second no was covered too, and no further look is asked (badsecond)
-        if left := BAD.file_faults(at("film.mp4"), rec, v["seconds"], made=True): raise DoorNo(f"the covered film is not whole: {'; '.join(f for _t, f in left)[:160]}")      # exactly the file that goes out
+        if left := BAD.file_faults(at("film.mp4"), rec, v["seconds"], made=True):      # exactly the file that goes out
+            DOOR.record(p["id"], "fail", {"why": "the covered film is not whole", "no": p.get("door_no") or {}}, REL.sha(at("film.mp4"))); raise DoorNo(f"the covered film is not whole: {'; '.join(f for _t, f in left)[:160]}")      # the judge's no stands: no void row that the door's sweep takes for a film waiting for its judge
         DOOR.record(p["id"], DOOR.COVERED, {"why": "the judge said no to small things: each is covered by another view or noted", "no": p.get("door_no") or {}}, REL.sha(at("film.mp4"))); p["door"] = True; _keep(p)
     if DOOR.verdict(p["id"])[0] == "void":                                                             # 9. THE DOOR'S JUDGE: only it writes a pass (publicdoor.sweep, for format comic setjudge's own branch)
         same = rec.get("looked") == REL.sha(at("film.mp4"))
