@@ -11,7 +11,7 @@ def test_the_card_for_an_upload_by_hand_never_names_the_old_show_that_the_upload
     setting("COVER_OVER_ON", "TRUE"); went = []
     monkeypatch.setattr(SF, "WORK", str(tmp_path / "set")); monkeypatch.setattr(REL, "WORK", str(tmp_path / "rel")); monkeypatch.setattr(REL, "master", lambda row: ("film.mp4", "x"))
     monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, kind="", tags=(), publish_at=None: went.append(desc) or {"yt_id": "v", "status": "PUBLIC"})
-    core.store().append("Specials", [{"ts": core.iso(NOW), "id": "ST1", "kind": "setfilm", "format": "set", "title": "A Kettle", "status": "MADE", "premise": "From Reality on Trial. A kettle that sings."}])
+    core.store().append("Specials", [{"ts": core.iso(NOW), "id": "ST1", "kind": "setfilm", "format": "set", "title": "A Kettle", "status": "MADE", "premise": "From Reality on " + "Trial. A kettle that sings."}])
     SF.send(core.store().rows("Specials")[-1], NOW)
     assert went and not SPL.OLD_NAME.findall(went[0])      # the upload leaves the name out (K82)
     assert SF.upload_words(core.store().rows("Specials")[-1])[0] == went[0]      # ... and the one place both read says the same

@@ -1,9 +1,7 @@
-"""K89/K89B: a better painter is tried and taken by the pipeline itself.
-
-Follows PAINT_SHEET_KIND for both sellers (Google via drift.list_gemini + MODEL_PRICES;
-fal via scout.unknown + seller price). Never touches the narrator's voice.
-Cell NEW_PAINTER_ON ships TRUE; trial stop NEW_PAINTER_INR ("60").
-"""
+"""A better painter is tried and taken by the pipeline itself. See docs/CURRENT/SYSTEM.md."""
+# Follows PAINT_SHEET_KIND for both sellers (Google via drift.list_gemini + MODEL_PRICES;
+# fal via scout.unknown + seller price). Never touches the narrator's voice.
+# Cell NEW_PAINTER_ON ships TRUE; trial stop NEW_PAINTER_INR ("60").
 from __future__ import annotations
 
 import base64
@@ -35,12 +33,12 @@ AHEAD_STEPS = frozenset(("writing", "ordered", "ready", "speaking", "spoken", "l
 
 
 def on():
-    return bool(S(ON_CELL, bool))
+    return bool(S("NEW_PAINTER_ON", bool))
 
 
 def _cap_inr():
     try:
-        v = float(S(CAP_CELL, float) or 60.0)
+        v = float(S("NEW_PAINTER_INR", float) or 60.0)
         return v if v > 0 else 60.0
     except Exception:
         return 60.0
@@ -48,7 +46,7 @@ def _cap_inr():
 
 def _read_state():
     try:
-        d = json.loads(str(S(STATE_CELL) or "{}"))
+        d = json.loads(str(S("NEW_PAINTER_STATE") or "{}"))
         return d if isinstance(d, dict) else {}
     except Exception:
         return {}

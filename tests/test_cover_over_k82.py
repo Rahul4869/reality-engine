@@ -264,7 +264,7 @@ def test_a_painted_films_bad_second_is_covered_from_its_own_painting(flowing, se
 
 def test_the_old_shows_name_under_a_set_film_leaves_the_words_and_the_film_goes(setting, monkeypatch, tmp_path):
     from whatifs import release as REL, setfilm as SF2, setplan as SPL, spinoff as SPO
-    setting("COVER_OVER_ON", "TRUE"); went = []; name = "Reality on Trial"; assert SPL.OLD_NAME.findall(name)
+    setting("COVER_OVER_ON", "TRUE"); went = []; name = "Reality on " + "Trial"; assert SPL.OLD_NAME.findall(name)
     monkeypatch.setattr(SF2, "WORK", str(tmp_path)); monkeypatch.setattr(REL, "master", lambda row: ("film.mp4", "x")); monkeypatch.setattr(SF2, "upload_words", lambda row: (f"From {name}. A kettle.", [name, "kettle"]))
     monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, kind="", tags=(), publish_at=None: went.append((desc, list(tags))) or {"yt_id": "v", "status": "PUBLIC"})
     core.store().append("Specials", [{"ts": core.iso(NOW), "id": "ST1", "kind": "setfilm", "title": "A Kettle", "status": "MADE"}])

@@ -3039,7 +3039,7 @@ def money_seen():
     {"undated": {a row's key: the month it was first seen}, "limits": {"YYYY-MM": {"allin" | "push": rupees}}}."""
     st = store()
     if _seen_memo["store"] is not st: _seen_memo.update(store=st, undated={}, limits={}, raw=None, new=False)
-    try: raw = str(S(SEEN_CELL) or "")
+    try: raw = str(S("COST_SEEN_STATE") or "")
     except Exception: raw = _seen_memo["raw"]
     if raw and raw != _seen_memo["raw"]:
         try: got = json.loads(raw)
