@@ -17,7 +17,7 @@ def told(n):
 
 def test_the_director_names_only_what_is_seen():
     system = told(3)[0][0]
-    assert "Name only what is seen" in system and "paints whatever you name" in system
+    assert "Name only what is seen" in system and "what you name is painted, even after \"no\"" in system      # the same rule in the shorter words of the last update
 
 
 def test_a_scene_is_nearer_or_farther_than_the_one_before():
