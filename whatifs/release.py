@@ -282,9 +282,10 @@ def compare(platform, want, got):
     return out
 
 def state_of(receipts):
-    """The state of one platform's record from its receipts: FLAWED when a row is bad, OPEN while one waits, else DONE. A refused translation is no flaw: the film is whole in English (24 Dec 2026)."""
+    """The state of one platform's record from its receipts: OPEN while a row waits (job 124 (5): it is finished first, a bad row beside it never makes the record final), then FLAWED when a row is bad, else DONE.
+    OPEN ends by itself: every waiting row has its last answer RELEASE_SETTLE_H hours after the film was made (late: the cover REFUSED, the size SKIPPED, the translations DRIFT). A refused translation is no flaw: the film is whole in English (24 Dec 2026)."""
     v = [r[0] for k, r in (receipts or {}).items() if not (k == "translations" and r[0] == REFUSED)]
-    return FLAWED if any(x in BAD for x in v) else OPEN if WAITING in v else DONE
+    return OPEN if WAITING in v else FLAWED if any(x in BAD for x in v) else DONE
 
 # ------------------------------------------------------------------ the record (tab Release_Sheet: one row per Short and platform)
 def _js(v, d):
@@ -1335,6 +1336,18 @@ def _meta_pending(rec):
     return (rec or {}).get("state") not in FINAL and "meta_key" in ((rec or {}).get("receipts") or {})
 
 
+META_GONE_D = 3      # job 124 (6): a Meta key dead for longer than so many days counts as off
+
+def _meta_gone(sid, now):
+    """Job 124 (6): are Instagram and Facebook BOTH off for this Short: not connected, or their key dead for more than META_GONE_D days (its end date, or this Short's wait for it, that long ago)?"""
+    recs = {r["platform"]: r for r in records(sid)}; end = MK.ends_at(MK.row_for(MK.PAGE)); far = now - dt.timedelta(days=META_GONE_D)
+    def off(p):
+        if connected(p): return True
+        if not MK.dead(MK.PAGE, now, p): return False
+        since = parse_iso((recs.get(p) or {}).get("ts")) if _meta_pending(recs.get(p)) else None
+        return bool(end and end <= far) or bool(since and since <= far)
+    return off("instagram") and off("facebook")
+
 def _wait_for_meta(sid, platform, rec, now):
     receipts = dict((rec or {}).get("receipts") or {}, meta_key=[WAITING, META_WAIT])
     _save(sid, platform, now, state=RETRY, note=META_WAIT, receipts=receipts)
@@ -1610,7 +1623,8 @@ def _release(sid, path, cov, now):
     from whatifs import lastday as LD, monday as MON
     from whatifs.org import risk as RISK
     from whatifs import scenecut as SC
-    no_yt = SC.no_youtube(row)      # Job 88: a film's third piece goes to Instagram and Facebook only; YouTube has the best two
+    no_yt = SC.no_youtube(row) and not _meta_gone(sid, now)      # Job 88: a film's third piece goes to Instagram and Facebook only; YouTube has the best two (job 124 (6): unless both are off, then YouTube takes it)
+    if SC.no_youtube(row) and not no_yt and (have.get("youtube") or {}).get("state") == SKIPPED and not _out(have.get("youtube")): have.pop("youtube", None)      # its earlier skip was for Instagram and Facebook's sake
     for p in PLATFORMS:
         rec = have.get(p)
         if p == "youtube" and no_yt and not _out(rec):
