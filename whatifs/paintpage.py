@@ -46,10 +46,10 @@ def sizes(n, each):
     return out + ([next(k for k in sorted(SIZES) if k >= rest)] if rest else [])
 
 
-def inr(n, half=1.0):
-    """The usual rupees of n scenes' pages with one look each: the first two at the finer level, and the one mending page (without it: one page in five again)."""
-    from whatifs import paintbuy as PB, storyrun as STR
-    look = float(STR.look_inr()); page = lambda k, x=False: PB.sheet_inr({"layout": SIZES[k], **({"level": level()} if x else {})}) * half + look; P = sizes(n, per())
+def inr(n, half=1.0, usual=False):
+    """The usual rupees of n scenes' pages with one look each (usual = for the month's plan alone: a page at what the seller's own bills say, falbill.share): the first two at the finer level, and the one mending page (without it: one page in five again)."""
+    from whatifs import falbill as FB, paintbuy as PB, storyrun as STR
+    half *= FB.share() if usual else 1.0; look = float(STR.look_inr()); page = lambda k, x=False: PB.sheet_inr({"layout": SIZES[k], **({"level": level()} if x else {})}) * half + look; P = sizes(n, per())
     all_ = sum(page(k, i < FINE_PAGES) for i, k in enumerate(P)); return all_ + page(per()) if S("PAINT_MEND_PAGE", bool) else 1.2 * all_
 
 

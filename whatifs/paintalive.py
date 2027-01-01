@@ -205,13 +205,14 @@ def spare_usd():
     from whatifs import governor as G
     from whatifs.core import now_utc
     if not by_machine() or not G.long_first(): return PHONE_USD
-    return max(0.0, month_usd_left()[1] - G.long_kept(now_utc()) * _n("FILM_USD"))
+    left, n = month_usd_left()[1], G.long_kept(now_utc()); own = G.unit_shorts(max(1, n), now_utc()) * _n("SHORT_USD")
+    return max(0.0, left - n * _n("FILM_USD"), left * own / (_n("FILM_USD") + own))      # a film and its Shorts are one (governor.unit_shorts): their part of what is left is theirs, also where the films alone could use it up
 
 
-def month_inr(n):
-    """What the machine costs `n` more films in rupees: the dollars past the free ones, and the scenes bought where all its dollars do not reach. Their Shorts move by the films' scenes."""
+def month_inr(n, shorts=0):
+    """What the machine costs `n` more films in rupees, and `shorts` Shorts counted with them: the dollars past the free ones, and the scenes bought where all its dollars do not reach."""
     if n <= 0 or not by_machine(): return 0.0
-    free, all_ = month_usd_left(); need = n * _n("FILM_USD")
+    free, all_ = month_usd_left(); need = n * _n("FILM_USD") + shorts * _n("SHORT_USD")
     return max(0.0, min(need, all_) - free) * S("USD_INR", float) + bought_inr(need - all_)
 
 
@@ -279,7 +280,7 @@ def extra_great(n):
     and its Short keeps its money, the machine included."""
     from whatifs import governor as G
     if n <= 0 or not G.long_first() or not great_most(): return 0
-    try: spare = (G.production_room_inr() + G._begun_comic_had() - n * (G.long_price() + G.film_short_inr()) - month_inr(n)) / n
+    try: spare = (G.production_room_inr() + G._begun_comic_had() - n * G.long_price() - (G.units_inr(n) or n * G.film_short_inr()) + G.stories_off_inr(n) - month_inr(n, n * G.unit_shorts(n))) / n
     except Exception as e: log(f"what the month has left over was not read ({type(e).__name__}): no clip more is bought", "WARN"); return 0
     return max(0, min(GREAT_TOP - great_most(), int(spare // great_inr(sold(5.0)))))
 
@@ -596,10 +597,13 @@ def span(x, secs):
     return round(max(LEAST_S, min(FP.MOST_S + BREATH_S if FP.flows(x) else MOST_S, secs + BREATH_S)), 3)
 
 
-def looks_inr(lots, flow=False):
-    """What the looks at a film's clips cost at most: a scene is seen in twice as many pictures, what is refused comes back in one new try, and nobody has to be asked what happens in it."""
-    from whatifs import tellkind as TK, viewer as VW
-    return lots * (2 * VW.look_inr(2 * LOT // SHEET_ROWS, len(TK.eyes(EYE)) + len(ASK_FLOW)) if flow else VW.look_inr(LOT // SHEET_ROWS, len(TK.eyes(EYE)) + len(ASK)) + VW.look_inr(LOT // DIRECT_PICS, len(TK.at_head(DIRECT, craft="movement")) + len(MOVES) + 240 * LOT))
+LOOK_OUT_TOK = 6470      # what the plan counts one look at a lot of clips to write, the thinking with it, until three films have a bill (the five of the first painted film, 30 Dec 2026, wrote 3,713 to 6,182); the doors before a look keep its whole room of 10,000
+def looks_inr(lots, flow=False, usual=False):
+    """What the looks at a film's clips cost at most: a scene is seen in twice as many pictures, what is refused comes back in one new try, and nobody has to be asked what happens in it. usual = what they come to, for the month's plan alone: the middle of the last real bills once three films have one (realprice.middle)."""
+    from whatifs import models as M, realprice, tellkind as TK, viewer as VW
+    spare = 2 * max(0, 4000 + M.THINK_ROOM_BY_EFFORT["low"] - LOOK_OUT_TOK) * float(M._gem_prices(M.VISION_ROLES[0], M.model(M.VISION_ROLES[0]))[1]) / 1e6 * S("USD_INR", float) if usual else 0.0
+    most = (2 * VW.look_inr(2 * LOT // SHEET_ROWS, len(TK.eyes(EYE)) + len(ASK_FLOW)) if flow else VW.look_inr(LOT // SHEET_ROWS, len(TK.eyes(EYE)) + len(ASK)) + VW.look_inr(LOT // DIRECT_PICS, len(TK.at_head(DIRECT, craft="movement")) + len(MOVES) + 240 * LOT))
+    return lots * (2 * realprice.middle("alive", most / 2 - spare / 2, most / 2) if usual else most)
 
 
 def look(rows, ep, ask=None, good=None):

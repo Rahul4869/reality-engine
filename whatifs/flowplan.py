@@ -21,7 +21,7 @@ LOOK = ("Very simple, bold characters: perfectly round heads in warm skin tones 
         "a real painted place with depth; faces bright, at night too.")      # the one look that was approved, for every kind; grown bodies come from the people's looks and tellkind's pictures line, lovers' words from tellkind
 _EYES = "solid black oval eyes with no white in them, wide awake and full of character"
 LOOK_LOVE = LOOK.replace(_EYES, "simple black cartoon eyes under heavy half-closed lids, full of character")      # as loudcover.OURS_LOVE does
-NONE = "No text, no letters, no frame, no logo."
+NONE = "No text, no letters, no frame, no logo, no drawn movement lines."      # white shake lines painted round a tray moved on as lines in the air (1 Jan 2027)
 DEED = ("THE DEED COMES FIRST: what the field says somebody does, hangs from, falls to, throws or holds is seen at one look, whole and unmistakable, even without a word; if somebody hangs, his feet are over nothing "
         "and what carries him is seen holding him. Then the danger: how high, how deep, how close it is.")      # part N, every scene sheet
 SPOTS = {"grid": ("top left", "top right", "bottom left", "bottom right"), "row": ("far left", "second from the left", "third from the left", "far right")}
@@ -758,14 +758,14 @@ def usual_inr(sec=None):
     from whatifs import comicfilm as CF, costguard as CG, eyemend as EYE, paintalive as PA, paintbuy as PB, paintfilm as PF, paintplan as PP, storyrun as STR, supervisor as SUP
     sec = float(sec or CF.ORDER_S[1]); half = bool(CF.half_picture_on({"ahead": True, "step": "ready"})); by = {x["key"]: float(x["usual_inr"]) for x in CG.paid_steps("long", seconds=sec, half=half)}; n = math.ceil(sec / BEST_S)
     k = PA.great_most(); long = min(3, k); own = ("writing_shots", "writing_moments", "painted_sheets", "paint_sheets", "paint_shots", "pictures")
-    return round(sum(v for x, v in by.items() if x not in own) + math.ceil(n / PART) * PF.ask_usual(PP.SHOTS_STEP) + SUP.usual_inr() + pages_inr(n, .5 if half else 1.0) + PA.looks_inr(math.ceil(n / PA.LOT), True)
-                 + short_inr() + long * PA.great_inr(PA.sold(LONG_BEST)) + (k - long) * PA.great_inr(PA.sold(BEST_S)) + EYE.usual_inr({}, sec), 2)      # K38e: and the stranger who watches the finished film
+    return round(sum(v for x, v in by.items() if x not in own) + math.ceil(n / PART) * PF.ask_usual(PP.SHOTS_STEP) + SUP.usual_inr() + pages_inr(n, .5 if half else 1.0, True) + PA.looks_inr(math.ceil(n / PA.LOT), True, True)
+                 + short_inr(True) + long * PA.great_inr(PA.sold(LONG_BEST)) + (k - long) * PA.great_inr(PA.sold(BEST_S)) + EYE.usual_inr({}, sec), 2)      # K38e: and the stranger who watches the finished film
 
 
-def pages_inr(n, half=1.0):
+def pages_inr(n, half=1.0, usual=False):
     """The usual rupees of the paintings of a film of n scenes, looks included: the people's page and the scenes' (paintpage.inr), never more pages than its cell allows."""
-    from whatifs import paintbuy as PB, paintpage as PG, paintplan as PP, storyrun as STR
-    return PG.inr(min(n, PG.per() * max(0, max(1, int(1.5 * PP._max())) - 1)), half) + (1.0 if S("PAINT_MEND_PAGE", bool) else 1.2) * (PB.sheet_inr() * half + float(STR.look_inr()))
+    from whatifs import falbill as FB, paintbuy as PB, paintpage as PG, paintplan as PP, storyrun as STR
+    return PG.inr(min(n, PG.per() * max(0, max(1, int(1.5 * PP._max())) - 1)), half, usual) + (1.0 if S("PAINT_MEND_PAGE", bool) else 1.2) * (PB.sheet_inr() * half * (FB.share() if usual else 1.0) + float(STR.look_inr()))
 
 
 def usual_usd(sec=None):
@@ -1184,10 +1184,10 @@ def _lower(path, w=1080, h=1920):
     return round(max(0.0, H * max(w / W, h / H) - h) * .3 / w, 4)
 
 
-def short_inr():
-    """What a film's Short still needs under its film's stop: three upright sheets, one in five made again, and the look at its clips."""
+def short_inr(usual=False):
+    """What a film's Short still needs under its film's stop: three upright sheets, one in five made again, and the look at its clips. usual = with that look as it is billed, for the plan."""
     from whatifs import paintalive as PA, paintbuy as PB, storyrun as STR
-    return 3 * 1.2 * (PB.sheet_inr() + float(STR.look_inr())) + PA.looks_inr(1, True)
+    return 3 * 1.2 * (PB.sheet_inr() + float(STR.look_inr())) + PA.looks_inr(1, True, usual)
 
 
 def _short(lid, script, p, ups, src, lost, keep, fits, buy, look):

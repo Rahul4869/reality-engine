@@ -84,7 +84,7 @@ def test_the_last_real_try_would_have_stopped_after_its_first_twelve(moving, mon
     at, said = visits(monkeypatch, p, s, wd, desk.take, desk.ask, 6, ends=False); out = capsys.readouterr().out
     assert desk.numbers == [list(range(1, 13))] * 2 and desk.judged == 2      # 24 clips instead of 210, and nothing more at any later visit
     assert set(said) == {"the brake: 12 of its first 12 moving scenes were refused, and no more are ordered; it waits for a mend of its orders"} and at == [0, 2, 4, 6, 8, 10]
-    assert "THE BRAKE: comic film LOOKT" in out and out.count("somebody vanishes") >= 24
+    assert "THE BRAKE: comic film LOOKT" in out and out.count(" is not shown") >= 24 and "somebody vanishes" not in out      # why a painting was refused stands in the private log only (1 Jan 2027)
     assert not CF.stays_private(p) and not quiet and p["alive_asks"] == 1      # the brake locks nothing
 
 

@@ -65,7 +65,7 @@ def test_all_the_months_films_together_never_cost_more_than_their_count_times_th
 
 # ------------------------------------------------------------------ the Short
 def test_little_machine_money_gives_fewer_shorts_never_still_ones(jan, setting, monkeypatch):
-    january_cells(setting); setting("SCENE_ON", "TRUE"); setting("STORY_3D_ON", "FALSE"); setting("COMIC_FILM_MAX_INR", "1500")
+    january_cells(setting); setting("SCENE_ON", "TRUE"); setting("STORY_3D_ON", "FALSE"); setting("COMIC_FILM_MAX_INR", "1500"); monkeypatch.setattr(G, "unit_shorts", lambda n, now=None: 0)      # the Shorts past a film's own ones
     def carried(left_all):
         monkeypatch.setattr(PA, "month_usd_left", lambda: (0.0, 8 * PA.FILM_USD + left_all))
         k, _own, moving = G.shorts_carried(JAN1, 8, 100000.0)
@@ -96,7 +96,7 @@ def test_a_short_with_one_failed_clip_borrows_the_wide_scene_only_where_nobody_c
     assert ups[0]["layers"][0]["film"]["pic"] == "fields/own.mp4" and ups[1]["layers"][0].get("film", {}).get("pic") == second
 
 
-def test_the_plan_and_the_page_count_the_same_films_and_then_the_shorts():      # 1 Jan 2027: a ninth film fits (one mending page a film); the long films come first, and Shorts that borrow their film's clips cost the plan nothing
+def test_the_plan_and_the_page_count_the_same_films_each_with_its_shorts():      # 1 Jan 2027: a film and its Shorts are one: never nine films and no Short
     from tools import gen_docs as GEN
     month = GEN.render_month_money().split("## A month: ")[1].split("## What gives way")[0]
-    assert month.startswith("9 long films and 0 Shorts") and "their moving pictures on the machine" in month and "| left under the top | | -" not in month, month
+    assert month.startswith("7 long films and 7 Shorts") and "their moving pictures on the machine" in month and "| left under the top | | -" not in month, month
