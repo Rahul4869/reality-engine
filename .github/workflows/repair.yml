@@ -7,7 +7,8 @@ on:
     # K45: + Stage, the machines that draw the films (tools/repair.py asks a repair for it only when a fault came twice or the film is held). Every
     # workflow left out stands with its reason in tools/repair.py NOT_HEARD.
     # Look Ahead (THE CALENDAR, 22 Dec 2026): the monthly look at a day to come; a red one is told, never repaired by itself (tools/repair.py _ahead).
-    workflows: [Pipeline, Setup, Learning Loop, Trend Scout, Monthly Brief, Films, Stage, Pre-production, Fix held video, Keep Alive, Look Ahead]
+    # K88: + Own movement (ownmove.yml, the film's own moving of its painted scenes): it uploads error-<run id>-move-<part> as Stage does, and it stood in neither this list nor NOT_HEARD.
+    workflows: [Pipeline, Setup, Learning Loop, Trend Scout, Monthly Brief, Films, Stage, Own movement, Pre-production, Fix held video, Keep Alive, Look Ahead]
     types: [completed]
 permissions:
   contents: write

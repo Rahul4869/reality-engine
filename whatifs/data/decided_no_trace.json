@@ -14,6 +14,8 @@
  "FILM_MUSIC_MADE_ON": "its own trace: each piece is kept with its film (made row music) and named on tab Stories (kind music_piece), its fault on the film's paper; no key, no money or a bad piece = the library by rule, so a film without it is no fault",
  "CARDS_TO_WRITER_ON": "the cards stand before the writer as hints (craft.hints) and cell CARDS_SHOWN is their trace; they are no law of the paper this check counts",
  "COMMENT_TURNS_ON": "it shapes the channel's comment under a public film (ladder.next_turn) and is no law of the paper this check counts",
+ "WISH_LINE_ON": "it shapes the channel's comment under a public film (ladder.invite_line) and the words under it, and is no law of the paper this check counts",
+ "KEYS_LIVE_ON": "a check before a film, no law of a film's paper: its trace is the cell KEYS_LIVE_STATE and the pre-flight's own rows and messages (whatifs/preflight.py live_keys)",
  "DESC_STORY_FIRST_ON": "it only orders the words under a film (whatifs/seo.py): the description itself shows it, and it is no law of the paper this check counts",
  "FOLLOWUP_OWN_ON": "it only files one more follow-up idea of a film far above our own: that idea's row is its trace, and it is no law of the paper this check counts",
  "LEARN_WORKED_ON": "it is a line shown to the writer out of our own films' curves (whatifs/longlearn.py) and is no law of the paper this check counts",
