@@ -4,6 +4,7 @@
 import functools, subprocess
 
 TAGS = ("-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709")      # an encoder's own words
+WAS = ("-colorspace", "smpte170m")      # a piece on its way whose pictures are coded by the old numbers: it says so, and lead() turns it into BT.709 where the film is cut
 SAYS = "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"      # a film that is coded already: its numbers stay, and say what they are
 CODED = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p," + SAYS      # pictures, whatever they come as
 
