@@ -20,7 +20,7 @@ def upright(film, out, t0, secs):
 
 def smear(path, out, at, secs=2.0):
     """The picture with a patch in its middle melted for `secs` seconds from second `at`: the stand-in for a hand that goes wrong."""
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-filter_complex", f"[0:v]split[a][b];[b]crop=iw*.4:ih*.25:iw*.3:ih*.4,rotate=2.4:fillcolor=pink,boxblur=12:2[c];[a][c]overlay=W*.3:H*.4:enable='between(t,{at},{at + secs})'[v]", "-map", "[v]", "-an", out], check=True, timeout=600); return out
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-filter_complex", f"[0:v]split[a][b];[b]crop=iw*.4:ih*.25:iw*.3:ih*.4,rotate=2.4:fillcolor=pink,boxblur=12:2:6:2[c];[a][c]overlay=W*.3:H*.4:enable='between(t,{at},{at + secs})'[v]", "-map", "[v]", "-an", out], check=True, timeout=600); return out
 
 
 def main(lid, wd="told_proof"):

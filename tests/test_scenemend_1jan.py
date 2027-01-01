@@ -88,6 +88,7 @@ def _row(ep): return next(r for r in core.store().rows("Specials") if r.get("id"
 
 def _made(tmp_path, monkeypatch, plant=None):
     """One Short through the real road; plant = what is done to the chosen scene first."""
+    monkeypatch.setattr(SH, "_STEPS_SEEN", {})      # another test's Short of the same number leaves its steps, and its mend, in this process
     script, voice = film(); _long(); _kept(tmp_path, script, voice); real = SC.choose
     monkeypatch.setattr(SC, "pick_scenes", lambda *a, **k: []); monkeypatch.setattr(SC, "choose", lambda *a, **k: (plant or (lambda c: c))(real(*a, **k)))
     got = SC.run(LID, NOW); assert got["ok"], got
@@ -108,7 +109,7 @@ def test_an_end_cut_in_mid_word_comes_back_whole_and_passes(road, tmp_path, monk
     monkeypatch.setattr(DOOR, "_judge", lambda: judge); monkeypatch.setattr(DOOR, "judge_ready", lambda *a: (True, "")); monkeypatch.setattr(DOOR, "waiting", lambda now: [(ep, "short", None)]); monkeypatch.setattr(DOOR, "_leave", lambda *a: None)
     DOOR.sweep(NOW + dt.timedelta(hours=1)); now = _row(ep)
     assert len(looks) == 2 and DOOR._rows(ep, DOOR.VERDICT)[-1]["status"] == "pass" and now["sha"] != was["sha"] and float(now["sec"]) > float(was["sec"])
-    end = float(now["sec"]); assert _sound(looks[1], end - .9, end - .5) > .05 and _sound(looks[1], end - .12, end - .02) < .01, "its last word is whole and it is still at the end"
+    end = float(now["sec"]); assert _sound(looks[1], end - .9, end - .5) > .05 and _sound(looks[1], end - .12, end - .02) < 1.3 * 10 ** (SC.END_BED_DB / 20), "its last word is whole, and at the end nobody speaks: only the place goes on (scenecut.end_bed)"
     assert json.loads(now["steps"])["remake"].startswith("its end") and STR.again(ep, NO.format("ends_clean"), {}) == "", "once only"
 
 

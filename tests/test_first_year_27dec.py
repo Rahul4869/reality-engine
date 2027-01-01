@@ -48,7 +48,9 @@ def test_1_setfilm_compresses_and_cleans_intermediates(monkeypatch, tmp_path):
     ep = "SC20270101000001"
     SF._store({"id": ep}, "silent", wd, ["silent.mp4"])
     SC._closed(p["id"], {"made": [], "now": {"ep": ep, "scene": 0}, "no": ""}, {"ep": ep, "scene": 0}, dt.datetime(2027, 3, 1, tzinfo=dt.timezone.utc), {"ok": True})
-    assert f"fid_{ep}_silent.zip" in deleted
+    assert f"fid_{ep}_silent.zip" not in deleted      # 1 Jan 2027: kept for the film judge's one mend (scenemend), until he has spoken, KEPT_D days at most
+    from whatifs import scenemend as MEND
+    assert MEND.tidy(dt.datetime(2027, 3, 1, tzinfo=dt.timezone.utc) + dt.timedelta(days=MEND.KEPT_D)) == 1 and f"fid_{ep}_silent.zip" in deleted
 
 
 def test_2_steward_and_owner_brief_save_keep_valid_json(monkeypatch, tmp_path):

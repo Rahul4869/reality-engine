@@ -58,7 +58,7 @@ def test_a_short_never_asks_to_subscribe_and_its_last_two_seconds_lead_to_the_fi
 
 
 def test_a_scene_from_the_first_minute_is_a_short_only_where_there_is_no_other():
-    early, late = {"t0": 12.0}, {"t0": 61.0}; assert SC._later([early, late]) == [late] and SC._later([early]) == [early] and SC._later([]) == []
+    early, late = {"t0": 12.0}, {"t0": 61.0}; assert SC._later([early, late]) == [late] and SC._later([early, late], 2) == [early, late] and SC._later([early]) == [early] and SC._later([]) == []
 
 
 def clip(path, kind, seconds=8):
@@ -70,7 +70,7 @@ def clip(path, kind, seconds=8):
 def test_no_search_words_stand_on_the_picture_any_more(tmp_path, monkeypatch):
     """1 Jan 2027 (package 2 a): until then two or three words of the film's title stood at an upper corner; beside the hook and the captions they were a third thing to read."""
     monkeypatch.setattr(SH, "_rows", lambda: [])
-    (_a, _b, end, *_), = SC.small_writing({}, "SC1", "What If You Could Freeze Time", "", 30.0); assert end.endswith("What If You Could Freeze Time") and not hasattr(SC, "search_words")      # what stands at the end is the film's name alone
+    (_a, _b, end, *_), = SC.small_writing({}, "SC1", "What If You Could Freeze Time", "", 30.0); assert end.replace("\\N", " ").endswith("What If You Could Freeze Time") and not hasattr(SC, "search_words")      # what stands at the end is the film's name alone
 
 
 def test_the_small_writing_stands_in_the_shorts_caption_file(tmp_path):

@@ -53,13 +53,22 @@ def test_no_second_short_ever_takes_a_film_from_the_month(late):
     """Whatever the month has left: where one is carried, its rupees can be spent and as many films are still paid for; what is over in a month that wants more films than its money carries waits for a film, until none can be paid."""
     from whatifs import flowplan as FP
     now = late.now[0]; seen = set(); last = set(); cost = FP.short_inr() + 110.0 + G.film_short_inr()
-    for k in range(60):
+    for k in range(90):      # Rs 200 a step to the month's very end: 60 of them left two films' money of the 14,750, and "none can be paid" was never reached
         n, yes = G.long_kept(now), SC.carried(LID, now); seen.add(yes)
         if yes: pay("TRY", cost, now); OB.forget(); assert G.long_kept(now) == n, k; pay("TRY", -cost, now); OB.forget()
         assert not (yes and 0 < n < 8), (k, n)
         if n == 0: last.add(yes)
         pay("OTHER", 200.0, now); OB.forget()
     assert seen == last == {True, False}
+
+
+def test_the_first_short_of_every_film_made_keeps_its_room_before_a_second_one(late, monkeypatch):
+    """A film that is out and has no Short yet: the machine's dollars for the films to come, their first Shorts and one more are not enough, its own first Short stands in between."""
+    now = late.now[0]; late.beside["on"] = False; other = "SC20270107000001"; public(other, now - 2 * D, shorts=()); n = G.long_kept(now); left = [0.0]; monkeypatch.setattr(PA, "month_usd_left", lambda: (0.0, left[0]))
+    whole = n * PA.FILM_USD + (n + 1) * PA.SHORT_USD; left[0] = whole + .01; assert n and SC._first_owed(now) == 1 and not SC._firsts_kept(now) and not SC.carried(LID, now) and SC.due(now) == other
+    left[0] = whole + PA.SHORT_USD + .01; assert SC._firsts_kept(now) and SC.carried(LID, now)
+    left[0] = whole + .01; SC._keep(other, {"made": [{"ep": "SHb", "scene": 2, "at": core.iso(now)}], "now": None, "no": ""}, now); assert SC._first_owed(now) == 0 and SC._firsts_kept(now) and SC.carried(LID, now)
+    left[0] = whole - .01; assert not SC._firsts_kept(now) and not SC.carried(LID, now)
 
 
 def test_a_hit_s_next_scene_is_carried_the_same_way(late, monkeypatch):
