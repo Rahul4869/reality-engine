@@ -23,12 +23,11 @@ narrator's sentence is said, a fact of what happens next ("then", at most 5 word
    with libass and reading the ink: right of 918 and below 1536 nothing; capitals read with shortab.text_height on the 360 x 640 picture. A row that would be set smaller than a phone reads
    breaks into two rows (pointers at a fixed break), three if needed. RED: 3 failed (the pointer at 64 with Anton's measured ratio 0.485 = 10.3 px). GREEN: all pass.
 
-TESTS (this machine has no cv2, soundfile, time_machine, dill; nothing installed): ALL runs used throwaway stubs in /tmp/stubs_a (soundfile a small wave+numpy stand-in). They must be
-repeated with the real packages. tests/test_filmteaser_116.py 30 passed; tests/test_filmteaser_1jan.py 27 of 28 - test_the_whole_way_of_a_scene_short_... fails the SAME way on the base
-(its file "did not pass", a cv2 stub). Changed 1jan tests only where they pinned FULL FILM, ASK_TAKES or the old turns end, and set META_ON FALSE where they test the pointer.
-plan_guard: RED on ONE fault that is on the base too: filmteaser.went_line is used by no production code (the weekly mail never calls it; wiring it is outside this job's files).
-Side files (gen_docs' tests, docs_current, standards, decided, v111_enforce, job40_linkpack, k27_reach; 467 tests): 36 failed AFTER and the SAME 36 on the base (cv2 stub, the went_line fault); none new.
-gen_docs: docs/CURRENT unchanged (SYSTEM.md lists no cells); docs/MONTH_MONEY.md changed by itself on this machine (not ours, not committed).
+TESTS, again with the real packages (installed 10:42 UTC on the owner's yes; the writing runs had used stand-ins): tests/test_filmteaser_116.py and tests/test_filmteaser_1jan.py 58 of 58 passed
+(10:45 UTC). Side files (gen_docs' tests, docs_current, standards, decided, v111_enforce, job40_linkpack, k27_reach): 204 passed, 2 failed (test_docs_current: one current truth, contract check),
+and the same 2 fail on the base 7b2cfe8: filmteaser.went_line is used by no production code (the weekly mail never calls it; wiring it is outside this job's files).
+plan_guard: RED on that same one fault, on the base too. gen_docs: no change (11:15 UTC). Changed 1jan tests only where they pinned FULL FILM, ASK_TAKES or the old turns end,
+and set META_ON FALSE where they test the pointer. The whole suite is the desk's and was not run.
 
 COST A FILM: no new call, no picture, clip or voice. The one cheap look already paid reads about 100 more input tokens and may write one more short field (same LOOK_TOKENS cap).
 CELLS: RELATED_LINK_SURE = TRUE (new; standards.json line; reason in decided_no_trace.json because decided.json is full). Set FALSE if nobody sets the Related video in Studio.
