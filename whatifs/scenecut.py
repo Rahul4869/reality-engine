@@ -82,7 +82,7 @@ def _month_made(now):
 def _bought_back(shorts):
     """Do so many Shorts get their machine dollars because a bought maker (cell MOVERS) makes the films' scenes in their place, with no film lost for it (paintalive.short_usd)? Never while the machine is named alone."""
     from whatifs import movers as MV, paintalive as PA
-    return MV.scene_inr() is not None and PA.short_usd(shorts) >= PA.SHORT_USD - 1e-9
+    return MV.stands_now() and PA.short_usd(shorts) >= PA.SHORT_USD - 1e-9
 
 def _machine_short(now):
     """Is the month's machine money all needed by the films still to come?"""
