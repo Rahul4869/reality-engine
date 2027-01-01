@@ -508,7 +508,6 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/comicfig.py | THE COMIC FIGURE: a person put together from drawn pieces (a whole body with a blank round head, and square faces) and made alive by code. It draws no person itself. |
 | whatifs/comicfilm.py | THE COMIC FILM'S ROAD (Job 74): an idea on tab Stories becomes a drawn comic story film of 8 to 11 minutes, one film at a time, over as many jobs as it needs; a finished film handed in by file goes up as it stands. |
 | whatifs/comicidea.py | The comic films' ideas (JOB 75): the wish behind each long hit of the small channels, never their title, and the ideas made from it. |
-| whatifs/samestory.py | NO TWO FILMS RUN THE SAME WAY (K80, cell SAME_STORY_ON): how a story runs, read by code from its written plot, beside our last 20 films: an alike plot is told anew once, an alike paper or idea waits behind the others, the Shorts of one film open on different words, and the proof and the weekly mail say it. |
 | whatifs/comicshots.py | THE COMIC SHOTS: rows of shots on the voice's clock become a film without sound, drawn like a quick comic from a library of art drawn once and moved by code (Job 70). |
 | whatifs/comicstage.py | THE STAGE'S SHELL: a long film drawn by our own stage (whatifs/stage, three.js in a headless browser), called like comicshots.film. |
 | whatifs/comicwrite.py | The comic film's writer (JOB 71): the spine, the strangers, the words, the readers and the shot table, each step counted and paid for under one money stop. |
@@ -683,6 +682,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/room2.py | Writers' room v2 (the default): diverse drafts from one strong writer, a blind cross-family jury, one checklist revision and the joke tournament. |
 | whatifs/saidseen.py | What is said is seen: the named things and deeds of a spoken line against the rows that run under it. |
 | whatifs/sameman.py | The same narrator in every film: his voice is measured as soon as it is made, before a picture is paid, beside the films before it. |
+| whatifs/samestory.py | NO TWO FILMS RUN THE SAME WAY: how a story runs, read from its written plot, beside our last 20 films. |
 | whatifs/samplekinds.py | M0 v3 (NOTES/PLAN_SAMPLE_MAKER_18DEC.md R13 (2)-(3), R14 (3), T-B): THE ONE TABLE of what a sample run may buy, and the one call of each kind. |
 | whatifs/sampler.py | The per-episode draw (runtime, counts, strategies): a bandit with exploration. |
 | whatifs/samples.py | The desk's sample runs (workflow Sample): the gate, the books and his private copy, on main's own prices and stops. |
