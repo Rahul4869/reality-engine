@@ -57,13 +57,14 @@ def test_a_short_moves_by_the_scenes_its_film_already_moves(jan, tmp_path):
     ups = [up]; assert PA.lay(ups, {"pics": {}, "views": got}) == 1 and ups[0]["layers"][0]["film"]["pic"] == "fields/clip.mp4"
 
 
-def test_the_january_page_counts_the_films_the_plan_really_runs(setting):
+def test_the_january_page_counts_the_films_the_plan_really_runs(setting, monkeypatch):
     from tools import gen_docs as GEN
     setting("SCRIPT_SUPERVISOR_ON", "TRUE")      # K52: the page as it ships, the script supervisor in the film's price (up to Rs 1,475, his order)
+    monkeypatch.setitem(core.DEFAULTS, "MOVERS", ("own", core.DEFAULTS["MOVERS"][1]))      # the page as it ships: our own movement makes every film (the owner, 1 Jan 2027); conftest holds the older tests on the machine's road
     text = GEN.render_month_money(); month = text.split("## A month: ")[1].split("## What gives way")[0]
     n = int(month.split(" long films")[0]); price = float(re.search(r"moving film costs \(Rs ([0-9,]+) each\)", month)[1].replace(",", ""))
     left = float(re.search(r"\| left under the top \| \| (-?[0-9,.]+) \|", month)[1].replace(",", ""))
-    assert 1150 <= price <= 1500 and left >= 0 and n >= 9 and "| 14,750 |" in month, month      # the long films first, their Shorts from what is left: a Short never costs a film (1 Jan 2027)
+    assert 700 <= price <= 1000 and left >= 0 and n >= 14 and "| 14,750 |" in month, month      # the long films first, their Shorts from what is left: a Short never costs a film (1 Jan 2027)
 
 
 def test_a_film_told_twice_with_everything_on_still_fits_its_stop_and_is_finished(setting, monkeypatch):
