@@ -2349,11 +2349,12 @@ def _which_seconds(p, script, v, wd, ev):
     from whatifs import comiccheck as CC, paintfilm as PF
     film = os.path.join(wd, "film.mp4"); all_ = BAD.faults_of(ev)
     bare = [f for f in all_ if not BAD.AT.search(f) and not BAD.WHOLE.search(f) and not BAD.NO_VOICE.search(f) and not BAD.CUT.search(f)]
+    if bare and (was := p.get("seconds_of")) and was.get("bare") == bare: ev["faults"] = list(was["faults"]); return      # job 120: the same no read again at a later job keeps the seconds it was paid for
     if not bare or p.get("seconds_asked") or not os.path.isfile(film): return
     p["seconds_asked"] = True; _keep(p); CC.SURE_ROOM = lambda inr: _had(p["id"]) + inr + rest_inr(p, "check") <= stop(p, "check") + 1e-9      # said first: a job killed in it never pays it twice
     try: at = CC.covered_look(film, "; ".join(bare)[:400], p["id"], v["seconds"], painted=PF.is_painted(script), ask=CC.WHERE_Q)
     finally: CC.SURE_ROOM = None
-    if at: ev["faults"] = [f for f in all_ if f not in bare] + [f"at {t:g} s: {'; '.join(bare)[:300]}" for t in sorted(set(at))[:8]]; _keep(p)
+    if at: ev["faults"] = [f for f in all_ if f not in bare] + [f"at {t:g} s: {'; '.join(bare)[:300]}" for t in sorted(set(at))[:8]]; p["seconds_of"] = {"bare": bare, "faults": ev["faults"]}; _keep(p)
 
 
 def _again(p, script, wd, ev, v=None):
