@@ -53,13 +53,16 @@ def _mend(idea, given):
 def test_one_missing_field_of_any_sort_is_asked(painted, field, listed):
     idea = _idea(); good = idea.pop(field)
     stand, asked = _mend(idea, {field: good})
+    if field in CI.CLOSED_BY_CODE and CI.allowed().get(field):      # K83 (f1abd8f): a closed word is put in by code from the words allowed, and nothing is asked
+        assert asked == [] and len(stand) == 1 and stand[0][field] in CI.allowed()[field]; return
     assert len(asked) == 1 and field in asked[0] and listed in asked[0] and len(stand) == 1
 
 
 def test_all_missing_and_invalid_fields_are_asked_in_the_one_call(painted):
     idea = _idea(engine="banana"); del idea["stakes"], idea["force"]
     stand, asked = _mend(idea, {"engine": "grows", "stakes": "your home", "force": "the bank"})
-    assert len(asked) == 1 and all(x in asked[0] for x in ("engine", "visitor", "stakes", "force")) and len(stand) == 1
+    assert len(asked) == 1 and all(x in asked[0] for x in ("stakes", "force")) and len(stand) == 1      # K83 (f1abd8f): the wrong engine is put right by code, from the words allowed, and is not asked
+    assert "engine" not in asked[0] and stand[0]["engine"] in CI.allowed()["engine"]
 
 
 def test_a_repaired_idea_is_compared_with_those_standing(painted):
