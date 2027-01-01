@@ -87,14 +87,16 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
     faulthandler.dump_traceback_later(90, exit=True, file=open(f"out/hang{int(sec)}.txt", "w"))      # a walk that hangs says where
     monkeypatch.setattr(time, "sleep", lambda s: None)
     events, warns, spent = [], [], [0.0]
-    visit = [0]
+    visit, gate = [0], []      # gate = what the check's own look was booked at
 
     def called(name, bought=True):
         events.append((visit[0], "call", name))
         if paid is None or not bought or name.startswith("render"): return
         here = (name, paid.count(name) + 1)
         if die_at and die_at in (here, len(paid) + 1) and not gone:      # the job is killed: every order before this one is paid, this one never leaves
-            gone.append(name); raise PT.Killed()
+            gone.append(name)
+            if name == "check" and gate: spent[0] -= gate.pop()      # a look that never left is on no bill: the real books count what was answered and the orders that are out (comicfilm._had)
+            raise PT.Killed()
         paid.append(name)
     monkeypatch.setattr(CF, "log", lambda msg, level="INFO", *a, **k: warns.append(f"{level} {msg}"))
     from whatifs import paintplan as PPL
@@ -116,6 +118,7 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
             elif what == "the viewer's looks": likely = CF.VIEWER_USUAL_INR
         if fine is not None and what.endswith(" loud covers"):      # one gate for all of them: each is counted when it is bought (buy below), as the program books it
             k = int(what.split()[0]); group.extend([likely / k] * k); likely = 0.0
+        if what == "a look of its check": gate[:] = [likely]
         spent[0] += 0.0 if what.startswith("the voices") else likely      # a voice piece is booked at its call
         events.append((visit[0], "book", f"{what} Rs {n:.2f} (spent {spent[0]:.2f})"))
     monkeypatch.setattr(CF, "_pays", booked)
