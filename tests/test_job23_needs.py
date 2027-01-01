@@ -212,5 +212,5 @@ def test_home_draws_the_one_list_first_with_three_lines_and_its_buttons(monkeypa
     assert f'<span class="nd-count">{len(snap["needs"])}</span>' in home                                       # the count is the list's length
     four = home.split('id="case-four"')[1].split("</article>")[0]
     assert four.count("<option") == 4 and four.count("data-chosen=") == 1 and "data-verb=" not in four          # four answers = one list and one Send
-    assert "For your information - no tap" in home and "NaN" not in home
+    assert "For your information" in home and ", no tap" in home and "NaN" not in home      # 1 Jan 2027: the notes stand folded under that name, their number beside it
     assert _min_height(_style(), ".nd-btns .btn") >= 44 and _min_height(_style(), ".btn") >= 44
