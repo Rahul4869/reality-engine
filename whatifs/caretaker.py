@@ -973,7 +973,7 @@ def yearly_look(now=None):
     if S("YEARLY_LOOK_YEAR") == y or now.month > 9 or paused(): return ""
     text = ("Three things only you can look at, once a year. 1. The bank card at Google, Anthropic and fal: its end date, before it ends. "
             "2. The recovery phone and recovery e-mail of the Google account that owns the channel: whoever loses them loses the channel. "
-            "3. A copy outside Google: in the Google Drive app look for reality_engine_backup, download the newest file and put it into your OneDrive. If the Google account is ever locked, it is all that is left of your Sheet.")
+            "3. A copy outside Google: in the Google Drive app look for reality_engine_backup, download the newest file and put it into your Microsoft cloud folder. If the Google account is ever locked, it is all that is left of your Sheet.")
     r = NT.mail("yearly_look", "Three things only you can look at", f"<p>{html.escape(text)}</p>", dedupe_key=f"yearly_look|{y}", text=text)
     set_setting("YEARLY_LOOK_YEAR", y); return r
 

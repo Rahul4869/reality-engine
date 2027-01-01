@@ -89,7 +89,8 @@ class _KV:
 
 @pytest.mark.parametrize("paused,ver,says", [("TRUE", 0, False), ("FALSE", 0, True), ("TRUE", 2, True)])
 def test_a_pause_on_purpose_is_no_standstill(monkeypatch, setting, paused, ver, says):
-    for k, v in {"WA_RELAY_KEY": base64.b64encode(bytes(range(32))).decode(), "WA_PHONE_ID": "1", "WA_TOKEN": "t", "OWNER_WA": "2"}.items(): monkeypatch.setenv(k, v)
+    made_up = base64.b64encode(bytes(range(32))).decode()
+    for k, v in {"WA_RELAY_KEY": made_up, "WA_PHONE_ID": "1", "WA_TOKEN": "t", "OWNER_WA": "2"}.items(): monkeypatch.setenv(k, v)
     setting("PAUSED", paused); kv = _KV(ver); CT.clock_letter(kv, ver); l = DS.decrypt(json.loads(kv.v["wd_letter"]))
     assert bool(l.get("silent")) is says and l["refused"]
 
