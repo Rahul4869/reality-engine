@@ -124,14 +124,14 @@ def test_the_last_minute_is_ordered_before_the_middle(tmp_path):
 
 
 # ------------------------------------------------------------------ 5. a second Short on its day (Job 88, 31 Dec 2026: no longer only of a film strangers watch)
-def test_a_second_short_takes_the_months_machine_on_its_day_without_waiting_for_views(jan, setting, monkeypatch):      # K38e: only where machine is left once every film to come has its first Short (room)
+def test_a_second_short_comes_on_its_day_without_waiting_for_views_while_the_next_film_is_paid(jan, setting):      # K38e: only where machine is left once every film to come has its first Short (room)
     january_cells(setting); setting("FREE_MOTION_LIMIT_USD", "200"); setting("SCENE_ON", "TRUE"); now = jan[0] = T("2027-01-09 06:00"); lid = "SC20270102000001"
     core.store().append("Specials", [{"ts": core.iso(now - dt.timedelta(days=5)), "id": lid, "kind": "setfilm", "format": "comic", "title": "What if", "yt_id": "vidfilm0001", "status": "POSTED", "views_7d": "40"},
                                      {"ts": core.iso(now), "id": "SHa", "kind": "short", "yt_id": "vidshort111", "views_7d": "30", "status": "POSTED"}])
     SC._keep(lid, {"made": [{"ep": "SHa", "scene": 2}], "now": None, "no": ""}, now)
-    used = FM.used_usd(); setting("FREE_MOTION_LIMIT_USD", "44"); assert SC.room(now) == 1 and SC.due(now) == ""      # four days public and nobody watches: its dollars are the next film's
-    setting("FREE_MOTION_LIMIT_USD", "200"); assert used == FM.used_usd() and SC.room(now) == 2 and SC.due(now) == lid      # 1 Jan 2027: left over once every film still owed and its own first Short have theirs (scenecut.carried)
-    monkeypatch.setattr(SC, "carried", lambda *a: False); assert SC.room(now) == 2 and SC.due(now) == ""
-    core.store().update("Specials", "id", lid, {"views_7d": "1600"}); assert not SC.carried(lid, now) and SC.due(now) == ""      # 1 Jan 2027: and while the month's next long film is not paid for, no views buy one either
-    with monkeypatch.context() as m: m.setattr(SC, "carried", lambda lid, now=None: True); assert SC.due(now) == lid
-    setting("PAINTED_ON", "FALSE"); core.store().update("Specials", "id", lid, {"views_7d": "40"}); assert SC.due(now) == lid      # no shared machine: the second Short after three days, as before
+    for k, v in (("MOVERS", "own"), ("OWN_MOVE_ON", "TRUE"), ("SCENE_SHORTS", "3")): setting(k, v)      # 1 Jan 2027, the owner (1913): no film and no Short asks a rented machine any more, so its dollars decide nothing here
+    used = FM.used_usd(); assert PA.own_only() and SC.room(now) == 3 and SC.carried(lid, now) and SC.due(now) == lid and used == FM.used_usd()      # four days public and nobody watches: its second Short comes all the same
+    core.store().update("Specials", "id", lid, {"ts": core.iso(now - dt.timedelta(days=1))}); assert SC.due(now) == ""      # not before its third day
+    core.store().update("Specials", "id", lid, {"views_7d": "1600"}); core.store().update("Specials", "id", "SHa", {"views_7d": "99999"}); assert SC.due(now) == lid      # or the first one is watched
+    with pytest.MonkeyPatch.context() as m: m.setattr(SC, "carried", lambda *a: False); assert SC.room(now) == 3 and SC.due(now) == ""      # every further Short goes by this one door, however many watch
+    book(G.film_room_inr(now=now) - 100.0, "SCJAN", "the month but for its reserve"); assert not SC.carried(lid, now) and SC.due(now) == ""      # and it is shut once the month's rupees are used
