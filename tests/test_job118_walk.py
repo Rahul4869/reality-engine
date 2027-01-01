@@ -14,7 +14,8 @@ START, FEB, END = dt.datetime(2027, 1, 2, tzinfo=UTC), dt.datetime(2027, 2, 1, t
 H = dt.timedelta(hours=1)
 # the cells the month of 25 long films needs (the ones the owner would set in the Sheet)
 CELLS = {"COMIC_ON": "TRUE", "STORY_ON": "TRUE", "SCENE_ON": "TRUE", "COMIC_FILMS_MONTH": "25", "COMIC_WEEK_FIRST": "7", "COMIC_WEEK_THEN": "7", "SCENE_SHORTS_MONTH": "75", "SHORTS_BESIDE_LONG": "75",
-         "BUDGET_CEILING_INR": "500000", "COMIC_OPEN_MOST": "3", "COMIC_LINE": "0"}
+         "BUDGET_CEILING_INR": "500000", "COMIC_OPEN_MOST": "3", "COMIC_LINE": "0",
+         "SCENE_SHORTS": "3", "SCENE_AFTER_D": "1,2,4", "PUBLIC_GAP_H": "5", "LONG_SHORT_GAP_H": "3", "SHORT_DAY_H": "5", "SHORTS_DAY_MOST": "3"}
 
 
 def stand_ins(monkeypatch, tmp_path, work, wait, seen):

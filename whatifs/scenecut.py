@@ -28,7 +28,7 @@ AGAIN_VIEWS = 1500                     # the first scene of a film passed: a sec
 LEARN_MIN, LEARN_SIDE, FREE_EVERY = 6, 3, 4      # shown scene Shorts before the choice leans, Shorts a side a lean needs, every fourth pick stays free
 TURN_N, TURN_MAX_S = 5, 32.0                     # five shown and none passed: the next five cut the other way, the consequence way at most so many seconds
 FIRST_AFTER_D, SECOND_AFTER_D, THIRD_AFTER_D = 1, 3, 5   # posting schedule after the long film goes public: first +1 day, second +3 days, third +5 days (Job 88)
-AFTER_D = (FIRST_AFTER_D, SECOND_AFTER_D, THIRD_AFTER_D)
+AFTER_D = (FIRST_AFTER_D, SECOND_AFTER_D, THIRD_AFTER_D)      # where the cell SCENE_AFTER_D cannot be read
 MOST = 3                               # Job 88: so many pieces a film at most (SCENE_SHORTS 0 to 3)
 YT_PIECES = 2                          # Job 88: YouTube gets the best so many of a film's pieces, Instagram and Facebook all of them
 NO_YT = "no_youtube=1"                 # the mark in a piece's turns cell: it goes to Instagram and Facebook only
@@ -66,6 +66,12 @@ def limit():
     try: n = S("SCENE_SHORTS", int)
     except Exception: n = 2
     return max(0, min(MOST, n))
+
+def after_d(nth):
+    """The days after its long film for the nth Short of it (cell SCENE_AFTER_D)."""
+    try: days = [int(x) for x in str(S("SCENE_AFTER_D")).split(",") if x.strip()] or list(AFTER_D)
+    except Exception: days = list(AFTER_D)
+    return days[min(max(nth, 1), len(days)) - 1]
 
 def free_most():
     """How many Shorts of a film may be made of its own scenes that already move (cell FREE_SHORTS_FILM, 0 to 3, never above limit()): nothing is painted or moved anew for them."""
@@ -1836,6 +1842,12 @@ def _no_room(lid, st, p, now):
     """1 Jan 2027: a Short that the money or the machine has no room for now is no lost one: its days do not run, and for ROOM_REST_H hours the other films' Shorts are asked first."""
     p["since"] = iso(now); st["wait"] = iso(now + dt.timedelta(hours=ROOM_REST_H)); _keep(lid, st, now)
 
+def _step_back(lid, now):
+    """K79: a service that did not answer, or a painting that could not be bought today, is no try of the Short: it is given back, and for ROOM_REST_H hours the other films' Shorts are asked first. Its days run on, so that it ends."""
+    st = _state(lid); p = st["now"]
+    if p: p["tries"] = max(0, int(p.get("tries") or 0) - 1)
+    st["wait"] = iso(now + dt.timedelta(hours=ROOM_REST_H)); _keep(lid, st, now)
+
 def _ours(lid, now):
     """30 Dec 2026: a visit our own code broke is no try of the Short: it is given back, and the film rests a day, so that the others get theirs meanwhile."""
     st = _state(lid); p = st["now"]
@@ -1940,7 +1952,7 @@ def post_wait(row, now=None):
     if "follow_up=" in str(row.get("turns") or ""): return ""      # an ordered follow-up does not wait the days of an ordinary scene
     sibs = sorted([r for r in store().rows("Specials") if scene_of(r) == lid], key=lambda r: (str(r.get("ts") or ""), str(r.get("id") or "")))
     nth = next((idx + 1 for idx, r in enumerate(sibs) if str(r.get("id")) == str(row.get("id"))), 1)
-    need_d = AFTER_D[min(max(nth, 1), len(AFTER_D)) - 1]
+    need_d = after_d(nth)
     ready_at = pub + dt.timedelta(days=need_d)
     if now < ready_at:
         return f"scene Short #{nth} waits until {ready_at:%d %b %H:%M} UTC ({need_d}d after long film)"
@@ -1988,7 +2000,7 @@ def due(now=None, but=()):
         for lid in got:
             st = _state(lid); good = [x for x in st["made"] if not x.get("failed")]
             if st["no"] or not 1 <= len(good) < limit(): continue
-            pub = SHOWN.public_hour(by_id[lid], now); old = pub is not None and now >= pub + dt.timedelta(days=AFTER_D[len(good)])
+            pub = SHOWN.public_hour(by_id[lid], now); old = pub is not None and now >= pub + dt.timedelta(days=after_d(len(good) + 1))
             if (old or views(good[0]["ep"]) >= AGAIN_VIEWS) and carried(lid, now) and room(now, lid) > len(good): return lid      # 1 Jan 2027: one door for every further Short: is the next long film paid for (carried)?
     from whatifs import follow7 as F7
     for lid in got:      # 29 Dec 2026: the Shorts beyond the limit that a film that runs has earned, never more than one a day
@@ -2110,6 +2122,11 @@ def run(lid, now=None, but=()):
             _swallowed(said)
             try: _ours(lid, now)
             except Exception as e: log(f"scene of {lid}: its try was not given back: {scrub(e)[:120]}", "WARN")
+        else:
+            from whatifs import drift as DR
+            try:
+                if DR.away(x) and (_state(lid)["now"] or {}).get("tries"): _step_back(lid, now)      # a service that did not answer
+            except Exception as e: log(f"scene of {lid}: it did not step back: {scrub(e)[:120]}", "WARN")
         log(f"scene of {lid}: the job broke: {type(x).__name__}: {scrub(x)[:200]}", "WARN"); return {"ok": False, "why": scrub(x)[:200], "id": lid}
 
 def _load(path):
@@ -2219,7 +2236,7 @@ def _run(lid, now):
         ups, lost = _upright_views(lid, script, voice, p, src)
         from whatifs import comicfilm as CF, flowplan as FP
         if not own: ups, lost = FP.short(lid, script, p, ups, src, lost, lambda: _keep(lid, st, now), lambda inr: CF._had(lid) + inr <= _film_stop(lid) + 1e-9 and SH._budget_ok(inr, now)[0])      # a flowing film's scenes are painted anew for the phone, never cut out of the wide picture
-        if lost and not own and FP.on() and FP.of(script): return {"ok": False, "waits": "its upright paintings are not all there yet", "id": ep}      # no scene is put aside for a painting that could not be bought today: the next job asks again, TRIES times
+        if lost and not own and FP.on() and FP.of(script): _keep(lid, st, now); _step_back(lid, now); return {"ok": False, "waits": "its upright paintings are not all there yet", "id": ep}      # no scene is put aside for a painting that could not be bought today: it is asked again until its days are over
         if lost:
             log(f"scene of {lid}: scene {p['scene']} is not drawn, somebody would be outside the phone picture: {'; '.join(lost[:3])}", "WARN", ep)
             st["made"].append({"ep": ep, "scene": p["scene"], "at": iso(now), "lid": lid, "failed": "upright: somebody would be outside the phone picture"}); st["now"] = None
