@@ -261,5 +261,5 @@ def test_januarys_page_still_holds_with_him_in_the_price(setting):
     month = GEN.render_month_money().split("## A month: ")[1].split("## What gives way")[0]
     n = int(month.split(" long films")[0]); price = float(re.search(r"moving film costs \(Rs ([0-9,]+) each\)", month)[1].replace(",", ""))
     left = float(re.search(r"\| left under the top \| \| (-?[0-9,.]+) \|", month)[1].replace(",", ""))
-    assert 1300 <= price <= 1475 and left >= 0 and n == 8 and "| 14,750 |" in month, month
+    assert 1300 <= price <= 1480 and left >= 0 and n == 8 and "| 14,750 |" in month, month      # 1,480 as its sister in test_k38d_money: the clip judge sees the scenes a film hangs on in large (Rs 4 a film, 1 Jan 2027); the eight films, the top and the stop stand
     setting("COMIC_FILM_MAX_INR", "1500"); assert PA.film_stop() <= 1500
