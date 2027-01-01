@@ -41,8 +41,9 @@ class Eye(Judge):
 
 def seen(flowing, monkeypatch, n=8, up=False, strong=6, eye=(), **more):
     from whatifs import takepick as TP
-    monkeypatch.setattr(TP, "code", lambda path, kind=None: {"ok": True, "why": ["something painted is gone"] if any(f"v{k}" in os.path.basename(path) for k in eye) else [], "good_s": 9.0})
-    monkeypatch.setattr(PA, "hung_on", HUNG); p, script, wd = flowing([shot(k) for k in range(1, n + 1)]); script["painted"]["early"] = {"strongest": strong}; d = Eye(wd, None); known = PA.order(p, script, wd, d.take, d.ask, room=9.0, up=up, **more); return d, known
+    desk = []; scene = lambda path: next(k + 1 for k, j in enumerate(desk[0].lots[0]) if os.path.basename(path).startswith(j["key"]))      # a clip's file is named by a number made from its scene's name, not by its place in the film
+    monkeypatch.setattr(TP, "code", lambda path, kind=None: {"ok": True, "why": ["something painted is gone"] if scene(path) in eye else [], "good_s": 9.0})
+    monkeypatch.setattr(PA, "hung_on", HUNG); p, script, wd = flowing([shot(k) for k in range(1, n + 1)]); script["painted"]["early"] = {"strongest": strong}; d = Eye(wd, None); desk.append(d); known = PA.order(p, script, wd, d.take, d.ask, room=9.0, up=up, **more); return d, known
 
 
 def test_a_film_shows_its_first_and_its_one_great_scene_in_large_and_all_others_small(flowing, monkeypatch):
