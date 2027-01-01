@@ -106,3 +106,21 @@ def test_a_hit_gets_exactly_one_part_2_with_the_month_full_one_place_left_or_a_p
 def test_in_a_full_month_without_the_money_for_one_more_the_part_2_waits_for_the_next_month(month, monkeypatch):
     made("M5", NOW - 6 * D); month[0] = False; _hit(monkeypatch); assert not CF.room(NOW) and CF.room(dt.datetime(2027, 1, 2, 8, tzinfo=dt.timezone.utc))      # no money: no film more, and no place kept
     assert CF.begin(dt.datetime(2027, 1, 2, 8, tzinfo=dt.timezone.utc))["id"] == "SCP2"
+
+
+# ------------------------------------------------------------------ item 2: nothing holds a place for ever
+def test_a_full_stock_is_no_longer_passed_for_a_hit_older_than_ten_days(month):
+    for i in range(3): paper(f"A{i}", iso(NOW - 6 * D))
+    p2_idea(NOW - 8 * D); runs(public=NOW - 9 * D); assert CF._no_paper(NOW) == ""
+    assert CF._no_paper(NOW + 2 * D) == "the stock is full"      # its viewers are gone: it waits for a place like any paper, and still stands first when it is written
+
+
+def test_a_full_stock_is_no_longer_passed_once_the_part_2_is_public(month):
+    for i in range(3): paper(f"A{i}", iso(NOW - 6 * D))
+    runs(); idea("H2", NOW - 2 * D, first=True, hit="HIT", ordered=iso(NOW - 2 * D)); assert CF._no_paper(NOW) == ""      # the hit's other follow-up, while the film runs
+    made("SCP2", NOW - D, plan={"goes_on": "HIT"}); assert CF._no_paper(NOW) == "the stock is full"
+
+
+def test_in_the_last_three_days_the_months_last_place_is_anybodys(month):
+    paper("filler", iso(NOW - 6 * D)); runs(public=dt.datetime(2026, 12, 27, tzinfo=dt.timezone.utc)); p2_idea(dt.datetime(2026, 12, 28, tzinfo=dt.timezone.utc))
+    d = dt.datetime(2026, 12, 29, 8, tzinfo=dt.timezone.utc); assert CF.room(d) and CF.begin(d)["id"] == "filler"      # Job 98's rule: from the 25th

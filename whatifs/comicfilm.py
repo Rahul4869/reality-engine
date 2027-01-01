@@ -2597,10 +2597,23 @@ def _no_paper(now):
 
 def _full(now): return len(_line()) + len(_ready()) + len(_ordered()) >= stock_most(now)
 
+HOT_D = 10      # job 113: so many days after it went public a hit's follow-up may be written over a full stock; later, or once its Part 2 is made, it waits for a place like any paper
+
+def _runs(d, now):
+    """Job 113: does the film this waiting idea follows ("goes_on", "hit") still run: public under HOT_D days by tab Lifetime (else since the idea was ordered), its Part 2 not made? One that names no film: as Job 98 had it. Unread = no."""
+    hit = str(d.get("goes_on") or d.get("hit") or "")
+    if not hit: return True
+    try:
+        from whatifs import lifetime as LIFE
+        if any(str((x.get("plan") or {}).get("goes_on") or "") == hit and str(r.get("short_id") or "").startswith("made") for r, x in papers()): return False
+        t = next((t for r in store().rows(LIFE.TAB) if str(r.get("video_key")) == hit and (t := parse_iso(r.get("published")))), None) or parse_iso(d.get("ordered"))
+        return bool(t) and now - t < dt.timedelta(days=HOT_D)
+    except Exception as x: log(f"comic films: whether the film {hit} still runs was not read: {scrub(x)[:120]}", "WARN"); return False
+
 def _first_over_full(now=None):
-    """Job 98: the ONE waiting idea whose paper may be written over the full stock, else None: one marked "first" (a hit's next part), a Part 2 before the others (job 113);
+    """Job 98: the ONE waiting idea whose paper may be written over the full stock, else None: one marked "first" (a hit's next part), a Part 2 before the others (job 113), while the film it follows runs (_runs);
     none while a paper of the line, ready or ordered carries that mark (for a Part 2: while a Part 2 waits)."""
-    now = now or now_utc(); x = min((x for x in _unwritten(now) if x[1].get("first")), key=lambda x: not x[1].get("goes_on"), default=None)
+    now = now or now_utc(); x = min((x for x in _unwritten(now) if x[1].get("first") and _runs(x[1], now)), key=lambda x: not x[1].get("goes_on"), default=None)
     return None if not x or any(_part2(d) or d.get("first") and not x[1].get("goes_on") for d in _line() + _ready() + _ordered()) else x
 
 def _may_write(now):
