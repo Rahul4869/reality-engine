@@ -121,7 +121,8 @@ def test_a_film_that_runs_gets_its_sister_from_the_shelf_in_another_world_at_onc
 
 @pytest.mark.parametrize("days,kw", [(7, {}), (1, {"goes_on": "A1"})])
 def test_after_six_days_or_for_a_part_2_the_shelf_gives_no_sister(days, kw):
-    film("A1", "justice", 9, 4000); film("A2", "undo", 3, 10); ordered("A1", days, **kw); paper("P1", "stays", age=20 * D); paper("P3", "justice", age=18 * D, world="school")
+    # the last film is of P3's world: since 1 Jan 2027 two films of one world do not follow each other (nextpaper.order, 92be4deb), and that alone would put P3 first
+    film("A1", "justice", 9, 4000); film("A2", "undo", 3, 10, world="school"); ordered("A1", days, **kw); paper("P1", "stays", age=20 * D); paper("P3", "justice", age=18 * D, world="school")
     assert ready() == ["P1", "P3"]
 
 

@@ -25,7 +25,7 @@ WISHES = {
     "never_die": ("die", "death", "immortal", "live forever", "thousand years", "ageing", "aging", "how it ends", "it all ends"),
     "truth": ("truth", "liar", "lies", "really think", "thoughts", "mind", "secret", "read people", "knew what", "know what"),
     "power": ("power", "obey", "command", "rule", "king", "queen", "kneel", "country", "army", "throne", "god", "crown", "end a war"),
-    "free": ("rich", "money", "boss", "free", "escape", "prison", "locked", "debt", "say no", "treasure", "find everything"),
+    "free": ("rich", "money", "boss", "free", "escape", "prison", "locked", "debt", "say no", "treasure", "find everything", "own story"),
     "survive": ("surviv*", "last one", "be hurt", "afraid", "fear", "danger", "hunt", "trapped"),
     "chosen": ("chosen", "famous", "fame", "crowd", "everyone knew", "star of"),
     "unknown": ("nobody has seen", "nobody may open", "door", "planet", "moon", "ocean", "sea", "animal", "dream", "space", "monster", "world"),
