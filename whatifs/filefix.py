@@ -185,4 +185,3 @@ def finish(path, cuts=(), loops=False, what=""):
     if cuts: step("a wrong picture at a cut", lambda: mend_flashes(path, [round(float(c) * _fps(stream(path))) for c in cuts]))
     if loops: step("the loop's end", lambda: mend_loop(path))
     return done
-
