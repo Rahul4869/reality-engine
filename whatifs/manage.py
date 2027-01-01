@@ -699,7 +699,7 @@ def tick():
             from whatifs import judgejob as JJ; JJ.start()
         except Exception as x: log(f"the judge's job was not started: {scrub(x)}", "WARN")
         try:                                                    # the sets (23 Dec 2026, cell SET_ON): one job for a set's next plan, script or long film
-            from whatifs import setfilm as SF; SF.start()
+            from whatifs import setfilm as SF, ownshort as OWN; SF.start() or OWN.start()      # K97: an own Short only where no film's job was started
         except Exception as x: log(f"the sets' job was not started: {scrub(x)}", "WARN")
         try:                                                    # the bait clip of a finished long film, once, at an ET slot
             from whatifs import baitclip as BC28; BC28.tick()

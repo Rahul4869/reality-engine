@@ -14,7 +14,7 @@ FINE_COVERS = 2                          # so many fine thumbnails are kept free
 SHEET_REF_PX = 1280                      # K30 M2: a sheet's picture for the finer painter: a sheet of four people is not made smaller than that
 FINE_REF_PX, FINE_LEAVES_USD = 1024, 4.0      # a reference at most so long; so much of fal's balance stays for the voices (about five films)
 FIGURE_KINDS = ("figure", "faces", "move", "back")   # the kinds whose fields carry a figure to measure (body, stand, points, same being)
-LAYOUTS = {"row": (4, 1), "grid": (2, 2), "six": (3, 2), "page6": (3, 2), "page9": (3, 3)}   # (columns, rows) of a sheet's fields, by its "layout"
+LAYOUTS = {"row": (4, 1), "row6": (6, 1), "grid": (2, 2), "six": (3, 2), "page6": (3, 2), "page9": (3, 3)}   # (columns, rows) of a sheet's fields, by its "layout"
 REF_SENTENCE = "exactly this character, same face, armour or clothes, colours and proportions"
 STYLE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "style")      # our own picture: how people and places are drawn
 STYLE_SENTENCE = ("The FIRST attached picture is the drawing style and nothing else: the same ink line, the same painted shading, the same hot and cold rim light, the same force in body, hair and cloth, the same open faces, the same strong colours. "
@@ -308,7 +308,7 @@ def _seller_kind():
         return KIND
 
 
-LARGE = {"page6": "_6", "page9": "_9"}      # the pages that only the finer painter can make: he alone takes their shape (paintpage)
+LARGE = {"page6": "_6", "page9": "_9", "row6": "_6"}      # the pages that only the finer painter can make: he alone takes their shape (paintpage)
 
 
 def kind_of(sheet):

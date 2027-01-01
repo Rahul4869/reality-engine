@@ -350,6 +350,11 @@ def _told(s, n):
     return {"id": s["scene"], "picture": n, "seconds": s.get("secs"), "said": [[w["w"], w["t"], *([w["who"]] if w.get("who") else [])] for w in s.get("words") or []] or s.get("said") or "", "happens": s.get("does") or s.get("painted") or "", "who": s.get("who") or [], **({"after": "the same scene as the picture before this one, one beat later"} if s.get("after") else {})}
 
 
+def page_sign(painted):
+    """A scene by the words of its painting, as both sides have them (the page's look and the movement)."""
+    return hashlib.sha256(str(painted or "")[:300].encode("utf-8")).hexdigest()[:16]
+
+
 def places(p, jobs, wd, fits=None, ask=None, up=False):
     """{scene key: the reader's answer, mended by recipes.read} for our own movement: one question for OWN_LOT paintings (recipes.ORDER), nothing asked twice. A scene without an answer is told plainly (recipes.plain): an
     unreadable answer, a shut eye or no room in the film's money never fails a painting, never stops a film. Never raises."""
@@ -361,6 +366,13 @@ def places(p, jobs, wd, fits=None, ask=None, up=False):
         k = known.get("own|" + j["key"])
         if isinstance(k, dict) and k.get("sign") == mark[j["key"]]: out[j["key"]] = k["eye"]
         else: todo.append(j)
+    for j in list(todo):      # K97: an own Short's page was looked at when it was painted: what was said of a scene is read against it here, and it is not asked about again
+        seen_, sign_ = known.get("page") or {}, page_sign(j["scene"].get("painted"))
+        if sign_ not in seen_: continue
+        if seen_[sign_]:
+            got = R.read({"items": [dict(seen_[sign_], id=j["key"])]}, [{**j["scene"], "scene": j["key"], "secs": round(j["secs"], 2), "tall": bool(up)}]) or {}
+            if got.get(j["key"]): out[j["key"]] = got[j["key"]]
+        todo.remove(j)
     if not on(): return out
     for a in range(0, len(todo), OWN_LOT):
         lot = todo[a:a + OWN_LOT]; scenes = [{**j["scene"], "scene": j["key"], "secs": round(j["secs"], 2), "tall": bool(up)} for j in lot]

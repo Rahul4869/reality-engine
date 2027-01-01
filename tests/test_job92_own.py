@@ -17,8 +17,8 @@ def heygen_of(bought, rate=24):
     return buy
 
 
-def test_the_cells_ship_heygen_and_no_money():
-    assert core.DEFAULTS["OWN_SHORTS_MOVER"][0] == "heygen" and core.DEFAULTS["OWN_SHORTS_INR_MONTH"][0] == "0" and core.DEFAULTS["OWN_SHORTS_ON"][0] == "FALSE"
+def test_the_cells_ship_own_and_no_money():
+    assert core.DEFAULTS["OWN_SHORTS_MOVER"][0] == "own"      # K92: bought movement is given up and core.DEFAULTS["OWN_SHORTS_INR_MONTH"][0] == "0" and core.DEFAULTS["OWN_SHORTS_ON"][0] == "FALSE"
 
 
 def test_money_zero_buys_nothing_whatever_the_switch_says(tmp_path, monkeypatch, setting):
@@ -79,17 +79,17 @@ def test_the_shelf_comes_first_in_its_order_once_each_and_never_beside_a_planned
 
 def test_a_shelf_story_is_retold_once_for_30_to_40_seconds(monkeypatch):
     calls = []
-    def ask(role, prompt, system="", step="", **k):
-        calls.append((step, system[:40]))
-        n = 90      # 90 words: about 32 seconds spoken
-        say = ("The power is here and the cost is real " * 20).split()[:n]
-        lines = [{"who": "narrator", "say": " ".join(say[i:i + 16]), "seen": "a hall", "place": "a hall", "hit": ""} for i in range(0, n, 16)]
-        return {"stories": [{"title": "A retold story", "hook": "what does it cost", "power": "the power is here", "want": "w", "risk": "r", "people": [], "lines": lines}]}
-    from whatifs import comicwrite as CW
-    monkeypatch.setattr(CW, "_door", ask)
-    got = OWN.retell("OS9", "take-back", ask=ask)
-    assert got["shelf"] == "take-back" and OWN.SHELF_SECONDS[0] <= OWN.seconds_of(got) <= OWN.SHELF_SECONDS[1] and len(calls) == 1 and calls[0][0] == OWN.WRITE_STEP
-    assert "running joke" in OWN.RETELL and "at most 8 scenes" in OWN.RETELL
+    def ask(role, prompt, system="", step="", **k):      # K97: the shelf's stories are retold inside the one call for six
+        calls.append((step, system, prompt))
+        if step == OWN.PICK_STEP: return {"order": [0]}
+        say = ("The power is here and the cost is real " * 20).split()[:90]      # 90 words: about 32 seconds spoken
+        lines = [{"who": "narrator", "say": " ".join(say[i:i + 16]), "seen": "a hall", "place": "a hall", "hit": ""} for i in range(0, 90, 16)]
+        return {"stories": [{"topic": 0, "title": "A retold story", "hook": "what does it cost", "power": "the power is here", "want": "w", "risk": "r", "people": [], "lines": lines}]}
+    monkeypatch.setattr(OWN, "_planned_titles", lambda now: [])
+    assert OWN.fill(NOW, ask) == 1
+    got = OWN.stock()[0][1]
+    assert got["shelf"] == "take-back" and OWN.SHELF_SECONDS[0] <= OWN.seconds_of(got["story"]) <= OWN.SHELF_SECONDS[1] and [c[0] for c in calls] == [OWN.WRITE_STEP]
+    assert "running joke" in calls[0][1] and "THE FINISHED STORY OF TOPIC 0" in calls[0][2]
 
 
 def test_a_refused_proof_puts_the_switch_off_and_a_card_says_why(tmp_path, monkeypatch, setting):
