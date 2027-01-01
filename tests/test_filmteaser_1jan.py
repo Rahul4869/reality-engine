@@ -98,7 +98,7 @@ def test_no_narrator_line_fits_or_the_look_fails_the_teaser_is_the_scene_and_its
     assert t["way"] == "c" and t["line"] is None and t["look"]["asked"] is True and len(seen) == 1
     script, voice = film(says={0: "The kettle wakes up.", 3: "Then the kettle sits.", 5: "Then the kettle sits again."})
     seen2 = []; t2 = FT.plan(LID, {"made": []}, short(), {"id": LID, "yt_id": "v"}, script, voice, "/x", 27.6, now=NOW, ask=lambda *a: seen2.append(1), moves=lambda *a: 9.0, status="public")
-    assert t2["way"] == "c" and t2["line"] is None and seen2 == [] and t2["look"]["asked"] is False
+    assert t2["way"] == "c" and t2["line"] is None and len(seen2) == 1 and t2["ask"] == ""      # no line opens up: the look is asked for a question, and its silence leaves the scene alone
 
 def test_no_room_in_the_film_s_stop_no_look_and_no_sentence(on, monkeypatch):
     from whatifs import comicfilm as CF
@@ -127,10 +127,45 @@ def test_a_job_killed_after_the_look_asks_nothing_again(on):
     again, _p = plan(p=p, ask=ask, moves=killed); assert again == t and seen == ["flash"]      # once made, it is the same teaser without a look or a new choice
 
 
+def test_no_line_opens_up_then_the_film_s_own_question_stands_in_letters_before_its_name(on):
+    script, voice = film(says={0: "The kettle wakes up.", 3: "Then the kettle sits.", 5: "Then the kettle sits again."}); told = []
+    go = lambda p, line, made=(): FT.plan(LID, {"made": list(made)}, p, {"id": LID, "title": "What if your kettle could fly?", "yt_id": "v"}, script, voice, "/x", 27.6, now=NOW, keep=lambda: None,
+                                          ask=lambda role, system, prompt: (told.append(prompt), {"pick": None, "line": line})[1], moves=lambda *a: 9.0, status="public")
+    p = short(); t = go(p, "Who pays for the kettle's table?")
+    assert t["line"] is None and t["ask"] == "Who pays for the kettle's table?" and len(told) == 1
+    assert "So who will pour the tea now?" in told[0].split("The narrator's lines")[0]      # the look reads what this Short has told
+    q, name = FT.small(p); assert q[2].replace("\\N", " ").endswith("WHO PAYS FOR THE KETTLE'S TABLE?") and "FULL FILM" in name[2]
+    assert q[0] == t["at"] and q[1] == name[0] and name[1] == pytest.approx(t["at"] + t["s"]) and q[1] - q[0] >= 1.7 and name[1] - name[0] >= 1.2 and q[3:] == name[3:]
+    from whatifs import shortab as AB
+    px = int(re.search(r"\\fs(\d+)", q[2])[1]); assert px >= 50 and all(AB._width(r, px, 1080, 1920, AB.measure(1920)) <= 1080 - 2 * SC.EDGE for r in q[2].split("}")[-1].split("\\N"))
+    assert FT.turns(p).endswith(";tease_line=;tease_ask=1")
+    assert go(p, "Who sits?")["ask"] == t["ask"] and len(told) == 1      # a killed job makes the same one, without a second look
+    p2 = short(8, 11, "SH2"); assert go(p2, t["ask"], [{"ep": "SH1", "kept": p}])["ask"] == "" and FT.turns(p2).endswith(";tease_ask=0") and len(FT.small(p2)) == 1      # another Short of the film asks it already
+
+@pytest.mark.parametrize("line, why", [("Who pays for the dragon?", "a thing the film does not have"), ("The kettle pays for the table.", "no question"), ("Who will ever pay for the kettle on the table?", "nine words"),
+    ("What if your kettle could fly?", "the title"), ("So who will pour the tea now?", "this Short says it"), ("Who owns the silver spoon?", "only the film's last fifth has it"), ("Who pays? The kettle?", "two"), (None, "nothing"), (7, "no words")])
+def test_a_question_the_program_does_not_let_stand(line, why):
+    script, voice = film(says={**SAYS, 27: "The silver spoon owns the kettle."}); assert FT.question(line, script, voice, short(), "What if your kettle could fly?") == "", why
+
+def test_a_picked_line_is_spoken_and_no_second_question_stands_beside_it(on):
+    t, p = plan(ask=lambda *a: {"pick": 0, "line": "Who pays for the table?"}); assert t["line"] is not None and t["ask"] == "" and len(FT.small(p)) == 1
+
+def test_who_goes_on_to_the_film_is_read_from_the_film_s_own_row_and_compared(monkeypatch):
+    lid = "LONGQ"; sp = [{"id": lid, "kind": "story"}] + [{"id": f"S{k}", "kind": "short", "turns": f"story_scene_of={lid};story_scene={k};tease=c;tease_ask={k % 2}"} for k in range(10)]
+    assert SC.scene_of(sp[1]) == lid
+    core.store().append("Specials", sp); at = lambda d: f"2027-02-{d:02d}T20:00:00Z"
+    rows = [{"video_key": lid, "kind": "long", "published": at(1), "sources": json.dumps({"SHORTS_CONTENT_LINKS": [[d, 10 * d, 1] for d in range(28)], "SHORTS": [[2, 999, 1]]})}]
+    rows += [{"video_key": f"S{k}", "kind": "short", "published": at(2 + 2 * k), "days": json.dumps([[0, 1000, 1, 1, 0, 0]])} for k in range(10)]
+    assert FT.went("S0", rows) == 10 + 20 and FT.went("S9", rows) == sum(10 * d for d in range(19, 26))      # to the next Short of the film; at most seven days
+    assert FT.went("S0", [dict(rows[0], sources=""), *rows[1:]]) is None and FT.went(lid, rows) is None
+    rows[1:] = [dict(r, held=json.dumps({"went": 6 if int(r["video_key"][1:]) % 2 else 2})) for r in rows[1:]]
+    assert "6.0 went on" in FT.went_line(rows)[0] and "2.0 where it does not" in FT.went_line(rows)[0] and FT.went_line(rows[:8]) == []
+
+
 # ------------------------------------------------------------------ the row, the words, the learning
 def test_the_row_keeps_the_way_its_start_and_its_line_and_the_words_are_true_on_every_app(on, setting):
     t, p = plan()
-    assert FT.turns(p) == f";tease=c;tease_at={t['at']:.2f};tease_line=3" and FT.extra(p) == t["s"]
+    assert FT.turns(p) == f";tease=c;tease_at={t['at']:.2f};tease_line=3;tease_ask=0" and FT.extra(p) == t["s"]
     setting("CHANNEL_NAME", "Far Kettles"); (a, e, words, x, y, an), = FT.small(p)
     assert words.endswith("FULL FILM: FAR KETTLES") and a == t["at"] and e == pytest.approx(t["at"] + t["s"]) and SC.EDGE <= x and y < 1920 - SC.LOW
     from whatifs import shortab as AB
@@ -189,7 +224,7 @@ def test_one_real_file_story_then_teaser_no_black_no_silence_every_word_heard(on
     silent = str(tmp_path / "silent.mp4"); _story_picture(silent, total)
     mix = SC.cut_sound(os.path.join(src, "film.mp4"), parts, os.path.join(wd, "mix.wav"), loud=True); voices = SC.cut_sound(os.path.join(src, "voice.wav"), parts, os.path.join(wd, "voice.wav"))
     seen = []; ask = picker(seen=seen)[0]
-    orig = FT.look; FT.look = lambda cands, lid, long_title="", ask=None, _o=orig: _o(cands, lid, long_title, ask=picker(seen=seen)[0])
+    orig = FT.look; FT.look = lambda cands, lid, long_title="", ask=None, _o=orig, **k: _o(cands, lid, long_title, ask=picker(seen=seen)[0], **k)
     try: out = FT.add(LID, st, p, {"id": LID, "yt_id": "v", "title": "What if your kettle could fly?"}, script, voice, wd, src, silent, mix, voices, said, parts, total, now=NOW)
     finally: FT.look = orig
     s2, mix2, voices2, said2, total2 = out; t = p["tease"]
