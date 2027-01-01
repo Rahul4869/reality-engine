@@ -26,12 +26,12 @@ def _rows(path):
 
 def test_golden_a_whole_short_read_with_the_sound_off(tmp_path):
     said = _said(LINES); before = repr(said); path = SC.captions(said, str(tmp_path / "a.ass"), hero=("hero", "mo")); R = _rows(path); text = [r[4] for r in R]
-    assert all(f" {w} " in f" {' '.join(text)} " for w in ("900 FEET", "10,000 GODS", "100 %", "NINE"))      # as one stream: how many words a group holds follows the font of the machine      # 1 Jan 2027: "nine" alone stood 0.3 s; no caption flashes by any more
+    assert all(f" {w} " in f" {' '.join(text)} " for w in ("900 FEET", "10,000 GODS", "100%", "NINE"))      # as one stream: how many words a group holds follows the font of the machine      # 1 Jan 2027: "nine" alone stood 0.3 s; no caption flashes by any more
     assert " / " not in open(path, encoding="utf-8").read() and all(len(t.split()) <= 5 for t in text)
     cap = int(re.search(r"Style: Cap,[^,]+,(\d+)", open(path, encoding="utf-8").read())[1]); big = {r[0]: r[2] and r[2] / cap == pytest.approx(160 / 88, abs=.02) for r in R}      # drawn, a caption's letters are 88 high and these 160
     of = lambda words: next(r for r in R if r[4].startswith(words)); assert all(big[of(w)[0]] for w in ("NO.", "SIT.", "YES!")) and not big[of("KNEEL")[0]]
     col = lambda i: {r[3] for r in R if said[i]["start"] - .01 <= r[0] <= said[i]["end"]}
-    assert col(0) == col(5) == {None} and col(2) == col(6) == {RD.colour(RD.GOLD)} and col(1) == col(3) == col(7) == {RD.colour(RD.SKY)} and col(4) == col(8) == col(11) == {RD.colour(RD.CORAL)}      # the same for each the whole Short through
+    assert col(0) == col(5) == {None} and col(2) == col(6) == {RD.colour(RD.GOLD)} and col(1) == col(3) == col(7) == {RD.colour(RD.SKY)} and col(4) == col(8) == {RD.colour(RD.CORAL)} and col(11) == {RD.colour(RD.MINT)}      # the fish is not the girl: a colour each (1 Jan 2027). The same for each the whole Short through
     assert not any(re.search(r"[,;:\u2014-]$", t) for t in text) and all(b[0] >= a[1] - .011 for a, b in zip(R, R[1:])) and repr(said) == before      # the voice's words are never touched
 
 
@@ -124,6 +124,7 @@ def test_an_end_that_sounds_or_is_silent_by_the_storys_order_is_left_alone(tmp_p
 def test_two_speakers_in_a_row_never_have_the_same_colour():
     said = [{"who": w} for w in ("NARRATOR", "GUARD", "KING", "QUEEN", "KING", "COOK", "QUEEN", "HERO", "NARRATOR", "COOK", "GUARD")]; c = RD.voices(said, ())
     assert all(c[a["who"].lower()] != c[b["who"].lower()] for a, b in zip(said, said[1:])) and c["narrator"] == RD.WHITE and c["hero"] == RD.GOLD and c["guard"] == RD.SKY
+    assert len({c[w] for w in ("guard", "king", "queen", "cook")}) == 4      # and each has one of their own for the whole Short, as long as there are colours
 
 
 def test_no_caption_flashes_by():

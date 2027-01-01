@@ -62,7 +62,7 @@ def shown(words):
         done = False
         if num and not ends(text) and k < len(ws):      # what it counts is never parted from it
             nxt = str(ws[k]["w"]).strip(); two = _bare(nxt) == "per" and k + 1 < len(ws) and _bare(ws[k + 1]["w"]) == "cent"
-            if two or _bare(nxt) == "percent": k += 2 if two else 1; last = ws[k - 1]; text += " %" + re.search(r"[^\w%]*$", str(last["w"])).group(0).replace(".", ""); q = q + [last]; done = done or bool(_STOP.search(str(last["w"])))
+            if two or _bare(nxt) == "percent": k += 2 if two else 1; last = ws[k - 1]; text += "%" + re.search(r"[^\w%]*$", str(last["w"])).group(0).replace(".", ""); q = q + [last]; done = done or bool(_STOP.search(str(last["w"])))
             elif not _number(ws[k:])[0] and _bare(nxt) not in STOP_WORDS | {"is", "it", "i", "you", "he", "she", "they", "we", "not"}: text += " " + nxt; q = q + [ws[k]]; k += 1
         stop, pause = done or bool(_STOP.search(text)), bool(_PAUSE.search(text)); out.append({"w": _PAUSE.sub("", text) if pause else text, "s": q[0]["s"], "e": q[-1]["e"], "num": num, "end": stop, "pause": pause})
     return out
@@ -75,15 +75,15 @@ def lit(tokens):
     return -best[2] if best[0] else None
 
 
-MINT, LILAC = "7DE8A6", "D0A8FF"      # only where two others speak one after the other and both would be red
+MINT, LILAC = "7DE8A6", "D0A8FF"      # the third and the fourth other speaker
 def voices(said, hero=()):
-    """{speaker: colour} of a whole Short: the narrator white, the hero gold, the first other blue, everybody after red; two speakers in a row never have the same colour. hero = the names the hero speaks under."""
+    """{speaker: colour} of a whole Short: the narrator white, the hero gold, the first other blue, the next red, mint, lilac: one colour each while there are any; two speakers in a row never have the same colour. hero = the names the hero speaks under."""
     from whatifs.breath import _narrator
     out, mine, row = {}, {str(h).strip().lower() for h in ("hero", "you", *hero) if str(h or "").strip()}, [str(u.get("who") or "").strip().lower() for u in said or []]
     for w in row:
         if w in out: continue
         near = {out.get(q) for a, b in zip(row, row[1:]) if a != b and w in (a, b) for q in (a, b) if q != w}
-        out[w] = WHITE if _narrator(w) else GOLD if w in mine else next((c for c in ((CORAL, SKY, MINT, LILAC) if SKY in out.values() else (SKY, CORAL, MINT, LILAC)) if c not in near), LILAC)
+        free = [c for c in (SKY, CORAL, MINT, LILAC) if c not in near]; out[w] = WHITE if _narrator(w) else GOLD if w in mine else next((c for c in free if c not in out.values()), (free or [LILAC])[0])
     return out
 
 
