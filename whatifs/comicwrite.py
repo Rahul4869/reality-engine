@@ -1125,6 +1125,19 @@ def sub_ask_of(said):
     return "" if WC.hard({"title": "", "beats": [{"line": s}]}) else s
 
 
+def sub_lines(paper):
+    """Job 116: (sub_joke, sub_ask) of a paper, each through sub_ask_of and its bans; a joke that only says the last ask again is no joke. "" = that one is not written: never a second call, never a held film."""
+    p = paper if isinstance(paper, dict) else {}; ask = sub_ask_of(p.get("sub_ask")); joke = sub_ask_of(p.get("sub_joke"))
+    return ("" if joke.lower() == ask.lower() else joke), ask
+
+
+def _keep_sub(out, spine):
+    """A mend that forgets the two small lines keeps the spine's (the mend's order does not ask for them)."""
+    for k in ("sub_joke", "sub_ask"):
+        if isinstance(out, dict) and not sub_ask_of(out.get(k)) and sub_ask_of(spine.get(k)): out[k] = spine[k]
+    return out
+
+
 def desc_hook_of(d, title=""):
     """The writer's two sentences as the law holds them, None when the paper carries none: 60 to 150 letters each, one sentence each, the situation and what can be lost; never the title again, never the words of the last scene."""
     raw = d.get("desc_hook")
@@ -1753,7 +1766,8 @@ def kind_step(text):
     return text
 
 
-SUB_ASK = "sub_ask, at the end of the spine JSON: at most 7 words with Subscribe, about this story's own thing or person, to be written small over the last picture; never please, like or share."      # 31 Dec 2026 (C1-1): beside the spine, as desc_hook is
+SUB_ASK = ('Two small lines at the end of the spine JSON, each 3 to 7 words with the word Subscribe, never please, like or share: "sub_joke", said to the viewer by the hero in the sense of this story\'s own impossible rule, for the moment right after the first big laugh or payoff between 12 and 40 per cent of the film, to be written large over it; '
+           'and "sub_ask", about this story\'s own thing or person, to be written small over the last picture, which answers the sub_joke with what the film has taught. Made up, for a rule "whatever he draws comes true": "Subscribe. I already drew you doing it." and at the end "Subscribe. Draw it yourself."')      # 31 Dec 2026 (C1-1): beside the spine, as desc_hook is; Job 116: the joke and its answer in the same call
 
 
 def desc_ask(film=None):
@@ -2013,7 +2027,7 @@ def mend_step(spine, notes, purse, ask, book, last="", key="mend", title=""):
     out = book.get(key, purse, lambda: ask_read(purse, ask, "mend", _plot_system(PLOT_MEND if painted_told() else MEND, power=_power_film(spine), film=film), _prompt("THE SPINE\n" + json.dumps(spine), "WHAT THE STRANGERS NAMED\n" + "\n".join(notes), desc_ask(film) if painted_told() else DESC_ASK), read))
     if isinstance(out, dict) and "hero_kind" not in out and spine.get("hero_kind"): out["hero_kind"] = spine["hero_kind"]
     if isinstance(out, dict) and not DIR.moment(out) and DIR.moment(spine): out["send_on"] = spine["send_on"]      # V1: a mend that forgets the moment does not lose it
-    if isinstance(out, dict) and not sub_ask_of(out.get("sub_ask")) and sub_ask_of(spine.get("sub_ask")): out["sub_ask"] = spine["sub_ask"]
+    out = _keep_sub(out, spine)
     return _keep_travel(out, spine) if isinstance(out, dict) else out
 
 
