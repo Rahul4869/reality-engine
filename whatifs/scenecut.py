@@ -1119,10 +1119,10 @@ def _film_stop(lid):
         except Exception: pass
     return cap
 
-def look_pick(script, voice, cands, lid, limit=2, ask=None, long_title="", film="", see=None):
+def look_pick(script, voice, cands, lid, limit=2, ask=None, long_title="", film="", see=None, boards=None):
     """ONE small existing story look over up to 3 best candidates: picks up to limit (<=3) by index only, best first (Job 88: the first two go to YouTube too). The hook and title of each Short are written later, per Short, by hook_words.
     Its price is booked in the film's own stop (episode=lid); if it fails or money is short, code picks alone, and the pick says so ("unjudged").
-    1 Jan 2027: it reads each scene whole, with three pictures of it from the finished film (`film`), tells it back in a sentence and names what a stranger misses; one that is whole by itself goes before one that is not. see = the asker with pictures."""
+    1 Jan 2027: it reads each scene whole, with three pictures of it from the finished film (`film`), tells it back in a sentence and names what a stranger misses; one that is whole by itself goes before one that is not. see = the asker with pictures; boards = one board a candidate, where the finished film does not stand yet."""
     if not cands or limit <= 0: return []
     top = list(cands[:3]); fb = [dict(c, unjudged=True) for c in _code_pick(script, top, limit, long_title)]
     from whatifs import comicfilm as CF, comicwrite as CW, governor as G, models as M, scenemend as MEND
@@ -1136,7 +1136,7 @@ def look_pick(script, voice, cands, lid, limit=2, ask=None, long_title="", film=
     system = DIR.head(TK.at_head(LOOK_SYS, script.get("paper"), be=True))
     try: need = CW.most(LOOK_ROLE, system, prompt, LOOK_TOKENS)
     except Exception: need = CW.price(LOOK_ROLE, LOOK_TOKENS)
-    pages = MEND.boards(top, film, os.path.dirname(film)) if film and os.path.isfile(film) else []
+    pages = list(boards) if boards and len(boards) == len(top) else (MEND.boards(top, film, os.path.dirname(film)) if film and os.path.isfile(film) else [])
     if pages: need += PIC_INR
     if CF._had(lid) + need > _film_stop(lid) + 1e-9:
         log(f"scene of {lid}: film stop reached (Rs {CF._had(lid):.1f} + {need:.1f} > {_film_stop(lid):.1f}); code picks alone", "INFO", lid)

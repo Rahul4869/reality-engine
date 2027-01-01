@@ -179,3 +179,11 @@ def test_a_short_begins_while_the_machine_is_the_long_films_only_where_a_bought_
     _long(); _kept(tmp_path, *film()); monkeypatch.setattr(PA, "by_machine", lambda: True); monkeypatch.setattr(G, "long_first", lambda: True); monkeypatch.setattr(PA, "spare_usd", lambda: 0.0); asked = []
     monkeypatch.setattr(PA, "phone_beside", lambda lid: asked.append(lid) or False, raising=False); assert SC.run(LID, NOW)["skipped"] == "no room" and asked == [LID] and not road
     monkeypatch.setattr(PA, "phone_beside", lambda lid: True, raising=False); monkeypatch.setattr(SC, "_finish", lambda *a, **k: {"ok": True}); assert SC.run(LID, NOW)["ok"] and len(road) == 1
+
+
+def test_a_scene_chosen_before_the_film_stands_is_read_with_the_boards_handed_in(money, tmp_path):
+    script, voice = _rich_film(); cands = SC.pick_scenes(script, voice, n=3, learned=[]); seen = []; pages = []
+    for n in range(len(cands)): (tmp_path / f"b{n}.jpg").write_bytes(b"picture"); pages.append(str(tmp_path / f"b{n}.jpg"))
+    see = lambda role, prompt, pics, *a, **k: seen.append(len(pics)) or {"picks": [{"index": 0}]}
+    assert cands and SC.look_pick(script, voice, cands, LID, limit=1, boards=pages, see=see)[0]["picked_by"] in ("look", "moment") and seen == [len(cands)]
+    SC.look_pick(script, voice, cands, LID, limit=1, boards=pages + pages, see=see, ask=lambda *a, **k: {"picks": [{"index": 0}]}); assert seen == [len(cands)]      # a board too many: nobody knows whose it is
