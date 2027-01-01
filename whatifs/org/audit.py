@@ -65,7 +65,25 @@ def facts(now=None, st=None):
     out["Release_Sheet"] = [_pick(r, FACT_TABS["Release_Sheet"]) for r in rel if one and str(r.get("id") or "") == one][:8]
     out["Features"] = [_pick(r, FACT_TABS["Features"]) for r in st.rows("Features") if r.get("source_date")][-5:]
     out["Plan_Facts"] = [_pick(r, FACT_TABS["Plan_Facts"]) for r in st.rows("Plan_Facts")[-30:]]
+    out.update(_story_films(now, st))
     out["last_audit"] = [_pick(r, DECISION_COLS) for r in st.rows("Decisions") if r.get("rule") == "AUDIT"][-10:]      # the findings with C's answers (observed)
+    return out
+
+def _story_films(now, st):
+    """1 Jan 2027: the long story films and our judges, which the tabs above do not hold: numbers and short names, no title, no word of a story. Of each of the last twelve films: what viewers did (tab Lifetime and the day 7 curve),
+    what was made by a worse way, and our one viewer's yes or no; of each judge: its last answers, how many found something, and the films it gave no answer about."""
+    from whatifs import badrule as BR, comicfilm as CF, longlearn as LL
+    from whatifs.org import risk as RISK
+    out = {"Long_films": [], "Judges": []}
+    try:
+        mine, papers = LL.films(), {str(d.get("id")): d for _r, d in CF.papers()}
+        for d in RISK.long_films(now, st)[-12:]:
+            c = LL.curve_of(mine[d["id"]]); p = papers.get(d["id"]) or {}; said = (p.get("viewer_said") or {}).get("said") or {}
+            out["Long_films"].append({**{k: _cell(v) for k, v in d.items()}, "left_most_at_s": _cell(c.get("s15", c.get("s"))), "left_there_of_100": _cell(c.get("drop15", c.get("lost"))), "there_at_30s": _cell(c.get("ret30")),
+                                      "worse_kinds": ", ".join(sorted(p.get("worse_notes") or {}))[:CELL], "our_viewer_said_yes": _cell(said.get("viral")), "our_viewer_left_at_s": _cell(said.get("gone"))})
+        b = BR._book(); silent = b.get("silent") or {}
+        out["Judges"] = [{"judge": _cell(q), "answers": len(b.get("judges", {}).get(q) or []), "found_something": sum(bool(x[0]) for x in b.get("judges", {}).get(q) or []), "films_without_answer": len(silent.get(q) or [])} for q in sorted({*(b.get("judges") or {}), *silent})]
+    except Exception as e: log(f"audit: the long films were not read ({scrub(e)[:100]})", "WARN")
     return out
 
 QUESTION = ("You are the independent auditor of an automated YouTube channel. You are NOT the CEO and you see FACTS only: numbers from closed tables, never a reason. "

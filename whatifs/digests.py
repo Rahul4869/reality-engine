@@ -222,9 +222,9 @@ def whole(now=None):
 
 def own_lines(now=None):
     """The open rows (23 Dec 2026): what the engine settled alone this week and he only reads - a line of the weekly mail, never a card. [] for nothing."""
-    from whatifs import remake as RMK, topicroad as ROAD, makeup as MU, lifetime as LIFE, storycold as COLD, leavelook as LL, clickrules as CKR, longcold as LCOLD, marketeye as ME, worse as WS, comicfilm as CF
+    from whatifs import remake as RMK, topicroad as ROAD, makeup as MU, lifetime as LIFE, storycold as COLD, leavelook as LL, clickrules as CKR, longcold as LCOLD, marketeye as ME, worse as WS, badrule as BR0, decided as DEC0, comicfilm as CF
     out = []
-    for name, fn in (("what was not at our best", WS.week_lines), ("the films refused twice", RMK.week), ("the things a viewer touches", ROAD.touch_line), ("what lapsed", MU.lapse_line), ("who stayed", LIFE.stayed_line), ("the ask", COLD.ask_said), ("where a stranger would leave", LL.week_line), ("the covers changed", CKR.week_lines), ("the long films' first shut door", LCOLD.week_lines), ("the market's new look", ME.week_line), ("a film that waits for its movement", CF.lost_lines)):
+    for name, fn in (("what was not at our best", WS.week_lines), ("our judges", lambda t: [x] if (x := BR0.advice_line()) else []), ("the switches that stand off", DEC0.off_line), ("the films refused twice", RMK.week), ("the things a viewer touches", ROAD.touch_line), ("what lapsed", MU.lapse_line), ("who stayed", LIFE.stayed_line), ("the ask", COLD.ask_said), ("where a stranger would leave", LL.week_line), ("the covers changed", CKR.week_lines), ("the long films' first shut door", LCOLD.week_lines), ("the market's new look", ME.week_line), ("a film that waits for its movement", CF.lost_lines)):
         try: out += fn(now)
         except Exception as e: log(f"the weekly mail's line of {name} was not built: {scrub(e)[:120]}", "WARN")
     return out
@@ -239,7 +239,7 @@ def _send_new(kind="daily", now=None):
     except Exception as e: log(f"the {kind} message was not pushed: {scrub(e)[:120]}", "WARN")
     mailed = False
     did = NT.done_by_itself(now) if kind == "weekly" and NT.cards_on() else []      # CARDS 4
-    did += own_lines(now) if kind == "weekly" else []
+    did += [x for x in own_lines(now) if x not in top] if kind == "weekly" else []      # what the head says already is not said twice
     try: text = top + ("\n\n*Done by itself this week*\n" + "\n".join("- " + x for x in did) if did else "") + "\n\n" + whole(now)
     except Exception as e: text = top; log(f"the {kind} message's groups were not built - the mail carries the head alone: {scrub(e)[:120]}", "WARN")      # FINISHED BY FABLE (CA2-12b, R1-101): a raise here left the day unstamped and re-sent the billed push at every tick
     try: mailed = bool(PUB.email(NT.mail_subject(f"{kind} brief", now), "<pre style='font-family:inherit;white-space:pre-wrap'>" + text.replace("<", "&lt;") + "</pre>"))

@@ -447,15 +447,48 @@ def gain_baseline(base, vids, st, now):
     if not got: return base
     base = dict(base, **got, gained=dict(base.get("gained") or {}, **{k: iso(now) for k in got})); set_setting("DRIFT_BASELINE", json.dumps(base)); return base
 
+# 1 Jan 2027: the long story films of our own road, which tab Slop_Scores never knew: the last LONG_N against the LONG_N before them, by four numbers that are on record already. A starting limit stands beside each.
+LONG_N, LONG_OLD_D = 5, 7
+LONG_DRIFT = (("long_watched", "down", 5.0, "the share of our long films that is watched, in percent"), ("long_first", "down", 15.0, "the steps of our long films that are right at the first go, in percent"),
+              ("long_worse", "up", 2.0, "the things of a long film made by a worse way than our best"), ("long_views", "half", 0.5, "the views of a long film"))
+
+def long_films(now, st):
+    """Our finished long films that have been public for a week, the oldest first: [{"id", "long_watched", "long_first", "long_worse", "long_views"}], None where a number is not on record."""
+    from whatifs import comicfilm as CF, firsttry as FT, lifetime as LIFE, longlearn as LL
+    mine = LL.films(); papers = {str(d.get("id")): d for _r, d in CF.papers()}; first = {str(d.get("id")): d for _r, d in FT.rows()}; out = []
+    for r in st.rows(LIFE.TAB):
+        key, t = str(r.get("video_key") or ""), parse_iso(r.get("published"))
+        if key not in mine or mine[key].get("format") in ("joined", "hour") or not t or now - t < dt.timedelta(days=LONG_OLD_D) or LIFE.old(t): continue
+        days = LIFE._js(r.get("days") or "[]") or []; v = sum(LIFE._n(x[1]) for x in days); f = first.get(key) or {}; total = LIFE._n(f.get("total"))
+        out.append((t, {"id": key, "long_views": v if days else None, "long_watched": round(100 * sum(LIFE._n(x[3]) for x in days if len(x) > 3) / v, 1) if v and LIFE.share_ok(v) else None,
+                        "long_first": round(100 * LIFE._n(f.get("right")) / total, 1) if total else None, "long_worse": float(len(papers[key].get("worse") or ())) if key in papers else None}))
+    return [d for _t, d in sorted(out, key=lambda x: x[0])]
+
+def long_drift(now, st):
+    """A finding for each number that got worse: by more than its limit from the five films before to the last five, or in each of the last five films a little (the whole fall over the limit)."""
+    wk, out = _wk_s(now), []
+    try: films = long_films(now, st)
+    except Exception as e: log(f"the slow fall of our long films was not looked for: {scrub(e)[:120]}", "WARN"); return []
+    for mid, worse, band, words in LONG_DRIFT:
+        xs = [d[mid] for d in films if d[mid] is not None]; last, was = xs[-LONG_N:], xs[-2 * LONG_N:-LONG_N]
+        if len(last) < LONG_N: continue
+        def fell(a, b): return b < a * band if worse == "half" else (b - a if worse == "up" else a - b) > band
+        steps = all((y > x) if worse == "up" else (y < x) for x, y in zip(last, last[1:]))
+        if len(was) == LONG_N and fell(statistics.median(was), statistics.median(last)): a, b = statistics.median(was), statistics.median(last)
+        elif steps and fell(last[0], last[-1]): a, b = last[0], last[-1]
+        else: continue
+        out.append({"fires": True, "point": f"{mid}|{wk}", "kind": f"drift_{mid}", "why": f"{words}: {b:g} now, {a:g} before", "numbers": {"measure": mid, "value": b, "baseline": a, "band": band, "words": words}})
+    return out
+
 def drift(now=None, st=None):
     """The pinned measures of the last 28 days against the baseline. Fixed point: the ISO week. Too few videos or no baseline is NO finding (unknown is silent)."""
     from whatifs.org import memos as MEM
     if not on() or not S("DRIFT_WATCH_ON", bool): return []
-    st = st or store(); now = now or now_utc(); wk = _wk_s(now); set_baseline(now, st)
+    st = st or store(); now = now or now_utc(); wk = _wk_s(now); ours = long_drift(now, st); set_baseline(now, st)
     base = _js(S("DRIFT_BASELINE"), {}); vids = [e for e, t, _v in _slop_rows(st) if now - dt.timedelta(days=28) <= t <= now]
-    if len(vids) < S("DRIFT_MIN_N", int) or not base: return []
+    if len(vids) < S("DRIFT_MIN_N", int) or not base: return ours
     base = gain_baseline(base, vids, st, now)      # RULINGS_U3ae R2: a measure missing on the baseline day takes its baseline once, at its first reading
-    out = []
+    out = list(ours)
     for m in DRIFT:
         b = base.get(m["id"]); v = m["read"](vids, st, now)
         if b is None or v is None: continue
@@ -469,7 +502,7 @@ def drift(now=None, st=None):
 
 def _say_drift(f, undone, now):
     from whatifs import notify as NT
-    nm = f["numbers"]; head = f"{nm['measure']} has drifted from the launch baseline ({nm['value']} against {nm['baseline']})."
+    nm = f["numbers"]; head = f"{nm['measure']} has drifted from the launch baseline ({nm['value']} against {nm['baseline']})." if not nm.get("words") else f"Our long films are getting worse: {nm['words']}: {nm['value']:g} in the last films, {nm['baseline']:g} before."
     text = head + (" Nothing is undone yet: the next reading, in a week, decides." if undone is None else f" {undone}")
     return NT.send("drift", text, [], tier="week", default="the next reading, in a week, decides", expires_h=NT.INFORM_KEEP_H, dedupe_key=f"drift|{f['point']}")
 

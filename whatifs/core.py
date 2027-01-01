@@ -2530,6 +2530,9 @@ DEFAULTS = {
 "NARRATOR_UNEVEN_ON": ("TRUE", "1 Jan 2027: TRUE = the narrator tells with uneven weight: the setup quick and light, a turn slower, the sentence it lands on quiet, dry and after a short stop, the film's first words as to a friend, each kind of film in its own colour (whatifs/breath.py); FALSE = every passage in the one manner of its kind, as before"),
 "VOICE_BREATH_ON": ("TRUE", "29 Dec 2026 (T1): TRUE = the narrator's passage is one take with one mark (swagger where the film shows off a power), laid as one piece: its pauses over 0.25 s become 0.2 s and nothing else is cut or put in (whatifs/breath.py); FALSE = every line is trimmed and laid on its own"),
  "STORY_AGES_ON": ("TRUE", "27 Dec 2026: TRUE = age-based ffmpeg pitch/formant treatment (CHILD, MAN, OLDMAN, OLDWOMAN) and inter-line gap silencing in storyvoice.py before loudness; FALSE = untreated voices"),
+ "VOICE_CHILD_THROAT": ("1.13", "1 Jan 2027: how much shorter the throat of a child of nine sounds than the grown voice it is made from (1 = not at all; a smaller child gets more of it, a teen less)"),
+ "VOICE_CHILD_OWN": ("", "1 Jan 2027: the young voice of the seller's library that speaks a girl under 13 in the films as it is, by its name in whatifs/eleven.py KIDS; empty, or refused by the seller = the grown voice made younger (the two cells beside this one)"),
+ "VOICE_CHILD_PITCH": ("1.30", "1 Jan 2027: how much higher a child of nine speaks than the grown voice it is made from, held inside 240 to 310 Hz (1 = not at all; a smaller child gets more of it, a teen less)"),
  "ACT_LAYER_ON": ("TRUE", "27 Dec 2026: TRUE = nobody in a drawn picture stands still: quick poses lie over every deed, a speaker strikes them on his stressed words, listeners and bystanders slower (whatifs/stage/alive.js); who is frozen, asleep or held stays still; FALSE = a pose stands until the next deed"),
  "REALPRICE_WARN": ("", "auto - a JSON object step -> week of the last realprice WARN lines: the usual of a step more than 1.5 times its guess is said once a week"),
  "END_OF_LIFE_API": ("https://endoflife.date/api/python.json", "the endoflife API the monthly run reads for the sellers' pages (whatifs/enddates.py)"),
@@ -2839,7 +2842,7 @@ def log(msg, level="INFO", episode=None, public=None):
     """public = a short, content-free text for the (public) Actions log. The full message still goes to the private Run_Log tab."""
     msg = scrub(msg)
     if SWALLOWED in msg: _swallowed()
-    if level == "WARN" and JOB["name"] in ("tick", "special") and len(FAULTS) < 20:
+    if level == "WARN" and JOB["name"] in ("tick", "special", "learn") and len(FAULTS) < 20:
         try: said = _code_fault()
         except Exception: said = ""
         if said: FAULTS.append((msg, said))
