@@ -1657,7 +1657,7 @@ def out_of_band(kind, text, kv=None):
 
 
 # ------------------------------------------------------------------ C1 (24 Dec 2026): THE THIRD ROAD, which needs neither Google nor WhatsApp: GitHub mails him itself
-SIGNIN, NO_ROAD, SHEET = "google_signin_dead", "no_road", "sheet_down"      # three matters, one issue each
+SIGNIN, NO_ROAD, SHEET, BELL = "google_signin_dead", "no_road", "sheet_down", "test_bell"      # three matters and the test bell, one issue each
 NO_MAIL = "none"                                                       # stands in the cell `channel` of an open alarm no mail carried
 GH_AGAIN_H, SHEET_DOWN_H, SHEET_KEY, GH_BOT = 24, 6, "sheet:down", "github-actions[bot]"
 GH_SAYS = {      # matter -> (title, words). The repository can be public: the code's own words only - never an alarm's text, a figure of money or anything of his
@@ -1675,7 +1675,8 @@ GH_SAYS = {      # matter -> (title, words). The repository can be public: the c
             "For more than six hours the pipeline could not read its Google Sheet. Until it can, no film is made or posted. Its Google sign-in works.\n\n"
             "1. Open the Sheet on your phone. If it is not there, look into the bin of Google Drive and restore it. Gone for good? The page docs/OWNER_IF_SOMETHING_IS_GONE.md here says how it comes back from the weekly copy.\n"
             "2. If it opens, Google itself may be down: wait a day, it goes on by itself.\n"
-            "3. If this still stands tomorrow: here on GitHub open the tab Actions, then the last red run named after the tick: its last lines say what Google answered.")}
+            "3. If this still stands tomorrow: here on GitHub open the tab Actions, then the last red run named after the tick: its last lines say what Google answered."),
+    BELL: ("Test bell: if your phone rang, all is well", "This is only a test of the alarm that rings through GitHub when nothing else reaches you. You need do nothing.")}
 GH_SETTLES = "You need not close this: once it is settled, its title says so."
 
 def _gh_call(method, path, body=None):
@@ -1700,15 +1701,28 @@ def by_github(what, now=None):
     A list that cannot be read opens nothing. Never raises; True when GitHub took it."""
     if FAKE or not (env("GH_ACTIONS_TOKEN") and env("GH_REPO")): return False
     try:
-        now = now or now_utc(); all_ = _gh_mine(); mine = [x for x in all_ if x[1] == what]
+        now = now or now_utc(); all_ = _gh_mine(); mine = [x for x in all_ if x[1] == what]; all_ = [x for x in all_ if x[1] != BELL]      # a test never keeps a real alarm quiet
         if any(now - (parse_iso(told or i.get("updated_at")) or now) < dt.timedelta(hours=GH_AGAIN_H) for i, _w, told in (all_ if what == SHEET else mine)): return False
         title, words = GH_SAYS[what]; body = f"{words}\n\n{GH_SETTLES}\n\n{_gh_mark(what)}"; was = next((x for x in mine if x[0].get("state") == "open"), None)
         if not was: _gh_call("POST", "/issues", {"title": title, "body": body, "assignees": [env("GH_REPO").split("/")[0]]})
         else:
-            n = int(was[0]["number"]); _gh_call("POST", f"/issues/{n}/comments", {"body": ("It is back. " if was[2] else "It still stands. ") + words})
+            n = int(was[0]["number"]); _gh_call("POST", f"/issues/{n}/comments", {"body": ("" if what == BELL else "It is back. " if was[2] else "It still stands. ") + words})
             if was[2]: _gh_call("PATCH", f"/issues/{n}", {"title": title, "body": body})
         log(f"the alarm {what} was told through GitHub", "WARN"); return True
     except Exception as e: log(f"the alarm {what} was not told through GitHub: {scrub(e)[:120]}", "WARN"); return False
+
+def test_bell(now=None):
+    """1 Jan 2027: nobody had ever seen the alarm at GitHub ring on his phone. Workflow Pipeline, started by hand with the box "bell": the tick rings ONCE by the real roads, GitHub (by_github, as the robot, assigned to
+    him) and WhatsApp (wa.push), each at most once in GH_AGAIN_H hours; the next tick marks the issue settled (third_road; not closed: a closing is one more mail). Any other start rings nothing. Never raises."""
+    if str(env("TEST_BELL") or "").strip().lower() != "true": return {}
+    from whatifs import wa as WA
+    now = now or now_utc(); out = {"github": by_github(BELL, now), "whatsapp": False}
+    try:
+        late = lambda r: not (t := parse_iso(r.get("ts"))) or now - t >= dt.timedelta(hours=GH_AGAIN_H)
+        if all(late(r) for r in store().rows("WA_Outbox") if r.get("action_id") == BELL and r.get("wamid")):
+            out["whatsapp"] = bool(WA.push("alarm", {"id": BELL, "kind": BELL, "text": "Test bell: if your phone rang, all is well. You need do nothing."}, now))
+    except Exception as e: log(f"the test word by WhatsApp was not sent: {scrub(e)[:120]}", "WARN")
+    log(f"test bell: GitHub {'rang' if out['github'] else 'did not ring'}, WhatsApp {'took the word' if out['whatsapp'] else 'sent nothing'} (each at most once in {GH_AGAIN_H} hours)"); return out
 
 def sheet_down(now=None):
     """Asked by every job that fell of anything but a dead sign-in (cli.main): can the Sheet be read? The hour it first could not is kept outside of it, in the dashboard's store; a tick that finds it

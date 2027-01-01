@@ -401,6 +401,7 @@ def _push_alarm(row, now):
     """The alarm (item 180): its text with its buttons, or the template with the whole text. It reads NO quiet hours, NO daily cap, NO WhatsApp
     money cap, NO lever, NO Palace item and calls no model."""
     from whatifs import notify as NT
+    if row.get("id") == NT.BELL: return send_text(row["text"], kind="alarm", now=now) if in_window(now) else send_open("Test", row["text"], "OPEN|needs", kind="alarm", now=now)      # the test bell, by the alarm's own road
     text = NT.phone(row) if NT.phone_on() else str(row.get("text") or "") + (f" If you do nothing: {row['default_action']}." if row.get("default_action") else "")      # JOB 4 (a): a headline, three lines
     if in_window(now):
         btns = json.loads(row.get("buttons") or "[]")

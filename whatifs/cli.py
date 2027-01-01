@@ -246,7 +246,7 @@ def main():
             _NT.DEFER[0] = True                                         # finish-7dec 11: a card the tick writes is published once, when it returns - never once a card
             try: a = tick(); _NT.show()
             finally: _NT.DEFER[0] = False; log("sheet calls: " + json.dumps(_core.sheet_calls()))      # RULING_B10D D4 (B-SF 2): the tick's own count goes to the Run_Log, where firstrun reads it - on every way out of tick
-            print("ACTION", json.dumps(a)); _NT.third_road()            # C1: an alarm that reached him on no road goes to GitHub, one that is healthy again is marked settled there
+            print("ACTION", json.dumps(a)); _NT.third_road(); _NT.test_bell()            # C1: an alarm that reached him on no road goes to GitHub, one that is healthy again is marked settled there
             try:                                                        # PR10: how many inputs of his the Worker keeps - the owner_inbox job is skipped only on a counted 0
                 from whatifs import dash as _dash; inbox = _dash.kept()
             except Exception: inbox = "?"
