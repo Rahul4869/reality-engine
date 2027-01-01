@@ -36,3 +36,18 @@ def test_cover_words_never_begin_with_an_article():
         got = SC.cover_words(t).split()
         assert got and got[0] not in ("A", "AN", "THE"), (t, got)
     assert SC.cover_words("A yard that glows") == "YARD THAT GLOWS" and SC.cover_words("What if your kettle could fly?") == "KETTLE COULD FLY"
+
+
+# 3. A long film's still cover keeps its words off the face its moving clip shows at that second, not only off where the painting had it (the walk: the title lay on both heads)
+def test_a_still_covers_words_keep_off_the_face_the_moving_clip_shows():
+    from PIL import Image, ImageDraw
+    from whatifs import paintfilm as PF, wordplace as WP
+    script = {"painted": {"shots": [{"layers": [{"place": "flow_s001"}]}], "fields": {"flow_s001": {"face": [.5, .62]}},
+                          "plans": [{"layers": [{"film": {"pic": "fields/a.mp4", "t0": 0.0, "skip": 0.0, "speed": 1.0}}], "cam": {"push": [1, 1]}}],
+                          "faces": {"fields/a.mp4": [[0.0, .2, .14, .08], [1.0, .21, .14, .08], [2.0, .22, .14, .08]]}}}      # the camera moved: the head is high on the left now
+    faces = PF._faces_of(script, 0, 1.0)
+    im = Image.new("RGB", (1920, 1080), (90, 120, 200)); words = "PAINTED YARD"
+    x, y, font = WP.on_cover(im, words, 190, 1780, False, faces)
+    b = ImageDraw.Draw(im).textbbox((x, y), words, font=font, stroke_width=12)
+    hx, hy, hr = .21 * 1920, .14 * 1080, .08 * 1080
+    assert not (b[0] - hr < hx < b[2] + hr and b[1] - hr < hy < b[3] + hr), ("the words lie on the face the clip shows", b)
