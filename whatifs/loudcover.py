@@ -12,7 +12,8 @@ CALM_GRADIENT_MAX, CONTRAST_LEAST = 30.0, 7.0      # mean neighbour difference i
 RETRY_MOST = 2                # second tries in all for one film
 SOFT = ("busy", "dark", "alike")      # 1 Jan 2027: these alone buy no try and put no picture behind another: they are named in the one that is bought for something else
 PETTY = SOFT + ("contrast", "corner", "calm", "reacts", "accent", "lit", "mark", "shape", "brightness", "colour")      # K83: nobody laughs, is lost or leaves for one of these: no second picture is bought for them; code mends what it can (mend_by_code), the rest is a note
-NOTED = PETTY + ("childish", "click")      # with only these a picture may go up (a great one of them after its one more try); whoever is drawn realistic or could be a child is never one of these
+BY_CODE = ("shape", "brightness", "colour")      # of these only what code mended may go up: a picture still dark, glaring, grey or of another shape after it gets its one more try and is never a note
+NOTED = tuple(c for c in PETTY if c not in BY_CODE) + ("childish", "click")      # with only these a picture may go up (a great one of them after its one more try); whoever is drawn realistic or could be a child is never one of these
 BUSY_MOST, DARK_MOST = 21.0, 40.0      # light steps from dot to dot at phone size (lightness 0 to 100, across and down); at most so many of a hundred dots darker than DARK_L
 LEARN_FROM, LEARN_LOOK, LEARN_SHOWN = 6, 5, 1000      # our last covers told to the writer of the ideas and to the look; a click rate says something only from so many showings
 IDEAS_INR = 14.0              # the one ideas call: about 5,000 words in, 2,500 out
@@ -1012,7 +1013,7 @@ def make(p, script, wd, ref=None):
         if retries >= RETRY_MOST or money_stop or _two(candidates): break
         if CF.second_telling(p) and c["n"] >= 2: continue      # third to give way: the second thumbnail gets no extra try (both first pictures are bought)
         if _clean(c) or any(code in ("seller", "lost", "look") for code, _ in c["faults"]): continue      # an unseen picture has no fault to mend
-        if all(code in PETTY for code, _ in c["faults"]): continue      # K83: a petty fault is a note
+        if all(code in PETTY and code not in BY_CODE for code, _ in c["faults"]): continue      # K83: a petty fault is a note
         retries += 1
         if any(code == "child" for code, _ in c["faults"]): c = dict(c, idea=dict(_bare(c["idea"]), alone=True, other="", situation="one of the two is alone and longs for the other", moment="one of the two is alone and longs for the other"))
         part, fname, path = f"loudcover{c['n']}b", f"loud{c['n']}b.jpg", os.path.join(wd, f"loud{c['n']}b.jpg")
