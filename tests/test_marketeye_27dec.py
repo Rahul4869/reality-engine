@@ -244,3 +244,12 @@ def test_a_line_whose_films_were_not_shown_in_thirty_days_is_dropped_and_the_nex
     assert ME.review_trials(now=NOW)["dropped"] == [lid]
     assert any("not shown enough to judge" in m for m in ME._logs)
     assert ME.assign_trial("NEXT", now=NOW) not in ([], [lid])
+
+
+def test_a_week_in_which_nothing_rises_is_written_down_once_and_is_not_in_name_only():
+    from whatifs import decided as DEC
+    e = next(x for x in DEC.load() if x["id"] == "MARKET_EYE_ON"); flat = [(cid(0), channel("flat", hit_views=10000))]
+    assert DEC._answer_switch(e, DEC._snapshot())[0] == DEC.IN_NAME_ONLY
+    for d in range(3): assert ME.weekly(flat, NOW + dt.timedelta(days=d), ask_vision_fn=fake_vision(GOOD), fetch_fn=fake_fetch(), own=own_film(), spent=lambda: 0.0) is None
+    assert DEC._answer_switch(e, DEC._snapshot())[0] == DEC.THERE and len(core.safe_rows(DEC.TRACE_TAB)) == 1
+    ME.weekly(flat, WEEK2, ask_vision_fn=fake_vision(GOOD), fetch_fn=fake_fetch(), own=own_film(), spent=lambda: 0.0); assert len(core.safe_rows(DEC.TRACE_TAB)) == 2

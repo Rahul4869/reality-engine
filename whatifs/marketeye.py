@@ -202,7 +202,13 @@ def weekly(read=None, now=None, ask_vision_fn=None, fetch_fn=None, own=None, spe
             log(f"market eye: the watched channels were not read ({scrub(e)[:100]})", "WARN"); return None
     films = pick(read, now)
     if not films:
-        log("market eye: no rising long film of the watched channels this week - no look"); return None
+        log("market eye: no rising long film of the watched channels this week - no look")
+        try:      # it looked and nothing rose: that is its work done, and the weekly check of decided things reads it so (1 Jan 2027: a life of 14 days called it "in name only", and the learning job went red)
+            from whatifs import decided as DEC
+            last = max((str(r.get("ts") or "") for r in safe_rows(DEC.TRACE_TAB) if r.get("id") == "MARKET_EYE_ON"), default="")
+            if last < iso(now - dt.timedelta(days=7)): DEC.mark("MARKET_EYE_ON", value="nothing rose", now=now)      # one line a week: this read comes every day
+        except Exception as e: log(f"market eye: its quiet week was not written down ({scrub(e)[:80]})", "WARN")
+        return None
     state = load(); last = parse_iso(state.get("week"))
     if last and now - last < dt.timedelta(days=EVERY_D):
         return None
