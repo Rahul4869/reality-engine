@@ -1504,6 +1504,17 @@ def later_known(slot):
     """Did an order of this slot ever leave? The Sheet says so although its file beside the paper is lost."""
     return _later_row(LATER + slot) is not None
 
+LATER_LIVE = ("sending", "open", "done")      # an order that is out or answered: what is paid is read
+
+def later_state(slot):
+    """The state of this slot's order, "" when none ever left."""
+    return str((_later_row(LATER + slot) or {}).get("state") or "")
+
+def later_dead(slot):
+    """An answered order nobody can use (or the seller keeps no more): it is not read again, and what is asked next is asked directly."""
+    row = _later_row(LATER + slot)
+    if row and row.get("state") in ("open", "done"): _later_mark(row, state="dead")
+
 def _later_mark(row, **cells):
     try: store().update_where("Text_Batches", {"key": row["key"], "batch_id": row["batch_id"], "state": row["state"]}, cells); row.update(cells)
     except Exception as e: log(f"batch {row['batch_id']}: its row was not written ({str(e)[:120]})", "WARN")
@@ -1633,6 +1644,7 @@ def _later(role, system, prompt, want_json, max_tokens, episode, temperature, sl
         if urgent or not may_order or FAKE or not S("BATCH_ON", bool) or chain_key not in CHAINS or CHAINS[chain_key][0][0] != "c": return full()
         from whatifs.governor import claude_allowed, monthly_cap_reached, opus_allowed, fits
         if not claude_allowed() or monthly_cap_reached(maintenance=JOB.get("name") in MAINTENANCE_JOBS) or (chain_key in ("opus", "fable") and not opus_allowed()): return full()
+        _CALL.task = str(role)      # its thinking room is its own (ask sets it so), not that of whoever was asked before on this thread
         fam = CHAINS[chain_key][0][1]; eff = effort_for(role, ecls)
         body, headers, _info, room, mid, _eff = _claude_body(fam, system, prompt, _order_tokens(role, fam, max_tokens, eff), temperature, False, eff)
         from whatifs import drift as DR

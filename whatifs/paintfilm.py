@@ -71,11 +71,19 @@ def _paid_before(step):
         if str(r.get("role") or "").startswith(step + ":") and str(r.get("basis") or "").startswith("measured"):
             try:
                 ep = str(r.get("episode_id") or "")
-                films[ep] = films.get(ep, 0.0) + float(r.get("inr") or 0)
+                films[ep] = films.get(ep, 0.0) + float(r.get("inr") or 0) / ((S("PRICE_BATCH_DISCOUNT", float) or 1.0) if r.get("basis") == "measured_batch" else 1.0)      # an order at half price says the step's full price (as realprice.usual)
             except (TypeError, ValueError):
                 continue
     last = [x for x in films.values() if x > 0][-3:]
     return round(sum(last) / len(last), 2) if last else None
+
+
+def shots_ordered_inr(fid):
+    """What a film's director has cost so far where its scenes were ordered at half price (else 0, as ever): its parts come home over several visits, and what is paid is not held for them a second time."""
+    from whatifs.core import flush_costs, store
+    from whatifs import models as M, paintplan as PP
+    if not any(str(r.get("key")).startswith(f"{M.LATER}{fid}|flow|") for r in store().rows("Text_Batches")): return 0.0
+    flush_costs(); return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if str(r.get("episode_id") or "").split("|")[0] == fid and str(r.get("role") or "").startswith(PP.SHOTS_STEP + ":"))
 
 
 @contextlib.contextmanager
