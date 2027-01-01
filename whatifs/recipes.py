@@ -2319,6 +2319,32 @@ def _hand_view(d, places, asp, z_max):
     return None
 
 
+def _last_face(first, prev, places, asp, z_max):
+    """The last picture of a scene is the one that stays: a whole face, with the acting hand where both fit. (person, camera), or None where nobody stands in the painting."""
+    d, owner = _actor(places)
+    who = sorted(places["heads"], key=lambda h: (owner is None or h["who"] != owner["who"], -h["r"]))
+    hand = d["hand"] if d else None
+    small, wide = (0.0, -0.03, 0.03, -0.06, 0.06), (0.0, -0.06, 0.06, -0.1, 0.1, -0.15, 0.15)
+    others = [h for h in who[1:]] if owner is not None else []
+    # whoever acted, near the middle; then they again, a little more like the first picture; then somebody else; last, as unlike the first picture as the painting allows
+    for group, most, aside in ((who[:1], AGAIN, small), (who[:1], 0.75, small), (others or who[1:], AGAIN, wide), (who, 0.75, wide), (who, 1.01, wide)):
+        for h in group:
+            mine = hand and (owner is None or h["who"] == owner["who"])
+            for with_hand in ((True, False) if mine else (False,)):
+                for z in (2.4, 2.2, 2.0, 1.85, 1.7, 1.55, 1.4, 1.28, 1.15, 1.05):
+                    for dy in (0.0, 0.05, 0.1, 0.15, -0.05):
+                        for dx in aside:
+                            end = _clamp_cam_key([1.0, h["at"][0] + dx, h["at"][1] + dy, min(z, z_max), 0.0, "io"], asp, z_max)
+                            a = _clamp_cam_key([0.0, *end[1:3], max(Z_MIN, end[3] / 1.09), 0.0, "io"], asp, z_max)
+                            if h["r"] * asp * end[3] > 0.4 or any(_head_state(k[1], k[2], k[3], h, asp)[0] != "whole" for k in (a, end)) or any(_cut_heads_count(k, places["heads"], asp) for k in (a, end)):
+                                continue
+                            if with_hand and not all(_in_view(k, hand, 0.8 * hand[2], asp) for k in (a, end)):
+                                continue
+                            if (prev is None or _differs(prev, a)) and max(_same_view(k, q) for k in (a, end) for q in (first[0], first[-1])) <= most:
+                                return h, [a, end]
+    return None
+
+
 def _foreheads(cam, heads, asp, z_max, shakes):
     """On the whole way of the camera no forehead is cut by the upper edge; where the picture is struck it keeps room for the blow."""
     room = 0.03 if shakes else 0.0
@@ -2601,6 +2627,11 @@ def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=Fals
                 fhead, safe_cam = other
                 by_hand = fhead is None
         safe_cam = safe_cam if by_hand else _foreheads(safe_cam, heads, asp, z_max, bool(sh.get("hits")) or i == land_idx)
+        if i == n - 1 and n > 1 and heads and not any(_head_state(*safe_cam[-1][1:4], h, asp)[0] == "whole" for h in heads):      # a hand under half a face is no ending
+            face = _last_face(first, prev_end, places, asp, z_max)
+            if face:
+                fhead, safe_cam = face
+                by_hand = False
         cur_dir = cam_direction(safe_cam)
         if len(dir_hist) >= 2 and dir_hist[-1] == dir_hist[-2] == cur_dir:      # never three the same way: the other way round, else held
             k = safe_cam[0]

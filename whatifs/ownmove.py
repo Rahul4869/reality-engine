@@ -73,7 +73,7 @@ def planned(jobs, folder):
             pic = _pic(j["first"], folder); sc = {**(j.get("scene") or {}), "scene": j["key"], "pic": pic, "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall"))}; wide = _wide(os.path.join(folder, pic)); sc.update(pic_w=SHARPER * wide, image=os.path.join(folder, pic))
             try: plan = R.plan(sc, None if j.get("plainly") else j.get("eye"), last, ways)
             except Exception as e: log(f"a scene's telling could not be planned ({type(e).__name__}: {scrub(e)[:80]}): it gets the plain one", "WARN"); plan = R.plan(sc, None, last, ways)
-            plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"], **({"cut": True} if j.get("cut") else {})); unlit(plan, (j.get("eye") or {}).get("lights")); mended(plan, wide); ways = [R.cam_direction(s["cam"]) for s in plan["shots"]][-2:]; last = (last + [plan.get("recipe") or ""])[-2:]; out[j["key"]] = plan
+            plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"], **({"cut": True} if j.get("cut") else {})); unlit(plan, (j.get("eye") or {}).get("lights")); mended(plan, wide); steady(plan, lines(os.path.join(folder, pic))); ways = [R.cam_direction(s["cam"]) for s in plan["shots"]][-2:]; last = (last + [plan.get("recipe") or ""])[-2:]; out[j["key"]] = plan
         except Exception as e: log(f"a painting could not be handed to our own movement ({type(e).__name__}: {scrub(e)[:80]})", "WARN")
     return out
 
@@ -95,6 +95,50 @@ def unlit(plan, lights=None):
     """No glow of ours lies on somebody's face like a lamp under the skin, unless the reader saw a light there (shining eyes, a crown)."""
     for s in plan.get("shots") or []:
         if s.get("fx"): s["fx"] = [e for e in s["fx"] if e.get("k") != "glow" or not e.get("at") or not any(math.hypot(e["at"][0] - q["at"][0], (e["at"][1] - q["at"][1]) * (16 / 9 if plan.get("tall") else 9 / 16)) < q["r"] for q in plan.get("heads") or []) or any(isinstance(z, (list, tuple)) and len(z) > 2 and abs(z[0] - e["at"][0]) + abs(z[1] - e["at"][1]) < .02 for z in lights or [])]
+
+
+BOW, LINE_S, STILLEST = 7.0, .07, .4    # a straight edge (wall, beam, chimney, crate) bends by so many pixels of a 1920 wide screen at most; an edge is as long as this part of the picture's width; no act keeps less than this share
+
+
+def lines(path):
+    """The long straight edges of a painting: [[x0, y0, x1, y1]], all in parts of its WIDTH."""
+    import cv2, numpy as np
+    im = cv2.imread(path, 0)
+    if im is None: return []
+    k = 960 / im.shape[1]; im = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA); got = cv2.HoughLinesP(cv2.Canny(cv2.GaussianBlur(im, (0, 0), 1), 60, 160), 1, np.pi / 360, 60, minLineLength=int(LINE_S * 960), maxLineGap=5)
+    return [[float(v) / 960 for v in q] for q in (got.reshape(-1, 4) if got is not None else [])][:200]
+
+
+def steady(plan, L):
+    """A wall beside a moving body stays straight: where an act's soft rim runs over a long straight edge in view, the act reaches less far and, if it must, is smaller. How many acts were held is in plan["steadied"]."""
+    asp = H / W if plan.get("tall") else W / H; S_ = plan.get("shots") or []; held = 0; heads = plan.get("heads") or []
+    L = [[(q[0] + (q[2] - q[0]) * i / 8, q[1] + (q[3] - q[1]) * i / 8) for i in range(9)] for q in L]; L = [q for q in L if not any(math.hypot(q[4][0] - h["at"][0], q[4][1] - h["at"][1] / asp) < h["r"] * 1.1 for h in heads)]
+    for s in S_:
+        z = max(float(c[3]) for c in s["cam"]); x, y = (s["cam"][0][1] + s["cam"][-1][1]) / 2, (s["cam"][0][2] + s["cam"][-1][2]) / 2 / asp; near = [q for q in L if abs(q[4][0] - x) < .6 / z and abs(q[4][1] - y) < .6 / z / asp]
+        for a in s.get("acts") or []:
+            if a.get("k") not in ("turn", "pull", "size") or not a.get("at") or not near: continue
+            def bow():      # the most any edge leaves its own straight line, on the screen
+                r = a["r"]; rx, ry = r if isinstance(r, (list, tuple)) else (r, r); ax, ay, c = a["at"][0], a["at"][1] / asp, a.get("core", .55); px, py = a.get("pin", a["at"])[0], a.get("pin", a["at"])[1] / asp; worst = 0.0
+                for q in near:
+                    D = []
+                    for u, v in q:
+                        e = min(1.0, max(0.0, (math.hypot((u - ax) / rx, (v - ay) / ry) - c) / (1 - c))); w = 1 - e * e * (3 - 2 * e)
+                        if a["k"] == "turn": t = math.radians(a["deg"]); D.append((-t * (v - py) * w, t * (u - px) * w))
+                        elif a["k"] == "pull": D.append((a["d"][0] * w, a["d"][1] / asp * w))
+                        else: D.append((a["s"] * (u - ax) * w, a["s"] * (v - ay) * w))
+                    gx, gy = q[8][0] - q[0][0], q[8][1] - q[0][1]; g = math.hypot(gx, gy) or 1.0; O = [(d[0] * -gy + d[1] * gx) / g for d in D]; worst = max([worst] + [abs(O[i] - (O[0] + (O[8] - O[0]) * i / 8)) for i in range(9)])
+                return worst * z * 1920
+            b = bow()
+            if b <= BOW: continue
+            held += 1
+            if a.get("head"):      # its own head stays whole in the stiff middle; the soft rim round it is narrower
+                r = a["r"]; rx, ry = r if isinstance(r, (list, tuple)) else (r, r); hx, hy, hr = a["head"]; far = max(math.hypot((hx + hr * math.cos(t) - a["at"][0]) / rx, ((hy / asp + hr * math.sin(t)) - a["at"][1] / asp) / ry) for t in (k * math.pi / 12 for k in range(24))); f = min(1.0, max(.5, far / .76))
+                if f < 1: a["r"] = [round(rx * f, 4), round(ry * f, 4)]; a["core"] = round(max(a.get("core", .55), min(.76, far / f)), 3); b = bow()
+            share = max(STILLEST, min(1.0, BOW / b)) if b > BOW else 1.0
+            if a["k"] == "turn": a["deg"] = round(a["deg"] * share, 2)
+            elif a["k"] == "pull": a["d"] = [round(v * share, 5) for v in a["d"]]
+            else: a["s"] = round(a["s"] * share, 4)
+    plan["steadied"] = held
 
 
 def mended(plan, wide):

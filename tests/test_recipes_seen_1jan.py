@@ -116,3 +116,12 @@ def test_one_head_turns_without_pressing_the_head_beside_it_flat():
             return (max(out) - min(out)) / .09
         b = RC._spared(a, heads, asp); assert (a["k"] == "turn" or pressed(a) > .08) and pressed(b) <= .065 and RC._spared(a, heads[:1], asp)["r"] == a["r"]
     free = {"k": "turn", "at": [.5, .5], "pin": [.5, .6], "r": [.3, .3], "core": .6, "deg": 3}; assert RC._spared(free, heads, asp) == free      # an act of no head: the engine itself spares the faces
+
+
+def test_the_last_picture_is_a_whole_face_never_a_hand_under_half_a_face():
+    low = {"ok": True, "heads": [{"who": "king", "at": [.5, .24], "r": .115, "mouth": None}], "hands": [[.5, .55, .06]], "hangs": [], "water": [], "lights": [[.5, .5, .06]], "recipe": "magic_out", "second": "stare", "land": "hands", "speaks": [], "does": [{"who": "king", "how": "hold", "hand": [.5, .55, .06], "joint": [.4, .6]}]}
+    two = {"ok": True, "heads": [{"who": "a", "at": [.385, .31], "r": .095, "mouth": None}, {"who": "b", "at": [.605, .21], "r": .1, "mouth": None}], "hands": [[.4, .595, .035]], "hangs": [], "water": [], "lights": [[.33, .6, .03]], "recipe": "quiet_talk", "second": "stare", "land": "", "speaks": [], "does": [{"who": "b", "how": "raise", "hand": [.4, .595, .035], "joint": [.5, .55]}]}
+    for n, eye in enumerate((low, two)):
+        for tag, secs in (("x", 3.6), ("y", 4.6), ("z", 5.2)):
+            q = RC.plan({"scene": f"{tag}{n}", "secs": secs, "words": [{"w": "hands", "t": secs * .6}]}, {**eye, "id": f"{tag}{n}"}); k = q["shots"][-1]["cam"][-1]
+            assert any(RC._head_state(*k[1:4], h, 16 / 9)[0] == "whole" for h in q["heads"]), (n, tag, k)
