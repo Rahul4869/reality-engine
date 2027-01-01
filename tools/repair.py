@@ -46,6 +46,8 @@ PROTECTED = ("whatifs/qc.py", "whatifs/reachhelps.py", "whatifs/storyclear.py", 
              "whatifs/firsttry.py", "whatifs/realprice.py", "whatifs/retell.py", "whatifs/names.py", "whatifs/realbill.py", "whatifs/sellerprices.py", "whatifs/follow7.py",
              # 30 Dec 2026: the story told whole and the flowing scenes ask a paid model (comicwrite.ask_read); the scenes buy the Short's paintings too
              "whatifs/telling.py", "whatifs/flowplan.py",
+             # 1 Jan 2027, found by the wide run: each of today's files that asks, buys, prices or judges (test_job63_repairs computes it from PAYS): the repairer never lets one of them go live by itself
+             "whatifs/beforevoice.py", "whatifs/coverquiet.py", "whatifs/falbill.py", "whatifs/filmteaser.py", "whatifs/handfilm.py", "whatifs/nextpaper.py", "whatifs/ownmove.py", "whatifs/scenemend.py", "whatifs/shotjump.py", "whatifs/voiceear.py", "whatifs/wholemove.py", "whatifs/whowatches.py", "whatifs/worse.py",
              "whatifs/finish.py",      # the finishing look: it runs on the paid machines beside the drawing (test_job63_repairs computes it from PAYS)
              "whatifs/stage/actions.js", "whatifs/stage/face.js", "whatifs/stage/figure.js", "whatifs/stage/figure_batch.js", "whatifs/stage/figure_hair.js", "whatifs/stage/film.js",
              "whatifs/stage/ink.js", "whatifs/stage/insert.js", "whatifs/stage/kitchen.js", "whatifs/stage/look.js", "whatifs/stage/motion.js",
