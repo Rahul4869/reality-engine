@@ -67,9 +67,26 @@ def test_a_film_whose_voice_is_not_paid_or_that_breaks_elsewhere_is_not_laid_asi
     CF._ours(b, NOW + dt.timedelta(hours=25), other); assert CF._ours(b, NOW + dt.timedelta(hours=26), x) is None      # its place changed: the clock begins again
 
 
-def test_a_fault_from_outside_changes_nothing():
+def _break_film(monkeypatch, fid, fault):
+    """A film in the making whose next step breaks with `fault`: CF._film is run as a job runs it; returns its paper after."""
+    from whatifs import governor as G, preflight as PRE
+    _film_paper(fid, NOW)
+    monkeypatch.setattr(PRE, "drive_room", lambda now=None: True); monkeypatch.setattr(G, "film_holds", lambda ep, inr: True)
+    def make(p, wd, now): raise fault
+    monkeypatch.setattr(CF, "make", make)
+    with pytest.raises(type(fault)): CF._film(NOW, False)
+    return next(d for r, d in CF.papers() if d["id"] == fid)
+
+
+def test_a_fault_from_outside_changes_nothing(road, monkeypatch):
     for x in (ConnectionError("no route"), TimeoutError("slow"), OSError(28, "No space left on device")): assert CF.our_fault(x) == ""
-    import inspect; assert "if our_fault(x): _ours(p, now, x)" in inspect.getsource(CF._film)
+    monkeypatch.setenv("GITHUB_SHA", "aaa111")
+    out = _break_film(monkeypatch, "SCO1", MemoryError("the runner ran out of memory"))      # weather of the machine: it goes up as it went up before, nothing of ours is written
+    assert "broke_at" not in out and "ours" not in out and out["jobs"] == 1 and not CF._our_stop(NOW)
+    assert not str(next(r for r, d in CF.papers() if d["id"] == "SCO1").get("short_id") or "")
+    CF._close(out, "none: test", NOW)
+    ours = _break_film(monkeypatch, "SCO2", _crash())      # the same road with a crash of our own marks it: the test sees the difference
+    assert ours["broke_at"]["where"] == "scenecut.mark_faults" and ours["ours"] == 1 and ours["jobs"] == 0
 
 
 # ------------------------------------------------------------------ ITEM 4: a hit at the end of the month does not wait for the next
