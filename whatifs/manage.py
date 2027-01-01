@@ -455,6 +455,14 @@ def clocks():
         from whatifs import caretaker as CT; CT.clock_check()
     except Exception as x: log(f"the outside clock was not looked at: {scrub(x)}", "WARN")
 
+def look_at_shown():
+    """Row B8 (24 Dec 2026): a film that YouTube shows to nobody is found two hours after it went public, paused or not. Not in a round whose time is up
+    (publish.late): its own cells keep it due."""
+    try:
+        from whatifs import shown as SHOWN, publish as PUB_
+        if not PUB_.late(): SHOWN.look(); SHOWN.copies()
+    except Exception as x: log(f"our newest films were not looked at: {scrub(x)[:160]}", "WARN")
+
 def tick():
     """Every 30 min. Decides whether a release is due AND (independently) whether to produce the next episode."""
     JOB["name"] = "tick"; FAULTS.clear()
@@ -473,9 +481,6 @@ def tick():
     try:                                                               # JOB K16: the long films a person puts up (cell LONG_BY_HAND), paused or not
         from whatifs import comicfilm as CF; CF.by_hand_tick()
     except Exception as x: log(f"the long films a person puts up were not looked for: {scrub(x)[:160]}", "WARN")
-    try:                                                               # row B8 (24 Dec 2026): a film that YouTube shows to nobody is found two hours after it went public, paused or not
-        from whatifs import shown as SHOWN; SHOWN.look(); SHOWN.copies()
-    except Exception as x: log(f"our newest films were not looked at: {scrub(x)[:160]}", "WARN")
     try:                                                               # 27 Dec 2026: a card with a last day is repeated once when a third of its time is left, paused or not, Rs 0
         from whatifs import lastday as LD28; LD28.tick()
     except Exception as x: log(f"the last-day cards were not repeated: {scrub(x)[:160]}", "WARN")
@@ -552,6 +557,7 @@ def tick():
             try:
                 from whatifs import dash as DS; DS.publish()
             except Exception as x: log(f"dashboard snapshot skipped: {scrub(x)}", "WARN")
+        look_at_shown()
         try:                                                           # desk M1 (22 Dec 2026): every video measured for its whole life - only reads YouTube, so in a pause too; last, so his messages never wait for it
             from whatifs import lifetime as LIFE; LIFE.tick()
         except Exception as x: log(f"lifetime reading skipped: {scrub(x)}", "WARN")
@@ -727,6 +733,7 @@ def tick():
             from whatifs import digests as DGS; DGS.tick()
         except Exception as x: log(f"WhatsApp briefs skipped: {scrub(x)}", "WARN")
     except Exception as x: log(f"owner messages skipped: {scrub(x)}", "WARN")
+    look_at_shown()                                             # looking comes after publishing: Publishing's own pass and the HD gate stand above
     REACH.tick()                                                # the helps for reach, after Publishing's own pass: hashtags, stories, second openings, one wake (never raises)
     try:                                                        # v12: the organisation's SLA watchdog (overdue memos climb the ladder) and the check for runs that never reported
         from whatifs.org import memos as MEMO, runner as ORGR, execute as EXE

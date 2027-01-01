@@ -247,7 +247,8 @@ def apply(vid, loc):
         if rec.get("sent"): PUB._fake_put("youtube", vid, fixed={**(rec.get("fixed") or {}), "localizations": {**((rec.get("fixed") or {}).get("localizations") or {}), **{l: (v or {}).get("title") for l, v in loc.items()}}})      # as yt_set_label stores a repair: YouTube's own answer (yt_read) then shows the titles
         return True
     import requests
-    from whatifs.publish import YT, gheaders
+    from whatifs.publish import YT, gheaders, fresh
+    fresh(vid)
     try:
         r = requests.get(YT + f"videos?part=snippet,localizations&id={vid}", headers=gheaders(), timeout=30).json()
         if not r.get("items"): log(f"localizations not set for {vid}: YouTube shows no such video", "WARN"); return None
@@ -292,9 +293,8 @@ def tick():
         title = str(e.get("title") or "")
         desc = ""
         if not FAKE:
-            import requests
-            from whatifs.publish import YT, gheaders
-            it = requests.get(YT + f"videos?part=snippet&id={e['yt_id']}", headers=gheaders(), timeout=30).json().get("items") or []
+            from whatifs.publish import _videos
+            it = _videos(e["yt_id"], "snippet").get("items") or []
             if it: title, desc = it[0]["snippet"]["title"], it[0]["snippet"].get("description", "")
         loc = translate(title, desc)
         ok = apply(e["yt_id"], loc)

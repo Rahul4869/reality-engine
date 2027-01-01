@@ -4622,7 +4622,7 @@ def _take_back(row, h, now):
 def _found_by_hand(row, h, vid, now, twins=()):
     """It is on the channel: the row carries its id, the card closes, the upload ledger and the door's sent row know it; then it is finished. False = YouTube did not show it yet."""
     from whatifs import notify as NT, publicdoor as DOOR, publish as PUB, shorts2 as SH
-    fid = row["id"]; got = PUB.yt_read(vid)
+    fid = row["id"]; PUB.fresh(vid); got = PUB.yt_read(vid)
     if not got.get("privacy"): return False
     public = got["privacy"] == "public"; h = dict(h, state="found", by="person", tries=0)
     if public: at = next((t for v, _t, t in PUB.unheld_new(parse_iso(h.get("since"))) if v == vid), None) or now
@@ -4648,7 +4648,7 @@ def _finish(row, h, now):
     from whatifs.manage import paused
     fid = row["id"]; vid = str(row.get("yt_id") or "").strip()
     if paused() or not vid: return False
-    got = PUB.yt_read(vid)
+    PUB.fresh(vid); got = PUB.yt_read(vid)
     if not got.get("privacy"): return False
     public = got["privacy"] == "public"; wd = os.path.join(WORK, str(fid)); os.makedirs(wd, exist_ok=True)
     SF._back({"id": fid}, wd, "rec")
@@ -4693,6 +4693,7 @@ def _beside(row, h, now):
     h = dict(h, looked=iso(now)); _hand_keep(fid, h, now)
     if not vid: return 0
     if not ours: return int(_found_by_hand(row, h, vid, now, twins))
+    PUB.fresh(vid); PUB.fresh(ours)
     theirs, mine = PUB.yt_read(vid).get("privacy"), PUB.yt_read(ours).get("privacy")
     if not theirs or not mine: return 0
     if theirs == "public" and mine != "public":

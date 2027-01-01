@@ -73,7 +73,7 @@ def upload_check(force=False):
         if ours: return "not sent: this key opens our own channel, and the dark clip never goes there"
         with tempfile.TemporaryDirectory() as td: vid = PUB.yt_upload(_test_clip(td), f"Upload check {iso()[:10]}", "A dark test clip of twenty seconds. It stays private.", ["test"], privacy="private", ai_label=True, verify=False, guard=False)
         end = time.time() + HD_WAIT_S; t0 = now_utc(); got = PUB.yt_read(vid)
-        while not HG.ready(got) and time.time() < end and not FAKE: time.sleep(REL.POLL_S); got = PUB.yt_read(vid) or got
+        while not HG.ready(got) and time.time() < end and not FAKE: time.sleep(REL.POLL_S); PUB.fresh(vid); got = PUB.yt_read(vid) or got
         HG.keep(vid, got, t0)
     except Exception as e: return _could_not(scrub(e))
     set_setting("UPLOAD_CHECK_AT", iso()); _open_uploads()
