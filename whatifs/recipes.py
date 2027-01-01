@@ -100,7 +100,7 @@ ORDER = (
     "- ok: true if usable, else false with one fault word from FAULTS.\n"
     "- fault: \"\" or one of doubled, missing_person, wrong_clothes, bad_face, bad_hands, broken, off_scene, text_smear, dark, indecent.\n"
     "- heads: [{\"who\":\"A\",\"at\":[x,y],\"r\":r,\"top\":y,\"mouth\":[x,y,r]|null,\"lips\":[x,y,r]|null,\"child\":false}] (top: the highest point of hair, hat or crown; mouth: one that is painted open; lips: the line of one that is painted shut, r half its length; both null where it is hidden; at most 6; main subject first; leave out a face that is only a shape under water or in the dark).\n"
-    "- hands: [[x,y,r]] (up to 4 moving hands).\n"
+    "- hands: [[x,y,r]] (up to 4 hands that move or hold something; r takes in the whole thing held).\n"
     "- does: [{\"who\":\"A\",\"how\":\"raise\",\"hand\":[x,y,r],\"joint\":[x,y]}] (1 or 2, the main one first, then whoever else stretches out a hand: the hand that acts at the land word and the elbow or shoulder it turns about; "
     "how is one of raise, lower, close, push, pull, hold, step; hold = carries or withstands a weight, step = is thrown or steps back; nobody's hand in sight: hand null).\n"
     "- hangs: [[x,y,r]] (up to 4 hanging cloth, hair, cape, lamp or sign).\n"
@@ -2834,6 +2834,25 @@ def _hands_in(shots, places, asp, z_max, tall):
                         break
                 if best:
                     s["cam"] = best
+                    break
+    acting = [d["hand"] for d in places.get("does") or () if d.get("hand")]
+    for q in places.get("hands") or ():      # weaker: what somebody in the picture holds is not cut in half; the view goes a little aside or wider, or stays as it is
+        h = min(heads, key=lambda p: math.hypot(p["at"][0] - q[0], (p["at"][1] - q[1]) / asp), default=None)
+        if h is None or math.hypot(h["at"][0] - q[0], (h["at"][1] - q[1]) / asp) > 6 * h["r"] or any(math.hypot(o[0] - q[0], o[1] - q[1]) < 0.03 for o in acting):
+            continue
+        for i, s in enumerate(shots):
+            cam = s["cam"]
+            if s.get("whip") or not any(cut(k, q) for k in (cam[0], cam[-1])) or not all(h["who"] in whole(k) for k in (cam[0], cam[-1])):
+                continue
+            held = [o for o in acting if all(_in_view(k, o, 0.8 * o[2], asp) for k in (cam[0], cam[-1]))]
+            for m in (1.0, 0.93, 0.86):
+                c = []
+                for k in cam:
+                    z = max(1.0, k[3] * m)
+                    e = [max(0.0, abs(q[j - 1] - k[j]) + 0.85 * q[2] * (1.0, asp)[j - 1] - 0.5 / z) for j in (1, 2)]
+                    c.append(_clamp_cam_key([k[0], *(k[j] + math.copysign(e[j - 1], q[j - 1] - k[j]) for j in (1, 2)), z, *k[4:]], asp, z_max))
+                if all(_in_view(k, o, 0.8 * o[2], asp) for k in c for o in [q, *held]) and all(whole(b) >= whole(a) and not _cut_heads_count(b, heads, asp) for a, b in zip(cam, c)) and (i == 0 or _differs(shots[i - 1]["cam"][-1], c[0])) and (i + 1 == len(shots) or _differs(c[-1], shots[i + 1]["cam"][0])):
+                    s["cam"] = c
                     break
 
 
