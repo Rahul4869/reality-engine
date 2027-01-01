@@ -132,6 +132,18 @@ def inside(gx, gy, bx, by, A, heads=()):
     return np.clip(bx, 0, 1), np.clip(by, 0, A)
 
 
+FACE_LIT = .12       # after its first picture a flash lights a face no more than this
+
+
+def faces_kept(lit, was, heads):
+    """A blow's light makes a head white for one picture, no longer: after it the faces are lit by FACE_LIT at most, with a soft edge, while everything round them still flares. heads = (x, y, radius) in pixels."""
+    h, w = was.shape[:2]; m = np.zeros((h // 4 + 1, w // 4 + 1), np.float32)
+    for x, y, r in heads:
+        if r > 2 and -r < x < w + r and -r < y < h + r: cv2.circle(m, (int(x / 4), int(y / 4)), max(1, int(r * 1.05 / 4)), 1, -1)
+    if not m.any(): return lit
+    m = cv2.resize(cv2.GaussianBlur(m, (0, 0), max(1.0, w / 480)), (w, h))[..., None]; return (lit * (1 - m) + np.clip(was * (1 + 1.5 * FACE_LIT), 0, 255) * m).astype(np.uint8)
+
+
 def birds(o, fx, seen, v, t, W, A):
     """A few birds fly across a light: dark, small, each with its own beat."""
     for f in fx:
@@ -286,9 +298,10 @@ class Drawing:
             elif k=="shade":                                                                       # a cloud passes before the light: the whole picture darkens softly and comes back, no edge runs over a face
                 u=(t-t0)/(t1-t0); o=(o*(1-min(.42,f.get("a",.6))*math.sin(math.pi*min(1,max(0,u)))**2)).astype(np.uint8)
             elif k=="flash":
-                u=(t-f["t"])/f.get("dur",.28)
+                u=(t-f["t"])/f.get("dur",.28); was=o if 0<=u<1 and t-f["t"]>.9/self.FP and f.get("a",.6)*(1-u)**1.6>FACE_LIT else None
                 if 0<=u<1 and f.get("screen"): a=f.get("a",.6)*(1-u)**1.6; o=cv2.add(cv2.convertScaleAbs(o,alpha=1+1.5*a),np.full_like(o,[int(z*a*.14) for z in c]))      # everything is lit harder, in its own colour: no grey veil
                 elif 0<=u<1: a=f.get("a",.6)*(1-u)**1.6; o=cv2.addWeighted(o,1-a,np.full_like(o,c),a,0)
+                if was is not None: o=faces_kept(o,was,[(*seen(v,hx,hy),hr*v["z"]*W) for hx,hy,hr in self.heads])
             elif k=="lines":
                 if t0<=t<=t1:
                     rs=random.Random(n//2*13); l=o.copy(); tall=.72 if W>H else .8*H/W; A2=max(W,H)*1.5; x,y=seen(v,*f["at"]) if f.get("at") else (W/2,H/2)

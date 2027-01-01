@@ -93,3 +93,22 @@ def test_what_the_hand_reaches_for_is_kept_too_where_it_fits():
     from whatifs import ownfilm as OF, recipes as R
     d = {"who": "G", "how": "raise", "hand": [.5, .3, .03], "joint": [.6, .3]}; assert R.reach(d, [[.4, .3, .02], [.7, .3, .02]], 16 / 9) == [.4, .3, .02] and R.reach(d, [[.7, .3, .02]], 16 / 9) is None and R.reach({**d, "joint": None}, [[.4, .3, .02]], 16 / 9) is None
     eye = {"heads": [{"who": "G", "at": [.64, .2], "r": .03}], "does": [d], "lights": [[.4, .3, .02]]}; x = OF._cuts(eye, .316, 2.0)[0][0]; assert x <= .38 + 1e-6 and x + .316 >= .67 - 1e-6
+
+
+def test_what_somebody_in_the_picture_holds_is_not_cut_in_half():
+    from whatifs import recipes as R
+    asp = 16 / 9; h = {"who": "G", "at": [.5, .4], "r": .05}; box = [.66, .6, .06]; places = {"heads": [h], "does": [], "hands": [box], "lights": []}
+    shot = lambda x, z: [{"at": 0.0, "cam": [[0.0, x, .5, z, 0.0, "io"], [1.0, x, .5, z * 1.05, 0.0, "io"]], "fx": []}]
+    s = shot(.45, 2.2); assert not R._in_view(s[0]["cam"][0], box, .048, asp); R._hands_in(s, places, asp, 2.9, False)
+    assert all(R._in_view(k, box, .048, asp) and R._head_state(k[1], k[2], k[3], h, asp)[0] == "whole" and k[3] >= 1.85 for k in s[0]["cam"])
+    for other in (shot(.3, 2.2), shot(.5, 2.9)):      # far outside, or a near face that the box does not fit beside: as it was
+        was = copy.deepcopy(other); R._hands_in(other, {**places, "hands": [[.9, .9, .06]]}, asp, 2.9, False); assert other == was
+
+
+def test_a_blow_makes_a_face_white_for_one_picture_only(tmp_path):
+    import cv2, numpy as np
+    from whatifs import wholedraw as WD
+    cv2.imwrite(str(tmp_path / "a.png"), np.full((180, 320, 3), 150, np.uint8)); D = WD.Drawing(str(tmp_path), "a.png", [(.5, .5, .12)], 320, 180, 24, str(tmp_path))
+    s = {"at": 0.0, "cam": [[0, .5, .5, 1.0, 0, "io"], [1, .5, .5, 1.0, 0, "io"]], "acts": [], "hits": [], "rumble": [], "drift": 0, "hand": 0, "par": 0, "fx": [{"k": "flash", "t": 0.0, "dur": .5, "a": .6, "col": [255, 255, 255], "screen": 1}]}
+    P = [D.frame(s, n, 24).astype(int) for n in (0, 2, 20)]; face, sky = (lambda o: o[80:100, 150:170].mean()), (lambda o: o[80:100, 20:40].mean())
+    assert face(P[0]) > 1.3 * face(P[2]) and face(P[1]) < 1.25 * face(P[2]) and sky(P[1]) > 1.3 * sky(P[2])
