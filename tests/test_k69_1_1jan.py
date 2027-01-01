@@ -20,8 +20,9 @@ def _on(setting, monkeypatch):
     setting("DAY_TWO_ON", "TRUE"); setting("CLICK_RULES_ON", "TRUE"); setting("LONG_COLD_ON", "TRUE")
 
 
-def test_a_killed_title_change_is_not_a_second_title_and_keeps_the_first(monkeypatch):
-    from whatifs import daytwo as DT, publish as PUB, setplan as SPL
+def plant(monkeypatch, takes=lambda t: True):
+    """A long film two days old that is shown and not clicked, with two more titles; takes(title) = does YouTube take it. Returns the titles YouTube was asked for."""
+    from whatifs import publish as PUB, setplan as SPL
     pub = NOW - dt.timedelta(hours=48); yt = "yt_K1"
     core.store().append("Specials", [{"id": "K1", "kind": "setfilm", "format": "comic", "status": "POSTED", "yt_id": yt, "ts": _iso(pub), "title": FIRST, "sec": 600,
                                       "premise": "to stop every clock", "stranger": json.dumps({"curve": {"7": {"ret30": 68.0, "drop15": 3}}})}])
@@ -32,8 +33,29 @@ def test_a_killed_title_change_is_not_a_second_title_and_keeps_the_first(monkeyp
     SPL._row("comicclick", "K1", pub, json=json.dumps({"vid": yt, "posted": _iso(pub), "title_b": B, "alt_title": ALT}))
     titles = []
     monkeypatch.setattr(PUB, "yt_status", lambda vid: "public")
-    monkeypatch.setattr(PUB, "yt_set_title", lambda vid, t: titles.append(t) or True)
-    monkeypatch.setattr(PUB, "yt_retention", lambda vid, d: (None, None))
+    monkeypatch.setattr(PUB, "yt_set_title", lambda vid, t: titles.append(t) or takes(t))
+    monkeypatch.setattr(PUB, "yt_retention", lambda vid, d: (None, None)); return titles
+
+
+def test_a_title_youtube_refused_is_not_offered_again_and_the_next_one_is(monkeypatch):
+    from whatifs import daytwo as DT, publish as PUB
+    titles = plant(monkeypatch, lambda t: t != B); monkeypatch.setattr(PUB, "yt_read", lambda vid: {"title": FIRST, "privacy": "public"})
+    DT.read(NOW); assert titles == [B] and "doing" not in DT.row("K1") and "change" not in DT.row("K1")
+    DT.read(NOW + dt.timedelta(hours=3)); assert titles == [B, ALT]
+    assert DT.row("K1")["change"]["old_title"] == FIRST and DT.row("K1")["change"]["new_title"] == ALT
+
+
+@pytest.mark.parametrize("live", [{}, {"title": B, "privacy": "public"}, {"title": FIRST, "privacy": "private"}])
+def test_where_youtube_may_have_taken_it_or_nobody_can_say_the_same_title_is_asked_again(monkeypatch, live):
+    from whatifs import daytwo as DT, publish as PUB
+    titles = plant(monkeypatch, lambda t: len(titles) > 1); monkeypatch.setattr(PUB, "yt_read", lambda vid: live)
+    DT.read(NOW); assert titles == [B] and DT.row("K1")["doing"]["old_title"] == FIRST
+    DT.read(NOW + dt.timedelta(hours=3)); assert titles == [B, B] and DT.row("K1")["change"]["old_title"] == FIRST and DT.row("K1")["change"]["new_title"] == B
+
+
+def test_a_killed_title_change_is_not_a_second_title_and_keeps_the_first(monkeypatch):
+    from whatifs import daytwo as DT
+    titles = plant(monkeypatch)
     real = DT._save
     def killed(fid, data, now):
         if "change" in data: raise Killed()      # the job dies right before the change is on record

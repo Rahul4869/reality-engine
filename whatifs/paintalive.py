@@ -1095,7 +1095,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
         j = next(j for j in jobs if j["key"] == key)
         try: r = TP.code(path, {"words": j["words"]})
         except Exception as e: log(f"a clip of {p['id']} was not sifted ({type(e).__name__})", "WARN", p["id"]); return "", 0.0, ""
-        paid = os.path.basename(path).startswith("great_") or key in own
+        paid = os.path.basename(path).startswith("great_") or key in own or bool(MV.maker_of(path))
         return ("" if r["ok"] or paid else r["why"][0]), float(r["good_s"]), ("; ".join(w for w in r["why"] if w != "not read")[:90] if r["ok"] or paid else "")      # a bought clip is never thrown away by code alone
     tried = {}      # {a scene: (the seconds for which its best refused clip is right, the clip)}
     def see(got, ask=ask):
