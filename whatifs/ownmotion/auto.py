@@ -226,7 +226,7 @@ def re_(p, t): import re; return re.search(p, t, re.I)
 # ------------------------------------------------------------------ the scene
 class Scene:
     def __init__(s, D, n):
-        j = json.load(open(f"{D}/{n}.json", encoding="utf-8")); L = json.load(open(f"{D}/layers/{n}.json", encoding="utf-8")); s.why, s.act, e = L["why"], L["act"], L.get("eye"); s.n = n
+        j = json.load(open(f"{D}/{n}.json", encoding="utf-8")); L = json.load(open(f"{D}/layers/{n}.json", encoding="utf-8")); s.why, s.act, e = L["why"], L["act"], L.get("eye"); s.n = n; s.words = j["words"]
         if not s.act: return
         s.T = T = float(j["seconds"]); seed = int(j.get("seed", 1)); d = e["deed"]; said = find.deed_words(j["words"]); slow = bool(re_(r"\b(slow|slowly|gently|a little|softly|heav)", said)) or s.act in ("rise", "sink"); at = .55 if T > 2.5 else .35; at = float(np.clip(j.get("beat", at), .3, max(.3, T - 1.4))); s.plan = dict(at=at, act=s.act, b2=at + 1.6, dir=1., dur=min(1.6, .36 * T) if slow else .46, arm=d.get("arm"), pump=bool(re_(r"\bpump|wave|shake|brandish", said))); who = d.get("who") or 0; to = d.get("to") if find.num(d.get("to"), 2) and any(d["to"]) else None
         s.aim = dict(d["thing"], to=d["to"]) if s.act == "aim" else None; s.ring = None
@@ -295,7 +295,7 @@ OUT = [int(v) for v in os.environ.get("OUT", "1280x720").split("x")]
 def main():
     D, n, out = sys.argv[1:4]; t0 = time.time(); s = Scene(D, n); rp = f"{os.path.splitext(out)[0]}.report.json"; rep = dict(name=n, movement=s.act, refused=s.why)
     if not s.act: json.dump(rep, open(rp, "w"), indent=1); print(n, "REFUSED:", s.why); return
-    st = Stage(*[int(v) for v in os.environ.get("SIZE", "1920x1080").split("x")]); rep["seconds"] = s.T; rep["cut"] = s.cut; rep["lands"] = None if s.act in find.FREE + ("talk",) else round(s.plan["at"] + .72 * s.plan["dur"], 2)      # where a sound belongs
+    st = Stage(*[int(v) for v in os.environ.get("SIZE", "1920x1080").split("x")]); rep["seconds"] = s.T; rep["cut"] = s.cut; rep["lands"] = round(s.plan["at"] + .72 * s.plan["dur"], 2) if find.blow(s.act, s.words) else None      # where a sound belongs
     if out.endswith(".jpg"):
         F = [cv2.resize(s.frame(st, float(t)), (640, 360), interpolation=cv2.INTER_AREA) for t in sys.argv[4:]]
         while len(F) % 3: F.append(F[0] * 0)
