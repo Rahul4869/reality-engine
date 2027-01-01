@@ -40,3 +40,11 @@ def test_the_best_of_a_refused_round_goes_on_with_the_judges_reasons(setting):
     assert len(out) == 1
     said = dict((q, why) for q, why in out[0].get("deepen") or [])
     assert set(said) == {"friend", "loses"} and "nobody would tell it on" in said["friend"]
+
+
+# ------------------------------------------------------------------ 2: the story and its first passage are judged by another maker than the one who told them
+def test_the_story_and_its_first_passage_are_judged_by_another_maker_than_their_teller():
+    teller = CW.answers(CW.ROLE["telling"][0])[0]
+    assert CW.answers(CW.ROLE["openings"][0])[0] == teller
+    for step in ("telling_reader", "openings_pick"):
+        assert CW.answers(CW.ROLE[step][0])[0] != teller, step
