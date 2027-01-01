@@ -77,3 +77,32 @@ def test_a_then_the_program_does_not_let_stand(then, why):
 def test_no_good_then_or_a_question_in_letters_leaves_no_then(yt_only):
     t, p = said(then="Then the dragon came."); assert t["then"] == "" and len(FT.small(p)) == 1      # the pointer alone
     t, p = go(then="The cat pours tea."); assert t["ask"] and not t.get("then") and words(FT.small(p)[0]).endswith("?")      # a question stands: it stays to the last picture, no then
+
+
+# ------------------------------------------------------------------ 3. the pointer is true or it is not there
+def test_the_related_link_is_set_by_hand_so_a_cell_says_it_is_sure():
+    v, note = core.DEFAULTS["RELATED_LINK_SURE"]
+    assert v == "TRUE" and "Studio" in note and "by hand" in note
+
+
+def test_no_sure_related_link_the_last_row_is_the_reason_to_subscribe(yt_only, setting):
+    setting("RELATED_LINK_SURE", "FALSE")
+    _t, p = said(then="The cat pours tea."); rows = FT.small(p)
+    assert [words(r) for r in rows] == ["SUBSCRIBE. THE CAT POURS TEA."] and "\\p1" not in rows[0][2] and end_of(p) == "sub"
+    _t, p = go(); rows = FT.small(p); assert [words(r) for r in rows] == ["WHO PAYS FOR THE KETTLE'S TABLE?"] and end_of(p) == ""      # the question alone, to the last picture
+    _t, p = said(); assert FT.small(p) == [] and end_of(p) == ""      # no then: no bare ask
+
+
+def test_one_file_for_every_app_takes_the_words_true_on_all_the_question_to_the_last_picture_and_no_pointer(yt_only, setting):
+    setting("META_ON", "TRUE")      # the one master file goes to Instagram and Facebook too (release.py): no Related video there
+    assert FT.places() == ("youtube", "instagram", "facebook")
+    t, p = go(); rows = FT.small(p)
+    assert [words(r) for r in rows] == ["WHO PAYS FOR THE KETTLE'S TABLE?"] and rows[0][1] == pytest.approx(t["at"] + t["s"]) and end_of(p) == ""
+    _t, p = said(then="The cat pours tea."); assert [words(r) for r in FT.small(p)] == ["THE CAT POURS TEA."]      # no FOLLOW, no SUBSCRIBE: neither is true on all
+    assert FT.last_row({"youtube"}, "THE CAT POURS TEA.") == "SUBSCRIBE." and FT.last_row({"instagram", "facebook"}, "THE CAT POURS TEA.") == "FOLLOW." and FT.last_row({"youtube", "instagram"}, "X.") == ""
+
+
+def test_a_film_not_public_at_the_short_s_hour_has_no_pointer(yt_only):
+    script, voice = film(); p = short()
+    t = FT.plan(LID, {"made": []}, p, {"id": LID, "yt_id": "v"}, script, voice, "/x", 27.6, now=NOW, ask=lambda *a: {"pick": 0}, moves=lambda *a: 9.0, status="private")
+    assert not t.get("way") and FT.small(p) == [] and FT.turns(p) == ""

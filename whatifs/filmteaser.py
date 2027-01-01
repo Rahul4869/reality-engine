@@ -420,8 +420,8 @@ def _letters(text, a, b, y=WORDS_Y, most=WORDS_PX, arrow=False):
     from whatifs import scenecut as SC, shortab as AB
     W, H = SC.SIZE; m = AB.measure(H); room = W - 2 * SC.EDGE; extra = _arrow(most, m)[1] if arrow else 0
     fit = lambda rows: min(AB._fit(r, most, room - (extra if k == len(rows) - 1 else 0), W, H, m) for k, r in enumerate(rows))
-    rows = [text]
-    if " " in text and (len(text) > ASK_ROW and text.endswith("?") or fit(rows) < read_px(m)): rows = SC._two_rows(text).split("\\N")
+    rows = text.split("\\N")
+    if len(rows) == 1 and " " in text and (len(text) > ASK_ROW and text.endswith("?") or fit(rows) < read_px(m)): rows = SC._two_rows(text).split("\\N")
     px = fit(rows)
     if arrow: rows[-1] = _arrow(px, m)[0] + rows[-1]
     return (round(a, 3), round(b, 3), f"{{\\fs{px}\\b1\\1a&H00&\\3a&H00&\\bord5}}" + "\\N".join(rows), 540, int(y), 2), round(len(rows) * px * LINE_H)
@@ -449,10 +449,35 @@ def pointer_turn(rows=None):
     return "p2" if used and used[-1] == "p1" else "p1"
 
 
+def places():
+    """Where this Short's one file goes (release.py sends the master, byte for byte, to every platform that is connected): YouTube, and Instagram and Facebook while Meta is."""
+    try:
+        from whatifs import publish as PUB
+        return ("youtube", "instagram", "facebook") if PUB.meta_ready() else ("youtube",)
+    except Exception: return ("youtube", "instagram", "facebook")      # not known: the words must be true everywhere
+
+
+def last_row(where, then):
+    """The reason to follow where no pointer is true: "SUBSCRIBE." on YouTube, "FOLLOW." on Instagram and Facebook, "" where one file serves both (neither word is true on all) or nothing follows it."""
+    words = {"SUBSCRIBE." if x == "youtube" else "FOLLOW." for x in where}
+    return words.pop() if then and len(words) == 1 else ""
+
+
+def end_of(t):
+    """JOB 116: which last row this Short carries, decided once with its teaser: a pointer (p1 | p2) only where it is true - its film public at the Short's hour (no teaser otherwise: plan), its Related video
+    sure to be set (cell RELATED_LINK_SURE: a person sets it in Studio) and its one file going to YouTube alone; else "sub" (YouTube alone), "follow" (Instagram and Facebook alone), "all" (one file for every place)."""
+    where = set(places())
+    if where == {"youtube"} and S("RELATED_LINK_SURE", bool): return t.get("ptr") or "p1"
+    return "sub" if where == {"youtube"} else "follow" if "youtube" not in where else "all"
+
+
 def ending(t):
-    """The teaser's last words: (the large row, or "", and the id of the last row: p1 | p2). JOB 116: never a label - no FULL FILM, no channel name. The large row is its question,
-    else, where its narrator's sentence is said, what happens next ("then")."""
-    return asks(t).upper() or (str(t.get("then") or "") if t.get("line") is not None else ""), (t.get("ptr") or "p1")
+    """The teaser's last words: (the large row, or "", and the id of the last row that stands: p1 | p2 | sub | follow | ""). JOB 116: never a label - no FULL FILM, no channel name. The large row is its question,
+    else, where its narrator's sentence is said, what happens next ("then"); with no true pointer the reason to follow goes before the "then", never alone."""
+    q = asks(t).upper(); then = str(t.get("then") or "") if t.get("line") is not None and not q else ""; end = t.get("end") or end_of(t)
+    if end in POINTERS: return q or then, end
+    word = last_row({"youtube"} if end == "sub" else {"instagram", "facebook"} if end == "follow" else {"youtube", "instagram"}, then)
+    return q or (f"{word}\\N{then}" if word else then), (end if word else "")
 
 
 def words_line(t, total):
@@ -514,7 +539,7 @@ def plan(lid, st, p, long_, script, voice, src, total, keep=None, now=None, ask=
     pic = choose_picture(lid, st, p, script, voice, src, L, film_s, fetch=fetch, moves=moves)
     if not pic: return no("no scene of the film that this Short did not show moves clearly")
     t = dict(t, **{k: v for k, v in pic.items() if k != "path"}, s=round(L, 3), at=round(total, 3), ptr=t.get("ptr") or pointer_turn())
-    p["tease"] = t; keep and keep()
+    t = dict(t, end=t.get("end") or end_of(t)); p["tease"] = t; keep and keep()
     if pic.get("path"): t = dict(t, path=pic["path"])
     return t
 
