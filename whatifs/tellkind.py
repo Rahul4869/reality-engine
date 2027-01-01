@@ -8,6 +8,8 @@ from whatifs.core import S
 FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "crafts", "KINDS.md")
 MARKS = {"WISH": "confident, dry, mischievous", "DANGER": "confident, steady, urgent", "LOVE": "confident, light, gently amused", "MYSTERY": "confident, curious, intrigued", "NATURE": "confident, dry, full of wonder", "ESCAPE": "confident, quick, conspiratorial", "DETECTIVE": "confident, sharp, knowing",
          "TIME": "confident, intimate, urgent", "MIND": "confident, smooth, knowing", "THRONE": "confident, grave, sharp", "RISE": "confident, cheeky, friendly", "UNCANNY": "confident, calm, precise"}      # the narrator of each kind; POWER keeps breath.SWAGGER
+COLOURS = {"POWER": ("quietly cocky", "unhurried"), "WISH": ("mischievous", "caught out"), "DANGER": ("matter-of-fact", "tense"), "LOVE": ("gently amused", "honest"), "MYSTERY": ("curious", "uneasy"), "NATURE": ("full of wonder", "unsettled"),
+           "ESCAPE": ("conspiratorial", "watchful"), "DETECTIVE": ("knowing", "uncertain"), "TIME": ("hopeful", "regretful"), "MIND": ("smooth", "doubtful"), "THRONE": ("sharp", "grave"), "RISE": ("cheeky", "proud"), "UNCANNY": ("calm", "uneasy"), "": ("bright", "serious")}      # the two feelings of each kind: the colour of its light passages, and of its turns (breath.head)
 ASK = '"kind": "one of %s, chosen before you begin to tell", '      # inside the telling's one JSON, ahead of the story
 
 def on(): return S("TELL_KINDS_ON", bool)
