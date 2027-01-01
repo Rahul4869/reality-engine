@@ -85,7 +85,7 @@ def _wish_row(w, now=None):
     if not text: return {}
     out = {"wish": text}; fc = w.get("from_comment") if isinstance(w, dict) else None
     if isinstance(fc, dict) and str(fc.get("said") or "").strip():
-        out["from_comment"] = {"said": " ".join(str(fc.get("said") or "").split())[:160], "by": " ".join(str(fc.get("by") or "").split())[:60]}
+        out["from_comment"] = {"said": " ".join(str(fc.get("said") or "").split())[:160], "by": " ".join(str(fc.get("by") or "").split())[:60], **({"likes": n} if (n := _likes(fc)) else {})}
         if w.get("source") in ("comment", "owner"): out["source"] = w["source"]
         if w.get("state") in ("waiting", "taken"): out["state"] = w["state"]
     if isinstance(w, dict) and w.get("own_reel"): out["own_reel"] = True      # out of a Reel of ours that took off (breakout.hand_reels)
@@ -152,28 +152,36 @@ def idea_line(by, came=True):
     return f"THIS ONE WAS {name + chr(39) + 'S' if name else 'A VIEWER' + chr(39) + 'S'} IDEA.\nWhat is yours?"
 
 
+def _likes(c):
+    """How many viewers liked this comment (0 = none, or not known)."""
+    try: return max(0, int(c.get("likes") or 0))
+    except (TypeError, ValueError): return 0
+
+
 def waiting_comment_wishes():
     """The viewer-comment wishes still waiting (at most COMMENT_WISHES_MAX)."""
     return [d for _r, d in newest(WISH) if isinstance(d.get("from_comment"), dict) and d.get("state") != "taken"][:COMMENT_WISHES_MAX]
 
 
 def file_comment_wishes(comments, now=None, film=""):
-    """Keep viewers' own what-if comments as up to COMMENT_WISHES_MAX waiting WISH rows with from_comment {said, by}; the store keeps the last COMMENT_WISHES_KEEP of them."""
+    """Keep viewers' own what-if comments as up to COMMENT_WISHES_MAX waiting WISH rows with from_comment {said, by}; the store keeps the last COMMENT_WISHES_KEEP of them.
+    K47: the most liked are kept first, and a waiting wish whose likes grew says so (round_wishes takes the most liked)."""
     from whatifs import setplan as SPL
     from whatifs.core import iso, now_utc, store
     now = now or now_utc(); room = COMMENT_WISHES_MAX - len(waiting_comment_wishes()); got = 0
     rows = [(r, d) for r, d in newest(WISH)]
-    have = {str(r.get("id") or "") for r, _d in rows}
+    have = {str(r.get("id") or "") for r, _d in rows}; kept = {str(r.get("id") or ""): d for r, d in rows if isinstance(d.get("from_comment"), dict) and d.get("state") != "taken"}
     old = [(r, d) for r, d in rows if isinstance(d.get("from_comment"), dict)]
-    for c in comments or []:
-        if room <= 0 or not isinstance(c, dict) or c.get("mine"): continue
+    for c in sorted((c for c in comments or [] if isinstance(c, dict) and not c.get("mine")), key=lambda c: -_likes(c)):
         text = " ".join(str(c.get("text") or "").split()); w = wish_from_comment(text)
         if not w: continue
         by = " ".join(str(c.get("author") or "").split())[:60]
         if not by: continue
         key = _id("CW", w)
-        if key in have: continue
-        d = {"wish": w, "from_comment": {"said": text[:160], "by": by[:60]}, "source": "comment", "state": "waiting"}
+        if (d := kept.get(key)) and _likes(c) > _likes(d["from_comment"]):
+            d["from_comment"]["likes"] = _likes(c); store().update_where("Stories", {"kind": WISH, "id": key}, {"json": json.dumps(d)})
+        if key in have or room <= 0: continue
+        d = {"wish": w, "from_comment": {"said": text[:160], "by": by[:60], **({"likes": n} if (n := _likes(c)) else {})}, "source": "comment", "state": "waiting"}
         if len(old) >= COMMENT_WISHES_KEEP:
             oldr, oldd = old[-1]
             oldid = str(oldr.get("id") or "")
@@ -235,7 +243,7 @@ OWN_WISHES = ("to get one lost day back", "to know what people really think", "t
 
 
 def round_wishes(found, now):
-    """The wishes of one round: viewers' newest first (at most two of the three open places), then proven hits (at least one when one exists), then other wishes; every empty place our own."""
+    """The wishes of one round: viewers' most liked first, then the newest (at most two of the three open places), then proven hits (at least one when one exists), then other wishes; every empty place our own."""
     from whatifs import storyshort as SS
     held = _ours()[1]; free = lambda t: all(SS._share(t, x) < ALIKE for x in held)      # a wish screen() would refuse today takes none of the places
     seen, ws = {}, []
@@ -247,7 +255,7 @@ def round_wishes(found, now):
             continue
         seen[t] = d; ws.append(d)
     slots = FROM_WISHES - 1
-    viewers = [d for d in ws if isinstance(d.get("from_comment"), dict) and d.get("state") != "taken"][:min(2, slots)]
+    viewers = sorted((d for d in ws if isinstance(d.get("from_comment"), dict) and d.get("state") != "taken"), key=lambda d: -_likes(d["from_comment"]))[:min(2, slots)]
     rest = [d for d in ws if not isinstance(d.get("from_comment"), dict)]
     hits = [d for d in rest if d.get("hit")]
     others = [d for d in rest if not d.get("hit")]

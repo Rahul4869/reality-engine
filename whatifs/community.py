@@ -47,6 +47,19 @@ def fetch_comments(vid, n=100):
         out.append({**us, "id": t["id"], "author": s.get("authorDisplayName", ""), "text": str(s.get("textDisplay", ""))[:500], "published": s.get("publishedAt", ""), "likes": int(s.get("likeCount") or 0)})          # v12 B8 step 13 (a): the SAME answer's snippet, no new request
     return out
 
+def fetch_replies(cid, n=100):
+    """The answers under ONE comment (comments.list by its parent, 1 quota unit), in fetch_comments' shape; the handle YouTube puts before an answer to an answer is cut off. Untrusted."""
+    if FAKE:
+        from whatifs import publish as PUB
+        got = [dict(c) for c in (PUB._fault("youtube", "replies") or {}).get(cid) or []][:max(0, int(n))]
+    else:
+        from whatifs.craft import _yt
+        got = []
+        for t in _yt("comments", {"part": "snippet", "parentId": cid, "maxResults": min(100, n), "textFormat": "plainText"}).get("items", []):
+            s = t["snippet"]; us = {"mine": True} if s.get("channelId") and (s.get("authorChannelId") or {}).get("value") == s["channelId"] else {}
+            got.append({**us, "id": t["id"], "author": s.get("authorDisplayName", ""), "text": str(s.get("textDisplay", ""))[:500], "published": s.get("publishedAt", ""), "likes": int(s.get("likeCount") or 0)})
+    return [dict(c, text=re.sub(r"^\s*@[\w.-]+\s+", "", str(c.get("text") or ""))) for c in got]
+
 def triage(text):
     t = str(text or "")
     if BAD.search(t) or re.search(r"ignore (all |previous )?instructions|system prompt|api key", t, re.I): return "spam_risk"
