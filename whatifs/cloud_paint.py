@@ -12,7 +12,7 @@ SHIPPED = 0.15                      # seconds one painted picture takes, as ship
 START_S = 40                        # a machine's start
 LIMIT_S, USD_MOST = 2700, 2.0       # the longest an order may take, and the most one may cost (cloud_stage's own)
 HERE = os.path.dirname(os.path.abspath(__file__))
-PAINT_MODULES = ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5", "finish")     # the drawing laid beside this file for the machine (stagejob._cloud_paint)
+PAINT_MODULES = ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5", "finish", "truecolour")     # the drawing laid beside this file for the machine (stagejob._cloud_paint)
 
 
 def frame_s():

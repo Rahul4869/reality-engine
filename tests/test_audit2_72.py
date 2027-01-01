@@ -218,7 +218,7 @@ def test_repair_waits_when_github_only_lists_one_completed_shard(monkeypatch, se
     from whatifs import builds as BLD
 
     jobs = yaml.safe_load(Path(".github/workflows/checks.yml").read_text(encoding="utf-8"))["jobs"]
-    assert jobs[BLD.SUITE_JOB]["strategy"]["matrix"]["shard"] == list(range(1, BLD.SUITE_SHARDS + 1))
+    assert sorted(jobs[BLD.SUITE_JOB]["strategy"]["matrix"]["shard"]) == list(range(1, BLD.SUITE_SHARDS + 1))
     setting("AUTO_MERGE_REPAIRS", "TRUE")
     setting("REPAIR_READ_ON", "FALSE")
     monkeypatch.setattr(BLD, "FAKE", False)
@@ -350,4 +350,4 @@ def test_the_suite_shards_are_the_matrix_of_the_checks_workflow():
 
     with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".github", "workflows", "checks.yml"), encoding="utf-8") as f:
         job = yaml.safe_load(f)["jobs"][B.SUITE_JOB]
-    assert job["strategy"]["matrix"]["shard"] == list(range(1, B.SUITE_SHARDS + 1))
+    assert sorted(job["strategy"]["matrix"]["shard"]) == list(range(1, B.SUITE_SHARDS + 1))

@@ -242,7 +242,9 @@ def _climbing(life):
     )
     big = S("FOLLOW_DAY_VIEWS", float)
     if big > 0 and pairs and pairs[-1][1] >= big:      # a film YouTube is showing at this rate runs, however few of so many showings are clicked: nothing on it is touched
-        return True
+        from whatifs import lifetime as LIFE
+        others = {str(r.get("video_key")): v for r in safe_rows(LIFE.TAB) if r.get("kind") == "long" and str(r.get("video_key")) != str(life.get("video_key")) and (v := _last_day(r)) is not None}
+        if len(others) < 5 or pairs[-1][1] >= 2 * statistics.median(others.values()): return True      # on a grown channel the rate is twice our own usual day
     if len(pairs) >= 2 and pairs[-1][0] - pairs[-2][0] == 1:
         prev_v, cur_v = pairs[-2][1], pairs[-1][1]
         if prev_v > 0 and cur_v >= 2.0 * prev_v:
@@ -254,6 +256,12 @@ def _climbing(life):
         if v1 and v1 > 0 and v2 is not None and (v2 - v1) >= 2.0 * v1:
             return True
     return False
+
+
+def _last_day(r):
+    """The views of the last day tab Lifetime counted of a film; None = it holds none."""
+    try: return max((int(_n(d[0])), _n(d[1])) for d in json.loads(r.get("days") or "[]") if isinstance(d, list) and len(d) > 1 and _n(d[0]) is not None and _n(d[1]) is not None)[1]
+    except (TypeError, ValueError): return None
 
 
 def _recent(ts_val, now):
@@ -394,6 +402,14 @@ def _apply(fid, vid, title="", cover=""):
         log(f"daytwo {fid}: its {'title' if title else 'cover'} was not changed ({scrub(e)[:120]})", "WARN", fid); return False
 
 
+def _not_taken(vid, title):
+    """Does YouTube itself say that this public film does not carry the title? What cannot be read says nothing: the title may have been taken before the answer was lost."""
+    from whatifs import publish as PUB
+    try: got = PUB.yt_read(vid) or {}
+    except Exception: return False
+    live = " ".join(str(got.get("title") or "").split()).lower(); return bool(live) and got.get("privacy") == "public" and live not in {title.lower(), " ".join(PUB.clean_meta(title, "", [])[0].split()).lower()}
+
+
 def _in_two_parts(fid, vid):
     """Is the film a part of a story in two parts? Part 2 carries the title of part 1 with "Part 2" behind it, and its description sends the viewer to part 1: another title on either breaks the pair."""
     from whatifs import hourfilm as HF, longlearn as LL
@@ -402,17 +418,23 @@ def _in_two_parts(fid, vid):
 
 def _change(fid, vid, row_s, cc, rec, what, door, nums, days, now):
     """ONE change, the title or the cover: put on YouTube, then written down. (what was done, or None; the film's record)."""
-    old_title = " ".join(str(row_s.get("title") or "").split()); ch = {"at": iso(now), "door": door, "what": what, "old_title": old_title, "numbers": nums, "days": days}
+    old_title = " ".join(str(row_s.get("title") or "").split()); ch = {"at": iso(now), "door": door, "what": what, "old_title": old_title, "new_title": old_title, "numbers": nums, "days": days}      # new_title on a cover change too: the code before this update reads it
     if what == "title":
         if _in_two_parts(fid, vid): log(f"daytwo {fid}: it is a part of a story in two parts, its title stays", "INFO", fid); return None, rec
-        tried = {str(x["change"].get(k) or "").lower() for x in _steps(rec) for k in ("old_title", "new_title")} | {old_title.lower()}      # a title that was on the film is never its next one
-        fresh = lambda t: t if t and t.lower() not in tried else ""; new = _second_title(row_s, cc, old_title, tried); src = "second"
+        was = rec.get("doing") or {}; again = str(was.get("new_title") or "") if old_title.lower() in {str(was.get(k) or "").lower() for k in ("old_title", "new_title")} else ""      # K69 1: a job killed after YouTube took it: the same title, the first one stays the old one
+        if again: old_title = str(was.get("old_title") or old_title); ch["old_title"] = old_title
+        tried = {str(x["change"].get(k) or "").lower() for x in _steps(rec) for k in ("old_title", "new_title")} | {old_title.lower()} | {str(t).lower() for t in rec.get("refused") or ()}      # a title that was on the film, or that YouTube refused, is never its next one
+        fresh = lambda t: t if t and t.lower() not in tried else ""; new = again or _second_title(row_s, cc, old_title, tried); src = str(was.get("src") or "second") if again else "second"
         if not new: new = fresh(str(rec.get("wrote") or "")); src = "writer"
         if not new and not ((t := parse_iso(rec.get("wrote_at"))) and (now - t).total_seconds() < WAKE_FILM_D * 86400.0):
             new = fresh(_write_title(_first_10s(row_s), old_title, fid, _cover_text(cc)))
             rec = dict(rec, wrote=new, wrote_at=iso(now)); _save(fid, rec, now)      # paid once: a refusal of today finds it tomorrow, and a poor answer is not bought again each day
         if not new: log(f"daytwo {fid}: no replacement title available, nothing changed", "WARN", fid); return None, rec
-        if not _apply(fid, vid, title=new): log(f"daytwo {fid}: its new title was refused, everything stays as it was", "WARN", fid); return None, rec
+        rec = dict(rec, doing={"old_title": old_title, "new_title": new, "src": src}); _save(fid, rec, now)      # K69 1: on record before YouTube is asked
+        if not _apply(fid, vid, title=new):
+            log(f"daytwo {fid}: its new title was refused, everything stays as it was", "WARN", fid)
+            if _not_taken(vid, new): rec = {k: v for k, v in rec.items() if k != "doing"}; rec["refused"] = [*(rec.get("refused") or ()), new]; _save(fid, rec, now)      # the next read tries the next title, not this one for ever
+            return None, rec
         store().update("Specials", "id", fid, {"title": new}); ch.update(new_title=new, title_source=src)
     else:
         path = None if _cover_used(cc) else _cover_file(fid, "cover2.jpg")
@@ -424,7 +446,7 @@ def _change(fid, vid, row_s, cc, rec, what, door, nums, days, now):
         CK.note(fid, now, swap={"step": "done", "kept": "day two"}, **({"changes": (cc.get("changes") or []) + [{"at": iso(now), "to": "B", "why": "day two", **seen}]} if what == "cover" else {}))
     except Exception as e: log(f"daytwo {fid}: the thumbnail rule was not told ({scrub(e)[:100]})", "WARN", fid)
     log(f"daytwo {fid}: door {door}, only its {what} was changed", "INFO", fid)
-    return ch, {k: v for k, v in rec.items() if k != "wrote"}
+    return ch, {k: v for k, v in rec.items() if k not in ("wrote", "doing")}
 
 
 def _put_back(fid, vid, ch):
@@ -493,6 +515,7 @@ def _evaluate(fid, row_s, rec, step, now):
     if verdict == "worse" and not step.get("reverted"):
         reverted = _put_back(fid, vid, ch); what = ch.get("what") or "title and cover"
         log(f"daytwo {fid}: " + (f"the old {what} is back ({metric} {before_val} -> {after_val})" if reverted else f"the old {what} could not be put back"), "INFO" if reverted else "WARN", fid)
+        if not reverted and not late: return None      # K69 2: judged again tomorrow, so it is put back then; the worse one never stays for good on one refusal
     after_nums = {
         "impressions": round(after_imp, 1),
         "ctr": round(after_ctr, 5),

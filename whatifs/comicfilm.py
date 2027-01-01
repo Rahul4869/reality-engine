@@ -1103,7 +1103,7 @@ def _story(lines, people=(), cast=None, paper=None):
         if w and w.upper() != ST.NARRATOR and w not in who: who.append(w)
     vs = cast or cast_voices(who, people, paper); figs = [{"id": w, "voice": vs[w], "words": ""} for w in who]
     beats = [{"lines": [{"who": (str(l.get("who") or "").strip() if str(l.get("who") or "").strip().upper() != ST.NARRATOR else "") or ST.NARRATOR, "say": l["say"], "tone": l.get("tone") or "", **({"cut": True} if l.get("cut") or _hold(l) else {}),
-                        **({"fresh": True} if at_of(l) is not None or in_of(l) is not None or l.get("opens") else {}), **({"goes_on": True} if l.get("goes_on") else {})}],
+                        **({"fresh": True} if at_of(l) is not None or in_of(l) is not None or l.get("opens") else {}), **({"goes_on": True} if l.get("goes_on") else {}), **({"blow": True} if l.get("strike") else {})}],
               "shots": [{"seconds": LINE_S}], "sound": {"silence": 0, "inside_of": "", "rooms": [], "hits": []}} for l in lines]
     return {"figures": figs, "beats": beats}
 
@@ -1231,7 +1231,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None):
     import numpy as np, soundfile as sf
     from whatifs import looks as LK, steward as STW, storyvoice as SV, voice as V
     _one_model(p, lines, wd)
-    if not os.path.exists(os.path.join(wd, "voice0.json")): p["hero_new"] = 1
+    if not os.path.exists(os.path.join(wd, "voice0.json")): p["hero_new"] = 1; p["uneven"] = int(BR.uneven())      # one film, one reading: the pieces already paid and the rest
     breath = None
     if os.path.exists(os.path.join(wd, "voice0.json")):      # the pieces already paid stay as they were cut
         with open(os.path.join(wd, "voice0.json"), encoding="utf-8") as f: breath = bool(json.load(f).get("breath"))
@@ -1248,7 +1248,9 @@ def speak(p, lines, wd, people=(), now=None, paper=None):
         if lines[i].get("opens"): zero["t"] = at
         at = hush(i, at)
     lead = at
+    before = ()
     for k, run in enumerate(runs):
+        if k and p.get("uneven"): before = SV.last_marks(dict(_story([dict(lines[i], cut=True) if i + 1 in quiet else lines[i] for i in runs[k - 1]], people, cast, paper), power=swag, uneven=True, first=k == 1, before=before))
         js, wav = (os.path.join(wd, f"voice{k}.{e}") for e in ("json", "wav"))
         if not os.path.exists(js):
             SF._clock(MINUTES["voice"])
@@ -1259,7 +1261,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None):
             _sent(p, f"voice{k}")
             try:
                 with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else LK.voice_pinned(p["voice_model"])):
-                    say = lambda to: SV.speak(dict(_story([dict(lines[i], cut=True) if i + 1 in quiet else lines[i] for i in run], people, cast, paper), power=swag), p["id"], os.path.join(wd, to))
+                    say = lambda to: SV.speak(dict(_story([dict(lines[i], cut=True) if i + 1 in quiet else lines[i] for i in run], people, cast, paper), power=swag, uneven=bool(p.get("uneven")), first=k == 0, before=before), p["id"], os.path.join(wd, to))
                     v = say(f"voice_{k}")
                     if v["timeline"].get("eleven_notes"): v = _voiced_again(v, lambda: say(f"voice_{k}_again"), len(run))
                 if not _voiced_piece(v["timeline"]["units"], len(run)):
@@ -1290,7 +1292,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None):
         for j, i in enumerate(run):
             u = got[j]; a = at + moved[j]
             units.append({"line": i, "who": lines[i].get("who") or "", "start": round(u["start"] + a, 3), "end": round(u["end"] + a, 3),
-                          "words": [{"w": w["w"], "s": round(w["s"] + a, 3), "e": round(w["e"] + a, 3)} for w in u["words"]], **({"take": f"{k}.{u['passage']}"} if "passage" in u else {})})
+                          "words": [{"w": w["w"], "s": round(w["s"] + a, 3), "e": round(w["e"] + a, 3)} for w in u["words"]], **({"take": f"{k}.{u['passage']}"} if "passage" in u else {}), **({"lands": True} if u.get("lands") else {})})
             for q in after(i): hush(q, laid[q])
         at = round(at + v["seconds"] + put, 3)
     if lead: waves.insert(0, np.zeros(int(round(lead * (rate or 48000))), np.float32))
@@ -4380,7 +4382,7 @@ def _own_voices(q, p, now):
             if not xs or n in have: continue
             _voices_hold(p, xs, after, people); _sent(p, n)
             from whatifs import looks as LK
-            with _more_voices(), LK.voice_pinned(p.get("voice_model")): t = SV.speak(dict(_story(xs, people, cast, q.get("paper") or {}), power=p.get("swagger")), p["id"], at(f"{n}_wd"))
+            with _more_voices(), LK.voice_pinned(p.get("voice_model")): t = SV.speak(dict(_story(xs, people, cast, q.get("paper") or {}), power=p.get("swagger"), uneven=bool(p.get("uneven"))), p["id"], at(f"{n}_wd"))
             os.replace(t["wav"], at(f"{n}.wav"))
             with open(at(f"{n}.json"), "w", encoding="utf-8", newline="\n") as f: json.dump({"lines": of, "seconds": t["seconds"], "units": t["timeline"]["units"]}, f)
             SF._store(p, n, wd, [f"{n}.wav", f"{n}.json"]); _back_in(p)
@@ -4647,12 +4649,14 @@ def run(now=None, hand=False):
     return {"ok": False, "skipped": "nothing is due"}
 
 def _shut_card():
-    """Nothing is due and the film machine takes nothing (paintalive._closed): no painted film is begun, and the only other card hangs on a film's own clip order. One card a month."""
-    from whatifs import freemotion as FM, notify as NT, paintalive as PA
+    """Nothing is due and the film machine takes nothing (paintalive._closed): no painted film is begun, and the only other card hangs on a film's own clip order. One card a month. Where a bought maker of MOVERS carries the films meanwhile, only a key is told: that is his alone to mend."""
+    from whatifs import freemotion as FM, movers as MV, notify as NT, paintalive as PA
     if not (S("COMIC_ON", bool) and S("PAINTED_ON", bool) and PA.on() and PA.ready()): return
     key = f"comic_machine|{FM.month()}"
     if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")) or not PA._closed(): return      # answered or not: said this month
-    NT.send("slot_skipped", PA.shut_line((FM._rows() or [{}])[-1].get("why")), dedupe_key=key)
+    why = (FM._rows() or [{}])[-1].get("why"); stand = MV.carries()
+    if stand and why == "credit": return
+    NT.send("slot_skipped", PA.shut_line(why, stand), dedupe_key=key)
 
 def _unsound(now):
     """Why no NEW film may be begun, else "" (JOB K59, order 1738): before the first rupee of it every key and sign-in it needs is there and answers, as on the older road. A no is told once a day and asked again

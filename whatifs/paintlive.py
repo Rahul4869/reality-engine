@@ -6,7 +6,7 @@ import json, math, os, sys
 import cv2, numpy as np
 
 LOST = set()      # the pieces a machine had to leave out, each named once
-from whatifs import paintband as PB
+from whatifs import paintband as PB, truecolour as TC
 
 FAST = True        # the fast drawing: a warp only in the box where a layer can show (and, with fields, only where something moves), fixed-point maps (cv2.convertMaps) kept per layer and re-used on a redraw, a still layer drawn once while its places repeat, blurs at quarter size. False = the old full-frame drawing below, kept as its measure (tests/test_paintfast_28dec.py compares the two)
 _GRID = {}
@@ -161,7 +161,8 @@ class Clip:
     """A clip's pictures, read as they are asked for: one of 60 a second held whole took 2 GB, and a drawing machine holds several clips in each of its workers."""
     def __init__(self, path):
         self.path = path; self.cap = cv2.VideoCapture(path); self.rate = self.cap.get(cv2.CAP_PROP_FPS) or 24.0; self.n = max(0, int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0))
-        ok, self.pic = self.cap.read(); self.at = 0
+        ok, self.pic = self.cap.read(); self.at = 0; self.old = not TC.shifted(path)      # what it is painted beside is coded by the numbers of today
+        if ok and not self.old: self.pic = TC.seen(self.pic)
         if not ok: self.n = 0      # no first picture: no clip
 
     def __len__(self): return self.n
@@ -171,7 +172,7 @@ class Clip:
         if i < self.at: self.cap = cv2.VideoCapture(self.path); self.at = -1
         while self.at < i - 1: self.cap.grab(); self.at += 1
         ok, f = self.cap.read(); self.at += 1
-        if ok: self.pic = f      # a picture that does not come: the one before stands
+        if ok: self.pic = f if self.old else TC.seen(f)      # a picture that does not come: the one before stands
         return self.pic
 
 

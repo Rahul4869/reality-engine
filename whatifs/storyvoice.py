@@ -52,13 +52,23 @@ def _units(st):
     for k, b in enumerate(st["beats"], 1):
         for l in b["lines"]: u = Unit(l["say"], speaker=l["who"], beat=k, direction=l["tone"]); u.mark, u.heard = MARKS.get(l["tone"], "") or TOLD.get(str(l["tone"]).strip().lower(), "") or _own_word(l["tone"]) or (PLAIN if l["who"] in spoke else ""), l.get("heard", ""); spoke.add(l["who"]); u.mark = BR.brief(u.mark) if BR.few([l["say"]]) else u.mark; out.append((u, bool(l.get("spare"))))
     if BR.on():      # T1: the narrator's passage is one request with one mark at its head (breath.py)
+        before = tuple(st.get("before") or ())      # the marks of the narrator's passage before this one; for a piece of a long film those the piece before it ended with
         for n, run in enumerate(BR.passages(BR.of_story(st))):
             for i in run: out[i][0].passage = n
             if out[run[0]][0].speaker == ST.NARRATOR:
                 said = BR.of_story(st)
                 for i, w in zip(run, BR.turns([dict(said[i], tone=out[i][0].direction) for i in run])): u = out[i][0]; u.mark, u.take, u.stab = w, n, BR.STABILITY      # RULES 72: his feeling turns inside the one take
                 out[run[0]][0].mark = BR.mark([out[run[0]][0].direction], st.get("power"), BR.few(out[i][0].text for i in run))
+                if st["uneven"] if "uneven" in st else BR.uneven():      # a film keeps the reading its first piece was paid in
+                    items = [dict(said[i], tone=out[i][0].direction) for i in run]; marks, joined = BR.weighed(items, BR.turns(items)); low = BR.lands(items)
+                    for j, i in enumerate(run): u = out[i][0]; u.mark, u.lands, u.sent = marks[j], j == low, u.text.rstrip()[:-1] + "," if j in joined else None
+                    out[run[0]][0].mark = BR.fresh(BR.head(items, st.get("power"), bool(st.get("first")) and n == 0), before); before = (out[run[0]][0].mark, next(u.mark for i in reversed(run) if (u := out[i][0]).mark))
     return out
+
+def last_marks(st):
+    """The first and the last mark of the narrator's last passage in a story; he says nothing in it: what stood before it."""
+    us = [u for u, _s in _units(st) if u.speaker == ST.NARRATOR and getattr(u, "take", None) is not None]; marks = [u.mark for u in us if u.take == us[-1].take and u.mark]
+    return (marks[0], marks[-1]) if marks else tuple(st.get("before") or ())
 
 def _part(secs, mine, lead, tail):
     """One run of shots without a silence in it: (its lines' starts, its shots' lengths). A line begins on the shot it belongs to. Words that need more than the whole run make their own shots longer, from the one they begin on to the one the next words
@@ -423,12 +433,14 @@ def _passages(be, units, ep=""):
     for i, u in enumerate(units): runs.setdefault(u.passage, []).append(i)
     waves, words, cuts = [], [], []
     for run in runs.values():
-        def take(run=run):
-            xs, ws, at = [], [], [0.0]
+        rests = []
+        def take(run=run, rests=rests):
+            xs, ws, at = [], [], [0.0]; rests.clear()
             for i in run:
+                if ws and getattr(units[i], "lands", False): rests.append(len(ws) - 1)
                 a, w = be.take(i, units[i]); xs.append(a); ws += [(x["w"], at[-1] + x["s"], at[-1] + x["e"]) for x in w]; at.append(at[-1] + len(a) / V.SR)
             return np.concatenate(xs), ws, at
-        x, ws, at = _said_once(be, units, run, take, ep); x, ws, at = BR.tighten(x, V.SR, ws, at); x, lead = V._trim(x, info=True); total = len(x) / V.SR; inside = lambda t: min(max(t - lead, 0.0), total)
+        x, ws, at = _said_once(be, units, run, take, ep); x, ws, at = BR.tighten(x, V.SR, ws, at, rests); x, lead = V._trim(x, info=True); total = len(x) / V.SR; inside = lambda t: min(max(t - lead, 0.0), total)
         waves.append(x); words.append([(w, inside(s), inside(e)) for w, s, e in ws]); cuts.append([0.0] + [inside(t) for t in at[1:-1]] + [total])
     return list(runs.values()), waves, words, cuts
 
@@ -518,7 +530,7 @@ def speak(st, ep, wd):
         if i in out: continue
         a = starts[i]; n = int(a * V.SR + (0.5 if breath else 0.0)); x = parts[i][:max(0, len(raw) - n)]; y = SS.heard(x, V.SR, units[i].heard)[:max(0, len(raw) - n)]; raw[n:n + len(y)] += y; e = a + len(x) / V.SR; was = rows[-1]["end"] if rows else 0.0
         rows.append({"i": len(rows), "text": u.text, "tag": "none", "speaker": u.speaker, "speed": pace, "curve": [], "show": [], "start": round(a, 3), "end": round(e, 3), "words": [{"w": w, "s": round(a + s, 3), "e": round(min(e, a + z), 3)} for w, s, z in words[i]],
-                     "pause_before": round(a - was, 3), "pause_before_reasons": ["direction"], "pause_after": 0.0, "pause_after_reasons": [], "beat": u.beat - 1, "direction": u.direction, "stress": "", "loud": 0, **({"passage": u.passage} if breath else {})})
+                     "pause_before": round(a - was, 3), "pause_before_reasons": ["direction"], "pause_after": 0.0, "pause_after_reasons": [], "beat": u.beat - 1, "direction": u.direction, "stress": "", "loud": 0, **({"passage": u.passage} if breath else {}), **({"lands": True} if breath and getattr(u, "lands", False) else {})})
     kinds = {str(f.get("id") or ""): str(f.get("voice") or "").upper() for f in (st.get("figures") or []) if f.get("id")}
     metas = [{"mark": getattr(u, "mark", ""), "direction": u.direction, "text": u.text, "tag": getattr(u, "tag", ""), "events": getattr(u, "events", ()), "curve": getattr(u, "curve", ())} for i, u in enumerate(units) if i not in out]
     raw = age_track(raw, V.SR, rows, kinds, metas)

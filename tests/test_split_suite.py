@@ -23,7 +23,7 @@ def _matrix_problems(job):
     bad = []
     if st.get("fail-fast") is not False: bad.append(f"strategy.fail-fast is {st.get('fail-fast')!r}, not false: one red part would cancel the others")
     if set(mx) != {"shard"}: bad.append(f"the matrix has the keys {sorted(mx)}, not only shard: legs would repeat or drop parts")
-    if not isinstance(parts, list) or not parts or parts != list(range(1, len(parts) + 1)): bad.append(f"matrix.shard is {parts!r}, not [1..N]")
+    if not isinstance(parts, list) or not parts or sorted(parts) != list(range(1, len(parts) + 1)): bad.append(f"matrix.shard is {parts!r}, not each of 1..N once")      # in any order: the longest part starts first (1 Jan 2027)
     elif env != "${{ matrix.shard }}/%d" % len(parts): bad.append(f"env RE_SHARD is {env!r}, not '${{{{ matrix.shard }}}}/{len(parts)}': the divisor differs from the matrix")
     elif len(parts) > SH.MAX_PARTS: bad.append(f"{len(parts)} parts, more than {SH.MAX_PARTS}")
     bad += [f"step {s.get('name') or s.get('run') or s.get('uses')!r} sets its own RE_SHARD" for s in job.get("steps") or [] if "RE_SHARD" in (s.get("env") or {})]
@@ -66,7 +66,7 @@ def test_the_workflow_runs_parts_1_to_n_and_each_leg_reads_the_same_n():
     assert _matrix_problems(job) == [], _matrix_problems(job)
     parts = job["strategy"]["matrix"]["shard"]; assert job["env"]["RE_SHARD"] == "${{ matrix.shard }}/%d" % len(parts) and len(parts) >= 2
     for find, change in ((("env", "RE_SHARD"), "${{ matrix.shard }}/%d" % (len(parts) - 1)),        # the other way round: each fault is seen
-                         (("strategy", "matrix"), {"shard": parts[:-1]}),
+                         (("strategy", "matrix"), {"shard": parts[:-1]}), (("strategy", "matrix"), {"shard": parts[:-1] + parts[:1]}),
                          (("strategy", "fail-fast"), True),
                          (("strategy", "matrix"), {"shard": parts, "os": ["a", "b"]})):
         broken = copy.deepcopy(job); broken[find[0]][find[1]] = change

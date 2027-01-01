@@ -46,7 +46,9 @@ def faults(new, lines):
 
 def _quotes(new, old):
     """A passage laid into the telling keeps the quotation marks that stood around the old one."""
-    a, z = re.match(r'["\u201c]*', old).group(0), re.search(r'["\u201d]*$', old).group(0); return a + new + z
+    a, z = re.match(r'["\u201c]*', old).group(0), re.search(r'["\u201d]*$', old).group(0)
+    if len(re.findall(r'["\u201c\u201d]', old)) > len(a) + len(z): return new      # a quotation inside it: an end mark kept alone would stand open
+    return a + new + z
 
 
 def _retell(telling, lines, says):
@@ -180,7 +182,9 @@ def again(script, d):
     """A row that is done, put into a paper that was made anew from its older writing since (comicfilm._relaw): (script, how many lines). Only where the very same old line stands again; a row with words whole or not at all."""
     done = (d.get("done") or {}).get("changed") if isinstance(d.get("done"), dict) else None; lines = script.get("lines") or []; asked = d.get("lines") if isinstance(d.get("lines"), dict) else {}
     stands = lambda k, x: isinstance(x.get("was"), dict) and str(k).isdigit() and int(k) < len(lines) and _say(lines[int(k)]) == x.get("say") and all(str(lines[int(k)].get(f) or "") == v for f, v in x["was"].items())
-    todo = {k: asked[k] for k, x in (done if isinstance(done, dict) else {}).items() if isinstance(x, dict) and k in asked and stands(k, x)}
+    # a row of pictures alone that a later job marked (the first was killed before it could) has no "was": the same words with another picture are the line it meant
+    bare = lambda k, x: not _words_row(asked, d.get("people")) and "was" not in x and str(k).isdigit() and int(k) < len(lines) and _say(lines[int(k)]) == x.get("say") and " ".join(str((asked.get(k) or {}).get("seen") or "").split()) != str(lines[int(k)].get("seen") or "")
+    todo = {k: asked[k] for k, x in (done if isinstance(done, dict) else {}).items() if isinstance(x, dict) and k in asked and (stands(k, x) or bare(k, x))}
     folk = d.get("people") if isinstance(d.get("people"), dict) else None; lined = {k: x for k, x in (done or {}).items() if str(k).isdigit()}
     if not (todo or folk and done) or _words_row(asked, folk) and len(todo) < sum("was" in x for x in lined.values()): return script, 0
     out, changed, refused = mended(script, todo, folk); return (script, 0) if refused else (out, sum("was" in x for x in changed.values()))

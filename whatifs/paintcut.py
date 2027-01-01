@@ -1714,7 +1714,8 @@ def draw(plans, folder, wd, out):
         import shutil
         shutil.rmtree(frames, ignore_errors=True); raise lost[0]
     fps = plans[0].get("fps", FPS) if plans else FPS
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{fps:g}", "-i", os.path.join(frames, "f%05d.jpg"),
+    from whatifs import truecolour as TC
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{fps:g}", "-i", os.path.join(frames, "f%05d.jpg"), "-vf", TC.CODED, *TC.TAGS,
                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out],
                    check=True, timeout=1800)
     import shutil

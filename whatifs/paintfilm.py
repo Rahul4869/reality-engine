@@ -1829,7 +1829,7 @@ def _pics_of(plan):
 
 def _drawer_fp():
     h = hashlib.md5()
-    for name in ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "paintfilm", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5", "eyelaws"):      # every module that draws
+    for name in ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "paintfilm", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5", "eyelaws", "truecolour"):      # every module that draws
         try:
             with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py"), "rb") as f:
                 h.update(name.encode() + b"\0" + f.read() + b"\0")
@@ -2266,6 +2266,15 @@ def strikes(script, v=None):
     return sorted(set(out))
 
 
+def _on_strike(mine, plan, a, b, lines):
+    """A shot's sounds with the first one, its deed's blow, on the second the deed strikes in the moving picture (paintalive.struck). Not under a climax or a big moment: there the silence before the blow is measured from its word."""
+    from whatifs import paintalive as PA
+    if not mine or any(l.get("climax") or l.get("moment") for l in lines): return mine
+    s = PA.struck(plan); mine = sorted(mine)
+    if s is None or not PA.STRIKE_SAME_S < abs(a + s - mine[0][0]) <= PA.STRIKE_MOVE_S: return mine
+    return sorted([(round(min(b, a + s), 3), mine[0][1])] + mine[1:])
+
+
 def hits(script, v=None):
     """The shots' hits in the film's seconds, [[seconds, sound]] sorted: a clock hit stands in the film's seconds under "t" with "what" and is never moved again; an older hit (a second, or "at" with "sound") stands in its shot. A hit outside its shot is dropped with a log line. Where a shot gives no hits, its first covered line's row sound lands on its hit frame (where the stage's deeds went)."""
     painted = (script or {}).get("painted") or {}
@@ -2322,7 +2331,7 @@ def hits(script, v=None):
             except Exception:
                 at = None
             mine = [(round(a + (at if at is not None else dur * 0.45), 3), str(row["sound"]).strip())]
-        out += mine
+        out += _on_strike(mine, plans[i], a, b, [lines[k] for k in idxs if 0 <= k < len(lines) and isinstance(lines[k], dict)])
     return sorted(out)
 
 
