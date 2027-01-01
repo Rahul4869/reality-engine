@@ -81,7 +81,7 @@ def next_slots(n=3, after=None, days=None):
     from whatifs.governor import publish_days                       # v9.4a: Runway mode publishes on RUNWAY_PUBLISH_DAYS
     days = days or [DAYS[d.strip()[:3]] for d in publish_days().split(",") if d.strip()[:3] in DAYS]      # days given = the drawn story films: any day (comicfilm.publish_slot)
     out, d0 = [], after.astimezone(ET).date()
-    for k in range(0, 21):
+    for k in range(0, max(21, n)):      # three weeks, or as many days as hours are asked: a month of films one a day queues further ahead
         day = d0 + dt.timedelta(days=k)
         if day.weekday() not in days: continue
         jit = _jitter(day)
