@@ -302,3 +302,40 @@ def test_another_makers_clips_never_lift_the_machines_brake(film, monkeypatch):
 def test_a_film_whose_scenes_nobody_may_have_any_more_ends_as_one_without_money(film):
     p, s, wd, desk = film(20, bad=lambda n, kind: n > 12); known = go(p, s, wd, desk, 0.0); assert len(known["views"]) == 12 and sorted(len(v) for v in p["great_sold"].values()) == [1] * 12 + [2] * 8
     n = len(desk.sold); known = go(p, s, wd, desk, 0.0, had=known); assert len(desk.sold) == n and not desk.made and known["why"] == PA.NO_MONEY[0]
+
+
+# ------------------------------------------------------------------ a door that is shut for an hour, and what the makers' prices decide (the second reading of update 2)
+def shut(monkeypatch, but=()): monkeypatch.setattr(SL, "door", lambda k: (k in but, "shut"))
+
+
+def test_a_machine_that_is_passed_over_buys_no_google_scene_in_its_place(film, monkeypatch, setting):
+    setting("PAINT_GREAT_CLIPS", "0")
+    for m, k, v in ((PA, "by_machine", lambda: True), (G, "long_first", lambda: True), (G, "long_kept", lambda *a, **k: 10), (PA, "month_usd_left", lambda: (0.0, 30.0)), (PA, "share_inr", lambda n: 0.0)): monkeypatch.setattr(m, k, v)      # the month's machine does not carry every film to come
+    p, s, wd, desk = film(20); p["alive_brake"] = {"by": LF.sign(), "why": "most were refused"}; go(p, s, wd, desk); assert not desk.made and {k for _n, k, _t in desk.sold} == {NEXT} and len(desk.sold) == 20
+    monkeypatch.setattr(SL, "door", lambda k: (k != NEXT, "shut")); p, s, wd, desk = film(20); p["alive_brake"] = {"by": LF.sign(), "why": "most were refused"}; go(p, s, wd, desk); assert not desk.made and not desk.sold      # the next maker's door is shut for an hour, Google's is open: the scenes wait
+
+
+def test_the_films_machine_goes_to_their_shorts_only_while_the_maker_in_its_place_can_be_asked(month, monkeypatch):
+    from whatifs import movers as MV
+    SC = month(movers=f"modal,{NEXT},{THIRD}"); plan = PA.bought_inr(PA.FILM_USD); assert MV.stands_now() and SC._bought_back(1) and PA.short_usd() == PA.SHORT_USD
+    for but in ((), (THIRD,)):      # shut, or only a maker of another price is open
+        shut(monkeypatch, but); assert MV.able(None) == list(but) and not MV.stands_now() and not SC._bought_back(1) and PA.short_usd() == PA.spare_usd() == 0.0
+        assert PA.bought_inr(PA.FILM_USD) == plan      # the month's plan bears an hour's shut door
+
+
+def test_a_film_begins_at_the_price_of_the_maker_that_gets_its_scenes(film, monkeypatch):
+    from whatifs import movers as MV
+    dear = "clip_mischief2_wide_5s"; film(3, f"modal,{dear},{THIRD}"); need = MV.inr(dear) * MV.scenes_least(); assert MV.inr(dear) > MV.inr(THIRD); monkeypatch.setattr(PA, "bare_film_inr", lambda *a, **k: 100.0)
+    for stop, yes in ((100.0 + need, True), (99.0 + need, False)): monkeypatch.setattr(PA, "film_stop", lambda *a, **k: stop); assert MV.carries() is yes
+
+
+def test_whoever_is_told_to_stand_up_is_never_told_to_stay_seated(film, setting):
+    seated = "Whoever sits stays seated to the last picture."; assert PA.seen_of(PA.sent_up("somebody stands up", "The king rises from his throne."), 1) == [] and PA.seen_of(PA.sent_up("somebody stands up", "The king lifts his hand."), 1) == [seated]
+    assert PA.seen_of(PA.sent_up("somebody stood up and his hat is gone", "He stands up."), 1) == ["The hat stays on, closed, the same to the last picture."] and PA.sent_up("", "He stands up.") == ""
+    setting("PAINT_GREAT_CLIPS", "0"); p, s, wd, desk = film(8, "modal", no=lambda n, go: go == 1 and n in (1, 2)); s["painted"]["shots"][1]["flow"]["goes"] = [{"at": 0.0, "does": "Nora rises from the throne and points at the gate."}]
+    def ask(system, prompt, images, ep):
+        said = desk.ask(system, prompt, images, ep)
+        for r in said.get("rows") or () if isinstance(said, dict) else ():
+            if r.get("why") == "somebody vanishes": r["why"] = "somebody stands up"
+        return said
+    PA.order(p, s, wd, desk.take, ask, room=9.0); last = {desk.of[j["key"]]: j["words"] for lot in desk.lots for j in lot}; assert desk.goes and seated in last[1] and seated not in last[2] and not any(seated in last[n] for n in range(3, 9))

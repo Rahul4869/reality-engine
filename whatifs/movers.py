@@ -135,6 +135,11 @@ def scene_inr():
     names = paid(); return inr(names[0]) if names else None
 
 
+def stands_now():
+    """Can the maker at whose price the month is planned (scene_inr) be asked at this hour? Only then are the films' machine dollars given to their Shorts: a plan bears a door that is shut for an hour, what is given away does not come back."""
+    names = paid(); return bool(names) and names[0] in able(None)
+
+
 def scenes_least():
     """So many scenes a bought maker has to carry alone, or the film would end as stills: those that let a film go public, and where our own movement stands, those it cannot make."""
     from whatifs import comicfilm as CF, flowplan as FP, paintalive as PA
@@ -147,5 +152,5 @@ def carries():
     from whatifs import paintalive as PA
     try:
         names = able(None)
-        return bool(names) and min(map(inr, names)) * scenes_least() <= PA.film_stop() - PA.bare_film_inr() + 1e-9
+        return bool(names) and inr(names[0]) * scenes_least() <= PA.film_stop() - PA.bare_film_inr() + 1e-9
     except Exception as e: log(f"whether another maker carries a film was not read ({type(e).__name__}): none is begun on it", "WARN"); return False
