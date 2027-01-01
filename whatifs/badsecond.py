@@ -9,6 +9,7 @@ from whatifs import truecolour as TC
 
 DIR, BASE = "covered", "base.mp4"      # in the film's work folder: the clips that cover, and the film as it was before them
 NEAR_S, LEAST_S = 0.5, 0.2             # a look names a whole second: the shot at it, and a neighbour that reaches this far into that second
+END_S = 0.25                           # a cover that ends so near the file's end is over its last shot: it holds to the last frame
 WIDTH = 0.55                           # another view of a painting is so wide a piece of it
 
 AT = re.compile(r"\bat (\d+(?:\.\d+)?) s\b")
@@ -185,7 +186,8 @@ def compose(base, out, parts):
     from whatifs import shorts2 as SH
     w, h, secs = _probe(base); graph, last = [], "0:v"
     for k, z in enumerate(parts, 1):
-        graph.append(f"[{k}:v]scale={w}:{h},setsar=1,setpts=PTS-STARTPTS+{z['a']:.4f}/TB[c{k}];[{last}][c{k}]overlay=eof_action=repeat:enable='gte(t,{z['a'] - .001:.4f})*lt(t,{z['b'] - .001:.4f})'[v{k}]"); last = f"v{k}"
+        b = z["b"] if secs - z["b"] > END_S else secs + 1.0      # a cover over the last shot holds to the file's last frame: the old picture never comes back at the end
+        graph.append(f"[{k}:v]scale={w}:{h},setsar=1,setpts=PTS-STARTPTS+{z['a']:.4f}/TB[c{k}];[{last}][c{k}]overlay=eof_action=repeat:enable='gte(t,{z['a'] - .001:.4f})*lt(t,{b - .001:.4f})'[v{k}]"); last = f"v{k}"
     tmp = out + ".covering.mp4"
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", base, *[x for z in parts for x in ("-i", z["clip"])], "-filter_complex", ";".join(graph), "-map", f"[{last}]", "-map", "0:a?", "-c:v", "libx264", *TC.TAGS,
                     "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "copy", *SH.CLEAN, "-movflags", "+faststart", tmp], check=True, timeout=2400)
