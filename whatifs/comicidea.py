@@ -741,12 +741,12 @@ def judge(got, ask, episode=None, views=None, market=None, refused=None):
             from whatifs import firsttry as FT
             FT.refused("idea", f"what was weak most often in the last ideas: {max(all_, key=all_.count)}")      # nothing was refused: the next ideas' maker reads it
     ours = {n: v for n, v in said.items() if n not in copies}
+    def reasons(v, qs): return [[q, re.sub(r"^\W*(no|false)\b\W*", "", " ".join(str(v.get(q)).split()), flags=re.I)[:120] or "the judge said no"] for q in qs]      # each no with the judge's own words
     stand = [(n, v) for n, v in ours.items() if stands(n, v)]
     for n, v in ours.items():      # K46b: ONE no to ONE question never throws an idea away: it goes on behind the clean ones, with the reason, to be mended by the storyteller
         said_no = [q for q in asked(got[n - 1]) if q not in advises and q in v and not yes(v, q)]
         if len(said_no) == 1 and (n, v) not in stand:
-            why = re.sub(r"^\W*(no|false)\b\W*", "", " ".join(str(v.get(said_no[0])).split()), flags=re.I)[:120] or "the judge said no"
-            weak[n] = [[said_no[0], why], *weak[n]]; got[n - 1]["deepen"] = weak[n][:3]; stand.append((n, v))
+            weak[n] = [*reasons(v, said_no), *weak[n]]; got[n - 1]["deepen"] = weak[n][:3]; stand.append((n, v))
     if no := [q for n, v in said.items() for q in asked(got[n - 1]) if q in v and not yes(v, q)]:
         from whatifs import firsttry as FT
         FT.refused("idea", f"the judge's most frequent no was to: {max(no, key=no.count)}")
@@ -754,13 +754,15 @@ def judge(got, ask, episode=None, views=None, market=None, refused=None):
         stand = [(n, v) for n, v in ours.items() if stands(n, v, asks=False)]
         from whatifs.core import log
         if stand: log(f"no title of this round left an open question; {len(stand)} stand on the judge's other answers", "WARN")
-    if not stand and ours and len(got) > 1 and not refused:      # JOB K17 C: several candidates and every one refused: the best of them goes, never none (K46: after a second ask _once_more takes the best of all)
+    if not stand and ours and len(got) > 1 and refused is None:      # JOB K17 C: several candidates and every one refused: the best of them goes, never none (K46: a round that brings its list goes to _once_more first, which takes the best of all after a second ask; JOB 112: an empty list is such a list)
         stand = [min(ours.items(), key=lambda x: (sum(not yes(x[1], q) for q in asked(got[x[0] - 1]) if q in x[1]), -best(x[1]), x[0]))]
+        n, v = stand[0]; got[n - 1]["deepen"] = [*reasons(v, [q for q in asked(got[n - 1]) if q in v and not yes(v, q)]), *weak[n]][:3]      # JOB 112: it goes on with why it was refused, for its storyteller
         from whatifs.core import log
         log("the judge refused every idea of this round: the best of them goes on", "WARN")
     if refused is not None and not stand:      # K46: what was refused, for the one more ask (_once_more); another's film is never among it
         for n, v in ours.items():
             said_no = [q for q in asked(got[n - 1]) if q in v and not yes(v, q)]
+            got[n - 1]["deepen"] = [*reasons(v, said_no), *weak[n]][:3]      # JOB 112: whichever refused idea goes on at last (_once_more), its storyteller hears why
             refused.append((len(said_no), -best(v), got[n - 1], said_no))
     return [got[n - 1] for n, v in sorted(stand, key=lambda x: (not x[1], len(weak[x[0]]), -best(x[1]), 0 if str(got[x[0] - 1].get("hit") or "").strip() else 1, x[0]))]      # among equals in the judge's "best" (the worlds rule has already stood or fallen in make()), a proven idea before one without one; none is dropped for having no hit
 
