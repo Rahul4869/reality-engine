@@ -149,7 +149,8 @@ def test_each_of_six_pictures_keeps_the_words_it_had_among_four():
 def look_of(kinds, n=4): return lambda system, prompt, images, **k: {"ok": True, "fault": "", "faces": [[[.5, .4]]] * n, "wrong": [False] * n, "deed": [True] * n, "missing": [""] * n, "misread": kinds}
 
 
-@pytest.mark.parametrize("kinds, wrong, said", [(["", "faces", "", ""], None, [1]), (["child", "", "", "hand"], [0], [0, 3]), (["", "", "", "none"], None, []), (["child"], None, [])])
+@pytest.mark.parametrize("kinds, wrong, said", [(["", "faces", "", ""], None, []),      # K83: two faces that nearly touch are no second painting
+                                                  (["child", "", "", "hand"], [0], [0, 3]), (["", "", "", "none"], None, []), (["child"], None, [])])
 def test_what_a_viewer_would_misread_is_named_and_a_child_at_a_grown_ups_face_never_stays(tmp_path, kinds, wrong, said):
     from PIL import Image
     files = [str(tmp_path / f"{k}.png") for k in range(4)]; [Image.new("RGB", (32, 18)).save(f) for f in files]
@@ -173,7 +174,7 @@ def test_a_misread_picture_goes_to_the_films_one_mending_page(tmp_path, monkeypa
         return look_of(["child", "faces", *[""] * (n - 2)] if first and "misread" in prompt else [""] * n, n)("", prompt, [])
     eye.done = False; p, script, v, wd, bought = film(tmp_path, monkeypatch, setting, lambda role, prompt, **k: answer(prompt), looks=eye); painted = PF.prepare(p, script, v, wd)["painted"]
     page = next(s for s in painted["sheets"] if s.get("mends")); again = [f["again"] for f in page["fields"] if not f["name"].endswith("_b")]
-    assert painted["mended"] == 2 and "arm's length" in again[0] and "head's width of background" in again[1] and "arm's length" not in again[1] and [f.get("stands", False) for f in page["fields"]][:2] == [False, True]
+    assert painted["mended"] == 1 and again and all("arm's length" in x for x in again) and not any("head's width of background" in str(f.get("again")) for f in page["fields"]) and {f["name"].split("_")[1] for f in page["fields"]} == {"s001"} and not any(f.get("stands") for f in page["fields"])      # K83: two faces that nearly touch are no second painting; a child's face beside a grown-up's still is
 
 
 def test_a_fault_of_our_own_in_the_rules_never_stops_a_film_and_no_word_of_the_story_is_in_the_public_log(monkeypatch, capsys):
