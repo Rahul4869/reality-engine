@@ -130,7 +130,7 @@ def count(p):
         if float(p.get("under") or 0) > 0 and "sound" not in reasons: reasons["sound"] = 1
     except (TypeError, ValueError): pass
     try:
-        if int(p.get("rounds") or 0) > 0: reasons["check"] = 1
+        if int(p.get("rounds") or 0) > 0 or int(p.get("cover_tried") or 0) > 0: reasons["check"] = 1      # a no whose bad seconds were covered (K82) took no mend round, and was no first try
     except (TypeError, ValueError): pass
     try:
         if int(p.get("again") or 0) > 0 or int(p.get("viewer_rounds") or 0) > 0 or p.get("misfit_redrawn"): reasons["scenes"] = 1
