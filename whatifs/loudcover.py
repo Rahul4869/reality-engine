@@ -1242,6 +1242,22 @@ def _again_once(p, script, wd, numbers):
     return c if not c["faults"] or _colour_only(c) else None
 
 
+STILL_MORE = 1      # JOB 119 (4): when the loud covers failed and the shelf taps neither still, so many more stills of the film are shown to it, one look each (STR.look_inr)
+
+def _next_still(p, script, wd, others, first):
+    """JOB 119 (4): the next strong still of a painted film (paintfilm.still_cover, the shots after the first two), one shelf look each inside the film's own money; (file, what the shelf saw)
+    of the first that is tapped and does better than the cover now first, else None. Only for a film whose loud covers failed (p["cover_stills"])."""
+    from whatifs import besidehit as BH, comicfilm as CF, governor as G, paintfilm as PF, storyrun as STR
+    for k in range(int(getattr(CF, "COVERS", 2)), int(getattr(CF, "COVERS", 2)) + STILL_MORE):
+        need = STR.look_inr()
+        if not CF._optional(p, "one more still cover on the shelf", need, "check") or not G.extras_allowed(need, kind="film", ref=p.get("id"))[0]: return None
+        try: f = _resize_under(PF.still_cover(p, script, wd, k), os.path.join(wd, f"cover_still{k + 1}.jpg"))
+        except Exception as x: log(f"comic film {p.get('id')}: no more still could be drawn for the shelf ({scrub(x)[:120]})", "WARN", p.get("id")); return None
+        seen = BH.shelf_look(p, f, others)
+        if seen and seen["place"] is not None and BH.shelf_score(seen) > BH.shelf_score(first): return f, seen
+    return None
+
+
 def shelved(p, script, wd, covers):
     """The film's two covers as they go up: looked at on one board among real ones of its own kind (besidehit.shelf), the better one first. Neither tapped = one new try told why, and it goes up only if it does better there. It never holds a film back: whatever fails, the covers stay as they were."""
     from whatifs import besidehit as BH, clickrules as CK, storyrun as STR
@@ -1265,6 +1281,8 @@ def shelved(p, script, wd, covers):
                     if not third(wd) and len(feats) > 1 and feats[1].get("moment"): shutil.copyfile(covers[1], os.path.join(wd, "cover3.jpg")); CK.note(fid, cover3=feats[1])      # the one that gives way is kept for day two
                     _put(covers, fid, [f, covers[0]], [new, (feats or [{}])[0]], [c["n"], *chosen[:1]]); said = [seen, said[0]]
                 else: new = None
+        if new is None and p.get("cover_stills") and all(x["place"] is None for x in said) and (got_still := _next_still(p, script, wd, got["others"], said[0])):
+            f, seen = got_still; _put(covers, fid, [f, covers[0]], [], []); said = [seen, said[0]]; new = {"still": True}      # JOB 119 (4): the stills went up untapped: the next strong still, tapped, goes first
         CK.note(fid, shelf={"swapped": best == 1, "new": bool(new), "said": said, **({"quiet": {str(n): v for n, v in quiet.items()}} if quiet else {})})
         log(f"comic film {fid}: on the shelf {'its new cover' if new else 'its second cover' if best else 'its first cover'} goes up ({'tapped' if said[0]['place'] is not None else 'not among the three tapped'})", "INFO", fid)
     except Exception as x: log(f"comic film {fid}: its covers were not looked at on the shelf ({scrub(x)[:160]}): the first goes up", "WARN", fid)

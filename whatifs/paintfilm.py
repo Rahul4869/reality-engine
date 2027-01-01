@@ -2642,6 +2642,47 @@ def _faces_of(script, i):
     painted = script.get("painted") or {}; shots = painted.get("shots") or []; s = shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}; fields = painted.get("fields") or {}
     at = [fields.get(str(l.get("place"))) for l in s.get("layers") or [] if isinstance(l, dict) and l.get("place")]; return [[float(v) for v in q[:3]] for f in at if isinstance(f, dict) for q in f.get("eyes") or f.get("faces") or [f.get("face"), f.get("face2")] if isinstance(q, (list, tuple)) and len(q) >= 2]
 
+def still_words(p, script, wd):
+    """The words a still cover of a painted film carries: out of the story (comicfilm._cover_words), else the title's number or words."""
+    from whatifs import comicfilm as CF
+    num = re.search(r"\d[\d,]*", str(p.get("title") or ""))
+    try:
+        words = CF._cover_words(p, script, wd)
+    except Exception:
+        words = ""
+    return words or CF._title_words(str(p.get("title") or ""), num)
+
+def still_cover(p, script, wd, k, words=None):
+    """A painted film's k-th still cover (k from 0): the middle frame of its k-th strongest shot (shot_times, _shot_scores), the film's cover words upon it - left on the first, right on the
+    others - as cover{k + 1}.jpg. JOB 119 (4): one function, so that the shelf can be shown the next strong still when it taps neither of the first two."""
+    from PIL import Image, ImageDraw, ImageEnhance
+    from whatifs import wordplace as WP
+    try:
+        with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f:
+            v = json.load(f)
+    except Exception:
+        v = {"clock": {}, "seconds": 0}
+    times = shot_times(script, v)
+    ranked = sorted(range(len(times)), key=lambda i: -_shot_scores(script, v)[i]) if times else [0]
+    if words is None:
+        words = still_words(p, script, wd)
+    i = ranked[min(k, len(ranked) - 1)] if ranked else 0
+    a, b = times[i] if i < len(times) else (0.0, 2.0)
+    shot = os.path.join(wd, f"cover{k + 1}.png")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{(a + b) / 2:.3f}", "-i", os.path.join(wd, "film.mp4"),
+                    "-frames:v", "1", shot], check=True, timeout=300)
+    with Image.open(shot) as src:
+        im = ImageEnhance.Color(src.convert("RGB")).enhance(1.15)
+    if im.size != (1920, 1080):
+        im = im.resize((1920, 1080), Image.LANCZOS)
+    dr = ImageDraw.Draw(im)
+    x, y, font = WP.on_cover(im, words, 190, 1780, bool(k), _faces_of(script, i))      # never on anybody's eyes
+    dr.text((x, y), words, font=font,
+            fill=(255, 210, 63), stroke_width=12, stroke_fill=(23, 15, 28))
+    os.remove(shot)
+    f = os.path.join(wd, f"cover{k + 1}.jpg")
+    im.save(f, quality=92)
+    return f
 
 def covers(p, script, wd):
     """The covers of a painted film: BOUGHT loud through the road that stands (LOUD_COVER_ON, the story writer's COVER_IDEAS, inside the film's purse, with the main being's own face sheet as the reference picture). A still of a strongest shot at full size, never a stage drawing, is only the way back when the purse or the seller refuses - and the log says so."""
@@ -2676,40 +2717,8 @@ def covers(p, script, wd):
     if on():
         p["cover_stills"] = True
         log(f"comic film {p.get('id')}: a painted film's covers fall back to stills, the way back: {why}", "WARN", p.get("id"))
-    try:
-        with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f:
-            v = json.load(f)
-    except Exception:
-        v = {"clock": {}, "seconds": 0}
-    times = shot_times(script, v)
-    ranked = sorted(range(len(times)), key=lambda i: -_shot_scores(script, v)[i]) if times else [0]
-    num = re.search(r"\d[\d,]*", str(p.get("title") or ""))
-    words = ""
-    try:
-        words = CF._cover_words(p, script, wd)
-    except Exception:
-        words = ""
-    if not words:
-        words = CF._title_words(str(p.get("title") or ""), num)
-    out = []
-    for k in range(int(getattr(CF, "COVERS", 2))):
-        i = ranked[min(k, len(ranked) - 1)] if ranked else 0
-        a, b = times[i] if i < len(times) else (0.0, 2.0)
-        shot = os.path.join(wd, f"cover{k + 1}.png")
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{(a + b) / 2:.3f}", "-i", os.path.join(wd, "film.mp4"),
-                        "-frames:v", "1", shot], check=True, timeout=300)
-        with Image.open(shot) as src:
-            im = ImageEnhance.Color(src.convert("RGB")).enhance(1.15)
-        if im.size != (1920, 1080):
-            im = im.resize((1920, 1080), Image.LANCZOS)
-        dr = ImageDraw.Draw(im)
-        x, y, font = WP.on_cover(im, words, 190, 1780, bool(k), _faces_of(script, i))      # never on anybody's eyes
-        dr.text((x, y), words, font=font,
-                fill=(255, 210, 63), stroke_width=12, stroke_fill=(23, 15, 28))
-        os.remove(shot)
-        f = os.path.join(wd, f"cover{k + 1}.jpg")
-        im.save(f, quality=92)
-        out.append(f)
+    words = still_words(p, script, wd)
+    out = [still_cover(p, script, wd, k, words) for k in range(int(getattr(CF, "COVERS", 2)))]
     if loud_one and out:
         shutil.copyfile(loud_one, out[0])
     return out
