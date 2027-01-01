@@ -2015,7 +2015,7 @@ def _run(lid, now):
     if not ok: _no_room(lid, st, p, now); log(f"scene of {lid}: no room for a Short now: {scrub(why)[:200]}", "INFO", lid); return {"ok": False, "skipped": "no room", "why": str(why)[:200], "id": ep}
     if p["tries"] >= TRIES: return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": f"{TRIES} tries did not finish it"}, failed=True, wd=wd)
     p["tries"] += 1; _keep(lid, st, now)
-    if look_on() and not p.get("told"):      # Job 88: before anything is drawn, a stranger reads it; one mend, then it is left out and the next piece goes on
+    if look_on() and p.get("unjudged") and not p.get("told"):      # Job 88: before anything is drawn, a stranger reads a piece that code chose alone (look_pick tells the others back already); one mend, then it is left out and the next piece goes on
         said, why = stranger_look(script, p, lid)
         if said == "lost" and not p.get("mended") and (m := mend_for_stranger(script, voice, p)):
             p.update(m, mended=True); _keep(lid, st, now); said, why = stranger_look(script, p, lid)

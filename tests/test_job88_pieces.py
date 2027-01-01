@@ -42,11 +42,12 @@ def test_the_second_and_third_are_cut_on_their_day_without_waiting_for_views(set
     setting("SCENE_ON", "TRUE"); setting("SCENE_SHORTS", "3")
     pub = NOW - dt.timedelta(days=10); _add_long(pub)
     monkeypatch.setattr(PA, "by_machine", lambda: True); monkeypatch.setattr(G, "long_first", lambda: True)      # the month's machine is shared: before, a second waited for 1,500 views
-    monkeypatch.setattr(PA, "spare_usd", lambda *a, **k: 1000.0); monkeypatch.setattr(SC, "views", lambda ep: 0)
+    monkeypatch.setattr(PA, "spare_usd", lambda *a, **k: 1000.0); monkeypatch.setattr(SC, "views", lambda ep: 0); pays = [True]; monkeypatch.setattr(SC, "carried", lambda lid, now=None: pays[0])      # 1 Jan 2027: on its day where no film still owed loses by it
     SC._keep(LID, {"made": [{"ep": "SH1", "scene": 2, "at": core.iso(pub)}], "now": None, "no": ""}, NOW)
     assert SC.due(pub + dt.timedelta(days=2)) == "" and SC.due(pub + dt.timedelta(days=3, minutes=1)) == LID
     SC._keep(LID, {"made": [{"ep": "SH1", "scene": 2, "at": core.iso(pub)}, {"ep": "SH2", "scene": 4, "at": core.iso(pub)}], "now": None, "no": ""}, NOW)
     assert SC.due(pub + dt.timedelta(days=4)) == "" and SC.due(pub + dt.timedelta(days=5, minutes=1)) == LID
+    pays[0] = False; assert SC.due(pub + dt.timedelta(days=6)) == ""; pays[0] = True
     setting("SCENE_SHORTS", "2"); assert SC.due(pub + dt.timedelta(days=6)) == ""      # the cell is the limit
 
 
@@ -195,6 +196,7 @@ def test_a_piece_the_stranger_cannot_tell_is_left_out_before_anything_is_drawn_a
     monkeypatch.setattr(PUB, "yt_status", lambda *_: "public"); monkeypatch.setattr(DOOR, "may_start", lambda *a, **k: (True, "")); monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (True, ""))
     monkeypatch.setattr(CF, "_had", lambda lid: 0.0)
     drawn = []; monkeypatch.setattr(SC, "draw", lambda sheet, wd, out: drawn.append(sheet)); monkeypatch.setattr(SC, "_finish", lambda lid, st, p, *a: {"ok": True, "id": p["ep"], "i": p["i"]})
+    monkeypatch.setattr(SC, "look_pick", lambda script, voice, cands, *a, **k: [dict(c, unjudged=True) for c in sorted(cands, key=lambda c: c["i"])])      # the look could not be had: code chose, so the stranger reads
     first = SC._run(LID, NOW)
     assert first["ok"] is False and SC.STRANGER_LOST in first["why"] and not drawn
     st = SC._state(LID); assert st["made"][0]["failed"].startswith(SC.STRANGER_LOST) and [x["i"] for x in st["plan"]] == [10]
