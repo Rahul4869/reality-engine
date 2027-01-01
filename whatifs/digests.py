@@ -203,6 +203,11 @@ def head(kind="daily", now=None):
     if kind == "weekly":                                                              # UPDATE 1 U11: at most 3 lines of what winning channels do and we cannot yet - after the
         from whatifs import notdone as ND                                             # alarms, "Needs you" and the money lines (never in their place); a line the cut leaves out
         lines += [l for l, _g in ND.week_lines(now)]                                  # stays on the dashboard and waits for the next weekly message (stamped told only once it went)
+    if kind == "weekly":                                                              # 1 Jan 2027: what is stale in our own papers and records holds no film any more; it is said here, last of all
+        try:
+            from whatifs import contract as CON
+            if (pl := CON.paper_line(now)): lines.append(pl)
+        except Exception as e: log(f"the weekly head's line on our own papers was not built: {scrub(e)[:120]}", "WARN")
     try:
         from whatifs.org import desk as DK; ans = len(DK.lines(now))
     except Exception as e: ans = 0; log(f"the morning head's answers were not counted: {scrub(e)[:120]}", "WARN")
