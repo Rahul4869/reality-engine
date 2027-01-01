@@ -187,3 +187,21 @@ def test_a_scene_chosen_before_the_film_stands_is_read_with_the_boards_handed_in
     see = lambda role, prompt, pics, *a, **k: seen.append(len(pics)) or {"picks": [{"index": 0}]}
     assert cands and SC.look_pick(script, voice, cands, LID, limit=1, boards=pages, see=see)[0]["picked_by"] in ("look", "moment") and seen == [len(cands)]
     SC.look_pick(script, voice, cands, LID, limit=1, boards=pages + pages, see=see, ask=lambda *a, **k: {"picks": [{"index": 0}]}); assert seen == [len(cands)]      # a board too many: nobody knows whose it is
+
+
+@pytest.mark.parametrize("answer, code, says", [
+    ({"picks": [{"index": 1}], "scenes": [{"index": 0, "told": "Somebody gives something back.", "missing": "what it is", "alone": False}, {"index": 1, "told": "A man runs.", "missing": "none", "alone": True}]}, 0, "planted scene named: True; a good scene passes: True; the smear found: True (1 places named)"),
+    (None, 2, "NO ANSWER")])
+def test_the_paid_proof_is_booked_under_its_own_name_and_no_answer_is_no_miss(money, tmp_path, monkeypatch, capsys, answer, code, says):
+    from tools import told_proof as TP
+    from whatifs import comiccheck as CC, setfilm as SF
+    script, voice = _rich_film(); names = []; read = []
+    def back(p, wd, only=""):
+        read.append(p["id"]); f = os.path.join(wd, only + (".mp4" if only == "film" else ".json"))
+        if only == "film": _clip(f, 130)
+        else: json.dump({"script": script, "voice": voice}[only], open(f, "w", encoding="utf-8"))
+    monkeypatch.setattr(SF, "_back", back); monkeypatch.setattr(CF, "_had", lambda fid: names.append(fid) or 0.0); monkeypatch.setattr(M, "ask_vision", lambda s, p, pics, ep=None, **k: names.append(ep) or answer)
+    monkeypatch.setattr(M, "ask", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("away"))); monkeypatch.setattr(CC, "_see", lambda page, q, ep=None: names.append(ep) or {"broken": [{"still": 3, "what": "a hand"}]})
+    monkeypatch.setattr(TP, "smear", lambda path, out, at, secs=2.0: path); cands = SC.pick_scenes(script, voice, n=3, learned=[]); monkeypatch.setattr(CC, "still_s", lambda k, secs: 11.0)
+    assert TP.main(LID, str(tmp_path / "wd")) == code; out = capsys.readouterr().out
+    assert says in out and set(names) == {TP.BOOK} and set(read) == {LID} and not any(l["say"] in out for l in script["lines"] if len(l["say"]) > 12) and cands
