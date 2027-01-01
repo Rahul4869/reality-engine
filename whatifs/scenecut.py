@@ -2154,7 +2154,7 @@ def _run(lid, now):
         else:
             st["picks"] = int(st.get("picks") or 0) + 1; _keep(lid, st, now)      # counted before the choice: one that breaks here never holds the other films' Shorts up for ever
             c = None
-            from whatifs import onestart as ONE
+            from whatifs import onestart as ONE, samestory as SAME
             queued = [x for x in ONE.still(script, voice, st.get("plan") or []) if x.get("scene") not in taken] if "marks" in st or not marks_on() else []      # Job 105: while the film's marks are owed, its next piece asks for them again
             if queued:
                 c = queued[0]; st["plan"] = queued[1:]
@@ -2173,9 +2173,10 @@ def _run(lid, now):
                         except Exception as x: log(f"scene of {lid}: its film did not come down for the choice ({type(x).__name__}): the scenes are read without pictures", "WARN", lid)
                     picked = [dict(c, unjudged=True) for c in cands] if _refused(st) else look_pick(script, voice, cands, lid, limit=max(1, cap - len(good)), long_title=str(long_.get("title") or ""), film=os.path.join(src, "film.mp4"))      # after a scene that lost somebody nothing is asked again
                     picked = with_yt(sorted(picked or [], key=lambda x: (not x.get("send"), x.get("t0", FIRST_FILM_S) < FIRST_FILM_S, x.get("alone") is False, not x.get("loops"))), len(good))      # 31 Dec 2026 (C1-2): of the cuts chosen, one whose last words lead into its first ones goes first; the others follow
+                    picked = SAME.openings(script, voice, picked, SAME.kept_of(st))      # K80: the film's Shorts open differently
                     if picked: c, st["plan"] = picked[0], picked[1:]
                 if c is None:
-                    c = choose(script, voice, taken, now=now); c = c and dict(c, unjudged=True)
+                    c = choose(script, voice, taken, now=now); c = c and SAME.openings(script, voice, [dict(c, unjudged=True)], SAME.kept_of(st))[0]
             st.pop("picks", None)
             if not c and _refused(st): return _no_upright(lid, st, long_, now)
             if not c: st["no"] = "no run of its lines holds a question and its answer with two in the picture" if not st["made"] else "no second scene can be cut of it"
@@ -2206,7 +2207,8 @@ def _run(lid, now):
     p["tries"] += 1; _keep(lid, st, now)
     if look_on() and p.get("unjudged") and not p.get("told"):      # Job 88: before anything is drawn, a stranger reads a piece that code chose alone (look_pick tells the others back already); one mend, then it is left out and the next piece goes on
         said, why = stranger_look(script, p, lid)
-        if said == "lost" and not p.get("mended") and (m := mend_for_stranger(script, voice, p)):
+        from whatifs import samestory as SAME
+        if said == "lost" and not p.get("mended") and (m := mend_for_stranger(script, voice, p)) and SAME.openings(script, voice, [m], SAME.kept_of(st))[0].get("pre"):      # K80: never a second What-if opening
             p.update(m, mended=True); _keep(lid, st, now); said, why = stranger_look(script, p, lid)
         if said == "lost": return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": why}, failed=True, wd=wd)
         if said == "unasked": log(f"scene of {lid}: {why}; the piece goes on as today", "INFO", ep)

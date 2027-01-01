@@ -306,7 +306,8 @@ def other_kinds(exclude=()):
 def pick_idea(waiting, word=None):
     """The waiting idea a new paper takes: first in the queue, a hit's sibling when sibling_next stands, when other_kind stands the first of a standing kind that none of our last three films had."""
     if not waiting: return None
-    from whatifs import monday as MON
+    from whatifs import monday as MON, samestory as SAME
+    waiting = SAME.order_ideas(waiting)      # K80: none that would run like a film before it, while another waits
     w = (word if word is not None else now()) or ("other_kind" if MON.turn() else "")      # five films under the line: another kind first
     try:
         from whatifs import worlds as WORLDS

@@ -501,15 +501,26 @@ def _counted(book, purse, key, read):
     """JOB K17 D: each listener's answer counted once a paper, a no with the film it refused."""
     if read: book.get(key, purse, lambda: BR.judged_all([(f"listener:{k}", read.get(k) is False, purse.ep) for k in NOES if k in read]) or True)
 
-def tell(idea, spine, purse, ask, book, more=""):
-    """The story as prose, final. "" = no telling could be read: the paper is written as before. Each call is kept in the Book."""
-    from whatifs import comicfilm as CF
+def _orders(idea, spine):
+    """The teller's order: (the film whose kind is read, the field the kind is read into, the kind's lines, a power film's law, the system prompt)."""
     head = CW.DIR.for_kind(_file(DIRECTION), TK.of(spine) or TK.of(idea))
     film = spine if TK.of(spine) else idea; kind, guide = {}, TK.told_lines(film) if spine else TK.guide(film)      # a film whose kind is known reads its own lines; else the call that tells the story names it, out of all of them
     power = CW.power_law().strip() if not spine and CW.power_on() and (CW.is_power(idea) or str(idea.get("form") or "") == "power") and TK.takes_power_law(idea) else ""
     order = CW.as_painted(TELL % (shortest_words(), too_long_words())) + f"\nAim at about {(shortest_words() + too_long_words()) // 2} words."
     if guide and not TK.of(film): order = order.replace('{"telling"', "{" + TK.asked(idea) + '"telling"')
     system = "\n\n".join(x for x in (head, law(), guide, TK.hook(film), "" if spine else CW.plot_law(bool(TK.own_plot(film))).strip(), power, order, TK.first(film)) if x)
+    return film, kind, guide, power, system
+
+def anew(idea, told, line, purse, ask):
+    """K80: the story told once more in the teller's own order, with what it must do otherwise; "" = none that may stand (unread, a forbidden word, a wrong length)."""
+    system = _orders(idea, {})[4]
+    text = _ask(purse, ask, "telling", system, "\n\n".join(x for x in (_brief(idea, {}), _cards(idea), f"{line}\n\nTHE STORY YOU TOLD\n{told}") if x), _read_tell)
+    return text if text and not _bad(text) and shortest_words() <= len(text.split()) <= too_long_words() else ""
+
+def tell(idea, spine, purse, ask, book, more=""):
+    """The story as prose, final. "" = no telling could be read: the paper is written as before. Each call is kept in the Book."""
+    from whatifs import comicfilm as CF
+    film, kind, guide, power, system = _orders(idea, spine)
     brief = "\n\n".join(x for x in (_brief(idea, spine), _cards(idea), more, _before(getattr(purse, "ep", "")) if spine and not _happens(spine) else "", _our_ends(getattr(purse, "ep", ""))) if x)      # where a plot's deeds stand, no other place is asked for
     from whatifs import tellexample as EX
     eid = "" if book.has("telling") and not book.has("example") else book.get("example", purse, lambda: EX.pick(idea, spine, purse.ep))      # K41c: a story told before this gets none afterwards

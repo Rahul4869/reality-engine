@@ -1917,6 +1917,8 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
         except Exception: pass
     film = _film_of(purse, idea)
     step = SPINE + (POWER_SPINE_ASK if said is None and power_on() and not (painted_told() and TK.own_plot(film)) else "")
+    from whatifs import samestory as SAME
+    if SAME.on(): step += SAME.ASK      # K80: how the film runs, one short field of this same answer
     promised = promise_text(promise_step(idea, purse, ask, book)) if promise_on() and not given else ""      # 27 Dec 2026: THE PROMISE, THEN WIDE, before any plot and in both plots' orders; off or skipped = this order unchanged
     card = ""
     try:
@@ -2491,6 +2493,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
         if spine.get("one_place"): p["one_place"] = True
         return p
     from whatifs import telling as TL
+    anew = False      # K80: was the story told once more
     lost = book.pinned("lost", last_losses()); given = TL.first(idea, lost, purse, ask, book)      # RULES 83, 84: one plot, read off the finished telling: no second plot, no guess, no reader, no mend of it
     if given: idea = dict(idea, told_now=given)
     kind = TL.kind_of(idea, book, purse, ask, given) if given else ""      # who the film is for and how it is told: named with the telling, before any scene
@@ -2500,6 +2503,11 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
     except Held as e:
         if not (STANDS and str(e) == NO_PLOT and book.has("spine")): raise
         log("comic writing: no plot names its send-on moment: a missing field, the first plot stands", "WARN", ep); spine = book.get("spine", purse, None)      # JOB K17 C
+    from whatifs import samestory as SAME
+    if given:      # K80: a plot that runs like an earlier film: the story is told once more, before any voice or picture
+        given, spine = SAME.told_anew(idea, spine, given, purse, ask, book, lost)
+        if given != idea["told_now"]: idea = dict(idea, told_now=given); anew = True
+    other = "" if given else SAME.line(idea, spine, purse, book)      # ... written without a telling: it goes with the one mend
     guessed = guess_step(spine, purse, ask, book) if guess_on() and not given else _no_guess()      # 27 Dec 2026: THE GUESS, after the spine is chosen and before the mend; never holds the film
     two = [] if given else _opinion(lambda: strangers_step(spine, purse, ask, book, "strangers"), [], ep)
     spine = dict(spine, **({"tell_kind": kind} if kind else {})); counted = list(spine.pop("count_notes", None) or [])      # RULES 41, 44: what code counted never buys a mend alone, it rides with what the readers named
@@ -2509,7 +2517,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
         stands, why = power_gate(two, len(spine["scenes"]))
         if not stands and not any("pulse" in x or '"want"' in x or "nonsense" in x or "aura" in x for x in notes): notes.append(why)      # the gate's reason goes to the one mend even where no mend order named it
     if notes:
-        FT.refused("spine", "two readers: " + str(notes[0]), ep); notes += counted + FL.side_note(_deal(spine), two)      # 1 Jan 2027: both on one side of the deal: the mend that runs anyway hears it too; it asks for no mend of its own and refuses nothing
+        FT.refused("spine", "two readers: " + str(notes[0]), ep); notes += counted + FL.side_note(_deal(spine), two) + ([other] if other else [])      # 1 Jan 2027: both on one side of the deal: the mend that runs anyway hears it too; it asks for no mend of its own and refuses nothing
         try: spine = mend_step(spine, notes, purse, ask, book, (lost + [""])[0], title=idea.get("title") or ""); two = strangers_step(spine, purse, ask, book, "strangers2")
         except Held as e:
             if not (painted_told() or STANDS and _unread(e)) or str(e).startswith("money:"): raise
@@ -2532,6 +2540,9 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
                 if got2 is None and not STANDS: raise Held(f"the power plot does not stand after one mend ({why}): the idea goes back with its reason")
                 if got2 is None: log(f"comic writing: the power plot goes on as mended: a judge's taste throws no idea away", "WARN", ep)      # JOB K17 C
                 else: spine, two = got2
+    if other and not notes:      # the readers named nothing: the one mend is for this alone; where it cannot be had the plot goes on as it was
+        try: spine = mend_step(spine, [other], purse, ask, book, (lost + [""])[0], title=idea.get("title") or ""); spine.pop("count_notes", None)
+        except Held as e: log(f"comic writing: the plot was not told anew ({str(e)[:100]}): it goes on", "WARN", ep)
     from whatifs import telling as TL
     told = given or TL.tell(idea, spine, purse, ask, book, more=child_speaks(idea, spine)) if given or TL.on() and (book.has("telling") or not book.has("act1")) else ""      # words written before the telling stay as they are
     from whatifs.core import S as _S
@@ -2539,8 +2550,8 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
         raise NotTold("telling: the reply could not be read twice (no story was told): while films are painted no paper is written line by line")
     if told:      # T1: the words are final; the paper divides them and nothing after rewrites them
         spine = dict(spine, telling=told); lines, chapters = TL.paper(told, spine, purse, ask, book); lines = one_place(lines); said, found, yard = [], {}, None
-        if (heard := TL.listened(book)) is not None: spine["listener"] = heard      # 1 Jan 2027: his score of the telling that was kept, 0 to 10, whole: which waiting story is filmed next; missing where nobody listened, never a 0
-        if said := TL.unjudged(book): spine["unjudged"] = said      # no answer is never read as good: it is written on the film
+        if not anew and (heard := TL.listened(book)) is not None: spine["listener"] = heard      # 1 Jan 2027: his score of the telling that was kept, 0 to 10, whole: which waiting story is filmed next; missing where nobody listened, never a 0
+        if not anew and (said := TL.unjudged(book)): spine["unjudged"] = said      # no answer is never read as good: it is written on the film
     else:
         lines, chapters = best("words", tries[1], lambda k, made: words_step(spine, purse, ask, book, k), lambda v: "\n".join((f"{l['who']}: " if l.get("who") else "") + _heard_seen(l) for l in v[0]), purse, ask, book, lambda v: broken_n(v, spine))
         lines = _opinion(lambda: weak_step(lines, purse, ask, book, spine), lines, ep)
