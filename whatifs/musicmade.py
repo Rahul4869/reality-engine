@@ -611,25 +611,28 @@ def _buy(p, k, order, wd, ref, reader):
     """Piece k (0-based) of the film: bought, heard, and once again where it is bad. The file's name, or "" = none that can be laid."""
     from whatifs import comicfilm as CF, firsttry as FT, governor as G, sellers as SL, shorts2 as SH
     fid = p["id"]; kept = p["music"]; path = os.path.join(wd, f"music_{k + 1}.mp3"); one = price_usd(); want = order["secs"]
+    def _kept(did):
+        with open(path, "rb") as f: sha = hashlib.sha256(f.read()).hexdigest()
+        if _heard_before(sha, fid): did.append("heard before: it is another film's piece")      # K83: a note, never a second piece
+        if did: log(f"comic film {fid}: piece {k + 1} of its music, kept: {', '.join(did)}", "INFO", fid)
+        store().append("Stories", [{"ts": iso(), "kind": SEEN, "id": sha, "short_id": fid}])
+        kept["pieces"].append({"k": k, "file": os.path.basename(path), "a": order["a"], "b": order["b"], "at": order["at"], "sha": sha}); return path
+    if kept["asked"].get(str(k), 0) and os.path.isfile(path):      # paid by a job that was killed before it was kept: heard first (free), never deleted before a new one is there
+        fault, did = mended(path, want, reader, order.get("spans") or ())
+        if not fault: log(f"comic film {fid}: piece {k + 1} of its music was paid before and lies here: it is kept, nothing is bought", "INFO", fid); return _kept(did)
     while kept["asked"].get(str(k), 0) < TRIES:
         inr = one * S("USD_INR", float) * (kept["n"] - k); left = SH.time_left_min()
         if kept["usd"] + one > float(S("FILM_MUSIC_MAX_USD") or 0) + 1e-9: kept["faults"].append("the most its music may cost is reached"); return ""
         if left is not None and left < NEED_MIN: kept["faults"].append("no time left in this job"); return LATER
         if not CF._fits(p, inr + _looks_most_inr(p), "pictures") or not G.extras_allowed(inr, kind="film", ref=fid)[0]: kept["faults"].append("no room for it under the film's stop or the month"); return ""
         kept["asked"][str(k)] = kept["asked"].get(str(k), 0) + 1; kept["usd"] = round(kept["usd"] + one, 4); CF._keep(p)      # written down before the money goes: a killed job does not ask for ever
-        if os.path.exists(path): os.remove(path)
         words = order["words"] + (f"\n{said}" if (said := FT.taught("music")) else "")      # what came back before, this film's own first try with it
         try: SL.buy(KIND, words, fid, path, refs=[ref] if ref else ())
         except SL.Declined as e:
             if SL.booked_inr() is None: kept["usd"] = round(kept["usd"] - one, 4)      # blocked requests are not billed (Google's page)
             ref = None; kept["faults"].append(f"declined: {scrub(e)[:80]}"); continue
         fault, did = mended(path, want, reader, order.get("spans") or ())
-        if not fault:
-            with open(path, "rb") as f: sha = hashlib.sha256(f.read()).hexdigest()
-            if _heard_before(sha, fid): did.append("heard before: it is another film's piece")      # K83: a note, never a second piece
-            if did: log(f"comic film {fid}: piece {k + 1} of its music, kept: {', '.join(did)}", "INFO", fid)
-            store().append("Stories", [{"ts": iso(), "kind": SEEN, "id": sha, "short_id": fid}])
-            kept["pieces"].append({"k": k, "file": os.path.basename(path), "a": order["a"], "b": order["b"], "at": order["at"], "sha": sha}); return path
+        if not fault: return _kept(did)
         FT.learn("music", fault, fid, "second" if kept["asked"][str(k)] < TRIES else "fallback"); kept["faults"].append(fault); kept.setdefault("heard", {})[str(k)] = fault; log(f"comic film {fid}: piece {k + 1} of its music: {fault}", "WARN", fid)
     return ""
 

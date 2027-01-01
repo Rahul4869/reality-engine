@@ -350,6 +350,18 @@ def _told(s, n):
     return {"id": s["scene"], "picture": n, "seconds": s.get("secs"), "said": [[w["w"], w["t"], *([w["who"]] if w.get("who") else [])] for w in s.get("words") or []] or s.get("said") or "", "happens": s.get("does") or s.get("painted") or "", "who": s.get("who") or []}
 
 
+def _own(j):
+    """Where the answer of one scene's look is kept: a scene asked about again (its "again") under its own key, so the first answer stays beside it."""
+    return "own|" + j["key"] + (f"|again{j['again']}" if j.get("again") else "")
+
+
+def _write(wd, known):
+    try:
+        os.makedirs(os.path.join(wd, "fields"), exist_ok=True)
+        with open(os.path.join(wd, FILE), "w", encoding="utf-8", newline="\n") as f: json.dump(known, f)
+    except OSError: pass
+
+
 def places(p, jobs, wd, fits=None, ask=None, up=False):
     """{scene key: the reader's answer, mended by recipes.read} for our own movement: one question for OWN_LOT paintings (recipes.ORDER), nothing asked twice. A scene without an answer is told plainly (recipes.plain): an
     unreadable answer, a shut eye or no room in the film's money never fails a painting, never stops a film. Never raises."""
@@ -358,7 +370,7 @@ def places(p, jobs, wd, fits=None, ask=None, up=False):
     for j in jobs:
         try: mark[j["key"]] = OM.sign({**j, "plainly": False})
         except OSError: continue
-        k = known.get("own|" + j["key"])
+        k = known.get(_own(j))
         if isinstance(k, dict) and k.get("sign") == mark[j["key"]]: out[j["key"]] = k["eye"]
         else: todo.append(j)
     if not on(): return out
@@ -368,14 +380,11 @@ def places(p, jobs, wd, fits=None, ask=None, up=False):
             if fits and not fits(own_most_inr(len(lot))): log(f"{len(todo) - a} paintings of {p['id']} are not looked at before they move, the film's stop has no room: they are told plainly", "WARN", p["id"]); break
             got = R.read((ask or PA._ask_one)(OWN_SYSTEM, R.ORDER + "\n\nSCENES\n" + "\n".join(json.dumps(_told(s, k + 1)) for k, s in enumerate(scenes)), [_shown(j["first"]) for j in lot], p["id"]), scenes) or {}
             for j in lot:
-                if got.get(j["key"]): out[j["key"]] = got[j["key"]]; known["own|" + j["key"]] = {"sign": mark[j["key"]], "eye": got[j["key"]]}
+                if got.get(j["key"]): out[j["key"]] = got[j["key"]]; known[_own(j)] = {"sign": mark[j["key"]], "eye": got[j["key"]]}
+            if any(got.get(j["key"]) for j in lot): _write(wd, known)      # each paid lot is written down the moment it comes: a killed job pays it no second time
             if bad := [j["key"] for j in lot if not got.get(j["key"])]: log(f"{len(bad)} of {len(lot)} paintings of {p['id']} could not be read: they are told plainly", "INFO", p["id"])
         except Exception as e: log(f"the look at {len(lot)} paintings of {p['id']} brought nothing ({type(e).__name__}: {scrub(e)[:80]}): they are told plainly", "WARN", p["id"])
     if todo and out:
-        try:
-            os.makedirs(os.path.join(wd, "fields"), exist_ok=True)
-            with open(os.path.join(wd, FILE), "w", encoding="utf-8", newline="\n") as f: json.dump(known, f)
-        except OSError: pass
         if not up:
             try:
                 from whatifs import decided as DEC
