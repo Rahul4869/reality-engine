@@ -80,13 +80,14 @@ def test_a_misnamed_field_of_an_idea_is_read():
     assert CI.named({"wish": "a", "Wish": "b"})["wish"] == "a"
 
 
-def test_an_idea_that_lacks_a_field_is_asked_once_more():
+def test_an_idea_that_lacks_a_field_is_asked_once_more_and_its_closed_words_come_from_code():
     asked = []
     def ask(role, prompt, **k):
         asked.append(prompt); return json.dumps({"ideas": [{"n": 1, "stakes": "her house"}]})
     idea = {"title": "What If You Flew", "wish": "to fly", "rule": "only at night", "catch": "you forget"}
     got = CI.mended([idea], [("What If You Flew", "says no stakes")], ask)
-    assert len(asked) == 1 and got == [dict(idea, stakes="her house")]
+    assert len(asked) == 1 and len(got) == 1 and {k: v for k, v in got[0].items() if k not in CI.CLOSED_BY_CODE} == dict(idea, stakes="her house")
+    ok = CI.allowed(); assert all(got[0][k] in ok[k] for k in CI.CLOSED_BY_CODE if k in got[0]) and not any(f"{k} (one of" in asked[0] for k in CI.CLOSED_BY_CODE)      # K83 (1 Jan 2027, his item 1931): a closed word is never asked for
     assert CI.mended([idea], [("What If You Flew", "unsafe: x")], ask) == [] and len(asked) == 1
 
 

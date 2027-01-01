@@ -128,7 +128,7 @@ def test_a_job_killed_after_the_look_asks_nothing_again(on):
 
 
 def test_no_line_opens_up_then_the_film_s_own_question_stands_in_letters_before_its_name(on, setting):
-    setting("META_ON", "FALSE")      # JOB 116: a file for YouTube alone, where the pointer is true
+    setting("RELATED_LINK_SURE", "TRUE"); setting("META_ON", "FALSE")      # JOB 116: a file for YouTube alone, where the pointer is true
     script, voice = film(says={0: "The kettle wakes up.", 3: "Then the kettle sits.", 5: "Then the kettle sits again."}); told = []
     go = lambda p, line, made=(): FT.plan(LID, {"made": list(made)}, p, {"id": LID, "title": "What if your kettle could fly?", "yt_id": "v"}, script, voice, "/x", 27.6, now=NOW, keep=lambda: None,
                                           ask=lambda role, system, prompt: (told.append(prompt), {"pick": None, "line": line})[1], moves=lambda *a: 9.0, status="public")
@@ -149,7 +149,7 @@ def test_a_question_the_program_does_not_let_stand(line, why):
     script, voice = film(says={**SAYS, 27: "The silver spoon owns the kettle."}); assert FT.question(line, script, voice, short(), "What if your kettle could fly?") == "", why
 
 def test_a_picked_line_is_spoken_and_no_second_question_stands_beside_it(on, setting):
-    setting("META_ON", "FALSE")
+    setting("RELATED_LINK_SURE", "TRUE"); setting("META_ON", "FALSE")
     t, p = plan(ask=lambda *a: {"pick": 0, "line": "Who pays for the table?"}); assert t["line"] is not None and t["ask"] == "" and len(FT.small(p)) == 1
 
 def test_who_goes_on_to_the_film_is_read_from_the_film_s_own_row_and_compared(monkeypatch):
@@ -166,7 +166,7 @@ def test_who_goes_on_to_the_film_is_read_from_the_film_s_own_row_and_compared(mo
 
 # ------------------------------------------------------------------ the row, the words, the learning
 def test_the_row_keeps_the_way_its_start_and_its_line_and_the_words_are_true_on_every_app(on, setting):
-    setting("META_ON", "FALSE")
+    setting("RELATED_LINK_SURE", "TRUE"); setting("META_ON", "FALSE")
     t, p = plan()
     assert FT.turns(p) == f";tease=c;tease_at={t['at']:.2f};tease_line=3;tease_ask=0;tease_end={t['ptr']}" and FT.extra(p) == t["s"]
     setting("CHANNEL_NAME", "Far Kettles"); (a, e, words, x, y, an), = FT.small(p)
