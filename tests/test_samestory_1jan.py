@@ -235,3 +235,12 @@ def test_the_road_of_a_second_short_drops_the_what_if_line(monkeypatch, setting,
 def test_switched_off_nothing_is_compared(setting):
     setting("SAME_STORY_ON", "FALSE"); put("F1", story()); put("F2", story())
     assert SAME.order_ideas([1, 2]) == [1, 2] and SAME.week_lines() == [] and SAME.proof_lines("F1") == [] and SAME.openings({}, {}, [{"i": 1}, {"i": 1}]) == [{"i": 1}, {"i": 1}]
+
+
+def test_a_story_of_three_months_ago_does_not_come_again_and_a_kind_or_a_place_of_then_may():
+    """At 20 to 25 films a month the last 20 were under one month (1 Jan 2027)."""
+    me = SAME.shape(story(title="What If Your Boots Walked Alone", wish="boots that walk alone")); between = [own(i % 26) for i in range(70)]
+    told = SAME.shape(story(id="OLD", title="What If Your Boots Walked Alone", wish="boots that walk alone", place="a lighthouse", wrong="a storm", against="a tax man"))
+    assert SAME._alike(me, between + [dict(told, id="OLD")]) and not SAME._alike(me, between + [own(i % 26) for i in range(60)] + [dict(told, id="OLD")])      # 120 films, no further
+    other = dict(own(3), kind=me["kind"], opening=me["opening"], world=me.get("world"), colours=me.get("colours"), place=me["place"], id="OTHER")
+    assert not SAME._alike(me, between + [other])

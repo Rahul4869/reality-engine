@@ -1,4 +1,4 @@
-"""NO TWO FILMS RUN THE SAME WAY: how a story runs, read from its written plot, beside our last 20 films. See docs/CURRENT/SYSTEM.md."""
+"""NO TWO FILMS RUN THE SAME WAY: how a story runs, read from its written plot, beside our last 120 films. See docs/CURRENT/SYSTEM.md."""
 # The idea step already keeps the closed words (opening, engine, ending) apart over 2 to 3 films: comicidea.NOT_AGAIN, telling._unlike. This file adds what was missing: the WRITTEN plot (who
 # stands against him, what he wants, where, what goes wrong, the turn, the price, the end) over the last LAST films. Code reads it; the plot step says it in one short field ("run") of its own answer.
 from __future__ import annotations
@@ -6,7 +6,7 @@ import collections, json, re
 
 from whatifs.core import S, log, now_utc, scrub
 
-LAST = 20                       # so many films a plot is set beside
+LAST, NEAR, READ_MOST = 120, 40, 20      # so many films a plot is set beside (at 20 to 25 a month half a year); field by field the last NEAR, an older one only as a story: its promise and its turn or end; so many old records are read from Drive at most
 SHARE = 0.5                     # two sentences say the same from this word share on (storyshort._share, as storyshort.again)
 ROW_MOST, THIRD_OF = 2, 12      # never a kind of story three times in a row, nor more than a third of the last twelve
 FIELDS = ("against", "want", "place", "wrong", "turn", "price", "end", "kind", "opening")
@@ -93,7 +93,13 @@ def kind_faults(me, last):
     return out
 
 
-def _alike(me, last): return [(x, f) for x in last[:LAST] if (f := too_like(me, x))]
+def _old_story(me, x):
+    """The fields in which a film of months ago is the same STORY, [] = another one: its promise and its turn or its end. A kind, a world or a colour may come again after so long."""
+    got = [] if _tied(me, x, "sister_of") or _tied(me, x, "part_of") else list(dict.fromkeys(seven(me, x) + same(me, x)))
+    return got if "premise" in got and {"turn", "end"} & set(got) else []
+
+
+def _alike(me, last): return [(x, f) for n, x in enumerate(last[:LAST]) if (f := too_like(me, x) if n < NEAR else _old_story(me, x))]
 
 
 def beside(me, last):
@@ -125,7 +131,7 @@ def history(waiting=True, drive=False, but=""):
         s = d.get("shape") or kept.get(fid)
         if not isinstance(s, dict):
             s = shape(d)
-            if drive and len(out) < LAST: s = _from_record(fid, d) or s
+            if drive and len(out) < READ_MOST: s = _from_record(fid, d) or s
         out.append(dict(s, id=fid, title=s.get("title") or str(d.get("title") or "")))
     return out
 
