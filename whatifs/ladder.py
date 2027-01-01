@@ -823,15 +823,15 @@ def _long_question(r, nxt=None, turn=None, told=None):
     text = asked()
     return out("\n".join(x for x in (text, hidden) if x)) if text else out(last)
 
-def _older_tail(r, when, now, film=None):
-    """The tail of a new film's first comment (cell NEXT_FILM_ON): an older public film to watch next, the newest sharing this film's wish else the newest long one before it. "" when there is none."""
+def _older_tail(r, when, now, film=None, but=""):
+    """The tail of a new film's first comment (cell NEXT_FILM_ON): an older public film to watch next, the newest sharing this film's wish else the newest long one before it. but = the video the comment already leads to: never named twice. "" when there is none."""
     if not S("NEXT_FILM_ON", bool): return ""
     from whatifs import seo as SEO
     target = {"id": str(r.get("id") or ""), "yt": str(r.get("yt_id") or ""), "when": when, "kind": "long" if r.get("kind") == "setfilm" else "short",
               "title": str(r.get("title") or ""), "premise": str(r.get("premise") or "")}
     try: inside = set(map(str, json.loads(r.get("line_map") or "{}").get("films") or []))      # a film joined of others never sends its viewer to one he has just seen in it
     except (TypeError, ValueError, AttributeError): inside = set()
-    best = SEO.best_next(target, [f for f in SEO.public_films(now) if f["when"] < when and f["id"] not in inside])
+    best = SEO.best_next(target, [f for f in SEO.public_films(now) if f["when"] < when and f["id"] not in inside and f["yt"] != but])
     if film is None: film = r.get("kind") == "setfilm"
     if best and not film: return f"\n\nWatch this one next, {SEO.at_channel()}: {best['title']}" if best.get("title") else ""      # under a Short an address is dead: by its name
     return f"\n\nWatch this one next: https://youtu.be/{best['yt']}" if best else ""
@@ -858,7 +858,7 @@ def own_comment(now=None):
         link, word = ("", "") if film else _long_link(r, st, now); told = []
         if film: turn = turn_of_film(sid); state = _own_state()      # settled where its words were made (with_wish_ask), else here
         text = _long_question(r, nxt, turn, told) if film else own_text(r, *_named(r, link, word, now))
-        if text and not deal: text += _older_tail(r, t, now, film)          # (a deal ends on its question, so that the next line is a viewer's) 27 Dec 2026: the comment ends on an older film to watch next
+        if text and not deal: text += _older_tail(r, t, now, film, str(link or "").rsplit("/", 1)[-1])          # (a deal ends on its question, so that the next line is a viewer's) 27 Dec 2026: the comment ends on an older film to watch next
         if not text: continue
         if film and NM.on() and (nxt or NM._state(sid).get("asked")): NM._keep(sid, dict(NM._state(sid), asked=nxt), now)      # the judge reads the answers against what is asked here
         tr = next((a for a in state if str(a.get("short")) == sid and not a.get("cid")), None)

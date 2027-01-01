@@ -337,6 +337,18 @@ WHY_CARDS = tuple("pipeline_stop|" + k for k in ("yt_signin", "wrong_channel", "
 
 PHONE_WAIT_H = 24      # an upload that only waits (quota, the channel's limit) goes the way of his phone after a day
 PHONE_BESIDE_H = 72    # K53: a long story film that YouTube was never asked to take stays on its own road; so long after its pass the card for his phone goes out beside it
+def _hand_description(r):
+    """The card's words for "Description": the link to a text file in Drive that holds the long film's public description, byte for byte as its upload would send it (a card holds 1,500 letters and reflows its lines); "" = it could not be made now."""
+    from whatifs import comicfilm as CF, publish as PUB, setfilm as SF
+    sid = str(r.get("id")); wd = os.path.join(WORK, sid); os.makedirs(wd, exist_ok=True)
+    try:
+        if r.get("format") in (CF.FORMAT, "hour") and "rec" not in SF._rows({"id": sid}) and not CF._handfile(sid): return "leave it empty."      # no record at all: no upload could word it either, and its card must still go
+        desc = (CF.upload_words(r, wd) if r.get("format") in (CF.FORMAT, "hour") else SF.upload_words(r))[0]
+        path = os.path.join(wd, f"description_{sid}.md")
+        with open(path, "w", encoding="utf-8", newline="\n") as f: f.write(PUB.clean_meta(r.get("title"), desc, [])[1])
+        return f"open this, copy all of it and paste it: https://drive.google.com/file/d/{PUB.drive_upload(path, os.path.basename(path))[0]}/view"
+    except Exception as e: log(f"release: the description of the long film {sid} could not be made, its card waits for it: {scrub(e)[:160]}", "WARN", sid); return ""
+
 def by_phone(now=None):
     """Row 39: what an upload by code could not put up goes the way of his phone (cell POST_BY_HAND_ON), as a story Short does: a long film (kind setfilm) and a scene Short (shown.scene_mark), passed by the judge. A scene Short
     becomes one whose file a person puts up: shorts2.hand_cards writes its card and posted_by_hand finds it. A long film gets its card here, and is found on the channel by its title. A long story film that
@@ -377,12 +389,15 @@ def by_phone(now=None):
         if long and _phone_found(r): continue
         if own and CF.phone_answered(sid): store().update("Specials", "id", sid, {"status": SH.HAND_WAITS}); continue      # K53: he tapped Done: it is his
         if own and CF.phone_card(sid): continue      # one card; the film stays on its road
+        words = _hand_description(r) if long else ""
+        if long and not words: continue      # no card without the real words: asked again at the next tick, the row as it was
         if not own: store().update("Specials", "id", sid, {"status": SH.HAND_WAITS})
         n += 1
         if not long: _save(sid, "youtube", now, state=SKIPPED, note="handed to a person: YouTube did not take it from the pipeline"); continue
         title = str(r.get("title") or sid); PUB.drive_rename(fid[6:], SH.file_name(title)); link = lambda f: f"https://drive.google.com/file/d/{f[6:]}/view"
-        card = SH.hand_taps(r, f"The long film did not reach YouTube by itself. Put it up with the YouTube app or Studio.\n1. First look in Studio: if it is there already, only tap Done.\n2. File: {link(fid)}\n"
-                               f"3. Title: {title}\n4. Description: {whole_words(r.get('premise') or title, 600)}\n" + (f"5. Thumbnail: {link(str(r['cover']))}\n" if str(r.get("cover") or "").startswith("drive:") else "")
+        head = "A long film is not on YouTube yet." if own else "A long film did not reach YouTube by itself."      # notify.LONG_CARD: a card that begins so is shown whole on every screen
+        card = SH.hand_taps(r, f"{head} Put it up with the YouTube app or Studio.\n1. First look in Studio: if it is there already, only tap Done.\n2. The film: {link(fid)}\n"
+                               f"3. Title: {title}\n4. Description: {words}\n" + (f"5. Thumbnail: {link(str(r['cover']))}\n" if str(r.get("cover") or "").startswith("drive:") else "")
                                + f"Then: not made for kids, Altered content {'Yes' if ai_answer(r) else 'No'}, visibility Public, Publish, and tap Done.")
         NT.send("post_film", card, [("Done", "OK")], tier="now", episode=sid,
                 default="it stays in your Drive; the pipeline goes on trying to send it itself" if own or long and r.get("format") == CF.FORMAT and CF._tried(sid).get("yt_no") else "it stays in your Drive; the pipeline sends it itself once YouTube takes a later film" if long and (t := CF._tried(sid)).get("yt_no") and not t.get("again") else "it stays in your Drive; the pipeline does not send it again", dedupe_key=f"special|{sid}")

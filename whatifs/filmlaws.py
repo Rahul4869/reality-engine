@@ -705,7 +705,7 @@ def _sentence(t): return t[:1].upper() + t[1:] + ("" if t[-1:] in ".?!" else "."
 def deal_question(d):
     """The ask with its two answers in it: "Which goes first in your house: the kettle or the lies?"."""
     q = d["ask"].rstrip("?. ")
-    if not d.get("a") or all(_dare_norm(d[k]) in _dare_norm(q) for k in ("a", "b")): return q + "?"
+    if not d.get("a") or " or " in q.lower() or all(_dare_norm(d[k]) in _dare_norm(q) for k in ("a", "b")): return q + "?"
     return f"{q}: {d['a']} or {d['b']}?"
 
 

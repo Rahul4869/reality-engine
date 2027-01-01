@@ -183,7 +183,7 @@ def travels(row):
         d = _paper_words(lid); r, deal = d.get("reply") or {}, FL.deal_of(d.get("dare"))
         if n == 1: return _clean([d["mirror"]] if d.get("mirror") else [])
         if n == 3: return _clean([f"When they write \"{r['to'].replace(chr(34), chr(39)).rstrip('. ')}\":", '"' + r["line"].replace('"', "'") + '"'] if r.get("to") and r.get("line") else [])
-        return _clean([deal["claim"], FL.deal_question(deal)] if deal.get("a") or FL.two_sided(deal) else [])
+        return _clean([FL._sentence(deal["claim"]), FL.deal_question(deal)] if deal.get("a") or FL.two_sided(deal) else [])
     except Exception as e: log(f"the words of the long film for its little story were not read: {scrub(e)[:100]}", "WARN", str(row.get("id") or "")); return []
 
 def with_poll(row, tx):

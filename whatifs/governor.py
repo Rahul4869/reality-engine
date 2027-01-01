@@ -993,7 +993,7 @@ def month_line(now=None):
     if not long_first(): return ""
     now = now or now_utc()
     left = "what is left cannot be read now" if costs_unread() else f"Rs {max(0.0, remaining_inr()):,.0f} of Rs {cap_inr():,.0f} left for AI and services"
-    n, most = films_now(now), long_kept(now); short = f"; fal's prepaid money carries no more, the other {most - n} come back by themselves after a recharge" if n < most else ""
+    n, most = films_now(now), long_kept(now); short = f"; fal's prepaid money carries no more, {f'the other {most - n} come back by themselves' if most - n > 1 else 'the other one comes back by itself'} after a recharge" if n < most else ""
     hand = sum(1 for r in store().rows("Specials") if by_hand(r) and str(r.get("ts") or "").startswith(now.strftime("%Y-%m")))
     return f"Long films this month: {long_videos_this_month(now)} made{f' and {hand} put up by hand' if hand else ''}, {n} still to come{short}; {left}."
 

@@ -99,7 +99,7 @@ def _next_of_ours(now):
     told = {str(r.get("id")): CF._js(r) for r in CF.ST.rows(CF.IDEA)}
     for title, idea in [(p.get("title"), told.get(str(p.get("idea"))) or {}) for p in papers] + [(d.get("title"), d) for _r, d in waiting]:
         title = " ".join(str(title or "").split())
-        if _OPENING.match(title): return _plain_case(_OPENING.sub("", title), idea.get("pitch") or idea.get("wish")).rstrip(" ?.!")
+        if _OPENING.match(title) and (idea.get("pitch") or idea.get("wish")): return _plain_case(_OPENING.sub("", title), idea.get("pitch") or idea.get("wish")).rstrip(" ?.!")
     return ""
 
 def community_post(now=None):

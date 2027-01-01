@@ -162,7 +162,7 @@ def voice_ended(mid, status):
     from whatifs import eleven as EL, notify as NT
     kind = next((k for k in VOICES if EL.TTS[k[9:]] == mid), "")
     if voice_second(kind):      # 1 Jan 2027: a second model stands ready: it speaks by itself once this one refuses
-        return "" if voice_gone(kind) else NT.send("text_model_new", f"fal says the voice model of your films ({mid}) is {status}. The day it stops, a second model speaks for your films by itself, with the same narrator. Nothing for you to do.",
+        return "" if voice_gone(kind) else NT.send("text_model_new", f"fal says the voice of your films ({mid}) is {status}. The day it stops, a second voice service speaks for your films by itself, with the same narrator. Nothing for you to do.",
                                                    default="the second model takes over by itself", dedupe_key=f"voice_ending|{mid}|{status}")
     return NT.send("model_dead", f"The voice model of your films ({mid}) is {status} on fal's list. No other voice speaks in its place by itself, so the films wait for it; "
                    "a new voice model is chosen only by ear: give this card to a coding assistant.", default="the films wait for their voice", dedupe_key=f"voice_model|{mid}")

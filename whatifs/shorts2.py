@@ -232,7 +232,7 @@ def _hand_comment(rec):
     txt = ""
     try:
         if rec.get("kind") == "setfilm":
-            txt = LAD._long_question(rec, turn=LAD.next_turn())
+            txt = LAD._long_question(rec, turn=LAD.turn_of_film(rec.get("id")))
         else:
             r = dict(rec, hook="story") if str(rec.get("slate") or "").startswith("story:") and not rec.get("hook") else rec
             from whatifs import scenecut as SC

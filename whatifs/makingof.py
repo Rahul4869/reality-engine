@@ -581,7 +581,8 @@ def title_of(film_title, ours):
 
 
 def description(said):
-    return " ".join(said.get("honest") or []) or " ".join(SAY["honest"])
+    own = [x for x in said.get("idea") or [] if x != SAY["idea"][0]]      # the film's own sentence first: the words under two making-ofs differ
+    return " ".join(own + (said.get("honest") or SAY["honest"]))
 
 
 def build(mid, got, wd, without=()):

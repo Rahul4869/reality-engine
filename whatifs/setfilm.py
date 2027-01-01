@@ -624,19 +624,24 @@ def _send_unknown(row, now):
     store().update("Specials", "id", row["id"], {"status": why})
     return {"status": why}
 
+def upload_words(row):
+    """(description, tags) of a set's or a joined film exactly as its upload gets them: send() and the card for an upload by hand (release.by_phone) both ask here."""
+    p = next((x for x in SPL.sets() if x["over"] == row["id"]), None)
+    desc, tags = (describe(p, SJ.record(row)), p["film"]["topic_words"]) if p else (row["premise"], [])      # a joined film keeps its whole description in this cell
+    from whatifs import ladder as LAD
+    return LAD.with_wish_ask(row["id"], desc), tags      # K46c: under every long film
+
 def send(row, now=None):
     """A passed long film goes to YouTube: the road every long special goes, with its chapters, its words and its thumbnail. An upload that broke is not tried again by itself (it may be up already): held, told once."""
     from whatifs import comicfilm as CF, drift as DR, notify as NT, release as REL, spinoff as SPO
     now = now or now_utc()
     if row.get("status") == SENDING: return _send_unknown(row, now)
-    wd = os.path.join(WORK, str(row["id"])); os.makedirs(wd, exist_ok=True); p = next((x for x in SPL.sets() if x["over"] == row["id"]), None); path, _sha = REL.master(row)
-    desc, tags = describe(p, SJ.record(row)) if p else row["premise"], p["film"]["topic_words"] if p else []
+    wd = os.path.join(WORK, str(row["id"])); os.makedirs(wd, exist_ok=True); path, _sha = REL.master(row); desc, tags = upload_words(row)
     if bad := SPL.OLD_NAME.findall("\n".join([row["title"], desc, *tags])):      # NO OLD SHOW (Job 61): a long film whose texts name the old show is never sent; one plain card. Its other words are the planner's to keep out: a finished film is not lost for one (L64)
         store().update("Specials", "id", row["id"], {"status": "FILE_HELD (old show)"})
         try: NT.send("slot_skipped", f"The long film '{SPL.OLD_NAME.sub('...', row['title'])}' is finished and stays private: its words still name the old show. Nothing for you to do.", episode=row["id"], dedupe_key=f"set_old|{row['id']}")
         except Exception as x: log(f"the line about the held long film was not sent: {scrub(x)[:120]}", "WARN")
         log(f"set film {row['id']}: not sent: its texts say {', '.join(bad)}", "WARN", row["id"]); return {"status": "FILE_HELD (old show)"}
-    from whatifs import ladder as LAD; desc = LAD.with_wish_ask(row["id"], desc)      # K46c: under every long film
     CF._try(row["id"], {"first": iso(now), "after": iso(now + dt.timedelta(hours=CF.RESEND_H)), "title": row["title"], "sec": row.get("sec"), "sha": _sha}, now)      # what is sent, written before it leaves: the look for it needs these
     if not store().update_where("Specials", {"id": row["id"], "status": row["status"]}, {"status": SENDING}):
         return {"status": "the film's row changed before sending"}

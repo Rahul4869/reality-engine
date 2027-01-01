@@ -107,7 +107,7 @@ def _row_told(p):
         if not _brake_row(): NT.close_key(ROW_CARD, "a film moved well again")
         elif not any(r.get("dedupe_key") == ROW_CARD and not str(r.get("answer") or "").startswith("done:") for r in store().rows("Owner_Actions")):      # once a row: not again after he has seen it, anew after it closed
             NT.send("pipeline_stop", "The last two long films do not go public: their pictures did not move well enough. So that no money goes into films nobody sees, only one new long film a week is begun now. "
-                    "It ends by itself with the first one that goes public. If it is still so in two weeks, give this card to a coding assistant.", tier="now", urgent=True, default="one new long film a week is still tried", episode=p["id"], dedupe_key=ROW_CARD)
+                    "It ends by itself with the first one that goes public. If it is still so in two weeks, copy this message into a chat with a coding assistant.", tier="now", urgent=True, default="one new long film a week is still tried", episode=p["id"], dedupe_key=ROW_CARD)
     except Exception as x: log(f"the card about films that do not move was not sent: {scrub(x)[:120]}", "WARN")
 
 def _its_turn_again(d, now):
@@ -3513,7 +3513,7 @@ def make(p, wd, now, have=None):
         p["verdict"] = [status, {k: ev.get(k) for k in ("why", "faults", "mend", "not_checked", "digest", "misfits", "mends", "watched")}]; _back_in(p)
     status, ev = p["verdict"]
     if status == "void":
-        p.pop("verdict"); p["after"] = iso(now + dt.timedelta(hours=REST_H)); _keep(p); _away(p, "check", f"The comic film '{p['title']}' waits: its check judge gave no verdict ({scrub(ev.get('why') or '')[:120]}). The finished film is kept and it goes on by itself.", now)
+        p.pop("verdict"); p["after"] = iso(now + dt.timedelta(hours=REST_H)); _keep(p); _away(p, "check", f"The comic film '{p['title']}' waits: it could not be checked yet. The finished film is kept and it goes on by itself.", now)
         raise Waits(f"its check gave no verdict ({scrub(ev.get('why') or '')[:120]}): the next job asks again")
     if status != "pass":
         if _again(p, script, wd, ev): return make(p, wd, now, _notes(p))
@@ -3993,6 +3993,15 @@ def _words(row, rec):
     from whatifs import ladder as LAD
     return LAD.with_wish_ask(row.get("id"), rec.get("desc") or describe(rec, nxt, words)), rec.get("tags") or words["tags"]      # K46c
 
+def upload_words(row, wd):
+    """(description, tags, record) of a made film exactly as its upload gets them - a handed-in film's are the json's, word for word. send() and the card for an upload by hand (release.by_phone) both ask here."""
+    SF._back({"id": row["id"]}, wd, "rec")
+    if hf := _handfile(row["id"]):
+        from whatifs import ladder as LAD
+        return LAD.with_wish_ask(row["id"], str(hf.get("desc") or "")), list(hf.get("tags") or []), {}      # K46c: under every long film, his handed one too
+    with open(os.path.join(wd, "comic.json"), encoding="utf-8") as f: rec = json.load(f)
+    return (*_words(row, rec), rec)
+
 def _found(row, private, now, wd):
     """The film taken over from our list of uploads (the answer of its upload was lost): what it got, None = not there. Raises when the list cannot be read."""
     from whatifs import publicdoor as DOOR, release as REL
@@ -4195,16 +4204,9 @@ def send(row, private, now=None):
         if now < parse_iso(old["after"]): return {"status": SENDING}
         if int(old.get("n") or 0) >= RESENDS: return _held_up(row, f"its upload broke {RESENDS + 1} times")
         n = int(old.get("n") or 0) + 1
-    path, _sha = REL.master(row); SF._back({"id": fid}, wd, "rec")
+    path, _sha = REL.master(row)
     if was == SENDING and old.get("sha") and old["sha"] != _sha: return _held_up(row, "its master changed during an unconfirmed upload")
-    hf = _handfile(fid)
-    if hf:      # handed in finished: its texts are the json's, word for word
-        desc, tags, rec = str(hf.get("desc") or ""), list(hf.get("tags") or []), {}
-    else:
-        with open(os.path.join(wd, "comic.json"), encoding="utf-8") as f: rec = json.load(f)
-        desc, tags = _words(row, rec)
-    if hf:
-        from whatifs import ladder as LADh; desc = LADh.with_wish_ask(fid, desc)      # K46c: under every long film, his handed one too
+    hf = _handfile(fid); desc, tags, rec = upload_words(row, wd)
     cover_path = ""
     if hf and not private and str(row.get("cover") or "").startswith("drive:"):
         try:
@@ -4767,7 +4769,7 @@ def _lay_aside(p, why, now, unseen=False):
     title = p.get("title") or p["id"]; lost = bool(p.get("alive_killed")); brake = p["alive_brake"] if not lost and _brake_stands(p) else None; last = brake and int(p.get("brake_again") or 0) >= BRAKE_AGAIN_MOST
     key = f"comic_{'unseen' if unseen else 'lost' if lost else 'brake_last' if last else 'brake' if brake else 'aside'}|{p['id']}"
     line = (f"Nobody could watch the film '{title}' yet, so it is not put up. It is asked again by itself." if unseen else _lost_line(title) if lost else
-            f"The film '{title}' is set aside: the machine that moves its pictures did not make them well enough ({brake.get('no')} of its first {brake.get('of')} scenes were refused). Everything paid for it is kept. The next film goes on by itself" + (", and this one waits until its pictures can be moved in another way." if last else ", and this one is tried again after that and at each new month.") if brake else
+            f"The film '{title}' is set aside: its pictures did not move well enough ({brake.get('no')} of its first {brake.get('of')} scenes were refused). Everything paid for it is kept. The next film goes on by itself" + (", and this one waits until its pictures can be moved in another way." if last else ", and this one is tried again after that and at each new month.") if brake else
             f"The film '{title}' is set aside for now: it could not go on. Everything paid for it is kept. The next film goes on by itself, and this one is tried again after that and at each new month. Nothing for you to do.")
     try:
         if not any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")):

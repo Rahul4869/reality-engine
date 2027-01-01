@@ -70,9 +70,9 @@ def what_stops(provider, names=False):
             from whatifs import governor as G, storyshort as STY
             if STY.on() and G.production_room_inr() > 150 and STY.ready_n() < STY.STOCK_LEAST:
                 first = " the stories that lie ready are filmed first, and" if S("STORY_3D_ON", bool) else ""
-                return f"Google's model writes the stories of the new films until it is topped up;{first} what Claude checks goes to Google's models, and the pipeline cannot repair itself."
-        if not S("STORY_3D_ON", bool): return "No new story is written until it is topped up, so no new long film is begun; Shorts are cut from the films already made, and what Claude checks goes to Google's models."
-        return "No new story is written until it is topped up; the stories that lie ready are filmed, and what Claude checks goes to Google's models."
+                return f"Google's model writes the stories of the new films until it is topped up;{first} what Claude checks goes to Google instead, and the pipeline cannot repair itself."
+        if not S("STORY_3D_ON", bool): return "No new story is written until it is topped up, so no new long film is begun; Shorts are cut from the films already made, and what Claude checks goes to Google instead."
+        return "No new story is written until it is topped up; the stories that lie ready are filmed, and what Claude checks goes to Google instead."
     if provider == "github": return "Nothing runs until it is topped up."
     return f"No new {got} can be bought until it is topped up, so no new film or Short is made." if got else ""
 

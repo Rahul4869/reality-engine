@@ -993,7 +993,7 @@ def advisor(now=None):
     try:
         from whatifs import microscope as MS; rules = len(MS.active_rules())
     except Exception: pass
-    if rules: tips.append(f"{rules} rule(s) learned from your own viewers are guiding the writers now.")
+    if rules: tips.append(f"{rules} rule{'s' if rules != 1 else ''} learned from your own viewers {'are' if rules != 1 else 'is'} guiding the writers now.")
     from whatifs import allin as AI                                                          # MONEY SCREEN (his item 1014): the figure is the MONTH's (it said "This week"), and the whole Rs 20,000 after it
     text = (f"This month so far: spend Rs {spent:,.0f} of Rs {G.cap_inr():,.0f} for AI and services ({G.budget_mode()} mode)"
             + (f", about Rs {cover:.0f} covered by free credits" if cover > 0 else "")

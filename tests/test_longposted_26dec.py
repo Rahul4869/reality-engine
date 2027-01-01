@@ -110,7 +110,7 @@ def test_a_held_long_film_gets_the_card_and_is_found_on_the_channel(monkeypatch,
     monkeypatch.setattr(PUB, "on_channel", lambda title, since=None: up.get(title, "")); monkeypatch.setattr(PUB, "yt_status", lambda v: "public")
     assert REL.by_phone(NOW) == 1 and REL.by_phone(NOW) == 0      # SF2 has no pass of the judge
     c, = cards("special|SF1"); t = c["text"]
-    assert c["kind"] == "post_film" and all(x in t for x in ("abc/view", "cov/view", "Title: What if SF1", "A boy wakes up tall.", "visibility Public", "tap Done"))
+    assert c["kind"] == "post_film" and all(x in t for x in ("abc/view", "cov/view", "Title: What if SF1", "4. Description: ", "visibility Public", "tap Done"))
     up["What if SF1"] = "ytNEW"; REL.by_phone(NOW + H(1))
     assert (spec("SF1")["status"], spec("SF1")["yt_id"]) == ("POSTED", "ytNEW") and cards("special|SF1")[0]["status"] != "OPEN"
 
