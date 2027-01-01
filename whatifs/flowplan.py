@@ -239,6 +239,22 @@ def said(scene, rows, clock):
     text = " ".join(str(rows[i - 1].get("say") or "") for i in scene["lines"] if i <= len(rows)).split(); n = max(1, len(text)); return [(w, scene["t0"] + scene["secs"] * k / n) for k, w in enumerate(text)]
 
 
+# The thing a sentence turns on stands in its painting, with an empty screen or dial: our own movement writes the number and turns the hands (whatifs/greatdeeds.py). {what: (how it is said, how it is painted)}
+THINGS = {"phone": (r"phones?|smartphones?|cellphones?", "the phone, held up large and turned to us, its screen one plain bright green"), "clock": (r"clocks?|clockface", "the clock, large and facing us, its round face plain and white"),
+          "watch": (r"(?<=his )watch|(?<=her )watch|(?<=your )watch|(?<=my )watch|(?<=their )watch|wristwatch|stopwatch", "the watch, held close and turned to us, its round face plain and white"),
+          "screen": (r"screens?|displays?|monitors?", "the screen, large and facing us, one plain bright blue"), "gauge": (r"gauges?|meters?|thermometers?|speedometers?|dials?|scoreboards?|countdowns?|timers?", "the dial, large and facing us, its face plain and bright"), "battery": (r"batter(?:y|ies)", "the battery, large and facing us, its window one plain bright green")}
+CHANGES = re.compile(r"\b(?:percent|per cent|\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|sixty|hundred|thousand|million|charg\w+|full|empty|minutes?|seconds?|hours?|midnight|noon|o'clock|tick\w*|stop(?:s|ped)?|count\w*|needle|reads?|read|show(?:s|ed)|drop(?:s|ped)|climb(?:s|ed)|r[ao]n out|runs out|backwards?)\b", re.I)
+
+
+def named_thing(spoken, seen):
+    """("phone", how it is painted, was it in the picture already) where the words of a scene turn on a thing that changes, else None. Asked before a painting is ordered, so that it costs nothing."""
+    text = " ".join(str(w[0]) for w in spoken)
+    if not CHANGES.search(text): return None
+    for what, (said_as, how) in THINGS.items():
+        if re.search(rf"\b(?:{said_as})\b", text, re.I): return what, how, bool(re.search(rf"\b(?:{said_as}|{what})\b", seen, re.I))
+    return None
+
+
 LANDS_AHEAD_S = .5      # a deed of its own begins so long before it comes down
 def landing(scene, rows, clock):
     """{"word", "at"}: the last word of the scene's line of a strike or the climax, and the scene's second at which the voice has said it; None = no such line ends in this scene, or there is no voice yet."""
@@ -667,6 +683,9 @@ def read(d, part, rows, clock, had=(), ask_again=False, spare=None, cast=()):
         said_ = [_t(w, 120) for w in x.get("who") or [] if _t(w)] if isinstance(x.get("who"), list) else []
         who = list(dict.fromkeys(n for w in said_ for n in names.get(w.casefold(), []))); unknown = [w for w in said_ if w.casefold() not in names]; strange += [w for w in unknown if not CROWD.search(w)]
         also = list(dict.fromkeys([by[n]["called"] for n in who[4:]] + unknown))      # a clip holds four: whoever more is there stands in the scene's words
+        if thing := named_thing(spoken, first):      # 1 Jan 2027: the voice said the phone was charged to a hundred percent, and no painting held a phone
+            if thing[1] not in first: first = f"{first.rstrip('. ')}. In plain sight: {thing[1]}."
+            if not thing[2]: log(f"a flowing film: scene {s['n']} turns on a {thing[0]} its picture did not hold: it is ordered with it", "INFO")
         if place and tail: place += NOW + _t(tail, NOW_MOST)      # whoever hands back a scene that stands keeps what is different there
         out.append({**s, "place": place, "who": who[:4], **({"also": also} if also else {}),
                     "view": _t(x.get("view"), 120), "first": first, "goes": steps, "hits": sorted(hits, key=lambda h: h["t"])[:HITS_MOST]})
