@@ -771,6 +771,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/wa.py | The WhatsApp control room: interactive buttons inside the 24-hour window, the approved template outside it, and inbound owner messages. |
 | whatifs/wholefilm.py | A film that is up already is finished without a hand, and counts as whole only when YouTube shows every part of it (his items 1195, 1200). |
 | whatifs/wholelook.py | THE WHOLE LOOK: every film counted in all its parts at once, what it never uses, and the floors that hold it. |
+| whatifs/whomoved.py | Who moved each second of a painted film, laid over where its viewers left: one list a film, kept with its numbers, and one plain fact for the writer after three films. |
 | whatifs/wordcheck.py | One free word check of a form D Short before its voice: words that hurt us, and a title we studied. |
 | whatifs/wordplace.py | WHERE A LOUD WORD OF OURS STANDS: where the picture is empty, never on a face, in a colour that is not the one behind it. |
 | whatifs/worlds.py | A season of many worlds (27 Dec 2026): every idea is a WORLD joined with an ENGINE; the cards, the worlds of an idea, which worlds are hungry, the taking and the resting. |
@@ -848,6 +849,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/sweep.py | Episode-id sweep: runs the whole fake pipeline once per FIXED episode id (the fake pipeline is seeded by the id) and writes one RESULT line per id; every hold, crash or warning class it shows is a fault to trace. |
 | tools/tree_seen.py | Tree seen: answers whether a successful Checks run already tested this commit's exact tree, so a commit on main is not tested twice. |
 | tools/ugly_film.py | The ugly film of a story as a silent film to watch. |
+| tools/who_moved.py | Who moved each second of a painted film, and where its viewers left - read only, no key needed for a script file, Rs 0. |
 | tools/yearlife.py | A coarse year of the pipeline with the real commands, a moved clock and stand-ins (WI_FAKE=1), a visit every six hours, no network. |
 
 ## 10. Knowledge Palace (`whatifs/org/palace.py`)

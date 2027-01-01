@@ -81,6 +81,12 @@ def maker_of(path, own=""):
     m = re.fullmatch(r"moved_(clip_[a-z0-9_]+?)_[pvo][0-9a-f]{10}_[0-9]+[.]mp4", os.path.basename(str(path))); return own or (m[1] if m else "")
 
 
+def mover(c):
+    """K68: who made a clip that is kept, from its own row in the film's paper: "own" or the bought maker's name ("by"), "bought" = Google's ("great"), "machine" = the film machine; "unknown" = a row older than both marks."""
+    c = c if isinstance(c, dict) else {}
+    return str(c.get("by") or ("bought" if c.get("great") else "machine" if c.get("soft") or c.get("great") is False else "unknown"))      # a soft clip was never Google's (paintalive.order)
+
+
 def own_stands(): return OWN in list_() and _own() is not None
 
 
