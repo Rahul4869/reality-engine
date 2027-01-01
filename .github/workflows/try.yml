@@ -1,0 +1,38 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p out; pip install -q pytest-xdist; export WI_FAKE=1 PYTHONUTF8=1; F=$(grep -lE \"governor|costguard|flowplan|paintalive|scenecut|comicidea|comicfilm|finance|eyemend|paintpage|scenedirector|lookfirst|daytwo\" tests/test_*.py | sort | awk 'NR%2==1'); python -m pytest -q --tb=short -n \"$(nproc)\" --dist loadfile $F tests/test_ownmoney_2jan.py > out/t.txt 2>&1; grep \"^FAILED\\|^ERROR\\|^E  \\|passed\\|failed\" out/t.txt | cut -c1-260 | tail -60"
+          - "mkdir -p out; pip install -q pytest-xdist; export WI_FAKE=1 PYTHONUTF8=1; F=$(grep -lE \"governor|costguard|flowplan|paintalive|scenecut|comicidea|comicfilm|finance|eyemend|paintpage|scenedirector|lookfirst|daytwo\" tests/test_*.py | sort | awk 'NR%2==0'); python -m pytest -q --tb=short -n \"$(nproc)\" --dist loadfile $F > out/t.txt 2>&1; grep \"^FAILED\\|^ERROR\\|^E  \\|passed\\|failed\" out/t.txt | cut -c1-260 | tail -60"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
