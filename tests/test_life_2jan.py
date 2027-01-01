@@ -106,3 +106,20 @@ def test_a_ring_opens_round_a_face_and_never_over_it():
     for f in rings:
         for h in p["heads"]:
             if np.hypot(h["at"][0] - f["at"][0], (h["at"][1] - f["at"][1]) * 9 / 16) < h["r"]: assert f["r0"] >= 1.1 * h["r"]
+
+
+def test_the_camera_is_on_its_way_and_never_too_fast_to_read():
+    heads = [{"who": "A", "at": [.3, .5], "r": .05, "mouth": None}]; shot = lambda at, a, b: {"at": at, "cam": [[0.0, *a, 0.0, "io"], [1.0, *b, 0.0, "lin"]], "fx": [], "acts": []}; near = lambda s: np.log(s["cam"][1][3] / s["cam"][0][3])
+    S = [shot(0.0, (.5, .5, 1.0), (.5, .5, 1.0)), shot(1.5, (.35, .5, 1.8), (.35, .5, 1.8))]; R._going(S, 3.0, {"heads": heads}, 16 / 9, 2.9, False)
+    for s in S: assert abs(near(s)) > .1 or abs(s["cam"][1][1] - s["cam"][0][1]) > .05
+    F = [shot(0.0, (.5, .5, 2.6), (.5, .5, 1.0))]; R._going(F, .9, {"heads": []}, 16 / 9, 2.9, False); assert abs(near(F[0])) < .33
+    for s in S:
+        for k in s["cam"]: assert not R._cut_heads_count(k, heads, 16 / 9)
+
+
+def test_no_crowd_stands_there_without_its_faces():
+    crowd = [.17, .19, .34, .13]; low = [0, .335, .47, 2.0, 0, "io"]
+    assert R._faceless(low, crowd) > .4 and not R._faceless([0, .5, .5, 1.0, 0, "io"], crowd) and not R._faceless([0, .7, .6, 2.9, 0, "io"], crowd) and not R._faceless(low, None)
+    item = R._clean_item({"id": "a", "ok": True, "heads": [], "recipe": "stare", "crowd": crowd}, {"scene": "a"}); assert item["crowd"] == crowd
+    assert "crowd" not in R._clean_item({"id": "a", "ok": True, "heads": [], "recipe": "stare", "crowd": None}, {"scene": "a"})
+    worst = lambda c: max(R._faceless(k, crowd) for s in R.plan(scene(), eye(recipe="blow", second="blow", **({"crowd": c} if c else {})))["shots"] for k in (s["cam"][0], s["cam"][-1])); assert worst(crowd) <= worst(None)
