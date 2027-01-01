@@ -145,7 +145,13 @@ def test_acting_in_name_only_is_refused_and_every_report_says_how_far_they_acted
     e = eye("still")
     for p in e["people"]: p.update(eyes=[], brows=[], mouth=None, feels="calm", becomes="calm")
     rep = _again(d, n, "own_dull", "The wind is quiet.", e); assert rep["act"] == "still", rep["why"]
-    _run(d, "auto.py", d, "own_dull", os.path.join(d, "dull.mp4")); rep = json.load(open(os.path.join(d, "dull.report.json"))); assert "nobody would act" in rep["refused"] and not rep["movement"] and not os.path.exists(os.path.join(d, "dull.mp4")), rep["acted"]
+    _run(d, "auto.py", d, "own_dull", os.path.join(d, "dull.mp4")); rep = json.load(open(os.path.join(d, "dull.report.json"))); assert "nobody's face would change" in rep["refused"] and not rep["movement"] and not os.path.exists(os.path.join(d, "dull.mp4")), rep["acted"]
+
+
+def test_a_deed_too_small_for_a_phone_is_refused(room):
+    """1 Jan 2027: a fist that was up already and went a finger's breadth, children who were drawn no closer: the deed has its own measure."""
+    d, n = room; e = eye("draw_close", (380, 230)); rep = _again(d, n, "own_far", "One draws the other closer.", e); assert rep["act"] == "draw_close", rep["why"]
+    _run(d, "auto.py", d, "own_far", os.path.join(d, "far.mp4")); rep = json.load(open(os.path.join(d, "far.report.json"))); assert "too small to be seen" in rep["refused"] and not os.path.exists(os.path.join(d, "far.mp4"))      # nobody is in the arms of the one who draws
 
 
 def test_a_joint_outside_the_outline_is_a_no(room):
@@ -277,7 +283,7 @@ def test_an_upright_picture_moves_by_the_same_program(tmp_path):
 
 def test_a_short_moves_for_nothing_only_when_nearly_all_of_it_is_ours(setting, monkeypatch):
     from whatifs import flowplan as FP, paintalive as PA
-    monkeypatch.setattr(FP, "words", lambda s, *a, **k: s["says"]); mine, other = {"flow": {}, "secs": 4.0, "says": "She laughs."}, {"flow": {}, "secs": 4.0, "says": "She falls."}; setting("OWN_MOVE_ON", "TRUE"); setting("MOVERS", "own,modal")
+    monkeypatch.setattr(FP, "words", lambda s, *a, **k: s["says"]); mine, other = {"flow": {"deed": "x"}, "secs": 4.0, "says": "She laughs."}, {"flow": {"deed": "x"}, "secs": 4.0, "says": "She falls."}; setting("OWN_MOVE_ON", "TRUE"); setting("MOVERS", "own,modal")
     monkeypatch.setattr(OM, "UPRIGHT", False); assert PA.free_up("F", [mine] * 7) is False and not MV.takes(MV.OWN, _job("She laughs.", w=480, h=832))      # before the blind look no upright painting is ours
     monkeypatch.setattr(OM, "UPRIGHT", True); assert PA.free_up("F", [mine] * 7) is True is PA.free_up("F", [mine] * 6 + [other]) and PA.free_up("F", [mine] * 5 + [other]) is PA.free_up("F", [mine] * 7 + [None, None]) is PA.free_up("F", []) is PA.free_up("F") is False
     setting("OWN_MOVE_ON", "FALSE"); assert PA.free_up("F", [mine] * 7) is False; setting("OWN_MOVE_ON", "TRUE"); monkeypatch.setattr(FP, "words", lambda *a, **k: 1 / 0); assert PA.free_up("F", [mine]) is False
