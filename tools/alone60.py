@@ -139,11 +139,12 @@ def flowing():
 
 
 def why_short(life, SCN, now, got):
-    """Which rule holds the second and the third Short of a film whose day has come: one line an hour and film in why.txt, the figures beside each rule. It reads only."""
+    """Which rule holds the second and the third Short of a film whose day has come: a line every third hour and film in why.txt, the figures beside each rule. It reads only."""
     import datetime as dt
     from whatifs import comicfilm as CF, flowplan as FP, governor as G, monday as MON, setfilm as SF, shown as SHOWN
     from whatifs.core import now_utc
     book = os.path.join(life.dir, "why.txt"); now = now or now_utc()
+    if now.hour % 3: return      # the sums read the whole month: eight times a day is enough
     try:
         old = open(book, encoding="ascii").read() if os.path.exists(book) else ""
         for r in SCN.films(now):
