@@ -2993,7 +2993,7 @@ def _face_seat(path, size, shift, alone, box=None):
 
 
 def stain_rule(text):
-    """Job 117 lesson 8 (the one rule for the painted and the flowing film): an order that names a food stain or a spill says it is small and orange-brown, never red; a colour word red before such a stain becomes orange-brown."""
+    """Job 117 lesson 8 (the one rule for the painted and the flowing film, said as the order leaves: paintbuy.buy_sheet): an order that names a food stain or a spill says it is small and orange-brown, never red; a colour word red before such a stain becomes orange-brown."""
     t = str(text or "")
     if not FOOD_STAIN.search(t): return t
     t = RED_NEAR.sub(lambda m: "orange-brown" + m.group(2), t)
@@ -3058,7 +3058,7 @@ def order(sheet):
             text = _force_sentence(role, fword)
         lines.append(f"field {i + 1} ({spot}): {nm} - {text}")
     lines.append(PAINT_STYLE if (is_moment or kind not in ("place", "things")) else PAINT_STYLE.replace(", hair and cloth in motion, big open faces with their whole feeling", ""))      # nobody lives in a place: a word of faces there paints one
-    return stain_rule("\n".join(lines))      # job 117 lesson 8
+    return "\n".join(lines)
 
 
 def _point(v):

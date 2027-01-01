@@ -1,4 +1,5 @@
 """Job 117: eight lessons of a hand-made film, each with a test that is red without it. Offline; every word, name and number here is made up."""
+import hashlib
 import os
 
 import pytest
@@ -114,12 +115,45 @@ def test_a_food_stain_is_ordered_small_and_orange_brown_never_red():
     for t in ("red cars jam the road", "a wave splashes over the boat", "a window of stained glass"): assert PP.stain_rule(t) == t      # no food, no stain
 
 
-def test_both_orders_of_a_picture_say_the_stain_rule():
-    import inspect
-    from whatifs import flowplan as FP, paintplan as PP
-    assert "stain_rule(" in inspect.getsource(PP.order) and "PP.stain_rule(" in inspect.getsource(FP.order)
-    sheet = {"kind": "things", "of": "a kitchen", "look": "a spilled bowl of soup on the floor", "fields": [{"n": 1, "what": "soup spilled on the floor"}]}
-    assert PP.STAIN_RULE in PP.order(sheet)
+@pytest.fixture
+def kitchen(monkeypatch, tmp_path, setting):
+    """A sheet of an older program whose order names a stain, its store and its painter stood in."""
+    from PIL import Image
+    from whatifs import paintbuy as PB, sellers as SL, skins as SKN
+    setting("PAINT_FINE_ON", "FALSE"); sent, store = [], {}
+    def paint(kind, text, ep, path, refs=(), **k): sent.append(text); Image.new("RGB", (64, 64)).save(path); return path
+    def fetch(name, path):
+        if name not in store: return False
+        with open(path, "wb") as f: f.write(store[name])
+        return True
+    monkeypatch.setattr(SL, "buy", paint); monkeypatch.setattr(SKN, "_fetch", fetch); monkeypatch.setattr(SKN, "_keep", lambda *a: None)
+    monkeypatch.setattr(PB, "_old_paid", lambda *a: False); monkeypatch.setattr(PB, "_unfit", lambda *a: "")
+    p = {"id": "SCSTAIN", "title": "t"}; sheet = {"id": "cook", "kind": "things", "of": "a kitchen", "text": "field 1: red sauce splashes over her apron"}
+    go = lambda: PB.buy_sheet(p, sheet, wd=str(tmp_path), skip_pays=True, paper=p)
+    return type("K", (), dict(go=staticmethod(go), sent=sent, store=store, sheet=sheet, old=PB.kept_name("SCSTAIN", "cook", hashlib.md5(sheet["text"].encode()).hexdigest()[:8]), setting=staticmethod(setting), mp=monkeypatch))
+
+
+def test_an_order_says_the_stain_rule_as_it_leaves(kitchen):
+    from whatifs import paintplan as PP
+    assert kitchen.go() and len(kitchen.sent) == 1 and PP.STAIN_RULE in kitchen.sent[0] and "orange-brown sauce" in kitchen.sent[0]
+
+
+def test_a_sheet_painted_before_the_rule_is_fetched_and_never_bought_again(kitchen):
+    kitchen.store[kitchen.old] = b"the painting the older program paid for"      # kept under the key of the words as the older program hashed them
+    with open(kitchen.go(), "rb") as f: assert f.read() == kitchen.store[kitchen.old]
+    assert kitchen.sent == []
+
+
+def test_an_order_out_since_before_the_rule_is_read_under_its_own_name(kitchen):
+    from whatifs import sellers as SL
+    read = []; kitchen.setting("PICTURE_HALF_PRICE_ON", "TRUE")
+    kitchen.mp.setattr(SL, "pic_later_active", lambda *a, **k: True); kitchen.mp.setattr(SL, "pic_known", lambda slot: slot == "SCSTAIN|sheet|cook|0")
+    def later(kind, text, ep, path, name="", slot="", **k):
+        read.append((name, slot))
+        with open(path, "wb") as f: f.write(b"x")
+        return path
+    kitchen.mp.setattr(SL, "picture_later", later)
+    assert kitchen.go() and read == [(kitchen.old, "SCSTAIN|sheet|cook|0")] and kitchen.sent == []
 
 
 import subprocess      # noqa: E402

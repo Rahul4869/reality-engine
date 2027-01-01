@@ -410,7 +410,8 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
     if not sid or not text:
         log("no painted sheet is bought: the sheet has no id or no order", "WARN", ep); return None
     folder = _wd(fid, wd); key = order_key(sheet, refs); name = kept_name(ep, sid, key); dest = os.path.join(folder, sheet_name(ep, sid))
-    from whatifs import skins as SK
+    from whatifs import paintplan as PP, skins as SK
+    text = PP.stain_rule(text)      # job 117 lesson 8: said as the order leaves and never part of its key, so that a sheet painted or ordered before the rule is still the same sheet
     if not force:
         if os.path.exists(dest):
             if _key_of(dest) in ("", key):
