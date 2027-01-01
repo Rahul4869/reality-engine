@@ -5251,8 +5251,8 @@ def _first_next(now):
     """Job 98: may what would be begun now (begin, in its order) take the month's last place before the 25th? A hit's next part, or a film that is paid for already and only waited."""
     try:
         if _owed() or _again_due(now) or _hit_next(): return True
-        if _line() or _ready(): return False
-        if P := _ordered(): return bool(P[0].get("first"))
+        if _line() or any(not old_paper(d) for d in _ready()): return False      # Job 105: a paper begin() gives back is passed over, as begin() does
+        if d := next((d for d in _ordered() if not old_paper(d)), None): return bool(d.get("first"))
         w = [x for x in ideas(now) if not x[1].get("laid")]; return bool(w and w[0][1].get("first"))
     except Exception as x: log(f"comic films: whether a hit's next part is next was not read: {scrub(x)[:120]}", "WARN"); return False
 
@@ -5272,7 +5272,7 @@ def room(now):
     if begun(now) >= G.comic_month(now) > 0:      # Job 98: in a full month ONE film more, a hit's next part, where the money carries it: the number is no ceiling for it, the money is
         if _owed() or _again_due(now) or not _first_next(now) or any(d.get("above") and (t := parse_iso(d.get("begun") or r.get("ts"))) and (t.year, t.month) == (now.year, now.month) for r, d in P): return False
         return week < week_most(now) and not FCT.held(now) and not _full_by_hand() and not _voice_rest(now) and (not S("PAINTED_ON", bool) or PA.affordable()) and G.one_more_film(now) and not _our_stop(now)
-    if begun(now) == G.comic_month(now) - 1 and now.day < LAST_PLACE_DAY and not _first_next(now): return False      # Job 98: until the 25th the month's last place is kept for a hit's next part
+    if begun(now) == G.comic_month(now) - 1 > 0 and now.day < LAST_PLACE_DAY and not _first_next(now): return False      # Job 98: until the 25th the month's last place is kept for a hit's next part (Job 105: not a month's only place)
     return begun(now) < G.comic_month(now) and week < week_most(now) and not FCT.held(now) and not _full_by_hand() and not _voice_rest(now) and (not S("PAINTED_ON", bool) or PA.affordable()) and (not G.long_first() or G.films_now(now) > 0) and not _our_stop(now)      # never one the money, fal's purse and the machine cannot carry whole
 
 def run(now=None, hand=False):
