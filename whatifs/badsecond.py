@@ -5,6 +5,7 @@
 import json, os, re, shutil, subprocess
 
 from whatifs.core import S, iso, log, scrub, store
+from whatifs import truecolour as TC
 
 DIR, BASE = "covered", "base.mp4"      # in the film's work folder: the clips that cover, and the film as it was before them
 NEAR_S, LEAST_S = 0.5, 0.2             # a look names a whole second: the shot at it, and a neighbour that reaches this far into that second
@@ -186,7 +187,7 @@ def compose(base, out, parts):
     for k, z in enumerate(parts, 1):
         graph.append(f"[{k}:v]scale={w}:{h},setsar=1,setpts=PTS-STARTPTS+{z['a']:.4f}/TB[c{k}];[{last}][c{k}]overlay=eof_action=repeat:enable='gte(t,{z['a'] - .001:.4f})*lt(t,{z['b'] - .001:.4f})'[v{k}]"); last = f"v{k}"
     tmp = out + ".covering.mp4"
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", base, *[x for z in parts for x in ("-i", z["clip"])], "-filter_complex", ";".join(graph), "-map", f"[{last}]", "-map", "0:a?", "-c:v", "libx264",
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", base, *[x for z in parts for x in ("-i", z["clip"])], "-filter_complex", ";".join(graph), "-map", f"[{last}]", "-map", "0:a?", "-c:v", "libx264", *TC.TAGS,
                     "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "copy", *SH.CLEAN, "-movflags", "+faststart", tmp], check=True, timeout=2400)
     if abs(_probe(tmp)[2] - secs) > 0.25: raise RuntimeError("the covered file has another length")
     os.replace(tmp, out); return out
@@ -196,7 +197,7 @@ def joined(film, parts, out):
     """The covered stretches of the finished film one after another, with their sound: what the one small look is shown."""
     graph = "".join(f"[0:v]trim={z['a']:.4f}:{z['b']:.4f},setpts=PTS-STARTPTS,scale=1280:720[v{k}];[0:a]atrim={z['a']:.4f}:{z['b']:.4f},asetpts=PTS-STARTPTS[a{k}];" for k, z in enumerate(parts))
     graph += "".join(f"[v{k}][a{k}]" for k in range(len(parts))) + f"concat=n={len(parts)}:v=1:a=1[v][a]"
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", film, "-filter_complex", graph, "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-c:a", "aac", "-b:a", "96k", out], check=True, timeout=900)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", film, "-filter_complex", graph, "-map", "[v]", "-map", "[a]", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "28", "-c:a", "aac", "-b:a", "96k", out], check=True, timeout=900)
     return out
 
 
@@ -351,7 +352,7 @@ def redraw(p, wd, silent, total, wrong):
         takes = keep + [(k, 0.0, b - a) for k, (a, b, _c) in enumerate(parts, 1)]
         graph = "".join(f"[{k}:v]trim={a:.4f}:{b:.4f},setpts=PTS-STARTPTS,scale={OM.H}:{OM.W},setsar=1,fps={OM.FPS},format=yuv420p[v{n}];" for n, (k, a, b) in enumerate(takes)) + "".join(f"[v{n}]" for n in range(len(takes)))
         out = os.path.join(wd, "silent_again.mp4")
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, *[x for _a, _b, c in parts for x in ("-i", c)], "-filter_complex", graph + f"concat=n={len(takes)}:v=1:a=0[v]", "-map", "[v]", "-c:v", "libx264", "-preset", "medium", "-crf", "18", out], check=True, timeout=1200)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, *[x for _a, _b, c in parts for x in ("-i", c)], "-filter_complex", graph + f"concat=n={len(takes)}:v=1:a=0[v]", "-map", "[v]", "-c:v", "libx264", *TC.TAGS, "-preset", "medium", "-crf", "18", out], check=True, timeout=1200)
         os.replace(out, silent)
     except Exception as e:
         log(f"Short {p.get('id')}: it was not drawn once more ({type(e).__name__}: {scrub(e)[:120]})", "WARN", p.get("id"))

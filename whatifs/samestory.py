@@ -61,7 +61,7 @@ def seven(a, b):
         x, y = a.get(f), b.get(f)
         if not x or not y: return False
         if f in ("opening", "world", "colours"): return x == y
-        p, q = SS.own(x), SS.own(y); return bool(p and q) and len(p & q) / min(len(p), len(q)) >= SEVEN_SHARE - 1e-9
+        p, q = SS.own(x), SS.own(y); return bool(p and q) and len(p & q) >= min(2, len(p), len(q)) and len(p & q) / min(len(p), len(q)) >= SEVEN_SHARE - 1e-9      # one word in common makes no two sentences the same
     return [f for f in SEVEN if one(f)]
 
 
