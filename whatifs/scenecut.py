@@ -87,13 +87,6 @@ def _machine_short(now):
     """Is the month's machine money all needed by the films still to come?"""
     from whatifs import governor as G, paintalive as PA
     return bool(PA.by_machine() and G.long_first() and PA.month_usd_left()[1] < G.long_kept(now) * (PA.FILM_USD + PA.SHORT_USD) + PA.SHORT_USD)
-
-def _held(lid, st):
-    """Job 105: in a month whose machine the long films and their Shorts share, a film's 2nd and 3rd piece are begun only while strangers watch it (the film or its first piece past
-    AGAIN_VIEWS). No road moves a Short without an order of its own to the machine (paintalive.phone lends the film's clips only after one), and that order's dollars are another film's."""
-    from whatifs import governor as G, paintalive as PA
-    good = [x for x in st["made"] if not x.get("failed")]
-    return bool(good and PA.by_machine() and G.long_first() and views(lid) < AGAIN_VIEWS and views(good[0]["ep"]) < AGAIN_VIEWS)
 def short_eps():
     """The Shorts made or in the making (their records' ids): what they took of the month's machine is theirs, never the long films'."""
     try: return {str(x.get("ep")) for i in {str(r.get("id")) for r in ST.rows(KIND)} for st in [_state(i)] for x in st["made"] + [st.get("now") or {}] if x.get("ep")}
@@ -1750,7 +1743,7 @@ def post_wait(row, now=None):
 def due(now=None, but=()):
     """The long film a scene job would work on now, "" = none. Respects SCENE_SHORTS (0..3).
     1st Short when public; the 2nd and 3rd when SCENE_SHORTS allows them and their posting day has come (AFTER_D: 3 and 5 days after the film went public), never waiting for views
-    (Job 88), but in a shared machine month only for a film strangers watch (Job 105, _held); a 1st that passed AGAIN_VIEWS lets the next be made early (it still posts on its day)."""
+    (Job 88); a 1st that passed AGAIN_VIEWS lets the next be made early (it still posts on its day)."""
     if not on(): return ""
     from whatifs import manage as MG, shown as SHOWN
     if MG.paused(): return ""
@@ -1760,7 +1753,7 @@ def due(now=None, but=()):
         lid = LC.scene_for()      # JOB K15 door 0, first change: a scene Short of the film nobody was shown, with its link, before the standing order
         if lid and lid not in but and lid in {str(r["id"]) for r in films(now)}:
             st = _state(lid)      # a film with nothing left to cut must not hold up every other; the extra Shorts it earned keep their own guards below
-            if not _rests(st, now) and (st["now"] or not st["no"] and sum(1 for x in st["made"] if not x.get("failed")) < room(now) and not _held(lid, st)): return lid
+            if not _rests(st, now) and (st["now"] or not st["no"] and sum(1 for x in st["made"] if not x.get("failed")) < room(now)): return lid
     except Exception: pass
     cap = room(now)
     all_ = {str(r.get("id")) for r in ST.rows(KIND)}; rows = [r for r in films(now) if str(r["id"]) not in but and not _rests(_state(str(r["id"])), now)]
@@ -1774,7 +1767,7 @@ def due(now=None, but=()):
     if cap >= 2:
         for lid in got:
             st = _state(lid); good = [x for x in st["made"] if not x.get("failed")]
-            if st["no"] or not 1 <= len(good) < cap or _held(lid, st): continue
+            if st["no"] or not 1 <= len(good) < cap: continue
             pub = SHOWN.public_hour(by_id[lid], now)
             if (pub is not None and now >= pub + dt.timedelta(days=AFTER_D[len(good)])) or views(good[0]["ep"]) >= AGAIN_VIEWS:
                 return lid
