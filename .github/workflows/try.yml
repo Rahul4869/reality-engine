@@ -1,0 +1,38 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "pip install -q pyyaml python-docx; mkdir -p out; printf '%s\\n' \"LAB=Jtoday0 ONE=1 PLAN=-12.5 BILL=24 DIRHALF=48 MUSIC5=12.5 MON=1 START=2 DIR5=110 STOCK=60 ZZ='COMIC_FILMS_MONTH=15;COMIC_WEEK_FIRST=4;COMIC_WEEK_THEN=4;SHORTS_BESIDE_LONG=30;SCENE_SHORTS_MONTH=30;PAINT_GREAT_CLIPS=2;PAINT_PAGE=6;PAINT_MEND_PAGE=TRUE;MORE_TITLES_ON=FALSE;MOVERS=modal, clip_mischief480_wide_5s, clip_longcat480_wide_5s'\" \"LAB=Jmend0 ONE=1 PLAN=-12.5 BILL=24 DIRHALF=48 MUSIC5=12.5 MON=1 START=2 DIR5=110 STOCK=60 MEND=1 ZZ='COMIC_FILMS_MONTH=15;COMIC_WEEK_FIRST=4;COMIC_WEEK_THEN=4;SHORTS_BESIDE_LONG=30;SCENE_SHORTS_MONTH=30;PAINT_GREAT_CLIPS=2;PAINT_PAGE=6;PAINT_MEND_PAGE=TRUE;MORE_TITLES_ON=FALSE;MOVERS=modal, clip_mischief480_wide_5s, clip_longcat480_wide_5s'\" \"LAB=Jtodayh ONE=1 PLAN=-12.5 BILL=24 DIRHALF=48 MUSIC5=12.5 MON=1 START=2 DIR5=110 STOCK=60 OWN=0.5 ZZ='COMIC_FILMS_MONTH=15;COMIC_WEEK_FIRST=4;COMIC_WEEK_THEN=4;SHORTS_BESIDE_LONG=30;SCENE_SHORTS_MONTH=30;PAINT_GREAT_CLIPS=2;PAINT_PAGE=6;PAINT_MEND_PAGE=TRUE;MORE_TITLES_ON=FALSE;MOVERS=modal, clip_mischief480_wide_5s, clip_longcat480_wide_5s'\" \"LAB=Jmendh ONE=1 PLAN=-12.5 BILL=24 DIRHALF=48 MUSIC5=12.5 MON=1 START=2 DIR5=110 STOCK=60 MEND=1 OWN=0.5 ZZ='COMIC_FILMS_MONTH=15;COMIC_WEEK_FIRST=4;COMIC_WEEK_THEN=4;SHORTS_BESIDE_LONG=30;SCENE_SHORTS_MONTH=30;PAINT_GREAT_CLIPS=2;PAINT_PAGE=6;PAINT_MEND_PAGE=TRUE;MORE_TITLES_ON=FALSE;MOVERS=modal, clip_mischief480_wide_5s, clip_longcat480_wide_5s'\" \"LAB=Jmendq ONE=1 PLAN=-12.5 BILL=24 DIRHALF=48 MUSIC5=12.5 MON=1 START=2 DIR5=110 STOCK=60 MEND=1 OWN=0.75 ZZ='COMIC_FILMS_MONTH=15;COMIC_WEEK_FIRST=4;COMIC_WEEK_THEN=4;SHORTS_BESIDE_LONG=30;SCENE_SHORTS_MONTH=30;PAINT_GREAT_CLIPS=2;PAINT_PAGE=6;PAINT_MEND_PAGE=TRUE;MORE_TITLES_ON=FALSE;MOVERS=modal, clip_mischief480_wide_5s, clip_longcat480_wide_5s'\" \"LAB=Jmend0then5 ONE=1 PLAN=-12.5 BILL=24 DIRHALF=48 MUSIC5=12.5 MON=1 START=2 DIR5=110 STOCK=60 MEND=1 ZZ='COMIC_FILMS_MONTH=15;COMIC_WEEK_FIRST=4;COMIC_WEEK_THEN=5;SHORTS_BESIDE_LONG=30;SCENE_SHORTS_MONTH=30;PAINT_GREAT_CLIPS=2;PAINT_PAGE=6;PAINT_MEND_PAGE=TRUE;MORE_TITLES_ON=FALSE;MOVERS=modal, clip_mischief480_wide_5s, clip_longcat480_wide_5s'\" \"LAB=Jmend0seen ONE=1 PLAN=-12.5 BILL=24 DIRHALF=48 MUSIC5=12.5 MON=1 START=2 DIR5=110 STOCK=60 MEND=1 VIEWS=2000 ZZ='COMIC_FILMS_MONTH=15;COMIC_WEEK_FIRST=4;COMIC_WEEK_THEN=4;SHORTS_BESIDE_LONG=30;SCENE_SHORTS_MONTH=30;PAINT_GREAT_CLIPS=2;PAINT_PAGE=6;PAINT_MEND_PAGE=TRUE;MORE_TITLES_ON=FALSE;MOVERS=modal, clip_mischief480_wide_5s, clip_longcat480_wide_5s'\" > jobs.txt; i=0; while IFS= read -r j; do i=$((i+1)); while [ $(jobs -rp | wc -l) -ge 3 ]; do sleep 5; done; (eval \"export $j\"; timeout 3000 python -u -m pytest -q -s -p no:cacheprovider --tb=short --basetemp bt_$i tests/test_zz4_walk.py > out/$LAB.txt 2>&1) & done < jobs.txt; wait; grep -h '^ZZ\\|^E  \\|passed\\|failed\\|rror' out/*.txt | cut -c1-900"
+          - "pip install -q pyyaml python-docx; mkdir -p out; printf '%s\\n' \"LAB=Ftoday0 ONE=1 PLAN=-12.5 BILL=24 DIRHALF=48 MUSIC5=12.5 MON=2 STOCK=45 ZZ='COMIC_FILMS_MONTH=16;COMIC_WEEK_FIRST=4;COMIC_WEEK_THEN=4;SHORTS_BESIDE_LONG=30;SCENE_SHORTS_MONTH=30;PAINT_GREAT_CLIPS=2;PAINT_PAGE=6;PAINT_MEND_PAGE=TRUE;MORE_TITLES_ON=FALSE;MOVERS=modal, clip_mischief480_wide_5s, clip_longcat480_wide_5s'\" \"LAB=Fmend0 ONE=1 PLAN=-12.5 BILL=24 DIRHALF=48 MUSIC5=12.5 MON=2 STOCK=45 MEND=1 ZZ='COMIC_FILMS_MONTH=16;COMIC_WEEK_FIRST=4;COMIC_WEEK_THEN=4;SHORTS_BESIDE_LONG=30;SCENE_SHORTS_MONTH=30;PAINT_GREAT_CLIPS=2;PAINT_PAGE=6;PAINT_MEND_PAGE=TRUE;MORE_TITLES_ON=FALSE;MOVERS=modal, clip_mischief480_wide_5s, clip_longcat480_wide_5s'\" \"LAB=Ftodayh ONE=1 PLAN=-12.5 BILL=24 DIRHALF=48 MUSIC5=12.5 MON=2 STOCK=45 OWN=0.5 ZZ='COMIC_FILMS_MONTH=16;COMIC_WEEK_FIRST=4;COMIC_WEEK_THEN=4;SHORTS_BESIDE_LONG=30;SCENE_SHORTS_MONTH=30;PAINT_GREAT_CLIPS=2;PAINT_PAGE=6;PAINT_MEND_PAGE=TRUE;MORE_TITLES_ON=FALSE;MOVERS=modal, clip_mischief480_wide_5s, clip_longcat480_wide_5s'\" \"LAB=Fmendh ONE=1 PLAN=-12.5 BILL=24 DIRHALF=48 MUSIC5=12.5 MON=2 STOCK=45 MEND=1 OWN=0.5 ZZ='COMIC_FILMS_MONTH=16;COMIC_WEEK_FIRST=4;COMIC_WEEK_THEN=4;SHORTS_BESIDE_LONG=30;SCENE_SHORTS_MONTH=30;PAINT_GREAT_CLIPS=2;PAINT_PAGE=6;PAINT_MEND_PAGE=TRUE;MORE_TITLES_ON=FALSE;MOVERS=modal, clip_mischief480_wide_5s, clip_longcat480_wide_5s'\" \"LAB=Fmendq ONE=1 PLAN=-12.5 BILL=24 DIRHALF=48 MUSIC5=12.5 MON=2 STOCK=45 MEND=1 OWN=0.75 ZZ='COMIC_FILMS_MONTH=16;COMIC_WEEK_FIRST=4;COMIC_WEEK_THEN=4;SHORTS_BESIDE_LONG=30;SCENE_SHORTS_MONTH=30;PAINT_GREAT_CLIPS=2;PAINT_PAGE=6;PAINT_MEND_PAGE=TRUE;MORE_TITLES_ON=FALSE;MOVERS=modal, clip_mischief480_wide_5s, clip_longcat480_wide_5s'\" \"LAB=Jmend0plain ONE=1 PLAN=-12.5 BILL=24 DIRHALF=48 MUSIC5=12.5 MON=1 START=2 DIR5=110 STOCK=60 MEND=1 BILL=24 PLAN=0 DIR5=0 DIRHALF=0 MUSIC5=0 ZZ='COMIC_FILMS_MONTH=15;COMIC_WEEK_FIRST=4;COMIC_WEEK_THEN=4;SHORTS_BESIDE_LONG=30;SCENE_SHORTS_MONTH=30;PAINT_GREAT_CLIPS=2;PAINT_PAGE=6;PAINT_MEND_PAGE=TRUE;MORE_TITLES_ON=FALSE;MOVERS=modal, clip_mischief480_wide_5s, clip_longcat480_wide_5s'\" > jobs.txt; i=0; while IFS= read -r j; do i=$((i+1)); while [ $(jobs -rp | wc -l) -ge 3 ]; do sleep 5; done; (eval \"export $j\"; timeout 3000 python -u -m pytest -q -s -p no:cacheprovider --tb=short --basetemp bt_$i tests/test_zz4_walk.py > out/$LAB.txt 2>&1) & done < jobs.txt; wait; grep -h '^ZZ\\|^E  \\|passed\\|failed\\|rror' out/*.txt | cut -c1-900"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
