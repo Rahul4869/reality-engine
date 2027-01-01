@@ -3,7 +3,7 @@
     python tools/lock.py hear WAV        what the pipeline's own speech reader hears in a file; exit 1 when it hears nothing
     python tools/lock.py speak FLAC      two seconds of speech by the pipeline's own voice model (the spoken test file)
 It changes nothing in the repository by itself. Python's standard library only, so that it runs before anything is installed."""
-import glob, json, os, re, subprocess, sys
+import glob, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); FILE = "constraints.txt"
 CPU = "https://download.pytorch.org/whl/cpu"
