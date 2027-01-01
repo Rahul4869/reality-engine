@@ -106,3 +106,35 @@ def test_a_film_not_public_at_the_short_s_hour_has_no_pointer(yt_only):
     script, voice = film(); p = short()
     t = FT.plan(LID, {"made": []}, p, {"id": LID, "yt_id": "v"}, script, voice, "/x", 27.6, now=NOW, ask=lambda *a: {"pick": 0}, moves=lambda *a: 9.0, status="private")
     assert not t.get("way") and FT.small(p) == [] and FT.turns(p) == ""
+
+
+# ------------------------------------------------------------------ 4. the turns keep which last row stood; the better pointer gets two turns of three, never all
+def _read(n_each, went=(9, 3), subs=(1, 4)):
+    """Specials rows and Lifetime rows of 2 x n_each shown Shorts, p1 and p2 by turns, each read at 1,000 views."""
+    sp, life = [], []
+    for k in range(2 * n_each):
+        e = ("p1", "p2")[k % 2]; key = f"R{k:02d}"
+        sp.append({"id": key, "kind": "short", "ts": f"2027-01-{1 + k // 24:02d}T{k % 24:02d}:00:00Z", "turns": f"story_scene_of=L;story_scene=1;tease=c;tease_at=30.00;tease_line=3;tease_ask=0;tease_end={e}"})
+        life.append({"video_key": key, "kind": "short", "published": sp[-1]["ts"], "days": json.dumps([[0, 1000, 600, 20.0, 1, subs[k % 2]]]), "held": json.dumps({"went": went[k % 2]})})
+    return sp, life
+
+
+def test_the_row_keeps_which_last_row_stood(yt_only, setting):
+    _t, p = go(); assert end_of(p) in ("p1", "p2")
+    setting("RELATED_LINK_SURE", "FALSE"); _t, p = said(then="The cat pours tea."); assert FT.turns(p).endswith(";tease_end=sub")
+
+
+def test_after_six_shorts_of_each_the_pointer_that_sends_more_on_gets_two_turns_of_three_never_all():
+    sp, life = _read(6); got = []
+    for k in range(9):
+        e = FT.pointer_turn(sp, life); got.append(e)
+        sp.append({"id": f"N{k}", "kind": "short", "ts": f"2027-02-01T{k:02d}:00:00Z", "turns": f"tease=c;tease_end={e}"})
+    assert got.count("p1") == 6 and got.count("p2") == 3 and "p1p1p1" not in "".join(got), got      # p1 sent 9 of 1,000 on, p2 3: two of three, never all
+    sp, life = _read(5); assert FT.pointer_turn(sp, life) == "p1" and FT.pointer_turn(sp[:-1], life) == "p2"      # five of each: still strictly by turns
+
+
+def test_the_reading_says_per_last_row_who_went_on_and_who_subscribed(monkeypatch):
+    sp, life = _read(6); core.store().append("Specials", sp)
+    got = FT.end_reading(life)
+    assert got["p1"]["went"] == pytest.approx(9.0) and got["p2"]["subs"] == pytest.approx(4.0) and got["p1"]["n"] == 6
+    line = " ".join(FT.went_line(life)); assert "THE ANSWER IS ONE TAP DOWN" in line and "9.0 went on" in line and "4.0 subscribed" in line

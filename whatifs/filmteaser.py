@@ -120,18 +120,58 @@ def went(key, rows):
     return sum(int(d[1]) for d in json.loads(film["sources"]).get("SHORTS_CONTENT_LINKS") or [] if a <= int(d[0]) < b)
 
 
-def went_line(rows):
-    """The weekly mail: of 1,000 views of a Short how many went on to its film, with a question in letters on its teaser and without one; [] until LEAVE_N Shorts of each kind are read and somebody went."""
+LEARN_EACH = 6                                    # JOB 116: after so many read Shorts of each pointer, the one that sends more on to the film gets two turns of three, never all
+END_WORDS = {**POINTERS, "sub": "SUBSCRIBE.", "follow": "FOLLOW."}
+
+
+def end_reading(rows, specials=None):
+    """JOB 116: per last row (turns tease_end), of 1,000 views of its read Shorts how many went on to the film (went: the film's views through the Shorts player's link) and how many subscribed
+    (subscribersGained of that Short, day by day in its Lifetime row's days): {end: {"n", "went" (None = no film's sources read), "subs"}}."""
     from whatifs.core import safe_rows
-    turn = {str(r.get("id")): str(r.get("turns") or "") for r in safe_rows("Specials")}; got = {"1": [], "0": []}
+    turn = {str(r.get("id")): str(r.get("turns") or "") for r in (specials if specials is not None else safe_rows("Specials"))}; got = {}
+    for r in rows:
+        m = re.search(r"(?:^|;)tease_end=(\w+)", turn.get(str(r.get("video_key")), ""))
+        if not m or r.get("kind") not in (None, "", "short"): continue
+        try:
+            days = json.loads(r.get("days") or "[]"); v = sum(float(d[1]) for d in days); subs = sum(float(d[5]) for d in days if len(d) > 5)
+            n = json.loads(r.get("held") or "{}").get("went")
+        except (ValueError, TypeError, AttributeError, IndexError): continue
+        if n is None:
+            try: n = went(r.get("video_key"), rows)
+            except Exception: n = None
+        if v: got.setdefault(m[1], []).append((n, subs, v))
+    out = {}
+    for e, x in got.items():
+        seen = [(n, v) for n, _s, v in x if n is not None]
+        out[e] = {"n": len(x), "went": 1000 * sum(n for n, _v in seen) / sum(v for _n, v in seen) if seen else None, "subs": 1000 * sum(s for _n, s, _v in x) / sum(v for _n, _s, v in x)}
+    return out
+
+
+def better_pointer(reading):
+    """The pointer that sends more viewers on to the film once LEARN_EACH Shorts of each are read (fewer subscribers break a tie), None = not yet or alike."""
+    a, b = reading.get("p1"), reading.get("p2")
+    if not a or not b or min(a["n"], b["n"]) < LEARN_EACH: return None
+    key = lambda e: (e["went"] or 0.0, e["subs"])
+    return None if key(a) == key(b) else "p1" if key(a) > key(b) else "p2"
+
+
+def went_line(rows):
+    """The weekly mail: of 1,000 views of a Short how many went on to its film, with a question in letters on its teaser and without one; [] until LEAVE_N Shorts of each kind are read and somebody went.
+    JOB 116: and per last row with LEARN_EACH read Shorts, how many went on and how many subscribed."""
+    from whatifs.core import safe_rows
+    specials = safe_rows("Specials"); out = []
+    for e, x in sorted(end_reading(rows, specials).items()):
+        if e in END_WORDS and x["n"] >= LEARN_EACH:
+            out.append(f"Of 1,000 views of a Short ending on '{END_WORDS[e]}' " + (f"{x['went']:.1f} went on to its film" if x["went"] is not None else "who went on is not read") + f" and {x['subs']:.1f} subscribed ({x['n']} Shorts)")
+    turn = {str(r.get("id")): str(r.get("turns") or "") for r in specials}; got = {"1": [], "0": []}
     for r in rows:
         m = re.search(r"(?:^|;)tease_ask=([01])", turn.get(str(r.get("video_key")), ""))
         try: n = json.loads(r.get("held") or "{}").get("went"); v = sum(float(d[1]) for d in json.loads(r.get("days") or "[]"))
         except (ValueError, TypeError, AttributeError): continue
         if m and n is not None and v: got[m[1]].append((n, v))
-    if min(map(len, got.values())) < LEAVE_N or not any(n for x in got.values() for n, _v in x): return []
+    if min(map(len, got.values())) < LEAVE_N or not any(n for x in got.values() for n, _v in x): return out
     per = {k: 1000 * sum(n for n, _v in x) / sum(v for _n, v in x) for k, x in got.items()}
-    return [f"Of 1,000 views of a Short {per['1']:.1f} went on to its film where its teaser asks a question in letters, {per['0']:.1f} where it does not"]
+    return [f"Of 1,000 views of a Short {per['1']:.1f} went on to its film where its teaser asks a question in letters, {per['0']:.1f} where it does not"] + out
 
 
 def start(video_key):
@@ -441,11 +481,16 @@ def asks(t):
     return str(t.get("ask") or "") if t.get("way") and t.get("line") is None and float(t.get("s") or 0) >= LEAST_S else ""
 
 
-def pointer_turn(rows=None):
-    """Which of the two pointers this Short carries: by turns over the channel's Shorts (their turns keep tease_end)."""
+def pointer_turn(rows=None, life=None):
+    """Which of the two pointers this Short carries: by turns over the channel's Shorts (their turns keep tease_end); once LEARN_EACH of each are read, the one that sends more on gets two turns of three, never all."""
     from whatifs.core import safe_rows
     rows = rows if rows is not None else safe_rows("Specials")
     used = [m[1] for r in sorted(rows, key=lambda r: str(r.get("ts") or "")) if (m := re.search(r"(?:^|;)tease_end=(p[12])\b", str(r.get("turns") or "")))]
+    try:
+        from whatifs import lifetime as LIFE
+        best = better_pointer(end_reading(life if life is not None else [r for r in safe_rows(LIFE.TAB) if r.get("kind") == "short"], rows))
+    except Exception: best = None
+    if best: return ("p2" if best == "p1" else "p1") if used[-2:] == [best, best] else best
     return "p2" if used and used[-1] == "p1" else "p1"
 
 
