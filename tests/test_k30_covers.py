@@ -84,7 +84,7 @@ def test_every_kind_has_its_own_two_thumbnail_lines(painted, monkeypatch, kind):
     order, asked, power = _layout(kind), _asked(monkeypatch, kind), _asked(monkeypatch, "POWER")
     for word in ("RIGHT, enormous", "something enormous", "how enormous"): assert word not in order + asked, word
     assert _rule_c(asked) != _rule_c(power) and order != _layout("POWER")
-    assert len(order) <= len(_layout("POWER")) + 1 + len(TK.HARD.get(kind, "")) or kind == "LOVE"
+    assert len(order) <= 330 + len(TK.HARD.get(kind, "")) or kind == "LOVE"      # a measure of its own since 1 Jan 2027: the power film's line lost its "up to the top edge"
     assert len(_rule_c(asked)) <= len(_rule_c(power)) or kind == "LOVE"
 
 

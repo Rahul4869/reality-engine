@@ -23,7 +23,7 @@ def _bought(road, setting, monkeypatch, die_at=0, mended=False):
     paid = []
     monkeypatch.setattr(core, "WORK", road.wd + "_books")      # no answer another walk of this process kept is picked up
     ended = RW._film_walk(road, setting, monkeypatch, 500.0, paid=paid, die_at=die_at, mended=mended)
-    return ended, [re.sub(r"paint_screal500r?_", "", x) for x in paid]
+    return ended, [re.sub(r"paint_screal500r?y?_", "", x) for x in paid]
 
 
 def test_a_clean_film_buys_each_thing_once(road, setting, monkeypatch):

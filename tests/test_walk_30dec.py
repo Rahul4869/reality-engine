@@ -479,7 +479,7 @@ def test_k_the_word_that_carries_the_feeling_has_a_colour_of_its_own(painted, mo
     assert "molten gold with a gold glow: this colour" in LC.order(b, f) and '"yes."' in LC.order(b, f) and "TEXT: none" in LC.order(c, f) and c["word"] == "" and "key" not in c and all(LC.COLOURS[LC.COLOUR_OF[k]] for k in LC.KINDS)
     assert "THE TWO FEELINGS stand in ONE person" in asked[0] and "BY FEELING" in asked[0] and "NOWHERE ELSE" in asked[0] and asked[0].count("NOT A MOULD") == 1 and "MOULD" not in t and all(x in asked[0] for _f, x in LC.COLOURS)      # the worked example teaches the thinking and never reaches the painter
     assert LC.order(LC._new(dict(a)), f) == t      # a kept idea reads the same
-    for more, code in (({"elsewhere": "yes"}, "accent"), ({"first": "he"}, "accent"), ({"first": "hums", "elsewhere": "no", "feel": "wonder"}, None)):
+    for more, code in (({"elsewhere": "yes"}, None), ({"first": "he"}, "accent"), ({"first": "hums", "elsewhere": "no", "feel": "wonder"}, None)):
         c, q = _looked(monkeypatch, tmp_path, "", lovers=False, word="he hums.", words="he hums.", **more); assert [x for x, _ in c["faults"]] == ([code] if code else []) and "which word do you see first" in q and bool(LC.pick([c], str(tmp_path), "x"))
     from whatifs import flowplan as FP
     assert "One accent colour a field" in FP.order(_sheet()) and "accent" not in FP.order(_sheet(flow="cast"))

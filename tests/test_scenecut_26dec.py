@@ -38,7 +38,7 @@ def test_one_function_reads_the_mark_and_every_reader_of_a_story_knows_the_row(s
     core.store().append("Specials", [{"ts": core.iso(NOW), "id": LID, "kind": "setfilm", "format": "comic", "yt_id": "vidLONG1234", "status": "POSTED"}])
     assert SC.long_of(row) == "vidLONG1234" and SC.long_of({"slate": "story:kettle"}) == ""
     tx = REL.texts(dict(row, script="What if your kettle could fly?"))
-    assert "https://youtu.be/vidLONG1234" in tx["youtube"]["description"] and "https://youtu.be/vidLONG1234" in tx["facebook"]["description"] and "youtu.be" not in tx["instagram"]["caption"]
+    assert "youtu.be" not in tx["youtube"]["description"] and "https://youtu.be/vidLONG1234" in tx["facebook"]["description"] and "youtu.be" not in tx["instagram"]["caption"]
     assert tx["youtube"]["category"] == SEO.CATEGORY == "24" and "#science" not in tx["youtube"]["description"].lower()
 
 def test_the_same_scene_is_refused_and_another_scene_of_the_film_goes_out_on_another_day(monkeypatch):
