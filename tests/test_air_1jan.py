@@ -14,7 +14,7 @@ def test_one_failed_piece_of_three_leaves_two_playing_and_its_neighbour_covers_i
     film.lyria.make = lambda k: tune(30.0, seed=k) if k in (2, 3) else tune(118.0, seed=k)      # the second piece is bad both times
     got = film.ready(); assert len(got) == 2 and [x["k"] for x in got] == [0, 2] and len(film.lyria) == 4 and FID in MM.LAID and not film.p["music"].get("off")
     a, b = (film.p["music"]["slots"][1][x] for x in ("a", "b")); y = MM.LAID[FID]; assert min(db(y[int(t * SS._SR):int((t + 4) * SS._SR)]) for t in np.arange(a, b - 5, 4)) > -60      # no hole where it failed
-    assert "LAST TIME THIS CAME BACK, get it right at once: cut off" in film.lyria[2]["words"] and "CAME BACK" not in film.lyria[1]["words"]
+    assert "LAST TIME THIS CAME BACK, get it right at once: The piece plays for its whole ordered length" in film.lyria[2]["words"] and "CAME BACK" not in film.lyria[1]["words"]
     MM.LAID.clear(); assert len(film.ready()) == 2 and len(film.lyria) == 4 and FID in MM.LAID      # the next mix buys nothing
 
 
