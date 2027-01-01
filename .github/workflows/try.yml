@@ -1,0 +1,43 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p out fonts; pip install -q -c constraints.txt numpy opencv-python-headless; export WI_FAKE=1 PYTHONUTF8=1; echo aW1wb3J0IGpzb24KZnJvbSB0ZXN0cyBpbXBvcnQgdGVzdF9haGVhZF82MGRheXNfMWphbiBhcyBBCmZyb20gdGVzdHMudGVzdF9haGVhZF82MGRheXNfMWphbiBpbXBvcnQgKgpkZWYgdGVzdF96KG1vbmtleXBhdGNoLCBzZXR0aW5nKToKICAgIEEuRU5EID0gVCgiMjAyNy0wMi0wMiAwMDowMCIpOyBwID0gQS5QbGF5KG1vbmtleXBhdGNoLCBzZXR0aW5nLCBsb3N0PSgiUDA2IiwpLCBmZWJydWFyeT01MTUuMCk7IGR1ZSwgc2hvcnQsIHJ1biA9IENGLmR1ZSwgcC5zaG9ydCwgQ0YucnVuOyBsaW5lcyA9IFtdCiAgICBkZWYgc3QoKTogcmV0dXJuIFsoZFsiaWQiXSwgZC5nZXQoInN0ZXAiKSwgZC5nZXQoInBhaW50ZWQiKSwgZC5nZXQoIm1vdmVkIiksIHN0cihkLmdldCgiYWZ0ZXIiKSlbODoxNl0pIGZvciBkIGluIENGLm9wZW5fZmlsbXMoKV0KICAgIGRlZiBkMihub3cpOgogICAgICAgIHcgPSBkdWUobm93KQogICAgICAgIGlmIG5vdyA+PSBUKCIyMDI3LTAxLTIyIDAwOjAwIik6IGxpbmVzLmFwcGVuZChmIntub3c6JWQgJUg6JU19IGR1ZT17d30ge3N0KCl9IikKICAgICAgICByZXR1cm4gdwogICAgZGVmIHMyKCk6CiAgICAgICAgYiA9IGRpY3QocC5ub2VzKTsgb2sgPSBzaG9ydCgpCiAgICAgICAgaWYgcC5ub3dbMF0gPj0gVCgiMjAyNy0wMS0yMiAwMDowMCIpOiBsaW5lcy5hcHBlbmQoZiIgICBzaG9ydCAtPiB7b2t9IHtbayBmb3IgayBpbiBwLm5vZXMgaWYgcC5ub2VzW2tdICE9IGIuZ2V0KGspXX0ge3Auc2hvcnRzWy0xOl19IikKICAgICAgICByZXR1cm4gb2sKICAgIG1vbmtleXBhdGNoLnNldGF0dHIoQ0YsICJkdWUiLCBkMik7IHAuc2hvcnQgPSBzMjsgcC5ydW4oKQogICAgcHJpbnQoIlxuSk9CUyIpOyBbcHJpbnQoIkoiLCB4WzozMzBdKSBmb3IgeCBpbiBsaW5lc107IHByaW50KCJTRU5UIiwgWyhmLCBmInt0OiVkICViICVIfSIpIGZvciB0LCBmIGluIHAuc2xvdHNdWy02Ol0pOyBwcmludCgiU0hPUlRTIiwgWyhmLCBmInt0OiVkICVifSIpIGZvciBmLCB0IGluIHAuc2hvcnRzXVstNjpdKQo= | base64 -d > tests/test_zz_jobs.py; timeout 3000 python -m pytest -q -s --tb=short -p no:cacheprovider tests/test_zz_jobs.py 2>&1 | grep -E \"^(J |SENT|SHORTS|E )|passed|failed\"'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
