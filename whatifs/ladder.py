@@ -732,7 +732,7 @@ def _coming(r, now=None):
 TURNS = ("dare", "hidden", "wish")      # what a long film's first comment asks, by turns (cell COMMENT_TURNS_ON)
 WISH_ASK = 'Your turn: give me a "What if ..." of your own. One of them may become a film.'      # comicidea.wish_from_comment keeps a comment that starts with "What if"
 INVITES = ('Your own "What if ..."? Write it below. It is read, and the best one can become a film.',      # JOB K88: the second line of every long film's first comment, in turn (invite_line)
-           'Start a reply with "What if" and give us yours: they are read, and the best one can become a film.',      # each starts the viewer on "What if", which comicidea.wish_from_comment keeps;
+           'Reply here or write below, starting with "What if": they are read, and the best one can become a film.',      # K47: both are read (names._with_replies); each starts the viewer on "What if", which comicidea.wish_from_comment keeps;
            'Your turn: one "What if ..." of your own. They are read; the best one can become a film.',      # it says what truly happens (names.py reads the wishes, comicidea.py makes films of them):
            'What would you wish for? Begin with "What if". Yours is read, and the best one can become a film.',      # "can become", never "will"; never a request to like, tag or write YES
            'Give us your own "What if ..." in a few words. It is read, and the best one can become a film.',
