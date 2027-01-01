@@ -48,8 +48,8 @@ EXPLAIN_RX = re.compile(r"(?i)\b(because|that'?s why|that is why|the reason|this
 BAN_RX = re.compile(r"(?i)\bwatch\s+the\s+full\s+(video|story|film)\b")
 
 LOOK_SYS = (
-    "From three candidate story-film scenes pick up to three upright Shorts, best first: the best is one strong deed anybody understands without the film, with its own end, never the film's last turn; of equals, a face that hides one truth. "
-    "Answer ONLY with the JSON you are shown."
+    "Of these film scenes pick up to three Shorts, best first: one strong deed anybody understands without the film, with its own end, never the film's last turn; of equals, a face that hides one truth. "
+    "Answer ONLY with the JSON shown."
 )
 
 HOOKWORDS_SYS = (
