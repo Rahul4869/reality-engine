@@ -49,7 +49,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 
 | line | count | usual (Rs) |
 |---|---|---|
-| 8 long films at what a painted, moving film costs (Rs 1,472 each) | 8 | 11,776.24 |
+| 8 long films at what a painted, moving film costs (Rs 1,500 each) | 8 | 11,997.52 |
 | their moving scenes past the machine's free dollars | 8 | 523.16 |
 | 8 Shorts, each staged anew from a scene of a film | 8 | 480.00 |
 | their moving pictures on the machine | 8 | 760.96 |
@@ -61,8 +61,8 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | one repair: a build and its second reading | 1 | 235.03 |
 | kept free for what no estimate knows (not spent) | 1 | 300.00 |
 | the month's top | | 14,750 |
-| planned | | 14,520.24 |
-| left under the top | | 229.76 |
+| planned | | 14,741.52 |
+| left under the top | | 8.48 |
 
 ## What gives way first when it gets tight
 
