@@ -21,10 +21,10 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | the writer's step master_light: 1 call(s) | 1 | 6.05 | 3.02 | 25.07 | 12.54 |
 | the writer's step master_sound: 1 call(s) | 1 | 8.07 | 4.04 | 27.09 | 13.54 |
 | the told road's step telling: 1 call, 3 at most | 1 | 42.36 | 21.18 | 127.08 | 63.54 |
-| the told road's step telling_reader: 1 call, 2 at most | 1 | 3.23 | 1.61 | 6.46 | 3.23 |
+| the told road's step telling_reader: 1 call, 2 at most | 1 | 3.23 | 3.23 | 6.46 | 6.46 |
 | the told road's step telling_mend: 1 call, 2 at most | 1 | 6.05 | 3.02 | 12.10 | 6.05 |
 | the told road's step openings: 1 call, 1 at most | 1 | 6.05 | 3.02 | 6.05 | 3.02 |
-| the told road's step openings_pick: 1 call, 1 at most | 1 | 1.51 | 0.76 | 1.51 | 0.76 |
+| the told road's step openings_pick: 1 call, 1 at most | 1 | 1.51 | 1.51 | 1.51 | 1.51 |
 | one mend of the paper by the film's laws, usually; repairs at most | 0 | 0.00 | 0.00 | 0.00 | 0.00 |
 | the rooms of a stage film: the set of each place, with the two covers ordered in the same call | 1 | 4.00 | 2.00 | 23.02 | 11.51 |
 | the voices, by the second | 1 | 74.91 | 74.91 | 149.81 | 149.81 |
@@ -36,7 +36,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | two more titles for YouTube's own test: one small call of the title writer when a painted film's covers stand | 1 | 8.00 | 8.00 | 12.00 | 12.00 |
 | the two covers beside eight real ones, one look each; a new try after them is looked at alone and once on the shelf | 2 | 2.68 | 2.68 | 5.36 | 5.36 |
 | the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 44.59 | 44.59 | 225.16 | 225.16 |
-| one long film, painted places apart | | 748.14 | 655.57 | 1,739.74 | 1,428.23 |
+| one long film, painted places apart | | 748.14 | 657.94 | 1,739.74 | 1,432.21 |
 | its stop (the most one film may cost) | | | | | 1,500 |
 
 ## One Short
