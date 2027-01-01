@@ -150,7 +150,7 @@ def test_a_told_story_that_runs_alike_is_told_anew_once_and_its_plot_read_again(
     from whatifs import telling as TL
     from tests.test_comicwrite import Writer
     put("F1", story())
-    monkeypatch.setattr(TL, "shortest_words", lambda: 0)
+    monkeypatch.setattr(TL, "shortest_words", lambda: 0); monkeypatch.setattr(TL, "least_words", lambda: 0)
     new = ("A girl sailed away. " * 12).strip()
     plot = painted(run={"against": "a salt queen", "place": "a ship", "wrong": "bells", "turn": "she sings", "end": "the ice breaks"})
     plots = [painted(), plot]

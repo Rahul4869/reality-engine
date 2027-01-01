@@ -17,7 +17,7 @@ def _on(monkeypatch, setting):
     setting("TTS_CACHE_ON", "FALSE"); setting("BUDGET_FLOOR_INR", "20000"); setting("BUDGET_CEILING_INR", "20000")
     setting("VOICE_BREATH_ON", "TRUE"); setting("TELLING_ON", "TRUE"); setting("COMIC_DRAWER", "cutout")
     from whatifs import telling as TL      # the made-up tellings here are a few lines long; the shortest length has its own test (test_q1_29dec)
-    monkeypatch.setattr(TL, "shortest_words", lambda: 0)
+    monkeypatch.setattr(TL, "shortest_words", lambda: 0); monkeypatch.setattr(TL, "least_words", lambda: 0)
 
 
 @pytest.fixture
