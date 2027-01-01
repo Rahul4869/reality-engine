@@ -1,6 +1,6 @@
 """THE EXACT VERSIONS EVERY MACHINE INSTALLS (constraints.txt), made on a fresh machine and proven by listening there. See docs/CURRENT/SYSTEM.md."""
 # See docs/CURRENT/SYSTEM.md.
-# python tools/lock.py make OUT        everything requirements.txt and the workflows name, and all it pulls in, as pip chooses it today: OUT/constraints.txt
+# python tools/lock.py make OUT [--keep-torch]      (torch stays at today's number)        everything requirements.txt and the workflows name, and all it pulls in, as pip chooses it today: OUT/constraints.txt
 # python tools/lock.py hear WAV        what the pipeline's own speech reader hears in a file; exit 1 when it hears nothing
 # python tools/lock.py speak FLAC      two seconds of speech by the pipeline's own voice model (the spoken test file)
 # It changes nothing in the repository by itself. Python's standard library only, so that it runs before anything is installed.
@@ -58,11 +58,12 @@ def _freeze(py):
     got.pop("pip", None); return got
 
 
-def make(out):
+def make(out, keep_torch=False):
     """Installs as a film's machine does, in a room of its own, and writes down what came. The client of the rented machines goes into a second room under the same versions."""
-    os.makedirs(out, exist_ok=True); all_ = named(); spec = lambda n: n + ",".join(sorted(all_[n])); tmp = os.environ.get("RUNNER_TEMP") or out; py = _room(os.path.join(tmp, "film"))
-    _run(py, "-m", "pip", "install", "-q", spec("torch"), "--index-url", CPU)
-    _run(py, "-m", "pip", "install", "-q", "--prefer-binary", "-r", os.path.join(ROOT, "requirements.txt"), *[spec(n) for n in sorted(all_) if n not in ("torch", CLIENT)])
+    os.makedirs(out, exist_ok=True); all_ = named(); spec = lambda n: n + ",".join(sorted(all_[n])); tmp = os.environ.get("RUNNER_TEMP") or out
+    torch = "torch==" + kept()["torch"] if keep_torch else spec("torch"); py = _room(os.path.join(tmp, "film"))
+    _run(py, "-m", "pip", "install", "-q", torch, "--index-url", CPU)
+    _run(py, "-m", "pip", "install", "-q", "--prefer-binary", "-r", os.path.join(ROOT, "requirements.txt"), *([torch] if keep_torch else []), *[spec(n) for n in sorted(all_) if n not in ("torch", CLIENT)])
     got = _freeze(py); first = os.path.join(out, "film_only.txt"); _write(first, got)
     two = _room(os.path.join(tmp, "client")); _run(two, "-m", "pip", "install", "-q", spec(CLIENT), "-c", first); more = _freeze(two)
     if bad := {n: (got[n], v) for n, v in more.items() if n in got and got[n] != v and n != "setuptools"}: sys.exit(f"the client wants other versions: {bad}")
@@ -87,7 +88,7 @@ def speak(wav):
 
 if __name__ == "__main__":
     do, at = (sys.argv[1:] + ["", ""])[:2]
-    if do == "make": make(at)
+    if do == "make": make(at, "--keep-torch" in sys.argv[3:])
     elif do == "hear": sys.exit(hear(at))
     elif do == "speak": speak(at)
     else: sys.exit(__doc__)

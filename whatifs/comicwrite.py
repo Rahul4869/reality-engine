@@ -2044,6 +2044,20 @@ def strangers_step(spine, purse, ask, book, key):
     return book.get(key, purse, lambda: [ask_read(purse, ask, "strangers", system, scenes, read_stranger, role=r) for r in ROLE["strangers"]])
 
 
+def second_look(spine, purse, ask, book, ep):
+    """K84: the strangers' second look on a told road whose teller is not given the plot's open questions: asked only as the telling's mend is bought, and what it noted is that mend's. [] = nothing, or a fault (it holds no film)."""
+    from whatifs import badrule as BR
+    from whatifs.core import log, scrub
+    try:
+        two = strangers_step(spine, purse, ask, book, "strangers2"); still = agree(spine, two)
+        book.get("judged_strangers", purse, lambda: BR.judged("strangers:same", bool(still), f"{ep}: {still[:1]}") or True)
+        return stumbled(spine, two) + [f"Two readers did not take the same thing from it: {x}" for x in still]
+    except Away: raise
+    except Exception as e:
+        log(f"comic writing: the strangers' second look gave nothing ({scrub(e)[:80]}): the mend goes on without it", "WARN", ep)
+        return []
+
+
 def _deal(spine): return FL.deal_of(spine.get("dare"), FL.people_names(spine))
 
 
@@ -2530,9 +2544,14 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
     if _power_film(spine) and not given and two:
         stands, why = power_gate(two, len(spine["scenes"]))
         if not stands and not any("pulse" in x or '"want"' in x or "nonsense" in x or "aura" in x for x in notes): notes.append(why)      # the gate's reason goes to the one mend even where no mend order named it
+    # K84: told first and not painted, the teller is not given the plot's open questions: a second look asked here would be paid and read by nobody
+    unread = not given and TL.on() and (book.has("telling") or not book.has("act1")) and not painted_told(); later = None
     if notes:
         FT.refused("spine", "two readers: " + str(notes[0]), ep); notes += counted + FL.side_note(_deal(spine), two) + ([other] if other else [])      # 1 Jan 2027: both on one side of the deal: the mend that runs anyway hears it too; it asks for no mend of its own and refuses nothing
-        try: spine = mend_step(spine, notes, purse, ask, book, (lost + [""])[0], title=idea.get("title") or ""); two = strangers_step(spine, purse, ask, book, "strangers2")
+        try:
+            spine = mend_step(spine, notes, purse, ask, book, (lost + [""])[0], title=idea.get("title") or "")
+            if unread: two, later = [], (lambda: second_look(spine, purse, ask, book, ep))      # K84: asked by the telling's mend, if one is bought
+            else: two = strangers_step(spine, purse, ask, book, "strangers2")
         except Held as e:
             if not (painted_told() or STANDS and _unread(e)) or str(e).startswith("money:"): raise
             from whatifs.core import log, scrub
@@ -2558,7 +2577,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
         try: spine = mend_step(spine, [other], purse, ask, book, (lost + [""])[0], title=idea.get("title") or ""); spine.pop("count_notes", None)
         except Held as e: log(f"comic writing: the plot was not told anew ({str(e)[:100]}): it goes on", "WARN", ep)
     from whatifs import telling as TL
-    told = given or TL.tell(idea, spine, purse, ask, book, more=child_speaks(idea, spine)) if given or TL.on() and (book.has("telling") or not book.has("act1")) else ""      # words written before the telling stay as they are
+    told = given or TL.tell(idea, spine, purse, ask, book, more=child_speaks(idea, spine), **({"second": later} if later else {})) if given or TL.on() and (book.has("telling") or not book.has("act1")) else ""      # words written before the telling stay as they are
     from whatifs.core import S as _S
     if not told and _S("PAINTED_ON", bool) and not book.has("act1"):      # NO OLD METHOD WHILE PAINTED: words already written stand (comicfilm drops them from a paper no film has begun)
         raise NotTold("telling: the reply could not be read twice (no story was told): while films are painted no paper is written line by line")

@@ -40,6 +40,7 @@ NOT_RUN = {("checks.yml", "reader"): "it runs tests/test_lock_1jan.py, which imp
            ("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
            ("checks.yml", "bitten"): "M11: the private road - it runs tests and the rehearsal themselves under this line",
            ("lookahead.yml", "ahead"): "it runs the unit suite itself under this line, on a day still to come: every test it runs is its proof",
+           ("lookahead.yml", "renew"): "it installs all of requirements.txt first and then runs the free rehearsal under it: the run is the proof",
            ("claude-build.yml", "build"): "Claude Code works there; whatifs runs only in the commands it types (gen_docs, Plan Guard, tests), under repair.yml's own list",
            ("restore.yml", "restore"): "an inline script of its own (python-docx and the standard library); no repo module runs there",
            ("sample.yml", "assemble"): "the branch's assembler (tools/sample_maker.py: no key, no whatifs) lives on the samples branch, pinned by its own tests there"}
