@@ -70,7 +70,7 @@ def world(moving, monkeypatch, setting, tmp_path):      # noqa: F811
         seen = set(); of = {"v" + __import__("hashlib").sha256(r[1].encode()).hexdigest()[:10]: k + 1 for k, r in enumerate(PA.wanted(s["painted"]))}
         def look(part, ep, ask=None, good=None):
             w.looks.append((ep, len(part), Up.one.live if Up.one else None)); out = {}
-            for (key, n), _pics in part: ok = not (cut_all or of.get(key) in no and key not in seen); seen.add(key); out[key, n] = ok; good is None or ok or good.setdefault("why", {}).update({(key, n): "somebody vanishes"})
+            for (key, n), *_pics in part: ok = not (cut_all or of.get(key) in no and key not in seen); seen.add(key); out[key, n] = ok; good is None or ok or good.setdefault("why", {}).update({(key, n): "somebody vanishes"})
             return out
         monkeypatch.setattr(PA, "look", look); return ONE.held(p, s, {"units": []}, wd, lambda: PA.order(p, s, wd))
     def day(k):

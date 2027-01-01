@@ -115,7 +115,7 @@ def test_the_months_sum_counts_whole_films_by_the_free_credit_and_the_others_at_
     for m, k, v in ((PA, "by_machine", lambda: True), (PA, "month_usd_left", lambda: (10.0, 21.0)), (G, "long_first", lambda: True), (G, "long_kept", lambda *a, **k: 10), (PA, "spare_usd", lambda: 0.0)): monkeypatch.setattr(m, k, v)
     film(3, "modal"); alone = PA.month_inr(10); assert alone == pytest.approx(11 * inr + PA.bought_inr(43 - 21)) and PA.short_usd() == 0.0
     film(3, f"modal,{DEAR}"); assert PA.month_inr(10) == pytest.approx(11 * inr + PA.bought_inr(43 - 21))      # a dearer maker: counted as before
-    film(3, f"modal,{CHEAP}"); F, H = PA.FILM_USD, PA.SHORT_USD; assert PA.month_inr(10) == pytest.approx(PA.bought_inr(8 * F)) < 11 * inr + PA.bought_inr(43 - 21) and PA.month_inr(2) == 0
+    film(3, f"modal,{CHEAP}"); F, H = PA.FILM_USD, PA.SHORT_USD; assert PA.month_inr(10) == pytest.approx(PA.bought_inr(8 * F)) and PA.month_inr(10) < alone and PA.month_inr(2) == 0
     left = 10 - 2 * F; assert PA.month_inr(10, 4) == pytest.approx(PA.bought_inr(8 * F) + max(0.0, 4 * H - left) * inr)      # it makes no upright scene: a Short past the free dollars is paid at the machine
     film(3, f"modal,{UPRIGHT}"); assert PA.month_inr(10, 4) == pytest.approx(PA.bought_inr(8 * F + max(0.0, 4 * H - left)))
     monkeypatch.setattr(PA, "month_usd_left", lambda: (2.0, 13.0)); assert PA.short_usd() >= 2.0      # they carry no whole film: the Shorts have them

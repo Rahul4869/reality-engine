@@ -95,12 +95,12 @@ def month_of_films(doors, monkeypatch, tmp_path, mon, days):
     return made, lost, shorts, wasted, round(G.cap_inr() - G.own_spend_inr(doors.now[0]))
 
 
-@pytest.mark.parametrize("mon, days, films", [(1, 31, 9), (2, 28, 9)])
+@pytest.mark.parametrize("mon, days, films", [(1, 31, 8), (2, 28, 8)])
 def test_a_month_through_the_real_doors(doors, monkeypatch, tmp_path, mon, days, films):
     """First pass, January: 7 films and Rs 6,000 left (or fewer films, each 12% short of the next)."""
     made, lost, shorts, wasted, left = month_of_films(doors, monkeypatch, tmp_path, mon, days)
     print(f"MONTH {mon}: films {made}, lost {lost}, Shorts {shorts}, clips wasted on Shorts {wasted}, left Rs {left}, machine USD {FM.used_usd():.1f}")
-    assert made >= films and not lost and not wasted and left >= 0 and FM.used_usd() <= 42.5
+    assert made >= films and shorts >= made and not lost and not wasted and left >= 0 and FM.used_usd() <= 42.5      # since the stop rule (1 Jan 2027) a film counts only with its own Short: eight and eight, where it was nine films and four Shorts
 
 
 # ------------------------------------------------------------------ 3. the film's Short

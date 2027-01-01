@@ -193,7 +193,7 @@ def test_an_answer_that_cannot_be_read_twice_waits_with_a_warning_and_never_take
         asked.append(step)
         if step == "paint_sheets": raise CW.Held("the old road is asked")
         return {"scenes": "none"}
-    p, script, v, wd, bought = film(tmp_path, monkeypatch, setting, ask); from whatifs import comicfilm as CF
+    setting("COMIC_FILM_MAX_INR", "1500"); p, script, v, wd, bought = film(tmp_path, monkeypatch, setting, ask); from whatifs import comicfilm as CF      # the stop a painted film really has: the old Rs 450 no longer hold the strong director beside what the film keeps
     with pytest.raises(CF.Waits): PF.prepare(p, script, v, wd)
     out = capsys.readouterr().out; assert asked == ["paint_shots"] * 4 and "its flowing scenes wait" in out and "WARN" in out and not bought and "flow" not in script["painted"] and "flow_no" not in script["painted"]      # K38: the strong director twice, then the second reader twice
     asked.clear()
