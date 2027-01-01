@@ -1,6 +1,8 @@
 """The sorter of machine-made clips: it looks at a finished take by code alone and says no only to what is surely broken, so that the machine makes it again while it is still up. See docs/CURRENT/SYSTEM.md."""
 # It runs alone on the clip machine (whatifs/cloud_motion.py `_sift`; laid beside it by whatifs/freemotion.py): numpy and OpenCV, nothing of the pipeline, no model, no network. cloud_motion.fault has looked before
 # it (short, flat, frozen, dark), the look of the desk (whatifs/paintalive.py) comes after it and decides. Doubt is a yes with a word in "why".
+# ITS EXAM (1 Jan 2027, real takes judged by eye first): on the 33 it was not tuned on it refused 0 of 26 sound ones and caught 1 of 7 broken ones; on the 37 it was tuned on 0 of 31 and 2 of 6. So its no can be
+# trusted and its yes proves nothing: who sits down, a speech bubble without clear letters, a second head, a hat or hand that grows, a deed not done are not seen here. They are the judge's (paintalive.look).
 from __future__ import annotations
 import re
 import cv2, numpy as np
