@@ -650,6 +650,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/paintshot.py | ONE SMALL LIBRARY FOR EVERY PAINTED SHOT: place, living, poses and the pieces of the sky, all by the second t, joined to one plan. |
 | whatifs/papermend.py | THE MEND OF A WRITTEN PAPER (1 Jan 2027): picture orders, and words with their speaker and place, laid by the desk on tab Stories replace the written ones before a film's voices are ordered; asks no model, costs nothing, stops no film. |
 | whatifs/path.py | The camera path (Visual Production, D6): one place per act seen from where the viewer stands, one direction of travel inside an act, no picture of another act. |
+| whatifs/phonesound.py | THE GREAT BLOW ON A PHONE: a great blow that a phone speaker would not play gets a body it can play. |
 | whatifs/pilots.py | Pilot Shorts' measurement: `measure` scores the rows of tab Pilots that were posted before; no pilot Short is made any more. |
 | whatifs/plain.py | The owner's plain words for every kind of card: a title, what his tap does, what it costs, what happens if he leaves it, and its place in "Needs you". |
 | whatifs/playbook.py | The research-based rulebook: weekly proposed practices, vetted by code (source, evidence label) and trialled on half the episodes. |
@@ -683,7 +684,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/room2.py | Writers' room v2 (the default): diverse drafts from one strong writer, a blind cross-family jury, one checklist revision and the joke tournament. |
 | whatifs/saidseen.py | What is said is seen: the named things and deeds of a spoken line against the rows that run under it. |
 | whatifs/sameman.py | The same narrator in every film: his voice is measured as soon as it is made, before a picture is paid, beside the films before it. |
-| whatifs/samestory.py | NO TWO FILMS RUN THE SAME WAY: how a story runs, read from its written plot, beside our last 20 films. |
+| whatifs/samestory.py | NO TWO FILMS RUN THE SAME WAY: how a story runs, read from its written plot, beside our last 120 films. |
 | whatifs/samplekinds.py | M0 v3 (NOTES/PLAN_SAMPLE_MAKER_18DEC.md R13 (2)-(3), R14 (3), T-B): THE ONE TABLE of what a sample run may buy, and the one call of each kind. |
 | whatifs/sampler.py | The per-episode draw (runtime, counts, strategies): a bandit with exploration. |
 | whatifs/samples.py | The desk's sample runs (workflow Sample): the gate, the books and his private copy, on main's own prices and stops. |
