@@ -28,6 +28,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | one mend of the paper by the film's laws, usually; repairs at most | 0 | 0.00 | 0.00 | 0.00 | 0.00 |
 | the rooms of a stage film: the set of each place, with the two covers ordered in the same call | 1 | 4.00 | 2.00 | 23.02 | 11.51 |
 | the voices, by the second | 1 | 74.91 | 74.91 | 149.81 | 149.81 |
+| one ear hears the whole voice beside its lines before a picture is paid; at most three passages are spoken once more and both takes compared | 1 | 13.14 | 13.14 | 20.00 | 20.00 |
 | painted pages: its people's page, the pages of its scenes and one mending page for the pictures that came out wrong; each looked at once; a page that is not usable whole is ordered once more, three a film at most | 26 | 457.41 | 457.41 | 501.96 | 501.96 |
 | the loud covers: the ideas, three pictures and one look; a fourth, a fifth and two second tries only while two have not passed | 1 | 39.63 | 39.63 | 85.09 | 85.09 |
 | the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most | 0 | 0.00 | 0.00 | 34.09 | 34.09 |
@@ -38,7 +39,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | the covers, and the quieter version of a crowded one, on one board among real ones; the cover that won under each of its titles; a new try after the covers once more | 2 | 8.46 | 8.46 | 12.69 | 12.69 |
 | each Short cut from the film: its best pictures in their hooks on one board among real Shorts | 3 | 12.69 | 12.69 | 12.69 | 12.69 |
 | the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 44.72 | 44.72 | 225.51 | 225.51 |
-| one long film, painted places apart | | 889.67 | 799.47 | 1,723.97 | 1,413.41 |
+| one long film, painted places apart | | 902.81 | 812.61 | 1,743.97 | 1,433.41 |
 | its stop (the most one film may cost) | | | | | 1,500 |
 
 ## The directing of its scenes
@@ -51,7 +52,7 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 | the second reader, 32 scenes an ask | 0 | 0.00 | 0.00 |
 | all scenes read one after the other (Google) | 1 | 15.55 | 15.55 |
 | its whole directing | | 109.48 | 62.52 |
-| a whole painted, moving film with its Short's room, written and directed so | | 1,055.31 | 918.15 |
+| a whole painted, moving film with its Short's room, written and directed so | | 1,068.45 | 931.29 |
 
 ## One Short
 
@@ -63,7 +64,7 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 
 | line | count | usual (Rs) |
 |---|---|---|
-| 14 long films at what a painted, moving film costs (Rs 918 each) | 14 | 12,854.10 |
+| 14 long films at what a painted, moving film costs (Rs 931 each) | 14 | 13,038.06 |
 | their moving scenes past the machine's free dollars | 14 | 0.00 |
 | 42 Shorts, each staged anew from a scene of a film | 42 | 252.00 |
 | their moving pictures on the machine | 42 | 0.00 |
@@ -76,16 +77,16 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 | one repair: a build and its second reading | 1 | 235.03 |
 | kept free for what no estimate knows (not spent) | 1 | 300.00 |
 | the month's top | | 14,750 |
-| planned | | 14,093.98 |
-| left under the top | | 656.02 |
+| planned | | 14,277.94 |
+| left under the top | | 472.06 |
 
 ## What gives way first when it gets tight
 
 At the top the plan stands with 14 long films and 42 Shorts; what gave way: long films.
 The long films have the month's money and the machine's free dollars first. Then one Short for each long film, staged anew with its own upright paintings, and moved by what no long film needs of the machine or by our own movement; further Shorts only from what is left, and never a still one. A Short never costs a film; where nothing is left that could move it, it waits.
-Film 15 is held back by Rs 10 the month lacks.
-Film 16 is held back by Rs 928 the month lacks.
-Film 17 is held back by Rs 1,846 the month lacks.
+Film 15 is held back by Rs 207 the month lacks.
+Film 16 is held back by Rs 1,139 the month lacks.
+Film 17 is held back by Rs 2,070 the month lacks.
 
 ## The tenth of January
 
