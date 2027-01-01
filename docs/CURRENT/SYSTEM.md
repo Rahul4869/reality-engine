@@ -303,7 +303,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | brief.yml | Monthly Brief | 15 6 1 * * | workflow_dispatch | brief |
 | calibrate.yml | Calibrate the film judge | - | workflow_dispatch | - |
 | checks.yml | Checks | - | workflow_dispatch, push, pull_request | prready, rehearsal |
-| claude-build.yml | Claude build | - | workflow_dispatch | build_ready, build_used, check_road |
+| claude-build.yml | Claude build | - | workflow_dispatch | build_paid, build_ready, build_used, check_road |
 | dash.yml | Dashboard action | - | repository_dispatch | dash_action |
 | fix.yml | Fix held video | - | workflow_dispatch, issues | fixheld |
 | floorkit.yml | Floor kit | - | workflow_dispatch | floorkit, handfilm |

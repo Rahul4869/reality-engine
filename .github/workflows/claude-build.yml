@@ -40,6 +40,11 @@ on:
         required: false
         default: "2"
         type: string
+      bill:
+        description: "the id of the cost row this build is held on (the pipeline's own; blank = a start by hand, nothing to settle)"
+        required: false
+        default: ""
+        type: string
 permissions:
   contents: write
   pull-requests: write
@@ -60,6 +65,8 @@ jobs:
     outputs:
       outcome: ${{ steps.builder.outcome }}
       why: ${{ steps.why.outputs.why }}      # a builder that failed: its last words, at most 300 letters
+      usd: ${{ steps.why.outputs.usd }}      # what the builder cost, by its own last result; empty = not told
+      attempt: ${{ github.run_attempt }}
       t0: ${{ steps.clock.outputs.t0 }}
       main0: ${{ steps.clock.outputs.main0 }}      # where main stood before the builder started (job report looks whether it moved)
     env:
@@ -123,17 +130,19 @@ jobs:
           claude_args: |
             --allowedTools Bash,Edit,Write,Read,Glob,Grep --max-turns ${{ inputs.max_turns || 40 }} --model ${{ inputs.model || 'sonnet' }} --max-budget-usd ${{ inputs.max_usd || '2' }}
             --disallowedTools "Bash(gh pr merge *)" "Bash(gh api *)" "Bash(git push *main*)" "Bash(git push *--all*)" "Bash(git push *--mirror*)"
-      - name: Why the builder stopped (2 Jan 2027 - the action hides it; the last result's text alone, nothing else of that file)
+      - name: What the builder cost, and why it stopped (2 Jan 2027 - the action hides it; the last result's price and, after a failure, its text alone)
         id: why
-        if: always() && steps.builder.outcome == 'failure'
+        if: always() && (steps.builder.outcome == 'failure' || steps.builder.outcome == 'success')
         continue-on-error: true
         working-directory: /
         env:
+          ENDED: ${{ steps.builder.outcome }}
           SAID_IN: ${{ steps.builder.outputs.execution_file || format('{0}/claude-execution-output.json', runner.temp) }}
         run: |
           # words alone are read, no code of the tree the builder had in its hands (AF-L7a): python's isolated mode; whatever looks like a key or an id is struck here, core.scrub reads it once more in job report
           /usr/bin/python3 -I - <<'PY'
           import json, os, re
+          last = {}
           try:
               with open(os.environ["SAID_IN"], encoding="utf-8") as f: rows = json.load(f)
               last = [r for r in rows if isinstance(r, dict) and r.get("type") == "result"][-1]
@@ -141,8 +150,11 @@ jobs:
           except Exception as e: said = "its last words could not be read (" + type(e).__name__ + ")"
           said = " ".join(str(said).encode("ascii", "ignore").decode().split())
           said = re.sub(r"[\w.+-]+@[\w-]+\.[\w.]+", "***", said); said = re.sub(r"(?i)\b(?:sk-|gh[pousr]_|github_pat_|AIza|ya29\.|bearer |key )\S+", "***", said); said = re.sub(r"[A-Za-z0-9_\-]{24,}", "***", said)[:300]
-          print("the builder's last words:", said.replace("::", ": :"))
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f: f.write("why=" + said + "\n")
+          usd = last.get("total_cost_usd"); usd = repr(float(usd)) if type(usd) in (int, float) and 0 <= usd < 1000 else ""
+          print("the builder cost:", "USD " + usd if usd else "not told")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write("usd=" + usd + "\n")
+              if os.environ.get("ENDED") == "failure": print("the builder's last words:", said.replace("::", ": :")); f.write("why=" + said + "\n")
           PY
   report:
     needs: build
@@ -163,6 +175,9 @@ jobs:
       BUILDER_OUTCOME: ${{ needs.build.outputs.outcome || needs.build.result }}
       BUILD_T0: ${{ needs.build.outputs.t0 }}
       BUILDER_WHY: ${{ needs.build.outputs.why }}
+      BUILDER_USD: ${{ needs.build.outputs.usd }}
+      BUILDER_ATTEMPT: ${{ needs.build.outputs.attempt }}
+      BUILD_BILL: ${{ inputs.bill }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -215,6 +230,7 @@ jobs:
         run: |
           if [ -n "$MOVED" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"; } && python tools/repair.py --main-moved "$MOVED" "$MOVED_AT"; echo "::error::code reached main during this build without his Merge ($MOVED $MOVED_AT)"; exit 1; fi
           if [ -n "$GH_MERGE_TOKEN" ]; then export GH_TOKEN="$GH_MERGE_TOKEN"; fi
+          if [ -n "$BUILDER_USD" ] && [ -n "$BUILD_BILL" ]; then { pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"; }; } && python -m whatifs.cli build_paid "$BUILD_BILL" "$BUILDER_USD" "$BUILDER_ATTEMPT" || echo "::warning::the build's true cost was not written: its estimate stays"; fi
           MIN=$(( ($(date +%s) - ${BUILD_T0:-$(date +%s)}) / 60 )); STOPPED=0
           if [ "$BUILDER_OUTCOME" = "failure" ] || [ "$BUILDER_OUTCOME" = "cancelled" ] || [ "$MIN" -ge $(( ${BUILD_MAX_MINUTES:-90} - 1 )) ]; then STOPPED=1; fi
           PR=$(gh pr list --repo "$GH_REPO" --head "$BUILD_BRANCH" --json number --jq '.[0].number')
