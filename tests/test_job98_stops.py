@@ -95,7 +95,7 @@ def month(road, setting, monkeypatch):
     from whatifs import facts as FCT, governor as G
     monkeypatch.setattr(G, "comic_month", lambda *a: 6); monkeypatch.setattr(CF, "week_most", lambda now: 99); monkeypatch.setattr(FCT, "held", lambda now: False)
     monkeypatch.setattr(G, "long_first", lambda: False); setting("PAINTED_ON", "FALSE"); money = [1]
-    monkeypatch.setattr(G, "long_kept", lambda now=None: money[0])
+    monkeypatch.setattr(G, "long_kept", lambda now=None, left=None, pace=True: money[0])
     if hasattr(G, "films_now"): monkeypatch.setattr(G, "films_now", lambda now=None: money[0])
     return money
 
