@@ -1672,26 +1672,119 @@ def cover_words(title):
     if len(w) < len(core.split()) and w and (w[-1].lower().strip(",") in COVER_OPEN or w[-1].lower().endswith(("'s", "\u2019s"))): w = []
     return " ".join(w if len(w) >= 2 else str(title or "").strip(" ?!.").split()[-2:]).upper()
 
-def cover(frame, title, path):
-    """The strongest frame with two or three words on two lines at most, low in the picture and under the face, all between row 260 and row 1660 and inside the free width."""
+COVER_STRONG = frozenset("stop wait sit stay run leave go look listen hide quiet silence move drop come back hold no never not don't won't can't couldn't wouldn't shouldn't refuse cannot".split())
+COVER_FILLER = frozenset("hi hey hello oh ah uh um yeah yes okay ok well".split())
+
+
+def _cover_bare(w):
+    return re.sub(r"[^a-z0-9']+", "", str(w or "").lower()).strip("'")
+
+
+def spoken_cover(said, hero=(), names=()):
+    """Strongest 1-4 word spoken line for a Short's cover, never the last line and never a name alone ("" = use title words)."""
+    if not said or len(said) < 2: return ""
+    hero_low = {str(h or "").strip().lower() for h in (hero or ()) if str(h or "").strip()}
+    name_set = {_cover_bare(x) for x in (*hero_low, *(names or ()), *(u.get("who") or "" for u in said)) if _cover_bare(x)}
+    total_end = max((float(u.get("end") or 0.0) for u in said), default=0.0)
+    half = total_end / 2.0
+    best = None
+    for idx, u in enumerate(said[:-1]):
+        text = " ".join(str(u.get("text") or "").split()).strip().strip('"\'\u201c\u201d\u2018\u2019')
+        ws = text.split()
+        if not 1 <= len(ws) <= 4: continue
+        bares = [_cover_bare(w) for w in ws]
+        if not any(bares): continue
+        if len(ws) == 1 and bares[0] in name_set: continue
+        if all(b in name_set | COVER_FILLER or not b for b in bares): continue
+        is_hero = 1 if str(u.get("who") or "").strip().lower() in hero_low else 0
+        first_half = 1 if float(u.get("start") or 0.0) <= half else 0
+        cmd = 2 if any(b in COVER_STRONG for b in bares) else (1 if text.endswith(("!", "?")) else 0)
+        score = (is_hero and first_half, is_hero, first_half, cmd, -len(ws), -idx)
+        if best is None or score > best[0]: best = (score, text)
+    return best[1] if best else ""
+
+
+def _cover_key_word(words):
+    """Index of the word to paint yellow in a spoken Short cover line."""
+    for i, w in enumerate(words):
+        if _cover_bare(w) in COVER_STRONG: return i
+    cands = [(len(_cover_bare(w)), i) for i, w in enumerate(words) if _cover_bare(w) and _cover_bare(w) not in (COVER_OPEN | DANGLE)]
+    return max(cands)[1] if cands else max(0, len(words) - 1)
+
+
+def _boxes_hit(a, b):
+    return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
+
+
+def cover(frame, title, path, said=None, hero=(), names=(), eyes=()):
+    """The strongest frame with the strongest short spoken line (in quotes, lower case, key word yellow) or two/three title words,
+    between row 260 and row 1660 and inside the free width, avoiding known eyes."""
     from PIL import Image, ImageDraw, ImageEnhance
-    from whatifs import coverquiet as CQ, drawn as DR, loudcover as LC
+    from whatifs import clickrules as CK, coverquiet as CQ, drawn as DR, loudcover as LC
+    spoken = spoken_cover(said, hero, names) if said else ""
     frame = CQ.frame(frame, LC.BUSY_MOST)      # 1 Jan 2027: a crowded ground gets less light before the words are laid on it
-    W, H = SIZE; im = ImageEnhance.Color(Image.open(frame).convert("RGB").resize(SIZE, Image.LANCZOS)).enhance(1.15); dr = ImageDraw.Draw(im); w = cover_words(title).split(); size = 240
-    if len(w) > 2: w = [" ".join(w[:2]), w[2]] if len(w[0] + w[1]) <= len(w[1] + w[2]) else [w[0], " ".join(w[1:])]
-    wide = lambda: max(dr.textlength(x, font=DR.font(size)) + 2 * (size // 14) for x in w)
-    while size > 70 and (wide() > W - 2 * RIGHT or int(size * 1.12) * len(w) > 480): size -= 6
-    from whatifs import clickrules as CK
-    font = DR.font(size); step = int(size * 1.12); y = 1620 - step * len(w); lo, hi = CK.UPRIGHT_BAND[0] * H / CK.UPRIGHT_SIZE[1], CK.UPRIGHT_BAND[1] * H / CK.UPRIGHT_SIZE[1]
-    while w:
-        sw = size // 14; ys = [dr.textbbox(((W - dr.textlength(x, font=font)) / 2, y + i * step), x, font=font, stroke_width=sw) for i, x in enumerate(w)]
-        box = [min(b[0] for b in ys), min(b[1] for b in ys), max(b[2] for b in ys), max(b[3] for b in ys)]
-        if not CK.upright_faults((W, H), [("the words", box)]): break
+    W, H = SIZE; im = ImageEnhance.Color(Image.open(frame).convert("RGB").resize(SIZE, Image.LANCZOS)).enhance(1.15); dr = ImageDraw.Draw(im)
+    if not spoken:
+        w = cover_words(title).split(); size = 240
+        if len(w) > 2: w = [" ".join(w[:2]), w[2]] if len(w[0] + w[1]) <= len(w[1] + w[2]) else [w[0], " ".join(w[1:])]
+        wide = lambda: max(dr.textlength(x, font=DR.font(size)) + 2 * (size // 14) for x in w)
+        while size > 70 and (wide() > W - 2 * RIGHT or int(size * 1.12) * len(w) > 480): size -= 6
+        font = DR.font(size); step = int(size * 1.12); y = 1620 - step * len(w); lo, hi = CK.UPRIGHT_BAND[0] * H / CK.UPRIGHT_SIZE[1], CK.UPRIGHT_BAND[1] * H / CK.UPRIGHT_SIZE[1]
+        while w:
+            sw = size // 14; ys = [dr.textbbox(((W - dr.textlength(x, font=font)) / 2, y + i * step), x, font=font, stroke_width=sw) for i, x in enumerate(w)]
+            box = [min(b[0] for b in ys), min(b[1] for b in ys), max(b[2] for b in ys), max(b[3] for b in ys)]
+            if not CK.upright_faults((W, H), [("the words", box)]): break
+            if box[3] > hi: y -= int(box[3] - hi) + 1
+            elif box[1] < lo: y += int(lo - box[1]) + 1
+            if (box[3] - box[1]) > (hi - lo) and size > 70: size = max(70, size - 6); font = DR.font(size); step = int(size * 1.12)
+        for x in w:
+            dr.text(((W - dr.textlength(x, font=font)) / 2, y), x, font=font, fill=(255, 210, 63), stroke_width=size // 14, stroke_fill=(23, 15, 28)); y += step
+        im.save(path, quality=92); return path
+    # Spoken line: quoted, lower case, key word yellow, rest white, thick black edge.
+    raw_ws = spoken.lower().split()
+    key_i = _cover_key_word(raw_ws)
+    tokens = [(tok, i == key_i) for i, tok in enumerate(raw_ws)]
+    tokens[0] = ('"' + tokens[0][0], tokens[0][1])
+    tokens[-1] = (tokens[-1][0] + '"', tokens[-1][1])
+    if len(tokens) > 2:
+        split = 2 if len("".join(t[0] for t in tokens[:2])) <= len("".join(t[0] for t in tokens[1:])) else 1
+        lines = [tokens[:split], tokens[split:]]
+    else:
+        lines = [tokens]
+    line_text = lambda ln: " ".join(t[0] for t in ln)
+    size = 220
+    while size > 64 and (max(dr.textlength(line_text(ln), font=DR.font(size)) + 2 * max(4, size // 12) for ln in lines) > W - 2 * RIGHT or int(size * 1.12) * len(lines) > 480):
+        size -= 6
+    lo, hi = CK.UPRIGHT_BAND[0] * H / CK.UPRIGHT_SIZE[1], CK.UPRIGHT_BAND[1] * H / CK.UPRIGHT_SIZE[1]
+    eye_boxes = [list(e[1] if isinstance(e, (list, tuple)) and len(e) == 2 and isinstance(e[1], (list, tuple)) else e) for e in (eyes or ()) if e]
+    font = DR.font(size); step = int(size * 1.12); sw = max(4, size // 12); y = 1620 - step * len(lines)
+    def box_at(yy, fnt, stp, stroke):
+        ys = [dr.textbbox(((W - dr.textlength(line_text(ln), font=fnt)) / 2, yy + i * stp), line_text(ln), font=fnt, stroke_width=stroke) for i, ln in enumerate(lines)]
+        return [min(b[0] for b in ys), min(b[1] for b in ys), max(b[2] for b in ys), max(b[3] for b in ys)]
+    while True:
+        box = box_at(y, font, step, sw)
+        if not CK.upright_faults((W, H), [("the words", box)]) and not any(_boxes_hit(box, eb) for eb in eye_boxes): break
+        cands = [int(hi) - int(box[3] - y) - 2, int(lo) - int(box[1] - y) + 2]
+        for eb in eye_boxes:
+            cands += [int(eb[1]) - int(box[3] - y) - 18, int(eb[3]) - int(box[1] - y) + 18]
+        picked = None
+        for cy in cands:
+            cb = box_at(cy, font, step, sw)
+            if not CK.upright_faults((W, H), [("the words", cb)]) and not any(_boxes_hit(cb, eb) for eb in eye_boxes):
+                picked = cy; break
+        if picked is not None: y = picked; break
         if box[3] > hi: y -= int(box[3] - hi) + 1
         elif box[1] < lo: y += int(lo - box[1]) + 1
-        if (box[3] - box[1]) > (hi - lo) and size > 70: size = max(70, size - 6); font = DR.font(size); step = int(size * 1.12)
-    for x in w:
-        dr.text(((W - dr.textlength(x, font=font)) / 2, y), x, font=font, fill=(255, 210, 63), stroke_width=size // 14, stroke_fill=(23, 15, 28)); y += step
+        if size <= 64: break
+        size = max(64, size - 6); font = DR.font(size); step = int(size * 1.12); sw = max(4, size // 12)
+        y = max(int(lo), min(int(hi) - step * len(lines), y))
+    for ln in lines:
+        full = line_text(ln); x = (W - dr.textlength(full, font=font)) / 2
+        for k, (tok, is_key) in enumerate(ln):
+            piece = tok + (" " if k < len(ln) - 1 else "")
+            dr.text((x, y), piece, font=font, fill=(255, 210, 63) if is_key else (255, 255, 255), stroke_width=sw, stroke_fill=(23, 15, 28))
+            x += dr.textlength(piece, font=font)
+        y += step
     im.save(path, quality=92); return path
 
 def draw(sheet, wd, out):
@@ -2363,6 +2456,13 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     try: why = end_bed(mix, said, script, voice, p, ep)
     except Exception as x: why = f"{type(x).__name__}: {scrub(x)[:80]}"
     if why: log(f"Short {ep}: the bed of its place does not reach its last moment ({why}): it goes on as it is", "WARN", ep)
+    from whatifs import comiccheck as CC
+    try:
+        rows_sc = script.get("rows") or []; k_sc = p.get("s")
+        row_sc = rows_sc[k_sc] if isinstance(k_sc, int) and 0 <= k_sc < len(rows_sc) and isinstance(rows_sc[k_sc], dict) else {}
+        q_sc = [(0.0, total)] if _ordered_hush(script, voice, p) else []
+        CC.fill_holes(mix, script, voice["clock"], rows=[row_sc] if row_sc else [], spans=[(0, int(round(total * FPS)))] if row_sc else [], units=said, quiet=q_sc, seed=ep, fps=FPS)
+    except Exception as x: log(f"Short {ep}: holes were not filled ({type(x).__name__}: {scrub(x)[:80]})", "WARN", ep)
     from whatifs import shortread as RD
     hook_png = hook_box = None; eyes = RD.eyes(silent, total)
     if p.get("hook"):
@@ -2384,7 +2484,9 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     if not _painted(script): sheet = paper(script, voice, p); k = next((k for k, r in enumerate(sheet["shots"]) if r["row"] == p["s"]), 0); mid = (sheet["shots"][k]["from"] + sheet["shots"][k]["to"]) / 2 / FPS      # the middle of the strongest shot
     else: mid = cover_second(silent, total, wd)      # the painted file is not timed by the stage paper
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{mid:.3f}", "-i", silent, "-frames:v", "1", shot], check=True, timeout=300)
-    cov = cover(shot, p.get("hook") or long_["title"], os.path.join(wd, "cover.jpg"))
+    names = [str(q.get("name")) for q in ((script.get("paper") or {}).get("people") or []) if isinstance(q, dict) and q.get("name")]
+    cover_eyes = [b for t, b in (eyes or ()) if abs(t - mid) <= 0.6]
+    cov = cover(shot, p.get("hook") or long_["title"], os.path.join(wd, "cover.jpg"), said=said, hero=hero_names(script), names=names, eyes=cover_eyes)
     text = "\n".join(u["text"] for u in said)
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": title, "format": STR.FORM, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "", "premise": str(long_["title"])[:300], "hook": "story",
            "script": text, "sec": round(total, 2), "slate": f"{ST.MARK}{lid}.{p['scene']}", "turns": turns_of(lid, p) + TEASE.turns(p),

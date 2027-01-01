@@ -2,7 +2,7 @@
 # verdict(row, path) -> ("pass"|"fail"|"void", {"why", "faults", "mend", "not_checked"}): row = the film's row of tab Specials (kind "setfilm", format "comic", id "SC..."), its record comic.json kept in Drive
 # (setfilm._store / setfilm._back, what "rec"). Every fault reads "at 83 s: ...". A film or a record that cannot be read is "void", never "pass". No judge here is calibrated: nothing here ever says a film is good (SAYS).
 from __future__ import annotations
-import json, os, re, subprocess, tempfile
+import json, math, os, re, subprocess, tempfile
 
 import numpy as np
 
@@ -23,6 +23,8 @@ STILL_RUN_S, STILL_MOST = 0.5, 0.03   # stretches of at least STILL_RUN_S in whi
 CUT_GREY, CUT_SHARE, CUT_GAP_S = 24, 0.15, 0.3      # a picture change: more than this share of the pixels differ by more than so many grey levels from the frame before; changes this close are one
 CHANGES_LEAST = 17              # picture changes in any minute at least (comicshots.CHANGES_LEAST asks the same of the rows)
 SILENT_DB, SILENT_S = -50, 1.0  # a silence: under this level for this long or longer
+HOLE_S, HOLE_STEP_S, HOLE_UNDER_DB = 1.5, 0.1, 20.0  # a hole: each tenth of a second lies more than 20 dB under the film's loudness
+HOLE_FILL_UNDER_DB, HOLE_JOIN_S = 13.0, 0.15  # fill a hole with its place recording about 13 dB under loudness, 0.15 s joins
 TEXT_PX, TEXT_CONTRAST, TEXT_FLOOR = 40, 4.5, 0.8      # words on a picture: at least so many pixels high at 1080, at least this contrast, never below this share of the height (the lowest fifth is the captions')
 TEXT_FIND = 0.7                 # the words are found where their drawing (drawn.font, at any size) matches the grey frame at least this well; else code cannot read them
 TURNS = (-4, -2, 0, 2, 4)       # the degrees a board or a sign is tried at
@@ -214,6 +216,144 @@ def silences(path):
     return [(max(0.0, x), y) for x, y in zip(a, d + [None] * (len(a) - len(d)))]
 
 
+def holes(samples, rate, loud):
+    """Pure: [(from s, s long)] where each tenth of a second lies more than HOLE_UNDER_DB under loud for HOLE_S or longer."""
+    import numpy as np
+    if samples is None or not rate or float(rate) <= 0 or loud is None: return []
+    try: loud_db = float(loud)
+    except (TypeError, ValueError): return []
+    if not math.isfinite(loud_db): return []
+    a = np.asarray(samples, dtype=np.float64)
+    if a.ndim > 1: a = a.mean(axis=1)
+    n = len(a); step = max(1, int(round(HOLE_STEP_S * float(rate))))
+    if n < step: return []
+    thr = loud_db - HOLE_UNDER_DB; out = []; start = None
+    for i in range(0, n - step + 1, step):
+        rms = float(np.sqrt(np.mean(a[i:i + step] ** 2)))
+        quiet = (20.0 * math.log10(rms + 1e-12)) < thr
+        if quiet and start is None: start = i
+        elif not quiet and start is not None:
+            dur = (i - start) / float(rate)
+            if dur >= HOLE_S - 1e-9: out.append((round(start / float(rate), 3), round(dur, 3)))
+            start = None
+    if start is not None:
+        end = ((n - 0) // step) * step
+        dur = (end - start) / float(rate)
+        if dur >= HOLE_S - 1e-9: out.append((round(start / float(rate), 3), round(dur, 3)))
+    return out
+
+
+def _read_audio_mono(path):
+    """(mono float64 samples, sample rate) from a wav/flac/ogg or video file; raises if unreadable."""
+    import soundfile as sf
+    try:
+        x, r = sf.read(str(path), dtype="float64", always_2d=True)
+        return x.mean(axis=1), int(r)
+    except Exception:
+        wav = str(path) + ".holes.wav"
+        try:
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-vn", "-ac", "1", wav], check=True, timeout=300)
+            x, r = sf.read(wav, dtype="float64", always_2d=True)
+            return x.mean(axis=1), int(r)
+        finally:
+            if os.path.exists(wav): os.remove(wav)
+
+
+def _hole_row_at(t, rows, spans, fps):
+    if not rows: return None
+    if spans:
+        last = None
+        for r, (a, b) in zip(rows, spans):
+            sa, sb = float(a) / float(fps), float(b) / float(fps)
+            if sa <= t < sb: return r
+            if sa <= t: last = r
+        return last or rows[-1]
+    return rows[0]
+
+
+def _hole_words_mask(n, sr, units):
+    """1 outside spoken words, 0 inside spoken words (never make a spoken word louder than now)."""
+    import numpy as np
+    m = np.ones(n, dtype=np.float64)
+    for u in units or ():
+        for w in (u.get("words") or []) if isinstance(u, dict) else []:
+            try: a, b = float(w.get("s", w.get("t0"))), float(w.get("e", w.get("t1")))
+            except (TypeError, ValueError): continue
+            if b <= a: continue
+            i, j = max(0, int(round(a * sr))), min(n, int(round(b * sr)))
+            if j > i: m[i:j] = 0.0
+    return m
+
+
+def fill_holes(path, script, clock, rows=None, spans=None, units=None, quiet=(), seed="hole", loud=None, fps=25):
+    """Fill every unordered hole in `path` with the recording of the place on screen (or last place's) at about HOLE_FILL_UNDER_DB under loudness,
+    with HOLE_JOIN_S joins, never louder under spoken words, and leaving every sample outside the holes untouched. Returns filled [(from s, s long)]."""
+    import numpy as np, soundfile as sf
+    from whatifs import comicshots as CS, stagesound as SO, storysound as SS
+    info = sf.info(str(path)); x, sr = sf.read(str(path), dtype="float64", always_2d=True); n = len(x)
+    mono = x.mean(axis=1)
+    if loud is None:
+        pk = float(np.max(np.abs(mono))) if n else 0.0
+        act = mono[np.abs(mono) > 0.02 * pk] if pk > 1e-9 else mono[:0]
+        if not len(act): return []
+        loud = 20.0 * math.log10(float(np.sqrt(np.mean(act ** 2))) + 1e-12)
+    found = holes(mono, sr, loud)
+    if not found: return []
+    rows = rows if rows is not None else ((script or {}).get("rows") or [])
+    if spans is None and rows and clock:
+        try: spans = CS.spans(rows, clock, fps)
+        except Exception: spans = []
+    skip = [(float(w[0]), float(w[1])) for w in (quiet or ()) if len(w) >= 2]
+    word_mask = _hole_words_mask(n, sr, units)
+    target = 10.0 ** ((float(loud) - HOLE_FILL_UNDER_DB) / 20.0)
+    last_place = None; filled = []; changed = False
+    for a_s, d_s in found:
+        if any(p0 - QUIET_SLACK_S <= a_s and a_s + d_s <= p1 + QUIET_SLACK_S for p0, p1 in skip): continue
+        i = max(0, int(round(a_s * sr))); j = min(n, int(round((a_s + d_s) * sr))); m = j - i
+        if m < 2: continue
+        t_mid = a_s + d_s * 0.5
+        place, wall = "", False
+        if rows and spans:
+            for r, (sa_f, sb_f) in zip(rows, spans):
+                if float(sa_f) / float(fps) > t_mid + 1e-6: break
+                if not isinstance(r, dict): continue
+                p_, _less, w_ = SO._recorded(SO._room(dict(r, kind="scene")) or "outside", r.get("set"))
+                if p_: last_place = (p_, w_)
+                if float(sa_f) / float(fps) <= t_mid < float(sb_f) / float(fps):
+                    place, wall = p_, w_
+        else:
+            row = _hole_row_at(t_mid, rows, spans, fps)
+            if isinstance(row, dict):
+                place, _less, wall = SO._recorded(SO._room(dict(row, kind="scene")) or "outside", row.get("set"))
+        if place: last_place = (place, wall)
+        elif last_place: place, wall = last_place
+        if not place: continue
+        z = SS.room(place, int(m * SS._SR / sr) + 2, SS._rng(seed, f"hole_{int(round(a_s * 10))}"))
+        if z is None: continue
+        z = np.asarray(z, dtype=np.float64)
+        if wall: z = SO._through_a_wall(z, SS._SR)
+        z = np.interp(np.arange(m) * SS._SR / sr, np.arange(len(z)), z)
+        # Hold the place recording even so internal dips do not leave a hole.
+        win = max(1, int(0.125 * sr))
+        env = np.sqrt(np.convolve(z ** 2, np.ones(win) / win, "same") + 1e-12)
+        z = z / np.maximum(env, np.median(env) * 0.3) * target
+        join = min(m // 2, max(1, int(round(HOLE_JOIN_S * sr))))
+        fade = np.ones(m, dtype=np.float64)
+        if join > 0:
+            fade[:join] = np.linspace(0.0, 1.0, join)
+            fade[-join:] = np.linspace(1.0, 0.0, join)
+        z = z * fade * word_mask[i:j]
+        if not np.any(z): continue
+        x[i:j] += z[:, None]
+        filled.append((a_s, d_s)); changed = True
+    if changed:
+        pk = float(np.max(np.abs(x)))
+        if pk > 0.99: x = x * (0.99 / pk)
+        out = x[:, 0] if info.channels == 1 else x
+        sf.write(str(path), out, sr, subtype=info.subtype)
+    return filled
+
+
 # ------------------------------------------------------------------ the words on the picture
 def _shown(r):
     """The text comicshots draws for a row's words (Stage.words, k_word, k_sign), or "" where it draws none code can look for."""
@@ -377,6 +517,16 @@ def code_faults(path, rec):
             if d is not None and ordered(rec, a, d): continue
             if rec.get("tail") and a >= sec - 2.0: continue      # the music has gone, softly, at the very end
             add(a, f"silent: nothing is heard for {d:.1f} s" if d is not None else "silent: nothing is heard from here to the end", {"line": line_at(clock, a)})
+    hole_soft = []
+    if q["has_audio"][0]:
+        try:
+            samples, sr = _read_audio_mono(path)
+            for a, d in holes(samples, sr, q["loudness"][1]):
+                if ordered(rec, a, d): continue
+                if rec.get("tail") and a >= sec - 2.0: continue
+                hole_soft.append(_at(a, f"quiet hole: sound falls low for {d:.1f} s"))
+        except Exception:
+            pass
     soft = []
     if stage:
         found, soft, fr = stage_faults(path, rec)
@@ -387,6 +537,7 @@ def code_faults(path, rec):
         for t, what in picture_faults(fr, sec):
             if painted and " picture changes in " in what: soft.append(_at(t, what)); continue      # 1 Jan 2027: its scenes run about 4.7 s on purpose (flowplan), 13 a minute: a measure, no fault, and no scene is painted anew for it
             add(t, what, mend_of_row(rows, _row_at(rows, clock, t)))
+    if hole_soft: soft = list(soft) + hole_soft
     out += lack_faults(rec)
     lines = clock.get("lines") or []; ws = clock.get("words") or []
     for n in rec.get("missed") or []:

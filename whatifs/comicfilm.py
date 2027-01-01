@@ -2103,6 +2103,14 @@ def sound(p, script, v, wd, under=0.0, reader=None):
         VH.duck_file(at("mix.wav"), spoken, v["units"], extra_db=extra, hits=SO.guarded(laid) if new else [float(t) for t, n in laid if not str(n).startswith("music:")], local=True, alone=SO.LAST["alone"])      # the lifted deeds too: nothing over a word stands loud
         AB.master(at("mix.wav"), [])      # as loud as every film of ours (27 Dec 2026: the whole practice film came out at -19.4 LUFS and would have been held); no lines given: the hush at the end stays a hush
         PFt.music_goes(at("mix.wav"), script, v)
+        from whatifs import comiccheck as CC
+        try:
+            q_wins = quiet_windows(script, v["clock"]) + list(SO.LAST.get("alone") or [])
+            for b in SO.LAST.get("blows") or ():
+                if b.get("great") or b.get("deep"): q_wins.append([max(0.0, float(b["t"]) - SO.BEFORE_S - 0.1), float(b["t"]) + 0.1])
+            CC.fill_holes(at("mix.wav"), script, v["clock"], units=v["units"], quiet=q_wins, seed=p["id"], fps=FPS)
+        except Exception as e:
+            log(f"comic film {p['id']}: holes were not filled ({scrub(e)[:80]})", "WARN", p["id"])
         from whatifs import shorts2 as SH      # the finished file carries no name of a tool (shorts2.CLEAN), as a Short's does
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", at("silent.mp4"), "-i", at("mix.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{v['seconds']:.3f}", *SH.CLEAN, "-movflags", "+faststart", out], check=True, timeout=900)
         AB.under_peak(out, at("mix.wav"), v["seconds"], (*SH.CLEAN, "-movflags", "+faststart"))      # the encoder's own peaks

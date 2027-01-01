@@ -65,7 +65,7 @@ def test_off_the_film_asks_for_none_of_the_new_steps(setting):
     for want in ("BR.other_voices(wave, units, lines, rate or 48000) if BR.new_sound() else wave", "clock_of(units)) if BR.new_sound() else set()", 'v["clock"] if new else None', "SO.guarded(laid) if new else", "if new and (staged(script)", 'get("great_words") or ()) if new else set()'): assert src.count(want) == 1, want
     for name in ("BR.other_voices(", "BR.great_words(", "SO.guarded(", "SO.phone_check(", "SO.word_rooms("): assert src.count(name) == 1, name
     assert mus.count("even(x, sr) if _new() else x") == 1 and mus.count("_new() and not i, _new() and i == len(pieces) - 1") == 1
-    import whatifs.core as C; text = C.DEFAULTS["SOUND_NEW_ON"][1]; assert "heard again on 8 January 2027" in text      # nobody has to remember it
+    import whatifs.core as C; text = C.DEFAULTS["SOUND_NEW_ON"][1]; assert "Settled on 1 January 2027" in text
 
 
 # ------------------------------------------------------------------ on: the drum
