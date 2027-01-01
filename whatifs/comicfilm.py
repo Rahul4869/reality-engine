@@ -2381,10 +2381,13 @@ def _which_seconds(p, script, v, wd, ev):
     from whatifs import comiccheck as CC, paintfilm as PF
     film = os.path.join(wd, "film.mp4"); all_ = BAD.faults_of(ev)
     bare = [f for f in all_ if not BAD.AT.search(f) and not BAD.WHOLE.search(f) and not BAD.NO_VOICE.search(f) and not BAD.CUT.search(f)]
-    if not bare or p.get("seconds_asked") or not os.path.isfile(film): return
-    p["seconds_asked"] = True; _keep(p); CC.SURE_ROOM = lambda inr: _had(p["id"]) + inr + rest_inr(p, "check") <= stop(p, "check") + 1e-9      # said first: a job killed in it never pays it twice
-    try: at = CC.covered_look(film, "; ".join(bare)[:400], p["id"], v["seconds"], painted=PF.is_painted(script), ask=CC.WHERE_Q)
-    finally: CC.SURE_ROOM = None
+    if not bare or not os.path.isfile(film): return
+    if p.get("seconds_asked"): at = (p.get("seconds_at") or {}).get("at") if (p.get("seconds_at") or {}).get("of") == "; ".join(bare)[:400] else None      # the answer bought for this very no: a door's no is read anew from its row every job
+    else:
+        p["seconds_asked"] = True; _keep(p); CC.SURE_ROOM = lambda inr: _had(p["id"]) + inr + rest_inr(p, "check") <= stop(p, "check") + 1e-9      # said first: a job killed in it never pays it twice
+        try: at = CC.covered_look(film, "; ".join(bare)[:400], p["id"], v["seconds"], painted=PF.is_painted(script), ask=CC.WHERE_Q)
+        finally: CC.SURE_ROOM = None
+        if at: p["seconds_at"] = {"of": "; ".join(bare)[:400], "at": sorted(set(at))[:8]}
     if at: ev["faults"] = [f for f in all_ if f not in bare] + [f"at {t:g} s: {'; '.join(bare)[:300]}" for t in sorted(set(at))[:8]]; _keep(p)
 
 
