@@ -48,7 +48,6 @@ class WriterNo(Held): """The writer refuses this film for good after its voice w
 class GiveWay(Held): """A painted film whose pictures cannot be finished: its idea goes back on the list, the next one starts, he hears one line."""
 class SafeWait(Waits): """Too many safe shots: the film waits, and nothing is bought for it meanwhile."""
 class Unseen(Exception): """K53b: no judge could watch the finished film: it is laid aside (_lay_aside), never put up."""
-class Unmoved(Exception): """Its scenes could not be made to move well enough, in every way there is (wayout): it is given up with that reason, everything paid for it kept (_given_up)."""
 class Dear(Waits): """The film's own stop is in the way (a price rose, too few sheets fit): no month's money ever lifts it, so it is never held for money (_dear)."""
 class Stuck(Held): """Given up for waiting or for killed jobs, not judged bad: its idea goes back on the list."""
 
@@ -79,10 +78,9 @@ def _unmoved(how, d):
     """True = nobody sees this film because its pictures did not move well enough: the brake stopped it, it stands still or could not be made of moving scenes. False = it moved and goes public.
     None = it says nothing of either: refused or given up for another reason, private for another one, or told by orders written otherwise since."""
     from whatifs import lookfirst as LF
-    if how.startswith("none"):
-        from whatifs import wayout as WO
-        return True if _brake_stands(d) or d.get("unmoved") == WO.sign() else None
-    if d.get("no_flow") or (d.get("still") and d.get("still_by") != "grave"): return True if d.get("still_sign") in (None, LF.sign()) else None
+    if how.startswith("none"): return True if _brake_stands(d) else None
+    if d.get("no_flow"): return True
+    if d.get("still") and d.get("still_by") == "clips": return True if d.get("still_sign") == LF.sign() else None      # one without the sign was made before 1 January 2027, by none of today's orders, or is private for a grave fault
     return None if stays_private(d) else False
 
 def _brake_row(P=None, now=None):
@@ -103,10 +101,8 @@ def _row_told(p):
 
 def _its_turn_again(d, now):
     """K53: may the idea of a film laid aside (_lay_aside) be taken again: a film was made since, or a new month began? Not one the brake stopped each time it came back: it would hold the one place for a day and ask nothing new."""
-    from whatifs import wayout as WO
-    old = next((x for _r, x in papers() if d.get("kept") and x.get("id") == d["kept"]), {})
-    if old.get("unmoved"): return old["unmoved"] != WO.sign()      # given up in every way there is: only orders written otherwise or another maker bring it back
-    if int(old.get("brake_again") or 0) >= BRAKE_AGAIN_MOST and _brake_stands(old) and not WO.on(): return False      # with the way out on it comes back once more and takes it
+    from whatifs import paintalive as PA
+    if any(int(x.get("brake_again") or 0) >= BRAKE_AGAIN_MOST and _brake_stands(x) or x.get("alive_killed") and PA.film_usd() <= float(x["alive_killed"]) for _r, x in papers() if d.get("kept") and x.get("id") == d["kept"]): return False
     t = parse_iso(d.get("laid"))
     return not t or (now.year, now.month) > (t.year, t.month) or any(str(r.get("short_id") or "").startswith("made") and (parse_iso(x.get("closed")) or t) > t for r, x in papers())
 
@@ -308,9 +304,6 @@ def _revive(w, now):
     row, d = w; old = next((x for _r, x in papers() if x.get("id") == d.get("kept")), None) if d.get("kept") else None
     if old is None: return None
     if d.pop("laid", None): old["laid_back"] = iso(now)
-    if old.pop("unmoved", None):      # told or made otherwise now: the whole way is open again; alive_days: by it its paid clips come down
-        for k in ("anew", "other_asked", "alive_again", "makers_done"): old.pop(k, None)
-        old.update(alive_asks=0, alive_days=1)
     if old.pop("alive_brake", None): old["brake_again"] = int(old.get("brake_again") or 0) + 1      # its next go asks the ways that are left ("ways" in its archive); alive_days stays: by it the paid clips are read back
     d.pop("kept")      # used up: the idea's row is written without it (_take), and only a new giving up for waiting names a paper again
     for k in ("closed", "stuck", "marks", "after", "ours", "pic_since", "pic_waited_h", "budget_sig", "idea_back", "owed", "over", "held_since", "alive_held", "alive_silent", "void_looks", "void_doors"): old.pop(k, None)
@@ -2391,6 +2384,8 @@ def ahead_due(now=None):
     from whatifs import comicwrite as CW, governor as G, manage as MG
     from whatifs.org import finance as FIN
     now = now or now_utc()
+    from whatifs import papermend as PMD
+    if PMD.due(now): return True      # 1 Jan 2027: the desk's picture orders for a paper that waits: free; every paid step of the visit asks its own door
     try:
         if S("COMIC_PAPERS_ON", bool) and (why := method_off()): log(f"comic films: no paper is due: {why}", "WARN"); return False
         open_ = [d for r, d in papers() if not str(r.get("short_id") or "").strip() and (d.get("step") in ("writing", "ordered") or d.get("mending"))]
@@ -2472,6 +2467,7 @@ def write_ahead(now=None):
     from whatifs import comicwrite as CW, models as M
     from whatifs.org import finance as FIN
     now = now or now_utc(); none = lambda why: {"written": 0, "why": why}
+    from whatifs import papermend as PMD; PMD.visit(now)      # 1 Jan 2027: the desk's picture orders for the papers that wait; free, never raises
     try:
         if not S("COMIC_PAPERS_ON", bool) or S("CHANNEL_SHUT_AT"): return none(_no_paper(now))
         if off := method_off(): log(f"comic films: no paper is written ahead: {off}", "WARN"); return none(off)
@@ -2931,7 +2927,8 @@ def make(p, wd, now, have=None):
         SF._clock(MINUTES["script"]); from whatifs import governor as G; ok, why = G.extras_allowed(relaw_inr(), kind="film", ref=p["id"])
         if not ok: raise Waits(f"money: {why}")
         p["own_mend"] = True; _relaw(p, wd, have, now)
-    script = load("script.json")
+    from whatifs import papermend as PMD
+    script = PMD.at_film(p, load("script.json"), wd, have, now)      # 1 Jan 2027: the picture orders the desk laid on tab Stories (kind papermend), before a voice is ordered; it never stops a film
     if "voice" not in have: _whole_look(p, script)                        # 27 Dec 2026: counted and logged before a voice or a picture is bought; a floor missed by over half is told here
     if fresh := "voice" not in have:                                      # 2. the voices, 3. the clock
         if script.get("rows_by_code") and not S("PAINTED_ON", bool): raise Waits("its paper was made to be painted, and the cell PAINTED_ON is off: it waits for it, before its voices are bought")      # RULES 48
@@ -3497,15 +3494,19 @@ def _went(row, got, wd, public, cover_path=""):
     return got
 
 def _words(row, rec):
-    """(description, tags) of a film, as its upload gets them. "The next film" is the earliest one after this film that is public now: never a private, scheduled or held one; none = no line."""
-    from whatifs import shown as SHOWN
+    """(description, tags) of a film, as its upload gets them. "The next film" is the earliest one after this film that is public now; on its first day, when there is none, the one of our long films that is public already and suits it best (seo.best_next), until link_next
+    leads on to a later one. Never a private, scheduled or held one, nor one joined of others; none = no line."""
+    from whatifs import seo as SEO, shown as SHOWN
     later = sorted((r for r, _t in SHOWN.long_films() if r.get("format") == FORMAT and str(r.get("ts") or "") > str(row.get("ts") or "")), key=lambda r: str(r.get("ts") or ""))
-    words = under_words(rec)
+    words = under_words(rec); nxt = later[0]["yt_id"] if later else ""
+    if not nxt and not rec.get("desc"):
+        me = {"yt": str(row.get("yt_id") or ""), "title": row.get("title") or rec.get("title"), "premise": row.get("premise") or rec.get("wish")}
+        nxt = (SEO.best_next(me, [f for f in SEO.public_films() if f["kind"] == "long" and f["id"] not in (str(row.get("id")), str(rec.get("goes_on") or ""))]) or {}).get("yt") or ""
     if not rec.get("desc"):      # the one name of the film is chosen here, where its words for the upload (ours or a person's) are made
         from whatifs import names as NM
         if name := NM.take(str(row.get("id") or "")): rec = dict(rec, next_name=name)
     from whatifs import ladder as LAD
-    return LAD.with_wish_ask(row.get("id"), rec.get("desc") or describe(rec, later[0]["yt_id"] if later else "", words)), rec.get("tags") or words["tags"]      # K46c
+    return LAD.with_wish_ask(row.get("id"), rec.get("desc") or describe(rec, nxt, words)), rec.get("tags") or words["tags"]      # K46c
 
 def _found(row, private, now, wd):
     """The film taken over from our list of uploads (the answer of its upload was lost): what it got, None = not there. Raises when the list cannot be read."""
@@ -3595,9 +3596,9 @@ def _no_flow(p, script):
 
 def _free_title(row):
     """1 Jan 2027: on the day of its upload a film's title is searched once more in double quotes; comicidea.TAKEN films or more = the first of its two more titles that keeps the rules and is free. No search left, nothing free, no answer = its title stays."""
-    from whatifs import besidehit as BH, clickrules as CK, comicidea as CI, demand as DM
+    from whatifs import besidehit as BH, clickrules as CK, comicidea as CI, demand as DM, longlearn as LL
     fid, title = row["id"], row["title"]
-    if not BH.shelf_on(): return title
+    if not BH.shelf_on() or title.rstrip().endswith(LL.PART2_END): return title      # a second part carries the title of its first: another one breaks the pair
     try:
         found = lambda t: len(DM._views_for(f'"{t}"') or [])
         if found(title) < CI.TAKEN: return title
@@ -4199,24 +4200,6 @@ def _lay_aside(p, why, now, unseen=False):
     _row_told(p)
     return {"ok": False, "why": "laid aside, what is paid is kept", "id": p["id"]}
 
-def _given_up(p, why, now):
-    """A film whose scenes could not be made to move well enough in any way there is (paintalive._enough, Unmoved): given up with that reason. It holds no place and no day, the next story begins with the next
-    job; what was paid (its words, voice, paintings, good clips) stays with its idea, and it comes back by itself only when something is new (_its_turn_again). One plain card."""
-    from whatifs import notify as NT, wayout as WO
-    try: _book_orders(p["id"])
-    except Exception as x: log(f"comic film {p['id']}: its open orders were not booked: {scrub(x)[:120]}", "WARN", p["id"])
-    idea = str(p.get("idea") or "") or f"aside-{p['id']}"; row = next((r for r in ST.rows(IDEA) if r.get("id") == idea), None); d = _js(row) if row else {"title": str(p.get("title") or p["id"])}
-    SPL._row(IDEA, idea, now, ts=iso(now), json=SPL._js(dict({k: v for k, v in d.items() if k != "first"}, state="waiting", kept=p["id"], laid=iso(now))))
-    p["idea_back"], p["idea"], p["unmoved"] = idea, "", WO.sign(); p.pop("alive_brake", None); p.pop("after", None); p.pop("held_since", None)
-    _close(p, f"none: given up: {why}", now); log(f"comic film {p['id']}: given up: {why}; what is paid is kept", "WARN", p["id"])
-    key, title = f"comic_unmoved|{p['id']}", p.get("title") or p["id"]
-    try:
-        if not any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")):
-            NT.send("slot_skipped", f"The film '{title}' is given up: {why}, though each of them was tried in every way there is. Everything paid for it is kept, and the next film goes on by itself. This one comes back by itself if its pictures can one day be moved in another way. Nothing for you to do.", episode=p["id"], dedupe_key=key)
-    except Exception as x: log(f"the line about the film given up was not sent: {scrub(x)[:120]}", "WARN")
-    _row_told(p)
-    return {"ok": False, "why": f"given up: {why}", "id": p["id"]}
-
 def _waited_out(p, why, now, own=False):
     """None = the film waits on; else it was given up (the run's record). own = the film's own stop stands in the way (Held), not the month's money."""
     from whatifs import paintalive as PA
@@ -4624,9 +4607,8 @@ def begun(now):
     return sum(1 for r, d in papers() if _alive(r) and (t := parse_iso(d.get("begun") or r.get("ts"))) and (t.year, t.month) == (now.year, now.month))
 
 def week_most(now):
-    """So many films may be begun in 7 days: COMIC_WEEK_THEN only when the last three finished films passed every look at once (no mend round, not drawn again) and none that did not finished in the last 7 days.
-    A film given up over its movement (_given_up) was never looked at: it neither passed nor failed, and two of them in a row hold the next ones by themselves (_brake_row)."""
-    done = sorted(((parse_iso(d.get("closed")) or parse_iso(r.get("ts")), _alive(r) and not d.get("rounds") and not d.get("again")) for r, d in papers() if str(r.get("short_id") or "").split(":")[0] in ("made", "none") and not d.get("unmoved")), key=lambda x: x[0])
+    """So many films may be begun in 7 days: COMIC_WEEK_THEN only when the last three finished films passed every look at once (no mend round, not drawn again) and none that did not finished in the last 7 days."""
+    done = sorted(((parse_iso(d.get("closed")) or parse_iso(r.get("ts")), _alive(r) and not d.get("rounds") and not d.get("again")) for r, d in papers() if str(r.get("short_id") or "").split(":")[0] in ("made", "none")), key=lambda x: x[0])
     fast = len(done) >= 3 and all(ok for _t, ok in done[-3:]) and all(ok for t, ok in done if now - t < dt.timedelta(days=7))
     return S("COMIC_WEEK_THEN", int) if fast else S("COMIC_WEEK_FIRST", int)
 
@@ -4726,7 +4708,6 @@ def _film(now, private):
         if gone := _waited_out(p, str(x), now): return gone      # K30 G7: a wait for a repair ends too
         _keep(p, now); return {"ok": False, "waits": str(x), "id": p["id"]}
     except Unseen as x: return _lay_aside(p, str(x), now, unseen=True)
-    except Unmoved as x: return _given_up(p, str(x), now)
     except GiveWay as x: return _give_way(p, scrub(x)[:160], now)
     except DoorNo as x: _close(p, f"none: {x}", now); return {"ok": False, "why": str(x), "id": p["id"]}
     except WriterNo as x: return _set_aside(p, scrub(x), now)

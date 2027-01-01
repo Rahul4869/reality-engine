@@ -787,10 +787,16 @@ def _left(curve, dur, lm):
     got = {"s": round(a), "lost": round(100 * (was(a) - at(b)), 1), "line": text}
     up, s_up, t_up = max((100 * (max([v for x, v in pts if a0 <= x * dur <= b0], default=at(a0)) - at(a0)), a0, t) for a0, b0, t in spans)      # YouTube: it climbs where a part is watched again or shared
     if up >= BACK_LEAST: got["back"] = {"s": round(s_up), "line": t_up}
-    if dur > 30:      # JOB K15: the same pull also keeps the door figures (still at 0:30, the worst fall in any 15 s and its line) for longcold, no new request
+    if dur > 30:      # JOB K15: the same pull also keeps the door figures (still at 0:30, the worst fall in any 15 s of the opening and of the rest, each with its line) for longcold, no new request
         got["ret30"] = round(100 * at(30.0), 1)
-        s15, d15 = max(((x * dur, 100 * (at(x * dur) - at(x * dur + 15))) for x, _v in pts if x * dur <= dur - 15), key=lambda x: x[1], default=(0, 0.0))
-        got.update(s15=round(s15), drop15=round(d15, 1), line15=next((t for s0, _e0, t in all_spans if s0 <= s15), ""))
+        def steepest(lo, hi):      # (second, lost, line) of the worst fall in 15 s between these seconds; None = no such stretch
+            s0, lost = max(((s, 100 * (at(s) - at(s + 15))) for s in (x * dur for x, _v in pts) if lo <= s <= hi - 15), key=lambda x: x[1], default=(None, 0.0))
+            if s0 is None: return None
+            steps = [((a0 + b0) / 2 * dur, v0 - v1) for (a0, v0), (b0, v1) in zip(pts, pts[1:]) if s0 <= a0 * dur and b0 * dur <= s0 + 15]
+            where = max(steps, key=lambda x: x[1])[0] if steps else s0      # inside those 15 s: where the curve itself steps down
+            return round(s0), round(lost, 1), next((t for a0, _b0, t in reversed(all_spans) if a0 <= where), "")
+        if hole := steepest(30.0, end): got.update(s15=hole[0], drop15=hole[1], line15=hole[2])      # 1 Jan 2027: the hole of the film itself. The opening always falls the most; it hid every hole, and the line named was always the film's first
+        if door := steepest(0.0, 30.0): got.update(open_s=door[0], open15=door[1], open_line=door[2])      # the opening's own fall, for the opening's own lesson
     return got
 
 

@@ -621,10 +621,10 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/paintletters.py | FALSE LETTERS OUT: where the paid look at a painted sheet says writing stands in a field, the box is filled from the picture around it, free, before anything uses the field; a box over a face is left alone and told. |
 | whatifs/paintlive.py | A PAINTING THAT LIVES: layers in depth, each bent by fields of its own (hair, cloth, breath, eyelids, a drink that sinks), with rain, light and camera. |
 | whatifs/paintmove.py | PAINTED PICTURES BROUGHT INTO MOTION: depth out of the picture itself, a hard camera, blows, drawn effects, words lettered by us. |
-| whatifs/paintpage.py | HOW MANY PICTURES STAND ON ONE PAINTED PAGE: six in place of four, tried once inside a film, and the wrong ones mended together on one page a film. |
 | whatifs/paintplan.py | FROM A FINISHED SCRIPT TO PAINTINGS AND SHOTS: painter sheets, painted shots and one plan a shot, all written by code and the shot writer's model, buying and drawing nothing. |
 | whatifs/paintseat.py | SEATING A BEING IN ITS PLACE: the place's light and rim on the figure, and a soft ground shadow or water entry with moving mirror and foam where it stands. |
 | whatifs/paintshot.py | ONE SMALL LIBRARY FOR EVERY PAINTED SHOT: place, living, poses and the pieces of the sky, all by the second t, joined to one plan. |
+| whatifs/papermend.py | THE MEND OF A WRITTEN PAPER (1 Jan 2027): picture orders, and words with their speaker and place, laid by the desk on tab Stories replace the written ones before a film's voices are ordered; asks no model, costs nothing, stops no film. |
 | whatifs/path.py | The camera path (Visual Production, D6): one place per act seen from where the viewer stands, one direction of travel inside an act, no picture of another act. |
 | whatifs/pilots.py | Pilot Shorts' measurement: `measure` scores the rows of tab Pilots that were posted before; no pilot Short is made any more. |
 | whatifs/plain.py | The owner's plain words for every kind of card: a title, what his tap does, what it costs, what happens if he leaves it, and its place in "Needs you". |
@@ -661,7 +661,6 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/samples.py | The desk's sample runs (workflow Sample): the gate, the books and his private copy, on main's own prices and stops. |
 | whatifs/scenecut.py | THE UPRIGHT SCENE: a Short, an Instagram reel and a Facebook reel are one scene of a public film of our stage, drawn again by an upright camera, never cut out of the wide picture. |
 | whatifs/scenedirector.py | WHO DIRECTS A FLOWING FILM'S SCENES: the strongest writer (cell SCENE_DIRECTOR_ROLE), the second reader where the money or the model does not carry it, and what that costs a film more. |
-| whatifs/scenerules.py | THE VIEWERS' RULES ON A FILM'S SCENES, checked by code before a picture is bought, and one question more in the look at every painting. |
 | whatifs/scenes.py | Drawn by code (D6): which explaining moments of a long video carry a drawn scene - the arm, the writer's one call, the check that every word, number, pair and arrow is the script's own, the plan's report. |
 | whatifs/score.py | THE MUSIC FOLLOWS THE STORY: a long film's score, part by part (borders, moods, pieces, joins, tension, one silence, the bed's level). |
 | whatifs/scoreboard.py | The scoreboard: the Partner Program's own numbers every morning, each beside the pace its bar needs. |
@@ -766,7 +765,6 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/voiceheard.py | Every word heard in the finished film: while anybody speaks everything else together stands at least VOICE_OVER_DB under the voice in the voice band, and the finished file is listened to against the script. |
 | whatifs/voiceq.py | Designed character voices (by voice ID) and voice loudness. |
 | whatifs/wa.py | The WhatsApp control room: interactive buttons inside the 24-hour window, the approved template outside it, and inbound owner messages. |
-| whatifs/wayout.py | THE WAY OUT OF EVERY WAIT (cell WAY_OUT_ON): a painted film whose scenes are refused helps itself, in a fixed number of visits, and nobody has to. |
 | whatifs/wholefilm.py | A film that is up already is finished without a hand, and counts as whole only when YouTube shows every part of it (his items 1195, 1200). |
 | whatifs/wholelook.py | THE WHOLE LOOK: every film counted in all its parts at once, what it never uses, and the floors that hold it. |
 | whatifs/wordcheck.py | One free word check of a form D Short before its voice: words that hurt us, and a title we studied. |
@@ -1242,17 +1240,17 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 | a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.8804 | 5.88 |
 | can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1598 | 2.16 |
 | is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
-| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 6.741 | 6.74 |
+| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.901 | 3.9 |
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
 | two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.6154 | 0.62 |
 | one judge reads the story and its five openings | 1 | 7.5418 | 7.54 |
 | the guide's voice, by the second | 1 | 4.1214 | 4.12 |
 | did a stranger see in the first picture what is odd there, in other words than the story's: asked where code finds no match, for at most two pictures | 2 | 0.3042 | 0.61 |
-| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 4.16 | 99.84 |
-| the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 10.0451 | 10.05 |
+| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 1.32 | 31.68 |
+| the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 7.2051 | 7.21 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.39 | 4.39 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 488.75 |
+| one video | | | 414.91 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1263,17 +1261,17 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 | a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.8804 | 5.88 |
 | can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1598 | 2.16 |
 | is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
-| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 6.741 | 6.74 |
+| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.901 | 3.9 |
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
 | two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.6154 | 0.62 |
 | one judge reads the story and its five openings | 1 | 7.5418 | 7.54 |
 | the guide's voice, by the second | 1 | 4.1214 | 4.12 |
 | did a stranger see in the first picture what is odd there, in other words than the story's: asked where code finds no match, for at most two pictures | 2 | 0.3042 | 0.61 |
-| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 4.16 | 99.84 |
-| the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 10.0451 | 10.05 |
+| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 1.32 | 31.68 |
+| the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 7.2051 | 7.21 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.51 | 4.51 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 488.87 |
+| one video | | | 415.03 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1284,27 +1282,27 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 | a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.8804 | 5.88 |
 | can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1598 | 2.16 |
 | is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
-| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 6.741 | 6.74 |
+| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.901 | 3.9 |
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
 | two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.6154 | 0.62 |
 | one judge reads the story and its five openings | 1 | 7.5418 | 7.54 |
 | the guide's voice, by the second | 1 | 4.1214 | 4.12 |
 | did a stranger see in the first picture what is odd there, in other words than the story's: asked where code finds no match, for at most two pictures | 2 | 0.3042 | 0.61 |
-| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 4.16 | 99.84 |
-| the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 10.0451 | 10.05 |
+| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 1.32 | 31.68 |
+| the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 7.2051 | 7.21 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.39 | 4.39 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 488.75 |
+| one video | | | 414.91 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | long videos | 4 | 989.07 | 3956.28 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 489.52 | 6363.76 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 415.68 | 5403.84 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 121.99 |
-| one month | | | 10631.73 |
+| one month | | | 9671.81 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)

@@ -106,8 +106,8 @@ def test_the_look_says_why_and_the_order_takes_the_other_way(tmp_path, monkeypat
     asked_to_buy = []; monkeypatch.setattr(PA, "great", lambda p, jobs, wd, fits=None, kept=None, *a: asked_to_buy.append(copy.deepcopy(jobs)) or {})
     monkeypatch.setattr(PA, "_large", lambda path: True); monkeypatch.setattr(PA, "great_most", lambda: 4); monkeypatch.setattr(PA, "great_room", lambda *a, **k: False); bad = True
     known = PA.order(p, script, wd, take, look, room=9.0)
-    first = [j for lot in asks[:-1] for j in lot]; assert len(asks[-1]) == 1 and len(first) == len({j["key"] for j in first}) == len(script["painted"]["shots"])      # the whole film in one start, and only the refused one again
-    old, new = first[1], asks[-1][0]
+    first = asks[0]; assert len(asks) == 2 and len(asks[1]) == 1 and len(first) == len({j["key"] for j in first}) == len(script["painted"]["shots"])      # the whole film in one start, and only the refused one again
+    old, new = first[1], asks[1][0]
     assert new["key"] == old["key"] and new["words"] != old["words"] and new["seed"] == 7001
     assert "The coat stays on, closed" in new["words"] and "vanish" not in new["words"] and "pulls the lever" not in new["words"] and "throws her whole weight" in new["words"]
     assert known["refused"] == {old["key"]: "the red coat vanishes"} and len(known["views"]) == len(first) - 1

@@ -639,9 +639,6 @@ def tick():
         try:                                                    # BOARD row 17b (24 Dec 2026): the counted balance beside the seller's own, once a day
             from whatifs import unwatched as UNWB; UNWB.balances()
         except Exception as x: log(f"the seller's own balance was not compared: {scrub(x)}", "WARN")
-        try:                                                    # 1 Jan 2027: an answered order of fal's takes the sum on fal's own bill
-            from whatifs import falbill as FB; FB.settle()
-        except Exception as x: log(f"fal's own bill was not read: {scrub(x)}", "WARN")
         try:                                                    # v11 (K159): start a standalone Short when one is due (one dispatch per 50 min at most)
             from whatifs import shorts2 as SH2
             last = parse_iso(S("SHORTS_LAST_DISPATCH"))
@@ -1274,7 +1271,8 @@ def learn():
         from whatifs import longcold as LCOLD9; LCOLD9.read()
     except Exception as x: log(f"the long films' cold start was not read: {scrub(x)}", "WARN")
     try:
-        from whatifs import daytwo as DT2; DT2.read()
+        from whatifs import daytwo as DT2
+        if not paused(): DT2.read()
     except Exception as x: log(f"the day-two check was not read: {scrub(x)}", "WARN")
     try:                                                         # 1 Jan 2027: the wake list, never in a pause
         from whatifs import daytwo as DT3
@@ -1364,7 +1362,8 @@ def learn():
         PLT.measure()                                          # v12 B5: the Outlier Lab and the search-demand scores run in R&D's daily run (whatifs/org/rnd.py)
     except Exception as x: log(f"pilots / Outlier Lab skipped: {scrub(x)}", "WARN")
     try:                                                        # 26 Dec 2026 (clickrules): by those numbers a long film's second cover is put on by itself
-        from whatifs import clickrules as CKR; CKR.after_posting()
+        from whatifs import clickrules as CKR
+        if not paused(): CKR.after_posting()
     except Exception as x: log(f"the covers were not judged: {scrub(x)}", "WARN")
     try:                                                        # v12 V4 (the scoreboard, D10): one row a day of the Partner Program's own numbers
         from whatifs import scoreboard as SB; SB.keep(); SB.apply_now()

@@ -9,10 +9,6 @@ from tests.test_lookfirst_31dec import NORA, PEOPLE, Desk, flowing, row, shot   
 from whatifs import comicfilm as CF, core, freemotion as FM, lookfirst as LF, paintalive as PA
 
 
-@pytest.fixture(autouse=True)
-def as_before(setting): setting("WAY_OUT_ON", "FALSE")      # 1 Jan 2027: these tests pin the end by a hold, a lock or a person; the way out of every wait has its own (tests/test_wayout_1jan.py, tests/test_stoprule_1jan.py)
-
-
 # ------------------------------------------------------------------ a painting that is not its scene's
 @pytest.mark.parametrize("n, wrong", [(24, (9, 10)), (20, (4, 5, 11, 12)), (10, (3, 6, 9))])
 def test_paintings_that_no_neighbour_can_tell_are_moved_by_what_is_seen_in_them(flowing, quiet, monkeypatch, n, wrong):      # noqa: F811
@@ -110,6 +106,7 @@ def test_two_braked_films_in_a_row_let_only_one_film_a_week_begin(books, monkeyp
 def test_two_finished_films_kept_private_for_their_movement_hold_the_next_too(books, monkeypatch, setting, private):
     from whatifs import facts as FCT, governor as G
     P, I, cards = books; setting("PAINTED_ON", "FALSE"); setting("COMIC_WEEK_FIRST", "3")
+    if private.get("still"): private = {**private, "still_sign": LF.sign()}      # locked by the orders as they are written now (the switches of this test are in the mark)
     monkeypatch.setattr(G, "comic_month", lambda *a: 15); monkeypatch.setattr(G, "long_first", lambda *a: False); monkeypatch.setattr(FCT, "held", lambda now: False); monkeypatch.setattr(CF, "_full_by_hand", lambda: False); monkeypatch.setattr(CF, "_voice_rest", lambda now: False)
     def made(n, day, **k):
         p = {"id": f"SC{n}", "begun": core.iso(T0 + dt.timedelta(days=day)), "closed": core.iso(T0 + dt.timedelta(days=day, hours=5)), **k}; P.append({"id": p["id"], "short_id": f"made: SC{n}", "json": json.dumps(p)}); CF._row_told(p)

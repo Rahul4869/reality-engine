@@ -8,10 +8,6 @@ from tests.test_lookfirst_31dec import Desk, flowing, row, shot      # noqa: F40
 from tests.test_paintalive_30dec import _clip, _eye, _took
 from whatifs import comicfilm as CF, core, freemotion as FM, paintalive as PA
 
-
-@pytest.fixture(autouse=True)
-def as_before(setting): setting("WAY_OUT_ON", "FALSE")      # 1 Jan 2027: these tests pin the end by a hold, a lock or a person; the way out of every wait has its own (tests/test_wayout_1jan.py, tests/test_stoprule_1jan.py)
-
 T0 = dt.datetime(2027, 1, 1, 3, tzinfo=dt.timezone.utc)
 
 
@@ -60,21 +56,36 @@ PASSED = (14, 21, 23, 24, 28, 29, 30, 32, 41, 43, 46, 48, 56, 68, 69, 72, 73, 75
 class Moved(Desk):
     """The machine and its judge over a flowing film: no(n, go) = is the clip of the n-th scene (in the order of asking, from 1) refused the go-th time it is made?"""
     def __init__(self, wd, painted, no, brings=lambda n, go: True, see=None):
-        super().__init__(wd, *([see] if see else [])); self.of = {"v" + __import__("hashlib").sha256(r[1].encode()).hexdigest()[:10]: k + 1 for k, r in enumerate(PA.wanted(painted))}; self.no, self.brings, self.goes, self.now, self.judged = no, brings, {}, [], 0
-    def take(self, what, jobs, ep, film=None):
-        for j in jobs: self.goes[j["key"]] = self.goes.get(j["key"], 0) + 1
-        got = {k: v for k, v in super().take(what, jobs, ep, film).items() if self.brings(self.of.get(k, 0), self.goes[k])}; self.now = list(got); return got
+        super().__init__(wd, *([see] if see else [])); self.of = {"v" + __import__("hashlib").sha256(r[1].encode()).hexdigest()[:10]: k + 1 for k, r in enumerate(PA.wanted(painted))}; self.no, self.brings, self.goes, self.judged, self.made = no, brings, {}, 0, []
+    table = ()      # what PA.look is looking at (moving)
+    between = 5      # so many scenes the machine makes while the first ones are looked at
+    def take(self, what, jobs, ep, film=None, watch=None):
+        """The machine makes scene after scene; watch sees what is home and may end the order (freemotion.takes)."""
+        files, got, seen, end = super().take(what, jobs, ep, film), {}, {}, None; self.made.append([])
+        for n, j in enumerate(jobs):
+            if end is not None and n >= end + self.between: break
+            k = j["key"]; self.goes[k] = self.goes.get(k, 0) + 1; self.made[-1].append(self.of.get(k, 0)); seen[k] = []
+            if self.brings(self.of.get(k, 0), self.goes[k]): got[k] = seen[k] = files[k]
+            if watch and end is None and watch(dict(seen)): end = n + 1
+        return got
     def ask(self, system, prompt, images, ep):
         if "\nSCENES\n" in prompt: return super().ask(system, prompt, images, ep)
-        part, self.now = self.now[:PA.LOT], self.now[PA.LOT:]; self.judged += 1
+        part = list(Moved.table); self.judged += 1      # the clips that lie on the table, whichever order they came in
         return {"rows": [{"row": k + 1, "ok": not self.no(self.of.get(key, 0), self.goes[key]), "good": 1, "why": "somebody vanishes"} for k, key in enumerate(part)]}
     numbers = property(lambda self: [[self.of.get(j["key"], 0) for j in lot] for lot in self.lots])
+
+
+def on_table(monkeypatch):
+    """The judge knows which clips lie before it (Moved.table), whichever order they came in."""
+    real = PA.look
+    def look(rows, *a, **k): Moved.table = [key for (key, _n), _pics in rows]; return real(rows, *a, **k)
+    monkeypatch.setattr(PA, "look", look)
 
 
 @pytest.fixture
 def moving(flowing, quiet, setting, monkeypatch):      # noqa: F811
     setting("LOOK_FIRST_ON", "FALSE"); from whatifs import paintfilm as PF
-    monkeypatch.setattr(PF, "fetch_fields", lambda *a, **k: None); monkeypatch.setattr(PA, "_nearer", lambda *a: None); drive(monkeypatch)
+    monkeypatch.setattr(PF, "fetch_fields", lambda *a, **k: None); monkeypatch.setattr(PA, "_nearer", lambda *a: None); drive(monkeypatch); on_table(monkeypatch)
     return flowing
 
 
@@ -82,7 +93,7 @@ def test_the_last_real_try_would_have_stopped_after_its_first_twelve(moving, mon
     p, s, wd = moving([shot(n) for n in range(1, 117)]); left = [n for n in range(1, 117) if n not in PASSED]; assert len(left) == 94
     desk = Moved(wd, s["painted"], lambda n, go: n not in PASSED if go == 1 else n not in [left[k - 1] for k in AGAIN_PASSED])
     at, said = visits(monkeypatch, p, s, wd, desk.take, desk.ask, 6, ends=False); out = capsys.readouterr().out
-    assert desk.numbers == [list(range(1, 13))] * 2 and desk.judged == 2      # 24 clips instead of 210, and nothing more at any later visit
+    assert desk.made == [list(range(1, 18)), list(range(1, 13))] and desk.judged == 2      # one start, ended at the look: 29 clips instead of 210, and nothing more at any later visit
     assert set(said) == {"the brake: 12 of its first 12 moving scenes were refused, and no more are ordered; it waits for a mend of its orders"} and at == [0, 2, 4, 6, 8, 10]
     assert "THE BRAKE: comic film LOOKT" in out and out.count(" is not shown") >= 24 and "somebody vanishes" not in out      # why a painting was refused stands in the private log only (1 Jan 2027)
     assert not CF.stays_private(p) and not quiet and p["alive_asks"] == 1      # the brake locks nothing
@@ -93,21 +104,21 @@ def test_nothing_is_bought_before_the_first_lot_is_judged(moving, monkeypatch, s
     for bad, bought in ((5, False), (4, True)):
         p, s, wd = moving([shot(n) for n in range(1, 31)]); desk = Moved(wd, s["painted"], lambda n, go: 0 < n <= 12 and desk.lots and desk.goes and n in first[:bad]); calls.clear(); first = []
         real = desk.take
-        def take(what, jobs, ep, film=None):
+        def take(what, jobs, ep, film=None, watch=None):
             if not first: first.extend(desk.of[j["key"]] for j in jobs)
-            return real(what, jobs, ep, film=film)
-        monkeypatch.setattr(PA, "great", lambda payer, jobs, *a, **k: calls.append((len(desk.lots), len(jobs))) or {})
+            return real(what, jobs, ep, film=film, watch=watch)
+        monkeypatch.setattr(PA, "great", lambda payer, jobs, *a, **k: calls.append((desk.judged, len(jobs))) or {})
         desk.no = lambda n, go: n in first[:bad]; known = PA.order(p, s, wd, take, desk.ask, room=9.0)
         assert bool(calls) is bought and all(n >= 1 for n, _jobs in calls) and bool(known.get("lot")) is bought and bool(p.get("alive_brake")) is not bought, bad
-        assert len(desk.lots[0]) == 12 and (len(desk.lots) == 2 and len(desk.lots[1]) == 5 if not bought else sum(map(len, desk.lots[:2])) == 30), bad
+        assert [len(m) for m in desk.made] == [17, 5] if not bought else {n for m in desk.made[:2] for n in m} == set(range(1, 31)), bad
 
 
 def test_a_good_first_lot_lets_the_rest_go_and_what_was_refused_is_told_another_way(moving):
     p, s, wd = moving([shot(n) for n in range(1, 31)]); desk = Moved(wd, s["painted"], lambda n, go: go == 1 and n in (2, 5, 20)); known = PA.order(p, s, wd, desk.take, desk.ask, room=9.0)
-    assert desk.numbers == [list(range(1, 13)), list(range(13, 31)), [2, 5, 20]] and len(known["views"]) == 30 and known["lot"] is True and "alive_brake" not in p and "ways" not in known
+    assert desk.numbers == desk.made == [list(range(1, 31)), [2, 5, 20]] and len(known["views"]) == 30 and known["lot"] is True and "alive_brake" not in p and "ways" not in known
     assert desk.judged == 3 <= 2 * PA._questions(30, True)      # and what the looks may cost was held
     p, s, wd = moving([shot(n) for n in range(1, 31)]); desk = Moved(wd, s["painted"], lambda n, go: go == 1 and n < 8); known = PA.order(p, s, wd, desk.take, desk.ask, room=9.0)
-    assert desk.numbers == [list(range(1, 13)), list(range(1, 8)), list(range(13, 31))] and len(known["views"]) == 30      # seven refused: only they go again, and their other words were right
+    assert desk.made == [list(range(1, 18)), list(range(1, 8)), list(range(18, 31))] and len(known["views"]) == 30      # seven refused: only they go again, their other words were right, and what was made meanwhile is not made twice
 
 
 def test_a_scene_never_goes_twice_with_the_same_words_and_the_same_picture(moving, monkeypatch, setting):
@@ -121,10 +132,28 @@ def test_a_scene_never_goes_twice_with_the_same_words_and_the_same_picture(movin
 
 def test_silence_is_no_refusal(moving, monkeypatch):
     p, s, wd = moving([shot(n) for n in range(1, 31)]); desk = Moved(wd, s["painted"], lambda n, go: False, brings=lambda n, go: n < 4); known = PA.order(p, s, wd, desk.take, desk.ask, room=9.0)
-    assert desk.numbers == [list(range(1, 13))] and known["why"] == "the machine brought 3 of its first 12 scenes home" and "lot" not in known and "alive_brake" not in p and len(known["views"]) == 3
+    assert desk.made == [list(range(1, 18))] and known["why"] == "the machine brought 3 of its first 12 scenes home" and "lot" not in known and "alive_brake" not in p and len(known["views"]) == 3
     p, s, wd = moving([shot(n) for n in range(1, 31)]); desk = Moved(wd, s["painted"], None); desk.ask = lambda *a: None; known = PA.order(p, s, wd, desk.take, desk.ask, room=9.0)
-    assert not known["views"] and "ways" not in known and "alive_brake" not in p and PA._rest_h(known, "") == 2      # the judge said nothing: no way of telling is used up
+    assert desk.made == [list(range(1, 18))] and not known["views"] and "ways" not in known and "alive_brake" not in p and PA._rest_h(known, "") == 2      # the judge said nothing: no way of telling is used up
     desk = Moved(wd, s["painted"], lambda n, go: False); known = PA.order(p, s, wd, desk.take, desk.ask, room=9.0, had=known); assert len(known["views"]) == 30 and known["lot"] is True
+
+
+@pytest.mark.parametrize("how", ["hangs", "breaks", "hangs, then answers"])
+def test_a_look_that_fails_or_hangs_never_loses_the_film_and_starts_no_second_machine(moving, monkeypatch, how):
+    """1 Jan 2027 (the desk): the machine is not kept waiting at its price for a judge who does not come; the film waits as it did, with no way used up and no brake, and the next visit makes it whole."""
+    import time
+    p, s, wd = moving([shot(n) for n in range(1, 31)]); desk = Moved(wd, s["painted"], lambda n, go: False); monkeypatch.setattr(PA, "LOOK_MOST_S", 0.4); real, asks = desk.ask, []
+    def ask(system, prompt, images, ep):
+        if system == PA.DIRECT: return real(system, prompt, images, ep)
+        asks.append(1)
+        if how == "breaks": raise RuntimeError("503")
+        if how == "hangs" or len(asks) == 1: time.sleep(1.5); return None
+        return real(system, prompt, images, ep)
+    known = PA.order(p, s, wd, desk.take, ask, room=9.0)
+    assert desk.made == [list(range(1, 18))] and known["why"] == "nobody answered in time for its first scenes" and "ways" not in known and "alive_brake" not in p and PA._rest_h(known, "") == 2      # one machine, ended after the scene in hand
+    assert (len(known["views"]), known.get("lot")) == ((17, True) if how == "hangs, then answers" else (0, None)) and len(asks) <= 3      # what was made is not thrown away where the judge answers after all
+    desk = Moved(wd, s["painted"], lambda n, go: False); known = PA.order(p, s, wd, desk.take, desk.ask, room=9.0, had=known)
+    assert len(known["views"]) == 30 and known["lot"] is True and len(desk.made) == 1 and len(desk.made[0]) == (13 if how == "hangs, then answers" else 30)
 
 
 def test_a_mend_of_the_orders_lifts_the_brake(moving, monkeypatch):
@@ -133,7 +162,7 @@ def test_a_mend_of_the_orders_lifts_the_brake(moving, monkeypatch):
     for _n in (1, 2):
         with pytest.raises(CF.Waits, match="the brake: 12 of its first 12"): PA.step(p, s, {}, wd, take=desk.take, ask=desk.ask)
     assert len(desk.lots) == 2 and PA._braked(p); monkeypatch.setattr(LF, "sign", lambda: "mended"); desk.no = lambda n, go: False
-    assert PA.step(p, s, {}, wd, take=desk.take, ask=desk.ask) is True and PA.share(s["painted"]["plans"], s["painted"]["alive"]) == 1.0 and "alive_brake" not in p and [len(x) for x in desk.lots] == [12, 12, 12, 18]
+    assert PA.step(p, s, {}, wd, take=desk.take, ask=desk.ask) is True and PA.share(s["painted"]["plans"], s["painted"]["alive"]) == 1.0 and "alive_brake" not in p and [len(x) for x in desk.made] == [17, 12, 30]
 
 
 def test_the_looks_of_the_first_lot_are_held_before_anything_is_asked():
@@ -191,7 +220,7 @@ def test_a_whole_painted_film_whose_first_clips_are_refused_is_a_finished_file_t
     p, script, v, wd, _bought = film(tmp_path, monkeypatch, setting, lambda role, prompt, step="", **k: answer(prompt)); setting("LOOK_FIRST_ON", "TRUE"); setting("PAINT_GREAT_CLIPS", "0")
     PF.prepare(p, script, v, wd); painted = script["painted"]; n = len(painted["shots"]); assert n >= 6
     def see(rows): return [row(r["n"], [{"who": x, "looks": "tall figure in a long red coat" if k == 0 else "small figure in a green jumper", "at": "in the middle", "near": True} for k, x in enumerate(r.get("who") or ["told"])][:2]) for r in rows]
-    visit, first = [0], []
+    visit, first = [0], []; on_table(monkeypatch)
     desk = Moved(str(tmp_path), painted, lambda k, go: k == 3 or (visit[0] == 1 and k in (1, 2)), brings=lambda k, go: not (visit[0] == 1 and k in (4, 5)), see=see); plain = desk.take
     def take(what, jobs, ep, film=None): return {k: [_clip(tmp_path / f"home_{k}_{len(desk.lots)}.mp4", n=130, w=640, h=360)] for k in plain(what, jobs, ep, film)}
     step = PA.step; monkeypatch.setattr(PA, "step", lambda p, s, v, wd: step(p, s, v, wd, take=take, ask=desk.ask)); monkeypatch.setattr(PA, "again", lambda *a: None)

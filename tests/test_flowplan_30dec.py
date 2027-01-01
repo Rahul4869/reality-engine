@@ -232,7 +232,7 @@ def test_the_clip_is_ordered_by_the_scene_and_looked_at_in_eight_pictures(tmp_pa
         seen.append((prompt, images)); return {"rows": [{"row": k + 1, "ok": True} for k in range(60)]}
     monkeypatch.setattr(PA, "_large", lambda path: True); known = PA.order(p, script, wd, take, look, room=9.0); n = len(script["painted"]["shots"])
     assert len(jobs) == n and all("ONE unbroken" in j["words"] and "red felt coat" in j["words"] and "flow" not in j for j in jobs) and [f"scene {k + 1}." in j["words"] for k, j in enumerate(jobs)] == [True] * n
-    assert len(seen) == 2 and seen[0][0] == PA.ASK_FLOW and "eight pictures" in PA.ASK_FLOW and "come open or off" in PA.ASK_FLOW and [len(x[1]) for x in seen] == [PA.FIRST_LOT // 4, -(-(n - PA.FIRST_LOT) // 4)]      # nobody is asked how it moves; two rows a clip; the first twelve are judged alone (1 Jan 2027)
+    assert len(seen) == 2 and seen[0][0].startswith(PA.ASK_FLOW) and "eight pictures" in PA.ASK_FLOW and "come open or off" in PA.ASK_FLOW and [len(x[1]) for x in seen] == [PA.FIRST_LOT // 2, -(-(n - PA.FIRST_LOT) // 2)]      # nobody is asked how it moves; two clips a sheet, each under its painting and its end; the first twelve are judged alone (1 Jan 2027)
     assert len(known["views"]) == n and all(c["head"] <= PA.BREATH_S and 1.4 < c["moves"] < 1.9 for c in known["views"].values()); assert PA.lay(script["painted"]["plans"], known) == n and PA.share(script["painted"]["plans"], known) == 1
 
 
@@ -305,8 +305,7 @@ def test_the_opening_the_close_and_the_dearest_scenes_are_bought_and_the_rest_is
     p, script, wd, buys, jobs, take, look = _bought(tmp_path, monkeypatch, setting, 1e4); painted = script["painted"]; shots = painted["shots"]; n = len(shots); start = [s["n"] for s in shots if s["t0"] < FP.OPEN_S]
     assert 2 <= len(start) <= 5 and any(s["secs"] > FP.WHOLE_S for s in shots[:3]) and all(s["secs"] <= FP.WHOLE_S for s in shots if s["n"] not in start)      # the purse was full when it was cut: its opening is long
     known = PA.order(p, script, wd, take, look, room=9.0); assert len(buys) == 3 and known["great"] == 3 and len(jobs) == n - 3 and len(known["views"]) == n      # the fourth is kept for its Short
-    hit = next(k for k, s in enumerate(shots) if 8 in s["lines"]); mine = [0, 1, hit]      # the opening, and one always for the climax (1 Jan 2027)
-    assert [b["kind"][-2:] for b in buys] == ["5s" if shots[k]["secs"] <= 5.6 else "8s" for k in mine] and [f"scene {k + 1}." in b["text"] for k, b in zip(mine, buys)] == [True] * 3 and all("For the last" not in b["text"] and "red felt coat" in b["text"] and b["text"].isascii() for b in buys)
+    assert [b["kind"][-2:] for b in buys] == ["5s" if s["secs"] <= 5.6 else "8s" for s in shots[:3]] and [f"scene {k}." in b["text"] for k, b in enumerate(buys, 1)] == [True] * 3 and all("For the last" not in b["text"] and "red felt coat" in b["text"] and b["text"].isascii() for b in buys)
     assert all(not {"kind", "buy", "great", "said", "flow", "for"} & set(j) for j in jobs) and PA.lay(painted["plans"], known) == n and painted["plans"][0]["secs"] == shots[0]["secs"]      # as long as the scene, whatever was sold
     shots[-1]["flow"]["close"] = True; name = lambda k: PA.name_of(PA.bare(painted["plans"][k])); want = PA.wanted({**painted, "plans": PA.bared(painted["plans"])}); dear = PA.dearest(painted, script["lines"], want); hit = next(k for k, s in enumerate(shots) if 8 in s["lines"])
     assert dear[:len(start)] == [name(k) for k in range(len(start))] and dear[len(start)] == name(n - 1) and dear[len(start) + 1] == name(hit)      # the opening, then two people close together, then the climax
@@ -318,7 +317,7 @@ def test_what_the_machine_fails_at_comes_back_in_one_new_try_then_is_bought_then
     looks = []
     def look(system, prompt, images, ep):
         looks.append(1); return {"rows": [no(k, 6) if len(looks) == 1 and k in (4, 6) or len(looks) == 3 and k in (0, 1, 2, 3) else {"row": k + 1, "ok": True} for k in range(60)]}
-    known = PA.order(p, script, wd, twice, look, room=9.0); assert [len(a) for a in asks] == [PA.FIRST_LOT, *([n - PA.FIRST_LOT - known["great"]] if n - PA.FIRST_LOT > known["great"] else []), 2] and all(t == 1 for _k, t in asks[-1]) and len(buys) - known["great"] == 2 == known["great_more"] and len(known["views"]) == n      # two failed twice: bought beside the film's own
+    known = PA.order(p, script, wd, twice, look, room=9.0); assert [len(a) for a in asks] == [n - known["great"], 2] and all(t == 1 for _k, t in asks[-1]) and len(buys) - known["great"] == 2 == known["great_more"] and len(known["views"]) == n      # two failed twice: bought beside the film's own
     p["purse"]["left"] = 0; buys.clear(); asks.clear(); looks.clear(); known = PA.order(p, script, wd, twice, look, room=9.0); assert not buys and len(known["views"]) == n and "2 refused scenes of FLOWFILM are shown for the seconds in which they are right" in capsys.readouterr().out      # no purse: its good seconds, played slower
     for x in ("gone without having walked", "hair grows", "melt into one", "turns into something else"): assert x in PA.ASK_FLOW
 
@@ -329,7 +328,7 @@ def test_the_films_stop_rules_the_bought_scenes_and_the_painter_sheets(tmp_path,
     assert 65 < PA.great_inr("clip_omni_wide_8s") < 75 and 41 < PA.great_inr("clip_omni_tall_5s") < 46 and SK.KINDS["clip_omni_wide_8s"]["bound"] >= 8 * 5792 * 12e-6 + 1120 * 1.5e-6 and SK.KINDS["clip_omni_wide_5s"]["bound"] >= 5 * 5792 * 12e-6 + 1120 * 1.5e-6
     p["purse"]["left"] = 5; buys.clear(); assert PA.order(p, script, wd, take, look, room=9.0)["great"] == 0 and not buys      # the Short's paintings come before a bought scene
     buys.clear(); jobs.clear(); again = PA.order(p, script, wd, take, look, room=9.0, had={"great": 3}); assert not buys and again["great"] == 3      # so many a film, on whatever day
-    assert FP.sheets_room(p, 20) == 0; p["purse"]["left"] = 1e4; assert FP.sheets_room(p, 20) == 20 and FP.long_most(p) == 2
+    assert FP.sheets_room(p, 20) == 0; p["purse"]["left"] = 1e4; assert FP.sheets_room(p, 20) == 20 and FP.long_most(p) == 3
     S_ = [{"n": k, "place": "hill" if k % 4 else f"farm {k}", "t0": 4.0 * k} for k in range(40)]; own = [s["n"] for s in FP.painted_ones(S_, 28)]; assert len(own) == 28 and set(range(4)) <= set(own) and {4 * k for k in range(10)} <= set(own) and all(b - a <= 2 for a, b in zip(own, own[1:]))      # who goes without: every other one that stays in its place
 
 

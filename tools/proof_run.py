@@ -3,7 +3,7 @@
 dry  = the tool's free form; no seller is asked, the door is tried with every kind of write (nothing is sent), and the month's counts are read with and without proof rows.
 paid = the real ask. Refused when this name has a cost row already, on a re-run, or when what the five cost so far plus this one's stop is over ALL_INR.
 The log of the machine is public: this prints only numbers and yes/no. The whole output goes to out/log.txt, which leaves locked."""
-import json, os, re, runpy, subprocess, sys, traceback
+import json, os, re, runpy, subprocess, sys, tempfile, traceback
 from urllib.parse import urlsplit, unquote
 
 ALL_INR = 150.0
@@ -120,6 +120,7 @@ def summary(name, text):
 def main(name, mode):
     paid = mode == "paid"; ep, stop, module = NAMES[name]; say = lambda *a: print(*a, file=PUBLIC, flush=True); os.makedirs("out", exist_ok=True)
     given = json.load(open("private/args.json", encoding="utf-8")) if os.path.exists("private/args.json") else {}
+    if name == "ear": os.makedirs("out/tmp", exist_ok=True); os.environ["TMPDIR"] = os.path.abspath("out/tmp"); tempfile.tempdir = None      # both takes come back with the locked answer
     shut(name, paid)
     from whatifs import core, outbook as OB
     core.JOB.update(name="proof", episode=ep); st = core.store()

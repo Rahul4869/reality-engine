@@ -3,10 +3,6 @@ import copy, re
 import pytest
 from whatifs import flowplan as FP, loudcover as LC, paintbuy as PB, samplekinds as SK, tellkind as TK
 
-
-@pytest.fixture(autouse=True)
-def as_before(setting): setting("PAINT_MEND_PAGE", "FALSE")      # 1 Jan 2027: these tests pin the second painting of a whole page; the one mending page has its own (tests/test_paintpage_1jan.py)
-
 APPROVED = ("perfectly round heads in warm skin tones without nose and ears", "solid black oval eyes with no white in them", "wide awake and full of character", "thick black brows that do the acting",
             "rich saturated colour", "one strong coloured rim light", "deep painted shadow", "a real painted place with depth")
 LOVERS_WORDS = re.compile(r"\blids?\b|half-closed|\blash|full lips|stubble|dark lips", re.I)

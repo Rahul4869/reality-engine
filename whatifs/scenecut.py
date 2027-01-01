@@ -88,11 +88,6 @@ def short_eps():
     try: return {str(x.get("ep")) for i in {str(r.get("id")) for r in ST.rows(KIND)} for st in [_state(i)] for x in st["made"] + [st.get("now") or {}] if x.get("ep")}
     except Exception as x: log(f"the Shorts of the month were not read ({type(x).__name__})", "WARN"); return set()
 
-def made_eps():
-    """The finished Shorts' records' ids, the oldest first."""
-    try: return [str(x.get("ep")) for i in dict.fromkeys(str(r.get("id")) for r in ST.rows(KIND)) for x in _state(i)["made"] if x.get("ep")]
-    except Exception as x: log(f"the finished Shorts were not read ({type(x).__name__})", "WARN"); return []
-
 def _shared_machine():
     """Do long films and their Shorts share the month's machine? Then a second Short is only for a film strangers are watching: its dollars are another film's."""
     from whatifs import governor as G, paintalive as PA

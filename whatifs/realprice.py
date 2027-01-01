@@ -82,21 +82,6 @@ def _rows_for(step):
     return out
 
 
-def middle(step, guess, most, films=3):
-    """The middle of what ONE call of this step cost in the last `films` real films, once so many exist; before that the guess; never over `most`, what its money door keeps."""
-    by, order = {}, []
-    for r in sorted(_rows_for(step), key=lambda r: str(r.get("ts") or "")):
-        film = str(r.get("episode_id") or "").split("|")[0]
-        try: inr = float(r.get("inr") or 0)
-        except (TypeError, ValueError): continue
-        if inr <= 0: continue
-        if film not in by: order.append(film)
-        by.setdefault(film, []).append(inr)
-    if len(order) < films: return min(float(guess), float(most))
-    last = sorted(x for f in order[-films:] for x in by[f]); n = len(last)
-    return min(float(most), (last[n // 2] + last[(n - 1) // 2]) / 2)
-
-
 def usual(step, guess):
     """The mean rupees of the last three real FILMS that made this step (all calls of the step in one film added), once three exist; before that the guess.
     Never under 0.7 times and never over 3 times the guess; more than 1.5 times = one WARN line, once a week."""

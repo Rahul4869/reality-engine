@@ -261,5 +261,5 @@ def test_januarys_page_still_holds_with_him_in_the_price(setting):
     month = GEN.render_month_money().split("## A month: ")[1].split("## What gives way")[0]
     n = int(month.split(" long films")[0]); price = float(re.search(r"moving film costs \(Rs ([0-9,]+) each\)", month)[1].replace(",", ""))
     left = float(re.search(r"\| left under the top \| \| (-?[0-9,.]+) \|", month)[1].replace(",", ""))
-    assert 1300 <= price <= 1500 and left >= 0 and n == 7 and "| 14,750 |" in month, month      # seven with a Short each: a film and its Shorts are one, and a look at what it costs on the bill, 4.2 and not 1.3 rupees: with four bought scenes and four pictures a page a film stands at its own stop, and the eighth has no room in it (1 Jan 2027)
+    assert 1300 <= price <= 1475 and left >= 0 and n == 8 and "| 14,750 |" in month, month
     setting("COMIC_FILM_MAX_INR", "1500"); assert PA.film_stop() <= 1500

@@ -34,3 +34,23 @@ def test_what_a_film_asks_of_its_stop_moves_with_its_cost_and_not_with_the_clips
 def test_fewer_than_three_finished_films_say_nothing(jan):
     finished(0, 700.0, 1)
     assert G.films_bare_inr() is None
+
+
+@pytest.mark.parametrize("more", [10.0, 20.0, 45.0, 80.0])
+def test_a_film_that_is_begun_is_finished_at_the_other_small_steps_too(doors, monkeypatch, tmp_path, more):
+    """1 Jan 2027: with a machine start of its own for the brake's first scenes (b997740d) each film cost USD 0.48 more than the plan counts: the month's last one or two were begun, paid, and a quarter of their views stood still."""
+    test_a_little_dearer_film_takes_no_two_films_from_january(doors, monkeypatch, tmp_path, more)
+
+
+def test_a_whole_film_is_one_start_of_the_machine(doors, monkeypatch, tmp_path):
+    """The brake looks at the first twelve while the machine makes the next: the film pays one start, what the plan counts (PA.FILM_USD), and no second."""
+    from whatifs import cloud_motion as CM, freemotion as FM
+    from tests import test_k23_second_pass as K
+    starts, looked, take = [], [], doors.take
+    def watched(what, jobs, ep, film=None, watch=None):
+        starts.append(len(jobs)); got = take(what, jobs, ep, film=film); made = {}
+        for j in jobs: made[j["key"]] = got.get(j["key"], []); looked.append((len(made), watch(dict(made)))) if watch else None
+        return got
+    monkeypatch.setattr(doors, "take", watched); _p, _s, moved = K.one_film(doors, tmp_path, "SC1", 560.0)
+    scene = CM.take_s({"w": PA.CLIP_W, "h": PA.CLIP_H, "n": CM.grid(4.4 + PA.BREATH_S), "sharp": True}) * CM.RATE
+    assert len(starts) == 1 and moved == 1.0 and not any(no for _n, no in looked) and FM.used_usd() == pytest.approx(K.BOOT_USD + starts[0] * scene, abs=1e-3) and FM.used_usd() <= PA.FILM_USD + 0.03

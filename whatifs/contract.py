@@ -1467,26 +1467,11 @@ def enabled(fid):
 OFF_NOTE = "switched off (CONTRACT_OFF): not checked"      # LIST D (D5; job 8 F5): the row of a check in CONTRACT_OFF - N/A, not part of this run (shorts2._not_checked, release.NOT_PART read it)
 RECORD_NOTE = "a record, never a hold"      # ROLES B1 (item 636): the start of the words of a record row's FAIL written N/A (shorts2._not_checked reads it)
 
-# 1 Jan 2027: the checks whose FAIL is about our own papers, code, departments and records, and about nothing a viewer hears or sees, no money, no right, no key and nobody's safety. Alone for years, one stale word in a paper
-# would have stopped every film at its script. While a film is made they are a warning in the log and a line in the weekly paper; for a change of the code tests/test_docs_current.py and tools/plan_guard.py stay as strict as ever.
-HOUSE_ROWS = ("docs_current", "palace_health", "aspect_map", "lever_verified", "owner_memos_honoured", "problem_loop_closed", "card_fields", "doctor_learned", "long_cold", "appetite_plan", "depth_frozen")
-
 def record_rows():
     """ROLES B1 (his item 636): the gate rows about a meeting, a cadence or a record (cell GATE_RECORD_ROWS). A FAIL of one is written N/A with its
     words and holds no video; the duty behind it is done by the pipeline itself (cli's catch-ups before production, the daily learning job).
-    With them go HOUSE_ROWS, whatever the cell names. Empty cell = every row holds as before."""
-    got = {x.strip() for x in str(S("GATE_RECORD_ROWS") or "").split(",") if x.strip()}
-    return got | set(HOUSE_ROWS) if got else got
-
-def paper_line(now=None, days=7):
-    """The weekly paper's one line: which of HOUSE_ROWS were not in order at the last film of these days that was asked, and what the first of them found; "" = all in order."""
-    from whatifs.core import parse_iso
-    last, now = {}, now or now_utc()
-    for r in store().rows("Feature_Ledger"):
-        at, ev = parse_iso(str(r.get("ts") or "")), str(r.get("evidence") or ""); judged = r.get("status") in (PASS, FAIL) or ev.startswith(RECORD_NOTE)
-        if r.get("feature") in HOUSE_ROWS and judged and at and 0 <= (now - at).total_seconds() <= days * 86400: last[r["feature"]] = r
-    bad = [(f, str(r.get("evidence") or "").split("): ", 1)[-1]) for f, r in last.items() if r.get("status") != PASS]
-    return f"Our own papers are not in order ({', '.join(f for f, _e in bad)}): {bad[0][1][:140].rstrip('. ')}. No film waited for it." if bad else ""
+    Empty cell = every row holds as before."""
+    return {x.strip() for x in str(S("GATE_RECORD_ROWS") or "").split(",") if x.strip()}
 
 def floor_waived(res, rows):
     """(RUL-U1p2) True only when HIS waiver decided THIS refusal of the judged floor: the gate's viewer_floor row is WAIVED with the very evidence run() writes
@@ -1512,7 +1497,7 @@ def run(stage, ctx, ep, write=True, only=None):
             try: res = probe(ctx); status, ev = res; part = getattr(res, "part", True)      # K2: `off(why)` = not part of this run
             except Exception as e: status, ev = FAIL, f"check crashed: {scrub(e)[:120]}"
             if rule == "advisory" and status == FAIL: status, ev = NA, f"optional in format {fmt}, not held: {ev}"
-            if status == FAIL and fid in rec: status, ev = NA, f"{RECORD_NOTE} ({'our own papers and records' if fid in HOUSE_ROWS else 'the pipeline does this duty itself'}): {ev}"; noted.append(fid)      # ROLES B1
+            if status == FAIL and fid in rec: status, ev = NA, f"{RECORD_NOTE} (the pipeline does this duty itself): {ev}"; noted.append(fid)      # ROLES B1
         if status == FAIL and _waived(ep, fid): status, ev = WAIVED, f"waived by the owner ({ev})"
         rows.append({"ts": iso(), "episode_id": ep, "stage": stage, "feature": fid, "status": status, "evidence": str(ev)[:300], "promise": what})
         if status == NA and not part: rows[-1]["part"] = False       # K2 (MEND list): told apart where the row is WRITTEN (the ledger keeps its columns; the gate's caller reads it)
@@ -1527,9 +1512,6 @@ def run(stage, ctx, ep, write=True, only=None):
     log(f"contract {stage}: {len(mine) - len(held) - len(unjudged)}/{len(mine)} pass" + (f"; FAILED: {', '.join(f for f, _ in held)}" if held else "")
         + (f"; NOT PASSED: {', '.join(f'{f} ({str(e)[:80]})' for f, e in unjudged)}" if unjudged else "") + "".join(f"; {w}" for w in offs), "INFO" if not held else "WARN", ep)
     for f_, ev_ in held: log(f"contract {stage} {f_}: {str(ev_)[:240]}", "WARN", ep)          # v11.1: the reason, not just the name
-    for r in rows:
-        if r["feature"] in noted and r["feature"] in HOUSE_ROWS: log(f"contract {stage} {r['feature']}: a paper or record of ours is not in order, no film is held for it: {str(r['evidence']).split('): ', 1)[-1][:240]}", "WARN", ep,
-                                                                                    **({"public": f"contract {stage} {r['feature']}: a record of ours is not in order, no film is held for it"} if r["feature"] == "owner_memos_honoured" else {}))      # his words stay in the private log
     if noted: log(f"contract {stage}: behind on record row(s) {', '.join(noted)} - held nothing; the pipeline does the duty at this or the next run (nothing sent)", "WARN", ep)      # ROLES B1
     return {"ok": ok, "failed": held, "rows": rows}
 
@@ -1537,9 +1519,8 @@ LOOK_ROWS = ("short_look", "look_bar")      # LIVE_AUDIT M6: the look bar's two 
 
 def failed(rows):
     """v12 B-OWNER (PART 7): the (feature, evidence) of every ledger row whose status is FAIL - the ONE expression that holds a video, asked by `run`
-    and by `clear_to_post` (WAIVED and N/A are no failure). A record row holds nothing, also one written as FAIL before it was one."""
-    rec = record_rows()
-    return [(r.get("feature"), r.get("evidence")) for r in rows or [] if r.get("status") == FAIL and r.get("feature") not in rec]
+    and by `clear_to_post` (WAIVED and N/A are no failure)."""
+    return [(r.get("feature"), r.get("evidence")) for r in rows or [] if r.get("status") == FAIL]
 
 def _channel_lock():
     """U1 J 239 (RUL-U1g 4): "" or why nothing of the channel may go public now - its two channel-wide locks, read as `clear_to_post` reads them (it
