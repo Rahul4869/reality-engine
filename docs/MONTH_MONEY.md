@@ -29,7 +29,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | the rooms of a stage film: the set of each place, with the two covers ordered in the same call | 1 | 4.00 | 2.00 | 23.02 | 11.51 |
 | the voices, by the second | 1 | 74.91 | 74.91 | 149.81 | 149.81 |
 | one ear hears the whole voice beside its lines before a picture is paid; at most three passages are spoken once more and both takes compared | 1 | 13.14 | 13.14 | 20.00 | 20.00 |
-| painted pages: its people's page, the pages of its scenes and one mending page for the pictures that came out wrong; each looked at once; a page that is not usable whole is ordered once more, three a film at most | 26 | 457.41 | 457.41 | 501.96 | 501.96 |
+| painted pages: its people's page, the pages of its scenes and one mending page for the pictures that came out wrong; each looked at once; a page that is not usable whole is ordered once more, three a film at most | 26 | 457.41 | 457.41 | 705.40 | 705.40 |
 | the loud covers: the ideas, three pictures and one look; a fourth, a fifth and two second tries only while two have not passed | 1 | 39.63 | 39.63 | 85.09 | 85.09 |
 | the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most | 0 | 0.00 | 0.00 | 34.09 | 34.09 |
 | the music made for this film: three or four pieces, a bad one made once again, never over its cell of the most | 4 | 47.56 | 47.56 | 47.56 | 47.56 |
@@ -39,7 +39,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | the covers, and the quieter version of a crowded one, on one board among real ones; the cover that won under each of its titles; a new try after the covers once more | 2 | 8.46 | 8.46 | 12.69 | 12.69 |
 | each Short cut from the film: its best pictures in their hooks on one board among real Shorts | 3 | 12.69 | 12.69 | 12.69 | 12.69 |
 | the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 44.72 | 44.72 | 225.51 | 225.51 |
-| one long film, painted places apart | | 902.81 | 812.61 | 1,743.97 | 1,433.41 |
+| one long film, painted places apart | | 902.81 | 812.61 | 1,947.41 | 1,636.85 |
 | its stop (the most one film may cost) | | | | | 1,500 |
 
 ## The directing of its scenes
