@@ -181,6 +181,13 @@ def test_no_glow_of_ours_lies_on_a_face_where_no_light_was_seen():
     a, b = p(), p(); OM.unlit(a); OM.unlit(b, [[.5, .42, .03]]); assert [e.get("at") for e in a["shots"][0]["fx"]] == [[.8, .4], None] and len(b["shots"][0]["fx"]) == 3
 
 
+def test_a_wall_beside_a_moving_head_stays_straight(tmp_path):
+    im = np.full((540, 960, 3), 200, np.uint8); cv2.rectangle(im, (330, 60), (380, 420), (40, 40, 90), -1); f = str(tmp_path / "a.png"); cv2.imwrite(f, im); L = OM.lines(f); assert L and all(abs(q[0] - q[2]) < .01 or abs(q[1] - q[3]) < .01 for q in L)
+    act = lambda: {"k": "turn", "head": [.5, .4, .1], "at": [.5, .4], "pin": [.5, .6], "r": [.19, .19], "core": .62, "deg": 6.0, "w": ["swing", .3, 0]}
+    p = {"heads": [{"at": [.5, .4], "r": .1}], "shots": [{"cam": [[0, .5, .45, 1.6, 0], [1, .5, .45, 1.7, 0]], "acts": [act()]}]}; OM.steady(p, L); a = p["shots"][0]["acts"][0]; assert p["steadied"] == 1 and a["r"][0] < .15 and a["core"] * a["r"][0] >= .099 and 6.0 * OM.STILLEST - .01 <= a["deg"] <= 6.0
+    p["shots"][0]["acts"] = [act()]; OM.steady(p, []); assert p["shots"][0]["acts"] == [act()] and not p["steadied"]
+
+
 def test_the_short_reads_the_whole_wide_painting_and_joins_its_looks(film, monkeypatch):
     p, s, wd, desk = film(6); seen = []; real = OM.planned; monkeypatch.setattr(OM, "planned", lambda jobs, d: seen.extend(jobs) or real(jobs, d)); shown = []; monkeypatch.setattr(LF, "_shown", lambda f: shown.append(cv2.imread(f).shape) or b"x")
     L = s["painted"]["plans"][2]["layers"][0]; cv2.imwrite(os.path.join(wd, L["pic"]), np.full((180, 320, 3), 90, np.uint8)); s["painted"]["shots"][2]["hits"] = []
