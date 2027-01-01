@@ -8,7 +8,7 @@ import time_machine
 from tests import test_m14_stranger_mends as M14, test_moneygates_28dec as MG, test_realwalk_28dec as RW
 from tests.test_k23_month_money import january_cells
 from tests.test_paintfilm_28dec import clean_paint, road      # noqa: F401 (fixtures)
-from whatifs import core, models as M
+from whatifs import comicfilm as CF, core, models as M
 
 LIVE = "1500"      # the cell COMIC_FILM_MAX_INR of the live Sheet, read on 1 January 2027: never written here as a default, only walked
 
@@ -38,7 +38,10 @@ def test_a_film_of_january_passes_every_money_gate(january, monkeypatch, sec, ad
 
 @pytest.mark.parametrize("sec, moments", [(500.0, []), (525.0, []), (525.0, M14.FOUR)])
 def test_the_strangers_look_of_january_finds_its_room(road, january, monkeypatch, sec, moments):      # noqa: F811
-    M14.test_a_usual_film_on_the_real_road_gets_its_first_look_and_is_never_held(road, january, monkeypatch, sec, moments)
+    walk, ends = RW._film_walk, []
+    monkeypatch.setattr(RW, "_film_walk", lambda *a, **k: ends.append(walk(*a, paid=[], **k)))      # paid = the walk gives back how it ended, before its own line of December, Rs 450
+    M14.test_a_usual_film_on_the_real_road_gets_its_first_look_and_is_never_held(road, january, monkeypatch, sec, moments)      # it asserts that the stranger is asked once
+    assert ends == ["film done"] and 0 < CF._had("") <= float(LIVE), (ends, CF._had(""))      # _had is the walk's own count of what was spent
 
 
 @pytest.mark.parametrize("name, nth", [("sheet points look", 1), ("paint_shots", 4), ("viewer tired", 1), ("beside-hit", 1), ("check", 1), ("door", 1)])
