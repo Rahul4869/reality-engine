@@ -938,6 +938,13 @@ def _begun_comic_had():
     """What is spent or out for the long film in the making: it is one of the films counted at its whole price."""
     fid = _begun_fid(); return _had_of(fid) if fid else 0.0
 
+def paid_ahead_inr(n, now=None):
+    """What films_carried counts as paid for the n films still to come and long_keep_inr keeps all the same: what the eldest film in the making has paid already, and what the proven Google credit pays of them. 1 Jan 2027: a Short asked
+    the month for that money a second time, so that with a film in the making, nearly always, hardly any second Short was ever paid for."""
+    from whatifs import paintalive as PA
+    if n <= 0 or not long_first() or not PA.planned(): return 0.0      # only there is the count of films bound by this sum
+    return round(min(long_price(), _begun_comic_had()) + min(google_room_inr(now, n), n * google_room_inr(now, 1)), 2)
+
 def _line_ids():
     """The films behind the eldest in the making that have paid a part already, in their order: the others in the making, then those of the line ahead (comicfilm._line) that are this month's. One made ahead for the next month is none of
     them until that month begins."""
