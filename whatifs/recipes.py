@@ -2733,6 +2733,33 @@ def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=Fals
     return out_shots, marks
 
 
+DIM_MOST, DIM_IN_S, DIM_OUT_S = 0.3, 0.45, 0.35      # what is not told dims by so much at most, and comes and goes so slowly
+
+
+def _dims(shots, secs, places, asp):
+    """A shot dims only what is NOT told: every face with its body, the hands that act and the light itself stay as they were painted, nothing ever darkens the whole picture, and the light is back before the cut.
+    (1 Jan 2027: a face went grey-brown and the sun dull, a god was nearly gone and the next picture jumped back to bright.)"""
+    told = [[h["at"][0], _clamp(h["at"][1] + k * h["r"] * asp, 0.0, 1.0), round(h["r"] * w, 4)] for h in places["heads"] for k, w in ((0.0, 1.5), (2.4, 1.9), (5.0, 1.9))]
+    told += [[q[0], q[1], round(q[2] * 1.6, 4)] for q in places["lights"]] + [[*d["hand"][:2], round(d["hand"][2] * 1.5, 4)] for d in places["does"] if d.get("hand")]
+    ends = [q["at"] for q in shots[1:]] + [secs]
+    dim = [max((f["a"] for f in s["fx"] if f.get("k") == "dark"), default=0.0) if told else 0.0 for s in shots]
+    for i, s in enumerate(shots):
+        s["fx"] = [f for f in s["fx"] if f.get("k") not in ("dark", "shade")]
+        if not dim[i]:
+            continue
+        a = b = i      # the shots beside it that are dim too: over their cuts the light stays as it is
+        while a and dim[a - 1]:
+            a -= 1
+        while b + 1 < len(shots) and dim[b + 1]:
+            b += 1
+        if ends[b] - shots[a]["at"] < DIM_IN_S + DIM_OUT_S + 0.1:
+            continue
+        s["fx"].append({"k": "dark", "a": round(min(DIM_MOST, max(dim[a:b + 1])), 3), "t0": round(shots[a]["at"] - s["at"], 3), "t1": round(ends[b] - s["at"], 3), "in": DIM_IN_S, "out": DIM_OUT_S, "keep": told})
+    for i, s in enumerate(shots):
+        if not s["fx"] and not s["acts"] and not s["to"]:      # never only a slow zoom
+            s["fx"].append(_fx_fall(18, 5, -0.025, col=COL_DUST, seed=i + 5))
+
+
 # ------------------------------------------------------------------ public API: plan()
 def plan(scene, answer, last=(), last_dirs=()):
     """Build the OWN_MOVE contract JSON for one scene with all laws enforced."""
@@ -2798,6 +2825,7 @@ def plan(scene, answer, last=(), last_dirs=()):
 
     quiet = recipe_name in QUIET_RECIPES
     shots, marks = _finalize_shots(raw_shots, places, secs, lands, sid, tall=tall, quiet=quiet, last_dirs=last_dirs, loud=recipe_used in LOUD)
+    _dims(shots, secs, places, _asp(tall))
 
     heads_out = [
         {
