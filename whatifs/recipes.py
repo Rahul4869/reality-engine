@@ -2737,10 +2737,12 @@ def _alive(shots, secs, places, asp, z_max, most, often, air, seed):
         if air == "rain":
             s["fx"].append({**_fx_flash(at, 0.4), "screen": 1})
         lamp = max(places["lights"], key=lambda q: q[2], default=[0.5, 0.06, 0.2])
-        s["fx"].append(_fx_glow(lamp[:2], min(0.5, max(0.22, lamp[2] * 3)), COL_BLUE if air in ("rain", "snow") else COL_WARM, 0.5, at, round(min(n, at + 1.5), 3), 0.1, 0.6))
+        wide = min(0.3, max(0.12, lamp[2] * 1.8))
+        if not any(math.hypot(h["at"][0] - lamp[0], (h["at"][1] - lamp[1]) / asp) < wide + h["r"] for h in places["heads"]):      # a light never lies over a face: a god was washed yellow (1 Jan 2027)
+            s["fx"].append(_fx_glow(lamp[:2], wide, COL_BLUE if air in ("rain", "snow", "spray") else COL_WARM, 0.12, at, round(min(n, at + 1.5), 3), 0.1, 0.6))
         for q in places["hangs"][:4]:
             s["acts"].append(_act_turn(q[:2], (q[0], q[1] - q[2] * asp), (q[2] * 1.1, q[2] * 1.1), 6.0, ["shake", at, round(min(n, at + 1.3), 3)]))
-        s["fx"].append(_fx_fall(40, 6, 0.1, 0.55, "line", COL_SPRAY if air in ("rain", "spray", "snow") else COL_DUST, t0=at, seed=_seed_int(seed) % 900 + turn))
+        s["fx"].append(_fx_fall(26, 5, 0.34, 0.26, "line", COL_SPRAY if air in ("rain", "spray", "snow") else COL_DUST, t0=at, seed=_seed_int(seed) % 900 + turn))
     T = [*_news(shots, places), secs]
     return round(max(b - a for a, b in zip(T, T[1:])), 2)
 
