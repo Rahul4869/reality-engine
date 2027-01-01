@@ -296,7 +296,8 @@ def test_m1_a_usual_500_s_film_of_2027_keeps_its_two_masters(road, setting, monk
     left, real = [], CF._left_out
     monkeypatch.setattr(CF, "_left_out", lambda p, name, say=True: (left.append(name), real(p, name, say))[1])      # only listened to
     with time_machine.travel(dt.datetime(2027, 1, 4, 6, 0, tzinfo=dt.timezone.utc), tick=True):
-        RW._film_walk(road, setting, monkeypatch, 500.0)      # the whole film on the real road, under Rs 450
+        # 1 Jan 2027: under the live stop of a film, Rs 1,500 (tests/test_january_1jan.py); since the told road and the teller's readers the old default of Rs 450 no longer holds such a film at January's prices
+        assert RW._film_walk(road, lambda k, v: setting(k, "1500" if k == "COMIC_FILM_MAX_INR" else v), monkeypatch, 500.0, paid=[]) == "film done"      # the whole film on the real road
     assert not [x for x in left if "master" in x], left
 
 

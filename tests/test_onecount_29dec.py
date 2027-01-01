@@ -422,7 +422,8 @@ def test_r24_a_usual_film_of_2027_keeps_both_masters_and_the_third_thumbnail(jan
         try: return made(p, *a, **k)
         finally: seen.update(p)
     monkeypatch.setattr(CF, "make", make)
-    shipped = lambda k, v: setting(k, "FALSE" if k == "REPEAT_JUDGES_ON" else v)      # as the cell ships
+    # 1 Jan 2027: under the live stop of a film, Rs 1,500 (tests/test_january_1jan.py); since the told road and the teller's readers the old default of Rs 450 no longer holds such a film at January's prices
+    shipped = lambda k, v: setting(k, {"REPEAT_JUDGES_ON": "FALSE", "COMIC_FILM_MAX_INR": "1500"}.get(k, v))      # as the cells stand
     assert _film_walk(road, shipped, monkeypatch, 500.0, paid=[]) == "film done"
     assert not {"acting master", "light master"} & set(seen.get("left_out") or [])
     assert "third loud cover" not in (seen.get("left_out") or [])
