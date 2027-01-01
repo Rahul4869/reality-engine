@@ -137,3 +137,30 @@ def test_a_film_of_six_costs_less_and_each_page_asks_its_own_price(setting):
         body = SK.BODY[k]("words", None, [(b"x", "image/png")], None, 1, None); w, h = body["image_size"]["width"], body["image_size"]["height"]
         assert w % 16 == h % 16 == 0 and w <= 3840 and w * h <= 8294400 and w <= 3 * h and SK.KINDS[k]["model"] == SK.KINDS[PB.FINE_KIND]["model"] and SK.text_most(k) >= SK.text_most(PB.FINE_KIND)
     a, b = SK.BODY["pic_gpt_wide_6"]("w", None, [], None, 1, None)["image_size"], SK.BODY[PB.FINE_KIND]("w", None, [], None, 1, None)["image_size"]; assert SK.text_most("pic_gpt_wide_6") / 6 == SK.text_most(PB.FINE_KIND) / 4; assert (a["width"] / 3, a["height"] / 2) == (b["width"] / 2, b["height"] / 2)      # each picture exactly as large as today
+
+
+# ------------------------------------------------------------------ 1 Jan 2027: no person stands in the trial's road
+@pytest.mark.parametrize("word, n", [("6 no SC1 2026-12-20T05:00:00Z", 6), ("6 no SC1 {today}", 4), ("6 yes SC1 2026-12-20T05:00:00Z", 6)])
+def test_a_no_is_asked_again_by_itself_after_a_week_and_a_yes_stands(setting, monkeypatch, word, n):
+    """Nobody has to empty the cell: a week after a no the next film tries one page again."""
+    setting("PAINT_SHEET_KIND", PB.FINE_KIND); setting("PAINT_PAGE_SAID", word.replace("{today}", core.iso(core.now_utc()))); scenes = [{"n": k, "t0": 5.0 * k} for k in range(40)]
+    monkeypatch.setattr(FP, "scene_sheets", lambda s, people, power=None, pages=(), after=0: [{"of": k} for k in pages]); pages = PG.lay(scenes, []); trial = [s for s in pages if s.get("trial")]; assert bool(trial) is (word.startswith("6 no") and n == 6) and PG.per() == (6 if "yes" in word else 4)
+
+
+@pytest.mark.parametrize("said, layout", [("6 yes SC1 {today}", "page6"), ("6 no SC1 {today}", "grid")])
+def test_a_film_directed_before_the_trial_is_laid_by_its_answer_when_its_painting_begins(made, setting, monkeypatch, said, layout):
+    """Films are directed far ahead: each was laid as the one that tries the larger page, and each would have tried it anew."""
+    real = FP.begin
+    def begin(p, script, *a, **k):
+        out = real(p, script, *a, **k)
+        if not script["painted"].get("page_laid"): assert any(s.get("trial") for s in script["painted"]["sheets"]); setting("PAINT_PAGE_SAID", said.replace("{today}", core.iso(core.now_utc())))
+        return out
+    monkeypatch.setattr(FP, "begin", begin); _p, painted, bought, _eye = made(lines=LINES * 4); P = pages(painted)
+    assert P and P[0]["layout"] == layout and not any(s.get("trial") or s.get("waits") for s in P) and all(s.get("ready") for s in P) and core.S("PAINT_PAGE_SAID", str).split()[2] == "SC1"
+    names = [f["name"] for s in P for f in s["fields"] if not f["name"].endswith("_b")]; assert sorted(names) == sorted({FP.field(s["n"]) for s in painted["flow"]["scenes"]} & set(names)) and len(bought) == len({b["file"] for b in bought})
+
+
+def test_one_bad_trial_page_does_not_take_back_a_yes(setting):
+    """Two films try at once: the later page's fault goes to its mending page, the yes stands (a whole film that is bad still takes it back: mend)."""
+    setting("PAINT_SHEET_KIND", PB.FINE_KIND); setting("PAINT_PAGE_SAID", word := "6 yes SC1 " + core.iso(core.now_utc())); sheet = {"id": "flow_04", "layout": "page6", "trial": 6, "ready": True, "mend": [{"name": "a"}, {"name": "b"}], "fields": []}
+    assert PG.settle({"id": "SC2"}, {"painted": {"sheets": [sheet]}}) is False and core.S("PAINT_PAGE_SAID", str) == word and sheet["judged"]

@@ -1703,7 +1703,6 @@ def _rests(st, now): return any((t := parse_iso(st.get(k))) and now < t for k in
 def _no_room(lid, st, p, now):
     """1 Jan 2027: a Short that the money or the machine has no room for now is no lost one: its days do not run, and for ROOM_REST_H hours the other films' Shorts are asked first."""
     p["since"] = iso(now); st["wait"] = iso(now + dt.timedelta(hours=ROOM_REST_H)); _keep(lid, st, now)
-NO_DOLLARS_H = 6
 
 def _ours(lid, now):
     """30 Dec 2026: a visit our own code broke is no try of the Short: it is given back, and the film rests a day, so that the others get theirs meanwhile."""
@@ -2062,11 +2061,11 @@ def _run(lid, now):
     ok, why = DOOR.may_start("short", now, form=STR.FORM, scene=True)
     own = free_short(p)
     if ok: ok, why = SH._budget_ok(G.SHORT_ASKS_INR, now, free=True) if own else SH._budget_ok(0.0, now)      # a scene costs no rupee of its own; the month's room for a Short is asked as for every Short
-    if ok and not own and free_most() and not p.get("alive_asked") and (_month_made(now) >= S("SCENE_SHORTS_MONTH", int) if p.get("follow_up") else len(good) >= _room_new(now) + F7.extra(lid)): ok, why = False, "it needs new pictures, and the month has no place for one more Short of that kind"; _no_dollars(lid, st, now)      # a hit's next scene is one Short more than its film's own, but never one more than the month's (follow_due leaves that to this line while the cell stands)
+    if ok and not own and free_most() and not p.get("alive_asked") and (_month_made(now) >= S("SCENE_SHORTS_MONTH", int) if p.get("follow_up") else len(good) >= _room_new(now) + F7.extra(lid)): ok, why = False, "it needs new pictures, and the month has no place for one more Short of that kind"      # a hit's next scene is one Short more than its film's own, but never one more than the month's (follow_due leaves that to this line while the cell stands)
     if ok and not own and not p.get("alive_asked"):      # fewer Shorts, never still ones: none is begun whose pictures the machine could not move
         from whatifs import governor as G, onestart as ONE, paintalive as PA
         beside = getattr(PA, "phone_beside", None)      # 1 Jan 2027: a bought maker that may be asked now moves this Short while the machine is shut or its dollars are the films'
-        if PA.by_machine() and G.long_first() and PA.short_usd() < PA.SHORT_USD - 1e-9 and not ONE.waiting(p) and not (beside and beside(lid)) and not _free_up(lid, script, voice, p): ok, why = False, "the month's machine money is the long films': no moving Short today"; _waits(lid, ep, long_); _no_dollars(lid, st, now)
+        if PA.by_machine() and G.long_first() and PA.short_usd() < PA.SHORT_USD - 1e-9 and not ONE.waiting(p) and not (beside and beside(lid)) and not _free_up(lid, script, voice, p): ok, why = False, "the month's machine money is the long films': no moving Short today"; _waits(lid, ep, long_)
     if ok and good and not p["tries"] and not carried(lid, now): ok, why = False, "the month's next long film is not paid for yet"
     if not ok: _no_room(lid, st, p, now); log(f"scene of {lid}: no room for a Short now: {scrub(why)[:200]}", "INFO", lid); return {"ok": False, "skipped": "no room", "why": str(why)[:200], "id": ep}
     if p["tries"] >= TRIES: return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": f"{TRIES} tries did not finish it"}, failed=True, wd=wd)
@@ -2149,10 +2148,6 @@ def _refused(st):
         if not str(x.get("failed") or "").startswith("upright"): break
         n += 1
     return n
-
-def _no_dollars(lid, st, now):
-    """A Short that needs new pictures and finds no dollars rests NO_DOLLARS_H hours: one that is begun goes before every other, so it would hold up the other films' Shorts that need none. No try is counted."""
-    if free_most(): st["rest"] = iso(now + dt.timedelta(hours=NO_DOLLARS_H)); _keep(lid, st, now)
 
 def _waits(lid, ep, long_):
     """The long films come first: this Short is not given up and no try is counted; it waits for machine dollars no film needs, and its owner sees that once."""

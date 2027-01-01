@@ -25,7 +25,7 @@ def late(jan, setting, monkeypatch):      # noqa: F811
 
 def test_a_film_nobody_watches_gets_its_second_short_on_the_third_day_where_it_is_paid_for(late):
     now = late.now[0]; assert G.long_kept(now) == 8 and SC.room(now) == 1      # the machine alone carries none
-    assert SC.due(now) == LID and SC.room(now, LID) == 2
+    assert SC.due(now) == LID and SC.room(now, LID) == SC.limit() == 3      # three a film since 1 Jan 2027
     assert SC.due(now - 1.1 * D) == ""      # the third day is waited for
 
 
@@ -117,3 +117,17 @@ def test_our_own_movement_is_asked_with_the_shots_of_the_chosen_scene_and_only_a
     monkeypatch.delattr(PA, "free_up", raising=False); assert not SC._free_up(LID, script, {}, p)
     for said in (False, None, "yes", True): monkeypatch.setattr(PA, "free_up", lambda lid, shots, said=said: asked.append((lid, [x["n"] for x in shots])) or said, raising=False); assert SC._free_up(LID, script, {}, p) is (said is True)
     assert asked == [(LID, [2, 3])] * 4; monkeypatch.setattr(PA, "free_up", lambda *a: 1 / 0, raising=False); assert not SC._free_up(LID, script, {}, p) and not SC._free_up(LID, {}, {}, p)
+
+
+@pytest.mark.parametrize("had", [1, 2], ids=["its second", "its third"])
+def test_with_our_own_movement_a_further_short_never_takes_a_film_from_the_month(late, setting, monkeypatch, had):
+    """The row of our own movement beside the rented machine's: no dollar and no bought maker is asked, only the few rupees a Short of its film's own paintings books, and they must be over once every film still to come is whole."""
+    setting("MOVERS", "own"); setting("SCENE_SHORTS", "3"); late.beside["on"] = False; monkeypatch.setattr(PA, "month_usd_left", lambda: (0.0, 0.0)); monkeypatch.setattr(PA, "month_inr", lambda n: 0.0)
+    now = late.now[0] + 2 * D; late.now[0] = now; SC._keep(LID, {"made": [{"ep": f"SH{k}", "scene": k + 2, "at": core.iso(now)} for k in range(had)], "now": None, "no": ""}, now); seen = set()
+    assert PA.own_only() and SC.carried(LID, now) and SC.due(now) == LID
+    for k in range(48):
+        n, yes = G.long_kept(now), SC.carried(LID, now); seen.add(yes)
+        if yes: pay("TRY", G.SHORT_ASKS_INR, now); OB.forget(); assert G.long_kept(now) == n, k; pay("TRY", -G.SHORT_ASKS_INR, now); OB.forget()
+        else: assert SC.due(now) == "", k
+        pay("OTHER", 307.0, now); OB.forget()
+    assert seen == {True, False}

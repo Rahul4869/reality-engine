@@ -19,7 +19,7 @@ def test_movement_looks_at_clips_and_bought_scenes_cost_nothing(own):
 def test_with_the_film_machine_named_every_sum_stands_as_before(month, setting):
     setting("MOVERS", "modal"); assert not PA.own_only() and PA.by_machine() and PA.looks_inr(5, True) > 0 and FP.usual_usd() > 0
     assert FP.lengths() == (FP.LEAST_S, FP.BEST_S, FP.MOST_S, FP.WHOLE_S) and FP.part_n() == FP.PART and FP.asked() == FP.ORDER % "" and not G.at_half()
-    setting("SCENE_SHORTS", "3"); assert SC.limit() == 2 and SC.free_most() == 0
+    assert SC.free_most() == 0
 
 
 def test_a_film_is_cheaper_by_all_of_it(month, setting):
@@ -52,13 +52,9 @@ def test_the_second_and_third_short_wait_days_and_never_views(own, setting, monk
     public(monkeypatch, setting, days); made(had); assert (SC.due(NOW) == LID) is due
 
 
-def test_the_second_short_still_asks_views_where_the_film_machine_is_shared(month, setting, monkeypatch):
-    setting("MOVERS", "modal"); setting("SCENE_SHORTS", "2"); public(monkeypatch, setting, 9); made(1); monkeypatch.setattr(SC, "_shared_machine", lambda: True); monkeypatch.setattr(SC, "_room_new", lambda now: 2); assert SC.due(NOW) == ""
-
-
 def test_no_dollar_and_no_pace_of_the_week_shuts_a_short(own, setting, monkeypatch):
     monkeypatch.setattr(PA, "month_usd_left", lambda: (0.0, 0.0)); monkeypatch.setattr(CF, "week_most", lambda now: 7); setting("COMIC_WEEK_FIRST", "6"); setting("COMIC_WEEK_THEN", "7")
-    assert SC._room_new(NOW) == 3 and not SC._shared_machine()
+    assert SC._room_new(NOW) == 3
     monkeypatch.setattr(SC, "_month_made", lambda now: 75); assert SC._room_new(NOW) == 1      # the month's count stands
 
 

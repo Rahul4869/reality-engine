@@ -996,6 +996,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     FP.begin(p, script, v, wd, paper, ask)      # one painting a scene, played on in one go; whatever cannot be read of it: the road below, as before
     CF._enough(p, "directed")      # a film of the line ahead waits here for its turn
     flow = isinstance(painted.get("flow"), dict)
+    if flow and not painted.get("page_laid"): PG.begin(p, script); _dump(p, script, wd)
     cache = painted.get("masters") if isinstance(painted.get("masters"), dict) else {}
     painted["masters"] = cache
     if MA.on() and not painted.get("sheets"):

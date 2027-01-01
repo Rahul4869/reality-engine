@@ -44,19 +44,19 @@ def gate(setting, monkeypatch, tmp_path):
     """A public film whose Short is chosen and has used up its tries: past the gate it is closed for that; before it, it waits."""
     setting("SCENE_ON", "TRUE"); monkeypatch.setattr(SC, "WORK", str(tmp_path)); monkeypatch.setattr(PUB, "yt_status", lambda *_: "public"); monkeypatch.setattr(DOOR, "may_start", lambda *a, **k: (True, "")); asked = []
     monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None, free=False: asked.append((est, free)) or (True, "")); monkeypatch.setattr(SC.SF, "_back", lambda f, d, what: {what: 1}); monkeypatch.setattr(SC, "_load", lambda p: {})
-    monkeypatch.setattr(PA, "by_machine", lambda: True); monkeypatch.setattr(G, "long_first", lambda: True); monkeypatch.setattr(PA, "short_usd", lambda shorts=1: 0.0); monkeypatch.setattr(SC, "_room_new", lambda now: 1)
+    monkeypatch.setattr(PA, "by_machine", lambda: True); monkeypatch.setattr(G, "long_first", lambda: True); monkeypatch.setattr(PA, "short_usd", lambda shorts=1: 0.0); monkeypatch.setattr(SC, "_room_new", lambda now, lid="": 1)
     def go(lid=LID, good=0, **p):
-        st = SC._state(lid); st.pop("rest", None); st.update(now=dict({"ep": "SH9", "scene": 3, "scenes": [3], "about": {}, "tries": SC.TRIES, "since": core.iso(NOW)}, **p), made=[{"ep": f"SH{i}", "scene": i, "at": core.iso(NOW - dt.timedelta(days=2))} for i in range(good)]); SC._keep(lid, st, NOW)
+        st = SC._state(lid); st.pop("rest", None); st.pop("wait", None); st.update(now=dict({"ep": "SH9", "scene": 3, "scenes": [3], "about": {}, "tries": SC.TRIES, "since": core.iso(NOW)}, **p), made=[{"ep": f"SH{i}", "scene": i, "at": core.iso(NOW - dt.timedelta(days=2))} for i in range(good)]); SC._keep(lid, st, NOW)
         asked.clear(); return SC.run(lid, NOW), SC._state(lid), list(asked)
     _long(); return go
 
 def test_a_short_of_moved_scenes_begins_without_a_dollar_and_one_with_new_pictures_waits_and_rests(gate, setting):
     setting("FREE_SHORTS_FILM", "1"); r, st, asked = gate(new=[]); assert "tries" in r["why"] and asked == [(ASKS, True)]
     for more in ({"new": [2]}, {}):      # a picture is missing, or nobody has said that none is
-        r, st, asked = gate(**more); assert r["skipped"] == "no room" and st["now"] and asked == [(0.0, False)] and SC._rests(st, NOW) and not SC._rests(st, NOW + dt.timedelta(hours=SC.NO_DOLLARS_H, minutes=1))
+        r, st, asked = gate(**more); assert r["skipped"] == "no room" and st["now"] and asked == [(0.0, False)] and SC._rests(st, NOW) and not SC._rests(st, NOW + dt.timedelta(hours=SC.ROOM_REST_H, minutes=1))
 
-def test_with_the_cell_at_0_nothing_is_free_and_nothing_rests(gate):
-    r, st, asked = gate(new=[]); assert core.DEFAULTS["FREE_SHORTS_FILM"][0] == "0" and r["skipped"] == "no room" and asked == [(0.0, False)] and not st.get("rest")
+def test_with_the_cell_at_0_nothing_is_free(gate):
+    r, st, asked = gate(new=[]); assert core.DEFAULTS["FREE_SHORTS_FILM"][0] == "0" and r["skipped"] == "no room" and asked == [(0.0, False)]
 
 def test_the_second_short_of_a_film_is_a_free_one_or_waits(gate, setting, monkeypatch):
     setting("FREE_SHORTS_FILM", "2"); monkeypatch.setattr(PA, "short_usd", lambda shorts=1: 99.0)      # dollars enough: it is the month's count that has no second one with new pictures
@@ -71,6 +71,6 @@ def test_a_hits_next_scene_with_new_pictures_is_counted_by_the_month_and_a_free_
 
 def test_a_short_that_rests_holds_no_other_films_short_up_and_a_second_free_one_needs_no_views(gate, setting, monkeypatch):
     other = "SC20261224090000"; setting("FREE_SHORTS_FILM", "1"); _long(other, NOW - dt.timedelta(days=2)); gate(new=[4]); assert SC.due(NOW) == other      # LID's Short is begun, and rests
-    setting("FREE_SHORTS_FILM", "2"); monkeypatch.setattr(SC, "views", lambda *_: 0); monkeypatch.setattr(SC, "_shared_machine", lambda: True); day = NOW + dt.timedelta(days=SC.SECOND_AFTER_D + 1)
+    setting("FREE_SHORTS_FILM", "2"); monkeypatch.setattr(SC, "views", lambda *_: 0); day = NOW + dt.timedelta(days=SC.SECOND_AFTER_D + 1)
     for lid in (LID, other): SC._keep(lid, dict(SC._state(lid), now=None, rest="", made=[{"ep": "SH" + lid, "scene": 1, "at": core.iso(NOW)}]), NOW)
     assert SC.due(day) in (LID, other); setting("FREE_SHORTS_FILM", "1"); assert SC.due(day) == ""

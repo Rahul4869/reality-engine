@@ -2,9 +2,10 @@
 # 1 Jan 2027. Each picture is as large as before. The pictures that came out wrong are painted once more together on ONE mending page a film, where until now a whole page was painted again for one of them. The first film
 # tries it by itself: its first page after the first minute holds six; is it right, the film and all later ones go on with six, else with four.
 from __future__ import annotations
+import datetime as dt
 import math
 
-from whatifs.core import S, iso, log, now_utc
+from whatifs.core import S, iso, log, now_utc, parse_iso
 
 SIZES = {4: "grid", 6: "page6", 9: "page9"}      # pictures on a page: its layout (paintbuy.LAYOUTS)
 SAYS = {"grid": "one picture of four equal fields, two above and two below", "page6": "one picture of six equal fields, three above and three below", "page9": "one picture of nine equal fields, three rows of three"}
@@ -14,6 +15,7 @@ FINE_PAGES = 2            # so many pages at the film's start are painted at the
 TRIAL_BAD_MOST = 1        # of the trial page's pictures so many may go to the mending page, as many as on a page of four as a rule; none may miss for a whole page
 BAD_MOST = 1 / 3          # a film whose large pages have more wrong pictures than this takes the later ones back to four
 SAID = "PAINT_PAGE_SAID"
+NO_DAYS = 7               # so long a no stands; then the next film tries one larger page again, and nobody has to empty the cell
 
 
 def want():
@@ -25,9 +27,11 @@ def want():
 
 
 def said(n):
-    """What the trial said of a page of n: True, False, or None = not tried yet."""
+    """What the trial said of a page of n: True, False, or None = not tried yet, or its no is older than NO_DAYS."""
     w = str(S("PAINT_PAGE_SAID", str) or "").split()
-    return None if len(w) < 2 or w[0] != str(n) else w[1] == "yes"
+    if len(w) < 2 or w[0] != str(n): return None
+    if w[1] == "yes": return True
+    t = parse_iso(w[3]) if len(w) > 3 else None; return None if t and now_utc() - t > dt.timedelta(days=NO_DAYS) else False
 
 
 def per():
@@ -97,6 +101,24 @@ def _again_in_four(p, script, sheets):
     painted["sheets"] = [s for s in every[:at] if id(s) not in gone] + new + [s for s in every[at:] if id(s) not in gone]; return new
 
 
+def begin(p, script):
+    """A film's painting begins: its pages, laid when it was directed (weeks ahead, perhaps), are laid once more by what the trial has said since. Once a film, before a page of it is asked for. True = they changed."""
+    from whatifs import flowplan as FP, scenerules as SR
+    painted = script["painted"]
+    if painted.get("page_laid"): return False
+    painted["page_laid"] = True; every = painted.get("sheets") or []; wide = [s for s in every if s.get("flow") == "wide" and str(s.get("id") or "").startswith("flow_")]
+    if not wide or p.get("painted_lost") or any("ready" in s for s in wide): return False
+    new = lay(_scenes_of(painted, wide), painted["flow"]["people"], painted["flow"].get("power_look")); face = lambda ss: [(s.get("layout"), s.get("trial"), bool(s.get("waits"))) for s in ss]
+    if face(new) == face(wide): return False
+    hidden = {f["name"]: f["hidden"] for s in wide for f in s.get("fields") or () if f.get("hidden")}
+    for s in new:
+        for f in s["fields"]:
+            if f["name"] in hidden: f["hidden"] = hidden[f["name"]]
+    SR.apart(new, painted["flow"]); FP.of_kind(new, script.get("paper")); at = every.index(wide[0]); gone = {id(s) for s in wide}
+    painted["sheets"] = [s for s in every[:at] if id(s) not in gone] + new + [s for s in every[at:] if id(s) not in gone]
+    log(f"comic film {p['id']}: its {len(wide)} painted pages are laid anew as {len(new)}: the larger page has its answer since it was directed", "INFO", p["id"]); return True
+
+
 def settle(p, script):
     """After the pages of a visit were bought. The trial page is home: its answer is written down for good (cell PAINT_PAGE_SAID) and what waited for it is free, as it lies or laid anew in fours. A larger page
     its painter did not deliver is laid anew in fours, which the other painter can make too. True = pages stand in the list that nobody has asked for yet."""
@@ -106,7 +128,7 @@ def settle(p, script):
     if t and ("ready" in t or str(t.get("id")) in (p.get("painted_lost") or ())):
         n, bad = int(t["trial"]), len(t.get("mend") or ()); t["judged"] = True; rest = [s for s in sheets if s.get("waits")]
         known = "ready" in t and not missed(t) and not t.get("unlooked"); right = known and bool(t.get("ready")) and bad <= TRIAL_BAD_MOST
-        if known:      # nobody saw it, or it never came: no answer, and the next film tries
+        if known and (right or not said(n)):      # nobody saw it, or it never came: no answer, and the next film tries; one page's no does not take back another film's yes (a whole bad film does: mend)
             set_setting(SAID, f"{n} {'yes' if right else 'no'} {p['id']} {iso(now_utc())}")
             log(f"comic film {p['id']}: the first page of {n} pictures was looked at: " + (f"right, {bad} of them for the mending page: the film goes on with {n}" if right else f"not right ({bad} wrong pictures{'' if t['ready'] else ', the page cannot be used'}): this film and the next ones stay with four"), "INFO" if right else "WARN", p["id"])
         for s in rest: s.pop("waits", None)
