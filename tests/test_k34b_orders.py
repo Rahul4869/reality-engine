@@ -142,9 +142,9 @@ def test_the_directors_general_lines_give_way_to_the_kind():
     order = FP.asked()
     uncanny = FP.of_order(order, TK.note({"tell_kind": "UNCANNY"}))
     for gone in ("Nobody only stands, waits or looks.", "never a bare room", "something large and clear"): assert gone not in uncanny, gone
-    assert "Nobody only stands" not in FP.of_order(order, TK.note({"tell_kind": "LOVE"}))
+    assert "Nobody only stands" not in order      # since 2 Jan 2027 in no kind: people may stand, wait and look
     for kind in ("UNCANNY", "LOVE", "MYSTERY"): assert "the kind's way wins" in FP.of_order(order, TK.note({"tell_kind": kind})), kind
-    assert "Nobody only stands" in FP.of_order(order, TK.note({"tell_kind": "POWER"})) and FP.of_order(order, "") == order
+    assert "something large and clear" in FP.of_order(order, TK.note({"tell_kind": "POWER"})) and FP.of_order(order, "") == order
     assert "before a turn" in order and "nobody from behind" in order
 
 

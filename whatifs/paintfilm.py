@@ -971,12 +971,9 @@ def _ask_masters(p, script, v, wd, crafts, one_craft):
     CF._back_in(p)
 
 
-HOLD_FIRST = "PAINT_HOLD_FIRST"
-
-
 def _behind_first(p, sheets, lost=()):
     """The ids of the scenes' pages that stand behind a film's first one while somebody wants to look at that one first (cell PAINT_HOLD_FIRST: TRUE, or the film's id). Empty = nothing is held."""
-    try: w = str(S(HOLD_FIRST, str) or "").strip()
+    try: w = str(S("PAINT_HOLD_FIRST", str) or "").strip()
     except Exception: return set()
     if w.upper() != "TRUE" and w != str(p.get("id")): return set()
     pages = [str(s.get("id")) for s in sheets if isinstance(s, dict) and s.get("flow") == "wide" and str(s.get("id") or "").startswith("flow_") and str(s.get("id")) not in lost]
@@ -1348,7 +1345,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, before_full=lambda s=sid: CF._sent(p, f"paint-{s}"), kept=lambda s=sid: _bought(s))
             _keep_sheet(sh, rec)
             CF._back_in(p)
-    if behind: _dump(p, script, wd); CF._keep(p); raise CF.Waits(f"its first painted page waits until it was looked at, {len(behind)} pages stand behind it: the cell {HOLD_FIRST} set to FALSE lets them go")
+    if behind: _dump(p, script, wd); CF._keep(p); raise CF.Waits(f"its first painted page waits until it was looked at, {len(behind)} pages stand behind it: the cell PAINT_HOLD_FIRST set to FALSE lets them go")
     if flow and PG.settle(p, script): _dump(p, script, wd); CF._keep(p); return prepare(p, script, v, wd, ask, buy, look)      # what waited for the trial of the larger page goes now
     _sheets_again(p, ordered, wd, _keep_sheet, lost=lost, cause=cause, ref=with_reference, buy=buy, look=look)      # K37: a page that could not be painted is ordered once more
     if flow and PG.mend(p, script, FP.great_sheets(sheets, painted["flow"].get("scenes") or [], paper)): _dump(p, script, wd); return prepare(p, script, v, wd, ask, buy, look)

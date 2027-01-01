@@ -157,7 +157,7 @@ GROWN_UP = {      # the one line each craft needs so that it works for him
     "idea": "At stake is what grown lives turn on: love, betrayal, money, work, standing, time, death; never a children's adventure.",
     "story": "Told dry, clever and quick: it says less than it knows, never explains the joke, never teaches, no baby talk.",
     "narrator": "The teller is a grown friend, dry and sure of himself, never a children's presenter.",
-    "pictures": "For viewers of 18 to 34: grown bodies with shoulders and long limbs, strong memorable faces, night, neon or strong light. Never giant heads on stubby bodies, never big baby eyes, never cute.",
+    "pictures": "For viewers of 18 to 34: grown bodies with shoulders and long limbs, strong memorable faces, one clear light. Never giant heads on stubby bodies, never big baby eyes, never cute.",
     "movement": "Bodies have weight: restraint, then release; never hopping or wobbling.",
     "sound": "Deep, modern, dry; never toy bells, slide whistles or boings.",
     "title": "It speaks to what somebody of that age secretly wants.",
@@ -270,7 +270,7 @@ def wanted(sheet, each=True):
     """What the eye is asked of the people of a film; "" beside a child."""
     return ' Also answer "wanted": ' + ("one true or false for each picture, in order" if each else "true or false") + ": would a man of 25 want to be him, or to be looked at by her (a king, a guard, an old man, a creature or a thing: true when it is strong and memorable)?" if people(sheet) else ""
 
-KIDS_FAULT = "it looks made for children: grown bodies, dry and knowing looks, night, neon or strong light"
+KIDS_FAULT = "it looks made for children: grown bodies, dry and knowing looks, quiet colours and one clear light"
 CHILD_FAULT = "one of the two who love could be taken for a child: both are grown-ups at first glance"
 NOT_LOOKED = "nobody has looked yet whether the two who love are grown-ups (the money stop or the eye said no): it is looked at again"
 

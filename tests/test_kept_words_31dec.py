@@ -31,7 +31,7 @@ def test_3_an_outfit_that_changes_in_the_film_is_left_to_the_picture():
 
 
 def test_4_people_without_hair_keep_the_words_that_kept_them():
-    t = FP.words(shot([BALD], "Tom jumps.")); assert "same smooth round head" in t and "framing never changes" not in t
+    t = FP.words(shot([BALD], "Tom jumps.")); assert "each with the same face" in t and "framing never changes" not in t
 
 
 @pytest.mark.parametrize("power,seen", [("great", True), ("small", False), ("", False)])

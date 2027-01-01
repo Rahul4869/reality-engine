@@ -123,7 +123,7 @@ def test_he_reads_number_words_place_who_wears_first_and_goes_in_order(tmp_path,
     rows = [json.loads(x) for x in a["prompt"][a["prompt"].rindex("\nSCENES\n") + 8:].splitlines() if x.startswith("{")]
     assert [r["n"] for r in rows] == list(range(1, 9)) and list(rows[1]) == ["n", "words", "place", "who", "wears", "first", "goes"] and rows[0]["words"] == LINES[0]
     assert rows[1]["place"] == "as before" and rows[5]["place"].startswith("a quiet harbour") and rows[0]["goes"] == [DIRECTED[0]["goes"][0]["does"]]
-    assert "Mira: the round-headed small girl in the yellow coat" in a["prompt"] and a["role"] == SUP.ROLE and a["system"] == SUP.ORDER and 0 < a["room"] <= 16000
+    assert "Mira: the small girl in the yellow coat" in a["prompt"] and a["role"] == SUP.ROLE and a["system"] == SUP.ORDER and 0 < a["room"] <= 16000
 
 
 def test_the_order_is_short_plain_and_names_the_five_faults():

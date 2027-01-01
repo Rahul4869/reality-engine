@@ -136,18 +136,18 @@ def test_one_look_at_the_whole_film_and_what_it_names_is_told_plainly_once(film)
 
 # ------------------------------------------------------------------ the judge of a clip is code, and its no is a plainer telling
 def test_what_code_sees_in_a_clip(tmp_path):
-    plan = {"secs": 3.0, "shots": [{"at": 0.0}]}; f = lambda kind: clip(str(tmp_path / f"{kind}.mp4"), 3.0, kind)
-    assert OM.check(f("lives"), plan) == "" and OM.check(f("stands"), plan) == "it stands still" and OM.check(f("black"), plan) == "it is black" and OM.check(f("jumps"), plan) == "it jumps" and OM.check(f("lives"), {**plan, "secs": 9.0}) == "it is too short" and OM.check("nowhere.mp4", plan) == "nothing was drawn"
-    assert OM.check(f("jumps"), {"secs": 3.0, "shots": [{"at": 0.0}, {"at": 1.5}]}) == ""      # a cut that is meant
+    plan = {"secs": 5.0, "shots": [{"at": 0.0}]}; f = lambda kind: clip(str(tmp_path / f"{kind}.mp4"), 5.0, kind)      # since 2 Jan 2027 a picture may stand three seconds
+    assert OM.check(f("lives"), plan) == "" and OM.check(f("stands"), plan) == "it stands still" and OM.check(f("black"), plan) == "it is black" and OM.check(f("jumps"), plan) == "it jumps" and OM.check(f("lives"), {**plan, "secs": 15.0}) == "it is too short" and OM.check("nowhere.mp4", plan) == "nothing was drawn"
+    assert OM.check(f("jumps"), {"secs": 5.0, "shots": [{"at": 0.0}, {"at": 2.5}]}) == ""      # a cut that is meant
 
 
 @pytest.mark.parametrize("bad", ["first", "both"])
 def test_a_no_is_a_plainer_telling_of_the_same_painting_never_an_order(tmp_path, bad):
     d = str(tmp_path); cv2.imwrite(d + "/p_1.jpg", cv2.GaussianBlur(np.random.RandomState(1).randint(0, 255, (180, 320, 3), np.uint8), (0, 0), 4)); told = []
     def draw(plan, folder, out, w, h, fps): told.append(plan.get("recipe")); clip(out, plan["secs"], "stands" if bad == "both" or len(told) == 1 else "lives"); return {"marks": [{"t": 1, "kind": "blow"}]}
-    with open(d + "/own_a.json", "w") as f: json.dump({"scene": "a", "pic": "p_1.jpg", "secs": 2.0, "tall": False, "recipe": "stare", "shots": [{"at": 0.0}]}, f)
+    with open(d + "/own_a.json", "w") as f: json.dump({"scene": "a", "pic": "p_1.jpg", "secs": 5.0, "tall": False, "recipe": "stare", "shots": [{"at": 0.0}]}, f)
     rep = OM.one(d, "own_a", draw=draw); assert len(told) == 2 and told[1] != "stare" and rep["plain"] == "it stands still" and os.path.getsize(d + "/own_a.mp4") and os.path.getsize(d + "/own_a.jpg")
-    if bad == "both": assert OM.check(d + "/own_a.mp4", {"secs": 2.0, "shots": [{"at": 0.0}, {"at": 1.0}]}) == ""      # the barest telling still moves
+    if bad == "both": assert OM.check(d + "/own_a.mp4", {"secs": 5.0, "shots": [{"at": 0.0}, {"at": 2.5}]}) == ""      # the barest telling still moves
 
 
 # ------------------------------------------------------------------ the Short
@@ -210,8 +210,8 @@ def test_the_looks_of_one_scene_are_one_clip_of_its_length(tmp_path):
 def told_shot(z=1.0, acts=(), secs=2.0, r=.05): return {"secs": secs, "heads": [{"at": [.5, .4], "r": r}], "shots": [{"at": 0.0, "cam": [[0, .5, .45, z, 0], [1, .5, .45, z, 0]], "acts": [dict(a) for a in acts]}]}
 
 
-def test_in_every_shot_a_body_acts_and_rain_hides_nothing():
-    s = OM.mended(told_shot(acts=[{"k": "wave", "at": [.2, .9]}]), 2752)["shots"][0]; assert [a["k"] for a in s["acts"]] == ["wave", "size"] and s["acts"][1]["at"][1] > .45      # the body breathes, the head does not bob
+def test_no_shot_gets_a_body_that_swells_on_its_own():      # 2 Jan 2027: a body warped to look alive looked childish
+    s = OM.mended(told_shot(acts=[{"k": "wave", "at": [.2, .9]}]), 2752)["shots"][0]; assert [a["k"] for a in s["acts"]] == ["wave"]
     p = told_shot(acts=[{"k": "turn", "head": [.5, .4, .05], "deg": 3}]); assert OM.mended(p, 2752)["mended"] == 0
     p = told_shot(); p["heads"] = []; assert OM.mended(p, 2752)["mended"] == 0      # nobody there: nobody is made to act
 

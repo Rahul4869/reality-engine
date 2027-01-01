@@ -69,7 +69,8 @@ def machine_alone(film, monkeypatch, setting, tmp_path):
     return said
 
 
-BEFORE = ['8adc233a0b0a5a34', 'd114301870676662', '5b98b28ab23448d9', 'ae0cd51c652e21c1']      # the same four films, one start of the machine each (pull request 92). On 1 Jan 2027 every letter of them was compared on the code right before MOVERS (13b76f30) and right after it (af827349): the same; since then only the note "deed: unjudged" of the clip sorter came to each clip
+BEFORE = ['8adc233a0b0a5a34', 'd114301870676662', '5b98b28ab23448d9', 'b183b5dd404222c6']      # the same four films, one start of the machine each (pull request 92). On 1 Jan 2027 every letter of them was compared on the code right before MOVERS (13b76f30) and right after it (af827349): the same; since then only the note "deed: unjudged" of the clip sorter came to each clip
+# 2 Jan 2027: the fourth film's order alone is another (ae0cd51c652e21c1 before): its opening words and its eyes are the grown-up look's
 # Compared letter by letter again with 3935a405: the machine's orders are the same in all four. Wanted since then: two notes, "lands" (the blow falls on its word, 92be4deb) and "machine_need_usd" (the stop rule, 77ca4ca7);
 # and in the fourth film, whose part of the month carries 4 of its 22 scenes, the 18 that lack are bought once each inside its own stop instead of left still (77ca4ca7, paintalive.order: "what lacks is bought, where that makes it move")
 

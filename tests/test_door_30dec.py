@@ -46,7 +46,7 @@ def test_the_loud_cover_keeps_its_last_words_and_the_fault_to_mend():
             "being_colour": "warm red " * 12, "behind_colour": "cold blue " * 12, "looks": long}
     t = LC.order(idea, {"title": "T"}, "the thing is hidden behind the hand")
     assert "no logo, no border." in t and t.rstrip().endswith("the thing is hidden behind the hand.") and len(t) <= SK.text_most(LC.WIDE_KIND)
-    assert "two hats" not in t and "deep COLOURED background, never black" in t      # nothing flies about for its own sake, and what is lit pops
+    assert "two hats" not in t and "a muted background with one warm accent, never black" in t      # nothing flies about for its own sake, and what is lit pops
 
 
 def test_a_busy_corner_is_noted_after_its_one_more_try_and_a_dark_picture_is_not():

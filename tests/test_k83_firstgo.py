@@ -103,7 +103,7 @@ def _made(*scenes):
 
 
 def test_a_coat_given_away_is_not_painted_again():
-    mira, tom = "the round-headed tall woman in the blue coat", "the round-headed short man"
+    mira, tom = "the tall woman in the blue coat", "the short man"
     made, doubts = FP.clothed(_made((f"{mira} lays it round {tom}.", {"Mira": "a white shirt, black trousers, brown boots", "Tom": "a blue coat, a red jacket, grey trousers, black shoes"}),
                                     (f"{mira} waves at {tom}. Mira in her blue coat waves.", None), (f"{tom} walks.", {"Mira": "a blue coat, a white shirt, black trousers, brown boots"})))
     second = made["scenes"][1]

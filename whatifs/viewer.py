@@ -25,7 +25,7 @@ INS = {"dark": "brighter, in bright daylight with strong light and big clear sha
        "empty": "fuller, with at least two people and two things plainly seen in it",
        "cannot read it": "readable at a glance, with large clear shapes and nothing small or faint",
        "face missing": "with the faces plainly seen and looking at us",
-       "made for children": "grown-up: grown bodies, dry and knowing looks, night, neon or strong light",
+       "made for children": "grown-up: grown bodies, dry and knowing looks, quiet colours and one clear light",
        "ugly": "pleasing to look at, clean and clear"}
 
 
