@@ -407,7 +407,7 @@ def test_the_finer_painter_paints_out_of_the_leftover_and_the_film_is_finished_u
     as spent and as still to come; the program books a picture only when it is bought. Counted so, the 525 s first film has Rs 48 left before its thumbnails and one of them is painted finer."""
     _fine_on(monkeypatch, setting); got = []
     with time_machine.travel(day, tick=True): _film_walk(road, setting, monkeypatch, sec, fine=got, **how)
-    room = day.startswith("2026") or bool(how.get("first"))      # from 1 January a paid-for film has no leftover at all: only the first after Resume (its paper written on the credit) keeps one
+    room = bool(how.get("first"))      # a film the month paid to write has no leftover at all under this old stop (since 1 Jan 2027 on no day: the reader of its changed scenes is paid too): only the first after Resume, its paper written on the credit, keeps one
     assert how.get("mended") or any(x.startswith("loud") for x in got) == room, got      # a film that needed its mend has no leftover: Google paints it
 
 
