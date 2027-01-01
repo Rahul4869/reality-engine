@@ -923,12 +923,12 @@ from whatifs import firstrun as FR, episode as EP10
 _SETUP10 = {}
 def _green_store(tmp_path, name, chain=True):
     """A store after manage.setup() (the first run's own start) and, when asked, the fourteen links of step 8; the cells a first tick leaves are set."""
-    st = _fresh(tmp_path, name)
+    st = _fresh(tmp_path, name); core.set_setting("STORY_ON", "FALSE")      # 1 Jan 2027: said here, in this Sheet of its own: with the story road on, the old long videos and their assessors rest, and a neighbour had left it on (red in company, green alone)
     if "d" not in _SETUP10:                                                                          # manage.setup() takes about a minute: its result is kept for the next store of this run
         core.set_setting("SETUP_FILLS_BENCH", "FALSE")
         from whatifs import manage; manage.setup(); _SETUP10["d"] = copy.deepcopy(st.d)
     else: st.d = copy.deepcopy(_SETUP10["d"]); core._settings_cache = None
-    for k, v in (("TWO_SCREENS_ON", "TRUE"), ("ORG_SINCE", SINCE8), ("OWNER_VERDICT_SINCE", SINCE8)): core.set_setting(k, v)
+    for k, v in (("STORY_ON", "FALSE"), ("TWO_SCREENS_ON", "TRUE"), ("ORG_SINCE", SINCE8), ("OWNER_VERDICT_SINCE", SINCE8)): core.set_setting(k, v)
     if chain: _chain(st)
     return st
 
