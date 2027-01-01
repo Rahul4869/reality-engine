@@ -86,7 +86,7 @@ def told(tmp_path, setting, *lengths, more=None):
     return asks, TL.tell({"title": "Title One", "wish": "one", "rule": "one"}, {}, purse, ask, book)
 
 
-@pytest.mark.parametrize("first", [900, 1800])
+@pytest.mark.parametrize("first", [900, 1950])      # since K83 a long telling is told again only past the film's full length (telling.ceiling, 1,847 words here), no longer past the aim
 def test_a_telling_told_again_hears_one_length_only(tmp_path, setting, first):
     import re
     from whatifs import telling as TL
@@ -102,13 +102,33 @@ def test_the_lesson_of_a_length_names_no_count(setting):
     FT.refused("telling", "too short: 900 words, and the film needs 1411 or more", "E1"); FT.refused("telling", "too long: 1800 words, and the film's length holds 1663", "E2")
     said = FT.taught("telling")
     assert "too short" in said and "too long" in said and not re.findall(r"\d{3,}", said), said
-    assert not re.findall(r"\d{4}.*\d{4}.*\d{4}", TL._bad("He goes on. " * 600)) and str(TL.shortest_words()) in TL._bad("He goes on. " * 600)
+    long = "He goes on. " * (TL.ceiling() // 3 + 1)      # K83: past the film's full length, not past the aim
+    assert not re.findall(r"\d{4}.*\d{4}.*\d{4}", TL._bad(long)) and str(TL.shortest_words()) in TL._bad(long) and TL._bad("He goes on. " * 600) == ""
 
 
 @pytest.mark.parametrize("third", [1500, 900, None])
 def test_a_telling_under_480_s_after_one_retelling_is_told_longer_once_more_and_never_held(tmp_path, setting, third):
-    asks, text = told(tmp_path, setting, 900, 1320, third)
-    assert len(asks) == 3 and len(text.split()) == (1500 if third == 1500 else 1320)
+    from whatifs import telling as TL
+    asks, text = told(tmp_path, setting, 900, 1320, third)      # K83: short of the aim but long enough for a film (telling.least_words) is a note, never a third call
+    assert TL.least_words() <= 1320 < TL.shortest_words() and len(asks) == 2 and len(text.split()) == 1320
+
+
+def test_a_telling_still_too_short_for_a_film_is_told_longer_once_and_then_held_before_any_voice(tmp_path, setting):
+    asks = []
+    with pytest.raises(CW.Held, match="held before any voice is bought"):      # K83: one longer telling is asked; still under telling.least_words, the film waits before a voice is paid
+        told_into(asks, tmp_path, setting, 900, 1200, 1500)
+    assert len(asks) == 2
+
+
+def told_into(asks, tmp_path, setting, *lengths):
+    """told(), keeping its asks where a Held leaves them."""
+    import whatifs.telling as TL
+    setting("TELLING_ON", "TRUE")
+    def ask(role, prompt, system="", max_tokens=6000, episode=None, step="", **kw):
+        if step != "telling": return json.dumps({"stop": "", "why": "", "know": "", "clear": True, "stay": True})
+        asks.append(prompt); return json.dumps({"telling": " ".join(["He goes on."] * (lengths[min(len(asks), len(lengths)) - 1] // 3))})
+    purse = CW.Purse("K26", spent=lambda ep: 0.0, keep=0, stop=1e9); book = CW.Book("K26", str(tmp_path / "k26"))
+    return TL.tell({"title": "Title One", "wish": "one", "rule": "one"}, {}, purse, ask, book)
 
 
 def test_the_yardsticks_lines_stand_behind_what_holds(monkeypatch):
