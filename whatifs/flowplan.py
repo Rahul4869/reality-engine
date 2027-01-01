@@ -1029,7 +1029,7 @@ def begin(p, script, v, wd, paper, ask=None):
             with PP.carried(PF.sheets_carried(p)): purse = PF._sheet_purse(p)      # gated on the sheets its money carries, not on all the cell allows: has and most below fit them
             with PF._booked_as(PP.SHOTS_STEP): made = direct(paper, T, clock, purse, ask or CW._door, told(script, p.get("trial_lessons") or []), PF._answers(p, script, wd, "flow|"), CW.is_power(script.get("paper")) is True, turn=turn_of(p["id"]), cast=cast_of, scenes=scenes, order=order, **({"had": part1["people"]} if part1 else {}))
         finally: CF._back_in(p)
-        made, doubts = clothed(made)      # K83: free, before the one reading and before the first brush; what code cannot settle goes into that reading
+        made, doubts = (made, []) if (painted.get("supervisor") or {}).get("told") == SUP._sign(made) else clothed(made)      # K83: free, before the one reading and before the first brush; what code cannot settle goes into that reading. Job 120: a reading paid on the version before mends what it read; the check below follows it
         made = SUP.supervise(p, script, wd, made, paper, clock, ask or CW._door, turn_of(p["id"]), doubts)      # K52: all scenes read one after the other, before any sheet is ordered
         made = SR.checked(p, made, (painted.get("supervisor") or {}).get("facts"), paper, clock)      # the viewers' rules, by code, before a picture is ordered
         made, doubts = clothed(made)      # his mends read by the same check
