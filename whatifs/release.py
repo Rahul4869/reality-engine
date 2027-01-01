@@ -1278,6 +1278,7 @@ def _release(sid, path, cov, now):
     held = _door(sid, row, path, have, now)                                        # T11 of job 26 (R1-R3): the one door to the public, asked before ANY platform is sent
     if held: return {"id": sid, "held": held, "states": {p: (have.get(p) or {}).get("state", "") for p in PLATFORMS}, "yt_id": str(row.get("yt_id") or "")}
     if ST.told(row) and fresh and (not _out(have.get("youtube")) or DOOR.hand_vid(sid)): row = COLD.after_rest_title(row)
+    if fresh and not _out(have.get("youtube")): row = SC.free_title(row, now)      # 1 Jan 2027: others may have its title by now
     cov = cover(row, cov); pr = probe(path); tx = REACH.held(texts(row))          # HASHTAGS LATER: a Short goes up without its hashtags while HASHTAGS_AFTER_H > 0
     mark, have = _claim(sid, digest, now)                                           # SENDING on record before the first upload: the other job (his tap, the tick) leaves it alone
     if mark is None: return _left_alone(sid, row)

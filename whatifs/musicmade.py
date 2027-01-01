@@ -357,12 +357,25 @@ def _words(paper, kind, k, n, a, b, m, secs):
         f"Length: {_mm(secs)}.", "In this order:", *events, "All of it is colour under a narrator's voice: leave room for speech, no loud peaks." if late else "Only this one great moment; the rest is colour under a narrator's voice: leave room for speech, no other loud peaks.", end) if x)
 
 
+COMEDY = re.compile(r"\b(comedy|comic|playful|mischief|irony)\b")
+TOYS = re.compile(r"pizzicato|accordion|marimba|ukulele|kazoo|toy|xylophone|whistl")
+
+
+def _no_comedy(paper):
+    """The paper without comedy music (PLAY_MUSIC_ON FALSE): a funny stretch is quiet and warm, and the instruments of a cartoon are not ordered."""
+    left = [x for x in paper["instruments"] if not TOYS.search(x)]
+    return dict(paper, theme="" if COMEDY.search(paper.get("theme") or "") else paper.get("theme"), stretches=[[f[0], f[1], "quiet and warm", "sparse", "slow"] if COMEDY.search(str(f[2])) else f for f in paper["stretches"]],
+                opening=COMEDY.sub("", paper.get("opening") or "").strip(), instruments=(left + [x for x in ("felt piano", "warm strings", "clarinet", "cello") if x not in left])[:max(4, len(left))] if len(left) < len(paper["instruments"]) else left)
+
+
 def orders(script, clock, total, n=None, paper=None):
     """The film's music orders, one a great moment: {"a", "b" (film seconds it covers), "secs" (ordered), "at" (its moment), "moments", "spans" [(from, to, how full) as shares of the piece], "words"}."""
     from whatifs import tellkind as TK
     total = float(total); paper = paper or code_paper(script, clock, total); n = max(1, min(n or pieces_n(total), len(paper["moments"])))
     mine = sorted(sorted(paper["moments"], key=lambda x: x["keep"])[:n], key=lambda x: x["at"]); bounds = _seams(mine, paper["stretches"], _times(clock), total)
     kind = KIND_WORDS.get(TK.of(script.get("paper")), "a drama"); out = []
+    from whatifs import score as SC
+    if SC.grown(script): kind = kind.replace(", a comedy", ""); paper = _no_comedy(paper)
     for k, (a, b) in enumerate(zip(bounds, bounds[1:])):
         m = mine[k]; secs = min(SONG_MOST_S, b - a + SPARE_S)
         spans = [((max(x, a) - a) / (b - a), (min(y, b) - a) / (b - a), full) for x, y, _f, full, _s in paper["stretches"] if min(y, b) - max(x, a) > 3]

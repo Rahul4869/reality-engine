@@ -543,7 +543,7 @@ def render(mat, sections, total, mid, wd):
         pipe.stdin.close()
         if pipe.wait(timeout=1800): raise RuntimeError("the pictures of the making-of could not be written")
     try:
-        mood = CF.MOOD.get(mat["mood"], "PLAYFUL"); tune = _resample(np.asarray(CF.music(mood, int(total * SS._SR) + SS._SR, mid), np.float32), SS._SR)[:len(mix)]
+        from whatifs import score as SC; mood = SC.plain_mood({"painted": {}}, CF.MOOD.get(mat["mood"], "")); tune = _resample(np.asarray(CF.music(mood, int(total * SS._SR) + SS._SR, mid), np.float32), SS._SR)[:len(mix)]
         rms = float(np.sqrt(np.mean(tune ** 2))) if len(tune) else 0.0
         if rms > 0:
             smooth = np.convolve(bed, np.ones(RATE // 5, np.float32) / (RATE // 5), "same") if bed.any() else bed

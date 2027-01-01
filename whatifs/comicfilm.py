@@ -1556,7 +1556,7 @@ def bed(script, clock, total, fid, path, rate):
     """The music under the whole film and each row's recording on the frame its shot begins (storysound's own recordings): written at `rate`. Returns [[seconds, name]] of the sounds laid."""
     import numpy as np, soundfile as sf
     from whatifs import comicshots as CS, eyemend as EYE, score as SC, storysound as SS
-    mood = MOOD.get(str((script.get("plan") or {}).get("palette") or ""), "PLAYFUL")
+    mood, mood_db = SC.one_mood(script, clock, total, MOOD.get(str((script.get("plan") or {}).get("palette") or ""), ""))
     from whatifs import paintfilm as PF
     if PF.is_painted(script):      # a painted film: the shots' hits go where the stage's deeds go (apart, lifted over the mix in sound), its rooms and music as a stage film's
         from whatifs import paintfilm as PF2, stagesound as SO
@@ -1574,7 +1574,8 @@ def bed(script, clock, total, fid, path, rate):
             blow = (strike[0], *SO.hush_window(strike[0], SO.moments(script)[SO.deep_index(SO.moments(script), SO._lines_of(script))], True)) if strike else None
             y, laid = SC.wave(script, clock, total, fid, blow=blow); y = np.asarray(y, dtype=np.float64)[:n]; y = np.pad(y, (0, max(0, n - len(y)))); laid = list(laid or [])
         else:
-            y = np.array(music(mood, n, fid), dtype=np.float64)[:n]; y = np.pad(y, (0, n - len(y))); laid = []
+            y = np.array(music(mood, n, fid), dtype=np.float64)[:n] * 10 ** (mood_db / 20); y = np.pad(y, (0, n - len(y))); laid = []
+        y, heard, room_wave = SC.rests(script, clock, total, fid, y, heard, room_wave, [strike[0]] if strike else [])      # a funny place has no music (PLAY_MUSIC_ON)
         SO.LAST.update(notes=[], plan=[], laid=[], left_out=[], blows=[], hush=None)
         plan = []
         if strike:
@@ -2013,7 +2014,7 @@ def _more_titles(p, script, wd):
             from whatifs import longlearn as LL
             got = [LL._part2_title(t) for t in got]      # every title of a Part 2 says so
         p["more_titles"] = got; _keep(p)
-        if got: CK.note(p["id"], more_titles=got); DEC.mark("MORE_TITLES_ON", p["id"])
+        if got: CK.note(p["id"], more_titles=got, cover_said=_cover_said(p, script, wd)); DEC.mark("MORE_TITLES_ON", p["id"])
         return got
     except Exception as x: log(f"comic film {p.get('id')}: no more titles, it goes on with its one ({scrub(x)[:120]})", "WARN", p.get("id")); return []
 
@@ -3558,19 +3559,19 @@ def _no_flow(p, script):
     NT.send("uploads_private", f"The film '{p.get('title') or p['id']}' cannot be made of moving scenes. It is finished the older way, goes up private and stays private.", episode=p["id"], dedupe_key=f"uploads_private|noflow|{p['id']}")
 
 def _free_title(row):
-    """1 Jan 2027: on the day of its upload a film's title is searched once more in double quotes; comicidea.TAKEN films or more = the first of its two more titles that keeps the rules and is free. No search left, nothing free, no answer = its title stays."""
-    from whatifs import besidehit as BH, clickrules as CK, comicidea as CI, demand as DM
+    """1 Jan 2027: the day a film is given its hour its title is looked up once more (demand.day_title: one search, never a hold). When others have practically the same one by now, and it was watched, the first of its other titles goes up that
+    keeps the rules, does not say its cover's words again and is nobody's; a Part 2 keeps its end. No answer, or nothing that fits = its title stays."""
+    from whatifs import besidehit as BH, clickrules as CK, demand as DM, longlearn as LL
     fid, title = row["id"], row["title"]
     if not BH.shelf_on(): return title
     try:
-        found = lambda t: len(DM._views_for(f'"{t}"') or [])
-        if found(title) < CI.TAKEN: return title
-        more = list(CK.row(fid).get("more_titles") or []); ours = [r.get("title") for r in store().rows("Specials")]
-        for t in more:
-            if CK.title_faults(t, taken=ours) or found(t) >= CI.TAKEN: continue
-            CK.note(fid, more_titles=[x for x in more if x != t], title_was=title); log(f"comic film {fid}: its title is taken by now, it goes up under its second one", "INFO", fid); return t
-    except Exception as x: log(f"comic film {fid}: its title was not searched again ({scrub(x)[:100]}): it stays", "WARN", fid)
-    return title
+        kept = CK.row(fid); more = list(kept.get("more_titles") or []); ours = [r.get("title") for r in store().rows("Specials")]; day = now_utc().date().isoformat()
+        if kept.get("searched") == day: return title
+        CK.note(fid, searched=day); part = title.rstrip().endswith(LL.PART2_END)
+        new = DM.day_title(fid, title, more, lambda t: not CK.title_faults(t, words=str(kept.get("cover_said") or ""), taken=ours) and (not part or t.rstrip().endswith(LL.PART2_END)))
+        if new != title: CK.note(fid, more_titles=[x for x in more if x != new], title_was=title)
+        return new
+    except Exception as x: log(f"comic film {fid}: its title was not searched again ({scrub(x)[:100]}): it stays", "WARN", fid); return title
 
 def send(row, private, now=None):
     """The passed film goes to YouTube: public by the door every long film goes (COMIC_ON TRUE), else PRIVATE; its cover. The row says SENDING before the upload is asked. A broken upload is no end: our own list

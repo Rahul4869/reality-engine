@@ -249,12 +249,12 @@ def _weights(a, b, rows_spans, line_spans):
     return w, faces
 
 
-def _raw(w):
+def _raw(w, none="PLAYFUL"):
     best, bestw = "", 0.0
     for m in MOODS:
         if w.get(m, 0.0) > bestw + 1e-12:
             best, bestw = m, w[m]
-    return best or "PLAYFUL"
+    return best or none
 
 
 def _second(w, raw):
@@ -324,6 +324,118 @@ def _silent(script, clock, total, rows_spans, line_spans, landings):
     return None
 
 
+# ------------------------------------------------------------------ no comedy music (PLAY_MUSIC_ON FALSE, 1 Jan 2027; told painted films only)
+FUNNY_TOKENS = {"laugh", "laughing", "amused", "teases", "teasing", "comic", "deadpan"}      # a joke's own words; gladness is a feeling, no joke
+DRY_S, DRY_SLACK_S, DRY_SHARE = 20.0, 4.0, 1 / 3      # so long a funny place stands without music, and so much of a film at most
+LOW_DB, NEAR_DB = 6.0, 1.5      # a bed nobody asked for lies so much lower; the rooms and the deeds of a funny place stand so much nearer
+GAP_S, LATE_S, END_KEPT_S, RETURN_S = 3.0, 6.0, 8.0, 1.2      # two jokes so near are one place; so long the music waits for the next feeling; the film's last seconds keep theirs; within so long the music finds its stroke
+
+
+def grown(script):
+    """Is this a told painted film under the new way: no comedy music anywhere, a funny place without any?"""
+    from whatifs import paintfilm as PF
+    from whatifs.core import S
+    return PF.is_painted(script) and not S("PLAY_MUSIC_ON", bool)
+
+
+def plain_mood(script, mood):
+    """The mood as it may be laid: the comedy pieces never in such a film."""
+    return ("TENDER" if mood == "PLAYFUL" else mood or "MYSTERY") if grown(script) else mood or "PLAYFUL"
+
+
+def _without_comedy(w):
+    """(mood, second mood, low) of a part's or a Short's votes: gladness is warm, nothing said is a low mystery."""
+    glad, rest = w.get("PLAYFUL", 0.0) > 0, dict(w, PLAYFUL=0.0)
+    mood = _raw(rest, "TENDER" if glad else "MYSTERY"); second = _second(rest, mood)
+    if rest.get(second, 0.0) <= 0: second = "TENDER" if mood != "TENDER" else "MYSTERY"
+    return mood, second, not any(rest.values())
+
+
+def one_mood(script, clock, total, known):
+    """(the one mood of a film that is not scored, its level in dB): its palette's, else its own lines' and deeds', else MYSTERY, low."""
+    if not grown(script): return known or "PLAYFUL", 0.0
+    if known: return plain_mood(script, known), 0.0
+    lines = _line_spans(script, clock, float(total)); mood, _second_mood, low = _without_comedy(_weights(0.0, float(total), _row_spans(script, clock, float(total), lines), lines)[0])
+    return mood, -LOW_DB if low else 0.0
+
+
+def _felt(ld):
+    """Does this line ask for music: danger, size or a feeling?"""
+    from whatifs import stagesound as SO
+    return bool(any(SO._truthy(ld.get(k)) for k in ("danger", "sad", "strike", "climax", "hurt", "still")) or _tok(ld.get("felt")) or any(_token_mood(t) in ("EPIC", "MYSTERY", "TENDER") for t in [_tok(ld.get("face"))] + _words_of(ld.get("tone"))))
+
+
+def _funny(ld):
+    """A joke, and nobody in danger or hurt in it."""
+    from whatifs import stagesound as SO
+    if any(SO._truthy(ld.get(k)) for k in ("danger", "sad", "strike", "climax", "hurt", "still")) or _tok(ld.get("felt")) == "suspense": return False
+    return SO._truthy(ld.get("joke")) or any(t in FUNNY_TOKENS for t in [_tok(ld.get("face"))] + _words_of(ld.get("tone")))
+
+
+def funny_places(script, clock, total, back=()):
+    """[(from, to)] of the funny places, each from its first joke's first word to the line the music comes back on; back = seconds it must be there again (the great blow)."""
+    lines = _line_spans(script, clock, float(total)); out = []; end = float(total) - END_KEPT_S
+    for i, (a, _b, ld) in enumerate(lines):
+        if not _funny(ld): continue
+        b = lines[i + 1][0] if i + 1 < len(lines) else float(total)
+        if out and a - out[-1][1] <= GAP_S and not any(_felt(x) and not _funny(x) for s, _e, x in lines if out[-1][1] - 1e-9 <= s < a - 1e-9): out[-1][1] = b
+        else: out.append([a, b])
+    for x in out:
+        nxt = next((s for s, _e, ld in lines if s >= x[1] - 1e-9 and _felt(ld) and not _funny(ld)), None)
+        if nxt is not None and nxt - x[1] <= LATE_S: x[1] = nxt
+        x[1] = min([x[1], end] + [float(t) for t in back if x[0] < float(t) < x[1]])
+    return [(round(a, 3), round(b, 3)) for a, b in out if b - a >= 2.0]
+
+
+def _dry_and_low(places, room):
+    """([(from, to)] without music, [(from, to)] with a low bed): each place DRY_S at most, all together no more than `room` seconds; a rest too short for a bed of its own gives the music back."""
+    lens = [b - a for a, b in places]; most = lambda x: x if x <= DRY_S + DRY_SLACK_S else DRY_S
+    allow = DRY_S + DRY_SLACK_S
+    while allow > 0 and sum(min(most(x), allow) for x in lens) > room: allow -= 0.5
+    dry, low = [], []
+    for (a, b), x in zip(places, lens):
+        d = min(most(x), allow)
+        if d >= 2.0: dry.append((a, a + d))
+        else: d = 0.0
+        if b - a - d >= DRY_SLACK_S: low.append((a + d, b))
+    return dry, low
+
+
+def _stroke_after(y, t):
+    """The second within RETURN_S after `t` at which the music itself strikes hardest: its clean entry; `t` where it only flows."""
+    sr = SS._SR; w = int(0.02 * sr); i = max(0, int(t * sr)); seg = np.asarray(y[i:i + int(RETURN_S * sr)], dtype=np.float64); k = len(seg) // w
+    if k < 6: return t
+    env = np.sqrt(np.mean(seg[:k * w].reshape(k, w) ** 2, axis=1)); rise = env[1:] - env[:-1]; j = int(np.argmax(rise))
+    return t + (j + 1) * w / sr if rise[j] > 0.5 * float(env.mean()) > 0 else t
+
+
+def rests(script, clock, total, name, y, heard=(), rooms=None, back=()):
+    """(music, hits, rooms) with the funny places as they are heard by a grown-up: no piece of music, the place's own sound and the deeds a little nearer; a long one gets a low bed after DRY_S; the music comes back on its own stroke."""
+    heard = list(heard)
+    places = funny_places(script, clock, total, back) if grown(script) else []
+    if not places: return y, heard, rooms
+    sr = SS._SR; y = np.array(y, dtype=np.float64); n = len(y); w = int(0.1 * sr)
+    still = sum(w / sr for i in range(0, n - w, w) if not np.any(np.abs(y[i:i + w]) > 1e-6) and not any(a <= i / sr < b for a, b in places))      # what is silent already counts
+    dry, low = _dry_and_low(places, max(0.0, float(total) * DRY_SHARE - still))
+    def level(x, a, b, to, out_s, in_s):
+        """`x` at `to` of itself from a to b, reached in out_s before, left in in_s after."""
+        t = np.arange(max(0, int((a - out_s) * sr)), min(n, int((b + in_s) * sr) + 1)); x[t] = x[t] * np.interp(t / sr, [a - out_s, a, b, b + in_s], [1.0, to, to, 1.0])
+    src = y.copy(); ends = {b: _stroke_after(src, b) for _a, b in places}; begun = {a for a, _b in low}
+    for a, b in dry: level(y, a, ends.get(b) or (b if b in begun else _stroke_after(src, b)), 0.0, 0.5, 0.02)
+    lines = _line_spans(script, clock, float(total))
+    for a, b in low:
+        b2 = ends.get(b, b); i, j = int(a * sr), min(n, int(b2 * sr)); level(y, a, b2, 0.0, 0.02 if any(abs(a - e) < 1e-6 for _s, e in dry) else 0.5, 0.02)
+        mood = "TENDER" if any(_tok(ld.get("felt")) == "warm" or _token_mood(_tok(ld.get("face"))) == "PLAYFUL" for s, e, ld in lines if s < b and e > a) else "MYSTERY"
+        x = SS.piece(mood, j - i, name); x = np.asarray(x if x is not None else SS.tune(mood, j - i, SS._rng(name, mood, "low")), dtype=np.float64)[:j - i]; x = np.pad(x, (0, j - i - len(x)))
+        k = np.arange(j - i) / sr; y[i:j] += x * 10 ** (-LOW_DB / 20) * np.minimum(1.0, np.minimum(k / 1.5, k[::-1] / 0.6))
+    near = 10 ** (NEAR_DB / 20)
+    if rooms is not None:
+        rooms = np.array(rooms, dtype=np.float64); t = np.arange(len(rooms)) / sr; up = np.ones(len(rooms))
+        for a, b in places: up = np.maximum(up, np.interp(t, [a - 0.5, a, b, b + 0.5], [1.0, near, near, 1.0]))
+        rooms = rooms * up
+    return y, [dict(h, gain=h.get("gain", 1.0) * near) if any(a <= h["t"] < b for a, b in places) else h for h in heard], rooms
+
+
 LIVELY = ("EPIC", "PLAYFUL")      # these come in at their strongest clean entry ("enter_at", measured, on the piece's line); a quiet scene keeps the quiet run-up
 LEAN = 0.25      # of a part's seconds: the share its story's kind has in the choice of its music
 
@@ -339,11 +451,14 @@ def plan(script, clock, total):
     pts = list(zip(borders, borders[1:] + [total]))
     weights, faces, moods, seconds = [], [], [], []
     from whatifs import tellkind as TK
-    lean = TK.MOOD.get(TK.of(script.get("paper")), "")
+    lean = TK.MOOD.get(TK.of(script.get("paper")), ""); own, low = grown(script), []
+    if own and lean == "PLAYFUL": lean = ""
     for a, b in pts:
         w, f = _weights(a, b, rows_spans, line_spans)
+        if own: low.append(_without_comedy(w)[2])
         if lean: w[lean] += LEAN * (b - a)      # the kind of the story decides where the part's own faces and deeds nearly tie
-        weights.append(w); faces.append(f); moods.append(_raw(w)); seconds.append(_second(w, moods[-1]))
+        m, second = _without_comedy(w)[:2] if own else (_raw(w), None)
+        weights.append(w); faces.append(f); moods.append(m); seconds.append(second or _second(w, m))
     if moods and moods[-1] == "PLAYFUL":
         seen = [f for f, d in faces[-1] if d > 0]
         if not (seen and all(f in HAPPY_FACES for f in seen)):                    # the last part: tender or epic, unless every face is happy
@@ -367,7 +482,7 @@ def plan(script, clock, total):
         cand = [h for h, _s in landings if end - 1.5 - 1e-9 <= h <= end + 1e-9]
         still.append([round(SO.stops_at(start, [h for h, _s in landings]), 3), round(end, 3), round(max(cand) if cand else end, 3)])
         i = j + 1
-    return {"parts": [[a, b, m, lv] for (a, b), m, lv in zip(pts, moods, levels)], "weights": weights, "faces": faces,
+    return {"parts": [[a, b, m, lv] for (a, b), m, lv in zip(pts, moods, levels)], "weights": weights, "faces": faces, "low": [i for i, x in enumerate(low) if x],
             "silent": _silent(script, clock, total, rows_spans, line_spans, landings), "strikes": strikes,
             "moments": [h for h, _s in landings], "silences": [(h, s[0], s[1]) for h, s in landings], "deep": _deep_of(script, clock, total), "still": still,
             "rows_spans": rows_spans, "line_spans": line_spans, "total": total}
@@ -605,6 +720,7 @@ def wave(script, clock, total, name="film", blow=None):
         seg = np.asarray(made[i0:i1] if made is not None else fetch_piece(piece, mood, i1 - i0, offset, name), dtype=np.float64)
         seg = np.pad(seg[:i1 - i0], (0, max(0, (i1 - i0) - len(seg))))
         db = _part_gain_db(a, b, level, i0, i1, pl)
+        if made is None and idx in (pl.get("low") or ()) and not (great and idx == held): db = db - LOW_DB      # a part nobody gave a feeling lies low
         if great and idx == held:      # from the blow on it is as loud as any part of this film gets
             db = np.where(np.arange(i0, i1) >= int(round(deep[0] * sr)), np.maximum(db, top + RISE_DB), db)
         if made is not None and last_db is not None and (k := min(len(db), int(RESET_BLEND_S * sr))) > 1:      # one piece goes on over a border: its level slides there, it never steps

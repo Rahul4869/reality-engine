@@ -693,7 +693,7 @@ def hook_words(script, voice, c, lid, long_title="", ask=None, recent=None):
         if title.lower() in sib: title = ""
         if title: break
     lawful = list(dict.fromkeys(_clean_hook(h, 6) for h in hooks if not hook_faults(h, title=title, wish=wish, seen=seen, short_text=short_text, outside_text=outside_text, persons=persons, deeds=actions, recent=rec)))
-    if lawful: return {"hook": lawful[0], "title": title or _fallback_title(script, lines, c, lawful[0], long_title, sib), "words_by": "writer", **({"hooks": lawful[1:3]} if lawful[1:] else {})}      # hooks: the other lawful ones, for the look beside real Shorts (clothes)
+    if lawful: return {"hook": lawful[0], "title": title or _fallback_title(script, lines, c, lawful[0], long_title, sib), "words_by": "writer", "titles": [x for x in dict.fromkeys(_title_ok(t, long_title, lawful[0]) for t in titles) if x and x != title and x.lower() not in sib], **({"hooks": lawful[1:3]} if lawful[1:] else {})}      # hooks: the other lawful ones, for the look beside real Shorts (clothes)
     FT.refused("hook", "; ".join(hook_faults(hooks[0], title=title, wish=wish, seen=seen, short_text=short_text, outside_text=outside_text, persons=persons, deeds=actions, recent=rec)[:2]), lid, "fallback")
     log(f"scene of {lid}: every written hook broke the law; the film's wish shortened stands", "INFO", lid)
     return fallback()
@@ -1734,7 +1734,7 @@ def _run(lid, now):
         p.update(hook_words(script, voice, p, lid, long_title=str(long_.get("title") or ""))); p["words_done"] = True
         if p.get("words_by") == "wish" and S("SCENE_HOOKWORDS_ON", bool): _worse(lid, "its title and first words are the film's wish, shortened by code")
         if isinstance(p.get("about"), dict): p["about"]["hook"] = p["hook"]
-        _keep(lid, st, now)
+        spare_titles(p, now); _keep(lid, st, now)
     one = {"id": ep}; silent = os.path.join(wd, "silent.mp4")
     if "silent" in SF._rows(one): SF._back(one, wd, "silent")
     elif _painted(script):
@@ -1829,6 +1829,31 @@ def title_of(long_title, p):
     if base and base.lower() != str(long_title).strip().lower(): return base
     tail = " - scene" + (f" {p['scene']}" if p.get("scene") else "")
     return whole_words(base, 60 - len(tail)).rstrip(" ,;:!?") + tail if base else "A strange scene"
+
+SPARE = "shorttitles"      # a Short's other lawful titles, and the day its title was looked up again
+
+
+def spare_titles(p, now=None):
+    """Keeps the Short's other written titles for the day it goes out (free_title)."""
+    if p.get("titles"): SPL._row(SPARE, p["ep"], now, json=SPL._js({"titles": list(p["titles"])[:2]}))
+
+
+def free_title(row, now=None):
+    """The row of a Short about to go out: its title is looked up once more on its day, as a long film's is (demand.day_title). When others have practically the same one by now it goes out under its other title: a written one of a film's Short, the
+    story's own second one of a told Short. Written on its row first, so a second try sends the same. Never a hold."""
+    from whatifs import besidehit as BH, demand as DM, storycold as COLD
+    ep, title = str(row.get("id") or ""), str(row.get("title") or "")
+    if not BH.shelf_on() or not title: return row
+    try:
+        kept = next((json.loads(r.get("json") or "{}") for r in ST.rows(SPARE) if str(r.get("id")) == ep), {})
+        if kept.get("searched"): return row
+        SPL._row(SPARE, ep, now, json=SPL._js(dict(kept, searched=iso(now or now_utc()))))
+        more = list(kept.get("titles") or []) or [t for t in [COLD.second_title(ep, title)] if t]; ours = {str(r.get("title") or "").strip().lower() for r in store().rows("Specials") if str(r.get("id")) != ep}
+        new = DM.day_title(ep, title, more, lambda t: t.strip().lower() not in ours)
+        if new == title: return row
+        store().update("Specials", "id", ep, {"title": new}); return dict(row, title=new)
+    except Exception as x: log(f"Short {ep}: its title was not looked up again ({scrub(x)[:100]}): it stays", "WARN", ep); return row
+
 
 def own_title(title, lid, ep):
     """A title another Short of this film has already gets a number: two uploads under one title are taken for copies."""

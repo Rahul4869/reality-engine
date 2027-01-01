@@ -227,28 +227,63 @@ def test_three_films_of_three_channels_are_a_wave(monkeypatch):
 
 # ------------------------------------------------------------------ 2. the title on the day of upload
 def _titles(monkeypatch, found):
+    """YouTube's search: [(title, views)] of other people's films, whatever is asked; what was asked comes back."""
     from whatifs import demand as DM
-    asked = []
-    def views(q): asked.append(q); return [1] * found.get(q.strip('"'), 0)
-    monkeypatch.setattr(DM, "_views_for", views); return asked
+    asked = []; monkeypatch.setattr(DM, "rivals", lambda q: asked.append(q) or [t for t, v in found if v >= DM.SEEN]); return asked
 
 
 FIRST, SECOND, THIRD = "What If You Could Stop A Clock", "What If Your Clock Asked You To Pay", "What If You Owed A Clock Your Sleep"
 
 
-def test_a_title_taken_by_the_day_of_upload_gives_way_to_a_free_second_one(monkeypatch, setting):
-    setting("SHELF_ON", "TRUE"); row = {"id": "SFT", "title": FIRST}; CK.note("SFT", more_titles=[SECOND, THIRD])
-    asked = _titles(monkeypatch, {FIRST: 2}); assert CF._free_title(row) == FIRST and asked == [f'"{FIRST}"']
-    _titles(monkeypatch, {FIRST: 3, SECOND: 5}); assert CF._free_title(row) == THIRD and CK.row("SFT")["more_titles"] == [SECOND]
+from whatifs import scenecut as SC      # noqa: E402
 
 
-def test_nothing_free_no_search_left_or_switched_off_keeps_the_title(monkeypatch, setting):
+def test_practically_the_same_title():
+    from whatifs import demand as DM
+    for a, b in ((FIRST, "What if you could stop a clock?"), (FIRST, "STOP THE CLOCK | Some Channel"), (FIRST, "What If We Could Stop Clocks #shorts"), ("Time", "TIME!")): assert DM.same_title(a, b), (a, b)
+    for a, b in ((FIRST, "What If You Could Stop The Rain"), (FIRST, SECOND), ("Time", "Time Travel"), (FIRST, "")): assert not DM.same_title(a, b), (a, b)
+
+
+def test_a_title_others_have_by_the_day_of_upload_gives_way_to_the_second_one_and_one_line_says_so(monkeypatch, setting, capsys):
+    setting("SHELF_ON", "TRUE"); row = {"id": "SFT", "title": FIRST}; CK.note("SFT", more_titles=[SECOND, THIRD], cover_said="PAY NOW")
+    asked = _titles(monkeypatch, [("Stop The Clock", 900), (SECOND + " Twice In One Single Night", 9e6)]); assert CF._free_title(row) == FIRST and asked == [FIRST]      # nobody watched that one
+    assert CF._free_title(row) == FIRST and len(asked) == 1      # once a day
+    CK.note("SFT", searched=""); _titles(monkeypatch, [("Stop The Clock", 50000)]); assert CF._free_title(row) == THIRD and CK.row("SFT")["more_titles"] == [SECOND]      # the second says the cover's word again: the next one that fits it
+    said = capsys.readouterr().out; assert "'Stop The Clock'" in said and THIRD in said
+    CK.note("SFT", searched="", more_titles=[THIRD]); part = {"id": "SFT", "title": FIRST + ", Part 2"}; _titles(monkeypatch, [(FIRST + ", Part 2", 50000)]); assert CF._free_title(part) == part["title"]      # a Part 2 never loses its end
+
+
+def test_nothing_fits_no_search_left_or_switched_off_keeps_the_title(monkeypatch, setting):
     setting("SHELF_ON", "TRUE"); row = {"id": "SFU", "title": FIRST}; CK.note("SFU", more_titles=[SECOND])
-    _titles(monkeypatch, {FIRST: 9, SECOND: 9}); assert CF._free_title(row) == FIRST
+    _titles(monkeypatch, [(FIRST, 9e6), (SECOND, 9e6)]); assert CF._free_title(row) == FIRST
     from whatifs import demand as DM
     def none(q): raise RuntimeError("quota kept for the upload")
-    monkeypatch.setattr(DM, "_views_for", none); assert CF._free_title(row) == FIRST
-    setting("SHELF_ON", "FALSE"); asked = _titles(monkeypatch, {FIRST: 9}); assert CF._free_title(row) == FIRST and asked == []
+    CK.note("SFU", searched=""); monkeypatch.setattr(DM, "rivals", none); assert CF._free_title(row) == FIRST
+    setting("SHELF_ON", "FALSE"); CK.note("SFU", searched=""); asked = _titles(monkeypatch, [(FIRST, 9e6)]); assert CF._free_title(row) == FIRST and asked == []
+
+
+def test_a_shorts_title_is_looked_up_once_too_on_the_day_it_goes_out(monkeypatch, setting):
+    setting("SHELF_ON", "TRUE"); core.store().append("Specials", [{"id": "SHT", "kind": "short", "title": "She stops the clock"}, {"id": "SHO", "kind": "short", "title": "He owes a clock"}])
+    SC.spare_titles({"ep": "SHT", "title": "She stops the clock", "titles": ["He owes a clock", "The clock wants her sleep"]}); row = {"id": "SHT", "title": "She stops the clock"}
+    asked = _titles(monkeypatch, [("SHE STOPPED THE CLOCK", 200)]); assert SC.free_title(row) is row and SC.free_title(row) is row and len(asked) == 1
+    SC.spare_titles({"ep": "SHT", "title": "She stops the clock", "titles": ["He owes a clock", "The clock wants her sleep"]}); _titles(monkeypatch, [("She stops the clock!", 200000)]); got = SC.free_title(row)
+    assert got["title"] == "The clock wants her sleep" and next(r for r in core.store().rows("Specials") if r["id"] == "SHT")["title"] == got["title"]      # never a title of ours
+    bare = {"id": "SHN", "title": "She stops the clock"}; assert SC.free_title(bare) is bare      # no second one: it goes out as it is
+
+
+def test_the_search_leaves_our_own_films_and_the_unseen_out_and_a_refusal_is_no_answer(monkeypatch):
+    import requests
+    from whatifs import demand as DM, drift as DR, publish
+    class A:
+        def __init__(self, d): self.d = d
+        def json(self): return self.d
+    core.store().append("Specials", [{"id": "SX", "kind": "setfilm", "yt_id": "ours"}]); calls = []
+    hits = {"items": [{"id": {"videoId": v}, "snippet": {"title": t}} for v, t in (("ours", "A"), ("big", "Tom &amp; the clock"), ("small", "B"))]}; stats = {"items": [{"id": "big", "statistics": {"viewCount": "20000"}}, {"id": "small", "statistics": {"viewCount": "12"}}]}
+    monkeypatch.setattr(DM, "FAKE", False); monkeypatch.setattr(publish, "gheaders", lambda *a: {}); monkeypatch.setattr(DR, "yt_allowed", lambda *a: True); monkeypatch.setattr(DR, "yt_spend", lambda *a: None)
+    monkeypatch.setattr(requests, "get", lambda url, **k: calls.append((url, k["params"])) or A(hits if url.endswith("search") else stats)); assert DM.rivals("x") == ["Tom & the clock"]
+    assert sum(u.endswith("search") for u, _p in calls) == 1 and "ours" not in calls[1][1]["id"]
+    monkeypatch.setattr(requests, "get", lambda *a, **k: A({"error": {"code": 403}}))
+    with pytest.raises(RuntimeError): DM.rivals("x")
 
 
 # ------------------------------------------------------------------ 3. one change, then the other one

@@ -120,7 +120,8 @@ def music_bed(script, clock, y, fid, sr, heard=()):
         a, b = scene(script, clock, t, n / sr); i, j = max(0, int(a * sr)), min(n, int(b * sr))
         if j - i < 2: continue
         said = str(m.get("instead") or "").lower(); mood = next((k for k, rx in MOODS if re.search(rx, said) and not (k == "PLAYFUL" and m["wrong"] == "sounds made for children")), "MYSTERY")
-        new = np.array(CF.music(mood, j - i, fid), dtype=np.float64)[:j - i]; new = np.pad(new, (0, j - i - len(new)))
+        from whatifs import score as SC
+        new = np.array(CF.music(SC.plain_mood(script, mood), j - i, fid), dtype=np.float64)[:j - i]; new = np.pad(new, (0, j - i - len(new)))
         was, got = float(np.sqrt(np.mean(y[i:j] ** 2))), float(np.sqrt(np.mean(new ** 2)))
         if was > 1e-6 and got > 1e-6: new *= was / got
         fade = np.minimum(1.0, np.minimum(np.arange(j - i), np.arange(j - i)[::-1]) / (0.3 * sr))
