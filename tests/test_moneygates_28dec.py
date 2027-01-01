@@ -267,7 +267,7 @@ def test_whole_painted_films_fit_450_through_every_gate(setting, monkeypatch, se
     if not adverse: assert {"the viewer's looks", "the master_sound", "the beside-hit look"} <= set(row["bought"]), row      # never left out of a usual film
     if not adverse: assert not set(row["left_out"]) - {"misfit redraw", "third loud cover", "light master", "acting master"}, row      # the order of leaving out (desk, 28 Dec): these alone
     if adverse and sec == 525.0:
-        assert row["left_out"], row      # the dearest film leaves an addition out, by name, and is not held
+        assert row["left_out"] == [], row      # under the real stop even the dearest film leaves nothing out; what a tight one leaves out first is asked below (a misfit at 420 spent)
 
 
 def test_a_planted_film_that_spent_too_much_is_still_held(setting, monkeypatch):
