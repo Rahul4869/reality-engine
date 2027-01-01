@@ -827,7 +827,7 @@ def usual_inr(sec=None, ahead=False):
     from whatifs import comicfilm as CF, costguard as CG, eyemend as EYE, paintalive as PA, paintfilm as PF, paintplan as PP, scenedirector as SD, supervisor as SUP
     sec = float(sec or CF.ORDER_S[1]); half = bool(CF.half_picture_on({"ahead": True, "step": "ready"})); by = {x["key"]: float(x["ahead_usual_inr" if ahead else "usual_inr"]) for x in CG.paid_steps("long", seconds=sec, half=half)}; n = scenes_n(sec)
     k = PA.great_most(); long = min(3, k); own = ("writing_shots", "writing_moments", "painted_sheets", "paint_sheets", "paint_shots", "pictures")
-    return round(sum(v for x, v in by.items() if x not in own) + asks_n(n) * PF.ask_usual(PP.SHOTS_STEP) * (SD.ahead_share() if ahead else 1.0) + SUP.usual_inr() + pages_inr(n, .5 if half else 1.0, True) + PA.looks_inr(math.ceil(n / PA.LOT), True, True)
+    return round(sum(v for x, v in by.items() if x not in own) + asks_n(n) * PF.ask_usual(PP.SHOTS_STEP) * (SD.ahead_share() if ahead else 1.0) + SUP.usual_inr() + pages_inr(n, CF.sheet_half({"ahead": True, "step": "ready"}), True) + PA.looks_inr(math.ceil(n / PA.LOT), True, True)
                  + short_inr(True) + greats_inr(k, long) + EYE.usual_inr({}, sec), 2)      # K38e: and the stranger who watches the finished film
 
 
@@ -867,13 +867,13 @@ def carries(p, n, asks_inr):
     from whatifs import comicfilm as CF, eyemend as EYE, musicmade as MM, paintalive as PA
     k = PA.great_most(); long = min(OPEN_MOST, k)
     great = greats_inr(k, long)
-    return CF._fits(p, asks_inr + pages_inr(n, 0.5 if CF.half_picture_on(p) else 1.0) + short_inr() + great + PA.moving_inr() + EYE.aside_inr(p) + MM.left_inr(p), "pictures")
+    return CF._fits(p, asks_inr + pages_inr(n, CF.sheet_half(p)) + short_inr() + great + PA.moving_inr() + EYE.aside_inr(p) + MM.left_inr(p), "pictures")
 
 
 def sheets_room(p, want, first=0.0):
     """How many painter sheets the film's own stop still carries, its Short's two or three kept free, and what is asked before them (first); never more than are wanted."""
     from whatifs import comicfilm as CF, paintbuy as PB, paintpage as PG, storyrun as STR
-    one = PB.sheet_inr({"layout": PG.SIZES[PG.per()]}) * (0.5 if CF.half_picture_on(p) else 1.0) + float(STR.look_inr())
+    one = PB.sheet_inr({"layout": PG.SIZES[PG.per()]}) * CF.sheet_half(p, {"layout": PG.SIZES[PG.per()]}) + float(STR.look_inr())
     while want > 0 and not CF._fits(p, first + want * one + short_inr(), "pictures"): want -= 1
     return want
 

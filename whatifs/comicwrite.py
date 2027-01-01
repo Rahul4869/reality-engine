@@ -912,9 +912,23 @@ LESSONS_A_MEND = 3
 SOFTENED = {"16. No machine phrase, no unsafe word in the voice or on a picture.": "16. No line over 14 words, no machine phrase, no unsafe word in the voice or on a picture."}      # T1: today's words -> the words before
 
 
+def cached_law(system, step):
+    """The words step asks three times in a row with the same long opening (direction, viewer, room, law): that opening is marked for Claude's repeated-text price. The text is the same to the byte; only where it is cut
+    for the cache is said. Direct asks only (an order that waits may come after the cache has lapsed), and no other step (one ask would pay the write and read nothing back)."""
+    if step != "words": return system
+    from whatifs import models as M, prompts as PR
+    if M.PREPROD["on"]: return system
+    text = str(system)
+    for body in (power_law().strip(), as_painted(law().strip())):
+        if body and (i := text.find(body)) >= 0:
+            cut = i + len(body); return PR.Packed("", text[:cut], text[cut:])
+    return system
+
+
 def _door(role, prompt, system="", max_tokens=6000, episode=None, step="", most_inr=None):
     """The writer's ask when none is given: models.ask (it routes, falls back and writes the cost on the ledger)."""
     from whatifs import comicidea as CI, models as M
+    system = cached_law(system, step)
     with M.normal_looks():      # JOB 68: the writer's reads by Gemini Pro stay at the normal price
         if step:
             from whatifs.models import cost_as
