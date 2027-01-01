@@ -131,8 +131,8 @@ PRICES = {"FILM_USD": ("PAINT_FILM_USD", 4.3), "SHORT_USD": ("PAINT_SHORT_USD", 
 
 def _price(name):
     """One of the machine's three plan prices in dollars: its cell, which may only lower the number here. Empty, no number or nothing = the number here."""
-    cell, most = PRICES[name]
-    try: said = float(S(cell))
+    most = PRICES[name][1]; cell = {"FILM_USD": lambda: S("PAINT_FILM_USD"), "SHORT_USD": lambda: S("PAINT_SHORT_USD"), "FILM_LEAST_USD": lambda: S("PAINT_FILM_LEAST_USD")}[name]
+    try: said = float(cell())
     except (TypeError, ValueError, KeyError): return most
     return min(most, said) if .05 <= said < float("inf") else most
 
