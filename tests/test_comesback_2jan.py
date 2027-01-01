@@ -107,7 +107,8 @@ def test_archive(moving, setting, monkeypatch, tmp_path, edge):
     assert result[:2] == (1, 1), result
 
 
-def test_changed_orders_get_their_own_brake_count(monkeypatch):
+def test_changed_orders_get_their_own_brake_count(monkeypatch, setting):
+    setting("WAY_OUT_ON", "FALSE")      # with the way out on (1 Jan 2027, _its_turn_again) the film comes back once more all the same and takes it: tests/test_wayout_1jan.py
     from tests.test_dead_ends_1jan import braked
     from whatifs import lookfirst as LF
     p = dict(id="F", idea="I", title="F", step="pictures",
