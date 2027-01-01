@@ -646,7 +646,8 @@ def active_model(default_model, kind=None):
     active = str(_read_state().get("active") or "").strip()
     if not active or _family_of(active) != _family_of(default_model):      # K89C: taken for one seller, never ordered at the other
         return default_model
-    return active
+    from whatifs import samplekinds as SK
+    return SK.NEXT.get(active) or active      # K89D: the seller ended the taken one: what draws in its place
 
 
 # ------------------------------------------------------------------ Point 3: blind swapped judge
