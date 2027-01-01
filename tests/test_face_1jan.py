@@ -88,3 +88,17 @@ def test_the_sunday_message_is_short_and_says_what_the_dashboard_says(setting):
     assert len(lines) <= 8 and len(t) <= DG.WEEK_CHARS and lines[0].startswith("Your week, "), t
     m = FACE.money(); assert f"Rs {m['spent']:,} spent, Rs {m['left']:,} left." in t and "430 of 1,000 subscribers (+126 this week), 610 of 4,000 watch hours." in t
     assert "Went up: " in t and "People watch 40 percent of a long film" in t and "Next: long film 'The Last Train Runs Under the Sea'" in t and lines[-1] == "Nothing waits for you."
+
+def test_the_other_tabs_carry_no_log_and_no_inner_names(setting, tmp_path):
+    """A matter closed the same way ten times is one line; a pause is a pause, not a fault; a stop with nothing to tap stands open; a measure nobody could take yet is one line."""
+    channel(setting); snap = json.loads(json.dumps(DS.build_snapshot(), default=str)); at = ago(3)
+    snap["settled"] = [{"title": "A change to the pipeline is ready", "why": "merged on GitHub", "at": at}] * 9 + [{"title": "A new voice", "why": "you tapped Use it", "at": at}]
+    snap["engine"]["status"] = "paused"; snap["alarms"] = [{"id": "S1", "name": "Uploads are on hold", "text": "x", "title": "x", "buttons": {}, "last_at": at, "kind": "pipeline_stop", "count": 1}]
+    snap["info"] = [{"id": "S1", "kind": "pipeline_stop", "text": "No channel is named yet.", "at": at, "links": []}, {"id": "N1", "kind": "plan", "text": "A quiet note.", "at": at, "links": []}]
+    snap["goal"]["measures"] = {"effect": {"text": "To the Partner Programme: not measured yet. Views per Short this month: not measured yet."}, "efficiency": {"text": "This month: per 1,000 views not measured yet."}}
+    snap["desk"] = {"line": "0 of 0 inputs answered, 0 told late, 0 waiting inside their hour", "memos": "The organisation's memos: 5 open, 2 past their own clock, 1 at your level"}
+    d = rendered(snap, tmp_path, "tabs"); first = d["home"].split('class="hx-facts"')[0]
+    assert d["settled"].count("A change to the pipeline is ready") == 1 and "9 times" in d["settled"] and "memos" not in d["settled"] and "0 of 0" not in d["settled"]
+    assert "Paused" in first and "Something is broken" not in first and "Uploads are on hold" in first and 'data-pause="RESUME"' in first
+    stop = d["home"].split('id="hx-stops"')[1].split('id="published"')[0]; assert "Uploads are on hold." in stop and "No channel is named yet." in stop and "A quiet note." not in stop and "A quiet note." in d["home"]
+    assert "stands here after the first films" in d["growth"] and "not measured yet" not in d["growth"]
