@@ -1,6 +1,6 @@
 """Nothing is paid twice and every new part is reached (29 Dec 2026). The count of one clean painted film on the real road, the same
 film killed and started again, and each fault of the last update's joined work. Offline: stand-in sellers, no key, no net."""
-import collections, copy, json, re
+import collections, copy, datetime, json, re
 import numpy as np
 import pytest
 import time_machine
@@ -10,6 +10,13 @@ from tests import test_realwalk_28dec as RW
 from tests.test_halfprice_26dec import seller, through, books      # noqa: F401 (fixture)
 from tests.test_paintfilm_28dec import FakePaintAsk, GOOD_SHEETS, NOW, clean_paint, road, lines9, script_of, seed      # noqa: F401 (fixtures)
 from tests.test_painted_audit_3 import painted      # noqa: F401 (fixture)
+
+
+@pytest.fixture(autouse=True)
+def _december():
+    """These walks count December's prices under the code's own stop of Rs 450; since 1 January 2027 the code counts Google's doubled ones (googleprices.STEP), which some of these films do not fit. January under the live stop: tests/test_january_1jan.py."""
+    with time_machine.travel(datetime.datetime(2026, 12, 31, 12, 0, tzinfo=datetime.timezone.utc), tick=True): yield
+
 
 # one clean film of 500 s: every paid call and order. Eight voice pieces; the shot plan is five parts of 40 lines, each asked once
 # (the cause law's one more try is left as a note where the film's money is kept for its check); four sheets, three of them looked at.
