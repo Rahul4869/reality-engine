@@ -109,3 +109,43 @@ def test_both_orders_of_a_picture_say_the_stain_rule():
     assert "stain_rule(" in inspect.getsource(PP.order) and "PP.stain_rule(" in inspect.getsource(FP.order)
     sheet = {"kind": "things", "of": "a kitchen", "look": "a spilled bowl of soup on the floor", "fields": [{"n": 1, "what": "soup spilled on the floor"}]}
     assert PP.STAIN_RULE in PP.order(sheet)
+
+
+# ------------------------------------------------------------------ lesson 6: light and skin of neighbours: an outlier with no story reason is pulled half the way
+import subprocess      # noqa: E402
+
+
+def _st(light, skin=None): return {"light": light, "skin": skin}
+
+
+def test_an_outlier_shot_is_pulled_half_the_way_and_nothing_else_moves():
+    from whatifs import finish as FIN
+    got = FIN.pulls([_st(.5), _st(.5), _st(.3), _st(.5), _st(.5)], ["", "", "the kitchen", "", ""])
+    assert set(got) == {2} and got[2][0] == pytest.approx(.4 / .3, abs=1e-3)      # half the way: from 0.3 to 0.4
+    assert FIN.pulls([_st(.5), _st(.3), _st(.5)], ["", "at night in the yard", ""]) == {}      # a story reason
+    assert FIN.pulls([_st(.3), _st(.4), _st(.5), _st(.6)]) == {}      # a film that grows lighter: no outlier, never flattened
+    skin = FIN.pulls([_st(.5, [.8, .6, .5]), _st(.5, [.9, .45, .35]), _st(.5, [.8, .6, .5])])
+    assert skin[1][1] > 1 and skin[1][0] < 1      # a red face is pulled toward its neighbours' skin
+
+
+def _clip(path, colour):
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"color=c={colour}:s=64x36:r=30:d=0.5", "-pix_fmt", "yuv420p", path], check=True); return path
+
+
+def test_the_painted_film_pulls_its_outlier_shot_in_its_file(tmp_path):
+    from whatifs import finish as FIN
+    ps = [_clip(str(tmp_path / f"{k}.mp4"), c) for k, c in enumerate(("0x808080", "0x808080", "0x303030", "0x808080"))]
+    before = [FIN.measure(p)["light"] for p in ps]
+    done = FIN.neighbours(ps, ["", "", "", ""], 30)
+    after = [FIN.measure(p)["light"] for p in ps]
+    assert set(done) == {2} and after[2] > before[2] + .05 and after[2] < before[1] - .05      # brighter, not all the way
+    assert after[1] == pytest.approx(before[1], abs=.01) and after[3] == pytest.approx(before[3], abs=.01)
+
+
+def test_the_painted_film_compares_its_shots_after_the_finish():
+    import inspect
+    from whatifs import paintfilm as PF
+    src = inspect.getsource(PF.film)
+    assert "FIN.neighbours(" in src and src.index("FIN.neighbours(") < src.index("CG.joined_list(paths)")
+    from whatifs import core
+    assert core.DEFAULTS["NEAR_SHOTS_ON"][0] == "TRUE"

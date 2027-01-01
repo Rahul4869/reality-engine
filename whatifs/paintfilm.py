@@ -2124,6 +2124,9 @@ def film(p, script, v, wd, share=None, store=True, kept=None):
     missing = [n for n in names if not os.path.isfile(os.path.join(parts, n))]
     if missing:
         raise RuntimeError(f"{len(missing)} painted segments are missing")
+    from whatifs import finish as FIN
+    if FIN.on() and S("NEAR_SHOTS_ON", bool):      # job 117 lesson 6: light and skin of neighbours, after the finish
+        FIN.neighbours(paths, [json.dumps(sg.get("plan") or {}, default=str) + " " + str(sg.get("shot") or "") for sg in segs], int(segs[0].get("fps") or 30) if segs else 30, (p or {}).get("id", "") if isinstance(p, dict) else "")
     lst = out + ".list.txt"
     with open(lst, "w", encoding="utf-8", newline="\n") as f:
         from whatifs import comicstage as CG
