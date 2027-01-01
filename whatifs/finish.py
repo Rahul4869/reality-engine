@@ -109,6 +109,7 @@ def words(code, cubefile, w, h):
 
 def scene(plan, picture, frames, folder, to, ep=""):
     """The cube of one scene, written to `to`: from eight pictures over its whole length, whichever part of it is drawn; "" = it goes in as it is (finished before, or a fault, with one line in the log). picture(n) = its picture n."""
+    scene.why = ""
     try:
         clips = [str((L.get("film") or {}).get("pic") or "") for L in plan.get("layers") or () if isinstance(L, dict) and isinstance(L.get("film"), dict)]
         if any(c and finished(os.path.join(folder, c)) for c in clips): _say("a scene is finished already: no second pass", None, "INFO", ep); return ""
@@ -116,7 +117,8 @@ def scene(plan, picture, frames, folder, to, ep=""):
         with open(to, "w", encoding="ascii", newline="\n") as f: f.write(text)
         return to
     except Exception as e:
-        _say("a scene goes in without its finish", e, "WARN", ep); return ""
+        scene.why = type(e).__name__; _say("a scene goes in without its finish", e, "WARN", ep); return ""
+scene.why = ""      # why the last one has no cube; "" = it has one, or needs none
 
 
 def pictures(plan, folder, frames, first, count, w, h, ep=""):
@@ -134,4 +136,5 @@ def pictures(plan, folder, frames, first, count, w, h, ep=""):
             for f in made: os.replace(os.path.join(got, f), os.path.join(frames, f))
         return True
     except Exception as e:
-        _say("a scene of the Short goes in without its finish", e, "WARN", ep); return False
+        own = getattr(e, "stderr", None)      # what ffmpeg itself said, not our long command
+        _say("a scene of the Short goes in without its finish", RuntimeError(own.decode("utf-8", "replace").strip()[-110:]) if own else e, "WARN", ep); return False

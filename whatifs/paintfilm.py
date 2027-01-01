@@ -1963,14 +1963,18 @@ def _draw_segment(seg, dest, wd, voice=None):
         except _NoFinish as e: log(f"a scene goes in without its finish ({scrub(e)[:120]})", "WARN")
         finally:
             if os.path.exists(cube): os.remove(cube)
-    _draw_raw(seg, dest, wd, voice)
+    from whatifs import truecolour as TC
+    try: _draw_raw(seg, dest, wd, voice)
+    except RuntimeError as e:
+        if not TC.cannot(e): raise
+        log(f"a scene goes in {TC.NO_COLOURS} ({scrub(e)[-160:]})", "WARN"); _draw_raw(seg, dest, wd, voice, plain=True)
 
 
 class _NoFinish(RuntimeError):
     """The finish's filter failed, not the drawing."""
 
 
-def _draw_raw(seg, dest, wd, voice=None, cube=""):
+def _draw_raw(seg, dest, wd, voice=None, cube="", plain=False):
     """One segment as its own file, in the one shape all film pieces have (comicstage.code_words): its raw pictures piped to ffmpeg as they are drawn (no frame files), written beside, then put in its place."""
     from whatifs import comicstage as CG, paintlive as PL, paintshot as PS
     from whatifs import paintalive as PA
@@ -1988,6 +1992,7 @@ def _draw_raw(seg, dest, wd, voice=None, cube=""):
         from whatifs import finish as FIN
         cube = FIN.scene(plan, lambda n: PL.draw(plan, layers, n), max(base + int(seg["frames"]), int(round(float(plan.get("secs") or 0) * fps))), wd, cube)
         if cube: code = FIN.words(code, cube, int(plan.get("w") or 1920), int(plan.get("h") or 1080))
+    if plain: from whatifs import truecolour as TC; code = TC.plain(code)
     errf = tempfile.TemporaryFile()
     proc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24",
                              "-s", f"{int(plan.get('w') or 1920)}x{int(plan.get('h') or 1080)}", "-r", f"{fps:g}", "-i", "pipe:0",
@@ -2003,8 +2008,10 @@ def _draw_raw(seg, dest, wd, voice=None, cube=""):
             raise (_NoFinish if cube else RuntimeError)(f"its file could not be written: {errf.read().decode('utf-8', 'replace').strip()[-400:]}")
         os.replace(part, dest)
     except (BrokenPipeError, OSError) as e:
-        if proc.poll() is None: proc.kill()
-        raise (_NoFinish if cube else RuntimeError)(f"its file could not be written: {scrub(e)[:200]}")
+        try: proc.wait(5)      # it ended by itself: what it said is the reason, not the broken pipe
+        except subprocess.TimeoutExpired: proc.kill()
+        errf.seek(0); own = errf.read().decode("utf-8", "replace").strip()[-400:]
+        raise (_NoFinish if cube else RuntimeError)(f"its file could not be written: {scrub(e)[:200]}" + (f": {scrub(own)}" if own else ""))
     finally:
         if proc.poll() is None: proc.kill(); proc.wait()
         try: proc.stdin.close()

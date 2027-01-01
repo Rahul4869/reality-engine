@@ -1,11 +1,26 @@
 """THE COLOURS A VIEWER SEES ARE THE PAINTED ONES: every piece is coded by the numbers of high definition and says so. See docs/CURRENT/SYSTEM.md."""
 # The colours a viewer sees are the painted ones (1 Jan 2027). A picture was coded by the numbers of old television (BT.601) with no word about it, and every player reads a film of this size by those of high definition (BT.709): a red of
 # 200, 40, 30 was seen as 213, 54, 27, a green as 30, 143, 58, while a filmed clip beside it kept its own colours. Every piece is now coded by BT.709 and says so. Some OpenCV read every film by the old numbers whatever it says, some read what a film says: shifted() measures the one that is here, seen() sets it right.
-import functools, subprocess
+import functools, re, subprocess
 
 TAGS = ("-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709")      # an encoder's own words
 SAYS = "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"      # a film that is coded already: its numbers stay, and say what they are
 CODED = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p," + SAYS      # pictures, whatever they come as
+
+
+NO_COLOURS = "without its words about the colours: this machine's ffmpeg does not know them"
+def cannot(said):
+    """Does ffmpeg say that it does not know a word of ours (and not that the disk is full)? Then the piece is made without that step and the log says so: no film stops for it."""
+    return bool(re.search(r"No such filter|Unable to parse|Error applying option|Option '?[\w-]+'? not found|Unrecognized option|Undefined constant|Error (?:initializing|parsing|reinitializing) |Filter not found|does not exist in any|not found in|Invalid option", str(said or "")))
+
+
+def plain(words):
+    """An encoder's words without ours about the colours: the last try of a machine whose ffmpeg cannot do them."""
+    out, c, i = [], list(words), 0
+    while i < len(c):
+        if c[i] in TAGS[::2] and i + 1 < len(c): i += 2; continue
+        out.append(str(c[i]).replace(CODED, "format=yuv420p").replace(SAYS, "null")); i += 1
+    return out
 
 
 @functools.lru_cache(512)

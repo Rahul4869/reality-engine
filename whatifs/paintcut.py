@@ -1715,9 +1715,14 @@ def draw(plans, folder, wd, out):
         shutil.rmtree(frames, ignore_errors=True); raise lost[0]
     fps = plans[0].get("fps", FPS) if plans else FPS
     from whatifs import truecolour as TC
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{fps:g}", "-i", os.path.join(frames, "f%05d.jpg"), "-vf", TC.CODED, *TC.TAGS,
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out],
-                   check=True, timeout=1800)
+    words = ["-vf", TC.CODED, *TC.TAGS, "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+    made = lambda w: subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{fps:g}", "-i", os.path.join(frames, "f%05d.jpg"), *w, out], check=True, timeout=1800, stderr=subprocess.PIPE)
+    try: made(words)
+    except subprocess.CalledProcessError as e:
+        said = (e.stderr or b"").decode("utf-8", "replace") if isinstance(e.stderr, (bytes, type(None))) else str(e.stderr)
+        from whatifs.core import log, scrub
+        if not TC.cannot(said): log(f"the pictures of a Short could not be joined ({scrub(said)[-160:]})", "WARN"); raise
+        log(f"a Short goes in {TC.NO_COLOURS} ({scrub(said)[-160:]})", "WARN"); made(TC.plain(words))
     import shutil
     shutil.rmtree(frames, ignore_errors=True)
     return out
