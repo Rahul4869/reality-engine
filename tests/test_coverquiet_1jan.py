@@ -46,7 +46,7 @@ def test_the_light_behind_them_comes_down_and_every_line_every_face_and_the_word
 def test_no_box_is_seen_round_a_figure_the_cutter_could_not_take(no_cut, tmp_path, monkeypatch):
     seen = []; real = CQ._lower; monkeypatch.setattr(CQ, "_lower", lambda g, kept: seen.append(np.array(kept, np.float32)) or real(g, kept))
     assert CQ.cover(crowd(tmp_path / "a.jpg"), CQ.places(AT), str(tmp_path / "q.jpg")); k = seen[0]
-    assert k[500, 200] == 1 and k[90, 700] == 1 and k[640, 640] == 0      # the figure, the word, the town
+    assert k[500, 200] == 1 and k[90, 700] == 1 and k[640, 640] < .05      # the figure, the word, the town (a melted edge ends nowhere: 0.02 is left of it there)
     assert np.abs(np.diff(k, axis=1)).max() < .1 and np.abs(np.diff(k, axis=0)).max() < .1      # never a step
 
 
