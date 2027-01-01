@@ -186,4 +186,12 @@ def test_only_the_eldest_film_in_the_making_counts_and_only_among_films_to_come(
 def test_six_rupees_over_make_a_further_short_however_many_first_ones_are_owed(own, setting, monkeypatch, over, yes):
     """The lived week of 1 January: 18 films to come at their whole price, five films without a first Short, Rs 206 over: no second Short was made in three days."""
     own[0] = JAN; setting("SCENE_ON", "TRUE"); monkeypatch.setattr(G, "long_kept", lambda *a, **k: 18); monkeypatch.setattr(SC, "_first_owed", lambda now: 5)
-    need = G.long_keep_inr(18) + G.reserve_left_inr(JAN); monkeypatch.setattr(G, "film_room_inr", lambda *a, **k: need + over); assert SC.carried(LID, JAN) is yes
+    need = G.long_keep_inr(18) + G.reserve_left_inr(JAN) + 5 * (FP.short_inr() + G.film_short_inr()); monkeypatch.setattr(G, "film_room_inr", lambda *a, **k: need + over); assert SC.carried(LID, JAN) is yes
+
+
+def test_the_first_shorts_owed_are_inside_the_count_of_films(own, setting, monkeypatch):
+    """A first Short always goes: where its money is not over, the month counts one film fewer instead of finding it gone; what is counted so carries every first Short and one more."""
+    own[0] = JAN; monkeypatch.setattr(CF, "week_most", lambda n: 7); setting("COMIC_FILMS_MONTH", "25"); setting("SCENE_ON", "TRUE"); owed = [0]; monkeypatch.setattr(SC, "_first_owed", lambda now: owed[0])
+    bare = [G.film_lacks(JAN, 20)(n)[0] for n in (3, 9)]; n = G.films_carried(JAN, 20); owed[0] = 5; one = 5 * (FP.short_inr() + G.film_short_inr())
+    assert one > 200 and [G.film_lacks(JAN, 20)(n)[0] for n in (3, 9)] == [pytest.approx(x + one, abs=0.05) for x in bare] and n - 1 <= G.films_carried(JAN, 20) <= n
+    monkeypatch.setattr(PA, "own_only", lambda: False); assert G.firsts_owed_inr(JAN) == 0.0

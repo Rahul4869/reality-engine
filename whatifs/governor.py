@@ -889,8 +889,13 @@ def film_lacks(now, most):
     price = long_price()      # the month's reserve is kept free here as every other plan keeps it, so that the planner and the page count the same films
     had = _had_ahead(); room = production_room_inr() - reserve_left_inr(now)
     free = stories_free(most, now); story = min(story_inr(), price) if free else 0.0; told = directed_free(most, now); direct = direct_inr() if told else 0.0      # a film that has paid already, the begun one or one of the line, counts with what it paid (had), its story in it; the free stories are those of the films behind them
-    usd = PA.month_usd_left()[1] if PA.by_machine() else float("inf"); credit = google_room_inr(now, most); each = credit and google_room_inr(now, 1); google = lambda n: min(credit, n * each)      # one film never holds the whole credit
-    return lambda n: (round(n * price - min(free, max(0, n - len(had))) * story - min(told, max(0, n - len(had))) * direct + PA.month_inr(n) - google(n) - room - sum(had[:n]), 2), round(max(0.0, n * PA.FILM_USD - usd), 2), PA.stop_holds(n, price))
+    usd = PA.month_usd_left()[1] if PA.by_machine() else float("inf"); credit = google_room_inr(now, most); each = credit and google_room_inr(now, 1); owed = firsts_owed_inr(now); google = lambda n: min(credit, n * each)      # one film never holds the whole credit
+    return lambda n: (round(n * price - min(free, max(0, n - len(had))) * story - min(told, max(0, n - len(had))) * direct + PA.month_inr(n) - google(n) - room - sum(had[:n]) + owed, 2), round(max(0.0, n * PA.FILM_USD - usd), 2), PA.stop_holds(n, price))
+
+def firsts_owed_inr(now):
+    """What the films made already still pay for their first Short, with our own movement: it always goes, so it stands inside the count of films. A film's price holds it only until the film is made (1 Jan 2027)."""
+    from whatifs import flowplan as FP, paintalive as PA, scenecut as SC
+    return SC._first_owed(now) * (FP.short_inr() + film_short_inr()) if PA.own_only() and SC.on() else 0.0
 
 def free_shorts(films, now=None):
     """So many Shorts the films of the month bring out of their own moved scenes (cell FREE_SHORTS_FILM): each asks only SHORT_ASKS_INR, no machine and no painting, so the month's count of Shorts does not bound them. 0 where that count is 0: then no Short is wanted."""

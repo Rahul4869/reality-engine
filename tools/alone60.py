@@ -141,18 +141,23 @@ def flowing():
 def why_short(life, SCN, now, got):
     """Which rule holds the second and the third Short of a film whose day has come: a line every third hour and film in why.txt, the figures beside each rule. It reads only."""
     import datetime as dt
-    from whatifs import comicfilm as CF, flowplan as FP, governor as G, monday as MON, setfilm as SF, shown as SHOWN
-    from whatifs.core import now_utc
+    from whatifs import comicfilm as CF, flowplan as FP, governor as G, manage as MG, monday as MON, setfilm as SF, shorts2 as SH, shown as SHOWN
+    from whatifs.core import now_utc, parse_iso as core_iso
     book = os.path.join(life.dir, "why.txt"); now = now or now_utc()
     if now.hour % 3: return      # the sums read the whole month: eight times a day is enough
     try:
         old = open(book, encoding="ascii").read() if os.path.exists(book) else ""
         for r in SCN.films(now):
             i = str(r["id"]); st = SCN._state(i); good = [x for x in st["made"] if not x.get("failed")]; pub = SHOWN.public_hour(r, now); head = f"{now:%d %b %H} {i}"
+            for k, x in enumerate(good, 1):      # every Short made, once: its hours after the film, and whether it stands in line
+                if f"MADE {x.get('ep')}" in old: continue
+                row = SCN._special(x.get("ep")) or {}; at = core_iso(x.get("at")); old += f"MADE {x.get('ep')}"
+                with open(book, "a", encoding="ascii", errors="replace", newline="\n") as f: f.write(f"MADE {x.get('ep')}: Short {k} of {i}, {(at - pub).total_seconds() / 3600 if at and pub else -1:.1f} h after its film, row {row.get('status')}, video {row.get('yt_id') or '-'}\n")
             if head in old or not 1 <= len(good) < SCN.limit() or pub is None or now < pub + dt.timedelta(days=SCN.after_d(len(good) + 1)): continue
             n, firsts, _m, _i, over = SCN._after_firsts(now)
             line = (f"{head} has {len(good)}: due={got or '-'} last job {str(next((r.get('ts') for r in SCN.ST.rows(SF.TURN)), ''))[5:16]} no={bool(st['no'])} rests={bool(SCN._rests(st, now))} room={SCN.room(now, i)} second_ok={MON.second_ok()} carried={SCN.carried(i, now)}"
-                    f" | films to come {n}, firsts {firsts}, owed {SCN._first_owed(now)}, over {over:.0f}, short {FP.short_inr():.0f}, own {G.film_short_inr():.0f}, a film {G.long_price():.0f}, kept {G.long_keep_inr(n):.0f}, room {G.film_room_inr(now=now):.0f}, unread {G.costs_unread()}, film had {CF._had(i):.0f} of {SCN._film_stop(i):.0f}")
+                    f" | films to come {n}, firsts {firsts}, owed {SCN._first_owed(now)}, over {over:.0f}, short {FP.short_inr():.0f}, own {G.film_short_inr():.0f}, a film {G.long_price():.0f}, kept {G.long_keep_inr(n):.0f}, room {G.film_room_inr(now=now):.0f}, unread {G.costs_unread()}, film had {CF._had(i):.0f} of {SCN._film_stop(i):.0f}"
+                    f" | door {SH._budget_ok(G.SHORT_ASKS_INR, now, free=True)}, SCENE_ON {SCN.on()}, paused {MG.paused()}, month's Shorts {SCN._month_made(now)}, films' job wants {CF.due(now) or '-'}, over by the rule's own count {over + (firsts - SCN._first_owed(now)) * G.film_short_inr() + FP.short_inr():.0f}")
             with open(book, "a", encoding="ascii", errors="replace", newline="\n") as f: f.write(line + "\n")
     except Exception as x:
         with open(book, "a", encoding="ascii", errors="replace", newline="\n") as f: f.write(f"{now:%d %b %H:%M} not read: {type(x).__name__}: {str(x)[:200]}\n")
