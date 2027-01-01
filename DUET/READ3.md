@@ -1,0 +1,8 @@
+# READ3: read tonight's update as its enemy
+Public repository https://github.com/Rahul4869/reality-engine . OLD = branch main. NEW = branch desk/update3-1jan (head 074cb1ac). NEW goes live tonight. The program alone writes, paints, voices, moves (its own movement, no rented machine) and publishes story films and Shorts to YouTube, Instagram and Facebook, for years, with nobody there. Cells and their shipped values: whatifs/core.py (DEFAULTS).
+READ the difference NEW against OLD in whatifs/ and .github/, whole functions with their callers, and follow these roads to the end:
+ 1. MONEY: every place that pays (paintings, voice, music, writing, looks): can it pay twice after a kill, a timeout, a half answer? Can a stop be passed or never reset? Is a lost paid result bought again?
+ 2. A POST: every place a finished film or Short waits, is held, is made private: can it wait for ever, be lost, go out twice, or go out with the wrong title, language or cover? Is anything held for a small fault?
+ 3. THE FIRST FOURTEEN DAYS ALONE after the switch from OLD to NEW: films and papers that OLD left half made, cells that exist in OLD and mean something else in NEW, month's end on 31 January, a job killed at its time limit, two jobs at once, no answer from YouTube, Meta, Drive or the Sheet.
+ 4. SWITCHED OFF OR NEVER CALLED: new functions nobody calls, switches that ship FALSE although their text says they are wanted.
+REPORT: first a list ordered by harm, heaviest FIRST, each with file:line, the exact sequence of events, and why you are sure (a small offline test that fails on NEW is best; say plainly if you only suspect). Nothing of taste. At most 12 points. Then what you tried and found sound. Push nothing, change nothing, ask nothing.
