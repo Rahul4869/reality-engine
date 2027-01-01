@@ -64,8 +64,8 @@ KINDS = {
     **_kinds(INFORM, "inputs", "desk", "desk_late", "idea", "drift", "readback", "dash_down"),      # JOB 19 (9): "dash_down" - the dashboard's store refuses every write, told once (dash._down); PART O O1: "readback" - what was understood of his words and what is done, with Not what I meant (optional, it leaves by itself)
     **_kinds(INFORM, "posted", "scheduled", "live", "audio_drop", "below_bar", "slot_skipped", "floor_kit", "hd_late", "look_run", "ledger_miss", "ab_ready", "comment_reply", "short_why"),      # JOB 4 (c): his optional one-taps (the A/B test kept ready; a ready reply), never waiting for him; RUL-U1d D: an upload whose ledger row was not written - told, nothing to tap (RUL-U1c C3)
     **_kinds(INFORM, "decided", "repair_back"),      # 23 Dec 2026: a repair that broke the tests was taken back by the pipeline itself (takeback.py): told, nothing to do
-    **_kinds(INFORM, "plan", "plan_turn"),
-    **_kinds(INFORM, "plan", "who_watches"),      # job 102: two long films in a row reached too few of 18 to 34 - the next idea leans; nothing to do    # row 29: the numbers turned the plan (turns.daily) - told once
+    **_kinds(INFORM, "plan", "plan_turn"),    # row 29: the numbers turned the plan (turns.daily) - told once
+    **_kinds(INFORM, "plan", "who_watches"),      # job 102: two long films in a row reached too few of 18 to 34 - the next idea leans; nothing to do
     **_kinds(CARD, "money", "half_year"),     # row 29: the first of July, one card, his tap (turns._half)
     **_kinds(INFORM, "plan", "channel_text"),      # X_SEO item 8: a channel description typed by hand is left as it is - told once
     **_kinds(INFORM, "plan", "scene_wait"),      # 22 Dec 2026: no Short is paid before he felt a ten-second scene (publicdoor.felt_lock) - told once

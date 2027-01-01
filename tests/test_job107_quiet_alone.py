@@ -172,3 +172,10 @@ def test_what_waits_for_a_refused_platform_is_kept_until_it_answers_again(monkey
     states = {(r["id"], r["platform"]): r["state"] for r in REL.records()}
     assert all(states[(s, "instagram")] == REL.RETRY for s in ("SA", "SB", "SC"))                                         # Instagram still refuses: all three wait for it
     assert states[("SA", "facebook")] == REL.SKIPPED and states[("SC", "facebook")] == REL.RETRY                              # Facebook answers: only its two newest go, nothing twice
+
+def test_what_a_film_has_paid_ahead_is_not_counted_twice_either():
+    """Joined 1 Jan 2027: a doubled row made the part that is NOT held back any more too large (paintfilm.shots_ordered_inr)."""
+    from whatifs import models as M, paintfilm as PF, paintplan as PP
+    st = core.store(); st.append("Text_Batches", [{"ts": core.iso(), "key": f"{M.LATER}SCA|flow|1"}])
+    row = {"ts": core.iso(), "episode_id": "SCA", "role": f"{PP.SHOTS_STEP}:1", "provider": "anthropic", "inr": 40.0, "basis": "measured", "cid": "c1"}
+    st.append("Cost_Log", [row, dict(row), dict(row, cid="c2")]); assert PF.shots_ordered_inr("SCA") == 80.0
