@@ -8,6 +8,8 @@ import re
 
 import pytest
 
+from whatifs import preflight as PRE
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WF = os.path.join(ROOT, ".github", "workflows")
 
