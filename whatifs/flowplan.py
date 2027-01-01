@@ -23,6 +23,7 @@ LOOK = ("Very simple, bold characters: perfectly round heads in warm skin tones 
 _EYES = "solid black oval eyes with no white in them, wide awake and full of character"
 LOOK_LOVE = LOOK.replace(_EYES, "simple black cartoon eyes under heavy half-closed lids, full of character")      # as loudcover.OURS_LOVE does
 NONE = "No text, no letters, no frame, no logo, no drawn movement lines."      # white shake lines painted round a tray moved on as lines in the air (1 Jan 2027)
+NONE_KEY = "No text, no letters, no frame, no logo."      # job 120: NONE as a sheet's order key counts it (paintbuy.order_key): a sheet painted or ordered before its last words is still the same sheet
 DEED = ("THE DEED COMES FIRST: what the field says somebody does, hangs from, falls to, throws or holds is seen at one look, whole and unmistakable, even without a word; if somebody hangs, his feet are over nothing "
         "and what carries him is seen holding him. Then the danger: how high, how deep, how close it is.")      # part N, every scene sheet
 SPOTS = {"grid": ("top left", "top right", "bottom left", "bottom right"), "row": ("far left", "second from the left", "third from the left", "far right")}

@@ -76,8 +76,8 @@ def order_key(sheet, refs=()):
     """K30 M3: a short hash of a sheet's order and of the pictures handed with it (not our own style picture): what was painted from another order is another sheet. A second painting of an order (the fault
     named, or a refusal said in other words) is that order's."""
     if sheet.get("order_key"): return str(sheet["order_key"])
-    from whatifs import firsttry as FT
-    h = hashlib.md5(re.sub(rf"\n{re.escape(FT.SEE)}[^\n]*", "", str(sheet.get("text") or "").split(AGAIN_SAY)[0]).strip().encode("utf-8"))
+    from whatifs import firsttry as FT, flowplan as FP
+    h = hashlib.md5(re.sub(rf"\n{re.escape(FT.SEE)}[^\n]*", "", str(sheet.get("text") or "").split(AGAIN_SAY)[0]).replace(FP.NONE, FP.NONE_KEY).strip().encode("utf-8"))
     for v in (refs, sheet.get("ref"), sheet.get("reference"), sheet.get("refs")):
         for x in v if isinstance(v, (list, tuple)) else [v]:
             x = x[1] if isinstance(x, (list, tuple)) and len(x) == 2 else x
