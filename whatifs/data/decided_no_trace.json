@@ -395,6 +395,8 @@
   "RETELL_ON": "its answer stands in the film's story book (retell.save_result) and in its paper, before any picture is ordered",
   "FOLLOW_SEVEN_ON": "it follows a running film's views after the upload: its day rows on tab Stories are its mark, the film itself holds none",
   "PAINT_FINISH_ON": "the finishing look is seen in the film itself; a scene that went in without it says so in the run log",
+  "NEAR_SHOTS_ON": "a shot pulled toward its neighbours says so in the run log (shot number and its gains); the others are not touched",
+  "ONE_VOICE_ON": "a line told in its second take, or one left far off its speaker, is named in the run log with its distance",
   "PICTURE_HALF_PRICE_ON": "which price a picture was bought at stands in Cost_Log; the first film, a near slot and a refused order pay the full price by rule, so a film without it is no fault",
   "PAINT_FLOW_ON": "that a film flows, in how many scenes and with how many painter sheets, is said in the run log and kept in its script (painted.flow); a film whose scenes could not be read twice is made the older painted way by rule, with a warning, so a film without it is no fault",
   "PAINT_ALIVE_ON": "how many of a film's views really move is said in the run log and kept in its script (painted.alive); with no free credit left the paintings stand still by rule, so a film without it is no fault",
