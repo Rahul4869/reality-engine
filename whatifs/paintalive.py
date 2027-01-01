@@ -247,12 +247,13 @@ def short_usd(shorts=1):
     if by_machine() and G.long_first() and paid_last(MV.able(None)) and (left := month_usd_left()[0]) < _n("FILM_USD"): spare = max(spare, left)      # free dollars that carry no whole film: no film asks for them first
     if spare >= need - 1e-9 or not by_machine() or not G.long_first() or not MV.stands_now(): return spare
     try:
-        n, all_ = G.long_kept(now_utc()), month_usd_left()[1]
+        n = G.long_kept(now_utc()); free, all_ = month_usd_left()
         if all_ < need - 1e-9: return spare
         if n <= 0: return max(spare, _n("SHORT_USD"))
         film = lambda usd: share_inr(n) + bought_inr(_n("FILM_USD") - usd / n)      # what one film's movement takes out of its stop (stop_holds), with so many dollars left for all of them
-        more = n * (film(all_ - need) - film(all_)); room = G.production_room_inr() + G._begun_comic_had() - n * G.long_price() - G.shorts_keep_inr(n) + G.stories_off_inr(n) - month_inr(n)      # as extra_great counts it, the Shorts' machine apart: that is `more`
-        holds = min(G.long_price(), bare_film_inr()) + film(all_ - need) <= _stop_for_moving() + 0.5
+        paid = lambda usd: max(0.0, min(n * _n("FILM_USD"), all_ - usd) - max(0.0, free - usd)) * S("USD_INR", float); push = paid(need) - paid(0.0)      # the free dollars a Short takes, a film pays
+        more = n * (film(all_ - need) - film(all_)) + push + (need - min(need, free)) * S("USD_INR", float); room = G.production_room_inr() - G.reserve_left_inr(now_utc()) + G._begun_comic_had() - n * G.long_price() - G.shorts_keep_inr(n) + G.stories_off_inr(n) - month_inr(n)      # as extra_great counts it, the Shorts' machine apart: that is `more`
+        holds = min(G.long_price(), bare_film_inr()) + film(all_ - need) + max(0.0, push) / n <= _stop_for_moving() + 0.5
         return max(spare, _n("SHORT_USD")) if more <= room + 0.5 and holds else spare
     except Exception as e: log(f"whether the Shorts' machine money can be bought back was not read ({type(e).__name__}): they get what the films leave", "WARN"); return spare
 
@@ -339,7 +340,7 @@ def extra_great(n):
     try:
         now = now_utc(); days = calendar.monthrange(now.year, now.month)[1] - now.day + 1
         if n < min(G.long_kept(now, pace=False), G._pace_left(now, days)): return 0
-        spare = (G.production_room_inr() + G._begun_comic_had() - n * G.long_price() - G.shorts_keep_inr(n) + G.stories_off_inr(n) - month_inr(n)) / n
+        spare = (G.production_room_inr() - G.reserve_left_inr(now) + G._begun_comic_had() - n * G.long_price() - G.shorts_keep_inr(n) + G.stories_off_inr(n) - month_inr(n)) / n
     except Exception as e: log(f"what the month has left over was not read ({type(e).__name__}): no clip more is bought", "WARN"); return 0
     return max(0, min(GREAT_TOP - great_most(), int(spare // great_inr(MV.great_kind(5.0) or sold(5.0)))))
 

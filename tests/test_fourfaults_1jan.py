@@ -15,3 +15,17 @@ def test_a_fault_in_the_middle_of_a_lot_forgets_no_clip_that_is_paid(film, monke
     monkeypatch.setattr(CF, "_keep", _keep); known = go(p, s, wd, desk); had = {n for n, _k, _t in desk.sold}; assert broke and len(had) >= 3
     assert len(known["views"]) + len(known.get("bought") or {}) == len(had) and p["beside_inr"] == pytest.approx(len(desk.sold) * MV.inr(NEXT), abs=.02)      # every one of them moves or lies ready, and every one is counted
     go(p, s, wd, desk, had=json.loads(json.dumps(known))); assert len({n for n, _k, _t in desk.sold}) == len(desk.sold) == 20      # and none is bought a second time
+
+
+def test_a_short_is_asked_the_whole_price_of_the_dollars_it_takes_from_a_film(month, monkeypatch):      # noqa: F811
+    """Free dollars a Short takes push the films onto paid ones: that is asked of the month too, and so is each film's own stop."""
+    need, over = PA.SHORT_USD, .1; cost = (need - over) * 117 + PA.bought_inr(over)
+    def asked(inr, **k): month(f"modal,{DEAR}", inr=inr, **k); monkeypatch.setattr(PA, "month_usd_left", lambda: (need, 10 * PA.FILM_USD + need - over)); return PA.short_usd()
+    assert cost > 60 and asked(20.0) == pytest.approx(need - over) == asked(cost - 1) and asked(cost + 1) == need
+    assert asked(5000.0, stop=600.0 + cost / 10 + .2) == need and asked(5000.0, stop=600.0 + cost / 10 - 1) < need
+
+def test_neither_a_short_nor_a_clip_more_takes_the_months_reserve(month, monkeypatch, setting):      # noqa: F811
+    setting("PAINT_GREAT_CLIPS", "2"); inr = PA.bought_inr(PA.SHORT_USD) + 1; month(inr=inr); assert PA.short_usd() == PA.SHORT_USD
+    clip = PA.great_inr(MV.great_kind(5.0) or PA.sold(5.0)); month(inr=10 * clip + 1); monkeypatch.setattr(G, "_pace_left", lambda *a: 10); assert PA.extra_great(10) == 1
+    left = G.reserve_left_inr(CF.now_utc()); assert left > 0
+    for what, inr_ in ((lambda: PA.extra_great(10), 10 * clip + 1), (PA.short_usd, inr)): month(inr=inr_); room = G.production_room_inr; monkeypatch.setattr(G, "production_room_inr", lambda *a, **k: room() - left); assert what() == 0

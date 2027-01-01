@@ -239,7 +239,7 @@ def month(film, monkeypatch, setting):
         film(3, movers)
         for m, k, v in ((PA, "by_machine", lambda: True), (G, "long_first", lambda: True), (G, "long_kept", lambda *a, **k: films), (PA, "month_usd_left", lambda: (0.0, usd)), (PA, "share_inr", lambda n: 0.0), (G, "_begun_comic_had", lambda: 0.0), (G, "long_price", lambda *a, **k: 700.0), (G, "film_short_inr", lambda: 40.0), (G, "unit_shorts", lambda n, now=None: 0), (G, "stories_off_inr", lambda n, now=None: 0.0),      # films and Shorts counted apart
                         (PA, "bare_film_inr", lambda: 600.0), (PA, "_stop_for_moving", lambda: stop), (SC, "limit", lambda: 2), (SC, "_month_made", lambda now: 0), (CF, "week_most", lambda now: 1)): monkeypatch.setattr(m, k, v)
-        monkeypatch.setattr(G, "production_room_inr", lambda *a, **k: films * 740.0 + PA.month_inr(films) + inr); return SC
+        monkeypatch.setattr(G, "production_room_inr", lambda *a, **k: films * 740.0 + PA.month_inr(films) + inr + G.reserve_left_inr(CF.now_utc())); return SC
     return make
 
 
