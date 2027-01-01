@@ -390,7 +390,8 @@ def other_voices(wave, units, lines, sr):
         if k: t[:k] = np.linspace(0, 1, k); t[-k:] = t[:k][::-1]
         out[i:j] = z * (1 - t) + make(z) * t
     db = lambda q: SV._speaking_db(_words_of(out, sr, q)); loud = lambda u, q: any(w in tone(u) for w in SV.LOUD_TONES) or str(q[-1]["w"]).rstrip("\"'").endswith("!")
-    his = [d for u, q in mine if not loud(u, q) and (d := db(q)) is not None] or [d for _u, q in mine if (d := db(q)) is not None]
+    level_of = [(u, q) for u, q in mine if not u.get("lands")] or mine      # a landing lies lower on purpose: nobody else is made softer, or left thin, by it
+    his = [d for u, q in level_of if not loud(u, q) and (d := db(q)) is not None] or [d for _u, q in mine if (d := db(q)) is not None]
     if not his: return wave
     level = float(np.median(his))
     for sp in dict.fromkeys(str(u.get("who")) for u, _q in rest):
@@ -400,7 +401,7 @@ def other_voices(wave, units, lines, sr):
         if g:
             for _u, q in L: put(q, lambda z: z * 10 ** (g / 20))
     for u, q in rest:
-        near = min(mine, key=lambda x: min(abs(x[1][0]["s"] - q[-1]["e"]), abs(q[0]["s"] - x[1][-1]["e"])))[1]; want = _over_350(_words_of(out, sr, near), sr) - THIN_DB; x = _words_of(out, sr, q)
+        near = min(level_of, key=lambda x: min(abs(x[1][0]["s"] - q[-1]["e"]), abs(q[0]["s"] - x[1][-1]["e"])))[1]; want = _over_350(_words_of(out, sr, near), sr) - THIN_DB; x = _words_of(out, sr, q)
         if _over_350(x, sr) >= want - .05: continue
         def lifted(z, g):
             pad = min(len(z) - 1, 2048); y = np.pad(z, pad, mode="reflect"); f = np.maximum(np.fft.rfftfreq(2 * len(y), 1 / sr), 20.0); b = np.interp(np.log(f), np.log([500, 1000, 3000, 5000]), [0, 1, 1, 0]); return np.fft.irfft(np.fft.rfft(y, 2 * len(y)) * 10 ** (g * b / 20))[pad:pad + len(z)]
@@ -421,7 +422,7 @@ def great_words(wave, units, which, sr):
     """The lines `which` (the hero's orders that work) as loud as what they do: GREAT_WORD_DB over the film's speech, pressed softly at the top, their length and every other word untouched."""
     out = np.array(wave, np.float64); said = [(u, _said(u)) for u in units if _said(u)]
     if not said or not which: return wave
-    level = float(np.median([_db(_words_of(out, sr, q)) for _u, q in said]))
+    level = float(np.median([_db(_words_of(out, sr, q)) for _u, q in [(u, q) for u, q in said if not u.get("lands")] or said]))
     for u, q in said:
         if u.get("line") not in which: continue
         i, j = max(0, int((q[0]["s"] - .03) * sr)), min(len(out), int((q[-1]["e"] + .05) * sr)); g = min(GREAT_WORD_MOST_DB, level + GREAT_WORD_DB - _db(_words_of(out, sr, q)))
