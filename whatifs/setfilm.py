@@ -630,8 +630,10 @@ def upload_words(row):
     """(description, tags) of a set's or a joined film exactly as its upload gets them: send() and the card for an upload by hand (release.by_phone) both ask here."""
     p = next((x for x in SPL.sets() if x["over"] == row["id"]), None)
     desc, tags = (describe(p, SJ.record(row)), p["film"]["topic_words"]) if p else (row["premise"], [])      # a joined film keeps its whole description in this cell
-    from whatifs import ladder as LAD
-    return LAD.with_wish_ask(row["id"], desc), tags      # K46c: under every long film
+    from whatifs import badsecond as BAD, ladder as LAD
+    desc = LAD.with_wish_ask(row["id"], desc)      # K46c: under every long film
+    if BAD.on() and not SPL.OLD_NAME.findall(str(row.get("title") or "")): desc, tags = SPL.OLD_NAME.sub("", desc), [t for t in tags if not SPL.OLD_NAME.findall(t)]      # RECHECK K82: the card for his phone reads these words too, so the old name leaves them here
+    return desc, tags
 
 def send(row, now=None):
     """A passed long film goes to YouTube: the road every long special goes, with its chapters, its words and its thumbnail. An upload that broke is not tried again by itself (it may be up already): held, told once."""

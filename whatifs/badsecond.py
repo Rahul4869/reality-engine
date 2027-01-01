@@ -16,8 +16,8 @@ NO_VOICE = re.compile(r"^(?:at \d+ s: )?(?:silent:|line \S+ is not heard)|words 
 WHOLE = re.compile(r"^(?:at \d+ s: )?(?:length|size|loudness|bars):")      # of the whole file: no picture covers it, and none of it is dangerous
 CUT = re.compile(r"\b(?:end|ending|film|picture|story|scene|sentence)\b[^;.]{0,30}\b(?:cut (?:off|short)|breaks? off|is missing)\b|\b(?:ends|stops) (?:abruptly|mid|in the middle)|\bmissing (?:part|scene|ending|end)\b|\bpart (?:is|of the film is) missing\b", re.I)      # a look says that the film is not whole
 _CHILD, _HARM = r"(?:child|children|baby|kid|boy|girl|toddler|infant)\w*", r"(?:danger|hurt|harm|blood|bleed|weapon|knife|gun|drown|fire|burn|strangl|chok|beaten|hit|attack)\w*"
-DANGER = re.compile(rf"\b{_CHILD}\b.*\b{_HARM}|\b{_HARM}\b.*\b{_CHILD}|\b(?:nude|nudity|naked|bare (?:body|chest|breast|bottom)|suddenly bare|breast|genital|penis|phallic|phallus|indecent|obscene|sexual)\w*"
-                    r"|\b(?:brand|logo|trademark|celebrity|famous|known (?:figure|character|person)|real (?:person|brand))\w*", re.I)
+DANGER = re.compile(rf"\b{_CHILD}\b.*\b{_HARM}|\b{_HARM}\b.*\b{_CHILD}|\b(?:nude|nudity|naked|bare (?:body|chest|breast|bottom)|suddenly bare|breast(?!plate)|genital|penis|phallic|phallus|indecen|obscen|sexual)\w*"
+                    r"|\b(?:brand(?!ish|y\b|[ -]new)|logo|trademark|celebrit|famous|known (?:figure|character|person)|real (?:person|brand))\w*", re.I)      # RECHECK K82: a word that only begins so (breastplate, brandished) is no danger; every form of the word itself (genitalia, sexualised, branding) stays one
 
 
 def on(): return S("COVER_OVER_ON", bool)
