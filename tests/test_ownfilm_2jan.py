@@ -34,10 +34,10 @@ def clip(path, secs, kind="lives", up=False, rate=24):
 
 
 @pytest.fixture
-def film(flowing, quiet, setting, monkeypatch, tmp_path_factory):      # noqa: F811
+def film(flowing, quiet, setting, monkeypatch, tmp_path):      # noqa: F811
     """make(scenes) -> (paper, script, folder, desk): desk.machines = how many scenes the machines bring at each start (None = all); desk.reader answers the look at the paintings."""
     for k, x in {"MOVERS": "own", "OWN_MOVE_ON": "TRUE", "PAINT_GREAT_CLIPS": "2"}.items(): setting(k, x)
-    st = Store(str(tmp_path_factory.mktemp("drive"))); monkeypatch.setattr(SF, "_store", st.store); monkeypatch.setattr(SF, "_back", st.back); monkeypatch.setattr(SF, "_rows", lambda p: dict(st.rows))
+    st = Store(str(tmp_path / "drive")); monkeypatch.setattr(SF, "_store", st.store); monkeypatch.setattr(SF, "_back", st.back); monkeypatch.setattr(SF, "_rows", lambda p: dict(st.rows))
     monkeypatch.setattr(PF, "fetch_fields", lambda *a, **k: None); monkeypatch.setattr(PA, "read", lambda path, pics=4, ours=False: ("", 4.58, 0.0, [np.zeros((9, 16, 3), np.uint8)] * pics))
     never = lambda *a, **k: pytest.fail("something bought was asked"); monkeypatch.setattr(FM, "takes", never); monkeypatch.setattr(PA, "great", never); monkeypatch.setattr(PA, "look", never)
     desk = types.SimpleNamespace(store=st, starts=0, machines=[], drawn=[], questions=[], reader=lambda prompt, pics: {"rows": []}, glance=lambda: {"broken": []})

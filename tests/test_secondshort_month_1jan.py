@@ -80,7 +80,7 @@ def test_the_month_has_as_many_long_films_with_the_second_shorts_as_without(door
     for two in (True, False):
         for t, was in rows.items(): core.store().replace(t, [dict(r) for r in was])
         core._base["v"] = None
-        with monkeypatch.context() as m:
+        with pytest.MonkeyPatch.context() as m:
             if not two: m.setattr(SC, "limit", lambda: 1)
             out[two] = january(doors, m, tmp_path, per_film=per_film)
         print(f"JANUARY light, {movers}, USD {per_film} a film, {'two Shorts' if two else 'one Short'} a film at most: films {out[two][0]}, first Shorts {out[two][1]}, second Shorts {out[two][2]}, left Rs {out[two][4]}")

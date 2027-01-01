@@ -105,7 +105,7 @@ def test_no_wish_more_than_twice_a_month_and_never_twice_in_a_row_while_another_
 def test_switched_off_or_on_an_error_the_papers_keep_their_old_order(setting, monkeypatch):
     film("A1", "power", 9, 50); film("A2", "power", 6, 50); paper("P1", "power", age=20 * D); paper("P2", "undo", age=19 * D); paper("P3", "undo", age=18 * D, first=True)
     assert ready() == ["P3", "P2", "P1"]
-    with monkeypatch.context() as m: m.setattr(MON, "_begun", lambda: 1 / 0); assert ready() == ["P3", "P1", "P2"]
+    with pytest.MonkeyPatch.context() as m: m.setattr(MON, "_begun", lambda: 1 / 0); assert ready() == ["P3", "P1", "P2"]
     setting("MONDAY_ON", "FALSE"); assert ready() == ["P3", "P1", "P2"] and MON.weekly(NOW) is None
 
 

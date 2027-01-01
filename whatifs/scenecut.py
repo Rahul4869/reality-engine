@@ -1629,7 +1629,7 @@ def join(silent, sound, ass, out, seconds, hook_png=None, back=False, stand_png=
     """The drawn picture, the opening hook, the words on it and the sound: the Short's file. back = its words do not lead into its start: its last moment turns into its first picture (31 Dec 2026, C1-2), so that it comes round without a jump; nothing runs backwards."""
     from whatifs import shortab as AB, shorts2 as SH
     fd = AB.fonts_dir()
-    if os.name == "nt": ass, fd = ("'" + x.replace("\\", "/").replace(":", "\\:") + "'" for x in (ass, fd))
+    if os.name == "nt": ass, fd = (x and "'" + x.replace("\\", "/").replace(":", "\\:") + "'" for x in (ass, fd))
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", sound]
     rate = 0.0
     try:

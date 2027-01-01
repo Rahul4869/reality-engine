@@ -61,7 +61,6 @@ def test_the_wire_refuses_as_the_services_do_and_writes_a_lost_row_twice():
     w.faults["overlap"] = 1; life.queue(job); assert life.queued[-1] == "" and life.seen["overlapped"] == 1
 
 
-@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
 def test_the_quicker_move_measure_says_what_the_real_one_says_of_a_grey_stand_in(tmp_path, monkeypatch):
     from whatifs import moves as MV
     p = tmp_path / "g.mp4"

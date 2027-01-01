@@ -82,7 +82,7 @@ def restart(moving, setting, monkeypatch, tmp_path, edge):
             raise Kill
         return answer
 
-    with monkeypatch.context() as m:
+    with pytest.MonkeyPatch.context() as m:
         m.setattr(SPL, "_row", crash)
         with pytest.raises(Kill):
             PA.step(p, s, {}, wd, take=kill if edge == "disk" else done, ask=ask)

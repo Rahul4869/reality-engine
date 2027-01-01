@@ -37,12 +37,12 @@ def test_every_other_way_to_a_further_short_asks_the_same(late, monkeypatch):   
     """A hit's next scene, a Reel's place in the month, the one Short more of a film that runs, and the film nobody was shown."""
     from whatifs import breakout as BO, follow7 as F7, longcold as LC
     now = late.now[0]; monkeypatch.setattr(SC, "_special", lambda key: {"id": key}); monkeypatch.setattr(SC, "scene_of", lambda row: LID)
-    with monkeypatch.context() as m:
+    with pytest.MonkeyPatch.context() as m:
         m.setattr(SC, "follow_order", lambda now=None, lid="": {"video_key": "SHa"})
         paid(m, False); assert SC.follow_due(now) == "" and not BO._has_place("SHa", now)
         paid(m, True); assert SC.follow_due(now) == LID and BO._has_place("SHa", now)
     early = now - 1.1 * D      # the third day has not come: only the way that is looked at can open
-    with monkeypatch.context() as m:
+    with pytest.MonkeyPatch.context() as m:
         m.setattr(SC, "room", lambda now, lid="": 1); m.setattr(F7, "extra", lambda lid: 1); m.setattr(F7, "public", lambda vid: True)
         paid(m, False); assert SC.due(early) == ""
         paid(m, True); assert SC.due(early) == LID
