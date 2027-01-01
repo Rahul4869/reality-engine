@@ -1800,7 +1800,7 @@ def segments(script, v=None):
                 continue
             out.append({"shot": i, "seg": j, "view": j, "from": a + offs[j], "to": a + offs[j + 1], "frames": offs[j + 1] - offs[j],
                         "shot_from": a, "fps": fps, "start_s": round((a + offs[j]) / fps, 3), "plan": plan if isinstance(plan, dict) else {}})
-    out = _sub_ask(PP.loud_words(_held_for(out, breaths(script, v), fps), script, v), script)
+    out = _sub_ask(PP.loud_words(_held_for(out, breaths(script, v), fps), script, v), script, v)
     from whatifs import finish as FIN
     from whatifs import facewhole as FW
     out = [{**g, "plan": P} for g, P in zip(out, FW.known([g["plan"] for g in out], [g["shot"] for g in out], script))]
@@ -1809,20 +1809,60 @@ def segments(script, v=None):
 
 SUB_ASK_S = 3.5                         # the seconds the one small ask stands over a long film's last picture
 SUB_BOX = (0.27, 0.80, 0.73, 0.875)      # where, as parts of the picture: low in the middle, the corners left to the end screen
+SUB_JOKE_S, SUB_JOKE_FROM_S, SUB_JOKE_SHARE = 2.2, 20.0, (0.12, 0.40)      # Job 116: the hero's joke with Subscribe stands so long, never before this second, inside this share of the film
+SUB_JOKE_BOX = (0.04, 0.62, 0.96, 0.77)      # twice the last ask's box, higher up: the last ask's own place stays free
+JOKE_MARKS, JOKE_BLOCKS = ("joke", "pay", "paid_from", "more"), ("climax", "moment", "calm", "story_end")      # the lines that carry a laugh or a payoff; the lines it never lies over
 
 
-def _sub_ask(out, script):
-    """31 Dec 2026 (C1-1): the story writer's one small ask over the last picture, in the film's own lettering (paintlive.letters): light letters on a dark edge. No such line, or cell SMALL_WRITING_ON off: the plans as they are."""
+def _ask_marks(words, box, t0, t1, k=1.0):
+    """The film's own lettering: four dark edges and the light letters on them, over the box."""
+    x0, y0, x1, y1 = box
+    return [{"text": words, "quad": [[x0 + dx, y0 + dy], [x1 + dx, y0 + dy], [x1 + dx, y1 + dy], [x0 + dx, y1 + dy]], "ink": ink, "t0": t0, "t1": t1, "ask": 1}
+            for dx, dy, ink in [(a * k, b * k, [20, 12, 16]) for a in (-.0022, .0022) for b in (-.004, .004)] + [(0, 0, [244, 244, 244])]]
+
+
+def _joke_at(out, script, v):
+    """Job 116: (from, to) in film seconds of the hero's joke with Subscribe: the last SUB_JOKE_S of the first line that carries a joke or a payoff (JOKE_MARKS) inside SUB_JOKE_SHARE of the film and never before
+    SUB_JOKE_FROM_S, where no line it lies over is a climax, a big moment, a calm or silent one, and no breath, strike or other letters stand. None = no such moment: the joke is not written."""
+    lines = (script or {}).get("lines") or []; fps = out[-1]["fps"]; total = out[-1]["to"] / fps; T = line_times(script, v) if lines else []
+    if len(T) != len(lines) or not total: return None
+    paper = (script or {}).get("paper") or {}; big = {paper.get("climax")} | {m.get("line") for m in paper.get("moments") or [] if isinstance(m, dict)}
+    held = breaths(script, v); hits = strikes(script, v)
+    def letters_at(a, b):
+        for seg in out:
+            if seg["to"] <= a * fps or seg["from"] >= b * fps: continue
+            off = seg["shot_from"] / fps + (seg["plan"].get("span") or [0])[0]
+            if any(off + float(q.get("t0", 0)) < b and off + float(q.get("t1", 1e9)) > a for q in seg["plan"].get("letters") or []): return True
+        return False
+    for i, l in enumerate(lines):
+        if not any(l.get(k) for k in JOKE_MARKS): continue
+        a = round(max(T[i][0], T[i][1] - SUB_JOKE_S), 3); b = round(a + SUB_JOKE_S, 3)
+        if a < max(SUB_JOKE_FROM_S, SUB_JOKE_SHARE[0] * total) or b > SUB_JOKE_SHARE[1] * total + 1e-6: continue
+        over = [j for j, (x, y) in enumerate(T) if x < b and y > a]
+        if any(j in big or any(lines[j].get(k) for k in JOKE_BLOCKS) or not str(lines[j].get("say") or "").strip() for j in over): continue
+        if any(x < b and y > a for x, y in held) or any(a <= t < b for t in hits) or letters_at(a, b): continue
+        return a, b
+    return None
+
+
+def _sub_ask(out, script, v=None):
+    """31 Dec 2026 (C1-1): the story writer's one small ask over the last picture, in the film's own lettering (paintlive.letters): light letters on a dark edge. No such line, or cell SMALL_WRITING_ON off: the plans as they are.
+    Job 116: and the hero's joke with Subscribe (sub_joke), twice as large, for SUB_JOKE_S over the running picture at _joke_at (cell SUB_JOKE_ON); it costs the film no second."""
     from whatifs import comicwrite as CW
-    words = CW.sub_ask_of(((script or {}).get("paper") or {}).get("sub_ask")) if out and S("SMALL_WRITING_ON", bool) else ""
+    joke, words = CW.sub_lines((script or {}).get("paper")) if out and S("SMALL_WRITING_ON", bool) else ("", "")
+    at = _joke_at(out, script, v) if joke and S("SUB_JOKE_ON", bool) else None
+    if at:
+        fps = out[-1]["fps"]
+        for i, seg in enumerate(out):
+            if seg["to"] <= at[0] * fps or seg["from"] >= at[1] * fps: continue
+            off = seg["shot_from"] / fps + (seg["plan"].get("span") or [0])[0]      # the drawer counts from where a plan's span begins
+            out[i] = dict(seg, plan=dict(seg["plan"], letters=list(seg["plan"].get("letters") or []) + _ask_marks(joke, SUB_JOKE_BOX, round(at[0] - off, 3), round(at[1] - off, 3), 2.0)))
     if not words: return out
-    fps = out[-1]["fps"]; cut = out[-1]["to"] - int(round(SUB_ASK_S * fps)); x0, y0, x1, y1 = SUB_BOX
+    fps = out[-1]["fps"]; cut = out[-1]["to"] - int(round(SUB_ASK_S * fps))
     for i, seg in enumerate(out):
         if seg["to"] <= cut: continue
         t0 = round(max(0, cut - seg["shot_from"]) / fps - (seg["plan"].get("span") or [0])[0], 3)      # the drawer counts from where a plan's span begins
-        marks = [{"text": words, "quad": [[x0 + dx, y0 + dy], [x1 + dx, y0 + dy], [x1 + dx, y1 + dy], [x0 + dx, y1 + dy]], "ink": ink, "t0": t0, "t1": 1e9, "ask": 1}
-                 for dx, dy, ink in [(a, b, [20, 12, 16]) for a in (-.0022, .0022) for b in (-.004, .004)] + [(0, 0, [244, 244, 244])]]
-        out[i] = dict(seg, plan=dict(seg["plan"], letters=list(seg["plan"].get("letters") or []) + marks))
+        out[i] = dict(seg, plan=dict(seg["plan"], letters=list(seg["plan"].get("letters") or []) + _ask_marks(words, SUB_BOX, t0, 1e9)))
     return out
 
 
