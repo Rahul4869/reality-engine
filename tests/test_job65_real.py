@@ -2,7 +2,14 @@
 As soon as a film has REAL figures on tab Lifetime (who played on, the second where most viewers left, the share watched), those are shown for that
 film and the guess is not; none = the guess, named as a guess. No real figure is made up. Fake mode, no keys."""
 import json
+
+import pytest
+
 from whatifs import core, leavelook as LL, lifetime as LIFE
+
+
+@pytest.fixture(autouse=True)
+def _asked_again(setting): setting("REPEAT_JUDGES_ON", "TRUE")      # 1 Jan 2027: while the guess is not asked for (it ships so) the writer is shown real figures alone (leavelook.real_line); these tests are of the two side by side
 
 
 def _short(sid, leave_s, why, at):
