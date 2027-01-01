@@ -1,5 +1,5 @@
 """The door of the five proofs (tools/proof_run.py): nothing but money rows under the proof's own name leaves, no seller is asked in the dry form, one stop over every order."""
-import json
+import json, re
 import pytest, requests
 from tools import proof_run as PR
 from whatifs import core, governor as G, outbook as OB
@@ -13,7 +13,7 @@ def net(monkeypatch):
     sent = []
     def send(self, method, url, **k):
         sent.append((method.upper(), url, k.get("json"))); r = requests.Response(); r.status_code = 200
-        tab = next((t for t in TAB if f"/values/{t}" in url), ""); body = {"values": [TAB[tab], ["x"] * len(TAB[tab])]} if tab else {"sheets": [{"properties": {"title": t, "sheetId": 1, "gridProperties": {"columnCount": 26}}} for t in TAB]}
+        m = re.search(r"/values/(\w+)", url); tab = m[1] if m and m[1] in TAB else ""; body = {"values": [TAB[tab], ["x"] * len(TAB[tab])]} if tab else {"sheets": [{"properties": {"title": t, "sheetId": 1, "gridProperties": {"columnCount": 26}}} for t in TAB]}
         r._content = json.dumps(body).encode(); return r
     monkeypatch.setattr(requests.sessions.Session, "request", send); monkeypatch.setattr(core.SheetStore, "append", core.SheetStore.append)
     monkeypatch.setattr(core, "gheaders", lambda: {}); monkeypatch.setattr(core, "gmain_headers", lambda: {}); monkeypatch.setattr(core, "_store", core.SheetStore("SHEET")); monkeypatch.setattr(core, "SHEET_PER_MIN", 10 ** 6); PR.COUNT.update(refused=0, money_rows=0, stray=0, asked=0)
@@ -30,12 +30,14 @@ def test_every_other_write_to_the_sheet_is_held_back(net):
         if t not in PR.TABS: does.append(lambda t=t: st.append(t, [{tab(t): "x"}]))
         does += [lambda t=t: st.replace(t, [{tab(t): "x"}]), lambda t=t: st.cut_top(t, 1, [])]
         if t != "Orders_Out": does += [lambda t=t: st.update(t, tab(t), "x", {TAB[t][-1]: "y"}), lambda t=t: st.update_many(t, tab(t), {"x": {TAB[t][-1]: "y"}}), lambda t=t: st.update_where(t, {tab(t): "x"}, {TAB[t][-1]: "y"})]
+    missed = []
     for k, do in enumerate(does):
         n = PR.COUNT["refused"]
         try: do()
         except Exception: pass
         assert not writes(net), k
-        if k in (0,) or k > 3: assert PR.COUNT["refused"] > n, k
+        if (k == 0 or k > 3) and PR.COUNT["refused"] == n: missed.append(k)
+    assert not missed
 
 
 @pytest.mark.parametrize("method,url", [("POST", "https://www.googleapis.com/upload/drive/v3/files"), ("DELETE", "https://www.googleapis.com/drive/v3/files/x"), ("POST", "https://www.googleapis.com/upload/youtube/v3/videos"), ("PUT", "https://www.googleapis.com/youtube/v3/videos"),
