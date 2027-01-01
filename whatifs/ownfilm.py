@@ -62,11 +62,15 @@ SIDE = 1.15                          # a head with its hair and crown is so many
 
 def _cuts(eye, ww, secs, scene=None):
     """[(left edge in parts of the picture's width, seconds)] of the looks at a wide painting whose phone look is `ww` of its width."""
+    from whatifs import recipes as RC
     eye = eye if isinstance(eye, dict) else {}; heads = [h for h in eye.get("heads") or [] if isinstance(h, dict)]; does = [d for d in eye.get("does") or [] if isinstance(d, dict)]
     def box(h):
         x, r = h["at"][0], h["r"] * SIDE; a, b = x - r, x + r
         for d in does:      # the hand that acts belongs to whoever acts, where both fit
             if d.get("who") == h.get("who") and d.get("hand") and max(b, d["hand"][0] + d["hand"][2]) - min(a, d["hand"][0] - d["hand"][2]) <= ww * .96: a, b = min(a, d["hand"][0] - d["hand"][2]), max(b, d["hand"][0] + d["hand"][2])
+            else: continue
+            q = RC.reach(d, [[*o["at"], o["r"]] for o in heads if o is not h] + [o[:3] for o in eye.get("lights") or [] if isinstance(o, (list, tuple)) and len(o) > 2], 16 / 9)      # and what it reaches for, where that fits too
+            if q and max(b, q[0] + q[2]) - min(a, q[0] - q[2]) <= ww * .96: a, b = min(a, q[0] - q[2]), max(b, q[0] + q[2])
         return a, b
     def left(a, b, air=0.0):      # both ends inside; of all such places the one that cuts nobody else's head, then the one with air before the face
         mid = (a + b - ww) / 2; free = max(0.0, (ww - (b - a)) / 2); most = max(0.0, 1 - ww); want = mid + max(-free, min(free, air))
