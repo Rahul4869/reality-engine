@@ -147,7 +147,7 @@ def test_switch_off_is_nothing(monkeypatch):
     assert SC.due(NOW) == "" and SC.run(LID, NOW) == {"ok": False, "skipped": "off"} and len(core.store().rows("Stories")) == before
 
 def test_one_scene_a_film_and_a_second_only_after_1500_views(setting):
-    setting("SCENE_ON", "TRUE"); _long()
+    setting("SCENE_ON", "TRUE"); setting("SCENE_SHORTS", "2"); _long()      # the cell ships 3 since 2 Jan 2027; the rule of the 1500 views is asked here with two
     core.store().append("Specials", [{"ts": core.iso(NOW), "id": "SC_private", "kind": "setfilm", "format": "comic", "yt_id": "", "status": "MADE"}])
     assert SC.due(NOW) == LID
     SC._keep(LID, {"made": [{"ep": "SHa", "scene": 2}], "now": None, "no": ""}, NOW)
