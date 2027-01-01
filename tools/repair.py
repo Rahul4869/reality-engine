@@ -1,5 +1,5 @@
 """Repair bot: on a crashed job, sends the traceback and the failing file to the model, checks the fixed file with Plan Guard and the offline rehearsal, and opens a pull request. See docs/CURRENT/SYSTEM.md."""
-import os, re, sys, subprocess, json, time
+import html, os, re, sys, subprocess, json, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from whatifs import prompts as P
 from whatifs import machine_time as MT          # PR10 R5 (M3): outside the room check's try
@@ -261,6 +261,7 @@ def main_failed(why, key=""):
     The words name the job, the reason and the page a coding assistant can read. Never raises."""
     try:
         from whatifs import core, notify as NT
+        why = html.escape(core.scrub(why), quote=False)      # it can carry the builder's own last words (claude-build.yml, step why)
         run = os.environ.get("RUN_ID", ""); key = f"repair_failed|{key or run}"; repo = os.environ.get("GH_REPO", "")
         old = [core.parse_iso(r.get("created")) for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key") or "") == key]
         if any(t and (core.now_utc() - t).total_seconds() < 7 * 86400 for t in old): return
