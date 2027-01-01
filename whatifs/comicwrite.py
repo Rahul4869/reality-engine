@@ -501,7 +501,9 @@ class Purse:
     def _call(self, ask, step, system, prompt, role=None):
         if step not in DIR.BLIND: system = DIR.head(system)      # V1: the one direction, before the price is reckoned
         system = TK.for_step(system, step, self.film, prompt)      # ... and the one viewer with his age (tellkind)
-        if LATER is not None and self.at and answers(role or ROLE[step][0])[0] == "c":      # Gemini's calls stay direct
+        from whatifs import models as M
+        theirs = M.STANDIN_LINES[0] and M._ONE_WRITER.get(str(self.ep)) == "g"      # K90: a story the stand-in began is ordered from nobody else
+        if LATER is not None and self.at and answers(role or ROLE[step][0])[0] == "c" and not theirs:      # Gemini's calls stay direct
             role = role or ROLE[step][0]; book, key = self.at; f = book.file(key, f".{role}.{self.n}.order.json"); kept = _load(f) if os.path.exists(f) else None
             from whatifs import models as M
             if kept or (half_on() and not LATER["urgent"] and not self.direct and not self._credit()) or M.later_known(self._slot(role)): return self._later(ask, step, system, prompt, role, f, kept)      # an order that is out is always read first

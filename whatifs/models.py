@@ -1308,6 +1308,7 @@ def _held(prov, r=None):
 
 OPUS_ALONE = ("story_writer", "story_director")      # the roles that ask no smaller model and no other maker when Opus does not answer; without Claude's money unwatched.standin writes
 _ONE_WRITER = {}         # film id -> "c" / "g": who began its story in this job (or the draft that waited: storyshort.write); the other one never goes on with it
+STANDIN_LINES = [""]     # K90: what a writer's step adds to the order for the stand-in alone (telling._for_standin); Claude's order is never touched
 
 @_one_look
 def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, search=False, episode=None, fake_key=None, fanout=False, _direct=False, most_inr=None, effort=None, letters=2):
@@ -1351,6 +1352,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
     if not claude_allowed(): chain = [x for x in chain if x[0] == "g"] + [x for x in chain if x[0] == "c"]     # v8.1: Claude stays the LAST resort (a stale balance estimate must never leave a role with no model)
     if most_inr: chain = chain[:1]
     last = None; refreshed = False; parse_fails = 0; first = chain[0] if chain else None; eff = effort or effort_for(task, ecls)
+    theirs = f"\n\n{STANDIN_LINES[0]}" if STANDIN_LINES[0] and task in OPUS_ALONE else ""      # K90: a writer's role is answered by Google only as the stand-in
     for prov, r in chain:
         if _held(prov, r):                                                     # JOB 19 (12, F6): its balance or quota ran out earlier in this job
             last = last or RuntimeError(f"{'claude' if prov == 'c' else 'gemini'} refused earlier in this job: its balance or quota ran out"); continue
@@ -1368,7 +1370,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
             txt = None
             try:
                 txt = (_claude(r, system, prompt, mt, temperature, search, episode, eff, fanout, task, **own) if prov == "c"
-                       else _gemini(r, str(system), prompt, mt, temperature, search, want_json, episode=episode, **own))
+                       else _gemini(r, str(system) + theirs, prompt, mt, temperature, search, want_json, episode=episode, **own))
                 if room_tries: _keep_room(task, mt + (think_cap(task, eff) if prov == "c" else THINK_ROOM))
                 if want_json:
                     try: res = parse_json(txt)

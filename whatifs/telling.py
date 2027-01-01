@@ -2,6 +2,7 @@
 # The owner heard the finished film: "sentences stitched", no story teller, and pictures made to match weak words. No count and no law book touches the telling: only a film too long for its length, a forbidden
 # word of the platform (and, by its order, a real person) asks it anew. One reader names one place at most; the writer tells that place anew once. Then the words are final.
 from __future__ import annotations
+import contextlib
 import difflib, hashlib, json, os, re
 from whatifs import badrule as BR, comicwrite as CW, firsttry as FT, tellkind as TK, wordcheck as WC
 from whatifs.core import S, log, scrub
@@ -298,9 +299,30 @@ def _read_plain(d):
     return {"plain": got} if got else {}
 def _read_mend(d): return dict({"old": CW._text(d["old"], "the passage"), "new": " ".join(str(d["new"] or "").split())}, **_read_plain(d))
 
+# K90: what Google's model hears beside the teller's order when it writes in Claude's place (unwatched.standin); Claude never reads it. models.ask adds it, where the writer is chosen.
+STAND_IN = ("FOR THIS WRITER: (1) Say the rule of the power in one short sentence the first time it is used; nothing later breaks it. (2) Name a thing in full once; after that one short word for it. "
+            "No number, weight or height twice. (3) Every person with a name wants something of his own, small and human, and says it. (4) At least once a minute something makes the listener grin: "
+            "what somebody does or says while the danger runs, never a comment on it. (5) At least three places that look nothing like each other. (6) The last line is a deed or something somebody says. "
+            "Never a lesson, never a choice put to the listener, never a question.")
+STAND_IN_STEPS, STAND_IN_MARK = ("telling", "telling_mend"), "told_standin"      # the telling and its rewrites; the mark lies in the Book: the stand-in began this story
+
+@contextlib.contextmanager
+def _for_standin(purse, step):
+    """While the teller writes: the stand-in's lines are laid ready, and a story the stand-in began stays its own, also in a later job."""
+    if step not in STAND_IN_STEPS: yield; return
+    from whatifs import models as M, unwatched as UNW
+    ep = str(getattr(purse, "ep", "") or ""); book = (getattr(purse, "at", None) or (None,))[0]; mark = book.file(STAND_IN_MARK, ".pin.json") if book else ""
+    if mark and os.path.exists(mark) and UNW.standin(begun=True): M._ONE_WRITER[ep] = "g"
+    was, M.STANDIN_LINES[0] = M.STANDIN_LINES[0], STAND_IN
+    try: yield
+    finally:
+        M.STANDIN_LINES[0] = was
+        if mark and M._ONE_WRITER.get(ep) == "g" and not os.path.exists(mark): CW._dump(mark, True)
+
 def _ask(purse, ask, step, system, prompt, read):
     """One step, read; "" when it cannot be read twice (the film goes on). Money still stops."""
-    try: return CW.ask_read(purse, ask, step, system, prompt, read)
+    try:
+        with _for_standin(purse, step): return CW.ask_read(purse, ask, step, system, prompt, read)
     except CW.Held as e:
         if str(e).startswith("money:"): raise
         log(f"comic writing: {step} could not be read: the film goes on without it ({scrub(e)[:120]})", "WARN", purse.ep); return ""
