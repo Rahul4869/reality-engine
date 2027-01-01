@@ -24,8 +24,8 @@ def _enc_args(W, H, extra_vf=""):
     try: g = max(0, min(6, S("GRAIN_LEVEL", int))); crf = max(16, min(28, S("VIDEO_CRF", int)))
     except Exception: g, crf = 3, 20
     grade = GRADE + (f",noise=alls={g}:allf=t" if g else "")     # v8.3: light grain + CRF 20 (v8.2: grain 4, CRF 17 made ~4 GB masters)
-    vf = f"{extra_vf + ',' if extra_vf else ''}scale={W}:{H}:flags=lanczos,{grade},format=yuv420p"
-    return ["-vf", vf + "," + TC.CODED, "-r", str(fps()), "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast" if not SMALL else "ultrafast",
+    vf = f"{extra_vf + ',' if extra_vf else ''}scale={W}:{H}:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p,{grade},format=yuv420p"      # 2 Jan 2027: turned into BT.709 before the grade and the grain; turned after them (a second time) the finest dust was lost
+    return ["-vf", vf + "," + TC.SAYS, "-r", str(fps()), "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast" if not SMALL else "ultrafast",
             "-crf", str(crf), "-pix_fmt", "yuv420p", "-video_track_timescale", "15360", "-an"]
 
 def _ease(t): return t * t * (3 - 2 * t)
