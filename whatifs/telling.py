@@ -28,6 +28,7 @@ THIS TIME every stretch named is told anew too, each about as long as it was: at
 So the JSON is: {"old": "...", "new": "...", "stretches": [{"n": the number of the stretch, "new": "that whole stretch told anew"}]}"""
 MACHINE_SAID = """THESE SOUND LIKE A MACHINE WHEN SPOKEN (advice only). Say none of them in the place you tell anew. A sentence named below you may also give back said as a person would say it, in the same JSON as
 "plain": [{"old": "the sentence, copied exactly", "new": "it said plainly"}]:"""
+STUMBLED = "TWO READERS OF THE PLOT ALSO STUMBLED (solve what touches a place you tell anew, by a deed or half a sentence, never by an explanation):"
 MACHINE_MOST = 6      # so many of them are named to the one mend
 OPENINGS = """STEP: FOUR OTHER WAYS IN. The story is told and mended. Below are its title, its first passage (about the first twelve seconds) and the passage that follows. Write four other first passages, each about as long as the first, each leading into that same following passage, which stays word for word. Each takes another way in: another first sentence, another thing met first, another one who speaks. The first sentence keeps the title's promise and stays true to the film's first picture. Same teller, same voice, nothing the story does not hold.
 Answer ONLY with this JSON: {"openings": ["...", "...", "...", "..."]}"""
@@ -517,7 +518,7 @@ def anew(idea, told, line, purse, ask):
     text = _ask(purse, ask, "telling", system, "\n\n".join(x for x in (_brief(idea, {}), _cards(idea), f"{line}\n\nTHE STORY YOU TOLD\n{told}") if x), _read_tell)
     return text if text and not _bad(text) and shortest_words() <= len(text.split()) <= too_long_words() else ""
 
-def tell(idea, spine, purse, ask, book, more=""):
+def tell(idea, spine, purse, ask, book, more="", second=None):
     """The story as prose, final. "" = no telling could be read: the paper is written as before. Each call is kept in the Book."""
     from whatifs import comicfilm as CF
     film, kind, guide, power, system = _orders(idea, spine)
@@ -569,13 +570,13 @@ def tell(idea, spine, purse, ask, book, more=""):
         if len(text.split()) > too_long_words(): log(f"comic writing: the telling is still long ({len(text.split())} words): a note, the film goes on", "WARN", purse.ep)
     from whatifs import comicfilm as CF
     if len(text.split()) > CW.seconds()[1] * CW.WPS * (1 + CF.LENGTH_OFF) and not book.has("told_act1"): raise CW.Held(f"the telling has {len(text.split())} words after it was told again, more than the film's longest voice can say: held before any voice is bought")
-    return listen(idea, spine, text, purse, ask, book, eid)
+    return listen(idea, spine, text, purse, ask, book, eid, second=second)
 
 def unjudged(book):
     """What of the told story no listener answered: written on the paper, never read as good."""
     return book.get("unjudged", None, None) if book.has("unjudged") else None
 
-def listen(idea, spine, text, purse, ask, book, eid="", given=False):
+def listen(idea, spine, text, purse, ask, book, eid="", given=False, second=None):
     """THE LISTENER'S ROAD (mend 1, 1 Jan 2027): the opening is chosen; he hears the whole story under its title with our best told story as the measure; what he names is told anew once; a second one hears it whole with both ways of each changed place and the better stays; what he names is mended once more and heard once more the same way. Nobody mends after that.
     given: the story came ready. It keeps its own opening (a good writer chose it, the owner saw it), wins where he feels no difference, and no answer ever holds it."""
     who = TK.one(idea, be=True); title = " ".join(str(idea.get("title") or "").split())
@@ -609,6 +610,7 @@ def listen(idea, spine, text, purse, ask, book, eid="", given=False):
     def anew(key, by, said, named, free):
         """One mend of the places the listener `by` named; the story as it was where nothing of the answer can stand."""
         wide = bool(named or free); past = _past(getattr(purse, "ep", "")) if S("SPOKEN_SLOP_ON", bool) and not book.has(key) else []; heard_ = [] if given else (_again(text, past) + _machine(text))[:MACHINE_MOST]      # K40: named to a mend that runs anyway; never a call of their own, never a refusal
+        if second and not (book.has("telling_anew") or book.has("telling_anew2")) and (noted := second()): said = [*said, STUMBLED, *(f"- {x}" for x in noted)]      # K84: into the first mend bought, no call of its own for the teller
         said = "\n".join(said) + f"\nBecause: {by['why']}\nWhat he has to know now: {by['know']}\n\n{_room(text)}" + ("\n\n" + "\n".join([MACHINE_SAID, *(f"- '{what}' in: {sentence}" for what, sentence in heard_)]) if heard_ else "") + _endings(past)
         book.get(key + "_heard", purse, lambda: [list(x) for x in heard_]); heard_ = [tuple(x) for x in book.get(key + "_heard", purse, None)]
         got = book.get(key, purse, lambda: _ask(purse, ask, "telling_mend", MEND + MEND_STRETCHES if wide else MEND, f"{said}\n\nTHE STORY\n{text}", _read_anew if wide else _read_mend))
