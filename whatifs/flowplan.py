@@ -1210,6 +1210,22 @@ def short_inr():
     return 3 * 1.2 * (PB.sheet_inr() + float(STR.look_inr())) + PA.looks_inr(1, True)
 
 
+def short_price(new=None):
+    """What a Short costs by its pictures that are really painted and moved ANEW: {"usd": the machine's dollars, "inr": the rupees of its painting pages and of the look at its clips, "moves", "pages"}.
+    new = {"secs": [the seconds of each view that gets a clip of its own], "scenes": how many scenes are painted again, "rides": True where its clips are made in a start that is paid already}.
+    Not chosen yet, or not readable: a whole new Short, as the month's cell and short_inr say, and then moves and pages are None."""
+    from whatifs import cloud_motion as CM, paintalive as PA, paintbuy as PB, storyrun as STR
+    try:
+        secs = [float(x) for x in new["secs"]]; n = int(new["scenes"])
+        if n < 0 or not all(0 <= x < math.inf for x in secs): raise ValueError("no number of a picture")
+    except (TypeError, ValueError, KeyError): return {"usd": PA.SHORT_USD, "inr": round(short_inr(), 2), "moves": None, "pages": None}
+    clips = sum(CM.take_s({"n": CM.grid(max(PA.LEAST_S, min(MOST_S, x) + PA.BREATH_S)), "w": PA.CLIP_H, "h": PA.CLIP_W, "sharp": True}) for x in secs)
+    start = 0.0 if new.get("rides") is True else CM.takes_s([], False)      # the machine's start is paid once, for one picture as for eight
+    pages = math.ceil(n / 4)      # four scenes a page (scene_sheets)
+    return {"usd": round((start + clips * (1 + PA.AGAIN_SHARE)) * CM.RATE, 3) if secs else 0.0,
+            "inr": round(pages * 1.2 * (PB.sheet_inr() + float(STR.look_inr())) + (PA.looks_inr(1, True) if secs else 0.0), 2), "moves": len(secs), "pages": pages}
+
+
 def _short(lid, script, p, ups, src, lost, keep, fits, buy, look):
     from whatifs import paintbuy as PB, paintfilm as PF, paintshot as PS, sellers as SL, skins as SK, storyrun as STR, tellkind as TK
     flow, shots_ = of(script), (script.get("painted") or {}).get("shots") or []
