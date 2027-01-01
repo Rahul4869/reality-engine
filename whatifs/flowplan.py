@@ -520,7 +520,7 @@ def direct(rows, times, clock, money, ask, notes="", keep=None, power=False, lon
         stands = []; mine = {**order, "slot": f"{order['slot']}|{part[0]['n']}-{part[-1]['n']}"} if order else None
         out = lambda who, asks=(0, 1): bool(mine) and any(M.later_state(f"{mine['slot']}|{who}|{k}") in M.LATER_LIVE for k in asks)      # is an order of this part out or answered?
         def attempt(who):      # one director's two asks
-            purse = PP._PaintPurse(money, mine); asks, first = [], []; door = purse.door(ask); asker = SD.counting(money, len(part), door) if who else door
+            purse = PP._PaintPurse(money, mine) if mine else PP._PaintPurse(money); asks, first = [], []; door = purse.door(ask) if mine else ask; asker = SD.counting(money, len(part), door) if who else door
             counted = lambda *a, **k: (asks.append(1), asker(*a, **k))[1]
             def take(d):
                 later = len(asks) >= 2      # the second answer: a he or she is mended by code, a scene or two may be told from the neighbour
@@ -857,7 +857,7 @@ def begin(p, script, v, wd, paper, ask=None):
         feel = {i: CW.felt_face(dict(l, face="" if l.get("face") == "calm" else l.get("face"))) for i, l in enumerate(script.get("lines") or [])}      # "calm" is the line form's filler, no feeling
         paper = [dict(r, face=feel[r.get("line")]) if feel.get(r.get("line")) else r for r in paper]
         from whatifs import eleven as EL
-        cast_of = CF.paper_people(script.get("paper"), script.get("lines"), EL.short_voice() or EL.DEFAULT_VOICE)
+        cast_of = CF.paper_people(script.get("paper"), script.get("lines"), CF.narrator(p, script.get("paper")))
         part1 = part1_pages(p, script, wd)
         try:
             with PP.carried(PF.sheets_carried(p)): purse = PF._sheet_purse(p)      # gated on the sheets its money carries, not on all the cell allows: has and most below fit them

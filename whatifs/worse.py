@@ -36,6 +36,7 @@ SAY = {
     "sound": "{n} sound{s} missing",
     "unwatched": "nobody of ours looked at the finished film",
     "unjudged": "nobody judged {what}: no answer came",
+    "voice_fit": "a voice does not fit: {what}",
     "cover": "the thumbnail is a still of the film with words, not a painted cover",
     "upload": "its {what} did not upload to YouTube",
     "short": "its Short: {what}",
@@ -54,9 +55,13 @@ def note(p, kind, what=""):
 
 
 def take(p):
-    """What the text calls of this film did by a worse way (models.STOOD: a backup model, less effort, a shorter answer) onto its paper."""
-    from whatifs import models as M
+    """What the text calls of this film did by a worse way (models.STOOD: a backup model, less effort, a shorter answer) and what the look said of its voices onto its paper."""
+    from whatifs import models as M, voicefit as VFT
     for eid in {str(p.get("id") or ""), str(p.get("ep") or "")} - {""}:
+        if eid in VFT.HEARD:
+            got = VFT.HEARD.pop(eid)
+            for what in got or (): note(p, "voice_fit", what)
+            if got is None: note(p, "unjudged", "whether each voice fits its person")
         for what in sorted(M.STOOD.get(eid) or ()):
             kind, step = what.split("|", 1); note(p, kind, STEP_WORDS.get(step, step.replace("_", " ")))
 
