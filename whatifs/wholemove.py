@@ -1,4 +1,5 @@
-"""STAND-IN of wholemove.py for the trial of the recipes (never committed): film one's own engine, from the folder OWN_ENGINE."""
+"""The engine that draws one scene of our own movement from its plan (ownmove.one). See docs/CURRENT/SYSTEM.md."""
+# STAND-IN until the clean engine is home: film one's own engine, from the folder OWN_ENGINE.
 import importlib.util as U, os, shutil, sys
 def birds(o, fx, seen, v, t, W, A):
     """A few birds fly across a light: dark, small, each with its own beat."""
@@ -17,7 +18,7 @@ def birds(o, fx, seen, v, t, W, A):
 def draw(plan, folder, out, w=1920, h=1080, fps=24):
     import cv2
     E = os.environ["OWN_ENGINE"]; sys.path[:0] = [E, os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
-    cv2.setNumThreads(1 if os.environ.get("OMP_NUM_THREADS") == "1" else 4); src = open(os.path.join(E, "engine_free.py"), encoding="utf-8").read().replace("W,H,FP=1920,1080,24; A=9/16; BIG=3344;", f"W,H,FP={w},{h},{fps}; A={h}/{w}; BIG={3344 if w > h else 1882};" if max(w, h) > 400 else f"W,H,FP={w},{h},{fps}; A={h}/{w}; BIG=0;")
+    cv2.setNumThreads(1 if os.environ.get("OMP_NUM_THREADS") == "1" else 4); src = open(os.path.join(E, "engine_free.py"), encoding="utf-8").read().replace("W,H,FP=1920,1080,24; A=9/16; BIG=3344;", f"W,H,FP={w},{h},{fps}; A={h}/{w}; BIG={3344 if w > h else 1882};" if max(w, h) > 400 else f"W,H,FP={w},{h},{fps}; A={h}/{w}; BIG=0;").replace('a["k"] in("pull","turn","size")', 'a["k"] in("pull","turn","size","wave")')      # water and hair do not run through a face either
     os.makedirs(os.path.join(folder, "pic"), exist_ok=True); k = plan["pic"][:-4]; shutil.copyfile(os.path.join(folder, plan["pic"]), os.path.join(folder, "pic", plan["pic"])); was = os.getcwd(); out = os.path.abspath(out); os.chdir(folder)
     try:
         s = U.spec_from_file_location("blink", os.path.join(E, "engine_blink.py")); b = U.module_from_spec(s); s.loader.exec_module(b); sys.modules["blink"] = b

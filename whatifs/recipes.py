@@ -1,10 +1,10 @@
-"""Director's recipes for moving finished paintings by code (OWN_MOVE contract).
-
-Turns a single compact vision-look answer (places + chosen recipe + landing word)
-into bounded, deterministic, engine_free.py-compatible shots with all 10 OWN_MOVE
-laws enforced in code. Pure Python stdlib; numpy/cv2/PIL are optional and only
-used by plain() when inspecting an image file or array.
-"""
+"""Our own movement: the reader names places and a recipe in a finished painting, this code makes its shots (ownmove.planned). See docs/CURRENT/SYSTEM.md."""
+# Director's recipes for moving finished paintings by code (OWN_MOVE contract).
+#
+# Turns a single compact vision-look answer (places + chosen recipe + landing word)
+# into bounded, deterministic, engine_free.py-compatible shots with all 10 OWN_MOVE
+# laws enforced in code. Pure Python stdlib; numpy/cv2/PIL are optional and only
+# used by plain() when inspecting an image file or array.
 from __future__ import annotations
 
 import copy
@@ -241,11 +241,6 @@ def _clamp(v, lo, hi):
 
 def _is_num(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(float(x))
-
-
-def _sm(x):
-    u = max(0.0, min(1.0, x))
-    return u * u * (3.0 - 2.0 * u)
 
 
 def _asp(tall=False):
@@ -865,11 +860,49 @@ def _scale_act(act, share):
     return a
 
 
+LEAN_MOST = .06      # the head beside is pressed by no more than this, measured over its own size
+
+
+def _spared(act, heads, asp):
+    """An act of one head ends before the next head: it reaches less far, and where that is not enough it is smaller. Else the neighbour's round head is pressed flat (1 Jan 2027: two who sat close)."""
+    own = act.get("head")
+    if not own or act.get("k") not in ("pull", "turn", "size") or not act.get("at"):
+        return act
+    a = copy.deepcopy(act)
+    r = a.get("r", .08)
+    rx, ry = (float(r[0]), float(r[1])) if isinstance(r, (list, tuple)) else (float(r), float(r))
+    x, y = float(a["at"][0]), float(a["at"][1]) / asp
+    core = float(a.get("core", .55))
+    pin = a.get("pin", a["at"])
+    rim = lambda h, k: [(h[0] + k * h[2] * math.cos(t * math.pi / 12), h[1] / asp + k * h[2] * math.sin(t * math.pi / 12)) for t in range(24)]
+    far = lambda P: [math.hypot((p - x) / rx, (q - y) / ry) for p, q in P]
+    beside = [(h["at"][0], h["at"][1], h["r"]) for h in heads or () if math.hypot(h["at"][0] - own[0], (h["at"][1] - own[1]) / asp) >= .5 * max(h["r"], own[2])]
+    q = min([min(far(rim(o, 1.05))) for o in beside] or [1.0])
+    if q >= 1:
+        return act
+    whole = max(far(rim(own, 1.0)))      # its own head stays in the middle that moves stiffly, or it would be pressed itself
+    f = min(1.0, max(q, whole / .8))
+    rx, ry, core = rx * f, ry * f, max(core, min(.8, whole / f))
+    share = 1.0
+    for o in beside:
+        out = []
+        for (p, v), d in zip(rim(o, 1.0), far(rim(o, 1.0))):
+            e = _clamp((d - core) / (1 - core), 0.0, 1.0)
+            go = math.hypot(a["d"][0], a["d"][1] / asp) if a["k"] == "pull" else abs(a.get("s", 0)) * math.hypot(p - x, v - y) if a["k"] == "size" else math.radians(abs(a["deg"])) * math.hypot(p - pin[0], v - pin[1] / asp)
+            out.append(go * (1 - e * e * (3 - 2 * e)))
+        lean = (max(out) - min(out)) / (2 * o[2])
+        share = min(share, LEAN_MOST / lean) if lean > LEAN_MOST else share
+    a["r"] = [round(rx, 4), round(ry, 4)] if isinstance(r, (list, tuple)) else round(rx, 4)
+    a["core"] = round(core, 3)
+    return _scale_act(a, share) if share < 1 else a
+
+
 def _guard_acts(acts, asp, dur, heads):
     """Enforce Law 4 (fold >= 0.45, drop < 1/3) and Law 6 (no mouth without speak)."""
     out = []
     for raw in acts:
-        a = copy.deepcopy(raw)
+        a = _spared(raw, heads, asp)
+        a = copy.deepcopy(a)
         w = a.get("w")
         if isinstance(w, list) and w and w[0] == "go":
             t0, t1 = _clamp(w[1], 0.0, max(0.0, dur - 0.05)), _clamp(w[2], 0.05, max(0.1, dur))
@@ -952,11 +985,6 @@ def _unstretched(acts, asp):
 
 
 # ------------------------------------------------------------------ place selectors
-def _pick_heads(places):
-    hs = list(places["heads"])
-    return hs
-
-
 def _head_at(heads, i=0):
     if not heads:
         return None
