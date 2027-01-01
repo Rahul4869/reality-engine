@@ -273,7 +273,7 @@ def _fine_fits(p, inr, cover):
     if not isinstance(p.get("sheets_left"), int): return False
     from whatifs import costguard as CG
     planned = next((float(x["inr"]) for x in CG.paid_steps("long", seconds=sec, pictures=CF.pictures_most(p), half=CF.half_picture_on(p)) if x["key"] == "painted_sheets"), 0.0)
-    rest = CF._painter_rest(p, sec, gate=True) - planned + 1.2 * p["sheets_left"] * (sheet_inr() * g + STR.look_inr()) + STR.look_inr() + FINE_COVERS * max(0.0, inr - CF.picture_inr() * (0.5 if CF.half_picture_on(p) else 1.0)) + great_kept_inr()
+    rest = CF._painter_rest(p, sec, gate=True) - planned + 1.2 * p["sheets_left"] * (sheet_inr() * g + STR.page_look_inr()) + STR.page_look_inr() + FINE_COVERS * max(0.0, inr - CF.picture_inr() * (0.5 if CF.half_picture_on(p) else 1.0)) + great_kept_inr()
     return CF._had(p["id"]) + inr + rest <= CF.stop(p, "pictures") + 1e-9
 
 
@@ -332,7 +332,7 @@ LARGE = {"page6": "_6", "page9": "_9", "row6": "_6"}      # the pages that only 
 
 def kind_of(sheet):
     """The kind this very sheet is bought with: a larger page, and a page of the finer level, have their own."""
-    base = _seller_kind(); s = sheet if isinstance(sheet, dict) else {}; large = LARGE.get(str(s.get("layout")), ""); fine_ = s.get("level") == "xhigh"
+    s = sheet if isinstance(sheet, dict) else {}; base = FINE_KIND if s.get("hand") == "fine" else _seller_kind(); large = LARGE.get(str(s.get("layout")), ""); fine_ = s.get("level") == "xhigh"
     if not large and not (fine_ and base == FINE_KIND): return base
     from whatifs import samplekinds as SK
     k = FINE_KIND + (large or "_4") + ("x" if fine_ else ""); return k if k in SK.KINDS else FINE_KIND + (large or "")
@@ -345,6 +345,12 @@ def sheet_inr(sheet=None):
         return float(SL.usd(kind_of(sheet))) * S("USD_INR", float)
     except Exception:
         return 0.0
+
+
+def part(sheet=None, half=1.0, usual=False):
+    """What share of its price THIS page is reckoned at, by the painter who paints it: half where his order really goes at half price, and for the month's plan alone (usual) what the finer painter's own bills say (falbill.share)."""
+    from whatifs import falbill as FB, samplekinds as SK, sellers as SL
+    k = kind_of(sheet); return (half if SL.goes_half(k) else 1.0) * (FB.share() if usual and SK.KINDS[k]["provider"] == "fal" else 1.0)
 
 
 def _of(sheet):
@@ -1315,7 +1321,8 @@ def _ask(look, system, prompt, images, episode):
         return None
     from whatifs import models as M
     try:
-        return M.ask_vision(system, prompt, images, episode=episode or None)
+        from whatifs import sidebyside as SB
+        with SB.apart(): return M.ask_vision(system, prompt, images, episode=episode or None)
     except Exception as e:
         log(f"the painted sheet points were not asked ({scrub(e)[:120]})", "WARN", str(episode or "")); return None
 
@@ -1945,9 +1952,9 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
         elif _is_moment(sheet):
             ok_m, fault_m = None, "the money stop said no to its look"
             from whatifs import storyrun as STR
-            if pays is None or _pays(fid, float(STR.look_inr()), pays):
+            if pays is None or _pays(fid, STR.page_look_inr(sheet), pays):
                 ok_m, fault_m = _check_moment([f["file"] for f in last["fields"]], sheet, look, ep); filled = sheet.pop("_filled", None) or {}
-                if ok_m is None and (pays is None or _pays(fid, float(STR.look_inr()), pays)):      # Job 125, here too: no answer is asked once more before the page is kept unlooked
+                if ok_m is None and (pays is None or _pays(fid, STR.page_look_inr(sheet), pays)):      # Job 125, here too: no answer is asked once more before the page is kept unlooked
                     ok_m, fault_m = _check_moment([f["file"] for f in last["fields"]], sheet, look, ep); filled = sheet.pop("_filled", None) or filled
             gone_i = sheet.pop("_wrong", None) or []
             if sheet.pop("_plain", False):

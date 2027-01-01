@@ -835,9 +835,9 @@ def _main_being(paper):
 
 
 def _sheet_pays(p, need):
-    from whatifs import comicfilm as CF
+    from whatifs import comicfilm as CF, sidebyside as SB, storyrun as STR
     try:
-        CF._pays(p, "a painted sheet", float(need), "pictures")
+        CF._pays(p, "a painted sheet", float(need) + SB.looks_out() * STR.page_look_inr(), "pictures")
         return True
     except Exception:
         return False
@@ -972,10 +972,17 @@ def _ask_masters(p, script, v, wd, crafts, one_craft):
 
 
 def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+    """The painted step of one visit (_prepare); its pages are looked at side by side (sidebyside), one after the other where a test brings its own eye or seller."""
+    from whatifs import models as M, sidebyside as SB
+    M.flex_roomy(p["id"])
+    with SB.Crew(SB.MOST if look is None and buy is None else 1) as hand: return _prepare(p, script, v, wd, hand, ask, buy, look)
+
+
+def _prepare(p, script, v, wd, hand, ask=None, buy=None, look=None):
     """After the voices and the clock, in the place of the stage's own steps: the painter's sheets asked, bought one by one inside the film's purse (each kept at once, so a killed job pays nothing twice), cut and measured; then the shots asked with the clock. All of it stands in script["painted"] = {"sheets", "fields": {name: {"pic", points}}, "shots", "plans"} and is stored. None = the way back (script["painted"] is None, the stage way is taken)."""
     if not wanted(p, script):
         return None
-    from whatifs import comicfilm as CF, paintbuy as PB, paintplan as PP
+    from whatifs import comicfilm as CF, paintbuy as PB, paintplan as PP, sidebyside as SB
     os.makedirs(wd, exist_ok=True)
     out = str(p.get("out") or "")
     painted = script.get("painted") if isinstance(script.get("painted"), dict) else {"sheets": [], "fields": {}, "shots": [], "plans": []}
@@ -1039,6 +1046,8 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     if flow:      # K33 e: the film's share of second paintings for a deed, the part of its great scenes kept for them
         wide = [sh for sh in sheets if isinstance(sh, dict) and sh.get("flow") == "wide" and str(sh.get("id") or "").startswith("flow_")]
         PB.deed_share(p, wide, FP.great_sheets([sh for sh in wide if not sh.get("ready") and str(sh.get("id")) not in lost], painted["flow"].get("scenes") or [], paper))
+
+        if PG.hands(p, script, FP.great_sheets(wide, painted["flow"].get("scenes") or [], paper)): _dump(p, script, wd)
 
     # A related order needs a field from the accepted front sheet, including on a fresh runner.
     front, short, left = {}, "", set()      # left: a flowing film's sheets that the money did not carry: their scenes borrow a painting
@@ -1202,31 +1211,26 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             trial = dict(sh, text=PP.order(sh))
             s0, s1 = f"{p['id']}|sheet|{sid}|0", f"{p['id']}|sheet|{sid}|1"
             referred = with_reference(sh, trial)
+            if referred is None and hand.threads: hand.all_home(); referred = with_reference(sh, trial)      # the people's page may be in hand just now
             if referred is None and not (SL.pic_known(s0) or SL.pic_known(s1)):
                 held.append(sh)
                 continue
             trial = referred or trial
             bf = lambda s=sid: CF._sent(p, f"paint-{s}")
-            if SL.pic_known(s1):
-                try:
-                    rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, skip_pays=True, before_full=bf, kept=lambda s=sid: _bought(s))
-                except SL.PictureLater as x:
-                    waiting.append(x); continue
-                if rec is not None:
-                    _keep_sheet(sh, rec)
-                if str(p.get("out") or "") == f"paint-{sid}":
-                    CF._back_in(p)
-            elif SL.pic_known(s0):
-                try:
-                    rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, skip_pays=True, before_full=bf, kept=lambda s=sid: _bought(s), defer_retry=to_order)
-                except SL.PictureLater as x:
-                    waiting.append(x); continue
-                if rec is not None:
-                    _keep_sheet(sh, rec)
-                if str(p.get("out") or "") == f"paint-{sid}":
-                    CF._back_in(p)
+            if SL.pic_known(s1) or SL.pic_known(s0):
+                def read(sh=sh, trial=trial, sid=sid, bf=bf, first=not SL.pic_known(s1)):
+                    try:
+                        rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, skip_pays=True, before_full=bf, kept=lambda: _bought(sid), **({"defer_retry": to_order} if first else {}))
+                    except SL.PictureLater as x:
+                        waiting.append(x); return
+                    if rec is not None:
+                        _keep_sheet(sh, rec)
+                    if str(p.get("out") or "") == f"paint-{sid}":
+                        CF._back_in(p)
+                hand.do(read)
             else:
                 to_order.append((sh, trial, 0, ""))
+        hand.all_home()
         if to_order:
             def pay(items):
                 need = sum(PB.sheet_inr(x[0]) * CF.sheet_half(p, x[0]) for x in items)
@@ -1234,7 +1238,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 if figures:
                     try:
                         from whatifs import storyrun as STR
-                        need += figures * float(STR.look_inr())
+                        need += sum(STR.page_look_inr(x[0]) for x in items if x[0].get("kind") in PB.FIGURE_KINDS or PP._is_moment(x[0]))
                     except Exception:
                         pass
                 CF._pays(p, f"{len(items)} painted sheets", need, "pictures")
@@ -1267,41 +1271,45 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 sid = str(item_sh.get("id") or "")
                 sh = by_sid.get(sid, item_sh)
                 bf = lambda s=sid: CF._sent(p, f"paint-{s}")
-                try:
-                    path = PB.buy_sheet(p["id"], trial, wd, buy=buy, pays=None, force=attempt > 0, paper=p, skip_pays=True, before_full=bf, kept=lambda s=sid: _bought(s))
-                except SL.PictureLater as x:
-                    waiting.append(x); continue
-                except SL.Unsettled as x:
-                    sh["ready"] = False
-                    sh["fault"] = f"the painted sheet {sid} was paid, but its file is gone: {scrub(x)[:120]}"
-                    _dump(p, script, wd)
-                    if str(p.get("out") or "") == f"paint-{sid}":
-                        CF._back_in(p)
-                    continue
-                if path:
+                def one(item_sh=item_sh, trial=trial, attempt=attempt, sid=sid, sh=sh, bf=bf):
                     try:
-                        rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, skip_pays=True, before_full=bf, kept=lambda s=sid: _bought(s), **({"second": True} if attempt else {}))
+                        path = PB.buy_sheet(p["id"], trial, wd, buy=buy, pays=None, force=attempt > 0, paper=p, skip_pays=True, before_full=bf, kept=lambda s=sid: _bought(s))
                     except SL.PictureLater as x:
+                        waiting.append(x); return
+                    except SL.Unsettled as x:
+                        sh["ready"] = False
+                        sh["fault"] = f"the painted sheet {sid} was paid, but its file is gone: {scrub(x)[:120]}"
+                        _dump(p, script, wd)
                         if str(p.get("out") or "") == f"paint-{sid}":
-                            CF._back_in(p)      # the first picture is here and kept by its order's name: not lost
-                        waiting.append(x); continue
-                    if rec is not None:
-                        _keep_sheet(sh, rec)
-                    if str(p.get("out") or "") == f"paint-{sid}":
-                        CF._back_in(p)
-                else:
-                    if PB.refused_now(p["id"], trial) and attempt == 0 and _sheet_pays(p, PB.sheet_inr(item_sh) * CF.sheet_half(p, item_sh)):
-                        to_order.append((item_sh, PB.second_order(trial), 1, PB.REFUSED_SAY))      # refused: once more in other words, its own gate asked
-                    sh["ready"] = False
-                    sh["fault"] = f"the painted sheet {sid} was not bought: the seller or the money stop said no."
-                    _dump(p, script, wd)
-                    if str(p.get("out") or "") == f"paint-{sid}":
-                        CF._back_in(p)
+                            CF._back_in(p)
+                        return
+                    if path:
+                        try:
+                            rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, skip_pays=True, before_full=bf, kept=lambda s=sid: _bought(s), **({"second": True} if attempt else {}))
+                        except SL.PictureLater as x:
+                            if str(p.get("out") or "") == f"paint-{sid}":
+                                CF._back_in(p)      # the first picture is here and kept by its order's name: not lost
+                            waiting.append(x); return
+                        if rec is not None:
+                            _keep_sheet(sh, rec)
+                        if str(p.get("out") or "") == f"paint-{sid}":
+                            CF._back_in(p)
+                    else:
+                        if PB.refused_now(p["id"], trial) and attempt == 0 and _sheet_pays(p, PB.sheet_inr(item_sh) * CF.sheet_half(p, item_sh)):
+                            to_order.append((item_sh, PB.second_order(trial), 1, PB.REFUSED_SAY))      # refused: once more in other words, its own gate asked
+                        sh["ready"] = False
+                        sh["fault"] = f"the painted sheet {sid} was not bought: the seller or the money stop said no."
+                        _dump(p, script, wd)
+                        if str(p.get("out") or "") == f"paint-{sid}":
+                            CF._back_in(p)
+                hand.do(one)
+        hand.all_home()
         if waiting:
             raise SL.PictureLater(f"{len(waiting)} painted sheet orders out: {waiting[0]}")
         if held and sum(1 for x in sheets if isinstance(x, dict) and x.get("ready")) > had:      # a first sheet came in this visit: those that waited for it go now, before the shots are asked
             return prepare(p, script, v, wd, ask, buy, look)
     else:
+        busy = set()      # the pages in hand: bought, their look is out
         for sh in ordered:
             if not isinstance(sh, dict):
                 continue
@@ -1313,17 +1321,20 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 sh["ready"] = True
                 continue
             trial = with_reference(sh, dict(sh, text=PP.order(sh)))
+            if trial is None and hand.threads: hand.all_home(); trial = with_reference(sh, dict(sh, text=PP.order(sh)))      # the people's page may be in hand just now
             if trial is None:
                 continue
-            p["sheets_left"] = sum(1 for x in ordered if isinstance(x, dict) and x is not sh and not x.get("ready") and str(x.get("id") or "") not in lost)
+            busy.add(id(sh))
+            p["sheets_left"] = sum(1 for x in ordered if isinstance(x, dict) and id(x) not in busy and not x.get("ready") and str(x.get("id") or "") not in lost)
             need = PB.sheet_inr(sh)
             if sh.get("kind") in PB.FIGURE_KINDS or PP._is_moment(sh):
                 try:
                     from whatifs import storyrun as STR
-                    need += float(STR.look_inr())
+                    need += STR.page_look_inr(sh)
                 except Exception:
                     pass
             try:
+                if SB.looks_out() and not _sheet_pays(p, need): hand.all_home()      # what the looks that are out may cost is known when they are home
                 CF._pays(p, f"the painted sheet {sid}", need, "pictures")
             except CF.Held as e:
                 short = "money: "
@@ -1331,9 +1342,12 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 log(f"comic film {p['id']}: no room for painted sheet {sid} ({scrub(e)[:120]}): stopping sheet buys", "WARN", p["id"])
                 if flow: left |= {str(x.get("id") or "") for x in ordered[ordered.index(sh):] if isinstance(x, dict) and not x.get("ready")}
                 break
-            rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, before_full=lambda s=sid: CF._sent(p, f"paint-{s}"), kept=lambda s=sid: _bought(s))
-            _keep_sheet(sh, rec)
-            CF._back_in(p)
+            def page(sh=sh, trial=trial, sid=sid):
+                rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, before_full=lambda: CF._sent(p, f"paint-{sid}"), kept=lambda: _bought(sid))
+                _keep_sheet(sh, rec); busy.discard(id(sh))
+                CF._back_in(p)
+            hand.do(page)
+        hand.all_home()
     if flow and PG.settle(p, script): _dump(p, script, wd); CF._keep(p); return prepare(p, script, v, wd, ask, buy, look)      # what waited for the trial of the larger page goes now
     _sheets_again(p, ordered, wd, _keep_sheet, lost=lost, cause=cause, ref=with_reference, buy=buy, look=look)      # K37: a page that could not be painted is ordered once more
     if flow and PG.mend(p, script, FP.great_sheets(sheets, painted["flow"].get("scenes") or [], paper)): _dump(p, script, wd); return prepare(p, script, v, wd, ask, buy, look)
