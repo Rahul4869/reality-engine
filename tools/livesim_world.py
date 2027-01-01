@@ -3,7 +3,8 @@
 # answers 404 and is listed (World.unknown): an unknown road is a hole of this tool, never a silent yes.
 import base64, calendar, datetime as dt, hashlib, io, json, math, os, random, re, struct, subprocess, zlib
 from urllib.parse import urlsplit, parse_qs, unquote
-from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
+try: from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
+except ImportError: TC = type("Older", (), {"TAGS": []})      # a life on an older ref: its code has no such part, its files said nothing
 
 J = "-".join
 SAID = ("I would tell nobody. Not even my brother.", "What if everyone could do it?", "part 2 please", "bro the ending got me", "this voice sounds like AI", "wait, what happened to the mother?", "watched it three times", "Get rich with me https://spam.example/join",
