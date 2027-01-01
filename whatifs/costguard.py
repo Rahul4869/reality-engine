@@ -760,7 +760,7 @@ def month_counted(top=None, now=None):
     films = lambda k: k * price + PA.month_inr(k) + rest - G.stories_off_inr(k, now) - G.google_room_inr(now, k) - gone
     planned_n = n
     while n > 0 and films(n) > top: n -= 1
-    want = min(G.shorts_plan(now), n * max(1, SC.limit()) if SC.on() else G.shorts_plan(now))
+    want = max(min(G.shorts_plan(now), n * max(1, SC.limit()) if SC.on() else G.shorts_plan(now)), G.free_shorts(n, now))
     shorts, own, moving = G.shorts_carried(now, n, top - films(n))
     cuts = (["shorts"] if shorts < want else []) + (["long films"] if n < planned_n else [])
     lines = [_mline("long_films", f"{n} long films at what a painted, moving film costs (Rs {price:,.0f} each)", n, n * price),

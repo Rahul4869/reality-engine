@@ -818,24 +818,36 @@ def film_lacks(now, most):
     usd = PA.month_usd_left()[1] if PA.by_machine() else float("inf"); credit = google_room_inr(now, most); each = credit and google_room_inr(now, 1); google = lambda n: min(credit, n * each)      # one film never holds the whole credit
     return lambda n: (round(n * price - min(free, max(0, n - len(had))) * story + PA.month_inr(n) - google(n) - room - sum(had[:n]), 2), round(max(0.0, n * PA.FILM_USD - usd), 2), PA.stop_holds(n, price))
 
+def free_shorts(films, now=None):
+    """So many Shorts the films of the month bring out of their own moved scenes (cell FREE_SHORTS_FILM): each asks only SHORT_ASKS_INR, no machine and no painting, so the month's count of Shorts does not bound them. 0 where that count is 0: then no Short is wanted."""
+    from whatifs import flowplan as FP, scenecut as SC
+    return max(0, films) * SC.free_most() if S("SHORTS_TRACK_ON", bool) and SC.on() and FP.on() and shorts_plan(now) > 0 else 0
+
 def shorts_carried(now, films, money):
     """THE COUNT OF SHORTS, once the films are counted: only from what no long film can use. money = the rupees left then. Each film's own Short comes first: it moves by the machine where dollars are left that no film
     needs (paintalive.shorts_move), else it is made without bought movement where that road is open (unit_shorts). A second Short of a film comes only where every one of them moves and its film's stop holds its own paintings.
+    Before them all stand the Shorts that need nothing new (free_shorts): f of them, for their few rupees alone. k counts the others.
     -> (Shorts, their own rupees, their machine's rupees)."""
     from whatifs import flowplan as FP, paintalive as PA, scenecut as SC
     if films <= 0: return 0, 0.0, 0.0
-    most = min(shorts_plan(now), films * max(1, SC.limit())) if SC.on() else shorts_plan(now); still = films * unit_shorts(films, now)
+    most = min(shorts_plan(now), films * max(1, SC.limit())) if SC.on() else shorts_plan(now)
+    f = min(free_shorts(films, now), max(0, int((money + 0.5) / SHORT_ASKS_INR))); most = max(0, most - f); money -= f * SHORT_ASKS_INR; still = max(0, films * unit_shorts(films, now) - f)
     machine = lambda k: 0.0; move = most
     if PA.by_machine():
         move = min(most, PA.shorts_move(films)); most = max(move, min(most, still)); machine = lambda k: PA.month_inr(films, k) - PA.month_inr(films)
-        if S("COMIC_FILM_MAX_INR", float) - long_price() - PA.share_inr(films) < FP.short_inr(): most = min(most, films)      # a second Short's paintings do not fit its film's stop
-    own = lambda k: k * film_short_inr() + (max(0, k - films) * FP.short_inr(True) if PA.by_machine() else 0.0)
-    least = lambda k: max(0, k - still) if k <= films else k      # so many of k Shorts must move by bought means
+        if S("COMIC_FILM_MAX_INR", float) - long_price() - PA.share_inr(films) < FP.short_inr(): most = min(most, max(0, films - f))      # a second Short's paintings do not fit its film's stop
+    own = lambda k: k * film_short_inr() + (min(k, max(0, f + k - films)) * FP.short_inr(True) if PA.by_machine() else 0.0)
+    least = lambda k: max(0, k - still) if f + k <= films else k      # so many of k Shorts must move by bought means
     k = next((k for k in range(max(0, most), 0, -1) if least(k) <= move and own(k) + machine(least(k)) <= money + 0.5), 0)
     moved = next((m for m in range(min(k, move), least(k), -1) if own(k) + machine(m) <= money + 0.5), least(k)) if k else 0
-    return k, round(own(k), 2), round(machine(moved), 2)
+    return f + k, round(f * SHORT_ASKS_INR + own(k), 2), round(machine(moved), 2)
 
 SHORT_ASKS_INR = 6.0      # what a flowing film's Short asks under its own name until one has been made: the reading of its scene and its opening words. Its paintings are its film's, its machine has a line of its own
+
+def shorts_keep_inr(films):
+    """What the films' Shorts ask under their own name, kept before a film may take more for itself: its first Short, or all that are made of its own moved scenes."""
+    return max(films * film_short_inr(), free_shorts(films) * SHORT_ASKS_INR)
+
 def film_short_inr():
     """What the month counts for the Short of a long film: of a flowing one only what the Short asks under its own name, for its paintings are counted with its film (the keep was Rs 60 a film counted twice)."""
     from whatifs import flowplan as FP

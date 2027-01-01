@@ -881,14 +881,15 @@ def room_for_one(now=None):
     except Exception as e:
         log(f"Shorts: the month's room for one more was not read ({scrub(e)[:100]})", "WARN"); return True
 
-def _budget_ok(est, now=None):
+def _budget_ok(est, now=None, free=False):
     """A Short of the cadence is core production (every topic starts as one): only the long slots' reserved money is protected. now = the run's own day (None = the
-    governor's clock): the Saturdays still to come are counted from it, not from the real calendar (desk A3, 22 Dec)."""
+    governor's clock): the Saturdays still to come are counted from it, not from the real calendar (desk A3, 22 Dec).
+    free = it is made of its film's own moved scenes (scenecut.free_short): nothing is bought at fal for it, so fal's prepaid money is not asked; the long films' money is, as for every Short."""
     from whatifs import governor as G, paintalive as PA
     if G.long_first():      # the films are counted with the month's reserve kept free (films_carried): a Short that took of it would have the last film counted away, and then its money too. 25 Dec 2026: a begun Short goes on before the long films still to begin; a new one leaves them and all that is begun their money
         try:
             if mine := G.begun_next(now): room = G.film_room_inr(but=mine[1], now=now); return room >= mine[2], f"Rs {room:.0f} left, the begun Short needs Rs {mine[2]:.0f} more"
-            if no := G.short_held(now): return False, no
+            if not free and (no := G.short_held(now)): return False, no
             kept = G.long_kept(now); keep = G.long_keep_inr(kept) + (G.reserve_left_inr(now or now_utc()) if kept and PA.by_machine() else 0.0); room = G.film_room_inr(now=now) - est; return room >= keep, f"Rs {room:.0f} left after this, Rs {keep:.0f} kept for {kept} long film(s)"
         except Exception as e: log(f"money door: what is begun was not read, no Short is started: {str(e)[:100]}", "WARN"); return False, "what is begun was not read"
     left = max(0, min(G.episodes_left_this_month(now), G.max_long_videos() - G.long_videos_this_month()))
