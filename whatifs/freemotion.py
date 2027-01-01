@@ -1,6 +1,6 @@
 """FREE MOTION: a form-D Short's clips from an open model on Modal's monthly free credit; today's maker makes every shot it does not bring home. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import atexit, base64, datetime as dt, hashlib, io, json, os, re, shutil, signal, subprocess, sys, tempfile, time, types, zlib
+import atexit, base64, datetime as dt, hashlib, io, json, math, os, re, shutil, signal, subprocess, sys, tempfile, time, types, zlib
 from whatifs.core import FAKE, S, WORK, cost, iso, log, now_utc, parse_iso, set_setting, store
 from whatifs import cloud_motion as CM, cloud_pictures as CP
 
@@ -45,8 +45,32 @@ def _n(v, bad):
 
 def _rows():
     """The runs on record. A Sheet older than this tab gets it here; one that cannot be read raises, and then nothing is started."""
+    CM.set_mem(mem_gib())      # every sum about the machine begins here
     try: return store().rows(TAB)
     except Exception: store().ensure_tabs(); return store().rows(TAB)
+
+MEM_STARTS, MEM_CLIPS = 3, 6      # so many starts with so many clips each must have said what they held before less is asked for
+def _mem():
+    """{"most": the most GiB a start ever held, "n": how many said it, "full": the month in which a machine with less memory broke}, from the cell FREE_MOTION_MEM."""
+    try: d = json.loads(str(S("FREE_MOTION_MEM") or "{}")); return d if isinstance(d, dict) else {}
+    except Exception: return {}
+
+def mem_gib():
+    """The memory the film machine is asked for: the most its starts really held and 15 in a hundred more, up to the next 8 GiB. All of it (CM.MEM_FULL) until MEM_STARTS starts have said it, and for the rest of a month in which one broke with less.
+    The real bill falls by about 7 in 100 at most; no film is counted on it before those starts (cloud_motion.rate_of)."""
+    d = _mem()
+    try: most, n = float(d.get("most") or 0), int(d.get("n") or 0)
+    except (TypeError, ValueError): return CM.MEM_FULL
+    return CM.MEM_FULL if n < MEM_STARTS or not most > 0 or d.get("full") == month() else min(CM.MEM_FULL, 8 * math.ceil(most * 1.15 / 8 - 1e-9))
+
+def _mem_seen(r, asked, first=True):
+    """A start's report: what it held is remembered; one that broke or was started twice with less than all the memory (asked) gives all of it back to this month, whatever broke it: a machine killed for its memory cannot say so."""
+    try:
+        d = _mem(); was = dict(d); held = (r.get("mem") or {}).get("ram")
+        if isinstance(held, (int, float)) and held > 0 and len(r.get("takes") or []) >= MEM_CLIPS: d.update(most=max(float(d.get("most") or 0), float(held)), n=int(d.get("n") or 0) + bool(first))      # a start that serves several orders is one start
+        if asked < CM.MEM_FULL and int(r.get("starts") or 0) and r.get("why") in ("crash", "restart"): d["full"] = month(); log(f"the film machine broke with {asked} GiB of memory: it gets {CM.MEM_FULL} again until the month ends", "WARN")
+        if d != was: set_setting("FREE_MOTION_MEM", json.dumps(d))
+    except Exception as e: log(f"what the film machine held was not kept ({type(e).__name__})", "WARN")
 
 def used_usd(rows=None): return sum(_n(r.get("usd"), CM.USD_RUN_MOST) for r in (_rows() if rows is None else rows) if str(r.get("month")) == month())
 
@@ -131,7 +155,7 @@ ENDS_S = 30      # so long a client that was told to end may take to let go of i
 def _child(d, limit, allow, script="cloud_motion.py", tick=None):
     """The client in a process of its own: alone in its folder, with the two keys only, and all it prints goes nowhere (its lines hold the name of his
     workspace, and this repository's logs are public). True = it ended by itself in its time; else it was interrupted, then ended. tick = called while it works; where it answers True the client is told to end now, and has its time to close the machine and count it."""
-    _lay(d); no = subprocess.DEVNULL; p = subprocess.Popen([_py(), script, d], cwd=d, env=dict(_env(), FREE_MOTION_ALLOW=f"{allow:.4f}"), stdin=no, stdout=no, stderr=no, start_new_session=True)
+    _lay(d); no = subprocess.DEVNULL; p = subprocess.Popen([_py(), script, d], cwd=d, env=dict(_env(), FREE_MOTION_ALLOW=f"{allow:.4f}", FREE_MOTION_MEM=str(CM.MEM)), stdin=no, stdout=no, stderr=no, start_new_session=True)
     try:
         end = time.time() + limit
         while tick and p.poll() is None and time.time() < end:
@@ -172,10 +196,11 @@ def _run(run, ep, jobs, wd, room, limit):
         store().append(TAB, [{"run": run, "month": month(), "ts": iso(), "ep": ep, "state": "open", "asked": len(jobs), "used": 0, "usd_most": most, "usd": most, "freed_inr": 0}])
         if not any(str(r.get("run")) == run for r in _rows()): raise RuntimeError("the run's row is not in the Sheet")
         log(f"free motion: {len(jobs)} clips asked of one machine, at most USD {most:.2f} (this month's stop: USD {stop_usd():g})", "INFO", ep)
-        whole = _child(d, limit, most); r = {"closed": True, "usd": 0.0, "why": "crash"}      # no report at all: the client never came to asking for a machine
+        mem = CM.MEM; whole = _child(d, limit, most); r = {"closed": True, "usd": 0.0, "why": "crash"}      # no report at all: the client never came to asking for a machine
         try:
             with open(os.path.join(d, "report.json")) as f: r = json.load(f)
         except (OSError, ValueError): pass
+        _mem_seen(r, mem)
         said = {int(k): v for k, v in (r.get("clips") or {}).items()}; got, bad = {}, {}
         for j in jobs:
             src = os.path.join(d, f"c{j['i']}.mp4"); bad[j["i"]] = str((said.get(j["i"]) or {}).get("fault") or "")
@@ -367,7 +392,7 @@ def _takes_run(what, jobs, files, keys, ep, run, room, limit, top=None, watch=No
     most = round(min(room, CP.MODELS[what]["most"] if what != "clip" else top or CM.TAKES_USD_MOST, secs(True) * 1.2 * rate), 4)
     if limit < secs(False): return {}, "late", {}
     if most < secs(False) * rate * 1.1: return {}, "credit", {}                       # not even one try of each
-    d = tempfile.mkdtemp(prefix="ft_"); to = os.path.join(WORK, "free_takes", _safe(ep)); os.makedirs(to, exist_ok=True)
+    mem = CM.MEM; d = tempfile.mkdtemp(prefix="ft_"); to = os.path.join(WORK, "free_takes", _safe(ep)); os.makedirs(to, exist_ok=True)
     try:
         with open(os.path.join(d, "in.json"), "w") as f:
             json.dump({"what": what, "make": what, "jobs": jobs, "files": files, "remakes": CM.REMAKES, "allow": most, "limit": max(limit / 2, limit - 20), "busy": BUSY_S, "ahead": max(0.0, secs(False) - CM.BOOT), "drop": float(_margin()), "stop": stop_usd()}, f)
@@ -386,6 +411,7 @@ def _takes_run(what, jobs, files, keys, ep, run, room, limit, top=None, watch=No
         try:
             with open(os.path.join(d, "report.json")) as f: r = json.load(f)
         except (OSError, ValueError): pass
+        if what == "clip": _mem_seen(r, mem)
         came = r.get("takes") or []; got, bad = _bring(what, jobs, keys, came, d, to, _safe(run), home)
         why = str(r.get("why") or ("" if whole else "look" if cut else "time")) or " ".join(bad)[:120]; usd = round(float(r["usd"]), 4) if r.get("closed") else most
         row = {"state": "closed", "used": len(got), "usd": usd, "freed_inr": round(len(got) * _clip_inr(), 2) if what == "clip" else 0, "why": why, "closed": iso()}
@@ -447,8 +473,9 @@ class _Up:
     """One machine of a film, seen from the job: the client's process (it holds the machine only as long as we hold the other end of its standard input), its folder and what it costs."""
     def __init__(self, what, wait):
         self.what, self.wait, self.rate = what, wait, CP.MODELS[what]["usd_s"] if what != "clip" else CM.RATE; self.d = tempfile.mkdtemp(prefix="ff_"); self.n, self.count, self.free, self.told, self.p, self.over = 0, 0.0, 0.0, 0.0, None, False
-        self.early = None      # early(report, folder of the takes, order number): called while an order is worked on
+        self.mem = CM.MEM; self.early = None      # early(report, folder of the takes, order number): called while an order is worked on
 
+    def _seen(self, r, first=True): self.what == "clip" and _mem_seen(r, self.mem, first)
     def up(self): return self.p is not None and self.p.poll() is None
     def usd(self):
         """What it has cost up to now, the wait with it (never lower than the bill). One whose client is gone without a word is counted to the end of its wait."""
@@ -472,14 +499,14 @@ class _Up:
             if not os.path.isfile(p + ".taken"): return None, True, ""
         else:
             with open(os.path.join(self.d, "in.json"), "w") as f: json.dump(order, f)
-            _lay(self.d); no = subprocess.DEVNULL; script = os.path.basename((CP if self.what != "clip" else CM).__file__)
-            self.p = subprocess.Popen([_py(), script, self.d], cwd=self.d, env=dict(_env(), FREE_MOTION_ALLOW=f"{allow:.4f}", FREE_MOTION_WAIT=str(self.wait)), stdin=subprocess.PIPE, stdout=no, stderr=no, start_new_session=True)
+            self.mem = CM.MEM; self.rate = CM.RATE if self.what == "clip" else self.rate; _lay(self.d); no = subprocess.DEVNULL; script = os.path.basename((CP if self.what != "clip" else CM).__file__)
+            self.p = subprocess.Popen([_py(), script, self.d], cwd=self.d, env=dict(_env(), FREE_MOTION_ALLOW=f"{allow:.4f}", FREE_MOTION_MEM=str(CM.MEM), FREE_MOTION_WAIT=str(self.wait)), stdin=subprocess.PIPE, stdout=no, stderr=no, start_new_session=True)
         done, at, t = os.path.join(self.d, f"done_{self.n}.json"), os.path.join(self.d, str(self.n)), time.time()
         while self.up() and not os.path.isfile(done) and time.time() < t + limit + 30:
             if self.early: self.early(os.path.join(self.d, "report.json"), at, self.n)
             time.sleep(0.05)
-        if os.path.isfile(done): r = self._r(os.path.basename(done)); self.count, self.free = float(r["usd"]), time.time(); self.n += 1; return r, warm, at
-        self.close(); self.over = True; r = self._r("report.json"); self.count = float(r.get("usd", 0.0)) if r.get("closed") else max(allow, float(r.get("usd", 0.0))); return dict(r, why=r.get("why") or "crash"), warm, at      # it did not end in order: what cannot be counted is counted at its most
+        if os.path.isfile(done): r = self._r(os.path.basename(done)); self._seen(r, not self.n); self.count, self.free = float(r["usd"]), time.time(); self.n += 1; return r, warm, at
+        self.close(); self.over = True; r = self._r("report.json"); self.count = float(r.get("usd", 0.0)) if r.get("closed") else max(allow, float(r.get("usd", 0.0))); self._seen(dict(r, why=r.get("why") or "crash")); return dict(r, why=r.get("why") or "crash"), warm, at      # it did not end in order: what cannot be counted is counted at its most
 
     def close(self):
         """It lets go of the machine and waits for its end: 20 seconds, then it is interrupted, then killed (the machine's own clock ends it all the same)."""

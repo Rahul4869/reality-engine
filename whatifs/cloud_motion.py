@@ -7,7 +7,15 @@ else: import modal
 
 # ---- the money (modal.com/pricing, read 22 Dec 2026: USD a second, billed for the card, the cores and the memory together)
 B200, CORE, GIB = 0.002081, 0.0000131, 0.00000222
-RATE = B200 + 8 * CORE + 192 * GIB          # the machine that films; its LIMITS are counted, so the count is high, never low
+MEM_FULL = 192                              # GiB of memory a machine may hold while nobody knows better; half of its most is asked for, and billed is what is asked or what is held, whichever is more
+# What less memory saves: the REAL bill falls by about 7 in 100 at most (half of 192 was asked for and paid, not all of it), by nothing if a start holds 96 or more, and only after three starts have said what they held
+# (freemotion.mem_gib). What is COUNTED falls by more (192 to 48 GiB: 12 in 100), because all a machine MAY hold is counted, and stays above the bill. Until then every film is counted at 192: none is planned on the saving.
+def rate_of(gib): return B200 + 8 * CORE + gib * GIB      # the machine that films; its LIMITS are counted, so the count is high, never low
+def set_mem(gib):
+    """What the next machine may hold, as its earlier starts showed it (freemotion.mem_gib), and its price with it."""
+    global MEM, RATE
+    MEM = int(gib) if 8 <= int(gib) <= MEM_FULL else MEM_FULL; RATE = rate_of(MEM)
+set_mem(float(os.environ.get("FREE_MOTION_MEM") or MEM_FULL))
 FETCH_RATE = 4 * CORE + 32 * GIB            # the one without a card that brings the model's weights, and anything before a machine is asked for
 USD_RUN_MOST = 1.50                         # one run's most, whatever is asked of it
 BOOT, TAIL = 60, 15                         # seconds counted for the start and the end nobody sees
@@ -190,7 +198,9 @@ def shelve(p, j, x, ext):
 def most_mem():
     """The most memory this run has held, in GiB: "ram" of the machine (what memory= asks and the bill counts) and "card" of its card. What cannot be read is left out."""
     out = {}
-    try: import resource; out["ram"] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2 ** 20, 1)
+    try:
+        import resource; held = lambda who: resource.getrusage(getattr(resource, who)).ru_maxrss / 2 ** 20 if hasattr(resource, who) else 0.0
+        out["ram"] = round(held("RUSAGE_SELF") + 3 * held("RUSAGE_CHILDREN"), 1)      # three writers of clips work beside the model, each of them a process of its own
     except Exception: pass
     try: import torch; out["card"] = round(torch.cuda.max_memory_reserved() / 2 ** 30, 1)
     except Exception: pass
@@ -210,10 +220,10 @@ def film(p):
     clock time after which nobody waits), drop}. It says when it starts, so a second start by itself is seen at home. The money: a clip that could
     pass `allow` is not begun, and a watch ends the machine at `allow` whatever it is doing. A faulty clip is made once more, with another seed."""
     from PIL import Image
-    usd = lambda more=0.0: (time.time() - T0 + BOOT + more) * RATE
+    rate = rate_of(p.get("mem") or MEM_FULL); usd = lambda more=0.0: (time.time() - T0 + BOOT + more) * rate      # the machine itself knows no setting: its order says what it holds
     yield {"hello": round(time.time() - T0, 1)}
     if usd(LOAD_S) > p["allow"] or time.time() > p["until"]: yield {"end": "stop"}; return
-    watch(p, RATE); pipe = _load(); yield {"loaded": round(time.time() - T0, 1)}
+    watch(p, rate); pipe = _load(); yield {"loaded": round(time.time() - T0, 1)}
     for n, j in enumerate(p["jobs"]):
         if usd(clip_s(j) * 1.3) > p["allow"]: yield {"end": "stop"}; return
         im = Image.open(io.BytesIO(base64.b64decode(j["png"]))).convert("RGB")
@@ -252,8 +262,8 @@ def takes(p):
     import tempfile
     from concurrent.futures import ThreadPoolExecutor
     from PIL import Image
-    fits = lambda s: (time.time() - T0 + START_S + s) * RATE <= p["allow"] and time.time() + s <= p["until"]
-    yield {"hello": round(time.time() - T0, 1), "me": ME}; watch(p, RATE, T0, START_S)
+    rate = rate_of(p.get("mem") or MEM_FULL); fits = lambda s: (time.time() - T0 + START_S + s) * rate <= p["allow"] and time.time() + s <= p["until"]
+    yield {"hello": round(time.time() - T0, 1), "me": ME}; watch(p, rate, T0, START_S)
     if "clip" not in HELD:
         if not fits(TAKES_LOAD_S - time.time() + T0): yield {"end": "stop"}; return
         HELD["clip"] = _load(); yield {"loaded": round(time.time() - T0, 1)}
@@ -339,14 +349,14 @@ if modal:
 
     _stay = dict(_one, scaledown_window=int(WAIT) + 2 * SPARE, single_use_containers=False) if WAIT else _one      # Modal's own end of an idle machine: the last of three (the client's clock, the machine's, this)
 
-    @app.function(image=_film, gpu="B200", cpu=(4, 8), memory=(192 * 512, 192 * 1024), volumes={"/w": W.with_mount_options(read_only=True)},
+    @app.function(image=_film, gpu="B200", cpu=(4, 8), memory=(MEM * 512, MEM * 1024), volumes={"/w": W.with_mount_options(read_only=True)},
                   timeout=max(1, int(ALLOW / RATE - BOOT)), **_one)
     def film_it(p): yield from film(p)
 
     _takes = _film.pip_install("opencv-python-headless==4.13.0.92")                 # the sift reads the takes with it (whatifs/takepick.py, laid beside this file by whatifs/freemotion.py `_child`)
     _takes = _beside(_beside(_takes, "takepick"), "cloud_smooth")                   # our own files last: the client refuses a build step after one of them
 
-    @app.function(image=_takes, gpu="B200", cpu=(4, 8), memory=(192 * 512, 192 * 1024), volumes={"/w": W.with_mount_options(read_only=True), "/t": T},
+    @app.function(image=_takes, gpu="B200", cpu=(4, 8), memory=(MEM * 512, MEM * 1024), volumes={"/w": W.with_mount_options(read_only=True), "/t": T},
                   timeout=max(1, int(ALLOW / RATE - START_S)), **_stay)
     def takes_it(p): yield from stay(takes(p))
 
@@ -389,7 +399,7 @@ class Run:
     lower than what is billed) and closes the run at its most, at a second start, when no machine comes, or when its time is over. Everything it
     says is in report.json, in codes and the names of error classes: an error's own words can hold the name of his workspace."""
     rate, boot = RATE, BOOT                                                         # USD a second of its machine; the seconds of a start nobody sees
-    told = ("jobs", "allow", "drop")                                                # what the machine is told of in.json
+    told = ("jobs", "allow", "drop", "mem")                                                # what the machine is told of in.json
     def app(self): return app
     def lacks(self): return [] if MARK in {e.path.strip("/") for e in W.listdir("/")} else [MODEL]      # the weights that are not over there
     def bring(self, lacks): fetch_weights.remote()
@@ -402,7 +412,7 @@ class Run:
 
     def __init__(self, d):
         self.d, self.out, self.t0, self.end = d, d, time.time(), None; self.t1 = self.t0      # t1 = when the order came that is worked on
-        with open(os.path.join(d, "in.json")) as f: self.p = json.load(f)
+        with open(os.path.join(d, "in.json")) as f: self.p = {**json.load(f), "mem": MEM}
         self.up = self.get = self.got = self.ask = self.hello = 0.0; self.since, self.starts = 0.0, 0
         self.r = {"why": "", "err": "", "closed": False, "usd": 0.0, "starts": 0, "clips": {}}; self.save()      # on disk before anything is asked for: no report = no machine
 
@@ -473,7 +483,7 @@ class Run:
 
 class Takes(Run):
     """A felt Short's order: every take is written down as it comes (t<shot>_<take>.mp4), with what the machine said of it."""
-    told, boot = ("jobs", "allow", "drop", "files", "remakes"), START_S
+    told, boot = ("jobs", "allow", "drop", "files", "remakes", "mem"), START_S
     def need(self): return takes_s(self.p["jobs"], tries=False)
     def lacks(self):
         there = {e.path.strip("/") for e in W.listdir("/")}
@@ -535,7 +545,7 @@ class Warm:
         p = os.path.join(self.d, f"order_{self.n}.json")
         while not self.left and time.time() < self.free + self.p["wait"]:
             if os.path.isfile(p):
-                with open(p) as f: self.p = json.load(f)
+                with open(p) as f: self.p = {**json.load(f), "mem": MEM}
                 os.replace(p, p + ".taken"); self.place(); return True
             time.sleep(0.05)
         return False
