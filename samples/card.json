@@ -1,0 +1,24 @@
+{
+ "card_id": "voice-film-two-c1",
+ "step": "voices",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "t001",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.4,
+   "chars": 416,
+   "fp": "b056cbcc389898c5dfcf2a811e15d73cc9bb9f8121290deb17565358a36d071d"
+  },
+  {
+   "key": "t002",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.4,
+   "chars": 407,
+   "fp": "a3bc8d980e65800e3cbcbef7423a256d8247f24000e2c0ca7e842a024fdc80e1"
+  }
+ ],
+ "locked": true
+}
