@@ -13,16 +13,16 @@ def promise_start(shots, units):
 
 # ------------------------------------------------------------------ 2. the still detector
 def _frames(path, fps=2, width=320, old_grey=False):
-    """Grey frames at `fps` (H x W uint8 arrays) via ffmpeg. old_grey = grey as the older coding (BT.601) weighs the colours, whatever the file says: what ALIVE_PIXEL_DELTA and ALIVE_PIXEL_SHARE were measured on."""
+    """Grey frames at `fps` (H x W uint8 arrays) via ffmpeg. old_grey = grey as the older coding (BT.601) weighs the colours, whatever the file says, from 16 to 235 as a file keeps it: what ALIVE_PIXEL_DELTA and ALIVE_PIXEL_SHARE were measured on."""
     pr = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", path],
                         capture_output=True, text=True, timeout=60)
     w0, h0 = [int(x) for x in pr.stdout.strip().split(",")[:2]]
     h = int(round(h0 * width / w0 / 2) * 2)
     if old_grey:
         import cv2
-        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf", f"fps={fps},scale={width}:{h},format=rgb24", "-f", "rawvideo", "-"], capture_output=True, timeout=1800).stdout
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf", f"fps={fps},format=rgb24,scale={width}:{h}", "-f", "rawvideo", "-"], capture_output=True, timeout=1800).stdout      # the colours first, then small: the other way round the colour of an edge runs into the grey beside it, and every camera move looked alive
         n = len(raw) // (width * h * 3); pics = np.frombuffer(raw[:n * width * h * 3], np.uint8).reshape(n, h, width, 3)
-        return np.stack([cv2.cvtColor(x, cv2.COLOR_RGB2GRAY) for x in pics]) if n else np.zeros((0, h, width), np.uint8)
+        return np.stack([np.rint(cv2.cvtColor(x, cv2.COLOR_RGB2GRAY) * (219.0 / 255.0) + 16.0).astype(np.uint8) for x in pics]) if n else np.zeros((0, h, width), np.uint8)
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf", f"fps={fps},scale={width}:{h},format=gray", "-f", "rawvideo", "-"],
                          capture_output=True, timeout=1800).stdout
     n = len(raw) // (width * h)
