@@ -23,10 +23,10 @@ def test_the_sum_is_the_one_the_run_makes(shipped):
         need = sum(x["inr"] for x in CG.lines("short", fmt=STR.FORM, shots=shots, seconds=45.0) if x["stage"] == "visuals")
         assert STR.dear(p, c) == pytest.approx(max(0.0, need - have), abs=0.02), (p, c)
 
-@pytest.mark.parametrize("day", ["2026-12-31T08:00:00Z", "2027-01-01T08:00:00Z"])      # Google's prices step on 1 January 2027: the full size then costs more than a film may; what the writer is told still fits
+@pytest.mark.parametrize("day", ["2026-12-31T08:00:00Z", "2027-01-01T08:00:00Z"])      # the full size costs more than a film may, in January (Google's prices step) and since the looks are counted right in December too (storyrun.LOOK_TOK, measured on 1 Jan 2027: a look had been counted at a third of its price); what the writer is told still fits
 def test_the_size_rule_itself_fits_and_what_is_told_to_the_writer_does_too(shipped, day):
     with time_machine.travel(day, tick=True):
-        assert (STR.dear(ST.PICTURES, ST.most_clips()) == 0) == day.startswith("2026") and STR.dear(*ST.planned()) == 0 and STR.dear(16, 12) > 50
+        assert STR.dear(ST.PICTURES, ST.most_clips()) > 0 and STR.dear(*ST.planned()) == 0 and STR.dear(16, 12) > 50
 
 def test_a_story_past_its_film_s_money_is_told_so_and_held(shipped):
     st = _dear(copy.deepcopy(SHIPPED()[1])); say = [t for c, t in ST.faults(st) if c == "price"]
@@ -36,7 +36,7 @@ def test_no_ceiling_no_price(setting):
     setting("STORY_FILM_MAX_INR", "0"); assert STR.dear(40, 40) == 0 and not [1 for c, _t in ST.faults(_dear(copy.deepcopy(SHIPPED()[1]))) if c == "price"]
 
 def test_none_of_our_own_is_too_dear_its_writing_is_paid_already(shipped):
-    assert [st["id"] for st in SHIPPED() if [1 for c, _t in ST.faults(st) if c == "price"]] == []      # it was ["shoes"] while a written story was charged for its writing too (test_written_25dec.py)
+    assert [st["id"] for st in SHIPPED() if [1 for c, _t in ST.faults(st) if c == "price"]] == ["shoes"]      # its 10 pictures and 9 clips are past the ceiling since storyrun.LOOK_TOK, measured on 1 Jan 2027: a look had been counted at a third of its price: it is told so and not begun; all the others fit
 
 def test_a_shelf_story_with_paid_pictures_is_finished_though_prices_rose(shipped):
     st = dict(_dear(copy.deepcopy(SHIPPED()[1])), id="SHA20261224"); assert ST._late(st, [])      # nothing of it is paid: it stays on the shelf

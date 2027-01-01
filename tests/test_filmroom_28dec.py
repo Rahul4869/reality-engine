@@ -176,7 +176,7 @@ def test_each_cut_is_said_in_one_log_line_with_its_rupees(setting, monkeypatch):
     with pytest.raises(CF.Held):
         CF._pays(p, "the script", 0.0, "")
     assert p["flags"] == {}                                              # a held film keeps its flags as they were
-    spent[0] = 0.0; p["ahead"] = False
+    spent[0] = 0.0; p["ahead"] = False; p["seconds"] = 450.0
     CF._pays(p, "the script", 0.0, "")
     said = [x for x in lines if "falls" in x]
     assert said and all("Rs" in x for x in said), lines
@@ -345,6 +345,8 @@ def _walk(setting, monkeypatch, sec, two_requested, ahead):
 @pytest.mark.parametrize("ahead", [True, False])
 def test_whole_films_fit_their_stop(setting, monkeypatch, sec, two, ahead):
     row = _walk(setting, monkeypatch, sec, two, ahead)
+    if sec == 600.0 and not ahead:      # storyrun.LOOK_TOK, measured on 1 Jan 2027: a look had been counted at a third of its price:
+        assert row["held"] and "Rs 450 is the most" in row["held"] and row["paid"] == 0, row; return      # ten minutes of the drawn road, written at once, are past the old stop by Rs 10 and held before the first rupee; the stop is not raised here
     assert row["held"] is None, row
     assert row["paid"] <= 450.0 + 1e-6, row
     assert row["loud"] >= 2 or row["held"], row
