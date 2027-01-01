@@ -73,7 +73,7 @@ def planned(jobs, folder):
             pic = _pic(j["first"], folder); sc = {**(j.get("scene") or {}), "scene": j["key"], "pic": pic, "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall"))}; wide = _wide(os.path.join(folder, pic)); sc.update(pic_w=SHARPER * wide, image=os.path.join(folder, pic))
             try: plan = R.plan(sc, None if j.get("plainly") else j.get("eye"), last, ways)
             except Exception as e: log(f"a scene's telling could not be planned ({type(e).__name__}: {scrub(e)[:80]}): it gets the plain one", "WARN"); plan = R.plan(sc, None, last, ways)
-            plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"]); mended(plan, wide); ways = [R.cam_direction(s["cam"]) for s in plan["shots"]][-2:]; last = (last + [plan.get("recipe") or ""])[-2:]; out[j["key"]] = plan
+            plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"], **({"cut": True} if j.get("cut") else {})); mended(plan, wide); ways = [R.cam_direction(s["cam"]) for s in plan["shots"]][-2:]; last = (last + [plan.get("recipe") or ""])[-2:]; out[j["key"]] = plan
         except Exception as e: log(f"a painting could not be handed to our own movement ({type(e).__name__}: {scrub(e)[:80]})", "WARN")
     return out
 
@@ -100,7 +100,7 @@ def mended(plan, wide):
             if not cam: continue
             x, y, z = (float(v) for v in cam[-1][1:4]); z = max(float(c[3]) for c in cam); inside = [q for q in plan.get("heads") or [] if abs(q["at"][0] - x) < .5 / z and abs(q["at"][1] - y) < .5 / z]; face = max(inside, key=lambda q: q["r"], default=None); half = face["r"] * z * asp if face else 0
             most = wide * COARSE / w
-            if z > most and not tall and not (half > .16 and secs <= NEAR_S): s["cam"] = [[*c[:3], min(float(c[3]), max(1.0, most)), *c[4:]] for c in cam]; half *= max(1.0, most) / z
+            if z > most and (not tall or plan.get("cut")) and not (half > .16 and secs <= NEAR_S): s["cam"] = [[*c[:3], min(float(c[3]), max(1.0, most)), *c[4:]] for c in cam]; half *= max(1.0, most) / z
             if face and half > BIG:
                 cap = HUGE_DEG if half > HUGE else BIG_DEG; fx, fy, r = *face["at"], face["r"]; keep = []
                 for a in s.get("acts") or []:
