@@ -1499,6 +1499,10 @@ def _week_public(now=None):
     now = now or now_utc(); st = store(); hd = {str(r.get("vid")): r for r in st.rows("HD_Wait")}; posted = LAD.posted_at(); out = []
     mon = _views_read((r.get("yt_id"), r.get(c)) for r in st.rows("Monitor48") for c in ("v24", "v48"))
     ana = _views_read((r.get("episode_id"), r.get("views")) for r in st.rows("Analytics")); lad = _views_read((r.get("id"), r.get("views")) for r in st.rows("Ladder"))
+    def life(vid):
+        from whatifs import face as FACE
+        try: return FACE.views(vid)
+        except Exception: return None
     def gate(vid, else_):
         r = hd.get(str(vid))
         return else_ if r is None else (r.get("public_at") if str(r.get("state")) in ("PUBLIC", "CAP") else "")
@@ -1506,10 +1510,10 @@ def _week_public(now=None):
         t = when(t); seen = [c for c in counts if c is not None]
         if t and dt.timedelta(0) <= now - t < dt.timedelta(days=7): out.append((t, str(title)[:50], max(seen) if seen else None))
     for e in st.rows("Episodes"):
-        if str(e.get("yt_id") or "").strip() and str(e.get("status") or "").upper() in DS.PUBLIC_LONG: add(gate(e["yt_id"], e.get("slot_et")), e.get("title") or e.get("episode_id"), ana.get(e.get("episode_id")), mon.get(e["yt_id"]))
+        if str(e.get("yt_id") or "").strip() and str(e.get("status") or "").upper() in DS.PUBLIC_LONG: add(gate(e["yt_id"], e.get("slot_et")), e.get("title") or e.get("episode_id"), ana.get(e.get("episode_id")), mon.get(e["yt_id"]), life(e["yt_id"]))
     for r in st.rows("Specials"):
         if r.get("kind") != "making" and str(r.get("yt_id") or "").strip() and str(r.get("status") or "").upper().startswith("POSTED"):
-            add(SHOWN.public_hour(r, now) if r.get("kind") == "setfilm" else gate(r["yt_id"], posted.get(r.get("id")) or r.get("made") or r.get("ts")), r.get("title") or r.get("id"), lad.get(r.get("id")), mon.get(r["yt_id"]), _views_read([(1, r.get("views_7d"))]).get(1))
+            add(SHOWN.public_hour(r, now) if r.get("kind") == "setfilm" else gate(r["yt_id"], posted.get(r.get("id")) or r.get("made") or r.get("ts")), r.get("title") or r.get("id"), lad.get(r.get("id")), mon.get(r["yt_id"]), _views_read([(1, r.get("views_7d"))]).get(1), life(r["yt_id"]))
     return sorted(out, key=lambda x: x[0], reverse=True)
 
 def week_line(now=None):
