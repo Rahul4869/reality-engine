@@ -100,3 +100,31 @@ def test_a_black_frame_does_not_read_and_a_drawn_one_does(tmp_path):
     Image.new("RGB", (1080, 1920), (3, 3, 3)).save(str(tmp_path / "dark.png"))
     _ff("-f", "lavfi", "-i", "testsrc2=s=1080x1920:d=1:r=30", "-frames:v", "1", str(tmp_path / "busy.png"))
     assert not SC.readable(str(tmp_path / "dark.png"))["ok"] and SC.readable(str(tmp_path / "busy.png"))["ok"]
+
+
+# ------------------------------------------------------------------ point 3: the first line of the words under a film
+_UNDER = {"description": "What If Your Shadow Walked Off?\nThe wish behind it: \"to be seen\".\n\nOriginal story line.\n#whatif", "tags": ["shadow"]}
+_FILM = {"id": "F9", "title": "What If Your Shadow Walked Off", "wish": "to be seen", "chapters": [(0, "The yard"), (60, "The lamp")],
+         "promise": {"promise": "to watch a boy chase his own runaway shadow across a night town and catch it before the lamps go out", "moments": []}}
+
+
+def test_a_template_first_line_under_a_film_is_written_from_its_promise(setting):
+    from whatifs import comicfilm as CF
+    setting("NEXT_FILM_ON", "FALSE")
+    first = CF.describe(_FILM, "", _UNDER).split("\n")[0]
+    assert first.startswith("To watch a boy chase his own runaway shadow") and "What If Your Shadow Walked Off" not in first, first      # before: the title again, with a question mark
+    assert CF.line_faults(first, _FILM["title"]) == []
+
+
+def test_a_first_line_that_keeps_the_law_of_titles_stays(setting):
+    from whatifs import comicfilm as CF
+    setting("NEXT_FILM_ON", "FALSE")
+    own = dict(_UNDER, description="A boy's shadow leaves him on the night of the fair and takes his name along.\n\nOriginal story line.")
+    assert CF.describe(_FILM, "", own).split("\n")[0] == "A boy's shadow leaves him on the night of the fair and takes his name along."
+
+
+def test_without_a_promise_the_first_line_is_left_as_it_was(setting):
+    from whatifs import comicfilm as CF
+    setting("NEXT_FILM_ON", "FALSE")
+    assert CF.describe(dict(_FILM, promise=None), "", _UNDER).split("\n")[0] == "What If Your Shadow Walked Off?"
+    assert CF.line_faults("What If Your Shadow Walked Off?", _FILM["title"]) and CF.line_faults("Nothing is not something.", "x")

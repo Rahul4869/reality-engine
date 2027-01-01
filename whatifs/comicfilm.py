@@ -2128,13 +2128,51 @@ def _films_yt():
     from whatifs import longlearn as LL
     return {k: r.get("yt_id") for k, r in LL.films().items()}
 
+FIRST_LINE_MOST = 150      # JOB 119 (3): the first line under a film, written from its promise, at most so many letters (the writer's own desc_hook law: comicwrite.DESC_HOOK)
+
+def line_faults(line, title):
+    """JOB 119 (3): [why] the first line of the words under a film breaks the law of titles (clickrules.title_faults, in the parts that hold for a sentence): it is empty, it only says the
+    title again, it names only a vague word, it says no twice, it stands among sermons. [] = it keeps the law."""
+    import re
+    from whatifs import clickrules as CK
+    t = " ".join(str(line or "").split()); w = CK._words(t)
+    if not w: return ["it is empty"]
+    F = []; content = [x for x in w if x not in CK.SMALL_WORDS and x not in CK.YOU]; named = set(CK._words(title)) - CK.SMALL_WORDS - CK.YOU
+    if not content or set(content) <= named: F.append("it only says the title again: it tells nothing about the film")
+    elif all(CK._vague_title_word(x) for x in content): F.append(f"it names only a vague word ({', '.join(dict.fromkeys(content))})")
+    said = t.lower().replace("\u2019", "'")
+    if sum(1 for x in re.findall(r"[a-z']+", said) if x in CK.NEGATIVES or x.endswith("n't")) >= 2: F.append("it says no twice")
+    if CK.SERMON.search(said): F.append("it stands among sermons")
+    return F
+
+def promise_line(rec, title=""):
+    """JOB 119 (3): one sentence of the film's own promise (comicwrite's promise step: what the viewer hopes to feel and see at its highest), as the first line under the film; None = the film
+    has no promise, or its promise breaks the law of titles too."""
+    p = rec.get("promise"); p = p.get("promise") if isinstance(p, dict) else p
+    t = " ".join(str(p or "").split()).strip(" -")
+    if not t: return None
+    if len(t) > FIRST_LINE_MOST: t = t[:FIRST_LINE_MOST - 1].rsplit(" ", 1)[0].rstrip(" ,;:-") + "."
+    t = t[0].upper() + t[1:]
+    if t[-1] not in ".?!": t += "."
+    return None if line_faults(t, title or rec.get("title") or "") else t
+
+def first_line(rec, head):
+    """JOB 119 (3): the words above "more" with their first line held to the law of titles; a template line that says nothing about the film (the title again) is written from the film's own promise."""
+    lines = str(head or "").split("\n"); title = str(rec.get("title") or "")
+    why = line_faults(lines[0], title)
+    if not why: return head
+    got = promise_line(rec, title)
+    if not got: return head
+    log(f"comic film {rec.get('id')}: the first line under it ({'; '.join(why)}) is written from its promise", "INFO", rec.get("id"))
+    return "\n".join([got] + [x for x in lines[1:] if x.strip() != got])
+
 def describe(rec, nxt="", words=None):
     """The words under the film: its story in plain words first; then the next film, when there is one, and the best answer line when one waits; its chapters; the search words. Cell DESC_STORY_FIRST_ON FALSE = the link and the line first."""
     from whatifs import names as NM
     from whatifs.core import S
     head, _, tail = (words or under_words(rec))["description"].partition("\n\n")
     hook = _hook_lines(rec); named = NM.name_line(NM.for_film(rec.get("id"), rec)); lead = [named, ""] if named else []
-    link = [f"The next film: https://www.youtube.com/watch?v={nxt}", ""] if nxt else []; story = (hook or [head]) + [""]
+    link = [f"The next film: https://www.youtube.com/watch?v={nxt}", ""] if nxt else []; story = (hook or [first_line(rec, head)]) + [""]      # JOB 119 (3): the first line obeys the law of titles
     if part1 := str((_films_yt().get(str(rec.get("goes_on"))) if rec.get("goes_on") else "") or ""): link = [f"Part 1, where this story began: https://www.youtube.com/watch?v={part1}", ""] + link
     top = story + link + lead if S("DESC_STORY_FIRST_ON", bool) else lead + link + story      # what is seen above "more" is the story
     return "\n".join(top + [f"{int(t // 60)}:{int(t % 60):02d} {n}" for t, n in rec["chapters"]] + (["", tail] if tail else []))
