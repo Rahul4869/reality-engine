@@ -142,16 +142,21 @@ def on():
     except Exception: return False
 
 
-def own_only():
-    """Does the cell MOVERS name our own movement and nobody else? Then no clip is bought or looked at in any film or Short: its movement, the looks at clips and its bought great scenes cost nothing, in every price, plan, reserve and stop."""
+def _alone():
+    """Does our own movement alone make every scene (movers.whole)? Then none of the sums below is asked of a film: nothing is bought."""
     from whatifs import movers as MV
-    try: return bool(MV.whole()) if hasattr(MV, "whole") else MV._cell() == [MV.OWN]
-    except Exception: return False
+    return MV.whole()
+
+
+def own_only(): return _alone()      # the same one truth, for the sums of other modules: flowplan, governor, costguard, scenecut, eyemend
+
+
+LOTS = 1e6      # machine dollars where no machine is asked: no plan ever lacks any
 
 
 def great_most():
-    """How many great moments a film may buy as real clips (cell PAINT_GREAT_CLIPS); 0 = none, and none while nothing comes alive at all or our own movement makes every scene."""
-    try: return max(0, min(GREAT_TOP, int(float(S("PAINT_GREAT_CLIPS") or 0)))) if on() and not own_only() else 0
+    """How many great moments a film may buy as real clips (cell PAINT_GREAT_CLIPS); 0 = none, and none while nothing comes alive at all."""
+    try: return max(0, min(GREAT_TOP, int(float(S("PAINT_GREAT_CLIPS") or 0)))) if on() and not _alone() else 0
     except (TypeError, ValueError, KeyError): return 0
 
 
@@ -173,7 +178,7 @@ def great_room(p, more=0, kind=GREAT_KIND, fits=None, held=None):
     except Exception as e: log(f"no great moment was bought ({scrub(e)[:100]})", "INFO", p.get("id")); return False
 
 
-def ready(): return all(os.environ.get(k) for k in FM_KEYS()) and not FAKE
+def ready(): return not FAKE and (_alone() or all(os.environ.get(k) for k in FM_KEYS()))
 
 
 def FM_KEYS():
@@ -198,6 +203,7 @@ def by_machine():
 def month_usd_left():
     """(free dollars, all dollars) the machine still has this month; all = free while paid use is off."""
     from whatifs import freemotion as FM
+    if _alone(): return LOTS, LOTS
     used = FM.used_usd(); free = max(0.0, FM.free_usd() - used)
     return free, (max(free, FM.most_usd() - used) if S("FREE_MOTION_PAID_ON", bool) else free)
 
@@ -210,6 +216,7 @@ def scene_usd():
 
 def bought_inr(usd):
     """The rupees of the scenes bought in place of `usd` dollars of machine: of the next maker in MOVERS, else of the great moments' own."""
+    if _alone(): return 0.0
     from whatifs import movers as MV
     return max(0.0, usd) / scene_usd() * (MV.scene_inr() or great_inr(sold(5.0)))
 
@@ -223,6 +230,7 @@ def paid_last(names):
 def share_inr(n):
     """A film's even share of the month's paid machine, in rupees: what the machine of the films made and the `n` still to come asks past the month's free dollars, in equal parts.
     The long films have the free dollars first: a Short moves by its film's moving scenes (lent) and asks clips of its own only of what no film needs (spare_usd)."""
+    if _alone(): return 0.0
     from whatifs import freemotion as FM, governor as G
     from whatifs.core import now_utc
     left, all_ = month_usd_left(); made = G.long_videos_this_month(now_utc()); films = made + max(1, n)
@@ -236,12 +244,13 @@ def spare_usd():
     """The machine dollars, free or paid, that no long film still to come needs: what Shorts move by. Under SHORT_USD there is no moving Short to be had."""
     from whatifs import governor as G
     from whatifs.core import now_utc
-    if not by_machine() or not G.long_first(): return PHONE_USD
+    if _alone() or not by_machine() or not G.long_first(): return PHONE_USD if not _alone() else LOTS
     return max(0.0, month_usd_left()[1] - G.long_kept(now_utc()) * _n("FILM_USD"))
 
 
 def shorts_move(n):
     """So many Shorts can move once `n` long films have their machine: by the dollars no film needs, or without number where a bought maker of upright scenes comes before the machine's paid part (paid_last)."""
+    if _alone(): return 10 ** 6
     from whatifs import movers as MV
     free, all_ = month_usd_left(); films = n
     if paid_last(able := MV.able(None)):
@@ -253,6 +262,7 @@ def shorts_move(n):
 def short_usd(shorts=1):
     """The machine dollars a Short may move by, once so many `shorts` are to have theirs. What no long film needs (spare_usd); and where a bought maker stands behind the machine (MOVERS), a film and its Shorts are one sum: the
     Shorts' dollars are there although the films could use them, as long as the scenes then bought in their place fit into the month's rupees and under each film's own stop, so that not one film to come is lost or left short."""
+    if _alone(): return LOTS
     from whatifs import governor as G, movers as MV
     from whatifs.core import now_utc
     spare = spare_usd(); need = shorts * _n("SHORT_USD")
@@ -272,7 +282,7 @@ def short_usd(shorts=1):
 
 def month_inr(n, shorts=0):
     """What the machine costs `n` more films in rupees, and `shorts` Shorts counted with them: the dollars past the free ones, and the scenes bought where all its dollars do not reach."""
-    if n <= 0 or not by_machine(): return 0.0
+    if n <= 0 or _alone() or not by_machine(): return 0.0
     free, all_ = month_usd_left(); need = n * _n("FILM_USD") + shorts * _n("SHORT_USD")
     from whatifs import movers as MV
     if paid_last(able := MV.able(None)):      # whole films by the free credit, the others by the next maker; the free dollars that carry no whole film are the Shorts'
@@ -316,7 +326,7 @@ def _stop_for_moving():
 
 def moving_inr():
     """What one film's paid machine and the scenes bought in its place take out of its stop this month (stop_holds' own sum); nothing while the free dollars carry the films."""
-    if not by_machine(): return 0.0
+    if _alone() or not by_machine(): return 0.0
     try:
         from whatifs import governor as G
         from whatifs.core import now_utc
@@ -329,7 +339,7 @@ def moving_inr():
 def stop_holds(n, price):
     """With `n` films sharing the machine, can each of them (kept at `price` rupees) be made whole under its own stop? Its even share of the paid machine and of the scenes bought in its place
     is its money (share_inr: no film pays the whole machine for coming late, so films never leave the plan in pairs); the clips bought for great moments give way to them, so they are not counted."""
-    if not by_machine(): return not planned() or min(price, bare_film_inr()) <= _stop_for_moving() + 0.5
+    if _alone() or not by_machine(): return True
     all_ = month_usd_left()[1]
     more = share_inr(n) + bought_inr(_n("FILM_USD") - all_ / n)
     return more <= 0 or min(price, bare_film_inr()) + more <= _stop_for_moving() + 0.5
@@ -359,10 +369,7 @@ def extra_great(n):
 
 def affordable():
     """May a painted film be begun? Not while the month's machine money could not make it move: it would end as stills, and everything paid for it would lie there: what is left of it carries the film to its end, the scenes with it that the film's own stop can buy. A shut or empty machine holds no film that a bought maker in MOVERS can carry under its stop (movers.carries). True where no machine is set up (a rehearsal)."""
-    if own_only():
-        from whatifs import movers as MV
-        return MV.own_stands()
-    if not on() or not ready(): return True
+    if not on() or _alone() or not ready(): return True
     from whatifs import freemotion as FM, movers as MV
     try:
         from whatifs import governor as G
@@ -373,6 +380,7 @@ def affordable():
 def _closed():
     """Was the machine's last run of ours turned away whole, and is it still so? Then a new painted film would only wait and be given up with everything paid for it. A refused key is asked again for free (its meter)."""
     from whatifs import freemotion as FM
+    if _alone(): return False
     last = (FM._rows() or [{}])[-1]; why = str(last.get("why"))
     if why not in ("refused", "credit") or int(float(last.get("used") or 0)): return False
     return str(last.get("month")) == FM.month() if why == "credit" else FM._meter() is None
@@ -542,7 +550,7 @@ def lay(plans, known, retime=True, shots=()):
             own = {**own, "word": _word(shots[_i]) if _i < len(shots) else None, "blows": _blows(shots[_i]) if known.get("lands") and _i < len(shots) else []}; shown = _begun(own, secs)
             begin = float((x.get("trim") or {}).get("skip") or 0)      # a view cut to its sound is drawn from the middle of its own clock: its clip begins there too
             x["was"] = x["layers"]
-            x["layers"] = [{"pic": own["still"], "near": 0, "fields": [], "size": 1.0, "film": {"pic": own["pic"], "t0": round(begin, 4), "skip": shown["head"], "speed": round(_in_movement(secs, shown), 3), **({"strike": own["hit"]} if own.get("hit") else {}), **({"blow": True} if own["blows"] else {})}}] + [copy.deepcopy(q) for q in x["was"] if isinstance(q, dict) and "piece" in q and not any(q is g for g in drawn_ground({"layers": x["was"]}))]
+            x["layers"] = [{"pic": own["still"], "near": 0, "fields": [], "size": 1.0, "film": {"pic": own["pic"], "t0": round(begin, 4), "skip": shown["head"], "speed": round(_in_movement(secs, shown), 3), **({"strike": own["hit"]} if own.get("hit") else {}), **({"blow": True} if own["blows"] else {}), **({"own": True, "faces": own.get("faces") or []} if own.get("by") == "own" else {})}}] + [copy.deepcopy(q) for q in x["was"] if isinstance(q, dict) and "piece" in q and not any(q is g for g in drawn_ground({"layers": x["was"]}))]
             owned[k] = own; own["shot"] = shots[_i] if own["blows"] else None; moving += 1; last = ("", 0.0); continue
         hit, here = False, {}
         for q, at in grounds(x):
@@ -661,8 +669,8 @@ def _head(path, head, scene):
     return min(head, BREATH_S) if scene else head
 
 
-def read(path, pics=PICS):
-    """(why it is no clip or '', its seconds, the second its movement begins, its few pictures for the look)."""
+def read(path, pics=PICS, ours=False):
+    """(why it is no clip or '', its seconds, the second its movement begins, its few pictures for the look). ours = a scene of our own movement: its cuts are meant and ownmove.check has judged it."""
     import cv2, numpy as np
     cap = cv2.VideoCapture(path); rate = cap.get(cv2.CAP_PROP_FPS) or FPS; small, whole = [], []; every, k = max(1.0, rate / FPS), 0      # a smooth clip (60 a second) is judged at 24 a second, like any other
     while True:
@@ -672,6 +680,7 @@ def read(path, pics=PICS):
         if k - 1 < len(small) * every - 1e-6: continue
         small.append(cv2.resize(f, (96, 54), interpolation=cv2.INTER_AREA).astype(np.float32)); whole.append(_within(f, *THUMB))
     cap.release(); n = len(small); rate /= every
+    if ours and n: return "", n / rate, 0.0, [whole[round(k * (n - 1) / max(1, pics - 1))] for k in range(pics)]
     if n < int(LEAST_S * rate) - 4: return "short", 0.0, 0.0, []
     step = [float(np.abs(small[k + 1] - small[k]).mean()) for k in range(n - 1)]; off = [float(np.abs(s - small[0]).mean()) for s in small]
     if max(off) < STILL * 4: return "still", 0.0, 0.0, []
@@ -1523,8 +1532,11 @@ def phone_beside(film):
     return bool(film) and MV.list_() != [MV.MODAL] and any(MV.shape(m, True) for m in MV.able(None))
 
 
-def phone(p, ups, script, wd, keep, fits, take=None, ask=None, film=None, again=False):
+def phone(p, ups, script, wd, keep, fits, take=None, ask=None, film=None, again=False, voice=None):
     """A phone Short's own views really move, each as it is staged for the phone: asked once a Short (p = its record: its mark is kept before the machine is asked). Every no is a view as it was. The answer: how much of the Short really moves."""
+    if take is None and on() and _alone():
+        from whatifs import ownfilm as OF
+        return OF.phone(p, ups, script, wd, keep, fits, voice, ask)
     from whatifs import freemotion as FM, onestart as ONE, setfilm as SF, shorts2 as SH
     if not p.get("alive_asked"): ONE.home(p, wd)
     one, known, had = {"id": p["ep"], **({"alive_brakes": dict(p["alive_brakes"])} if p.get("alive_brakes") else {})}, None, None      # a maker whose brake fell at this Short's first try is not asked again at its second
@@ -2080,7 +2092,7 @@ def _shut(p, known):
 def _reach(p):
     """Can a maker of moving scenes be asked from here: the film machine, or a bought one of MOVERS?"""
     from whatifs import freemotion as FM, movers as MV
-    return bool((ready() and FM._py()) or (not FAKE and MV.able(p)))
+    return bool((ready() and (_alone() or FM._py())) or (not FAKE and MV.able(p)))
 
 
 def told_again(p, script, v, wd):
@@ -2136,6 +2148,9 @@ def step(p, script, v, wd, take=None, ask=None):
     from whatifs import comicfilm as CF, freemotion as FM, movers as MV, onestart as ONE, paintfilm as PF, setfilm as SF
     painted = (script or {}).get("painted")
     if not isinstance(painted, dict) or not painted.get("plans"): return False
+    if take is None and on() and not FAKE and _alone():
+        from whatifs import ownfilm as OF
+        return OF.step(p, script, v, wd, ask)
     known = painted.get("alive")
     if not isinstance(known, dict):
         if p.get("alive_asked"):      # a job was killed on the way: nothing is asked again; what it had brought home already lies in the archive, with its own list

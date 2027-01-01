@@ -171,7 +171,7 @@ def test_a_film_whose_job_was_killed_while_the_next_maker_worked_pays_nothing_ag
 def ours(monkeypatch):
     """whatifs/ownmove.py as it will stand: it can the scenes in `can`, and says what it was handed."""
     import whatifs
-    m = types.ModuleType("whatifs.ownmove"); m.can_, m.got = set(), []
+    m = types.ModuleType("whatifs.ownmove"); m.can_, m.got = set(), []; m.on = lambda: True
     m.can = lambda j: "sway" if m.of.get(j["key"]) in m.can_ else None
     def make(jobs, p, wd):
         out = {}
@@ -193,8 +193,8 @@ def test_our_own_movement_goes_first_then_the_machine_then_the_next_maker(film, 
     known = go(p, s, wd, desk); assert BY(known) == sorted(["own"] * 3 + ["modal"] * 11 + [NEXT] * 6) and [sorted(x) for x in desk.made] == [list(range(4, 21)), list(range(15, 21))] and not {1, 2, 3} & set(desk.made[0]) and sorted(n for n, _k, _t in desk.sold) == list(range(15, 21))      # what the machine did not bring it is asked for once more, as in every film; then it is the next maker's
 
 
-def test_where_our_own_movement_does_not_stand_the_word_changes_nothing(film):
-    if __import__("importlib").util.find_spec("whatifs.ownmove"): pytest.skip("it stands now")
+def test_while_our_own_movement_is_switched_off_the_word_changes_nothing(film, setting):
+    setting("OWN_MOVE_ON", "FALSE")
     p, s, wd, desk = film(20, "modal,own", no=lambda n, go: go == 1 and n == 2); known = go(p, s, wd, desk); assert BY(known) == ["modal"] * 20 and [len(x) for x in desk.made] == [20, 1]
 
 

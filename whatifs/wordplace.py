@@ -78,7 +78,9 @@ def settle(plan, draw):
         plan["letters"] = []
         got = [[np.clip(draw(min(last, max(0, int((at + t) * fps)))), 0, 255).astype(np.uint8).copy() for t in (q["t0"] + .02, (q["t0"] + q["t1"]) / 2, q["t1"] - .02)] for q in words]
     finally: plan["letters"] = held
+    films = [l["film"] for l in plan.get("layers") or [] if isinstance(l, dict) and isinstance(l.get("film"), dict) and l["film"].get("own")]
     for q, F in zip(words, got):
-        q["quad"], _empty = find(F, q["text"], q.get("faces") or (), low=q["free"] == "low"); h, w = F[0].shape[:2]; (x0, y0), (x1, y1) = q["quad"][0], q["quad"][2]
+        stood = [b for f in films for t, B in f.get("faces") or [] for b in B if q["t0"] - .3 <= t / max(.05, float(f.get("speed") or 1)) - float(f.get("skip") or 0) + float(f.get("t0") or 0) - at <= q["t1"] + .3]      # our own movement cuts within a scene: every place a head stands in while the word does
+        q["quad"], _empty = find(F, q["text"], stood if films else q.get("faces") or (), low=q["free"] == "low"); h, w = F[0].shape[:2]; (x0, y0), (x1, y1) = q["quad"][0], q["quad"][2]
         q["fill"] = ink(q.get("ink") or [40, 40, 220], np.concatenate([f[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)].reshape(-1, 3) for f in F])); q.pop("free")
     return plan
