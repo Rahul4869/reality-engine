@@ -211,6 +211,7 @@ def test_only_the_trial_passes_the_pause_that_stops_a_short_half_way(monkeypatch
 
 
 def test_the_money_door_the_judge_and_the_stills_proof_still_stop_it(topic, monkeypatch, setting):
+    setting("MESSAGES_FEW_ON", "FALSE")      # nothing is paid: under the law of few messages (1 Jan 2027, item 1882) the word that the judge is void is a WhatsApp message with a cost row of its own
     door = SH._budget_ok; monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (False, "Rs 5 left after this")); assert SH.run(force=True, rehearse=True)["skipped"] == "budget"
     monkeypatch.setattr(SH, "_budget_ok", door)
     PD._put(PD.STILLS_EP, PD.STILLS_PROOF, "fail", {"version": "x"}); r = SH.run(force=True, rehearse=True); assert r["skipped"] == "judge_void" and "stills" in r["why"], r

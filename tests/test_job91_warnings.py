@@ -50,6 +50,7 @@ def test_a_pause_delivers_the_money_and_key_cards_only_after_the_quiet_hours(mon
 
 
 def test_one_whatsapp_message_a_day_for_all_the_warnings_together(monkeypatch, setting):
+    setting("MESSAGES_FEW_ON", "FALSE")      # the count of each kind's own roads; the law of few messages (1 Jan 2027, item 1882, it ships TRUE) has tests/test_messages_1jan.py
     setting("TWO_SCREENS_ON", "TRUE"); setting("NOTIFY_NOW_MAX_PER_DAY", "5"); bodies = _wire(monkeypatch); _mailbox(monkeypatch); _window(False)
     monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
     NT.send("recharge", "Recharge fal: the balance is at USD 0.", tier="now", default="nothing changes", dedupe_key="recharge|fal|job91")
