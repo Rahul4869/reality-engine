@@ -151,13 +151,14 @@ def _whole(p, known, all_):
     from whatifs.core import iso, now_utc
     import datetime as dt
     if not _torn(known, all_):
-        if p.pop("own_torn", None): _closed(p, "torn", "its scenes move now")
+        if p.pop("own_torn", None): _closed(p, "torn", "its scenes move now"); CF._torn_told(but=p["id"])
         p.pop("own_torn_since", None)
         p.pop("own_again", None); return
     bad = len(_bares(known)) + int(known.get("lacks") or 0); n = p["own_torn"] = int(p.get("own_torn") or 0) + 1; p.setdefault("own_torn_since", iso(now_utc())); again = p.setdefault("own_again", {})
     for x in _bares(known): again[x] = int(again.get(x) or 0) + 1
     p["after"] = iso(now_utc() + (dt.timedelta(minutes=OM.REST_MIN) if n < OM.VISITS else dt.timedelta(hours=TORN_REST_H))); CF._keep(p)
     _card(p, "torn", f"The film '{p.get('title') or p['id']}' could not be made of moving scenes: {bad} of its {all_} scenes came out as still pictures. It is not finished and does not go public. Those scenes are drawn again by themselves. If this card still stands after a day, copy it into a chat with a coding assistant.")
+    CF._torn_told()
     raise CF.Waits(f"{TORN}: {bad} of its {all_} came out as still pictures, and they are drawn again")
 
 
