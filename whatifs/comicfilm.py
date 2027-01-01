@@ -1902,6 +1902,17 @@ def missed(film, voice, units):
     db = lambda x, r, s, e: 20 * math.log10(float(np.sqrt(np.mean(x[int(s * r):max(int(s * r) + 1, int(e * r))] ** 2))) + 1e-9) if int(s * r) < len(x) else -200.0
     return [u["line"] for u in units if any(w["w"] for w in u["words"]) and (db(a, ra, u["start"], u["end"]) < db(v, rv, u["start"], u["end"]) - LOW_DB or db(a, ra, u["start"], u["end"]) < -60)]
 
+def _same_man(p, v, path):
+    """Job 103 B: the narrator's measure kept on the paper (voice_measure); against the first three films that have one, a clear step in two of four = one card. Never raises, never stops."""
+    from whatifs import sameman as SMN
+    try:
+        m = SMN.voice_measure(path, v["units"], "")
+        if not m: return
+        p["voice_measure"] = m
+        earlier = [d["voice_measure"] for _r, d in papers() if d.get("id") != p.get("id") and isinstance(d.get("voice_measure"), dict)]
+        if got := SMN.same_man(p["id"], str(p.get("title") or p.get("idea") or p["id"])[:80], m, earlier): p["voice_steps"] = got
+    except Exception as e: log(f"comic film {p.get('id')}: the narrator was not measured ({type(e).__name__}: {scrub(e)[:100]})", "WARN", p.get("id"))
+
 def sound(p, script, v, wd, under=0.0, reader=None):
     """film.mp4: the silent film with the voices over the bed (shortab.mix), everything but the voices ducked under them while anybody
     speaks, and the finished file listened to against the script (whatifs/voiceheard.py): under 92 of 100 words heard or a line lost,
@@ -1914,6 +1925,8 @@ def sound(p, script, v, wd, under=0.0, reader=None):
     at = lambda n: os.path.join(wd, n); rate = sf.info(at("voice.wav")).samplerate
     from whatifs import stagesound as SO; orders = set((v.get("clock") or {}).get("great_words") or ())
     extra, chk, laid, out = {**{k: -SO.GREAT_WORD_UP_DB for k in orders}, **(EYE.ducks(script, v) or {})} or 0.0, None, [], at("film.mp4"); SOUNDS_LACKED.pop(p["id"], None); more, before = {}, None
+    from whatifs import sameman as SMN
+    if SMN.on("VOICE_SAME_ON"): _same_man(p, v, at("voice.wav"))      # Job 103 B: the narrator alone, before music and before any order of his is lifted
     for _try in range(2):
         SO.LAST["alone"] = []
         laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); _duck_bed(at("bed.wav"), at("voice.wav"), v["clock"], SO.LAST.get("blows") or ())
