@@ -1,0 +1,2402 @@
+"""Director's recipes for moving finished paintings by code (OWN_MOVE contract).
+
+Turns a single compact vision-look answer (places + chosen recipe + landing word)
+into bounded, deterministic, engine_free.py-compatible shots with all 10 OWN_MOVE
+laws enforced in code. Pure Python stdlib; numpy/cv2/PIL are optional and only
+used by plain() when inspecting an image file or array.
+"""
+from __future__ import annotations
+
+import copy
+import difflib
+import hashlib
+import json
+import math
+import random
+import re
+
+# ------------------------------------------------------------------ law constants
+FPS = 24
+WIDE_SIZE = (1920, 1080)
+TALL_SIZE = (1080, 1920)
+WIDE_ASP = WIDE_SIZE[0] / WIDE_SIZE[1]
+TALL_ASP = TALL_SIZE[0] / TALL_SIZE[1]
+
+SHOT_MIN_S = 0.7
+SHOT_MAX_S = 3.2
+QUIET_LAST_MAX_S = 4.0
+SIZE_DIFF_MIN = 1.35
+CENTER_DIFF_MIN = 0.25
+
+SHARP_MIN_PX = 0.55
+Z_MIN = 1.0
+Z_MAX_DEFAULT = 1.81  # floor(1.0 / 0.55 * 100) / 100: safe even at 1x painting resolution
+Z_MAX_ABS = 3.6
+
+HEAD_SIDE_PAD = 0.70
+HEAD_TOP_PAD = 0.85
+HEAD_BOT_PAD = 0.75
+HEAD_OUT_SIDE_PAD = 0.85
+HEAD_OUT_TOP_PAD = 0.85
+HEAD_OUT_BOT_PAD = 0.85
+LIPS_GAP_HEADS = 1.0
+
+FOLD_MIN = 0.45
+ACT_MIN_SHARE = 1.0 / 3.0
+FOLD_SAMPLES = 7
+
+BLINK_HEAD_MIN_H = 1.0 / 6.0
+BLINK_MIN_S = 2.5
+BLINK_MAX_S = 4.0
+BLINK_DUR_S = 0.14
+BLINK_HIT_CLEAR_S = 0.25
+
+CUT_BEFORE_LAND_FRAMES = 2
+FLASH_MAX_PER_S = 3
+FLASH_GAP_S = 0.36
+MAX_ANSWER_TOKENS = 220
+
+MARK_KINDS = ("blow", "fall", "magic", "water", "door", "step")
+EASE_WORDS = ("lin", "in", "out", "io", "snap", "back")
+RECIPE_FALLBACK_ORDER = (
+    "arrival", "towering", "shock", "disbelief", "command", "begging",
+    "quiet_talk", "joke_dry", "stare", "blow", "fall", "splash", "storm",
+    "magic_out", "reveal_behind", "crowd_reacts", "chase", "hiding",
+    "fear_dark", "power_grows", "thing_found", "tenderness", "grief",
+    "triumph", "loneliness", "time_passes", "door", "map_plan", "last_look",
+)
+QUIET_RECIPES = frozenset((
+    "quiet_talk", "stare", "begging", "tenderness", "grief",
+    "loneliness", "time_passes", "hiding", "last_look", "map_plan",
+))
+FAULTS = (
+    "", "doubled", "missing_person", "wrong_clothes", "bad_face",
+    "bad_hands", "broken", "off_scene", "text_smear", "dark", "indecent",
+)
+COL_GOLD = [255, 214, 120]
+COL_WHITE = [235, 240, 255]
+COL_BLUE = [120, 190, 255]
+COL_WARM = [255, 190, 90]
+COL_GREEN = [120, 255, 140]
+COL_RED = [255, 96, 80]
+COL_SPRAY = [205, 230, 255]
+COL_PETAL = [255, 190, 212]
+COL_ASH = [155, 160, 175]
+COL_DUST = [255, 230, 170]
+COL_PAPER = [250, 242, 228]
+
+# ------------------------------------------------------------------ reader prompt & schema
+ORDER = (
+    "You look at a page of 4 to 6 paintings for an animated story film. "
+    "For each numbered painting you get: words spoken with seconds, who does what, whom it is about. "
+    "Return JSON only: one entry per painting id under \"items\". "
+    "Use 0..1 shares of width (x) and height (y); r is a share of width. "
+    "Keep each painting entry under 220 tokens.\n"
+    "Fields per painting:\n"
+    "- id: painting id string.\n"
+    "- ok: true if usable, else false with one fault word from FAULTS.\n"
+    "- fault: \"\" or one of doubled, missing_person, wrong_clothes, bad_face, bad_hands, broken, off_scene, text_smear, dark, indecent.\n"
+    "- heads: [{\"who\":\"A\",\"at\":[x,y],\"r\":r,\"mouth\":[x,y,r]|null,\"child\":false}] (at most 6; main subject first).\n"
+    "- hands: [[x,y,r]] (up to 4 moving hands).\n"
+    "- hangs: [[x,y,r]] (up to 4 hanging cloth, hair, cape, lamp or sign).\n"
+    "- water: [[x,y,rx,ry]] (up to 2 water areas).\n"
+    "- lights: [[x,y,r]] (up to 3 lamps, fire, eyes, sun or glowing things).\n"
+    "- recipe: one name from RECIPES.\n"
+    "- second: a different backup name from RECIPES.\n"
+    "- land: the single spoken word where the deed lands, or \"\".\n"
+    "- speaks: [{\"who\":\"A\",\"at\":[[t0,t1]]}] (seconds from scene start; empty for narrator).\n"
+    "RECIPES: " + ", ".join(RECIPE_FALLBACK_ORDER) + "."
+)
+
+SCHEMA = {
+    "type": "object",
+    "required": ["items"],
+    "properties": {
+        "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "items": {
+                "type": "object",
+                "required": ["id", "ok", "heads", "recipe", "second", "land", "speaks"],
+                "properties": {
+                    "id": {"type": "string"},
+                    "ok": {"type": "boolean"},
+                    "fault": {"type": "string", "enum": list(FAULTS)},
+                    "heads": {
+                        "type": "array",
+                        "maxItems": 6,
+                        "items": {
+                            "type": "object",
+                            "required": ["who", "at", "r"],
+                            "properties": {
+                                "who": {"type": "string"},
+                                "at": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+                                "r": {"type": "number", "minimum": 0.01, "maximum": 0.5},
+                                "mouth": {
+                                    "anyOf": [
+                                        {"type": "null"},
+                                        {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+                                    ]
+                                },
+                                "child": {"type": "boolean"},
+                            },
+                        },
+                    },
+                    "hands": {"type": "array", "maxItems": 4, "items": {"type": "array", "minItems": 3, "maxItems": 3}},
+                    "hangs": {"type": "array", "maxItems": 4, "items": {"type": "array", "minItems": 3, "maxItems": 3}},
+                    "water": {"type": "array", "maxItems": 2, "items": {"type": "array", "minItems": 4, "maxItems": 4}},
+                    "lights": {"type": "array", "maxItems": 3, "items": {"type": "array", "minItems": 3, "maxItems": 3}},
+                    "recipe": {"type": "string", "enum": list(RECIPE_FALLBACK_ORDER)},
+                    "second": {"type": "string", "enum": list(RECIPE_FALLBACK_ORDER)},
+                    "land": {"type": "string"},
+                    "speaks": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": ["who", "at"],
+                            "properties": {
+                                "who": {"type": "string"},
+                                "at": {"type": "array", "items": {"type": "array", "minItems": 2, "maxItems": 2}},
+                            },
+                        },
+                    },
+                },
+            },
+        }
+    },
+}
+
+_RECIPE_ALIASES = {
+    "arrive": "arrival", "entrance": "arrival", "mighty_arrival": "arrival",
+    "tower": "towering", "loom": "towering", "looming": "towering", "giant": "towering",
+    "stun": "shock", "stunned": "shock", "surprise": "shock", "gasp": "shock",
+    "doubt": "disbelief", "double_take": "disbelief", "doubletake": "disbelief",
+    "order": "command", "shout": "command", "speak_command": "command",
+    "beg": "begging", "plead": "begging", "pleading": "begging",
+    "talk": "quiet_talk", "conversation": "quiet_talk", "whisper": "quiet_talk", "quiet": "quiet_talk",
+    "joke": "joke_dry", "dry_joke": "joke_dry", "punchline": "joke_dry", "comedy": "joke_dry",
+    "staring": "stare", "hold_stare": "stare", "gaze": "stare",
+    "hit": "blow", "strike": "blow", "punch": "blow", "impact": "blow", "slam": "blow",
+    "drop": "fall", "falling": "fall", "tumble": "fall",
+    "water_splash": "splash", "plunge": "splash", "wave": "splash",
+    "tempest": "storm", "rain": "storm", "lightning": "storm", "thunder": "storm",
+    "magic_fails": "magic_out", "power_fails": "magic_out", "fade": "magic_out", "empty_magic": "magic_out",
+    "reveal": "reveal_behind", "behind": "reveal_behind", "unveil": "reveal_behind",
+    "crowd": "crowd_reacts", "reaction": "crowd_reacts", "crowd_gasp": "crowd_reacts",
+    "run": "chase", "pursuit": "chase", "flee": "chase",
+    "hide": "hiding", "sneak": "hiding", "hidden": "hiding",
+    "fear": "fear_dark", "dark": "fear_dark", "horror": "fear_dark", "shadow": "fear_dark",
+    "power": "power_grows", "charge": "power_grows", "rise": "power_grows", "energy": "power_grows",
+    "found": "thing_found", "find": "thing_found", "discovery": "thing_found", "clue": "thing_found",
+    "tender": "tenderness", "warm": "tenderness", "kindness": "tenderness", "comfort": "tenderness",
+    "sad": "grief", "mourning": "grief", "loss": "grief", "sorrow": "grief",
+    "win": "triumph", "victory": "triumph", "hero": "triumph",
+    "alone": "loneliness", "lonely": "loneliness", "solitude": "loneliness",
+    "time": "time_passes", "later": "time_passes", "wait": "time_passes", "passage": "time_passes",
+    "open_door": "door", "gate": "door", "knock": "door",
+    "map": "map_plan", "plan": "map_plan", "note": "map_plan", "letter": "map_plan",
+    "ending": "last_look", "goodbye": "last_look", "farewell": "last_look", "final_look": "last_look",
+}
+
+
+# ------------------------------------------------------------------ deterministic helpers
+def _seed_int(seed):
+    if isinstance(seed, int):
+        return seed & 0xFFFFFFFF
+    return int(hashlib.sha256(str(seed).encode("ascii", "ignore")).hexdigest()[:8], 16)
+
+
+def _rng(seed, salt=""):
+    return random.Random(_seed_int(f"{seed}:{salt}"))
+
+
+def _snap_t(t):
+    return round(round(max(0.0, float(t)) * FPS) / FPS, 4)
+
+
+def _clamp(v, lo, hi):
+    return max(lo, min(hi, float(v)))
+
+
+def _is_num(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(float(x))
+
+
+def _sm(x):
+    u = max(0.0, min(1.0, x))
+    return u * u * (3.0 - 2.0 * u)
+
+
+def _asp(tall=False):
+    return TALL_ASP if tall else WIDE_ASP
+
+
+def _z_max(places=None, tall=False):
+    out_w = TALL_SIZE[0] if tall else WIDE_SIZE[0]
+    pic_w = None
+    if isinstance(places, dict):
+        pic_w = places.get("pic_w") or places.get("src_w")
+    if _is_num(pic_w) and float(pic_w) > 0:
+        return max(Z_MIN, min(Z_MAX_ABS, (float(pic_w) / out_w) / SHARP_MIN_PX))
+    return Z_MAX_DEFAULT
+
+
+def _norm_coord(v):
+    if not _is_num(v):
+        return None
+    f = float(v)
+    if 1.0 < f <= 100.0:
+        f /= 100.0
+    return _clamp(f, 0.0, 1.0)
+
+
+def _norm_radius(v, lo=0.015, hi=0.45):
+    if not _is_num(v):
+        return None
+    f = float(v)
+    if 1.0 < f <= 100.0:
+        f /= 100.0
+    return _clamp(f, lo, hi)
+
+
+def _norm_pair(raw, default=(0.5, 0.5)):
+    if isinstance(raw, (list, tuple)) and len(raw) >= 2:
+        x, y = _norm_coord(raw[0]), _norm_coord(raw[1])
+        if x is not None and y is not None:
+            return [round(x, 4), round(y, 4)]
+    return [float(default[0]), float(default[1])]
+
+
+def _norm_circle(raw, default_r=0.06, lo=0.02, hi=0.35):
+    if isinstance(raw, (list, tuple)) and len(raw) >= 2:
+        x, y = _norm_coord(raw[0]), _norm_coord(raw[1])
+        if x is None or y is None:
+            return None
+        r = _norm_radius(raw[2], lo, hi) if len(raw) >= 3 else default_r
+        return [round(x, 4), round(y, 4), round(r if r is not None else default_r, 4)]
+    if isinstance(raw, dict) and "at" in raw:
+        xy = _norm_pair(raw["at"], None)
+        if xy is None:
+            return None
+        r = _norm_radius(raw.get("r"), lo, hi)
+        return [xy[0], xy[1], round(r if r is not None else default_r, 4)]
+    return None
+
+
+def _norm_water(raw):
+    if isinstance(raw, (list, tuple)) and len(raw) >= 2:
+        x, y = _norm_coord(raw[0]), _norm_coord(raw[1])
+        if x is None or y is None:
+            return None
+        rx = _norm_radius(raw[2], 0.08, 0.9) if len(raw) >= 3 else 0.45
+        ry = _norm_radius(raw[3], 0.04, 0.45) if len(raw) >= 4 else 0.14
+        return [round(x, 4), round(y, 4), round(rx or 0.45, 4), round(ry or 0.14, 4)]
+    if isinstance(raw, dict) and "at" in raw:
+        xy = _norm_pair(raw["at"], None)
+        if xy is None:
+            return None
+        rx = _norm_radius(raw.get("rx", raw.get("r", 0.45)), 0.08, 0.9) or 0.45
+        ry = _norm_radius(raw.get("ry", 0.14), 0.04, 0.45) or 0.14
+        return [xy[0], xy[1], round(rx, 4), round(ry, 4)]
+    return None
+
+
+def _norm_head(raw, idx=0):
+    if isinstance(raw, (list, tuple)) and len(raw) >= 2:
+        x, y = _norm_coord(raw[0]), _norm_coord(raw[1])
+        if x is None or y is None:
+            return None
+        r = _norm_radius(raw[2], 0.015, 0.42) if len(raw) >= 3 else 0.07
+        return {
+            "who": f"P{idx + 1}",
+            "at": [round(x, 4), round(y, 4)],
+            "r": round(r if r is not None else 0.07, 4),
+            "mouth": None,
+            "speaks": [],
+            "child": False,
+        }
+    if not isinstance(raw, dict):
+        return None
+    at_raw = raw.get("at")
+    if not (isinstance(at_raw, (list, tuple)) and len(at_raw) >= 2):
+        if _is_num(raw.get("x")) and _is_num(raw.get("y")):
+            at_raw = [raw["x"], raw["y"]]
+        else:
+            return None
+    x, y = _norm_coord(at_raw[0]), _norm_coord(at_raw[1])
+    if x is None or y is None:
+        return None
+    r = _norm_radius(raw.get("r"), 0.015, 0.42)
+    r = round(r if r is not None else 0.07, 4)
+    mouth = _norm_circle(raw.get("mouth"), default_r=max(0.01, r * 0.25), lo=0.008, hi=0.16)
+    speaks = []
+    for sp in raw.get("speaks") or ():
+        if isinstance(sp, (list, tuple)) and len(sp) >= 2 and _is_num(sp[0]) and _is_num(sp[1]):
+            a, b = max(0.0, float(sp[0])), max(0.0, float(sp[1]))
+            if b > a + 0.02:
+                speaks.append([round(a, 3), round(b, 3)])
+    age = raw.get("age")
+    child = bool(raw.get("child") or raw.get("minor")) or (_is_num(age) and float(age) < 18)
+    who = str(raw.get("who") or f"P{idx + 1}").strip() or f"P{idx + 1}"
+    return {"who": who, "at": [round(x, 4), round(y, 4)], "r": r, "mouth": mouth, "speaks": speaks, "child": child}
+
+
+def _clean_places(places):
+    """Normalise any places dict (contract or raw) into safe lists."""
+    src = places if isinstance(places, dict) else {}
+    heads = []
+    for i, h in enumerate(src.get("heads") or ()):
+        nh = _norm_head(h, i)
+        if nh is not None:
+            heads.append(nh)
+    hands = [c for c in (_norm_circle(x, 0.055, 0.02, 0.16) for x in (src.get("hands") or ())) if c]
+    hangs = [c for c in (_norm_circle(x, 0.09, 0.03, 0.28) for x in (src.get("hangs") or ())) if c]
+    water = [w for w in (_norm_water(x) for x in (src.get("water") or ())) if w]
+    lights = [c for c in (_norm_circle(x, 0.07, 0.015, 0.25) for x in (src.get("lights") or ())) if c]
+    out = {"heads": heads, "hands": hands, "hangs": hangs, "water": water, "lights": lights}
+    for k in ("pic_w", "src_w", "focus", "image"):
+        if k in src:
+            out[k] = src[k]
+    return out
+
+
+# ------------------------------------------------------------------ engine_free act/fx builders
+def _act_head(h, deg=2.6, f=0.35, phase=0.0):
+    x, y = h["at"]
+    r = h["r"]
+    return {
+        "k": "turn", "head": [x, y, r], "at": [x, y],
+        "pin": [round(x, 4), round(_clamp(y + r * 1.9, 0.0, 1.0), 4)],
+        "r": [round(min(0.32, r * 1.75), 4), round(min(0.32, r * 1.75), 4)],
+        "core": 0.62, "deg": round(deg, 2), "w": ["swing", round(f, 3), round(phase, 3)],
+    }
+
+
+def _act_nod(h, times, deg=6.0, dur=0.45):
+    x, y = h["at"]
+    r = h["r"]
+    ts = [round(max(0.0, float(t)), 3) for t in times]
+    return {
+        "k": "turn", "head": [x, y, r], "at": [x, y],
+        "pin": [round(x, 4), round(_clamp(y + r * 1.9, 0.0, 1.0), 4)],
+        "r": [round(min(0.32, r * 1.75), 4), round(min(0.32, r * 1.75), 4)],
+        "core": 0.62, "deg": round(deg, 2), "w": ["beat", ts, round(max(0.15, dur), 3)],
+    }
+
+
+def _act_breathe(h, s=0.025, f=0.28, phase=0.0):
+    x, y = h["at"]
+    r = h["r"]
+    bx = round(x, 4)
+    by = round(_clamp(y + r * 2.1, 0.05, 0.96), 4)
+    br = round(_clamp(r * 1.4, 0.05, 0.22), 4)
+    return {"k": "size", "at": [bx, by], "r": br, "s": round(s, 4), "w": ["swing", round(f, 3), round(phase, 3)]}
+
+
+def _act_pull(pt, r, dx, dy, w, core=0.55):
+    rx, ry = (r[0], r[1]) if isinstance(r, (list, tuple)) else (r, r)
+    return {
+        "k": "pull", "at": [round(pt[0], 4), round(pt[1], 4)],
+        "r": [round(rx, 4), round(ry, 4)], "d": [round(dx, 4), round(dy, 4)],
+        "core": core, "w": list(w),
+    }
+
+
+def _act_turn(pt, pin, r, deg, w, core=0.55):
+    rx, ry = (r[0], r[1]) if isinstance(r, (list, tuple)) else (r, r)
+    return {
+        "k": "turn", "at": [round(pt[0], 4), round(pt[1], 4)],
+        "pin": [round(pin[0], 4), round(pin[1], 4)],
+        "r": [round(rx, 4), round(ry, 4)], "deg": round(deg, 2),
+        "core": core, "w": list(w),
+    }
+
+
+def _act_size(pt, r, s, w, core=0.55):
+    rx, ry = (r[0], r[1]) if isinstance(r, (list, tuple)) else (r, r)
+    return {
+        "k": "size", "at": [round(pt[0], 4), round(pt[1], 4)],
+        "r": [round(rx, 4), round(ry, 4)], "s": round(s, 4),
+        "core": core, "w": list(w),
+    }
+
+
+def _act_wave(pt, r, amp=0.004, f=0.55, length=0.14, direction=1.2, core=0.4):
+    rx, ry = (r[0], r[1]) if isinstance(r, (list, tuple)) else (r, r)
+    return {
+        "k": "wave", "at": [round(pt[0], 4), round(pt[1], 4)],
+        "r": [round(rx, 4), round(ry, 4)], "core": core,
+        "amp": round(amp, 5), "f": round(f, 3), "len": round(length, 3), "dir": round(direction, 3),
+    }
+
+
+def _act_talk(mouth, a, b, s=0.52):
+    x, y, r = mouth
+    return {
+        "k": "flat", "at": [round(x, 4), round(y, 4)],
+        "r": [round(max(0.012, r * 1.35), 4), round(max(0.010, r * 1.0), 4)],
+        "core": 0.6, "s": round(s * 0.62, 4), "w": ["talk", round(a, 3), round(b, 3)],
+    }
+
+
+def _fx_glow(at, r, col=COL_GOLD, a=0.45, t0=-9.0, t1=99.0, fin=0.12, fout=0.2, fl=0.18):
+    return {
+        "k": "glow", "at": [round(at[0], 4), round(at[1], 4)], "r": round(r, 4),
+        "col": list(col), "a": round(a, 3), "t0": round(t0, 3), "t1": round(t1, 3),
+        "in": round(fin, 3), "out": round(fout, 3), "fl": round(fl, 3),
+    }
+
+
+def _fx_ring(at, r1, ts, col=COL_WHITE, dur=0.65, th=16, r0=0.02, wide=1.0, high=1.0, go=(0.0, 0.0), a=0.9):
+    return {
+        "k": "ring", "at": [round(at[0], 4), round(at[1], 4)],
+        "r0": round(r0, 4), "r1": round(r1, 4),
+        "t": [round(float(t), 3) for t in (ts if isinstance(ts, (list, tuple)) else [ts])],
+        "dur": round(dur, 3), "th": int(th), "col": list(col),
+        "wide": round(wide, 2), "high": round(high, 2), "go": [round(go[0], 3), round(go[1], 3)], "a": round(a, 2),
+    }
+
+
+def _fx_burst(at, t, n=42, direction=-90, spread=140, v=0.36, g=0.55, size=8, col=COL_WHITE, life=0.85, wide=0.05, shape="dot", seed=7):
+    return {
+        "k": "burst", "at": [round(at[0], 4), round(at[1], 4)], "t": round(t, 3),
+        "n": int(n), "dir": direction, "spread": spread, "v": round(v, 3), "g": round(g, 3),
+        "size": int(size), "col": list(col), "life": round(life, 3), "wide": round(wide, 3),
+        "shape": shape, "seed": int(seed),
+    }
+
+
+def _fx_fall(n=26, size=5, v=-0.03, side=0.0, shape="dot", col=COL_DUST, t0=-9.0, seed=3):
+    return {
+        "k": "fall", "n": int(n), "size": int(size), "v": round(v, 3),
+        "side": round(side, 3), "shape": shape, "col": list(col), "t0": round(t0, 3), "seed": int(seed),
+    }
+
+
+def _fx_rain(n=150, ang=14, a=0.72, stop=None, away=None):
+    d = {"k": "rain", "n": int(n), "ang": ang, "a": round(a, 2)}
+    if stop is not None:
+        d["stop"] = round(stop, 3)
+    if away is not None:
+        d["away"] = round(away, 3)
+    return d
+
+
+def _fx_bolt(a0, b0, t0, t1, col=COL_WHITE, w=70, th=8):
+    return {
+        "k": "bolt", "a0": [round(a0[0], 4), round(a0[1], 4)],
+        "b0": [round(b0[0], 4), round(b0[1], 4)], "t0": round(t0, 3), "t1": round(t1, 3),
+        "col": list(col), "w": int(w), "th": int(th),
+    }
+
+
+def _fx_dark(a=0.25, t0=-9.0, t1=99.0, fin=0.15, fout=0.2, keep=None):
+    d = {"k": "dark", "a": round(a, 3), "t0": round(t0, 3), "t1": round(t1, 3), "in": round(fin, 3), "out": round(fout, 3)}
+    if keep is not None:
+        d["keep"] = [round(keep[0], 4), round(keep[1], 4), round(keep[2], 4)]
+    return d
+
+
+def _fx_shade(t0, t1, a=0.55, wide=1.1):
+    return {"k": "shade", "t0": round(t0, 3), "t1": round(t1, 3), "a": round(a, 3), "wide": round(wide, 2)}
+
+
+def _fx_flash(t, a=0.45, col=COL_WHITE, dur=0.24):
+    return {"k": "flash", "t": round(t, 3), "dur": round(dur, 3), "a": round(a, 3), "col": list(col)}
+
+
+def _fx_lines(t0, t1, at=(0.5, 0.5), n=48, a=0.45):
+    return {"k": "lines", "t0": round(t0, 3), "t1": round(t1, 3), "at": [round(at[0], 4), round(at[1], 4)], "n": int(n), "a": round(a, 2)}
+
+
+def _shot(cam, acts=None, fx=None, hits=None, rumble=None, whip=0, to=None, par=0.055, drift=0.12, hand=0.8, mark_kind=None, mark_at=None, focus_head=None, dir_hint=None):
+    """Internal shot draft before timing, camera clamping and law enforcement."""
+    return {
+        "cam": cam,
+        "acts": list(acts or ()),
+        "fx": list(fx or ()),
+        "hits": list(hits or ()),
+        "rumble": list(rumble or ()),
+        "whip": int(whip),
+        "blink": [],
+        "to": to,
+        "par": par,
+        "drift": drift,
+        "hand": hand,
+        "_mark_kind": mark_kind,
+        "_mark_at": mark_at,
+        "_focus_head": focus_head,
+        "_dir_hint": dir_hint,
+    }
+
+
+def _cam_key(share, x, y, z, turn=0.0, ease="io"):
+    if ease not in EASE_WORDS:
+        ease = "io"
+    return [round(float(share), 4), round(float(x), 4), round(float(y), 4), round(float(z), 4), round(float(turn), 2), ease]
+
+
+# ------------------------------------------------------------------ camera & law geometry
+def _clamp_cam_key(key, asp, z_max):
+    """Clamp a single camera key strictly inside painting bounds and sharpness limit."""
+    share, cx, cy, z, turn, ease = key[0], float(key[1]), float(key[2]), float(key[3]), float(key[4]), key[5] if len(key) > 5 else "io"
+    h = 1.0 / asp
+    z = _clamp(z, Z_MIN, z_max)
+    # Reduce turn if zoom cannot contain the rotated frame without exceeding z_max
+    for _ in range(16):
+        rad = math.radians(turn)
+        c, s = abs(math.cos(rad)), abs(math.sin(rad))
+        ex = 0.5 / z * c + 0.5 * h / z * s
+        ey_h = (0.5 / z * s + 0.5 * h / z * c) / h
+        over = max(ex / 0.5, ey_h / 0.5)
+        if over <= 1.0 + 1e-6:
+            break
+        if z * over * 1.002 <= z_max:
+            z = min(z_max, z * over * 1.002)
+        else:
+            turn *= 0.5
+            if abs(turn) < 0.05:
+                turn = 0.0
+    rad = math.radians(turn)
+    c, s = abs(math.cos(rad)), abs(math.sin(rad))
+    ex = min(0.5, 0.5 / z * c + 0.5 * h / z * s)
+    ey_h = min(0.5, (0.5 / z * s + 0.5 * h / z * c) / h)
+    cx = _clamp(cx, ex, 1.0 - ex)
+    cy = _clamp(cy, ey_h, 1.0 - ey_h)
+    return _cam_key(share, cx, cy, z, turn, ease)
+
+
+def _head_state(cx, cy, z, head, asp):
+    """Return ('whole'|'out'|'cut', screen_x, screen_y, screen_r, screen_ry)."""
+    hx, hy = head["at"]
+    hr = head["r"]
+    X = (hx - cx) * z + 0.5
+    Y = (hy - cy) * z + 0.5
+    r = hr * z
+    ry = r * asp
+    whole = (
+        X - HEAD_SIDE_PAD * r >= -1e-4
+        and X + HEAD_SIDE_PAD * r <= 1.0001
+        and Y - HEAD_TOP_PAD * ry >= -1e-4
+        and Y + HEAD_BOT_PAD * ry <= 1.0001
+    )
+    out = (
+        X + HEAD_OUT_SIDE_PAD * r <= 1e-4
+        or X - HEAD_OUT_SIDE_PAD * r >= 0.9999
+        or Y + HEAD_OUT_TOP_PAD * ry <= 1e-4
+        or Y - HEAD_OUT_BOT_PAD * ry >= 0.9999
+    )
+    if whole:
+        return "whole", X, Y, r, ry
+    if out:
+        return "out", X, Y, r, ry
+    return "cut", X, Y, r, ry
+
+
+def _cut_heads_count(key, heads, asp):
+    """Count heads cut by the frame edge (ignoring heads already clipped at the painting border)."""
+    cx, cy, z = key[1], key[2], key[3]
+    bad = 0
+    for h in heads:
+        if _head_state(0.5, 0.5, 1.0, h, asp)[0] == "cut":
+            continue
+        if _head_state(cx, cy, z, h, asp)[0] == "cut":
+            bad += 1
+    return bad
+
+
+def _child_adult_violation(key, heads, asp):
+    """Law 10: a child head and a grown-up head never framed tightly together."""
+    cx, cy, z = key[1], key[2], key[3]
+    if z <= 1.25:
+        return False
+    seen = []
+    for h in heads:
+        st, X, Y, r, ry = _head_state(cx, cy, z, h, asp)
+        if st != "out":
+            seen.append((h.get("child", False), X, Y, r, ry))
+    for i in range(len(seen)):
+        for j in range(i + 1, len(seen)):
+            c1, x1, y1, r1, ry1 = seen[i]
+            c2, x2, y2, r2, ry2 = seen[j]
+            if c1 != c2:
+                dist = math.hypot(x1 - x2, (y1 - y2) / max(0.05, asp))
+                if dist < 2.2 * (r1 + r2):
+                    return True
+    return False
+
+
+def _differs(prev_key, cand_key):
+    """Law 1: two neighbouring shots differ by >= 1.35x size OR >= 0.25 width centre."""
+    if prev_key is None:
+        return True
+    z1, z2 = max(1e-4, float(prev_key[3])), max(1e-4, float(cand_key[3]))
+    if max(z1 / z2, z2 / z1) >= SIZE_DIFF_MIN - 1e-4:
+        return True
+    if math.hypot(float(prev_key[1]) - float(cand_key[1]), float(prev_key[2]) - float(cand_key[2])) >= CENTER_DIFF_MIN - 1e-4:
+        return True
+    return False
+
+
+def cam_direction(cam):
+    """Coarse direction of a shot's camera path: in, out, left, right, up, down, or hold."""
+    if not cam:
+        return "hold"
+    a, b = cam[0], cam[-1]
+    dx = float(b[1]) - float(a[1])
+    dy = float(b[2]) - float(a[2])
+    dz = float(b[3]) / max(1e-4, float(a[3]))
+    if abs(dx) >= 0.08 or abs(dy) >= 0.08:
+        if abs(dx) >= abs(dy):
+            return "right" if dx > 0 else "left"
+        return "down" if dy > 0 else "up"
+    if dz >= 1.04:
+        return "in"
+    if dz <= 1.0 / 1.04:
+        return "out"
+    return "hold"
+
+
+def _opposite_cam(cam):
+    """Reverse key order or pan direction while preserving shares and ease words."""
+    if len(cam) < 2:
+        return cam
+    vals = [(k[1], k[2], k[3], k[4]) for k in reversed(cam)]
+    return [_cam_key(cam[i][0], vals[i][0], vals[i][1], vals[i][2], vals[i][3], cam[i][5]) for i in range(len(cam))]
+
+
+def _shift_cam_dir(cam, want_dir, asp, z_max):
+    """Adjust camera keys gently to achieve a non-repeating direction."""
+    a, b = list(cam[0]), list(cam[-1])
+    cx, cy, z = (a[1] + b[1]) / 2.0, (a[2] + b[2]) / 2.0, max(a[3], b[3])
+    if want_dir == "in":
+        z0 = _clamp(min(a[3], b[3]), Z_MIN, z_max / 1.12)
+        z1 = _clamp(z0 * 1.15, Z_MIN, z_max)
+        a[3], b[3] = z0, z1
+    elif want_dir == "out":
+        z1 = _clamp(min(a[3], b[3]), Z_MIN, z_max / 1.12)
+        z0 = _clamp(z1 * 1.15, Z_MIN, z_max)
+        a[3], b[3] = z0, z1
+    elif want_dir in ("left", "right"):
+        zz = _clamp(max(z, 1.32), Z_MIN, z_max)
+        s = -0.10 if want_dir == "left" else 0.10
+        a[1], b[1], a[3], b[3] = cx - s, cx + s, zz, zz
+    elif want_dir in ("up", "down"):
+        zz = _clamp(max(z, 1.32), Z_MIN, z_max)
+        s = -0.10 if want_dir == "up" else 0.10
+        a[2], b[2], a[3], b[3] = cy - s, cy + s, zz, zz
+    else:
+        return cam
+    out = [_clamp_cam_key(a, asp, z_max)]
+    for k in cam[1:-1]:
+        out.append(_clamp_cam_key(k, asp, z_max))
+    out.append(_clamp_cam_key(b, asp, z_max))
+    return out
+
+
+# What the ten scenes of 1 January 2027 showed beside film one: near shots stood too far off, a shot about one person showed another,
+# a gold ring and a blow lay on quiet words, and whoever spoke was not looked at.
+NEAR_HEAD, NEAR_MAX, DETAIL_MORE = 0.26, 2.9, 1.3      # half the height of the head a near shot is about (film one's middle); the nearest it goes for it; a detail comes so much nearer
+
+
+def _headless(k, heads, asp):
+    """How many people stand in this view without their head: it is just above the edge, their body below it."""
+    n = 0
+    for h in heads:
+        st, X, Y, r, ry = _head_state(k[1], k[2], k[3], h, asp)
+        n += st == "out" and Y < 0 and Y > -2.4 * ry and -0.3 * r < X < 1 + 0.3 * r
+    return n
+
+
+def _nearer(cam, focus, asp, z_max):
+    """A near shot comes as near as film one's: by the size of its own head, not by one number for a giant and a child."""
+    top = max(float(k[3]) for k in cam)
+    if top < 1.35:
+        return cam
+    want = _clamp(NEAR_HEAD / max(0.01, focus["r"] * asp), top, NEAR_MAX) if focus else top * DETAIL_MORE
+    m = min(want, z_max) / top
+    return [[*k[:3], round(k[3] * m, 4) if k[3] >= 1.35 else k[3], *k[4:]] for k in cam] if m > 1.0 else cam
+
+
+def _speaker(heads, t0, t1):
+    """Who speaks longest in this time, or nobody."""
+    best = max(heads, key=lambda h: sum(max(0.0, min(t1, b) - max(t0, a)) for a, b in h.get("speaks") or ()), default=None)
+    return best if best and sum(max(0.0, min(t1, b) - max(t0, a)) for a, b in best.get("speaks") or ()) > 0.15 else None
+
+
+def _safe_key(target, heads, asp, z_max, prev_end=None, need_diff=False, focus_head=None):
+    """Find a valid camera key nearest target that avoids cutting heads and obeys Law 1/2/3/10."""
+    base = _clamp_cam_key(target, asp, z_max)
+    ok_diff = (lambda k: _differs(prev_end, k)) if (need_diff and prev_end is not None) else (lambda k: True)
+
+    near = base[3] >= 1.35 and focus_head is not None
+    lost = lambda k: 1 if near and _head_state(k[1], k[2], k[3], focus_head, asp)[0] != "whole" and _head_state(0.5, 0.5, 1.0, focus_head, asp)[0] == "whole" else 0
+    if _cut_heads_count(base, heads, asp) == 0 and not lost(base) and not _headless(base, heads, asp) and not _child_adult_violation(base, heads, asp) and ok_diff(base):
+        return base
+
+    # Candidate zooms: target first, then wide, then spaced levels up to z_max
+    z_cands = [base[3], Z_MIN]
+    for zt in (base[3] * 0.88, base[3] * 1.14, base[3] * 0.76, base[3] * 1.3, 1.05, 1.36, 1.48, 1.62, 1.75, z_max):
+        zt = _clamp(zt, Z_MIN, z_max)
+        if all(abs(zt - old) > 0.03 for old in z_cands):
+            z_cands.append(zt)
+    # Candidate centres: target, focus head, painting center, 5x5 grid
+    c_cands = [(base[1], base[2])]
+    if focus_head is not None:
+        c_cands.append((focus_head["at"][0], focus_head["at"][1]))
+    c_cands += [(base[1] + dx, base[2] + dy) for dx in (-0.1, -0.05, 0.0, 0.05, 0.1) for dy in (-0.1, -0.05, 0.0, 0.05, 0.1)]
+    c_cands.append((0.5, 0.5))
+    for gx in (0.18, 0.34, 0.5, 0.66, 0.82):
+        for gy in (0.2, 0.38, 0.5, 0.66, 0.8):
+            c_cands.append((gx, gy))
+
+    best = None
+    for z in z_cands:
+        for cx, cy in c_cands:
+            k = _clamp_cam_key([base[0], cx, cy, z, base[4], base[5]], asp, z_max)
+            cuts = _cut_heads_count(k, heads, asp)
+            child_bad = 1 if _child_adult_violation(k, heads, asp) else 0
+            diff_bad = 0 if ok_diff(k) else 1
+            dist = math.hypot(k[1] - base[1], k[2] - base[2]) + 0.6 * abs(k[3] - base[3])
+            score = (lost(k), cuts + _headless(k, heads, asp), child_bad, diff_bad, dist)
+            if best is None or score < best[0]:
+                best = (score, k)
+            if score[:4] == (0, 0, 0, 0) and dist < 0.08:
+                return k
+    return best[1] if best is not None else _clamp_cam_key([base[0], 0.5, 0.5, Z_MIN, 0.0, base[5]], asp, z_max)
+
+
+# ------------------------------------------------------------------ Law 4: Jacobian fold guard
+def _act_jacobian_min(act, asp):
+    """Conservative minimum Jacobian determinant of one engine_free act over its support."""
+    k = act.get("k")
+    if k not in ("pull", "turn", "size", "flat", "wave"):
+        return 1.0
+    r = act.get("r", 0.08)
+    rx, ry = (float(r[0]), float(r[1])) if isinstance(r, (list, tuple)) else (float(r), float(r))
+    rx = max(0.01, rx)
+    ry = max(0.01, ry)
+    core = _clamp(act.get("core", 0.55), 0.0, 0.92)
+    band = max(0.05, 1.0 - core)
+    slope_max = 1.5 / band  # max |dw/dq| for smoothstep(1 - (q - core) / (1 - core))
+
+    if k == "pull":
+        dx, dy = float(act["d"][0]), float(act["d"][1]) * asp
+        gx = slope_max * abs(dx) / rx
+        gy = slope_max * abs(dy) / ry
+        return 1.0 - (gx + gy)
+    if k == "turn":
+        rad = math.radians(abs(float(act.get("deg", 0.0))))
+        px, py = float(act.get("pin", act["at"])[0]), float(act.get("pin", act["at"])[1]) * asp
+        ax, ay = float(act["at"][0]), float(act["at"][1]) * asp
+        lever = math.hypot(ax - px, ay - py) + max(rx, ry)
+        shear = slope_max * rad * lever / max(0.01, min(rx, ry))
+        return 1.0 - shear * 0.55
+    if k == "size":
+        s = float(act.get("s", 0.0))
+        if s >= 0:
+            inv_z = 1.0 / (1.0 + s)
+            return max(0.0, inv_z * inv_z - abs(s) * slope_max * 0.12)
+        z = max(0.1, 1.0 + s)
+        return max(0.0, 1.0 / (z * z) - abs(s) * slope_max * 0.35)
+    if k == "flat":
+        # Mouth/blink flattening is intentionally compressed along y only inside a tiny oval.
+        s = abs(float(act.get("s", 0.0)))
+        if act.get("w") and act["w"][0] == "talk":
+            return 1.0 if s <= 0.45 else max(0.0, 1.0 - s * 0.5)
+        return max(0.0, 1.0 - s * slope_max * 0.15)
+    if k == "wave":
+        amp = abs(float(act.get("amp", 0.0)))
+        lam = max(0.02, float(act.get("len", 0.12)))
+        k_wave = 2.0 * math.pi / lam
+        return 1.0 - amp * (k_wave + slope_max / max(0.02, min(rx, ry)))
+    return 1.0
+
+
+def _scale_act(act, share):
+    a = copy.deepcopy(act)
+    k = a.get("k")
+    if k == "pull":
+        a["d"] = [round(a["d"][0] * share, 5), round(a["d"][1] * share, 5)]
+    elif k == "turn":
+        a["deg"] = round(a["deg"] * share, 2)
+    elif k == "size":
+        a["s"] = round(a["s"] * share, 4)
+    elif k == "flat":
+        a["s"] = round(a["s"] * share, 4)
+    elif k == "wave":
+        a["amp"] = round(a["amp"] * share, 5)
+    return a
+
+
+def _guard_acts(acts, asp, dur, heads):
+    """Enforce Law 4 (fold >= 0.45, drop < 1/3) and Law 6 (no mouth without speak)."""
+    out = []
+    for raw in acts:
+        a = copy.deepcopy(raw)
+        w = a.get("w")
+        if isinstance(w, list) and w and w[0] == "go":
+            t0, t1 = _clamp(w[1], 0.0, max(0.0, dur - 0.05)), _clamp(w[2], 0.05, max(0.1, dur))
+            if t1 <= t0 + 0.04:
+                t1 = min(dur, t0 + 0.25)
+            w[1], w[2] = round(t0, 3), round(t1, 3)
+        elif isinstance(w, list) and w and w[0] == "pop":
+            w[1] = round(_clamp(w[1], 0.0, max(0.0, dur - 0.05)), 3)
+            w[2] = round(_clamp(w[2], 0.08, max(0.12, dur)), 3)
+        elif isinstance(w, list) and w and w[0] == "beat":
+            ts = [round(_clamp(t, 0.0, max(0.0, dur - 0.05)), 3) for t in (w[1] or [])]
+            if not ts:
+                continue
+            w[1] = ts
+            w[2] = round(_clamp(w[2], 0.12, max(0.15, dur)), 3)
+        elif isinstance(w, list) and w and w[0] == "shake":
+            w[1] = round(_clamp(w[1], 0.0, max(0.0, dur - 0.05)), 3)
+            w[2] = round(_clamp(w[2], w[1] + 0.08, max(0.12, dur)), 3)
+
+        if _act_jacobian_min(a, asp) >= FOLD_MIN:
+            out.append(a)
+            continue
+        # Shrink until Jacobian >= FOLD_MIN; drop if below ACT_MIN_SHARE
+        kept = None
+        lo, hi = ACT_MIN_SHARE, 1.0
+        if _act_jacobian_min(_scale_act(a, lo), asp) >= FOLD_MIN:
+            for _ in range(10):
+                mid = 0.5 * (lo + hi)
+                if _act_jacobian_min(_scale_act(a, mid), asp) >= FOLD_MIN:
+                    kept = _scale_act(a, mid)
+                    lo = mid
+                else:
+                    hi = mid
+        if kept is not None:
+            out.append(kept)
+    return out
+
+
+# ------------------------------------------------------------------ place selectors
+def _pick_heads(places):
+    hs = list(places["heads"])
+    return hs
+
+
+def _head_at(heads, i=0):
+    if not heads:
+        return None
+    return heads[i % len(heads)]
+
+
+def _wide_cam(z0=1.0, z1=1.08, x0=0.5, y0=0.5, x1=0.5, y1=0.5, turn=0.0, ease="io"):
+    return [_cam_key(0.0, x0, y0, z0, 0.0, "io"), _cam_key(1.0, x1, y1, z1, turn, ease)]
+
+
+def _near_cam(pt, z0=1.45, z1=1.75, turn=0.0, ease="io"):
+    x, y = pt[0], pt[1]
+    return [_cam_key(0.0, x, y, z0, 0.0, "io"), _cam_key(1.0, x, y, z1, turn, ease)]
+
+
+def _pullback_cam(pt, z0=1.72, z1=1.04, turn=0.0, ease="out"):
+    x, y = pt[0], pt[1]
+    return [_cam_key(0.0, x, y, z0, turn, "io"), _cam_key(1.0, 0.5, 0.5, z1, 0.0, ease)]
+
+
+def _pan_cam(p0, p1, z=1.48, turn=0.0, ease="io"):
+    return [_cam_key(0.0, p0[0], p0[1], z, turn, "io"), _cam_key(1.0, p1[0], p1[1], z, -turn * 0.5, ease)]
+
+
+def _focus_pt(places, fallback=(0.5, 0.5)):
+    if places.get("focus"):
+        return places["focus"]
+    if places["heads"]:
+        return places["heads"][0]["at"]
+    if places["lights"]:
+        return places["lights"][0][:2]
+    if places["hands"]:
+        return places["hands"][0][:2]
+    if places["hangs"]:
+        return places["hangs"][0][:2]
+    return list(fallback)
+
+
+def _detail_pt(places, idx=0):
+    cands = []
+    for key in ("hands", "lights", "hangs"):
+        for item in places[key]:
+            cands.append(item[:2])
+    if places["water"]:
+        cands.append(places["water"][0][:2])
+    if cands:
+        return cands[idx % len(cands)]
+    if places["heads"]:
+        h = places["heads"][0]
+        return [h["at"][0], _clamp(h["at"][1] + h["r"] * 1.4, 0.08, 0.92)]
+    return [0.62, 0.58]
+
+
+def _living_acts(places, r, include_heads=True):
+    """Subtle continuous motion drawn only from real painted places (never ground/walls)."""
+    out = []
+    if include_heads:
+        for i, h in enumerate(places["heads"][:4]):
+            out.append(_act_head(h, deg=2.2 if i == 0 else 1.6, f=0.28 + 0.06 * i, phase=i * 0.9))
+            if i == 0:
+                out.append(_act_breathe(h, s=0.022, f=0.26, phase=r.random() * 3.0))
+    for i, hg in enumerate(places["hangs"][:2]):
+        out.append(_act_wave(hg[:2], [hg[2], hg[2] * 1.3], amp=0.004, f=0.52 + 0.08 * i, length=0.14, direction=1.25))
+    for w in places["water"][:1]:
+        out.append(_act_wave(w[:2], w[2:4], amp=0.0028, f=0.48, length=0.11, direction=0.0, core=0.68))
+    return out
+
+
+def _place_lights(places, col=COL_WARM, a=0.32, fl=0.35):
+    return [_fx_glow(l[:2], max(0.04, l[2]), col=col, a=a, fl=fl) for l in places["lights"][:2]]
+
+
+def _timing_plan(secs, weights, lands, quiet=False, deed=None):
+    """Split secs into shot durations obeying Law 1 and aligning a cut/frame to lands (Law 7)."""
+    secs = max(0.1, float(secs))
+    if secs < 2.0 * SHOT_MIN_S:
+        return [round(secs, 4)], (0 if lands is not None else None)
+
+    last_max = QUIET_LAST_MAX_S if quiet else SHOT_MAX_S
+    n_min = 1
+    while (n_min - 1) * SHOT_MAX_S + last_max < secs - 1e-6:
+        n_min += 1
+    n_max = max(n_min, int(math.floor(secs / SHOT_MIN_S + 1e-6)))
+    want_n = max(2, min(4, len(weights)))
+    n = max(n_min, min(n_max, want_n))
+    if n < 2 and n_max >= 2:
+        n = 2
+
+    ws = list(weights[:n])
+    while len(ws) < n:
+        ws.append(ws[-1] if ws else 1.0)
+    wsum = sum(max(0.1, x) for x in ws)
+    durs = [secs * (max(0.1, x) / wsum) for x in ws]
+    caps = [SHOT_MAX_S] * (n - 1) + [last_max]
+
+    # Project onto [SHOT_MIN_S, caps[i]] preserving total sum
+    for _ in range(16):
+        fixed = [False] * n
+        changed = False
+        for i in range(n):
+            if durs[i] < SHOT_MIN_S:
+                durs[i] = SHOT_MIN_S
+                fixed[i] = True
+                changed = True
+            elif durs[i] > caps[i]:
+                durs[i] = caps[i]
+                fixed[i] = True
+                changed = True
+        rem = secs - sum(durs)
+        free = [i for i in range(n) if not fixed[i] and ((rem > 0 and durs[i] < caps[i] - 1e-6) or (rem < 0 and durs[i] > SHOT_MIN_S + 1e-6))]
+        if abs(rem) < 1e-5 or not free:
+            if abs(rem) >= 1e-5:
+                for i in range(n):
+                    room = (caps[i] - durs[i]) if rem > 0 else (durs[i] - SHOT_MIN_S)
+                    step = min(abs(rem), room) * (1 if rem > 0 else -1)
+                    durs[i] += step
+                    rem -= step
+            break
+        for i in free:
+            durs[i] += rem / len(free)
+        if not changed and abs(rem) < 1e-5:
+            break
+
+    # Align a shot start to at most 2 frames before lands when feasible
+    land_idx = None
+    if lands is not None:
+        t_land = _snap_t(_clamp(lands, 0.0, max(0.0, secs - 0.05)))
+        starts = [0.0]
+        for d in durs[:-1]:
+            starts.append(starts[-1] + d)
+        # Try placing cut i at t_land - 1 frame if it keeps neighbouring shots within Law 1
+        target_cut = max(0.0, t_land - 1.0 / FPS)
+        best_i = min(range(1, n), key=lambda i: abs(starts[i] - target_cut)) if n > 1 else None
+        if deed is not None and 0 < deed < n:      # the shot of the deed itself begins on its word, the others share what is left
+            before = [d * target_cut / max(1e-6, starts[deed]) for d in durs[:deed]]
+            after = [d * (secs - target_cut) / max(1e-6, secs - starts[deed]) for d in durs[deed:]]
+            if all(SHOT_MIN_S <= d <= c for d, c in zip(before + after, caps)):
+                durs = before + after
+                best_i = None
+        if best_i is not None and abs(starts[best_i] - target_cut) <= 1.1:
+            delta = target_cut - starts[best_i]
+            if (SHOT_MIN_S <= durs[best_i - 1] + delta <= caps[best_i - 1]) and (SHOT_MIN_S <= durs[best_i] - delta <= caps[best_i]):
+                durs[best_i - 1] += delta
+                durs[best_i] -= delta
+        # Snap cut points to frame boundaries (still keeping bounds)
+        starts = [0.0]
+        for d in durs[:-1]:
+            starts.append(_snap_t(starts[-1] + d))
+        durs = [starts[i + 1] - starts[i] for i in range(n - 1)] + [secs - starts[-1]]
+        for i in range(n):
+            if durs[i] < SHOT_MIN_S or durs[i] > caps[i]:
+                starts = [0.0]
+                for d in durs[:-1]:
+                    starts.append(starts[-1] + d)
+                break
+        # Find shot containing t_land
+        land_idx = 0
+        for i in range(n):
+            if starts[i] <= t_land + 1e-6:
+                land_idx = i
+    return [round(d, 4) for d in durs], land_idx
+
+
+# ------------------------------------------------------------------ 29 distilled recipes
+# Every recipe: recipe(places, secs, lands, seed, tall, variant=None) -> list[dict]
+def _v(seed, variant):
+    if variant is not None:
+        return int(variant) % 2
+    return _rng(seed, "var").randint(0, 1)
+
+
+def _r_arrival(places, secs, lands, seed, tall, variant=None):
+    """Wide world, low-to-high reveal of the mighty one, detail of hand/light."""
+    p = _clean_places(places)
+    r = _rng(seed, "arrival")
+    v = _v(seed, variant)
+    h0 = _head_at(p["heads"], 0)
+    fp = _focus_pt(p, (0.5, 0.35))
+    dt = _detail_pt(p, 0)
+    base_acts = _living_acts(p, r)
+    lfx = _place_lights(p, COL_GOLD, 0.36, 0.35)
+    t_hit = 0.08 if lands is None else 0.08
+    if v == 0:
+        return [
+            _shot(_wide_cam(1.0, 1.12, 0.5, 0.54, fp[0], 0.48), base_acts, [_fx_shade(0.0, secs * 0.5, 0.45)] + lfx, rumble=[[0.0, 1.2, 0.03]], drift=0.22, dir_hint="in"),
+            _shot(_near_cam(fp, 1.72, 1.48, -2.0 if not tall else 0.0, "out"), ([_act_nod(h0, [0.25], 5.0, 0.55)] if h0 else []) + base_acts, [_fx_glow(fp, 0.14, COL_GOLD, 0.45, fl=0.4), _fx_fall(22, 5, -0.04, col=COL_DUST, seed=r.randint(1, 99))], hits=[[t_hit, 0.32]], whip=45 if not tall else 0, mark_kind="step", mark_at=t_hit, focus_head=h0, dir_hint="out"),
+            _shot(_near_cam(dt, 1.45, 1.78, 1.5), base_acts, [_fx_ring(dt, 0.32, [t_hit], col=COL_GOLD, dur=0.7, th=12), _fx_fall(18, 5, -0.03, col=COL_DUST, seed=11)], drift=0.14, dir_hint="in"),
+        ]
+    h1 = p["heads"][1] if len(p["heads"]) > 1 else None      # whoever waits is seen first: the mighty one is not given away before its word
+    return [
+        _shot(_near_cam(h1["at"], 1.62, 1.46, 1.0) if h1 else _pan_cam([0.28, 0.65] if tall else [0.5, 0.72], [0.5, 0.36], 1.38, 1.0), base_acts, [_fx_fall(24, 5, 0.08, col=COL_ASH, seed=9)] + lfx, rumble=[[0.0, 1.0, 0.04]], focus_head=h1, dir_hint="up"),
+        _shot(_wide_cam(1.0, 1.14, 0.5, 0.5, 0.5, 0.46), base_acts, [_fx_lines(0.05, 0.55, at=fp, a=0.35), _fx_glow(fp, 0.18, COL_WHITE, 0.32)], hits=[[t_hit, 0.28]], mark_kind="step", mark_at=t_hit, dir_hint="in"),
+        _shot(_near_cam(fp, 1.52, 1.76, 1.5), ([_act_head(h0, 3.0, 0.4)] if h0 else []) + base_acts, [_fx_glow(fp, 0.12, COL_GOLD, 0.42, fl=0.35)], focus_head=h0, dir_hint="in"),
+    ]
+
+
+def _r_towering(places, secs, lands, seed, tall, variant=None):
+    """Low wide scale shot, steep rise to the towering head, small witness."""
+    p = _clean_places(places)
+    r = _rng(seed, "towering")
+    v = _v(seed, variant)
+    h0 = _head_at(p["heads"], 0)
+    h1 = _head_at(p["heads"], 1) if len(p["heads"]) > 1 else None
+    top = h0["at"] if h0 else [0.5, 0.26]
+    low = h1["at"] if h1 else [0.5, 0.72]
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_wide_cam(1.0, 1.1, 0.5, 0.56, 0.5, 0.48), acts, [_fx_dark(0.22, keep=top + [0.22]), _fx_fall(20, 5, 0.05, col=COL_ASH)], rumble=[[0.0, 1.1, 0.03]], dir_hint="up"),
+            _shot(_pan_cam([low[0], min(0.76, low[1])], [top[0], max(0.22, top[1])], 1.48, -1.5), acts, [_fx_glow(top, 0.18, COL_WHITE, 0.26)] + _place_lights(p, COL_WARM, 0.28), mark_kind="step", mark_at=0.1, focus_head=h0, dir_hint="up"),
+            _shot(_near_cam(low, 1.42, 1.72, 1.0), ([_act_nod(h1, [0.3], -6.0, 0.5)] if h1 else []) + acts, [_fx_dark(0.26, keep=low + [0.16])], focus_head=h1, dir_hint="in"),
+        ]
+    return [
+        _shot(_near_cam(low, 1.65, 1.42), acts, [_fx_shade(0.0, 1.4, 0.52)], focus_head=h1, dir_hint="out"),
+        _shot(_wide_cam(1.02, 1.1, 0.5, 0.5, top[0], 0.44), acts, [_fx_glow(top, 0.22, COL_GOLD, 0.34), _fx_ring(top, 0.45, [0.12], col=COL_WHITE, th=10, dur=0.7)], hits=[[0.12, 0.25]], mark_kind="step", mark_at=0.12, dir_hint="in"),
+        _shot(_near_cam(top, 1.5, 1.78, -2.0), acts, [_fx_fall(18, 5, -0.04, col=COL_DUST)], focus_head=h0, dir_hint="in"),
+    ]
+
+
+def _r_shock(places, secs, lands, seed, tall, variant=None):
+    """Snap zoom to face, hard wide reaction with lines, trembling hold."""
+    p = _clean_places(places)
+    r = _rng(seed, "shock")
+    v = _v(seed, variant)
+    h0 = _head_at(p["heads"], 0)
+    fp = _focus_pt(p, (0.5, 0.42))
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_wide_cam(1.0, 1.06, 0.5, 0.5, fp[0], fp[1]), acts, _place_lights(p, COL_WHITE, 0.28) + [_fx_fall(16, 4, -0.02, col=COL_DUST)], dir_hint="in"),
+            _shot([_cam_key(0.0, fp[0], fp[1], 1.42, 0.0, "io"), _cam_key(0.28, fp[0], fp[1], 1.76, -2.0, "snap"), _cam_key(1.0, fp[0], fp[1], 1.72, 0.0, "out")], ([_act_nod(h0, [0.08], -7.0, 0.32)] if h0 else []) + acts, [_fx_flash(0.0, 0.48, COL_WHITE, 0.22), _fx_lines(0.0, 0.55, at=fp, a=0.45)], hits=[[0.0, 0.35]], whip=55, mark_kind="blow", mark_at=0.0, focus_head=h0, dir_hint="in"),
+            _shot(_pullback_cam(fp, 1.46, 1.04, 1.5, "out"), acts, [_fx_dark(0.24, keep=fp + [0.18])], rumble=[[0.0, 0.7, 0.03]], dir_hint="out"),
+        ]
+    return [
+        _shot(_near_cam(fp, 1.45, 1.74, 1.0, "snap"), acts, [_fx_lines(0.0, 0.45, at=fp, a=0.42), _fx_flash(0.04, 0.42, COL_WHITE)], hits=[[0.04, 0.32]], mark_kind="blow", mark_at=0.04, focus_head=h0, dir_hint="in"),
+        _shot(_wide_cam(1.0, 1.08, 0.5, 0.5, 0.5, 0.48), acts, [_fx_ring(fp, 0.42, [0.08], col=COL_WHITE, th=14, dur=0.55)], rumble=[[0.0, 0.6, 0.025]], dir_hint="in"),
+        _shot(_near_cam(_detail_pt(p, 0), 1.65, 1.42, -1.5), acts, [_fx_dark(0.22, keep=_detail_pt(p, 0) + [0.18])], dir_hint="out"),
+    ]
+
+
+def _r_disbelief(places, secs, lands, seed, tall, variant=None):
+    """Look, look away, look again: three beats across the same painting."""
+    p = _clean_places(places)
+    r = _rng(seed, "disbelief")
+    v = _v(seed, variant)
+    h0 = _head_at(p["heads"], 0)
+    h1 = _head_at(p["heads"], 1) if len(p["heads"]) > 1 else None
+    fp = _focus_pt(p, (0.35, 0.45))
+    away = h1["at"] if h1 else [round(1.0 - fp[0], 3), fp[1]]
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_near_cam(fp, 1.42, 1.68), ([_act_nod(h0, [0.2], 4.0, 0.4)] if h0 else []) + acts, [_fx_fall(16, 4, -0.02, col=COL_DUST)], focus_head=h0, dir_hint="in"),
+            _shot(_pan_cam(away, [fp[0], fp[1]], 1.45, -1.5), acts, _place_lights(p, COL_WARM, 0.25) or [_fx_shade(0.0, 1.2, 0.25)], whip=40, dir_hint="left" if fp[0] < away[0] else "right"),
+            _shot(_wide_cam(1.0, 1.08, 0.5, 0.5, fp[0], fp[1]), acts, [_fx_glow(fp, 0.14, COL_WHITE, 0.24)], dir_hint="in"),
+            _shot([_cam_key(0.0, fp[0], fp[1], 1.45, 0.0, "io"), _cam_key(0.45, fp[0], fp[1], 1.78, 1.5, "snap"), _cam_key(1.0, fp[0], fp[1], 1.78, 0.0, "out")], ([_act_nod(h0, [0.15, 0.7], -5.0, 0.35)] if h0 else []) + acts, [_fx_ring(fp, 0.28, [0.15], col=COL_WHITE, th=10, dur=0.55)], focus_head=h0, dir_hint="in"),
+        ]
+    return [
+        _shot(_wide_cam(1.0, 1.05, 0.5, 0.5, 0.5, 0.48), acts, [_fx_fall(16, 4, -0.02, col=COL_DUST)], dir_hint="in"),
+        _shot(_pan_cam(fp, away, 1.48, 1.5), acts, _place_lights(p, COL_BLUE, 0.24) or [_fx_dark(0.16)], dir_hint="right" if away[0] > fp[0] else "left"),
+        _shot(_near_cam(fp, 1.5, 1.78, -1.5, "snap"), ([_act_nod(h0, [0.1, 0.65], 6.0, 0.38)] if h0 else []) + acts, [_fx_glow(fp, 0.13, COL_GOLD, 0.3, fl=0.25)], focus_head=h0, dir_hint="in"),
+    ]
+
+
+def _r_command(places, secs, lands, seed, tall, variant=None):
+    """Tight speaker, punch on command word with ring, wide answer."""
+    p = _clean_places(places)
+    r = _rng(seed, "command")
+    v = _v(seed, variant)
+    h0 = _head_at(p["heads"], 0)
+    fp = _focus_pt(p, (0.5, 0.38))
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_near_cam(fp, 1.42, 1.66, 1.0), ([_act_nod(h0, [0.12], 6.0, 0.38)] if h0 else []) + acts, _place_lights(p, COL_GOLD, 0.3) or [_fx_glow(fp, 0.14, COL_GOLD, 0.25)], focus_head=h0, dir_hint="in"),
+            _shot([_cam_key(0.0, fp[0], fp[1], 1.72, 0.0, "io"), _cam_key(0.28, 0.5, 0.5, 1.04, 0.0, "snap"), _cam_key(1.0, 0.5, 0.48, 1.12, -1.0, "out")], acts, [_fx_flash(0.0, 0.42, COL_GOLD, 0.25), _fx_ring(fp, 0.65, [0.02, 0.24], col=COL_GOLD, th=18, dur=0.7), _fx_lines(0.0, 0.6, at=fp, a=0.4)], hits=[[0.02, 0.42]], rumble=[[0.0, 0.85, 0.04]], mark_kind="blow", mark_at=0.02, dir_hint="out"),
+            _shot(_near_cam(_detail_pt(p, 0), 1.45, 1.74, -1.5), acts, [_fx_glow(_detail_pt(p, 0), 0.14, COL_GOLD, 0.4, fl=0.3)], dir_hint="in"),
+        ]
+    return [
+        _shot(_wide_cam(1.0, 1.08, 0.5, 0.5, fp[0], fp[1]), acts, [_fx_shade(0.0, 1.2, 0.35)], dir_hint="in"),
+        _shot(_near_cam(fp, 1.48, 1.78, -2.0, "snap"), ([_act_nod(h0, [0.08], 7.0, 0.35)] if h0 else []) + acts, [_fx_ring(fp, 0.55, [0.06], col=COL_WHITE, th=16, dur=0.65), _fx_lines(0.0, 0.5, at=fp, a=0.38)], hits=[[0.06, 0.36]], mark_kind="blow", mark_at=0.06, focus_head=h0, dir_hint="in"),
+        _shot(_pullback_cam(fp, 1.66, 1.02, 1.0, "out"), acts, [_fx_fall(24, 5, -0.05, col=COL_DUST)], dir_hint="out"),
+    ]
+
+
+def _r_begging(places, secs, lands, seed, tall, variant=None):
+    """Downward look on hands/face, slow close plea, lonely wide pull."""
+    p = _clean_places(places)
+    r = _rng(seed, "begging")
+    v = _v(seed, variant)
+    h0 = _head_at(p["heads"], 0)
+    fp = _focus_pt(p, (0.45, 0.52))
+    hand = p["hands"][0][:2] if p["hands"] else [fp[0], _clamp(fp[1] + 0.14, 0.1, 0.9)]
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_wide_cam(1.0, 1.08, 0.5, 0.46, fp[0], 0.54), acts, [_fx_dark(0.28, keep=fp + [0.2]), _fx_fall(18, 4, 0.04, col=COL_ASH)], dir_hint="down"),
+            _shot(_near_cam(hand, 1.48, 1.74, 1.0), acts, [_fx_dark(0.32, keep=hand + [0.16]), _fx_glow(hand, 0.12, COL_WARM, 0.25, fl=0.25)], dir_hint="in"),
+            _shot(_near_cam(fp, 1.72, 1.42, -1.0, "io"), ([_act_nod(h0, [0.4, 1.1], 4.0, 0.55)] if h0 else []) + acts, [_fx_dark(0.3, keep=fp + [0.16])], focus_head=h0, dir_hint="out"),
+        ]
+    return [
+        _shot(_near_cam(fp, 1.42, 1.66, 0.0, "io"), acts, [_fx_dark(0.32, keep=fp + [0.18])], focus_head=h0, dir_hint="in"),
+        _shot(_wide_cam(1.0, 1.06, 0.5, 0.5, 0.5, 0.54), acts, [_fx_fall(22, 4, 0.05, col=COL_ASH), _fx_dark(0.24)], dir_hint="down"),
+    ]
+
+
+def _r_quiet_talk(places, secs, lands, seed, tall, variant=None):
+    """Balanced wide opener, speaker A, listener/detail B."""
+    p = _clean_places(places)
+    r = _rng(seed, "quiet_talk")
+    v = _v(seed, variant)
+    h0 = _head_at(p["heads"], 0)
+    h1 = _head_at(p["heads"], 1) if len(p["heads"]) > 1 else None
+    a_pt = h0["at"] if h0 else [0.38, 0.44]
+    b_pt = h1["at"] if h1 else _detail_pt(p, 0)
+    acts = _living_acts(p, r)
+    lfx = _place_lights(p, COL_WARM, 0.24, 0.2) or [_fx_fall(18, 4, -0.025, col=COL_DUST)]
+    if v == 0:
+        return [
+            _shot(_wide_cam(1.0, 1.08, 0.5, 0.5, a_pt[0], a_pt[1]), acts, lfx, hand=0.45, dir_hint="in"),
+            _shot(_near_cam(a_pt, 1.44, 1.68, 0.0), ([_act_nod(h0, [0.45, 1.2], 4.0, 0.48)] if h0 else []) + acts, lfx, hand=0.4, focus_head=h0, dir_hint="in"),
+            _shot(_near_cam(b_pt, 1.66, 1.42, 0.0), ([_act_nod(h1, [0.5], 4.5, 0.5)] if h1 else []) + acts, lfx, hand=0.4, focus_head=h1, dir_hint="out"),
+        ]
+    return [
+        _shot(_near_cam(a_pt, 1.42, 1.64), acts, lfx, hand=0.4, focus_head=h0, dir_hint="in"),
+        _shot(_pan_cam(a_pt, b_pt, 1.46, 0.0), acts, lfx, hand=0.45, dir_hint="right" if b_pt[0] >= a_pt[0] else "left"),
+        _shot(_wide_cam(1.08, 1.0, 0.5, 0.48, 0.5, 0.5), acts, lfx, hand=0.4, dir_hint="out"),
+    ]
+
+
+def _r_joke_dry(places, secs, lands, seed, tall, variant=None):
+    """Dry flat hold for setup, blink/deadpan detail, tiny snap push on punchline."""
+    p = _clean_places(places)
+    r = _rng(seed, "joke_dry")
+    v = _v(seed, variant)
+    h0 = _head_at(p["heads"], 0)
+    h1 = _head_at(p["heads"], 1) if len(p["heads"]) > 1 else None
+    fp = _focus_pt(p, (0.5, 0.44))
+    lp = h1["at"] if h1 else _detail_pt(p, 0)
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_wide_cam(1.0, 1.03, 0.5, 0.5, 0.5, 0.5), acts, [_fx_fall(12, 4, -0.02, col=COL_DUST)], hand=0.25, dir_hint="hold"),
+            _shot(_near_cam(lp, 1.45, 1.48, 0.0), ([_act_nod(h1, [0.55], 3.5, 0.45)] if h1 else []) + acts, _place_lights(p, COL_WARM, 0.18) or [_fx_fall(10, 4, -0.015, col=COL_DUST)], hand=0.2, focus_head=h1, dir_hint="hold"),
+            _shot([_cam_key(0.0, fp[0], fp[1], 1.5, 0.0, "io"), _cam_key(0.32, fp[0], fp[1], 1.76, 1.5, "snap"), _cam_key(1.0, fp[0], fp[1], 1.76, 1.5, "out")], ([_act_nod(h0, [0.22], 5.0, 0.35)] if h0 else []) + acts, [_fx_glow(fp, 0.1, COL_WARM, 0.16)], hand=0.25, focus_head=h0, dir_hint="in"),
+        ]
+    return [
+        _shot(_near_cam(fp, 1.46, 1.49), acts, [_fx_fall(12, 4, -0.02, col=COL_DUST)], hand=0.2, focus_head=h0, dir_hint="hold"),
+        _shot(_wide_cam(1.02, 1.0, 0.5, 0.5, 0.5, 0.5), acts, [_fx_fall(12, 4, -0.02, col=COL_DUST)], hand=0.2, dir_hint="out"),
+        _shot(_near_cam(lp, 1.5, 1.76, -1.0, "snap"), acts, _place_lights(p, COL_GOLD, 0.2) or [_fx_glow(lp, 0.1, COL_WARM, 0.18)], hand=0.25, focus_head=h1, dir_hint="in"),
+    ]
+
+
+def _r_stare(places, secs, lands, seed, tall, variant=None):
+    """Slow unbroken pressure inward, brief wide space, still close eyes."""
+    p = _clean_places(places)
+    r = _rng(seed, "stare")
+    v = _v(seed, variant)
+    h0 = _head_at(p["heads"], 0)
+    fp = _focus_pt(p, (0.5, 0.38))
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_wide_cam(1.0, 1.12, 0.5, 0.5, fp[0], fp[1]), acts, [_fx_dark(0.2, keep=fp + [0.22])], hand=0.3, dir_hint="in"),
+            _shot(_near_cam(fp, 1.48, 1.78, 0.0, "lin"), acts, [_fx_dark(0.32, keep=fp + [0.16]), _fx_fall(14, 4, -0.02, col=COL_DUST)], hand=0.2, focus_head=h0, dir_hint="in"),
+        ]
+    return [
+        _shot(_near_cam(fp, 1.44, 1.72, 0.0, "in"), acts, [_fx_dark(0.28, keep=fp + [0.16])], hand=0.2, focus_head=h0, dir_hint="in"),
+        _shot(_wide_cam(1.04, 1.0, 0.5, 0.5, 0.5, 0.5), acts, [_fx_shade(0.0, 2.0, 0.3)], hand=0.25, dir_hint="out"),
+        _shot(_near_cam(fp, 1.54, 1.8, 0.0, "lin"), acts, [_fx_dark(0.34, keep=fp + [0.14]), _fx_glow(fp, 0.09, COL_WHITE, 0.22, fl=0.3)], hand=0.2, focus_head=h0, dir_hint="in"),
+    ]
+
+
+def _r_blow(places, secs, lands, seed, tall, variant=None):
+    """Wind-up wide, impact snap with flash/ring/burst, aftermath recoil."""
+    p = _clean_places(places)
+    r = _rng(seed, "blow")
+    v = _v(seed, variant)
+    h0 = _head_at(p["heads"], 0)
+    pt = _detail_pt(p, 0)
+    fp = _focus_pt(p, (0.5, 0.46))
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_near_cam(fp, 1.52, 1.74, -2.0, "in"), acts, [_fx_lines(0.15, 0.7, at=pt, a=0.32)], hand=0.7, focus_head=h0, dir_hint="in"),
+            _shot([_cam_key(0.0, pt[0], pt[1], 1.38, 0.0, "io"), _cam_key(0.18, 0.5, 0.5, 1.02, 2.0, "snap"), _cam_key(1.0, 0.5, 0.5, 1.08, 0.0, "out")], ([_act_pull(pt, 0.14, 0.03, -0.02, ["pop", 0.0, 0.45])] if p["hands"] else []) + acts, [_fx_flash(0.0, 0.58, COL_GOLD, 0.24), _fx_ring(pt, 0.62, [0.0, 0.18], col=COL_GOLD, th=20, dur=0.65), _fx_burst(pt, 0.02, 52, -90, 180, 0.45, 0.55, 9, COL_GOLD)], hits=[[0.0, 0.62], [0.22, 0.26]], rumble=[[0.0, 0.9, 0.055]], whip=75, mark_kind="blow", mark_at=0.0, dir_hint="out"),
+            _shot(_near_cam(fp, 1.46, 1.76, -1.5), ([_act_nod(h0, [0.12], -7.0, 0.35)] if h0 else []) + acts, [_fx_burst(pt, 0.04, 28, -90, 120, 0.25, 0.6, 7, COL_DUST)], focus_head=h0, dir_hint="in"),
+        ]
+    return [
+        _shot(_wide_cam(1.0, 1.12, 0.5, 0.5, pt[0], pt[1]), acts, [_fx_dark(0.16, keep=pt + [0.25])], dir_hint="in"),
+        _shot([_cam_key(0.0, pt[0], pt[1], 1.74, 2.5, "io"), _cam_key(0.22, pt[0], pt[1], 1.44, -1.0, "snap"), _cam_key(1.0, pt[0], pt[1], 1.4, 0.0, "out")], acts, [_fx_flash(0.0, 0.55, COL_WHITE, 0.22), _fx_lines(0.0, 0.45, at=pt, a=0.5), _fx_burst(pt, 0.0, 48, -90, 160, 0.42, 0.5, 9, COL_WHITE)], hits=[[0.0, 0.58]], rumble=[[0.0, 0.75, 0.05]], whip=70, mark_kind="blow", mark_at=0.0, dir_hint="out"),
+        _shot(_wide_cam(1.06, 1.0, 0.5, 0.5, 0.5, 0.5), acts, [_fx_fall(24, 6, 0.14, col=COL_DUST)], dir_hint="out"),
+    ]
+
+
+def _r_fall(places, secs, lands, seed, tall, variant=None):
+    """High edge start, downward plunge tracking, settling wide."""
+    p = _clean_places(places)
+    r = _rng(seed, "fall")
+    v = _v(seed, variant)
+    fp = _focus_pt(p, (0.5, 0.34))
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_near_cam([fp[0], max(0.24, fp[1] - 0.06)], 1.48, 1.72, -2.0), acts, [_fx_fall(28, 7, 0.32, col=COL_ASH, shape="line")], whip=40, dir_hint="in"),
+            _shot(_pan_cam([fp[0], 0.26], [fp[0], 0.74], 1.42, 2.0, "in"), acts, [_fx_lines(0.0, 0.8, at=[fp[0], 0.8], a=0.4), _fx_fall(40, 8, 0.9, col=COL_WHITE, shape="line")], hits=[[0.08, 0.34]], rumble=[[0.0, 0.9, 0.05]], whip=65, mark_kind="fall", mark_at=0.08, dir_hint="down"),
+            _shot(_wide_cam(1.0, 1.08, 0.5, 0.56, 0.5, 0.5), acts, [_fx_burst([fp[0], 0.8], 0.06, 40, -90, 150, 0.35, 0.65, 8, COL_DUST), _fx_dark(0.2)], hits=[[0.06, 0.42]], dir_hint="up"),
+        ]
+    return [
+        _shot(_wide_cam(1.0, 1.08, 0.5, 0.44, 0.5, 0.54), acts, [_fx_fall(32, 7, 0.55, col=COL_WHITE, shape="line")], dir_hint="down"),
+        _shot(_pan_cam([0.5, 0.24], [0.5, 0.76], 1.46, -2.0, "in"), acts, [_fx_burst([0.5, 0.82], 0.35, 45, -90, 160, 0.38, 0.6, 8, COL_ASH)], hits=[[0.35, 0.48]], rumble=[[0.1, 0.85, 0.045]], mark_kind="fall", mark_at=0.35, dir_hint="down"),
+    ]
+
+
+def _r_splash(places, secs, lands, seed, tall, variant=None):
+    """Water surface anticipation, erupting splash burst + rings, settling ripples."""
+    p = _clean_places(places)
+    r = _rng(seed, "splash")
+    v = _v(seed, variant)
+    wp = p["water"][0][:2] if p["water"] else [0.5, 0.68]
+    acts = _living_acts(p, r) + ([] if p["water"] else [_act_wave(wp, [0.48, 0.16], amp=0.004, f=0.62, length=0.11, direction=0.0)])
+    if v == 0:
+        return [
+            _shot(_near_cam(wp, 1.42, 1.66, 0.0, "in"), acts, [_fx_rain(60, 10, 0.42)], dir_hint="in"),
+            _shot(_wide_cam(1.02, 1.12, 0.5, 0.54, wp[0], 0.5), acts, [_fx_flash(0.0, 0.35, COL_SPRAY, 0.22), _fx_burst(wp, 0.02, 85, -90, 110, 0.5, 0.75, 10, COL_SPRAY, 1.1, 0.18), _fx_ring(wp, 0.42, [0.04, 0.28], col=COL_SPRAY, high=0.28, th=12, dur=0.8)], hits=[[0.02, 0.52]], rumble=[[0.0, 0.8, 0.045]], mark_kind="water", mark_at=0.02, dir_hint="up"),
+            _shot(_near_cam(_focus_pt(p, wp), 1.48, 1.72, -1.5), acts, [_fx_burst(wp, 0.08, 36, -90, 90, 0.24, 0.75, 7, COL_SPRAY)], dir_hint="in"),
+        ]
+    return [
+        _shot(_wide_cam(1.0, 1.08, 0.5, 0.46, 0.5, 0.56), acts, [_fx_burst(wp, 0.2, 80, -90, 120, 0.48, 0.75, 10, COL_SPRAY, 1.0, 0.2), _fx_ring(wp, 0.48, [0.22, 0.44], col=COL_SPRAY, high=0.26, th=10, dur=0.8)], hits=[[0.2, 0.5]], rumble=[[0.18, 0.9, 0.04]], mark_kind="water", mark_at=0.2, dir_hint="down"),
+        _shot(_near_cam(wp, 1.46, 1.74, 1.5), acts, [_fx_rain(70, 12, 0.48), _fx_ring(wp, 0.36, [0.1], col=COL_SPRAY, high=0.25, th=9, dur=0.75)], dir_hint="in"),
+    ]
+
+
+def _r_storm(places, secs, lands, seed, tall, variant=None):
+    """Rain-swept wide, lightning strike bolt, close wind-torn figure."""
+    p = _clean_places(places)
+    r = _rng(seed, "storm")
+    v = _v(seed, variant)
+    fp = _focus_pt(p, (0.5, 0.45))
+    h0 = _head_at(p["heads"], 0)
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_wide_cam(1.0, 1.1, 0.46, 0.5, 0.54, 0.48, -1.0), acts, [_fx_rain(170, 18, 0.76), _fx_dark(0.2)], rumble=[[0.0, 1.2, 0.035]], drift=0.24, dir_hint="right"),
+            _shot(_near_cam(fp, 1.48, 1.76, 2.0, "snap"), acts, [_fx_rain(190, 20, 0.8), _fx_bolt([0.56, 0.02], [0.46, 0.78], 0.05, 0.28, COL_BLUE, 75, 9), _fx_flash(0.05, 0.45, COL_BLUE, 0.24)], hits=[[0.05, 0.54]], rumble=[[0.04, 0.9, 0.06]], whip=55, mark_kind="blow", mark_at=0.05, focus_head=h0, dir_hint="in"),
+            _shot(_pullback_cam(fp, 1.5, 1.02, -1.5, "out"), acts, [_fx_rain(160, 16, 0.74), _fx_shade(0.0, 1.4, 0.42)], dir_hint="out"),
+        ]
+    return [
+        _shot(_pan_cam([0.28, 0.42], [0.72, 0.48], 1.42, 1.5), acts, [_fx_rain(180, 19, 0.78), _fx_bolt([0.32, 0.02], [0.38, 0.8], 0.22, 0.44, COL_WHITE, 65, 8), _fx_flash(0.22, 0.42, COL_WHITE, 0.22)], hits=[[0.22, 0.48]], mark_kind="blow", mark_at=0.22, dir_hint="right"),
+        _shot(_wide_cam(1.0, 1.08, 0.5, 0.5, 0.5, 0.46), acts, [_fx_rain(165, 17, 0.75), _fx_dark(0.22)], rumble=[[0.0, 1.0, 0.03]], dir_hint="in"),
+        _shot(_near_cam(fp, 1.45, 1.72, -1.0), acts, [_fx_rain(150, 15, 0.7), _fx_glow(fp, 0.14, COL_BLUE, 0.28, fl=0.6)], focus_head=h0, dir_hint="in"),
+    ]
+
+
+def _r_magic_out(places, secs, lands, seed, tall, variant=None):
+    """Bright glowing core flickers out, dark swallows the room, quiet close."""
+    p = _clean_places(places)
+    r = _rng(seed, "magic_out")
+    v = _v(seed, variant)
+    pt = p["lights"][0][:2] if p["lights"] else _detail_pt(p, 0)
+    fp = _focus_pt(p, (0.5, 0.45))
+    h0 = _head_at(p["heads"], 0)
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_near_cam(pt, 1.46, 1.76, 1.0), acts, [_fx_glow(pt, 0.18, COL_GREEN, 0.65, t0=0.0, t1=0.65, fout=0.28, fl=0.8), _fx_burst(pt, 0.45, 34, -90, 200, 0.22, 0.35, 6, COL_GREEN)], hits=[[0.55, 0.22]], mark_kind="magic", mark_at=0.55, dir_hint="in"),
+            _shot(_wide_cam(1.06, 1.0, 0.5, 0.5, 0.5, 0.52), acts, [_fx_dark(0.62, t0=0.05, fin=0.35, keep=fp + [0.16]), _fx_fall(20, 5, 0.04, col=COL_ASH)], dir_hint="out"),
+            _shot(_near_cam(fp, 1.5, 1.72, -1.0), acts, [_fx_dark(0.45, keep=fp + [0.15]), _fx_glow(fp, 0.09, COL_BLUE, 0.22, fl=0.3)], focus_head=h0, dir_hint="in"),
+        ]
+    return [
+        _shot(_wide_cam(1.0, 1.08, 0.5, 0.5, pt[0], pt[1]), acts, [_fx_glow(pt, 0.2, COL_GOLD, 0.6, t1=0.7, fout=0.3, fl=0.9), _fx_dark(0.55, t0=0.45, fin=0.35, keep=fp + [0.18])], mark_kind="magic", mark_at=0.55, dir_hint="in"),
+        _shot(_near_cam(fp, 1.72, 1.42, 0.0), acts, [_fx_dark(0.5, keep=fp + [0.16]), _fx_fall(22, 5, -0.02, col=COL_ASH)], focus_head=h0, dir_hint="out"),
+    ]
+
+
+def _r_reveal_behind(places, secs, lands, seed, tall, variant=None):
+    """Tight foreground focus pulls back/pans to reveal what waited behind."""
+    p = _clean_places(places)
+    r = _rng(seed, "reveal_behind")
+    v = _v(seed, variant)
+    h0 = _head_at(p["heads"], 0)
+    h1 = _head_at(p["heads"], 1) if len(p["heads"]) > 1 else None
+    front = h0["at"] if h0 else [0.32, 0.5]
+    back = h1["at"] if h1 else [round(1.0 - front[0], 3), 0.36]
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_near_cam(front, 1.65, 1.5), acts, [_fx_dark(0.2, keep=front + [0.18])], focus_head=h0, dir_hint="out"),
+            _shot(_pan_cam(front, back, 1.44, 1.5), acts, [_fx_shade(0.0, 1.0, 0.55), _fx_glow(back, 0.16, COL_WHITE, 0.28)], mark_kind="step", mark_at=0.4, dir_hint="right" if back[0] >= front[0] else "left"),
+            _shot(_pullback_cam(back, 1.5, 1.02, -1.0, "out"), acts, [_fx_lines(0.0, 0.45, at=back, a=0.35)], hits=[[0.04, 0.28]], dir_hint="out"),
+        ]
+    return [
+        _shot(_near_cam(front, 1.48, 1.72), acts, [_fx_fall(16, 4, -0.02, col=COL_DUST)], focus_head=h0, dir_hint="in"),
+        _shot([_cam_key(0.0, back[0], back[1], 1.55, 0.0, "io"), _cam_key(0.6, 0.5, 0.5, 1.04, 0.0, "out"), _cam_key(1.0, 0.5, 0.5, 1.0, 0.0, "io")], acts, [_fx_ring(back, 0.38, [0.1], col=COL_WHITE, th=12, dur=0.6)], hits=[[0.1, 0.25]], mark_kind="step", mark_at=0.1, dir_hint="out"),
+    ]
+
+
+def _r_crowd_reacts(places, secs, lands, seed, tall, variant=None):
+    """Wide sweep across everyone, rapid close beats on two faces, pull back."""
+    p = _clean_places(places)
+    r = _rng(seed, "crowd_reacts")
+    v = _v(seed, variant)
+    hs = p["heads"]
+    p0 = hs[0]["at"] if hs else [0.3, 0.46]
+    p1 = hs[1]["at"] if len(hs) > 1 else [0.7, 0.46]
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_pan_cam([0.28, 0.5], [0.72, 0.5], 1.42, 0.0), acts, [_fx_fall(20, 5, -0.03, col=COL_DUST)], drift=0.22, dir_hint="right"),
+            _shot(_near_cam(p0, 1.5, 1.76, -1.5, "snap"), ([_act_nod(hs[0], [0.1], -6.0, 0.35)] if hs else []) + acts, [_fx_lines(0.0, 0.4, at=p0, a=0.35)], hits=[[0.05, 0.25]], whip=45, mark_kind="step", mark_at=0.05, focus_head=hs[0] if hs else None, dir_hint="in"),
+            _shot(_near_cam(p1, 1.72, 1.45, 1.5), ([_act_nod(hs[1], [0.12], 6.0, 0.35)] if len(hs) > 1 else []) + acts, [_fx_ring(p1, 0.32, [0.06], col=COL_WHITE, th=10, dur=0.55)], focus_head=hs[1] if len(hs) > 1 else None, dir_hint="out"),
+            _shot(_wide_cam(1.0, 1.08, 0.5, 0.5, 0.5, 0.48), acts, [_fx_fall(24, 5, 0.06, col=COL_PAPER, shape="paper")], dir_hint="in"),
+        ]
+    return [
+        _shot(_wide_cam(1.0, 1.06, 0.5, 0.5, 0.5, 0.46), acts, [_fx_fall(20, 5, -0.03, col=COL_DUST)], dir_hint="in"),
+        _shot(_pan_cam(p1, p0, 1.46, 1.0), acts, [_fx_lines(0.0, 0.45, at=[0.5, 0.45], a=0.32)], whip=45, dir_hint="left"),
+        _shot(_near_cam(p0, 1.48, 1.76, -1.5), acts, [_fx_ring(p0, 0.35, [0.08], col=COL_GOLD, th=12, dur=0.55)], hits=[[0.08, 0.28]], mark_kind="step", mark_at=0.08, focus_head=hs[0] if hs else None, dir_hint="in"),
+    ]
+
+
+def _r_chase(places, secs, lands, seed, tall, variant=None):
+    """Whip pan speed lines, foot/hand surge, wide breathless leap."""
+    p = _clean_places(places)
+    r = _rng(seed, "chase")
+    v = _v(seed, variant)
+    fp = _focus_pt(p, (0.5, 0.48))
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_pan_cam([0.24, 0.5], [0.76, 0.48], 1.48, 2.0, "in"), acts, [_fx_lines(0.0, 0.9, at=[0.78, 0.48], a=0.42), _fx_fall(30, 8, 0.05, side=-0.45, shape="line", col=COL_WHITE)], hits=[[0.08, 0.26]], rumble=[[0.0, 1.0, 0.04]], whip=75, mark_kind="step", mark_at=0.08, dir_hint="right"),
+            _shot(_near_cam(fp, 1.74, 1.42, -2.0, "out"), acts, [_fx_burst([fp[0], min(0.9, fp[1] + 0.16)], 0.06, 36, -140, 80, 0.36, 0.5, 7, COL_DUST)], whip=60, dir_hint="out"),
+            _shot(_wide_cam(1.0, 1.12, 0.38, 0.5, 0.62, 0.5), acts, [_fx_lines(0.0, 0.55, at=[0.5, 0.5], a=0.35), _fx_fall(26, 7, 0.04, side=-0.35, shape="line", col=COL_ASH)], rumble=[[0.0, 0.8, 0.035]], dir_hint="right"),
+        ]
+    return [
+        _shot(_wide_cam(1.0, 1.12, 0.62, 0.5, 0.38, 0.5), acts, [_fx_lines(0.0, 0.6, at=[0.35, 0.5], a=0.38)], whip=65, dir_hint="left"),
+        _shot(_pan_cam([0.72, 0.48], [0.28, 0.5], 1.46, -2.0, "in"), acts, [_fx_fall(30, 8, 0.05, side=0.45, shape="line", col=COL_WHITE)], hits=[[0.1, 0.28]], rumble=[[0.0, 0.9, 0.04]], mark_kind="step", mark_at=0.1, dir_hint="left"),
+        _shot(_near_cam(_detail_pt(p, 0), 1.45, 1.76, 1.5), acts, [_fx_burst(_detail_pt(p, 0), 0.08, 30, -90, 110, 0.3, 0.6, 7, COL_DUST)], dir_hint="in"),
+    ]
+
+
+def _r_hiding(places, secs, lands, seed, tall, variant=None):
+    """Deep dark vignette, slow creeping search, still guarded face."""
+    p = _clean_places(places)
+    r = _rng(seed, "hiding")
+    v = _v(seed, variant)
+    fp = _focus_pt(p, (0.36, 0.52))
+    h0 = _head_at(p["heads"], 0)
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_wide_cam(1.0, 1.08, 0.5, 0.5, fp[0], fp[1]), acts, [_fx_dark(0.42, keep=fp + [0.18]), _fx_shade(0.0, 2.2, 0.58)], hand=0.35, dir_hint="in"),
+            _shot(_near_cam(fp, 1.46, 1.74, 0.0, "io"), acts, [_fx_dark(0.48, keep=fp + [0.15]), _fx_fall(14, 4, -0.02, col=COL_DUST)], hand=0.3, focus_head=h0, dir_hint="in"),
+        ]
+    return [
+        _shot(_pan_cam([0.74, 0.48], [0.28, 0.5], 1.42, 0.0), acts, [_fx_shade(0.0, 1.8, 0.62), _fx_dark(0.32)], hand=0.3, dir_hint="left"),
+        _shot(_wide_cam(1.04, 1.0, 0.5, 0.5, 0.5, 0.5), acts, [_fx_dark(0.42, keep=fp + [0.17])], hand=0.3, dir_hint="out"),
+        _shot(_near_cam(fp, 1.5, 1.76, 0.0), acts, [_fx_dark(0.5, keep=fp + [0.14]), _fx_glow(fp, 0.08, COL_BLUE, 0.18, fl=0.25)], hand=0.25, focus_head=h0, dir_hint="in"),
+    ]
+
+
+def _r_fear_dark(places, secs, lands, seed, tall, variant=None):
+    """Darkness closes in, flickering tiny light, trembling eye pull-back."""
+    p = _clean_places(places)
+    r = _rng(seed, "fear_dark")
+    v = _v(seed, variant)
+    fp = _focus_pt(p, (0.5, 0.46))
+    lp = p["lights"][0][:2] if p["lights"] else fp
+    h0 = _head_at(p["heads"], 0)
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_wide_cam(1.0, 1.1, 0.5, 0.5, 0.5, 0.46), acts, [_fx_dark(0.52, keep=lp + [0.16]), _fx_glow(lp, 0.12, COL_WARM, 0.35, fl=0.9)], rumble=[[0.0, 1.4, 0.025]], dir_hint="in"),
+            _shot(_near_cam(fp, 1.48, 1.78, -2.0, "in"), acts, [_fx_dark(0.6, keep=fp + [0.13]), _fx_glow(lp, 0.09, COL_WARM, 0.42, fl=1.1)], rumble=[[0.2, 1.0, 0.04]], hits=[[0.2, 0.24]], mark_kind="step", mark_at=0.2, focus_head=h0, dir_hint="in"),
+            _shot(_pullback_cam(fp, 1.52, 1.02, 1.0, "out"), acts, [_fx_dark(0.56, keep=fp + [0.15]), _fx_shade(0.0, 1.6, 0.5)], dir_hint="out"),
+        ]
+    return [
+        _shot(_near_cam(lp, 1.46, 1.72, 1.5), acts, [_fx_dark(0.58, keep=lp + [0.14]), _fx_glow(lp, 0.11, COL_WARM, 0.45, fl=1.2)], rumble=[[0.0, 1.0, 0.03]], dir_hint="in"),
+        _shot(_wide_cam(1.06, 1.0, 0.5, 0.5, 0.5, 0.5), acts, [_fx_dark(0.62, keep=fp + [0.16]), _fx_fall(18, 4, 0.03, col=COL_ASH)], dir_hint="out"),
+    ]
+
+
+def _r_power_grows(places, secs, lands, seed, tall, variant=None):
+    """Low hum, rising glow & sparks from centre, wide ring eruption."""
+    p = _clean_places(places)
+    r = _rng(seed, "power_grows")
+    v = _v(seed, variant)
+    fp = _focus_pt(p, (0.5, 0.45))
+    lp = p["lights"][0][:2] if p["lights"] else fp
+    h0 = _head_at(p["heads"], 0)
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_near_cam(lp, 1.44, 1.76, -1.0, "in"), acts, [_fx_glow(lp, 0.14, COL_GOLD, 0.48, fin=0.6, fl=0.6), _fx_fall(26, 6, -0.22, col=COL_GOLD)], rumble=[[0.0, 1.4, 0.03]], dir_hint="in"),
+            _shot([_cam_key(0.0, fp[0], fp[1], 1.74, 0.0, "io"), _cam_key(0.28, 0.5, 0.5, 1.04, 0.0, "snap"), _cam_key(1.0, 0.5, 0.48, 1.12, 1.0, "out")], acts, [_fx_flash(0.0, 0.55, COL_GOLD, 0.28), _fx_ring(lp, 0.78, [0.02, 0.22, 0.42], col=COL_GOLD, th=22, dur=0.75), _fx_lines(0.0, 0.75, at=lp, a=0.45), _fx_burst(lp, 0.04, 54, -90, 360, 0.36, -0.1, 7, COL_GOLD)], hits=[[0.02, 0.55]], rumble=[[0.0, 1.0, 0.055]], mark_kind="magic", mark_at=0.02, dir_hint="out"),
+            _shot(_near_cam(fp, 1.48, 1.76, 1.5), acts, [_fx_glow(lp, 0.2, COL_GOLD, 0.55, fl=0.4), _fx_fall(22, 6, -0.18, col=COL_GOLD)], focus_head=h0, dir_hint="in"),
+        ]
+    return [
+        _shot(_wide_cam(1.0, 1.12, 0.5, 0.54, lp[0], lp[1]), acts, [_fx_glow(lp, 0.16, COL_BLUE, 0.5, fl=0.5), _fx_fall(24, 6, -0.2, col=COL_BLUE)], rumble=[[0.0, 1.2, 0.035]], dir_hint="in"),
+        _shot(_near_cam(lp, 1.5, 1.78, 2.0, "snap"), acts, [_fx_flash(0.08, 0.5, COL_BLUE, 0.26), _fx_ring(lp, 0.65, [0.08, 0.3], col=COL_BLUE, th=20, dur=0.7)], hits=[[0.08, 0.5]], mark_kind="magic", mark_at=0.08, dir_hint="in"),
+        _shot(_pullback_cam(lp, 1.46, 1.0, -1.0, "out"), acts, [_fx_burst(lp, 0.05, 48, -90, 360, 0.32, 0.0, 7, COL_BLUE)], dir_hint="out"),
+    ]
+
+
+def _r_thing_found(places, secs, lands, seed, tall, variant=None):
+    """Wide search, glint detail reveal, reacting face."""
+    p = _clean_places(places)
+    r = _rng(seed, "thing_found")
+    v = _v(seed, variant)
+    dt = _detail_pt(p, 0)
+    fp = _focus_pt(p, (0.5, 0.44))
+    h0 = _head_at(p["heads"], 0)
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_wide_cam(1.0, 1.1, 0.5, 0.5, dt[0], dt[1]), acts, [_fx_fall(18, 4, -0.02, col=COL_DUST)], dir_hint="in"),
+            _shot(_near_cam(dt, 1.48, 1.78, 1.5, "snap"), acts, [_fx_flash(0.06, 0.38, COL_GOLD, 0.22), _fx_glow(dt, 0.12, COL_GOLD, 0.58, fl=0.45), _fx_ring(dt, 0.28, [0.06], col=COL_GOLD, th=10, dur=0.55)], hits=[[0.06, 0.18]], mark_kind="magic", mark_at=0.06, dir_hint="in"),
+            _shot(_pullback_cam(fp, 1.52, 1.04, -1.0, "out"), ([_act_nod(h0, [0.22], 5.0, 0.45)] if h0 else []) + acts, [_fx_glow(dt, 0.08, COL_GOLD, 0.35, fl=0.3)], focus_head=h0, dir_hint="out"),
+        ]
+    return [
+        _shot(_near_cam(dt, 1.45, 1.76, -1.0), acts, [_fx_glow(dt, 0.12, COL_GOLD, 0.55, fl=0.5), _fx_ring(dt, 0.26, [0.1], col=COL_GOLD, th=10, dur=0.5)], hits=[[0.1, 0.16]], mark_kind="magic", mark_at=0.1, dir_hint="in"),
+        _shot(_wide_cam(1.06, 1.0, 0.5, 0.5, 0.5, 0.5), acts, [_fx_fall(20, 4, -0.025, col=COL_DUST)], dir_hint="out"),
+        _shot(_near_cam(fp, 1.44, 1.7, 1.0), acts, _place_lights(p, COL_GOLD, 0.28) or [_fx_glow(fp, 0.11, COL_WARM, 0.24)], focus_head=h0, dir_hint="in"),
+    ]
+
+
+def _r_tenderness(places, secs, lands, seed, tall, variant=None):
+    """Warm drifting air, gentle near portrait, quiet hand/light detail."""
+    p = _clean_places(places)
+    r = _rng(seed, "tenderness")
+    v = _v(seed, variant)
+    fp = _focus_pt(p, (0.5, 0.44))
+    dt = _detail_pt(p, 0)
+    h0 = _head_at(p["heads"], 0)
+    acts = _living_acts(p, r)
+    fx = [_fx_glow(fp, 0.22, COL_WARM, 0.28, fl=0.18), _fx_fall(20, 5, 0.04, side=-0.04, col=COL_DUST)]
+    if v == 0:
+        return [
+            _shot(_wide_cam(1.0, 1.08, 0.5, 0.5, fp[0], fp[1]), acts, fx, hand=0.3, dir_hint="in"),
+            _shot(_near_cam(fp, 1.42, 1.66, 0.0), ([_act_nod(h0, [0.5], 3.5, 0.65)] if h0 else []) + acts, fx, hand=0.25, focus_head=h0, dir_hint="in"),
+            _shot(_near_cam(dt, 1.62, 1.4, 0.0), acts, [_fx_glow(dt, 0.16, COL_WARM, 0.34, fl=0.15), _fx_fall(18, 5, 0.04, side=-0.03, col=COL_DUST)], hand=0.25, dir_hint="out"),
+        ]
+    return [
+        _shot(_near_cam(fp, 1.4, 1.62, 0.0), acts, fx, hand=0.25, focus_head=h0, dir_hint="in"),
+        _shot(_wide_cam(1.06, 1.0, 0.5, 0.48, 0.5, 0.5), acts, fx, hand=0.25, dir_hint="out"),
+    ]
+
+
+def _r_grief(places, secs, lands, seed, tall, variant=None):
+    """Dimmed world, slow falling ash/petals, gentle withdrawal."""
+    p = _clean_places(places)
+    r = _rng(seed, "grief")
+    v = _v(seed, variant)
+    fp = _focus_pt(p, (0.5, 0.46))
+    h0 = _head_at(p["heads"], 0)
+    acts = _living_acts(p, r)
+    fx = [_fx_dark(0.32, keep=fp + [0.18]), _fx_fall(24, 7, 0.1, side=-0.02, shape="petal", col=COL_ASH)]
+    if v == 0:
+        return [
+            _shot(_near_cam(fp, 1.44, 1.68, 0.0, "io"), ([_act_nod(h0, [0.6], 4.5, 0.9)] if h0 else []) + acts, fx, hand=0.25, focus_head=h0, dir_hint="in"),
+            _shot(_wide_cam(1.08, 1.0, 0.5, 0.48, 0.5, 0.54), acts, [_fx_dark(0.38, keep=fp + [0.2]), _fx_fall(26, 7, 0.12, side=-0.02, shape="petal", col=COL_ASH)], hand=0.2, dir_hint="out"),
+        ]
+    return [
+        _shot(_wide_cam(1.0, 1.06, 0.5, 0.48, 0.5, 0.54), acts, fx, hand=0.2, dir_hint="down"),
+        _shot(_near_cam(fp, 1.68, 1.42, 0.0), acts, fx, hand=0.2, focus_head=h0, dir_hint="out"),
+    ]
+
+
+def _r_triumph(places, secs, lands, seed, tall, variant=None):
+    """Heroic rise, radiant burst and warm rings, wide victorious hold."""
+    p = _clean_places(places)
+    r = _rng(seed, "triumph")
+    v = _v(seed, variant)
+    fp = _focus_pt(p, (0.5, 0.36))
+    h0 = _head_at(p["heads"], 0)
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_near_cam(fp, 1.42, 1.72, -1.5), acts, [_fx_glow(fp, 0.18, COL_GOLD, 0.45, fl=0.3), _fx_fall(26, 7, -0.1, col=COL_GOLD)], focus_head=h0, dir_hint="in"),
+            _shot(_pullback_cam(fp, 1.64, 1.0, 1.5, "out"), acts, [_fx_flash(0.0, 0.42, COL_GOLD, 0.28), _fx_ring(fp, 0.72, [0.02, 0.28], col=COL_GOLD, th=18, dur=0.75), _fx_burst(fp, 0.04, 48, -90, 220, 0.34, 0.25, 8, COL_GOLD)], hits=[[0.02, 0.34]], mark_kind="magic", mark_at=0.02, dir_hint="out"),
+            _shot(_wide_cam(1.0, 1.1, 0.5, 0.54, 0.5, 0.44), acts, [_fx_fall(28, 8, 0.12, side=-0.04, shape="petal", col=COL_GOLD), _fx_glow(fp, 0.22, COL_GOLD, 0.35)], dir_hint="up"),
+        ]
+    return [
+        _shot(_wide_cam(1.0, 1.1, 0.5, 0.56, fp[0], 0.44), acts, [_fx_glow(fp, 0.24, COL_GOLD, 0.38)], dir_hint="up"),
+        _shot(_near_cam(fp, 1.48, 1.78, 1.5, "snap"), acts, [_fx_flash(0.06, 0.38, COL_GOLD, 0.25), _fx_ring(fp, 0.48, [0.06], col=COL_GOLD, th=16, dur=0.65)], hits=[[0.06, 0.3]], mark_kind="magic", mark_at=0.06, focus_head=h0, dir_hint="in"),
+        _shot(_pullback_cam(fp, 1.54, 1.02, -1.0, "out"), acts, [_fx_fall(24, 7, 0.1, shape="petal", col=COL_GOLD)], dir_hint="out"),
+    ]
+
+
+def _r_loneliness(places, secs, lands, seed, tall, variant=None):
+    """Tiny distant figure in a large frame, slow drift away, quiet fade."""
+    p = _clean_places(places)
+    r = _rng(seed, "loneliness")
+    v = _v(seed, variant)
+    fp = _focus_pt(p, (0.5, 0.5))
+    h0 = _head_at(p["heads"], 0)
+    acts = _living_acts(p, r)
+    fx = [_fx_dark(0.28, keep=fp + [0.18]), _fx_fall(20, 5, 0.04, col=COL_ASH)]
+    if v == 0:
+        return [
+            _shot(_near_cam(fp, 1.52, 1.42, 0.0), acts, fx, hand=0.2, focus_head=h0, dir_hint="out"),
+            _shot(_wide_cam(1.08, 1.0, 0.5, 0.5, 0.5, 0.5), acts, [_fx_dark(0.36, keep=fp + [0.16]), _fx_fall(22, 5, 0.045, col=COL_ASH)], hand=0.18, dir_hint="out"),
+        ]
+    return [
+        _shot(_wide_cam(1.0, 1.05, 0.5, 0.5, 0.5, 0.52), acts, fx, hand=0.2, dir_hint="in"),
+        _shot(_near_cam(fp, 1.44, 1.7, 0.0), acts, fx, hand=0.2, focus_head=h0, dir_hint="in"),
+    ]
+
+
+def _r_time_passes(places, secs, lands, seed, tall, variant=None):
+    """Sweeping shadow across the scene, drifting weather, shifted re-entry."""
+    p = _clean_places(places)
+    r = _rng(seed, "time_passes")
+    v = _v(seed, variant)
+    fp = _focus_pt(p, (0.5, 0.48))
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_pan_cam([0.7, 0.5], [0.3, 0.48], 1.42, 0.0), acts, [_fx_shade(0.0, 2.2, 0.62, 1.3), _fx_fall(20, 5, 0.04, col=COL_DUST)], drift=0.32, hand=0.25, dir_hint="left"),
+            _shot(_wide_cam(1.0, 1.08, 0.5, 0.5, 0.5, 0.46), acts, [_fx_dark(0.18), _fx_fall(22, 5, -0.02, col=COL_DUST)], hand=0.25, dir_hint="in"),
+            _shot(_near_cam(fp, 1.45, 1.72, 0.0), acts, _place_lights(p, COL_WARM, 0.3, 0.25) or [_fx_glow(fp, 0.16, COL_WARM, 0.22)], hand=0.25, dir_hint="in"),
+        ]
+    return [
+        _shot(_wide_cam(1.0, 1.08, 0.5, 0.5, 0.5, 0.48), acts, [_fx_shade(0.0, 2.4, 0.58, 1.25)], hand=0.25, dir_hint="in"),
+        _shot(_pan_cam([0.3, 0.48], [0.7, 0.5], 1.44, 0.0), acts, [_fx_fall(22, 6, 0.1, side=-0.03, shape="petal", col=COL_ASH)], hand=0.25, dir_hint="right"),
+    ]
+
+
+def _r_door(places, secs, lands, seed, tall, variant=None):
+    """Wide doorway approach, handle/edge detail, burst open light + rumble."""
+    p = _clean_places(places)
+    r = _rng(seed, "door")
+    v = _v(seed, variant)
+    dt = _detail_pt(p, 0)
+    fp = _focus_pt(p, (0.5, 0.46))
+    acts = _living_acts(p, r)
+    if v == 0:
+        return [
+            _shot(_wide_cam(1.0, 1.1, 0.5, 0.5, dt[0], dt[1]), acts, [_fx_dark(0.28, keep=dt + [0.2])], dir_hint="in"),
+            _shot(_near_cam(dt, 1.46, 1.76, -1.0, "in"), acts, [_fx_glow(dt, 0.12, COL_WARM, 0.4, fl=0.4)], dir_hint="in"),
+            _shot([_cam_key(0.0, fp[0], fp[1], 1.44, 0.0, "io"), _cam_key(0.28, 0.5, 0.5, 1.04, 1.0, "snap"), _cam_key(1.0, 0.5, 0.5, 1.08, 0.0, "out")], acts, [_fx_flash(0.0, 0.44, COL_WARM, 0.28), _fx_ring(fp, 0.55, [0.02], col=COL_WARM, th=14, dur=0.6), _fx_burst(fp, 0.02, 32, -90, 160, 0.28, 0.35, 7, COL_DUST)], hits=[[0.02, 0.46]], rumble=[[0.0, 0.8, 0.045]], mark_kind="door", mark_at=0.02, dir_hint="out"),
+        ]
+    return [
+        _shot(_near_cam(dt, 1.7, 1.44, 1.0), acts, [_fx_dark(0.26, keep=dt + [0.18])], dir_hint="out"),
+        _shot(_wide_cam(1.0, 1.1, 0.5, 0.5, fp[0], fp[1]), acts, [_fx_flash(0.14, 0.42, COL_WHITE, 0.25), _fx_glow(fp, 0.22, COL_WARM, 0.48, t0=0.14)], hits=[[0.14, 0.44]], rumble=[[0.12, 0.85, 0.04]], mark_kind="door", mark_at=0.14, dir_hint="in"),
+    ]
+
+
+def _r_map_plan(places, secs, lands, seed, tall, variant=None):
+    """Overhead table/paper wide, crisp glide across detail, thoughtful face."""
+    p = _clean_places(places)
+    r = _rng(seed, "map_plan")
+    v = _v(seed, variant)
+    dt = _detail_pt(p, 0)
+    fp = _focus_pt(p, (0.5, 0.42))
+    h0 = _head_at(p["heads"], 0)
+    acts = _living_acts(p, r)
+    lfx = _place_lights(p, COL_WARM, 0.26, 0.25) or [_fx_fall(16, 4, -0.02, col=COL_DUST)]
+    if v == 0:
+        return [
+            _shot(_wide_cam(1.0, 1.08, 0.5, 0.5, dt[0], dt[1]), acts, lfx, hand=0.25, dir_hint="in"),
+            _shot(_pan_cam([max(0.22, dt[0] - 0.14), dt[1]], [min(0.78, dt[0] + 0.14), dt[1]], 1.5, 1.0), acts, [_fx_glow(dt, 0.12, COL_GOLD, 0.34)] + lfx, hand=0.25, dir_hint="right"),
+            _shot(_near_cam(fp, 1.44, 1.72, 0.0), ([_act_nod(h0, [0.35], 4.5, 0.5)] if h0 else []) + acts, lfx, hand=0.25, focus_head=h0, dir_hint="in"),
+        ]
+    return [
+        _shot(_near_cam(dt, 1.46, 1.74, -1.0), acts, [_fx_glow(dt, 0.14, COL_GOLD, 0.32)] + lfx, hand=0.25, dir_hint="in"),
+        _shot(_wide_cam(1.06, 1.0, 0.5, 0.46, 0.5, 0.52), acts, lfx, hand=0.25, dir_hint="out"),
+        _shot(_near_cam(fp, 1.48, 1.76, 1.0), acts, lfx, hand=0.25, focus_head=h0, dir_hint="in"),
+    ]
+
+
+def _r_last_look(places, secs, lands, seed, tall, variant=None):
+    """Quiet warm detail, long pull-back into the full painting, lingering glow."""
+    p = _clean_places(places)
+    r = _rng(seed, "last_look")
+    v = _v(seed, variant)
+    fp = _focus_pt(p, (0.5, 0.44))
+    h0 = _head_at(p["heads"], 0)
+    acts = _living_acts(p, r)
+    fx = [_fx_glow(fp, 0.18, COL_GOLD, 0.28, fl=0.2), _fx_fall(20, 5, -0.025, col=COL_DUST)]
+    if v == 0:
+        return [
+            _shot(_near_cam(fp, 1.5, 1.74, 0.0), ([_act_nod(h0, [0.55], 3.5, 0.7)] if h0 else []) + acts, fx, hand=0.22, focus_head=h0, dir_hint="in"),
+            _shot(_wide_cam(1.08, 1.0, 0.5, 0.48, 0.5, 0.5), acts, [_fx_dark(0.24, t0=0.4, fin=1.2, keep=fp + [0.22])] + fx, hand=0.18, dir_hint="out"),
+        ]
+    return [
+        _shot(_wide_cam(1.0, 1.08, 0.5, 0.5, fp[0], fp[1]), acts, fx, hand=0.2, dir_hint="in"),
+        _shot(_near_cam(fp, 1.72, 1.44, 0.0), acts, [_fx_dark(0.28, t0=0.3, fin=1.0, keep=fp + [0.18])] + fx, hand=0.18, focus_head=h0, dir_hint="out"),
+    ]
+
+
+RECIPES = {
+    "arrival": _r_arrival,
+    "towering": _r_towering,
+    "shock": _r_shock,
+    "disbelief": _r_disbelief,
+    "command": _r_command,
+    "begging": _r_begging,
+    "quiet_talk": _r_quiet_talk,
+    "joke_dry": _r_joke_dry,
+    "stare": _r_stare,
+    "blow": _r_blow,
+    "fall": _r_fall,
+    "splash": _r_splash,
+    "storm": _r_storm,
+    "magic_out": _r_magic_out,
+    "reveal_behind": _r_reveal_behind,
+    "crowd_reacts": _r_crowd_reacts,
+    "chase": _r_chase,
+    "hiding": _r_hiding,
+    "fear_dark": _r_fear_dark,
+    "power_grows": _r_power_grows,
+    "thing_found": _r_thing_found,
+    "tenderness": _r_tenderness,
+    "grief": _r_grief,
+    "triumph": _r_triumph,
+    "loneliness": _r_loneliness,
+    "time_passes": _r_time_passes,
+    "door": _r_door,
+    "map_plan": _r_map_plan,
+    "last_look": _r_last_look,
+}
+
+RECIPE_VARIANTS = {name: 2 for name in RECIPES}
+
+
+# ------------------------------------------------------------------ plain() fallback (no places needed)
+def _image_focus(source, seed):
+    """Find the brightest and busiest spot in an image file/array/PIL image, or seeded safe point."""
+    try:
+        if source is None:
+            raise ValueError("none")
+        import numpy as np
+        arr = None
+        if hasattr(source, "shape") and len(source.shape) >= 2:
+            arr = np.asarray(source, dtype=np.float32)
+        elif isinstance(source, str):
+            try:
+                import cv2
+                im = cv2.imread(source)
+                if im is not None:
+                    arr = im.astype(np.float32)
+            except Exception:
+                pass
+            if arr is None:
+                from PIL import Image
+                arr = np.asarray(Image.open(source).convert("RGB"), dtype=np.float32)
+        if arr is not None and arr.size > 0:
+            if arr.ndim == 3:
+                gray = arr[..., :3].mean(axis=2)
+            else:
+                gray = arr
+            h, w = gray.shape[:2]
+            gy, gx = 6, 8
+            best = (-1.0, 0.5, 0.45)
+            for iy in range(1, gy - 1):
+                for ix in range(1, gx - 1):
+                    y0, y1 = iy * h // gy, (iy + 1) * h // gy
+                    x0, x1 = ix * w // gx, (ix + 1) * w // gx
+                    tile = gray[y0:y1, x0:x1]
+                    if tile.size < 4:
+                        continue
+                    luma = float(tile.mean()) / 255.0
+                    busy = float(tile.std()) / 128.0
+                    score = 0.55 * busy + 0.45 * luma
+                    if score > best[0]:
+                        best = (score, (ix + 0.5) / gx, (iy + 0.5) / gy)
+            return [round(best[1], 4), round(best[2], 4)]
+    except Exception:
+        pass
+    # PIL-only fallback when numpy is absent
+    try:
+        if isinstance(source, str):
+            from PIL import Image
+            im = Image.open(source).convert("L").resize((48, 36))
+            px = list(im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata())
+            w, h = 48, 36
+            best = (-1.0, 0.5, 0.45)
+            for iy in range(1, 5):
+                for ix in range(1, 7):
+                    vals = [px[(iy * 6 + dy) * w + (ix * 6 + dx)] for dy in range(6) for dx in range(6)]
+                    mean = sum(vals) / len(vals)
+                    var = sum((v - mean) ** 2 for v in vals) / len(vals)
+                    score = 0.55 * (math.sqrt(var) / 128.0) + 0.45 * (mean / 255.0)
+                    if score > best[0]:
+                        best = (score, (ix + 0.5) / 8.0, (iy + 0.5) / 6.0)
+            return [round(best[1], 4), round(best[2], 4)]
+    except Exception:
+        pass
+    r = _rng(seed, "plain_focus")
+    return [round(r.uniform(0.32, 0.68), 4), round(r.uniform(0.34, 0.62), 4)]
+
+
+def plain(places_or_none, secs, seed, tall=False):
+    """A strong fallback telling with no reliable places: wide, near brightest/busiest, wide from elsewhere."""
+    p = _clean_places(places_or_none) if isinstance(places_or_none, dict) else _clean_places({})
+    fp = p.get("focus") or _image_focus(p.get("image") if p.get("image") is not None else places_or_none if isinstance(places_or_none, str) else None, seed)
+    r = _rng(seed, "plain")
+    alt_x = round(_clamp(1.0 - fp[0], 0.28, 0.72), 4)
+    alt_y = round(_clamp(1.0 - fp[1], 0.34, 0.66), 4)
+    acts = _living_acts(p, r)
+    air = [_fx_fall(22, 5, -0.028, side=-0.02, col=COL_DUST, seed=r.randint(1, 999))]
+    glow = [_fx_glow(fp, 0.2, COL_WARM, 0.28, fl=0.22)]
+    raw = [
+        _shot(_wide_cam(1.0, 1.08, 0.5, 0.5, fp[0], fp[1]), acts, air + glow, hand=0.35, dir_hint="in"),
+        _shot(_near_cam(fp, 1.46, 1.74, -1.0 if r.random() < 0.5 else 1.0), acts, air + [_fx_glow(fp, 0.16, COL_GOLD, 0.32, fl=0.3)], hand=0.35, dir_hint="in"),
+        _shot(_wide_cam(1.08, 1.0, alt_x, alt_y, 0.5, 0.5), acts, air + [_fx_shade(0.0, max(0.8, secs), 0.22)], hand=0.3, dir_hint="out"),
+    ]
+    return _finalize_shots(raw, p, secs, None, seed, tall, quiet=True)
+
+
+# ------------------------------------------------------------------ answer parsing & mending
+def _strip_json_fences(raw):
+    s = str(raw or "").strip()
+    m = re.search(r"```(?:json)?\s*(.*?)```", s, re.S | re.I)
+    if m:
+        s = m.group(1).strip()
+    # Fix trailing commas before ] or }
+    s = re.sub(r",\s*([}\]])", r"\1", s)
+    return s
+
+
+def _mend_recipe(name, fallback=None):
+    raw = re.sub(r"[^a-z0-9_]+", "_", str(name or "").strip().lower()).strip("_")
+    if not raw:
+        return fallback
+    if raw in RECIPES:
+        return raw
+    if raw in _RECIPE_ALIASES:
+        return _RECIPE_ALIASES[raw]
+    hit = difflib.get_close_matches(raw, list(RECIPES) + list(_RECIPE_ALIASES), n=1, cutoff=0.6)
+    if hit:
+        h = hit[0]
+        return h if h in RECIPES else _RECIPE_ALIASES[h]
+    return fallback
+
+
+def _mend_who(name, known):
+    raw = str(name or "").strip()
+    if not raw:
+        return ""
+    if not known:
+        return raw
+    by_low = {k.casefold(): k for k in known}
+    if raw.casefold() in by_low:
+        return by_low[raw.casefold()]
+    # Strip punctuation/titles
+    clean = re.sub(r"[^a-z0-9 ]+", "", raw.casefold()).strip()
+    for k in known:
+        if re.sub(r"[^a-z0-9 ]+", "", k.casefold()).strip() == clean:
+            return k
+    hit = difflib.get_close_matches(raw.casefold(), list(by_low), n=1, cutoff=0.58)
+    return by_low[hit[0]] if hit else raw
+
+
+def _mend_fault(fault):
+    raw = re.sub(r"[^a-z0-9_]+", "_", str(fault or "").strip().lower()).strip("_")
+    if raw in FAULTS:
+        return raw
+    hit = difflib.get_close_matches(raw, [f for f in FAULTS if f], n=1, cutoff=0.6)
+    return hit[0] if hit else ("broken" if raw else "")
+
+
+def _known_names(scene):
+    names = []
+    if not isinstance(scene, dict):
+        return names
+    for k in ("cast", "people", "who"):
+        val = scene.get(k)
+        if isinstance(val, str) and val.strip():
+            names.append(val.strip())
+        elif isinstance(val, (list, tuple)):
+            for x in val:
+                if isinstance(x, str) and x.strip():
+                    names.append(x.strip())
+                elif isinstance(x, dict) and str(x.get("name") or x.get("who") or "").strip():
+                    names.append(str(x.get("name") or x.get("who")).strip())
+    for h in scene.get("heads") or ():
+        if isinstance(h, dict) and str(h.get("who") or "").strip():
+            names.append(str(h["who"]).strip())
+    return list(dict.fromkeys(names))
+
+
+def _scene_id(scene, idx=0):
+    if isinstance(scene, dict):
+        return str(scene.get("scene") or scene.get("id") or f"s{idx + 1:03d}")
+    return str(scene or f"s{idx + 1:03d}")
+
+
+def _clean_item(raw, scene):
+    if not isinstance(raw, dict):
+        return None
+    known = _known_names(scene)
+    ok_raw = raw.get("ok", True)
+    if isinstance(ok_raw, str):
+        ok = ok_raw.strip().lower() in ("true", "yes", "ok", "1", "good")
+    elif isinstance(ok_raw, (int, float)) and not isinstance(ok_raw, bool):
+        ok = bool(ok_raw)
+    else:
+        ok = bool(ok_raw)
+    fault = _mend_fault(raw.get("fault")) if not ok else ""
+    heads = []
+    for i, h in enumerate(raw.get("heads") or () if isinstance(raw.get("heads"), (list, tuple)) else ()):
+        nh = _norm_head(h, i)
+        if nh is not None:
+            nh["who"] = _mend_who(nh["who"], known) or f"P{i + 1}"
+            heads.append(nh)
+    speaks_map = {}
+    sp_raw = raw.get("speaks")
+    if isinstance(sp_raw, list):
+        for entry in sp_raw:
+            if not isinstance(entry, dict):
+                continue
+            who = _mend_who(entry.get("who"), known)
+            spans = []
+            for s in entry.get("at") or entry.get("spans") or () if isinstance(entry.get("at") or entry.get("spans"), list) else ():
+                if isinstance(s, (list, tuple)) and len(s) >= 2 and _is_num(s[0]) and _is_num(s[1]):
+                    a, b = max(0.0, float(s[0])), max(0.0, float(s[1]))
+                    if b > a + 0.02:
+                        spans.append([round(a, 3), round(b, 3)])
+            if who and spans:
+                speaks_map.setdefault(who.casefold(), []).extend(spans)
+    for h in heads:
+        extra = speaks_map.get(h["who"].casefold())
+        if extra:
+            h["speaks"] = sorted(h["speaks"] + extra)
+    places = _clean_places({
+        "heads": heads,
+        "hands": raw.get("hands") if isinstance(raw.get("hands"), (list, tuple)) else [],
+        "hangs": raw.get("hangs") if isinstance(raw.get("hangs"), (list, tuple)) else [],
+        "water": raw.get("water") if isinstance(raw.get("water"), (list, tuple)) else [],
+        "lights": raw.get("lights") if isinstance(raw.get("lights"), (list, tuple)) else [],
+        **({"pic_w": raw["pic_w"]} if _is_num(raw.get("pic_w")) else {}),
+    })
+    second = _mend_recipe(raw.get("second"), None)
+    recipe = _mend_recipe(raw.get("recipe"), second)
+    if second == recipe:
+        second = None
+    land = str(raw.get("land") or "").strip()[:40]
+    return {
+        "id": str(raw.get("id") or _scene_id(scene)),
+        "ok": ok,
+        "fault": fault,
+        "heads": places["heads"],
+        "hands": places["hands"],
+        "hangs": places["hangs"],
+        "water": places["water"],
+        "lights": places["lights"],
+        "recipe": recipe,
+        "second": second,
+        "land": land,
+        "speaks": speaks_map,
+        "plain": (not ok) or (recipe is None and not places["heads"]),
+    }
+
+
+def read(answer, scenes):
+    """Parse and mend a reader answer for a list of scenes. Never raises, never re-asks."""
+    scene_list = list(scenes or ())
+    parsed = None
+    if isinstance(answer, str):
+        txt = _strip_json_fences(answer)
+        try:
+            parsed = json.loads(txt)
+        except Exception:
+            # Try extracting the outermost JSON object or array
+            m = re.search(r"(\{.*\}|\[.*\])", txt, re.S)
+            if m:
+                try:
+                    parsed = json.loads(m.group(1))
+                except Exception:
+                    parsed = None
+    elif isinstance(answer, (dict, list)):
+        parsed = answer
+
+    items = []
+    if isinstance(parsed, dict):
+        if isinstance(parsed.get("items"), list):
+            items = parsed["items"]
+        elif isinstance(parsed.get("paintings"), list):
+            items = parsed["paintings"]
+        elif "recipe" in parsed or "heads" in parsed or "id" in parsed:
+            items = [parsed]
+        else:
+            # Map of id -> item dict
+            for k, v in parsed.items():
+                if isinstance(v, dict):
+                    items.append(dict(v, id=v.get("id", k)))
+    elif isinstance(parsed, list):
+        items = parsed
+
+    by_id = {}
+    for pos, it in enumerate(items):
+        if isinstance(it, dict):
+            key = str(it.get("id") if it.get("id") is not None else "")
+            if key:
+                by_id[key.casefold()] = it
+            by_id[f"__pos_{pos}"] = it
+
+    out = {}
+    for idx, sc in enumerate(scene_list):
+        sid = _scene_id(sc, idx)
+        raw = by_id.get(sid.casefold())
+        if raw is None and len(items) == len(scene_list) and idx < len(items):
+            raw = items[idx]
+        if raw is None:
+            raw = by_id.get(str(idx + 1)) or by_id.get(str(idx))
+        cleaned = _clean_item(raw, sc)
+        if cleaned is None:
+            out[sid] = {
+                "id": sid, "ok": False, "fault": "broken",
+                "heads": [], "hands": [], "hangs": [], "water": [], "lights": [],
+                "recipe": None, "second": None, "land": "", "speaks": {}, "plain": True,
+            }
+        else:
+            cleaned["id"] = sid
+            out[sid] = cleaned
+    return out
+
+
+# ------------------------------------------------------------------ law enforcement & assembly
+def _resolve_land_sec(scene, ans, secs):
+    """Resolve a landing word or numeric second into a frame-snapped scene second."""
+    if _is_num(scene.get("lands")):
+        return _snap_t(_clamp(float(scene["lands"]), 0.0, max(0.0, secs - 0.05)))
+    land = str((ans or {}).get("land") or scene.get("land") or "").strip().casefold()
+    land_clean = re.sub(r"[^a-z0-9']+", "", land)
+    if land_clean:
+        for w in scene.get("words") or ():
+            if isinstance(w, dict):
+                tok = re.sub(r"[^a-z0-9']+", "", str(w.get("w") or w.get("word") or "").casefold())
+                t = w.get("s", w.get("t", w.get("start")))
+                if tok == land_clean and _is_num(t):
+                    return _snap_t(_clamp(float(t), 0.0, max(0.0, secs - 0.05)))
+            elif isinstance(w, (list, tuple)) and len(w) >= 2 and _is_num(w[1]):
+                tok = re.sub(r"[^a-z0-9']+", "", str(w[0]).casefold())
+                if tok == land_clean:
+                    return _snap_t(_clamp(float(w[1]), 0.0, max(0.0, secs - 0.05)))
+    return None
+
+
+def _choose_recipe(ans, scene, last=(), seed=""):
+    """Pick a recipe obeying Law 8 (no recipe twice in a row against last two)."""
+    banned = {str(x) for x in (last or ())[-2:] if x}
+    primary = _mend_recipe((ans or {}).get("recipe") or scene.get("recipe"), None)
+    second = _mend_recipe((ans or {}).get("second") or scene.get("second"), None)
+    for cand in (primary, second):
+        if cand and cand in RECIPES and cand not in banned:
+            return cand
+    pool = [name for name in RECIPE_FALLBACK_ORDER if name not in banned]
+    if not pool:
+        pool = list(RECIPE_FALLBACK_ORDER)
+    return _rng(seed, "recipe_pick").choice(pool)
+
+
+def _enforce_mouths(acts, heads, shot_t0, shot_t1):
+    """Law 6: remove any talk act that lacks a matching speaks interval; add valid ones."""
+    out = [a for a in acts if a.get("k") != "flat" or not (isinstance(a.get("w"), list) and a["w"] and a["w"][0] == "talk")]
+    for h in heads:
+        mouth = h.get("mouth")
+        if not mouth:
+            continue
+        for sp in h.get("speaks") or ():
+            a, b = max(shot_t0, float(sp[0])), min(shot_t1, float(sp[1]))
+            if b - a > 0.06:
+                out.append(_act_talk(mouth, a - shot_t0, b - shot_t0))
+    return out
+
+
+def _cap_flashes(shots, starts):
+    """Law 10: at most FLASH_MAX_PER_S (3) flashes in any rolling 1.0 s window across the scene."""
+    kept_times = []
+    for sh, st in zip(shots, starts):
+        new_fx = []
+        for f in sh["fx"]:
+            if f.get("k") != "flash":
+                new_fx.append(f)
+                continue
+            gt = st + float(f.get("t", 0.0))
+            recent = [x for x in kept_times if gt - 1.0 < x <= gt + 1e-6]
+            if len(recent) >= FLASH_MAX_PER_S or (kept_times and abs(gt - kept_times[-1]) < FLASH_GAP_S):
+                continue
+            kept_times.append(gt)
+            new_fx.append(f)
+        sh["fx"] = new_fx
+
+
+def _schedule_blinks(shots, starts, durs, heads, asp, seed):
+    """Law 6: faces larger than 1/6 of frame height blink every 2.5 to 4.0 s, never on a hit."""
+    if not heads:
+        return
+    r = _rng(seed, "blink")
+    total = sum(durs)
+    for h in heads:
+        t = r.uniform(0.35, min(BLINK_MAX_S, max(0.5, total - BLINK_DUR_S)))
+        while t + BLINK_DUR_S <= total + 1e-6:
+            si = 0
+            for i in range(len(starts)):
+                if starts[i] <= t < starts[i] + durs[i]:
+                    si = i
+                    break
+            placed = False
+            # Try preferred shot first, then nudging clear of hits/cut boundaries
+            for cand_i in [si] + [j for j in range(len(shots)) if j != si]:
+                sh = shots[cand_i]
+                z = max(float(k[3]) for k in sh["cam"])
+                if 2.0 * h["r"] * z * asp <= BLINK_HEAD_MIN_H:
+                    continue
+                hi = durs[cand_i] - BLINK_DUR_S - 0.02
+                if hi < 0.04:
+                    continue
+                base = _clamp(t - starts[cand_i], 0.04, hi)
+                offsets = (0.0, 0.3, -0.3, 0.55, -0.55, 0.85, -0.85, 1.2, -1.2)
+                for off in offsets:
+                    lt = _snap_t(_clamp(base + off, 0.04, hi))
+                    if lt + BLINK_DUR_S > durs[cand_i] + 1e-6:
+                        continue
+                    hit_near = any(abs(lt - float(ht[0])) < BLINK_HIT_CLEAR_S for ht in sh.get("hits") or ())
+                    if not hit_near and all(abs(lt - bt) > 0.4 for bt in sh["blink"]):
+                        sh["blink"].append(lt)
+                        placed = True
+                        break
+                if placed:
+                    break
+            t += r.uniform(BLINK_MIN_S, BLINK_MAX_S)
+    for sh in shots:
+        sh["blink"].sort()
+
+
+LONG_S, SHOTS_MOST = 2.5, 4      # a shot that stands longer is told in two, as film one does (1.76 s a shot)
+
+
+def _split_long(pool, durs, heads, lands, land_idx):
+    """Every too long shot becomes two: the same, then somebody else from near (or the whole again where nobody else is)."""
+    i = 0
+    while i < len(durs) and len(durs) < SHOTS_MOST:
+        at = sum(durs[:i])
+        half = _snap_t(at + durs[i] * 0.52) - at
+        here = lands is not None and i == land_idx and lands - at > half - 0.1
+        if durs[i] <= LONG_S or min(half, durs[i] - half) < SHOT_MIN_S or here or pool[i].get("to"):
+            i += 1
+            continue
+        old = pool[i]
+        near = min(float(k[3]) for k in old["cam"]) >= 1.35
+        f = old.get("_focus_head")
+        others = [h for h in heads if f is None or h["who"] != f["who"]]
+        if near and f is None and heads and i == 0:
+            others = heads[1:]      # the first one is shown by the shot itself
+        new = copy.deepcopy(old)
+        if others:
+            h = others[0]
+            new["cam"], new["_focus_head"] = _near_cam(h["at"], 1.62, 1.46), h
+        elif near:
+            new["cam"], new["_focus_head"] = _wide_cam(1.08, 1.0), None
+        else:
+            new["cam"] = _opposite_cam(new["cam"])
+        new["hits"], new["rumble"], new["whip"], new["_mark_kind"] = [], [], 0, None
+        new["fx"] = [x for x in new["fx"] if x.get("k") not in ("flash", "ring", "burst", "lines", "bolt")]
+        pool.insert(i + 1, new)
+        durs[i:i + 1] = [round(half, 4), round(durs[i] - half, 4)]
+        i += 2
+
+
+def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=False, last_dirs=()):
+    """Apply all 10 laws to a recipe's draft shots and emit contract shots + marks."""
+    asp = _asp(tall)
+    z_max = _z_max(places, tall)
+    heads = places["heads"]
+    r = _rng(seed, "finalize")
+
+    # Decide durations obeying Law 1 and Law 7
+    weights = []
+    for sh in raw_shots:
+        d = sh.get("_dur_w")
+        weights.append(float(d) if _is_num(d) else 1.0)
+    marked = next((i for i, sh in enumerate(raw_shots) if sh.get("_mark_kind") in MARK_KINDS), None) if not quiet else None
+    durs, land_idx = _timing_plan(secs, weights, lands, quiet=quiet, deed=marked)
+
+    # Match shot list length to durs
+    pool = [copy.deepcopy(x) for x in raw_shots] if raw_shots else [_shot(_wide_cam())]
+    while len(pool) < len(durs):
+        src = copy.deepcopy(pool[-1])
+        src["cam"] = _opposite_cam(src["cam"])
+        pool.append(src)
+    if marked is not None and land_idx is not None and marked != land_idx and land_idx < len(durs):
+        pool[marked], pool[land_idx] = pool[land_idx], pool[marked]      # the word comes in another shot: the deed's shot goes there
+    pool = pool[:len(durs)]
+    _split_long(pool, durs, heads, lands, land_idx)
+    if land_idx is not None and lands is not None:
+        land_idx = max(i for i in range(len(durs)) if sum(durs[:i]) <= _snap_t(lands) + 1e-6)
+
+    starts = []
+    acc = 0.0
+    for d in durs:
+        starts.append(round(acc, 4))
+        acc += d
+
+    # Clamp cameras & enforce Laws 1, 2, 3, 8 (directions), 10 (child/adult)
+    dir_hist = list(last_dirs or ())[-2:]
+    alt_dirs = ["in", "out", "right", "left", "up", "down"]
+    prev_end = None
+    out_shots = []
+    marks = []
+
+    for i, (sh, st, dur) in enumerate(zip(pool, starts, durs)):
+        fhead = sh.get("_focus_head")
+        cam = [list(k) for k in (sh.get("cam") or _wide_cam())]
+        says = _speaker(heads, st, st + dur)
+        if says is not None and min(k[3] for k in cam) >= 1.35 and (fhead is None or fhead["who"] != says["who"]) and sh.get("_mark_kind") is None:
+            fhead = says      # whoever speaks is looked at
+            cam = [[k[0], says["at"][0], says["at"][1], *k[3:]] for k in cam]
+        if i == 0 and fhead is None and heads and min(k[3] for k in cam) >= 1.35:
+            fhead = heads[0]      # a scene never opens on a hand or a post: first somebody
+            cam = [[k[0], fhead["at"][0], fhead["at"][1], *k[3:]] for k in cam]
+        cam = [_clamp_cam_key(k, asp, z_max) for k in _nearer(cam, fhead, asp, z_max)]
+        if len(cam) < 2:
+            cam = [cam[0], _clamp_cam_key([1.0, cam[0][1], cam[0][2], min(z_max, cam[0][3] * 1.08), cam[0][4], "io"], asp, z_max)]
+        cam[0][0] = 0.0
+        cam[-1][0] = 1.0
+
+        # Avoid 3 equal camera directions in a row
+        cur_dir = cam_direction(cam)
+        if len(dir_hist) >= 2 and dir_hist[-1] == dir_hist[-2] == cur_dir:
+            for cand_dir in alt_dirs:
+                if cand_dir != cur_dir:
+                    trial = _shift_cam_dir(cam, cand_dir, asp, z_max)
+                    if cam_direction(trial) != cur_dir:
+                        cam = trial
+                        cur_dir = cam_direction(cam)
+                        break
+
+        # Safe camera key projection (Laws 1, 2, 3, 10)
+        safe_cam = []
+        for ki, k in enumerate(cam):
+            need_diff = (ki == 0 and i > 0 and prev_end is not None)
+            sk = _safe_key(k, heads, asp, z_max, prev_end=prev_end if need_diff else None, need_diff=need_diff, focus_head=fhead)
+            if ki == 0 and i > 0 and prev_end is not None and not _differs(prev_end, sk):
+                # Force a contrasting zoom/pan from the previous shot's end key
+                target_z = Z_MIN if prev_end[3] >= 1.32 else _clamp(max(1.42, prev_end[3] * 1.38), Z_MIN, z_max)
+                alt_k = _cam_key(0.0, sk[1], sk[2], target_z, sk[4], sk[5])
+                sk = _safe_key(alt_k, heads, asp, z_max, prev_end=prev_end, need_diff=True, focus_head=fhead)
+            safe_cam.append(sk)
+        # Keep direction non-repeating after safety clamp
+        cur_dir = cam_direction(safe_cam)
+        if len(dir_hist) >= 2 and dir_hist[-1] == dir_hist[-2] == cur_dir:
+            # Flip endpoints gently inside the safe zoom range
+            flipped = _opposite_cam(safe_cam)
+            if cam_direction(flipped) != cur_dir and _cut_heads_count(flipped[0], heads, asp) == 0:
+                safe_cam = flipped
+                cur_dir = cam_direction(safe_cam)
+            else:
+                safe_cam[-1] = _clamp_cam_key(
+                    [1.0, safe_cam[-1][1], safe_cam[-1][2], Z_MIN if safe_cam[0][3] > 1.25 else min(z_max, safe_cam[0][3] + 0.14), safe_cam[-1][4], "io"],
+                    asp, z_max,
+                )
+                cur_dir = cam_direction(safe_cam)
+
+        dir_hist.append(cur_dir)
+        prev_end = safe_cam[-1]
+
+        # Clamp/guard acts (Law 4 + Law 6)
+        acts = _guard_acts(sh.get("acts") or [], asp, dur, heads)
+        acts = _enforce_mouths(acts, heads, st, st + dur)
+
+        # Clamp fx times into shot
+        fx = []
+        for f in sh.get("fx") or ():
+            fc = copy.deepcopy(f)
+            if "t" in fc:
+                if isinstance(fc["t"], list):
+                    fc["t"] = [_snap_t(_clamp(x, 0.0, max(0.0, dur - 0.04))) for x in fc["t"]]
+                elif _is_num(fc["t"]):
+                    fc["t"] = _snap_t(_clamp(fc["t"], 0.0, max(0.0, dur - 0.04)))
+            if "t0" in fc and _is_num(fc["t0"]) and fc["t0"] >= 0:
+                fc["t0"] = _snap_t(_clamp(fc["t0"], 0.0, max(0.0, dur - 0.04)))
+            if "t1" in fc and _is_num(fc["t1"]) and fc["t1"] < 90:
+                fc["t1"] = _snap_t(_clamp(fc["t1"], 0.05, dur))
+            fx.append(fc)
+
+        hits = [[_snap_t(_clamp(ht[0], 0.0, max(0.0, dur - 0.04))), round(float(ht[1]), 3)] for ht in (sh.get("hits") or ()) if len(ht) >= 2]
+        rumble = [[_snap_t(_clamp(rb[0], 0.0, max(0.0, dur - 0.05))), _snap_t(_clamp(rb[1], 0.05, dur)), round(float(rb[2]), 3)] for rb in (sh.get("rumble") or ()) if len(rb) >= 3]
+        to = copy.deepcopy(sh.get("to")) if isinstance(sh.get("to"), dict) else None
+
+        # Law 5: never only a slow zoom
+        if not acts and not fx and to is None:
+            fx.append(_fx_fall(18, 5, -0.025, col=COL_DUST, seed=r.randint(1, 999)))
+
+        # Law 7: land mark, hit, ring and flash on exact landing frame
+        # ... but only a deed has one: on a quiet word the cut alone lands
+        deed = sh.get("_mark_kind") if not quiet and sh.get("_mark_kind") in MARK_KINDS else None
+        if land_idx is not None and i == land_idx and lands is not None and deed:
+            lt = _snap_t(_clamp(lands - st, 0.0, max(0.0, dur - 0.04)))
+            mk_kind = deed
+            marks.append({"t": _snap_t(st + lt), "kind": mk_kind})
+            if not any(abs(h[0] - lt) <= 1e-3 for h in hits):
+                hits.append([lt, 0.36])
+                hits.sort()
+            if not any(f.get("k") in ("flash", "ring", "burst") for f in fx):
+                fx.append(_fx_ring(_focus_pt(places), 0.34, [lt], col=COL_GOLD, dur=0.55, th=12))
+            else:
+                # Snap the primary flash/ring onto the exact landing frame
+                for f in fx:
+                    if f.get("k") == "flash":
+                        f["t"] = lt
+                        break
+                    if f.get("k") == "ring" and isinstance(f.get("t"), list) and f["t"]:
+                        f["t"][0] = lt
+                        break
+        elif sh.get("_mark_kind") in MARK_KINDS and _is_num(sh.get("_mark_at")):
+            mt = _snap_t(st + _clamp(float(sh["_mark_at"]), 0.0, max(0.0, dur - 0.04)))
+            marks.append({"t": mt, "kind": sh["_mark_kind"]})
+
+        out_shots.append({
+            "at": _snap_t(st),
+            "cam": safe_cam,
+            "acts": acts,
+            "fx": fx,
+            "hits": hits,
+            "rumble": rumble,
+            "whip": int(sh.get("whip") or 0),
+            "blink": [],
+            "to": to,
+        })
+
+    _cap_flashes(out_shots, starts)
+    _schedule_blinks(out_shots, starts, durs, heads, asp, seed)
+    marks.sort(key=lambda m: m["t"])
+    return out_shots, marks
+
+
+# ------------------------------------------------------------------ public API: plan()
+def plan(scene, answer, last=(), last_dirs=()):
+    """Build the OWN_MOVE contract JSON for one scene with all laws enforced."""
+    sc = scene if isinstance(scene, dict) else {"scene": str(scene or "s001"), "secs": 4.0}
+    sid = str(sc.get("scene") or sc.get("id") or "s001")
+    pic = str(sc.get("pic") or f"fields/{sid}.png")
+    pic2 = sc.get("pic2") if sc.get("pic2") else None
+    secs = max(0.5, float(sc.get("secs") or 4.0))
+    tall = bool(sc.get("tall", False))
+
+    # Accept either a raw answer string/dict, a read() map, or a cleaned item dict
+    ans = None
+    if isinstance(answer, dict) and sid in answer and isinstance(answer[sid], dict):
+        ans = answer[sid]
+    elif isinstance(answer, dict) and ("heads" in answer or "recipe" in answer or "ok" in answer):
+        ans = _clean_item(answer, sc)
+    elif answer is not None:
+        ans = read(answer, [sc]).get(sid)
+
+    if ans is None:
+        ans = _clean_item(None, sc) or {"ok": False, "plain": True, "heads": [], "hands": [], "hangs": [], "water": [], "lights": [], "recipe": None, "second": None, "land": ""}
+
+    # Merge scene-supplied places/speaks if reader omitted them
+    places = _clean_places({
+        "heads": ans.get("heads") or sc.get("heads") or [],
+        "hands": ans.get("hands") or sc.get("hands") or [],
+        "hangs": ans.get("hangs") or sc.get("hangs") or [],
+        "water": ans.get("water") or sc.get("water") or [],
+        "lights": ans.get("lights") or sc.get("lights") or [],
+        **({"pic_w": sc["pic_w"]} if _is_num(sc.get("pic_w")) else {}),
+        **({"focus": sc["focus"]} if sc.get("focus") else {}),
+        **({"image": sc["image"]} if sc.get("image") is not None else {}),
+    })
+    if sc.get("speaks") and isinstance(sc["speaks"], dict):
+        for h in places["heads"]:
+            sp = sc["speaks"].get(h["who"]) or sc["speaks"].get(h["who"].casefold())
+            if isinstance(sp, list):
+                h["speaks"] = sorted(h["speaks"] + [[round(float(a), 3), round(float(b), 3)] for a, b in sp if b > a])
+
+    lands = _resolve_land_sec(sc, ans, secs)
+    recipe_name = _choose_recipe(ans, sc, last=last, seed=sid)
+    variant = _v(sid, sc.get("variant"))
+
+    if ans.get("plain") or not ans.get("ok", True):
+        raw_shots = [
+            _shot(s["cam"], s["acts"], s["fx"], s["hits"], s["rumble"], s["whip"], s["to"], dir_hint=cam_direction(s["cam"]))
+            for s in plain(places, secs, sid, tall=tall)[0]
+        ]
+        recipe_used = "plain"
+    else:
+        raw_shots = RECIPES[recipe_name](places, secs, lands, sid, tall, variant=variant)
+        recipe_used = recipe_name
+
+    # If a second painting exists for a transition shot, attach it safely
+    if pic2 and len(raw_shots) >= 2 and raw_shots[1].get("to") is None:
+        raw_shots[1]["to"] = {"pic": pic2, "t": 0.1, "dur": 0.55, "how": "ring", "at": _focus_pt(places)}
+
+    quiet = recipe_name in QUIET_RECIPES
+    shots, marks = _finalize_shots(raw_shots, places, secs, lands, sid, tall=tall, quiet=quiet, last_dirs=last_dirs)
+
+    heads_out = [
+        {
+            "who": h["who"],
+            "at": h["at"],
+            "r": h["r"],
+            "mouth": h["mouth"],
+            "speaks": h["speaks"],
+        }
+        for h in places["heads"]
+    ]
+    return {
+        "scene": sid,
+        "pic": pic,
+        "pic2": pic2,
+        "secs": round(secs, 4),
+        "tall": tall,
+        "heads": heads_out,
+        "shots": shots,
+        "marks": marks,
+        "recipe": recipe_used,
+        "variant": variant,
+    }
+
+
+__all__ = [
+    "FPS", "WIDE_SIZE", "TALL_SIZE", "SHOT_MIN_S", "SHOT_MAX_S", "QUIET_LAST_MAX_S",
+    "SIZE_DIFF_MIN", "CENTER_DIFF_MIN", "SHARP_MIN_PX", "Z_MIN", "Z_MAX_DEFAULT",
+    "FOLD_MIN", "ACT_MIN_SHARE", "BLINK_HEAD_MIN_H", "BLINK_MIN_S", "BLINK_MAX_S",
+    "CUT_BEFORE_LAND_FRAMES", "FLASH_MAX_PER_S", "MAX_ANSWER_TOKENS",
+    "ORDER", "SCHEMA", "RECIPES", "RECIPE_VARIANTS", "MARK_KINDS", "EASE_WORDS",
+    "cam_direction", "read", "plain", "plan",
+]

@@ -169,13 +169,13 @@ def test_in_every_shot_a_body_acts_and_rain_hides_nothing():
 
 
 def test_only_a_face_comes_nearer_than_the_painting_bears_and_not_for_long():
-    near = lambda **k: OM.mended(told_shot(z=4.0, **k), 2752)["shots"][0]["cam"][0][3]
-    assert near(r=.02) == pytest.approx(2752 * 2 / 1920, abs=.01) and near(r=.03, secs=2.0) == 4.0 and near(r=.03, secs=3.0) < 3
+    near = lambda **k: OM.mended(told_shot(z=4.0, **k), 1672)["shots"][0]["cam"][0][3]
+    assert near(r=.02) == pytest.approx(1672 * 3.2 / 1920, abs=.01) and near(r=.03, secs=2.0) == 4.0 and near(r=.03, secs=3.0) < 3
 
 
 def test_a_big_face_stands_nearly_still():
     acts = [{"k": "turn", "head": [.5, .4, .1], "at": [.5, .4], "deg": -9}, {"k": "pull", "at": [.5, .42]}, {"k": "pull", "at": [.8, .8]}]
-    s = OM.mended(told_shot(z=2.0, r=.1, acts=acts), 2752)["shots"][0]; assert [(a["k"], a.get("deg")) for a in s["acts"]] == [("turn", -4.0), ("pull", None)] and s["acts"][1]["at"] == [.8, .8]
+    s = OM.mended(told_shot(z=2.0, r=.1, acts=acts), 2752)["shots"][0]; assert [(a["k"], a.get("deg")) for a in s["acts"]] == [("turn", -6.0), ("pull", None)] and s["acts"][1]["at"] == [.8, .8]
     assert OM.mended({"secs": 2, "shots": [{"cam": [["x"]]}, 7]}, 2752)["mended"] == 0      # what it cannot read it leaves
 
 
@@ -187,6 +187,16 @@ def test_no_letter_of_ours_lies_on_a_face_that_our_movement_put_there():
         plan = {"fps": 30, "secs": 2.0, "layers": [{"film": film}], "letters": [word()]}; WP.settle(plan, lambda n: empty); (x0, y0), (x1, y1) = plan["letters"][0]["quad"][0], plan["letters"][0]["quad"][2]
         return any(x0 < b[2] and x1 > b[0] and y0 < b[3] and y1 > b[1] for _t, B in F for b in B)
     there = {"own": True, "faces": [[t, [[.0, .0, 1.0, .5]]] for t, _b in F]}; F = there["faces"]; assert not lies(there) and lies({"own": True, "faces": []})
+
+
+def test_a_shot_in_which_nobody_acts_is_found_behind_rain_and_camera_and_helped(tmp_path):
+    cv2.imwrite(str(tmp_path / "p.jpg"), np.full((180, 320, 3), 90, np.uint8)); asked = []
+    def draw(plan, folder, out, w, h, fps):
+        asked.append(plan); deg = max([abs(a.get("deg") or 0) for a in plan["shots"][0]["acts"]] or [0]); clip(out, plan["secs"], "jumps" if deg > 4.5 else "stands", rate=fps); return {}
+    p = {**told_shot(acts=[{"k": "turn", "head": [.5, .4, .05], "deg": .1}, {"k": "wave", "at": [.5, .9]}]), "scene": "a", "pic": "p.jpg"}; p["shots"][0].update(fx=[{"k": "rain"}], rumble=[[0, 1, .1]])
+    got = OM.stirs(p, str(tmp_path), draw); s = asked[0]["shots"][0]; assert got[0] < OM.STIR and not s["fx"] and not s["rumble"] and s["cam"][0][1:4] == s["cam"][1][1:4] and [a["k"] for a in s["acts"]] == ["turn"]
+    assert OM.livelier(p, got) == 1 and OM.stirs(p, str(tmp_path), draw)[0] > OM.STIR and p["shots"][0]["fx"] and not [n for n in os.listdir(tmp_path) if n.startswith("stir_")]
+    assert OM.livelier({**p, "heads": []}, [0.0]) == 0 and OM.livelier(p, [99.0]) == 0 and OM.stirs(p, "nowhere", draw) == []      # nobody there, or enough: nothing is changed
 
 
 def test_the_camera_over_our_own_clip_stands():
