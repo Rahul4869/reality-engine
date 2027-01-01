@@ -496,6 +496,7 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
         try:
             if force and rec is not None and mine not in (rec.get("painted_twice") or {}):      # K33 e: written before the money goes, so a job killed here never buys a third
                 rec.setdefault("painted_twice", {})[mine] = again_for; marked = True; save()
+                log(f"SECOND PAINTING no. {len(rec['painted_twice'])} of this film: sheet {sid}, for {again_for}: {scrub(str(sheet.get('text') or '').partition(AGAIN_SAY)[2].strip() or 'its maker refused the first words')[:160]}", "INFO", ep)      # the month reckons one sheet in five: this says the real number and the cause
             if before_full is not None and (buy is not None or not use_later): before_full()      # K30 M5: "out" is set just before money goes out (picture_later asks it itself)
             if buy is not None:
                 try:
