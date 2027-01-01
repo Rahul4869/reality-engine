@@ -110,7 +110,7 @@ def test_a_long_hit_at_48_hours_writes_one_idea_that_stands_first_and_orders_not
     new, = [r for r in _ideas() if r["id"] != "CIold"]; d = json.loads(new["json"])
     assert new["ts"] < core.iso(NOW - 20 * D) and d["state"] == "waiting" and d["hit"] == "SF1" and d["wish"] == "to be noticed" and d["engine"] == "practice"
     assert new["title"] == d["title"] == "What If You Waved At Every Bus For Ten Years Again" and "BIGGER" in d["pitch"]
-    card, = _hit_cards(); assert "taking off" in card["text"] and "yt_SF1" in card["text"]
+    card, = _hit_cards(); assert "taking off" in card["text"] and "yt_SF1" in card["text"] and "Look once today in the Studio app, Content: does this film say Restrictions or Claims?" in card["text"]
     assert _rows("Breakout_Queue") == [] and _rows("Cost_Log") == []
 
 

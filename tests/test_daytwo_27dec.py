@@ -393,3 +393,41 @@ def test_the_daily_thumbnail_rule_leaves_the_film_alone_afterwards(monkeypatch):
     _plant_film("ONCE", pub, reach_days=[(0, 600, 0.02), (1, 600, 0.02)], title_b="What If Only Once")
     assert DT.read(NOW) == [("ONCE", "b")] and CK.row("ONCE")["swap"]["step"] == "done"
     n = len(calls["thumbs"]); CK.after_posting(NOW + dt.timedelta(hours=1)); assert len(calls["thumbs"]) == n
+
+
+# ------------------------------------------------------------------ 1 Jan 2027: a film that runs, and a film nobody was shown
+def _marks(fid, **marks): core.store().update("Lifetime", "video_key", fid, {"marks": json.dumps({k[1:]: [float(k[1:]), v] for k, v in marks.items()})})
+
+
+def test_the_cover_of_a_film_that_runs_is_left_alone_though_no_day_doubles_the_one_before(monkeypatch):
+    """YouTube shows a hit to everybody: its click rate falls while it climbs, evenly and not by doubling."""
+    from whatifs import daytwo as DT
+    calls = _fake_media(monkeypatch); pub = NOW - dt.timedelta(hours=60); days = [(0, 900_000, 0.02), (1, 1_400_000, 0.02)]
+    _plant_film("HIT", pub, reach_days=days, life_days=[[0, 60_000, 0, 1, 0, 0], [1, 84_000, 0, 1, 0, 0]]); _marks("HIT", _1=60_000, _2=144_000)
+    assert DT.read(NOW) == [] and calls["thumbs"] == [] == calls["titles"]
+    _plant_film("SMALL", pub, reach_days=[(0, 900, 0.02), (1, 1400, 0.02)], life_days=[[0, 60, 0, 1, 0, 0], [1, 84, 0, 1, 0, 0]]); assert DT.read(NOW) == [("SMALL", "b")] and calls["thumbs"] == [("yt_SMALL", "cover2.jpg")]
+
+
+@pytest.mark.parametrize("views, verdict", [(144_000, "same"), (900, "worse")], ids=["a film that runs", "a small film"])
+def test_a_film_that_took_off_with_its_new_cover_keeps_it(monkeypatch, views, verdict):
+    from whatifs import daytwo as DT
+    calls = _fake_media(monkeypatch); _plant_film("C1", NOW - dt.timedelta(hours=60), reach_days=[(0, 900, 0.02), (1, 1400, 0.02)], life_days=[[0, 60, 0, 1, 0, 0]]); assert DT.read(NOW) == [("C1", "b")]
+    _more("yt_C1", NOW, (1, 500_000, 0.01), (2, 500_000, 0.01)); _marks("C1", _1=60, _4=views); assert DT.read(NOW + dt.timedelta(days=4)) == [("C1", verdict)]
+    assert [c for _v, c in calls["thumbs"]] == ["cover2.jpg"] + ["cover1.jpg"] * (verdict == "worse")
+
+
+@pytest.mark.parametrize("own", [[(0, 0, 0.0), (1, 0, 0.0)], []], ids=["rows of nothing", "no row at all"])
+def test_a_film_nobody_was_shown_gets_another_title(monkeypatch, own):
+    """No showing = no click rate: it was logged as missing numbers and stayed as it was, the very film the rule was made for."""
+    from whatifs import daytwo as DT
+    calls = _fake_media(monkeypatch); pub = NOW - dt.timedelta(hours=100); _plant_film("Z1", pub, reach_days=own, title_b="What If You Were Seen", life_days=[[0, 3, 0, 1, 0, 0]])
+    _more("yt_other", pub, (0, 700, 0.05)); assert DT.read(NOW) == ([("Z1", "a")] if own else [])      # the report has not both its days yet
+    if not own: _more("yt_other", pub, (1, 700, 0.05)); assert DT.read(NOW) == [("Z1", "a")]
+    assert calls["titles"] == [("yt_Z1", "What If You Were Seen")] and calls["thumbs"] == [] and DT.row("Z1")["numbers"]["impressions"] == 0
+
+
+def test_a_film_people_did_watch_was_not_shown_to_nobody(monkeypatch):
+    """No row in the report and hundreds of views: the report is wrong, not the film."""
+    from whatifs import daytwo as DT
+    calls = _fake_media(monkeypatch); pub = NOW - dt.timedelta(hours=100); _plant_film("Z2", pub, title_b="What If You Were Seen", life_days=[[0, 700, 0, 1, 0, 0]])
+    _more("yt_other", pub, (0, 700, 0.05), (1, 700, 0.05)); assert DT.read(NOW) == [] and calls["titles"] == []

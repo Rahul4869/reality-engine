@@ -1005,7 +1005,7 @@ def film_report(days=7):
     from whatifs import comicfilm as CF
     from whatifs.core import parse_iso
     since = now_utc() - dt.timedelta(days=days)
-    ids = [str(r.get("id")) for r in store().rows("Specials") if r.get("kind") == CF.KIND and r.get("format") == CF.FORMAT and (parse_iso(str(r.get("ts"))) or since) >= since]
+    ids = [str(r.get("id")) for r in store().rows("Specials") if r.get("kind") == CF.KIND and r.get("format") == CF.FORMAT and not str(r.get("slate") or "").startswith("hand:") and (parse_iso(str(r.get("ts"))) or since) >= since]
     return (round(sum(CF._spent(i) for i in ids) / len(ids)), round(CF.plan_inr(pictures=CF.pictures_most({}))["all"])) if ids else None      # a film of our own stage buys no picture
 
 def weekly_deviation_mail():

@@ -21,7 +21,7 @@ SHARE = 3                  # a third: the trial's views times SHARE against the 
 def state():
     """The cell POST_BY_HAND_STATE as a dict: mode "hand" (default), "trial" or "program"; film = the trial film's id; trials = every film that went up as a trial; open = when the trial was opened; after = the hour after
     which a late upload of the pipeline counts as the trial; next = when a no is asked again; program_from / back_at = from which film's making on the program uploads, and from which on a person again; base = the middle
-    of the five a person put up, at the yes; checked = when (d) was decided."""
+    of the five a person put up, at the yes; checked = when (d) was decided; feed = "open" or "closed" since feed_at (program_feed)."""
     try: v = json.loads(S("POST_BY_HAND_STATE") or "{}")
     except ValueError: v = {}
     return v if isinstance(v, dict) else {}
@@ -165,13 +165,35 @@ def long_daily(now=None):
         _tell("long_yes", f"{seen}, and a third of that was enough, so from now on the pipeline uploads every long film itself.", now); return "yes"
     _tell("long_no", f"{seen}, and it needed a third of that, so you still put the long films up; in {AGAIN_DAYS} days the pipeline tries one again.", now); return "no"
 
+# ------------------------------------------------------------------ does the feed show the Shorts the program uploads? (1 Jan 2027)
+def program_feed(now=None):
+    """Once a day (daily): the newest FIVE Shorts a program uploaded whose first two days are read. All under STORY_UNSHOWN_UNDER views from the Shorts feed = "closed": no story Short of its own is begun (publicdoor.may_start), its money
+    stays for the long films; the scene Shorts go on, for Instagram and Facebook, and are read here. One at the line or above = "open". Fewer than five = no answer (""): what was said before stands. One line at a turn. Not asked while a person puts the films up: that is another road into the feed."""
+    if by_hand(): return ""
+    now = now or now_utc(); ledger = _ledger(); got = [r for r in _rows() if not _by_person(r, ledger) and _read(r)][-FIVE:]
+    if len(got) < FIVE: return ""
+    word = "open" if any(_feed(r, FIRST_DAYS) >= S("STORY_UNSHOWN_UNDER", float) for r in got) else "closed"; st = state(); was = st.get("feed")
+    if was == word: return word
+    st.update(feed=word, feed_at=iso(now)); _keep(st)
+    if word == "closed": _tell("feed_closed", f"YouTube's Shorts feed gave each of the last {FIVE} Shorts the pipeline uploaded fewer than {S('STORY_UNSHOWN_UNDER', float):,.0f} views in two days. So no Short with a story of its own is made for now and the money stays for the long films. The Shorts cut from the long films go on, for Instagram and Facebook too. As soon as the feed gives one of them more, story Shorts start again by themselves. Nothing for you to do.", now)
+    elif was: _tell("feed_open", "YouTube's Shorts feed gives views to the Shorts the pipeline uploads again, so Shorts with a story of their own are made again.", now)
+    return word
+
+def feed_shut():
+    """Does the program upload, and did the last reading say that the feed shows its Shorts to nobody?"""
+    return not by_hand() and state().get("feed") == "closed"
+
 # ------------------------------------------------------------------ once a day (manage.learn)
 def daily(now=None):
-    """Once a day, never in a pause, only while the cell POST_BY_HAND_ON is TRUE: (a) opens the trial, (b) and (c) judge it, (d) the way back. Reads tab Lifetime, the upload ledger and the film records; writes only its
+    """Once a day, never in a pause. Last, while the program uploads: does the feed show its Shorts (program_feed)? Before it, only while the cell POST_BY_HAND_ON is TRUE: (a) opens the trial, (b) and (c) judge it, (d) the way back. Reads tab Lifetime, the upload ledger and the film records; writes only its
     cell and one line at a turn. Returns what it did: "" nothing, "trial" a trial is open and waits for its film or its days, "wait" (c), "yes", "no", "kept" or "back"."""
     from whatifs.manage import paused
-    if not S("POST_BY_HAND_ON", bool) or paused(): return ""
-    now = now or now_utc(); st = state(); mode = st.get("mode") or "hand"; rows = _rows(); ledger = _ledger(); hand = [r for r in rows if _by_person(r, ledger)]
+    if paused(): return ""
+    now = now or now_utc(); did = _hand_road(now) if S("POST_BY_HAND_ON", bool) else ""; program_feed(now); return did
+
+def _hand_road(now):
+    """(a) to (d)."""
+    st = state(); mode = st.get("mode") or "hand"; rows = _rows(); ledger = _ledger(); hand = [r for r in rows if _by_person(r, ledger)]
     if mode == "hand":
         if st.get("back_at") or (parse_iso(st.get("next")) and now < parse_iso(st["next"])): return ""
         fed = [r for r in hand if _feed(r) > 0]

@@ -180,7 +180,7 @@ def part2(fid, yt, views, now=None):
     SPL._row(IDEA, iid, now, ts=iso(min(waiting) - dt.timedelta(seconds=1) if waiting else now), title=idea["title"], json=SPL._js(idea))
     try:
         from whatifs import notify as NT
-        NT.send("breakout", f"Your long film '{title}' is the best of ours so far: {int(views):,} views. Its Part 2, the same hero against a bigger enemy, {'is made next, once the film that follows it now is sent' if held else 'now stands first among the ideas that wait for a long film'}. Nothing to do; no money is added. https://youtu.be/{yt}",
+        NT.send("breakout", f"Your long film '{title}' is the best of ours so far: {int(views):,} views. Its Part 2, the same hero against a bigger enemy, {'is made next, once the film that follows it now is sent' if held else 'now stands first among the ideas that wait for a long film'}. Look once today in the Studio app, Content: does this film say Restrictions or Claims? Else nothing to do; no money is added. https://youtu.be/{yt}",
                 tier="now", urgent=True, default="the idea waits its turn", expires_h=72, dedupe_key=f"part2|{yt}")
     except Exception as e: log(f"long film {fid}: its Part 2 was not told: {scrub(e)[:100]}", "WARN")
     log(f"long film {fid} is our best ({int(views)} views): its Part 2 waits first")
@@ -330,7 +330,7 @@ def hit(fid, yt, views, now=None, sister=False):
     SPL._row(IDEA, iid, now, ts=iso(min(waiting) - dt.timedelta(seconds=1) if waiting else now), title=idea["title"], json=json.dumps(idea, separators=(",", ":")))      # the oldest ts = first in the queue
     try:
         from whatifs import notify as NT
-        NT.send("breakout", f"Your long film '{title}' is taking off: {int(views):,} views. An idea {'with the same wish, against another opponent in another place,' if sister else 'of the same kind, bigger,'} now stands first among the ideas that wait for a long film. Nothing to do; no money is added. https://youtu.be/{yt}",
+        NT.send("breakout", f"Your long film '{title}' is taking off: {int(views):,} views. An idea {'with the same wish, against another opponent in another place,' if sister else 'of the same kind, bigger,'} now stands first among the ideas that wait for a long film. Look once today in the Studio app, Content: does this film say Restrictions or Claims? Else nothing to do; no money is added. https://youtu.be/{yt}",
                 tier="now", urgent=True, default="the idea waits its turn", expires_h=72, dedupe_key=f"breakout|{yt}")
     except Exception as e: log(f"long film {fid}: its hit was not told: {scrub(e)[:100]}", "WARN")
     log(f"long film {fid} is a hit ({int(views)} views): one idea {'with the same wish' if sister else 'of the same kind'} waits first")

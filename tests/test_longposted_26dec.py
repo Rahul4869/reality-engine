@@ -63,7 +63,7 @@ def test_the_gate_tick_sends_one_end_screen_card_a_long_film_and_closes_it_in_a_
     setting("PAUSED", "FALSE"); setting("TWO_SCREENS_ON", "TRUE"); long("SF1")
     monkeypatch.setattr(PUB, "yt_read", lambda v: {"privacy": "public"}); monkeypatch.setattr(PUB, "yt_playlist", lambda *a, **k: True)
     HG.tick(NOW); HG.tick(NOW + H(1))
-    c, = cards("end_screen|"); assert c["dedupe_key"] == "end_screen|SF1" and "https://studio.youtube.com/video/ytSF1/edit" in c["text"] and "end screen" in c["text"] and cards("linkpack|film|") == []
+    c, = cards("end_screen|"); assert c["dedupe_key"] == "end_screen|SF1" and "https://studio.youtube.com/video/ytSF1/edit" in c["text"] and "end screen" in c["text"] and all(x in c["text"] for x in ("best for viewer", "our playlist", "Subscribe")) and cards("linkpack|film|") == []
     assert core.parse_iso(c["expires_at"]) - core.parse_iso(c["created"]) == dt.timedelta(days=7) and NT.optional(c)
 
 

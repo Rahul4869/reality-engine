@@ -269,8 +269,8 @@ def _longs_public(mk, but=""):
 
 
 def _comps_public(mk, kind, but="", fmt=None):
-    from whatifs import comicfilm as CF
-    return sum(1 for r in store().rows("Specials") if r.get("kind") == kind and (fmt is None or r.get("format") == fmt) and str(r.get("id") or "") != but and str(r.get("yt_id") or "").strip()
+    from whatifs import comicfilm as CF, governor as G
+    return sum(1 for r in store().rows("Specials") if r.get("kind") == kind and not G.by_hand(r) and (fmt is None or r.get("format") == fmt) and str(r.get("id") or "") != but and str(r.get("yt_id") or "").strip()
                and str(r.get("ts") or "").startswith(mk) and (str(r.get("status") or "").upper() == "POSTED" or r.get("status") in (CF.PAUSE_HELD, CF.FIRST_DATED)))      # job 104 (5): a dated first film keeps it too; M9c: a held film keeps its place in the month
 
 
@@ -524,9 +524,12 @@ def youtube_refuses():
 BY_HAND_WHY = "finished films wait to be put up by hand"
 FIRST_PUSH_WHY = "two finished films wait, and none of this channel had 900 views at 48 hours yet"
 
+FEED_WHY = "YouTube's Shorts feed shows the Shorts we upload to almost nobody, so no story Short is made and the money stays for the long films"
+
 def skipped(why):
     """The word a Short's run gives when the door said no (`may_start`): whose door it was."""
     if why in (BY_HAND_WHY, FIRST_PUSH_WHY): return "by_hand"
+    if why == FEED_WHY: return "feed"
     if why == felt_lock(): return "scene_not_felt"
     return "google_balance" if why.startswith(GOOGLE_WHY) else "youtube" if why.startswith((YOUTUBE_WHY, YOUTUBE_MUTE)) else "judge_void"
 
@@ -566,6 +569,9 @@ def may_start(kind, now=None, form=None, follow=False, scene=False):
     full = SH.hand_full(follow, now)
     if full: return False, full      # row B22: no card, the films' own cards stand
     from whatifs import storyshort as STY
+    if kind == "short" and not scene and STY.on():
+        from whatifs import handback as HB
+        if HB.feed_shut(): return False, FEED_WHY      # 1 Jan 2027: no card, handback told it at the turn; the scene Shorts go on
     if kind in OLD_LONGS and STY.on(): return False, OLD_LONGS_REST      # no card: nothing is wrong and nothing waits for him
     if kind == SETFILM:                                                 # the long film of a set (23 Dec 2026): its own judge and its own proof; every other long film is asked below, as before
         from whatifs import setjudge as SJ; return SJ.may_start(now)
