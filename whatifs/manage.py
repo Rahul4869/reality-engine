@@ -525,6 +525,8 @@ def tick():
             except Exception as x: log(f"WhatsApp briefs skipped: {scrub(x)}", "WARN")
             try: NT.alarm_retry()
             except Exception as x: log(f"alarm retry skipped: {scrub(x)}", "WARN")
+            try: NT.mail_instead()                                     # 1 Jan 2027: what WhatsApp took and could not deliver follows by mail in a pause too
+            except Exception as x: log(f"the mail in WhatsApp's place skipped: {scrub(x)}", "WARN")
             try:                                                       # PR10: the month's machine time is counted in a pause too (the clock still runs)
                 from whatifs import machine_time as MT; MT.each_tick()
             except Exception as x: log(f"machine time skipped: {scrub(x)}", "WARN")
