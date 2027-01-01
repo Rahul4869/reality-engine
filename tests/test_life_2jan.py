@@ -123,3 +123,17 @@ def test_no_crowd_stands_there_without_its_faces():
     item = R._clean_item({"id": "a", "ok": True, "heads": [], "recipe": "stare", "crowd": crowd}, {"scene": "a"}); assert item["crowd"] == crowd
     assert "crowd" not in R._clean_item({"id": "a", "ok": True, "heads": [], "recipe": "stare", "crowd": None}, {"scene": "a"})
     worst = lambda c: max(R._faceless(k, crowd) for s in R.plan(scene(), eye(recipe="blow", second="blow", **({"crowd": c} if c else {})))["shots"] for k in (s["cam"][0], s["cam"][-1])); assert worst(crowd) <= worst(None)
+
+
+def test_a_mouth_painted_shut_opens_when_its_man_speaks():
+    from whatifs import wholedraw as WD
+    assert '\\"lips\\"' in R.ORDER or '"lips"' in R.ORDER      # the reader is asked for it in the same look
+    shut = [{"who": "A", "at": [.3, .35], "r": .07, "mouth": None, "lips": [.31, .41, .012]}]
+    item = R._clean_item({"id": "s1", "ok": True, "heads": shut, "recipe": "stare"}, {"scene": "s1"}); assert item["heads"][0]["lips"] == [.31, .41, .012]
+    for h in ({"mouth": [.31, .41, .015]}, {"lips": [.8, .9, .012]}): assert not R._clean_item({"id": "s1", "ok": True, "heads": [{**shut[0], **h}], "recipe": "stare"}, {"scene": "s1"})["heads"][0].get("lips")      # open already, or not on this face
+    said = [(s["at"] + q["w"][1], s["at"] + q["w"][2]) for s in R.plan(scene(), eye(heads=shut))["shots"] for q in s.get("say", [])]
+    assert said and min(a for a, _b in said) >= .19 and max(b for _a, b in said) <= 1.51
+    assert not [1 for s in R.plan(scene(), eye())["shots"] if s.get("say")]                     # a mouth painted open is pressed shut and opened, as before
+    assert WD.open_of(["said", 0.0, 1.0, "9" * 25], .5) == 1 and WD.open_of(["said", 0.0, 1.0, "0" * 25], .5) < .05 and WD.open_of(["said", 0.0, 1.0, "9" * 25], 1.2) == 0
+    im = np.full((450, 800, 3), 180, np.uint8); y0, y1, x0, x1, was = WD.said_open(im, 450 / 800, [.31, .41, .012], 1.0); assert im[int(.41 * 450) - 2, int(.31 * 800)].max() < 60 and (im != 180).any(axis=2).sum() < 1500
+    im[y0:y1, x0:x1] = was; assert (im == 180).all()                                            # the painting itself is never spoiled
