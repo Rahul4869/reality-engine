@@ -113,7 +113,7 @@ def test_each_page_is_reckoned_at_its_own_painters_price(setting, monkeypatch):
     from whatifs import storyrun as STR
     for name, kind, fine in (("fine", PB.FINE_KIND, "FALSE"), ("mixed", GOOGLE, "TRUE"), ("google", GOOGLE, "FALSE")):
         setting("PAINT_SHEET_KIND", kind); setting("PAINT_FINE_PAGES", fine); got[name] = (FP.pages_inr(94, .5), next(x for x in CG.paid_steps("long", half=True) if x["key"] == "painted_sheets"), G._fal_usd(CG.paid_steps("long")))
-    look = float(STR.look_inr()); setting("PAINT_FINE_PAGES", "FALSE"); pages = len(PG.sizes(94, 4)) + 2; one = PB.sheet_inr()
+    look = float(STR.page_look_inr()); setting("PAINT_FINE_PAGES", "FALSE"); pages = len(PG.sizes(94, 4)) + 2; one = PB.sheet_inr()
     assert got["google"][0] == pytest.approx(pages * (one / 2 + look)) and got["google"][0] < got["mixed"][0] < got["fine"][0]      # the painting at half, its look never
     fine4, fine4x = PB.sheet_inr({"layout": "grid", "hand": "fine"}), PB.sheet_inr({"layout": "grid", "hand": "fine", "level": "xhigh"}); assert got["mixed"][0] == pytest.approx(pages * look + 3 * fine4 + 2 * fine4x + (pages - 5) * one / 2)
     assert got["google"][1]["usual_inr"] < got["mixed"][1]["usual_inr"] < got["fine"][1]["usual_inr"] and got["google"][1]["most_inr"] >= pages * (one / 2 + look) - 1 and got["google"][2] < got["mixed"][2]      # what fal is kept for

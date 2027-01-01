@@ -629,7 +629,7 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
         unit = PB.sheet_inr() + look; own_pages = PA.own_only() and FP.on()
         if FP.on():      # JOB 125 6a: a page is priced by its own kind (a page of six, the finer level of the first minute), never by the sheet's
             from whatifs import paintpage as PG
-            at = 0.5 if half else 1.0; unit = max(PB.sheet_inr(s) * PB.part(s, at) + look for n in {PG.per(), PG.want()} for lv in ({}, {"level": PG.level()}) for by in ({}, *([{"hand": "fine"}] if PG.mixed() else [])) for s in ({"layout": PG.SIZES[n], **lv, **by},))      # each page by its own painter; its look is never at half price
+            at = 0.5 if half else 1.0; unit = max(PB.sheet_inr(s) * PB.part(s, at) + STR.page_look_inr(s) for n in {PG.per(), PG.want()} for lv in ({}, {"level": PG.level()}) for by in ({}, *([{"hand": "fine"}] if PG.mixed() else [])) for s in ({"layout": PG.SIZES[n], **lv, **by},))      # each page by its own painter; its look is never at half price
         if own_pages:      # one painting carries 5 to 6.5 seconds: the pages of its scenes, its people's page and ONE mending page a film; never a page again for one bad picture
             from whatifs import paintpage as PG
             n_own = FP.scenes_n(sec); pages = len(PG.sizes(n_own, PG.per())) + 2; usual = FP.pages_inr(n_own, at, True)
