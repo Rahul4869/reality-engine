@@ -758,6 +758,7 @@ DEFAULTS = {
  "BUDGET_MAIL_MONTH": ("", "auto - month for which the budget-reached email was sent"),
  "SPEND_MARK_AT": ("", "auto - 24 Dec 2026: when a job last ended; the month's paid rows are kept outside this Sheet as well. A Sheet whose hour here is two days old is an old copy"),
  "SPEND_LOWERED": ("", "auto - 24 Dec 2026: month|rupees by which cost rows of this month were made smaller by hand: the month's stop goes by the larger sum. Leaves by itself"),
+ "COST_SEEN_STATE": ("", "auto - Job 125 (1 Jan 2027): what the money's reads saw last (JSON): the month in which each Cost_Log row that cannot be dated was first seen (it counts in that month alone), and this month's all-in and push limits as last read (an unread limit never leaves the cap higher). Holds no money of its own"),
  "SPEND_FLOOR": ("", "auto - 27 Dec 2026: month|gap rupees added to counted spending after Cost_Log is restored from a backup (higher of copy plus usual daily spend and fal's bill this month, minus the copy)"),
  "BALANCE_READ_AT": ("", "auto - 24 Dec 2026: the day the counted balance was last set to the seller's own; |fal behind it = fal gave its figure that day"),
  "FAL_BILL_SAID": ("", "auto - 1 Jan 2027: the day fal last refused to show this key its bill (|no); it is asked again the day after"),
@@ -3008,6 +3009,45 @@ def cost_rows(rows=None):
         out.append(r)
     return out
 
+_seen_memo = {"store": None, "undated": {}, "limits": {}, "raw": None, "new": False}
+SEEN_CELL, SEEN_MOST = "COST_SEEN_STATE", 300
+def money_seen():
+    """Job 125: what the money's reads saw last - in this process's memory and in ONE Settings cell (COST_SEEN_STATE), the memory first; a new Sheet (store) starts empty.
+    {"undated": {a row's key: the month it was first seen}, "limits": {"YYYY-MM": {"allin" | "push": rupees}}}."""
+    st = store()
+    if _seen_memo["store"] is not st: _seen_memo.update(store=st, undated={}, limits={}, raw=None, new=False)
+    try: raw = str(S(SEEN_CELL) or "")
+    except Exception: raw = _seen_memo["raw"]
+    if raw and raw != _seen_memo["raw"]:
+        try: got = json.loads(raw)
+        except Exception: got = {}
+        for k, mk in (got.get("undated") or {}).items() if isinstance(got, dict) else ():
+            if isinstance(mk, str) and (k not in _seen_memo["undated"] or mk < _seen_memo["undated"][k]): _seen_memo["undated"][k] = mk      # the earliest month stands
+        for mk, lims in (got.get("limits") or {}).items() if isinstance(got, dict) else ():
+            if isinstance(lims, dict): _seen_memo["limits"].setdefault(mk, {}).update({n: x for n, x in lims.items() if n not in _seen_memo["limits"].get(mk, {})})
+        _seen_memo["raw"] = raw
+    return _seen_memo
+def money_seen_keep():
+    """The memory into its cell (this month's limits, the newest SEEN_MOST undated rows). Never raises: the memory still holds it in this process."""
+    _seen_memo["new"] = False; mk = now_utc().strftime("%Y-%m")
+    und = dict(list(_seen_memo["undated"].items())[-SEEN_MOST:]); _seen_memo["undated"] = und
+    _seen_memo["limits"] = {k: v for k, v in _seen_memo["limits"].items() if k == mk}
+    raw = json.dumps({"undated": und, "limits": _seen_memo["limits"]}, separators=(",", ":"), sort_keys=True)
+    if raw == _seen_memo.get("raw"): return
+    try: set_setting(SEEN_CELL, raw); _seen_memo["raw"] = raw
+    except Exception as e: log(f"what the money's reads saw could not be kept in the Sheet ({scrub(e)[:100]}): this job still knows it", "WARN")
+def _row_key(r):
+    cid = str(r.get("cid") or "").strip()
+    if cid: return "cid:" + cid
+    import hashlib
+    return "row:" + hashlib.sha1(json.dumps({k: str(v) for k, v in r.items()}, sort_keys=True).encode()).hexdigest()[:16]
+def seen_month(r, m=None, keep=True):
+    """Job 125 (4): the month a Cost_Log row that cannot be dated counts in - the month it was first seen (m: this month). A row whose cells change is a new row (seen anew)."""
+    m = m or now_utc().strftime("%Y-%m"); seen = money_seen(); k = _row_key(r)
+    if k not in seen["undated"]:
+        seen["undated"][k] = m; seen["new"] = True
+        if keep: money_seen_keep()
+    return seen["undated"][k]
 def _spend_base():
     if _base["v"] is not None and _base["v"].get("m", "") != now_utc().strftime("%Y-%m"): refresh_spend()      # JOB 14: the month turned inside this job - its rows are flushed and the new month is read again (never last month's spend as this month's; REVIEW1 B9)
     if _base["v"] is None:
@@ -3018,12 +3058,13 @@ def _spend_base():
             if cid:
                 if cid in seen: continue
                 seen.add(cid)
-            rm = month_key(r.get("ts", ""))
+            rm = month_key(r.get("ts", "")); undated = not rm and not cost_note(r)
+            if undated: rm = seen_month(r, m, keep=False)      # Job 125 (4): its date cannot be read - it counts in the month it was first seen, never in a later one
             v = rupees(plain_money(r["inr"])) if "inr" in r else None
             if v is None: unread += rm in ("", m) and not cost_note(r); continue
-            rm = rm or m      # its date cannot be read, its sum can: spent this month (never less than the truth; unwatched._mend_unread names the row to him)
             p = r.get("provider", ""); life[p] = life.get(p, 0) + v; usd[p] = usd.get(p, 0) + row_usd(r, at)
-            if rm == m: month[p] = month.get(p, 0) + v
+            if rm == m: month[p] = month.get(p, 0) + (max(v, row_usd(r, at) * max(S("USD_INR", float), BOOKED_USD_INR)) if undated and r.get("basis") != "summary" else v)      # ... at its highest price
+        if _seen_memo.get("new"): money_seen_keep()
         s_usd = {}
         for r in list(_cost_buf): s_usd[r.get("provider", "")] = s_usd.get(r.get("provider", ""), 0) + row_usd(r, at)      # Job 67 part 7: the unwritten rows' dollars, as refresh_spend counts their rupees
         _base["v"] = {"life": life, "month": month, "m": m, "unread": unread, "usd": usd, "s_usd": s_usd}
