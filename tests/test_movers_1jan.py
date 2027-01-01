@@ -304,3 +304,30 @@ def test_another_makers_clips_never_lift_the_machines_brake(film, monkeypatch):
 def test_a_film_whose_scenes_nobody_may_have_any_more_ends_as_one_without_money(film):
     p, s, wd, desk = film(20, bad=lambda n, kind: n > 12); known = go(p, s, wd, desk, 0.0); assert len(known["views"]) == 12 and sorted(len(v) for v in p["great_sold"].values()) == [1] * 12 + [2] * 8
     n = len(desk.sold); known = go(p, s, wd, desk, 0.0, had=known); assert len(desk.sold) == n and not desk.made and known["why"] == PA.NO_MONEY[0]
+
+
+# ------------------------------------------------------------------ what a maker billed is on the books, and what is paid is not thrown away
+def test_what_a_maker_billed_and_never_brought_stands_beside_the_film(film):
+    p, s, wd, desk = film(20, brings=lambda n, go: False, fail="lost"); go(p, s, wd, desk); assert len(p["great_lost"]) == 6 and p["beside_inr"] == pytest.approx(6 * PA.great_inr(NEXT))
+
+
+def test_a_job_killed_in_the_middle_of_a_lot_has_counted_every_clip_that_was_home(film, monkeypatch):
+    class Killed(BaseException): pass
+    p, s, wd, desk = film(20, brings=lambda n, go: False); real, kept = PA.great, []
+    def great(pay, jobs, wd_, fits=None, kept_=None, *a, **k):
+        def once(got):
+            kept_(got); kept.append(len(got))
+            if len(got) == 4: raise Killed()
+        return real(pay, jobs, wd_, fits, once, *a, **k)
+    monkeypatch.setattr(PA, "great", great)
+    with pytest.raises(Killed): go(p, s, wd, desk)
+    assert kept[-1] == 4 and p["beside_inr"] == pytest.approx(4 * PA.great_inr(NEXT))
+
+
+@pytest.mark.parametrize("judge, shown", [(True, 20), (False, 19)])
+def test_a_paid_clip_that_code_refused_goes_before_the_judge_once_no_second_take_can_be_had(film, monkeypatch, judge, shown):
+    from whatifs import takepick as TP
+    p, s, wd, desk = film(20, brings=lambda n, go: False, bad=lambda n, kind: n == 3 and not judge)
+    monkeypatch.setattr(TP, "code", lambda path, order: {"ok": False, "why": ["letters"], "good_s": 1.0} if os.path.basename(path).startswith("moved_") and desk.of["v" + os.path.basename(path).split("_v")[1].split("_")[0]] == 3 else {"ok": True, "why": [], "good_s": 5.0})
+    known = go(p, s, wd, desk); sold = [n for n, _k, _t in desk.sold]
+    assert sold.count(3) == 2 and len(known["views"]) == shown      # two ways at most, never a third sale; then the better of the two before the judge

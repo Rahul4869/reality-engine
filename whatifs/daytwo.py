@@ -412,10 +412,11 @@ def _change(fid, vid, row_s, cc, rec, what, door, nums, days, now):
     """ONE change, the title or the cover: put on YouTube, then written down. (what was done, or None; the film's record)."""
     old_title = " ".join(str(row_s.get("title") or "").split()); ch = {"at": iso(now), "door": door, "what": what, "old_title": old_title, "new_title": old_title, "numbers": nums, "days": days}      # new_title on a cover change too: the code before this update reads it
     if what == "title":
+        from whatifs import publish as PUB
         if _in_two_parts(fid, vid): log(f"daytwo {fid}: it is a part of a story in two parts, its title stays", "INFO", fid); return None, rec
         was = rec.get("doing") or {}; again = str(was.get("new_title") or "") if old_title.lower() in {str(was.get(k) or "").lower() for k in ("old_title", "new_title")} else ""      # K69 1: a job killed after YouTube took it: the same title, the first one stays the old one
         if again: old_title = str(was.get("old_title") or old_title); ch["old_title"] = old_title
-        tried = {str(x["change"].get(k) or "").lower() for x in _steps(rec) for k in ("old_title", "new_title")} | {old_title.lower()}      # a title that was on the film is never its next one
+        tried = {str(x["change"].get(k) or "").lower() for x in _steps(rec) for k in ("old_title", "new_title")} | {old_title.lower()} | {str(t).lower() for t in rec.get("refused") or ()}      # a title that was on the film, or that YouTube refused, is never its next one
         fresh = lambda t: t if t and t.lower() not in tried else ""; new = again or _second_title(row_s, cc, old_title, tried); src = str(was.get("src") or "second") if again else "second"
         if not new: new = fresh(str(rec.get("wrote") or "")); src = "writer"
         if not new and not ((t := parse_iso(rec.get("wrote_at"))) and (now - t).total_seconds() < WAKE_FILM_D * 86400.0):
@@ -423,7 +424,11 @@ def _change(fid, vid, row_s, cc, rec, what, door, nums, days, now):
             rec = dict(rec, wrote=new, wrote_at=iso(now)); _save(fid, rec, now)      # paid once: a refusal of today finds it tomorrow, and a poor answer is not bought again each day
         if not new: log(f"daytwo {fid}: no replacement title available, nothing changed", "WARN", fid); return None, rec
         rec = dict(rec, doing={"old_title": old_title, "new_title": new, "src": src}); _save(fid, rec, now)      # K69 1: on record before YouTube is asked
-        if not _apply(fid, vid, title=new): log(f"daytwo {fid}: its new title was refused, everything stays as it was", "WARN", fid); return None, rec
+        PUB.TITLE_ANSWER["no"] = False
+        if not _apply(fid, vid, title=new):
+            log(f"daytwo {fid}: its new title was refused, everything stays as it was", "WARN", fid)
+            if PUB.TITLE_ANSWER["no"]: rec = dict({k: v for k, v in rec.items() if k != "doing"}, refused=[*(rec.get("refused") or []), new]); _save(fid, rec, now)      # YouTube does not take these words: they are not asked again each day, the next title has its turn
+            return None, rec
         store().update("Specials", "id", fid, {"title": new}); ch.update(new_title=new, title_source=src)
     else:
         path = None if _cover_used(cc) else _cover_file(fid, "cover2.jpg")

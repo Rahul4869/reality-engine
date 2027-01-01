@@ -1237,8 +1237,10 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
         j = next(j for j in jobs if j["key"] == key)
         try: r = TP.code(path, {"words": j["words"]})
         except Exception as e: log(f"a clip of {p['id']} was not sifted ({type(e).__name__})", "WARN", p["id"]); return "", 0.0, ""
-        paid = os.path.basename(path).startswith("great_") or key in own
-        return ("" if r["ok"] or paid else r["why"][0]), float(r["good_s"]), ("; ".join(w for w in r["why"] if w != "not read")[:90] if r["ok"] or paid else "")      # a bought clip is never thrown away by code alone
+        paid = os.path.basename(path).startswith("great_") or key in own or path in final_; no_ = not r["ok"] and not paid
+        if no_ and os.path.basename(path).startswith("moved_") and float(r["good_s"]) >= spare_.get(key, (0.0,))[0]: spare_[key] = (float(r["good_s"]), path)
+        return ("" if r["ok"] or paid else r["why"][0]), float(r["good_s"]), ("; ".join(w for w in r["why"] if w != "not read")[:90] if r["ok"] or paid else "")      # a great scene's clip is never refused by code alone. A next maker's may be (right in 57 of 57): the scene has its second way with him, and where none can be had the better of its clips goes before the judge after all (last_word)
+    spare_, final_ = {}, set()      # {a scene: (its good seconds, the next maker's clip that code alone refused)}; those that go before the judge because no second take can be had
     tried = {}      # {a scene: (the seconds for which its best refused clip is right, the clip)}
     def see(got, ask=ask):
         rows, of, no, steps_ = [], {}, set(), {}
@@ -1360,6 +1362,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
     lost_now = set(payer.get("great_lost") or ()) - lost
     if lost_now and not film:
         from whatifs import comicfilm as CF
+        if gone_ := sum(great_inr(j.get("kind") or GREAT_KIND) for j in jobs if j["key"] in lost_now and (j.get("spill") or j.get("surplus"))): spent_beside[0] += gone_; p["beside_inr"] = round(spent_beside[0], 2)      # billed and never brought, beside the film's own price
         CF._keep(p)
     beside_of(best)
     out["great"] = before + sum(1 for j in jobs if (j["key"] in firsts_ or j["key"] in best and not os.path.basename(best[j["key"]]).startswith("moved_")) and not (j.get("spill") or j.get("surplus")))
@@ -1380,15 +1383,19 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
     def hand_over():
         """What the machine left without a good clip goes to the next maker in the same visit: first what a viewer would miss most, twelve at a time, inside the film's own stop. Each maker has the brake of its own first lot."""
         made = p.setdefault("alive_lots", {}); left = lambda: [j for j in jobs if not good.get(j["key"]) and j["key"] not in unread | set(payer.get("great_lost") or ())]
+        booked = set()      # every clip this maker billed, whether it came home or not: {(scene, its file, or "lost")}
+        def book(name, got, gone=()):
+            new = ({(k, z) for k, z in got.items()} | {(k, "lost") for k in gone}) - booked; booked.update(new)
+            if not new or up or name == MV.OWN: return      # a Short has no paper of the comic films: what it cost stands on its film's ledger
+            spent_beside[0] += len(new) * MV.inr(name); p["beside_inr"] = round(spent_beside[0], 2)      # beside the film's own price, like a scene bought for the machine's shortfall: the next films' keep is not raised by it
+            from whatifs import comicfilm as CF
+            CF._keep(p)
         def keep_(got): out.setdefault("bought", {}).update({k: os.path.relpath(z, wd).replace(os.sep, "/") for k, z in got.items()}); keep_up()
         def lot_of(name, some):
             unsold = lambda j: next((t for least in (None, False, True) for t in [j if least is None else another(j, whys.get(j["key"], ""), least)] if _sale({"buy": MV.told(t)}) not in (sales.get(j["key"]) or ())), j)
             some = [unsold(j) for j in some]      # a maker that has not had this scene gets its whole deed, whatever the machine made of it; sold once before, it is told in the next simpler way
-            got = MV.make(name, some, payer, wd, pays, sales, note, keep_)
-            if got and not up:      # a Short has no paper of the comic films: what it cost stands on its film's ledger
-                spent_beside[0] += len(got) * MV.inr(name); p["beside_inr"] = round(spent_beside[0], 2)      # beside the film's own price, like a scene bought for the machine's shortfall: the next films' keep is not raised by it
-                from whatifs import comicfilm as CF
-                CF._keep(p)
+            was_lost = len(payer.get("great_lost") or ()); got = MV.make(name, some, payer, wd, pays, sales, note, lambda g: (book(name, g), keep_(g)))      # on the books the moment it comes home, so that a job killed half way has counted it
+            book(name, {}, (payer.get("great_lost") or [])[was_lost:])      # billed and never brought
             no = see(got); judged.update(no, (k for k in got if good.get(k))); home(); return got, no
         for at_, name in enumerate(next_):
             todo = MV.missed(painted, script.get("lines") or [], [j for j in left() if MV.takes(name, j)], keep); last_ = at_ == len(next_) - 1; refused = []
@@ -1401,7 +1408,12 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
                 made[name] = LF.sign(); refused += [j for j in some if j["key"] in no]
             if last_ and (again_ := [j for j in refused if not good.get(j["key"]) and len(sales.get(j["key"]) or ()) < 2]): lot_of(name, again_)
         if not made: p.pop("alive_lots", None)
-    if next_ and not silent: hand_over()      # a judge who did not answer at the machine will not answer here: the next visit goes on
+    def last_word():
+        """A clip that is paid and that code alone refused is not thrown away where its scene can have no second take (sold twice, its answer lost, no maker for it, or no room for one): the judge sees it, with what code saw. Nothing is bought here."""
+        def over(j): return len(sales.get(j["key"]) or ()) > 1 or j["key"] in set(payer.get("great_lost") or ()) or not (who := [m for m in next_ if MV.takes(m, j)]) or not pays(min(map(MV.inr, who)))
+        got = {j["key"]: [spare_[j["key"]][1]] for j in jobs if j["key"] in spare_ and not good.get(j["key"]) and j["key"] not in unread and over(j)}
+        if got: final_.update(f for z in got.values() for f in z); judged.update(see(got), (k for k in got if good.get(k))); home()
+    if next_ and not silent: hand_over(); last_word()      # a judge who did not answer at the machine will not answer here: the next visit goes on
     if next_ and not judged and not unread and not out["why"] and (rest_ := [j for j in jobs if not good.get(j["key"])]) and all(j.get("beyond") and not any(MV.takes(m, j) and j["key"] not in lost and len(sales.get(j["key"]) or ()) < 2 for m in next_) for j in rest_): out["why"] = NO_MONEY[0]      # the machine has no dollars for them and nobody else may have them: the film ends as one whose machine money is used up
     if film_ and next_ and not silent and not unread:      # the makers that may have nothing more of this film (each scene twice at most, never one whose answer was lost): nobody waits for them (wayout.makers, _spent_out)
         open_to = [j for j in jobs if not good.get(j["key"]) and j["key"] not in lost | set(payer.get("great_lost") or ()) and len(sales.get(j["key"]) or ()) < 2]; done_ = [m for m in next_ if not any(MV.takes(m, j) for j in open_to)]
