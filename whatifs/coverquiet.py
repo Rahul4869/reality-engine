@@ -97,11 +97,11 @@ def _lines(a, b, kept):
 
 
 def _stand_out(g, kept, rounds):
-    """How much lighter the faces are than the ground round them, at phone size: the mean over the faces."""
+    """How much lighter the faces are than the ground round them, at phone size: the mean over the faces. Where the melted edge of a whole box (_melt) covers all that is near a face, the nearest ground beyond it is read: else nothing was ever read there and the cover always stayed."""
     import cv2, numpy as np
     L = cv2.cvtColor(_phone(g).astype(np.float32) / 255, cv2.COLOR_BGR2LAB)[..., 0]; free = _phone(1 - kept.astype(np.float32)) > .9; out = []
     for m in rounds:
-        face = _phone(m.astype(np.float32)) > .5; wide = cv2.dilate(np.uint8(face), np.ones((25, 25), np.uint8)) > 0; ring = wide & free
+        face = _phone(m.astype(np.float32)) > .5; ring = next((r for k in (25, 41, 57) if (r := (cv2.dilate(np.uint8(face), np.ones((k, k), np.uint8)) > 0) & free).any()), free & False)
         if face.any() and ring.any(): out.append(abs(float(L[face].mean()) - float(L[ring].mean())))
     return sum(out) / len(out) if out else 0.0
 
