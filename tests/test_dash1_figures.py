@@ -1,6 +1,7 @@
 """DASH1 C (his word of 13 Dec 2026: "Stale budget and plan data"): the plan's figures are readings of their cells, never typed words - the
 Shorts a week in the plan line (the push's rate while his push runs) and the long videos each spending mode makes; each mode's words say what
 its tap changes and what no tap means. Fake mode."""
+import time_machine
 from whatifs import dash as DS, owner_view as OV
 
 def _slot(monkeypatch):
@@ -14,7 +15,8 @@ def test_the_plan_line_reads_the_cadence_in_force(setting, monkeypatch):
     assert "(four Shorts a week, each a topic of its own)" in _line()
     setting("PUSH_ON", "TRUE"); setting("PUSH_UNTIL", "2099-01-31"); setting("PUSH_SHORTS_PER_WEEK", "5")
     setting("PUSH_WEEK_SHORTS", "{}")                                                 # 5 is the shipped value: in a month with its own entry (January 2027: 6) the entry stands (push.week_rate)
-    assert "(five Shorts a week, each a topic of its own)" in _line()                 # his push to 31 Jan: its own rate
+    with time_machine.travel("2026-12-31T12:00:00Z", tick=True): assert "(five Shorts a week, each a topic of its own)" in _line()      # his push: its own rate, up to its last month
+    with time_machine.travel("2027-01-01T12:00:00Z", tick=True): assert "(four Shorts a week, each a topic of its own)" in _line()      # ruling 28 (push.LAST_MONTH): from January the push has no counts of its own
 
 def test_the_modes_read_their_cells_and_say_what_a_tap_does(setting):
     setting("RUNWAY_MAX_LONG_PER_MONTH", "4"); setting("STANDARD_MAX_LONG_PER_MONTH", "4"); setting("SHORTS_PER_MONTH", "12")
