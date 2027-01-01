@@ -5694,7 +5694,11 @@ def _unsound(now):
     from whatifs import core as C, notify as NT, preflight as PRE
     if C.FAKE or not S("PREFLIGHT_ON", bool): return ""
     ok, why = PRE.check(need_voice=False)
-    if ok: return ""
+    if ok:
+        from whatifs import scout as SCT
+        try: SCT.before_film(now)      # K49: what the three sellers charge today counts in this film's sums; it never holds the film
+        except Exception as e: log(f"the prices were not asked before this film ({type(e).__name__}: {scrub(e)[:100]}): the last known price counts", "WARN")
+        return ""
     day = now.strftime("%Y-%m-%d")
     if S("PREFLIGHT_MAIL_DAY") != day:
         C.set_setting("PREFLIGHT_MAIL_DAY", day)

@@ -83,15 +83,16 @@ def _bought():
         + [EL.model_id(), EL.TTS["turbo"]]
     return {i: "the voice (ElevenLabs)" if "eleven" in i else "the clips from HeyGen" if "heygen" in i else "the clips from MiniMax" if "minimax" in i else "the clips" for i in ids}
 
-def prices(now=None):
+def prices(now=None, got=None):
     """Once a day, in the tick before it starts a Short: fal's own price list for what the Shorts buy. A listing up by x percent = our price up by x percent (moved), down too - in the plan, at the money doors and in Cost_Log.
-    A model that cannot be read stays as it was (a line in the log), a nonsense listing is not taken over; that, and a change above TOLD_SHARE, are one plain line to him each. A fall is believed as one on Google's page is (googleprices._weigh, 25 Dec 2026): against the first listing seen, on two days, a deep one by his tap."""
+    A model that cannot be read stays as it was (a line in the log), a nonsense listing is not taken over; that, and a change above TOLD_SHARE, are one plain line to him each. A fall is believed as one on Google's page is (googleprices._weigh, 25 Dec 2026): against the first listing seen, on two days, a deep one by his tap.
+    got: {model: its listing} where it was read already (before_film)."""
     from whatifs import googleprices as GP
     now = now or now_utc(); day = now.strftime("%Y-%m-%d"); d = _listed()
     if not env("FAL_KEY") or d.get("day") == day: return
     d["day"] = day; ms = d.setdefault("models", {}); say = []
     for mid, what in _bought().items():
-        try: p = fal_prices([mid])[mid]; usd = float(p["unit_price"]); unit = f"{p.get('currency') or 'USD'} a {p.get('unit')}"; unread = ""      # each on its own: one model that left the list hides no other
+        try: p = (fal_prices([mid]) if got is None else got)[mid]; usd = float(p["unit_price"]); unit = f"{p.get('currency') or 'USD'} a {p.get('unit')}"; unread = ""      # each on its own: one model that left the list hides no other
         except Exception as e: unread = f"fal's price list was not read for {mid} ({type(e).__name__}: {scrub(e)[:120]}): it is counted at the price of before"
         if unread: log(unread, "WARN"); continue      # Job 64 part 5: noted after the catch, so it is no fault of the code (core.FAULTS) and the silent week never blames this file
         e = ms.setdefault(mid, {}); was = e.get("now")
@@ -112,6 +113,40 @@ def prices(now=None):
     set_setting("PRICES_LISTED", json.dumps(d, separators=(",", ":")))
     from whatifs import notify as NT
     for mid, usd, text in say: NT.send("scout_price", text, [("OK", "OK")], tier="week", default="ok", expires_h=72, dedupe_key=f"price_today|{mid}|{usd:g}|{day}")
+
+PAGE_WAIT_S = 10.0      # K49: no price page holds a film longer than this, all of them together
+def _in_time(reads):
+    """{name: what its free read gave} of several reads side by side; one that failed or is not back within PAGE_WAIT_S is left out (it ends by itself: nothing waits for it)."""
+    import threading, time
+    got = {}
+    def one(k, f):
+        try: got[k] = f()
+        except Exception: pass      # left out: before_film says it in its one line
+    ts = [threading.Thread(target=one, args=x, daemon=True) for x in reads.items()]; until = time.monotonic() + PAGE_WAIT_S
+    for t in ts: t.start()
+    for t in ts: t.join(max(0.0, until - time.monotonic()))
+    return {k: v for k, v in list(got.items()) if v}
+
+def before_film(now=None):
+    """K49 (order 1738): before a NEW film is begun fal, Google and Anthropic say what they charge today, once a day, a seller already read today not again; a changed price counts at once, under the laws of the
+    daily and weekly look (prices, googleprices.read, sellerprices.read). A page that is dead, slow or unreadable holds nobody: the last known price counts, and one log line says so."""
+    from whatifs import drift as DR, googleprices as GP, sellerprices as SP
+    now = now or now_utc(); day = now.date(); d = _listed()
+    if d.get("film") == day.isoformat(): return
+    d["film"] = day.isoformat(); set_setting("PRICES_LISTED", json.dumps(d, separators=(",", ":"))); due = lambda k: GP.due(d.get(k) or {}, day, 1); reads = {}      # said first: whatever breaks, it is asked once a day
+    if env("FAL_KEY") and d.get("day") != day.isoformat(): reads.update({("fal", m): lambda m=m: fal_prices([m])[m] for m in _bought()})
+    if env("GEMINI_KEY") and due("google"): reads.update({("Google", u): lambda u=u: DR._fetch_page(u) for u in GP.PAGES})
+    if env("ANTHROPIC_KEY") and due("anthropic"): reads["Anthropic", SP.ANTHROPIC_MD] = lambda: SP._fetch(SP.ANTHROPIC_MD)
+    got = _in_time(reads); dead = []
+    for who in dict.fromkeys(k for k, _u in reads):
+        have = {u: got.get((who, u)) or "" for k, u in reads if k == who}
+        if who == "fal": have = {u: v for u, v in have.items() if v}; good = bool(have)
+        elif who == "Google": good = any(GP.listed(t, mid, kind, day) for t in have.values() if t for _r, mid, kind, _w in GP.used())
+        else: good = any(SP.anthropic_page(t, mid) for t in have.values() for _r, mid, _w in SP.used_anthropic())
+        if not good: dead.append(who)
+        elif who == "fal": prices(now, have)
+        else: (GP if who == "Google" else SP).read(now, have, 1)
+    if dead: log(f"before this film the price page of {', '.join(dead)} was dead, slow or unreadable: the last known price counts", "WARN")
 
 def fal_schema(endpoint_id):
     """The model's whole OpenAPI document from fal's listing (no key needed), or None when the listing has none. Offline: a document that says what
