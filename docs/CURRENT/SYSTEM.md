@@ -313,6 +313,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | learn.yml | Learning Loop | 41 9 * * * | workflow_dispatch | learn |
 | lookahead.yml | Look Ahead | 40 2 3 * * | workflow_dispatch | rehearsal |
 | merge.yml | Merge change | - | issues | - |
+| ownmove.yml | Own movement | - | workflow_dispatch | ownpart |
 | pipeline.yml | Pipeline | 7,37 * * * * | workflow_dispatch, repository_dispatch | dash_drain, produce, tick |
 | preprod.yml | Pre-production | - | workflow_dispatch | preprod |
 | preview.yml | Script Preview (no longer used) | - | workflow_dispatch, issues | preview, previewdecide |
@@ -611,6 +612,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/overlay.py | The speaker tag: a small code-drawn chip with level bars shown while a recurring role speaks. |
 | whatifs/owner_brief.py | Owner Brief: the owner proposes a topic on WhatsApp, the Showrunner refines it with him, and 'lock' makes it the forced premise. |
 | whatifs/owner_view.py | The owner view: one evidence-labelled data layer for WhatsApp, the dashboard, the digests and the chat brain. |
+| whatifs/ownmove.py | OUR OWN MOVEMENT (cell OWN_MOVE_ON, maker "own" of the cell MOVERS): a painted scene is cut apart, joined at neck, shoulder, elbow and hip, and moved by our own program, for no money. |
 | whatifs/ownscene.py | Writes hand-typed-style own scenes for a stage film's great moments: pick, brief, guard, try in node, mend once, lay or leave plain. |
 | whatifs/packaging.py | Title and thumbnail pairs per video, the owner pick, rotation in the first 48 hours, hook shapes and the ad-risk check. |
 | whatifs/paintalive.py | The painted film comes alive: its paintings really move before it is drawn (RULES 81). |
@@ -812,6 +814,14 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/org/strategy.py | Strategy (D1): the loop - a rule book as data, at most one decision a day, each a ticket told to him with an Undo. |
 | whatifs/org/verdicts.py | His verdict (D13): one row and one tap a release on tab Owner_Verdicts - his tap is the strongest label, the judged floor is scored against it and the videos he approved are its references. |
 | whatifs/org/wraps.py | Department wrappers: what each wrapped production step reports about its own output (measures, lessons, problem memos) when it runs under the department runner. |
+| whatifs/ownmotion/ask.py | ask.py: the one question about a painting, asked once of a picture-reading model (Claude): who is where, in numbers, and which tested movement carries the deed. python ask.py PAINTING.png WORDS.json OUT_FOLDER writes the picture as it is sent (1280 x 720) and the question. |
+| whatifs/ownmotion/auto.py | auto.py: layers of cut.py + the answer of ask.py + the scene's seconds -> a moving scene, alone. SRC=FOLDER/layers/ python auto.py FOLDER NAME OUT.mp4 / OUT.jpg t ... |
+| whatifs/ownmotion/beauty.py | beauty.py: paused at any moment, a picture of the clip must be as beautiful as the painting. Lays a picture beside the same piece of the painting (same camera) and measures detail, light and colour; 1.00 = as the painting, under .90 = not good enough. |
+| whatifs/ownmotion/clock.py | which pictures belong to a piece that runs from second a to second b: the first one is never before a, the next piece takes over without a gap |
+| whatifs/ownmotion/cut.py | cut.py: one painting + the checked answer of ask.py -> layers: every person whole (also what the nearer one hides), the clean background, faces without eyes, brows and mouth, depth. Nothing is set by hand. |
+| whatifs/ownmotion/find.py | find.py: is this scene one for us, and where exactly are the painted eyes, brows and mouths? The answer of ask.py is never believed: numbers are checked against each other, features against the ink of the painting. Any doubt is a no, with its reason. |
+| whatifs/ownmotion/fx.py | fx.py: water, rain, light, lightning, speed: drawn in the paintings' own way (flat, ink edge, white core), always tied to the stage, so that it stands in the scene and not on the glass. |
+| whatifs/ownmotion/puppet.py | puppet.py: takes painted figures apart and moves them like an animator does. Units everywhere: the painting laid on 1280 x 720. |
 | tools/art_in.py | THE HAND-IN: every asset of the repository's DRAFT release named "painted" (seen only with contents: write, never public) is checked (a painted, head, head-list or painted-sheet-field picture, or a handed-in film film_<name>.mp4/.jpg/.srt/.json checked as a film) and put into the pipeline's Drive under its own name, replacing an older one of the same name; one line says how many were new, replaced and refused, with why, and never a word of a film's texts. |
 | tools/atmos_bench.py | Render performance check: times one still shot through the real render path with the atmosphere layer off and on (run: python tools/atmos_bench.py [seconds]). |
 | tools/bitten.py | Bitten: the check of a repair or a build on a private repository: the walks of a whole film, the money stops, the tests the change bites and the look ahead's list, on one machine. |

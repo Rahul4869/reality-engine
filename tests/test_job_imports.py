@@ -35,7 +35,8 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("free_motion.yml", "proof"): ["free_proof"],      # FREE MOTION (22 Dec 2026): the hand-started proof over the stand-in of the free machine's client
              **{("stage.yml", j): ["stage_film"] for j in ("cloud", "draw", "done")},      # THE STAGE (26 Dec 2026): the three jobs that draw a film, on a film of two scenes; only the browser is a stand-in
              ("sample.yml", "buy"): ["buy"]}      # M0 v3 (T-D): BUY on main - GATE's copy of the test card bought through whatifs.samplekinds over a fake seller
-NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
+NOT_RUN = {("ownmove.yml", "move"): "the models that cut (torch) stand only there; tests/test_ownmove_1jan.py runs its program with stand-ins and its store, and the run on the side branch is its proof",
+           ("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
            ("checks.yml", "bitten"): "M11: the private road - it runs tests and the rehearsal themselves under this line",
            ("lookahead.yml", "ahead"): "it runs the unit suite itself under this line, on a day still to come: every test it runs is its proof",
            ("claude-build.yml", "build"): "Claude Code works there; whatifs runs only in the commands it types (gen_docs, Plan Guard, tests), under repair.yml's own list",

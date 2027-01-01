@@ -1,0 +1,231 @@
+"""OUR OWN MOVEMENT (1 Jan 2027, whatifs/ownmove.py and whatifs/ownmotion/): a painted scene is cut apart and moved by our own program. Everything here is drawn by this file itself: no painting, no story, no name.
+The drawing test runs the real program on a picture of two invented people; only the models that cut, fill and sharpen are small stand-ins (this machine has no torch)."""
+import hashlib, json, os, subprocess, sys, types
+
+import numpy as np, pytest
+
+from whatifs import builds as BLD, core, movers as MV, ownmove as OM, setfilm as SF
+
+
+cv2 = pytest.importorskip("cv2")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# ------------------------------------------------------------------ the invented picture: two round-headed people on a hill, and what an eye would measure of it
+LINE, SKIN = (30, 26, 34), (150, 190, 232)
+
+
+def _person(im, x, coat):
+    for s in (-1, 1):
+        for w, c in ((34, LINE), (26, coat)): cv2.line(im, (x + s * 62, 330), (x + s * 104, 430), c, w, cv2.LINE_AA); cv2.line(im, (x + s * 104, 430), (x + s * 92, 520), c, w, cv2.LINE_AA)
+        cv2.circle(im, (x + s * 92, 536), 21, LINE, -1, cv2.LINE_AA); cv2.circle(im, (x + s * 92, 536), 17, SKIN, -1, cv2.LINE_AA)
+    body = np.int32([(x - 72, 310), (x + 72, 310), (x + 88, 690), (x - 88, 690)]); cv2.fillPoly(im, [body], coat, cv2.LINE_AA); cv2.polylines(im, [body], True, LINE, 5, cv2.LINE_AA)
+    cv2.circle(im, (x, 215), 92, LINE, -1, cv2.LINE_AA); cv2.circle(im, (x, 215), 87, SKIN, -1, cv2.LINE_AA)
+    for s in (-1, 1): cv2.ellipse(im, (x + s * 32, 208), (9, 14), 0, 0, 360, LINE, -1, cv2.LINE_AA); cv2.line(im, (x + s * 32 - 17, 172), (x + s * 32 + 17, 172), LINE, 7, cv2.LINE_AA)
+    cv2.line(im, (x - 20, 256), (x + 20, 256), LINE, 7, cv2.LINE_AA)
+
+
+def picture():
+    y = np.linspace(0, 1, 720)[:, None, None]; im = (np.float32((214, 168, 120)) * (1 - y) + np.float32((170, 205, 236)) * y) * np.ones((720, 1280, 1)); im = im.astype(np.uint8); R = np.random.RandomState(4)
+    for _ in range(60): c = (int(R.randint(1280)), int(R.randint(330))); cv2.ellipse(im, c, (int(R.randint(20, 90)), int(R.randint(4, 14))), 0, 0, 360, tuple(int(v) for v in im[c[1], c[0]] * .93), -1, cv2.LINE_AA)
+    cv2.ellipse(im, (640, 900), (1100, 330), 0, 0, 360, (84, 140, 96), -1, cv2.LINE_AA); _person(im, 380, (70, 60, 176)); _person(im, 900, (150, 92, 54)); cv2.rectangle(im, (600, 590), (680, 650), LINE, -1); cv2.rectangle(im, (605, 595), (675, 645), (70, 120, 170), -1); return im
+
+
+def _seen(x, near):
+    return {"who": "an invented person", "near": near, "box": [x - 124, 120, x + 124, 693], "seen": "front", "head": [x - 92, 123, x + 92, 307], "eyes": [[x - 41, 194, x - 23, 222], [x + 23, 194, x + 41, 222]], "brows": [[x - 52, 168, x - 12, 176], [x + 12, 168, x + 52, 176]],
+            "mouth": [x - 24, 252, x + 24, 260], "open": False, "hair_over_face": False, "neck": [x, 308], "hip": [x, 560], "low": "feet", "touches": [], "feels": "calm", "becomes": "amazed",
+            "arms": [{"shoulder": [x + s * 62, 330], "elbow": [x + s * 104, 430], "wrist": [x + s * 92, 515], "hand": [x + s * 92, 536], "free": True, "holds": ""} for s in (-1, 1)]}
+
+
+def eye(kind="look", to=(900, 215), arm=None):
+    return {"people": [_seen(380, 1), _seen(900, 2)], "crowd": None, "alone": [], "water": None, "lamps": [], "glow": None, "swings": [], "flying": [], "deed": {"who": 0, "kind": kind, "to": list(to), "arm": arm, "why": "it is drawn so"}}
+
+
+STAND_IN = '''
+import sys, types, runpy
+HAS = True
+try: import numba
+except ImportError: HAS = False; n = types.ModuleType("numba"); n.prange = range; n.njit = lambda *a, **k: a[0] if a and callable(a[0]) else (lambda f: f); sys.modules["numba"] = n
+if sys.argv[1].endswith("cut.py"):
+    import os, cv2, numpy as np
+    class ng:
+        def __call__(s, f=None): return f or s
+    t = types.ModuleType("torch"); t.no_grad = lambda: (lambda f: f); t.set_num_threads = lambda n: 0; sys.modules["torch"] = t; sys.path.insert(0, os.path.dirname(sys.argv[1])); import cut
+    def mask(im, box, pos, neg):
+        h, w = im.shape[:2]; k = w / 1280; s = .5; g = cv2.resize(im, None, fx=s, fy=s); m = np.zeros(g.shape[:2], np.uint8); b = [int(v * k * s) for v in box]; m[b[1]:b[3], b[0]:b[2]] = 3
+        for p in pos: cv2.circle(m, tuple(int(v * k * s) for v in p), 8, 1, -1)
+        cv2.grabCut(g, m, None, np.zeros((1, 65)), np.zeros((1, 65)), 3, cv2.GC_INIT_WITH_MASK); return cv2.resize(np.float32((m == 1) | (m == 3)), (w, h)), .95
+    cut.load = lambda: None; cut.mask = mask; cut.fill = lambda im, m: cv2.inpaint(im, m, 4, cv2.INPAINT_TELEA); cut.up4 = lambda im: cv2.resize(im, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC)
+    cut.dep = lambda p: {"predicted_depth": np.tile(np.linspace(0, 1, 120)[:, None], (1, 200))}
+    for n in sys.argv[3:]: cut.one(sys.argv[2], n)
+else:
+    p = sys.argv[1]; sys.argv = sys.argv[1:]; sys.path.insert(0, __import__("os").path.dirname(p)); import numpy as np, puppet
+    def geo(D, M, it):      # the same distances inside the outline, by whole fields instead of dot by dot: only for a machine without numba
+        M = np.pad(M > 0, 1); F = np.pad(D, 1, constant_values=1e9).astype(np.float64); F[~M] = 1e9; I = np.s_[1:-1, 1:-1]
+        for _ in range(4000):
+            B = F[I]
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    if dy or dx: B = np.minimum(B, F[1 + dy:F.shape[0] - 1 + dy, 1 + dx:F.shape[1] - 1 + dx] + (1.41421 if dy and dx else 1.))
+            B = np.where(M[I], B, 1e9)
+            if np.array_equal(B, F[I]): break
+            F[I] = B
+        D[:] = np.where(M[I], np.minimum(D, F[I]), D); return D
+    if not HAS: puppet._geo = geo
+    runpy.run_path(p, run_name="__main__")
+'''
+
+
+@pytest.fixture(scope="module")
+def room(tmp_path_factory):
+    """The invented scene, cut once."""
+    d = str(tmp_path_factory.mktemp("own")); job = {"key": "a", "first": os.path.join(d, "pic.png"), "w": 1280, "h": 720, "secs": 3.0, "words": "One of them looks at the other, amazed."}; cv2.imwrite(job["first"], picture()); core.set_setting("OWN_MOVE_ON", "TRUE")
+    n = OM.name_of(job); OM._hand_over(job, n, d); json.dump(eye(), open(os.path.join(d, n + ".eye.json"), "w")); open(os.path.join(d, "stand.py"), "w").write(STAND_IN); _run(d, "cut.py", d, n); return d, n
+
+
+def _run(d, what, *a, **env):
+    e = {**os.environ, "TEXW": "1280", "SIZE": "240x136", "OUT": "240x136", "SRC": os.path.join(d, "layers") + "/", "OWN_WEIGHTS": "", "PYTHONDONTWRITEBYTECODE": "1", **env}
+    r = subprocess.run([sys.executable, os.path.join(d, "stand.py"), os.path.join(OM.ENGINE, what), *a], env=e, capture_output=True, text=True, timeout=600); assert r.returncode == 0, (r.stdout + r.stderr)[-1500:]; return r.stdout
+
+
+def _stills(d, n, name, *t):
+    """These moments of the scene as the program draws them."""
+    f = os.path.join(d, name + ".png.jpg"); _run(d, "auto.py", d, n, f, *map(str, t)); im = cv2.imread(f).astype(np.float32); return [im[k // 3 * 360:k // 3 * 360 + 360, k % 3 * 640:k % 3 * 640 + 640] for k in range(len(t))]
+
+
+# ------------------------------------------------------------------ the picture moves
+def test_an_invented_picture_moves_by_itself_and_begins_as_the_painting(room):
+    d, n = room; rep = json.load(open(os.path.join(d, "layers", n + ".json"))); assert rep["act"] == "look" and [len(p["feat"]) for p in rep["eye"]["people"]] == [5, 5], rep["why"]      # two eyes, two brows and a mouth of each, found by their ink
+    a, b, c = _stills(d, n, "one", 0.0, 1.6, 2.6); own = cv2.resize(cv2.resize(picture(), (240, 136), interpolation=cv2.INTER_AREA), (640, 360), interpolation=cv2.INTER_AREA).astype(np.float32)
+    assert np.abs(cv2.GaussianBlur(a, (0, 0), 4) - cv2.GaussianBlur(own, (0, 0), 4)).mean() < 2.5      # the first picture is the painting
+    face = lambda im: im[60:156, 142:238]; assert np.abs(face(b) - face(a)).mean() > 4      # the one who acts has another face now
+    assert np.abs(b[60:156, 402:498] - a[60:156, 402:498]).mean() > .8      # the other one answers
+    again = _stills(d, n, "two", 0.0, 1.6, 2.6); assert all(np.array_equal(x, y) for x, y in zip((a, b, c), again))      # the same scene and seed: the same pictures
+
+
+def _again(d, n, m, words, e):
+    """The same picture under another name, with other words and another answer of the eye: what the cutting says of it."""
+    for x in (".png", ".json"): open(os.path.join(d, m + x), "wb").write(open(os.path.join(d, n + x), "rb").read())
+    w = json.load(open(os.path.join(d, m + ".json"))); w["words"] = words; json.dump(w, open(os.path.join(d, m + ".json"), "w")); json.dump(e, open(os.path.join(d, m + ".eye.json"), "w")); _run(d, "cut.py", d, m); return json.load(open(os.path.join(d, "layers", m + ".json")))
+
+
+def test_a_solid_thing_glides_as_one_whole_and_leaves_clean_ground(room):
+    d, n = room; e = eye("glide", (700, 620)); e["deed"].update(who=None, thing={"box": [598, 588, 682, 652], "on": "ground", "rolls": False, "size": 1}); rep = _again(d, n, "own_glide", "The box slides slowly over the grass.", e); assert rep["act"] == "glide", rep["why"]
+    a, b = _stills(d, "own_glide", "glide", 0.0, 2.9)[:2]; box = lambda im: im[300:322, :, 2] - im[300:322, :, 1]; at = lambda im: float(np.average(np.arange(250, 385), weights=np.maximum(box(im).mean(0)[250:385], 0))); assert at(b) - at(a) > 18      # it went; and the grass where it stood is grass
+    gone = b[298:320, 300:312].reshape(-1, 3).mean(0); grass = b[298:320, 270:290].reshape(-1, 3).mean(0); assert np.abs(gone - grass).max() < 22
+    e["deed"]["to"] = [900, 620]; OM._engine(); import find; assert find.check(json.loads(json.dumps(e)), "The box slides.") == ("", "somebody stands in the way of the thing that should glide")
+
+
+def test_a_joint_outside_the_outline_is_a_no(room):
+    d, n = room; m = "own_bad"; e = eye("raise_hand", (300, 200), 0); e["people"][0]["arms"][0].update(elbow=[268, 560], hand=[262, 640], wrist=[264, 610])
+    rep = _again(d, n, m, "One of them raises a hand.", e); assert rep["act"] == "" and "arm" in rep["why"]
+
+
+def test_every_piece_begins_and_ends_with_its_own_picture():
+    OM._engine(); import clock
+    for a, b in ((0, 2.48), (2.48, 5.3), (5.3, 9.17), (1 / 3, 2 / 3)):
+        i, j = clock.span(a, b); assert i / 24 >= a - 1e-6 and (j - 1) / 24 < b - 1e-9
+
+
+# ------------------------------------------------------------------ what it takes and what it refuses
+def _job(words, **k): return {"key": "k", "first": "", "w": 1280, "h": 720, "secs": 4.0, "words": words, **k}
+
+
+def test_any_doubt_is_a_no(setting):
+    setting("OWN_MOVE_ON", "TRUE"); yes = {"A woman laughs.": "laugh", "He nods.": "nod", "She shouts to the far shore.": "talk", "The boy raises his hand.": "raise_hand", "He stares at the light, amazed.": "look", "The boat drifts over the lake.": "glide", "She trembles and holds on.": "hold"}
+    for w, k in yes.items(): assert OM.can(_job(w)) == k, w
+    for w in ("He throws the stone.", "She falls.", "He runs to the door.", "He hugs her.", "They wrestle.", "She grabs the rope.", "He turns around and walks away.", "He hits the wall.", ""): assert OM.can(_job(w)) == "", w
+    assert OM.can(_job("She laughs.", secs=1.5)) == OM.can(_job("She laughs.", secs=11)) == OM.can(_job("She laughs.", w=720, h=1280)) == ""
+    assert OM.can(_job("She laughs.", seen={"deed": "She jumps down", "people": [{}]})) == ""      # what was seen in the finished painting goes before the order's words
+    assert OM.can(_job("He looks up.", eye=eye())) == "look"
+    for change in (lambda e: e["people"][0].update(touches=["the other"]), lambda e: e.update(crowd=[0, 0, 1280, 600]), lambda e: e["deed"].update(kind="none"), lambda e: e["people"][0].update(eyes=[])):
+        e = eye(); change(e); assert OM.can(_job("He looks up.", eye=e)) == ""
+
+
+# ------------------------------------------------------------------ the switch
+def test_the_switch_ships_shut_and_shut_nothing_is_asked(setting, monkeypatch, tmp_path):
+    assert core.DEFAULTS["OWN_MOVE_ON"][0] == "FALSE"; setting("OWN_MOVE_ON", "FALSE"); setting("MOVERS", "own,modal"); monkeypatch.setattr(SF, "_rows", lambda p: 1 / 0)
+    assert MV._own() is None and not MV.own_stands() and OM.can(_job("She laughs.")) == "" and OM.make([_job("She laughs.")], {"id": "F"}, str(tmp_path)) == {}
+    setting("OWN_MOVE_ON", "TRUE"); assert MV._own() is OM and MV.own_stands()
+
+
+# ------------------------------------------------------------------ the film's side and the machines'
+@pytest.fixture
+def store(monkeypatch, tmp_path, setting):
+    """The film's store as a dict, the machines as a call: what one side keeps, the other one finds."""
+    kept = {}; setting("OWN_MOVE_ON", "TRUE"); setting("OWN_MOVE_WAIT_MIN", "1")
+    def put(p, what, wd, names, note=None): kept[what] = ({n: open(os.path.join(wd, n), "rb").read() for n in names}, json.dumps(note or {}))
+    def back(p, wd, only=""):
+        if only not in kept: return {}
+        for n, b in kept[only][0].items(): f = os.path.join(wd, n); os.makedirs(os.path.dirname(f), exist_ok=True); open(f, "wb").write(b)
+        return {only: json.loads(kept[only][1])}
+    monkeypatch.setattr(SF, "_store", put); monkeypatch.setattr(SF, "_back", back); monkeypatch.setattr(SF, "_rows", lambda p: {k: {"json": v[1], "short_id": k} for k, v in kept.items()}); monkeypatch.setattr(OM, "WORK", str(tmp_path / "work"))
+    monkeypatch.setattr(__import__("whatifs.stagejob", fromlist=["x"]), "_film", lambda film, now: ({"id": film}, "")); return kept
+
+
+def _jobs(tmp_path, n):
+    out = []
+    for k in range(n): f = str(tmp_path / f"p{k}.png"); im = picture(); im[:4, :9 * (k + 1)] = 0; cv2.imwrite(f, im); out.append({**_job("She laughs."), "key": f"s{k}", "first": f})
+    return out
+
+
+def _draws(log_, die=()):
+    def draw(d, names, w):
+        for n in names:
+            if n in die: raise RuntimeError("the machine died")
+            log_.append(n); open(os.path.join(d, n + ".mp4"), "wb").write(b"clip " + n.encode()); yield n, {"movement": "laugh", "draw_s": 1}
+    return draw
+
+
+def test_the_scenes_go_out_come_home_and_are_never_asked_or_drawn_twice(store, tmp_path):
+    jobs = _jobs(tmp_path, 6); asked, drew = [], []; p = {"id": "F"}; wd = str(tmp_path / "film"); ask = lambda s, q, im, ep: asked.append(ep) or eye("laugh")
+    go = lambda: [OM.part("F", k, _draws(drew)) for k in range(OM.MACHINES)] or True
+    got = OM.make(jobs, p, wd, ask, go, sleep=lambda s: None); assert sorted(got) == [f"s{k}" for k in range(6)] and all(os.path.isfile(v[0]) for v in got.values()) and len(asked) == 6 == len(set(drew)) == len(drew)
+    assert OM.make(jobs, p, str(tmp_path / "later"), ask, lambda: 1 / 0, sleep=lambda s: None).keys() == got.keys() and len(asked) == 6 == len(drew)      # a later visit finds them
+
+
+def test_a_part_that_was_killed_draws_only_what_is_missing(store, tmp_path):
+    jobs = _jobs(tmp_path, 9); drew = []; p = {"id": "F"}; wd = str(tmp_path / "film"); ask = lambda *a: eye("laugh"); t = iter(range(0, 10 ** 6, 50)); asked = []
+    mine = []
+    def go(): mine.extend(OM.shares([n for n in json.loads(store["own_ask"][1])["names"]], 0)); assert OM.part("F", 0, _draws(drew, die=mine[1:]))["ok"] is False; return True
+    got = OM.make(jobs, p, wd, ask, go, sleep=lambda s: None, clock=lambda: next(t)); assert len(got) == 1 and len(mine) == 3 and drew == mine[:1]      # what is home is used, the rest goes to the next maker
+    got = OM.make(jobs, p, str(tmp_path / "later"), lambda *a: asked.append(1) or eye("laugh"), lambda: [OM.part("F", k, _draws(drew)) for k in range(4)] or True, sleep=lambda s: None, clock=lambda: next(t))
+    assert len(got) == 9 and sorted(drew) == sorted(set(drew)) and len(drew) == 9 and not asked      # nothing twice: no drawing, and no question
+
+
+def test_a_refused_scene_says_why_and_is_not_asked_again(store, tmp_path, capsys):
+    jobs = _jobs(tmp_path, 2); asked = []; ask = lambda *a: asked.append(1) or (eye("none") if len(asked) == 1 else eye("laugh")); drew = []
+    def draw(d, names, w):
+        for n in names: drew.append(n); yield n, {"movement": "", "refused": "the moved picture does not stay as beautiful as the painting"}
+    go = lambda: [OM.part("F", k, draw) for k in range(4)] or True
+    assert OM.make(jobs, {"id": "F"}, str(tmp_path / "a"), ask, go, sleep=lambda s: None) == {} and len(drew) == 1 and "2 refused" in capsys.readouterr().out
+    assert OM.make(jobs[1:], {"id": "F"}, str(tmp_path / "b"), ask, go, sleep=lambda s: None) == {} and len(asked) == 2 and len(drew) == 1
+
+
+def test_machines_that_do_not_start_and_an_eye_that_is_blind_cost_the_film_nothing(store, tmp_path):
+    jobs = _jobs(tmp_path, 2); assert OM.make(jobs, {"id": "F"}, str(tmp_path / "a"), lambda *a: eye("laugh"), lambda: False, sleep=lambda s: 1 / 0) == {}
+    store.clear(); assert OM.make(jobs, {"id": "F"}, str(tmp_path / "b"), lambda *a: None, lambda: 1 / 0) == {} and not store
+
+
+def test_one_film_asks_for_no_more_than_its_rupees_and_its_number(store, tmp_path, setting, monkeypatch):
+    asked = []; jobs = _jobs(tmp_path, 5); monkeypatch.setattr(OM, "ASK_FILM_INR", 2 * OM.ASK_INR); OM.make(jobs, {"id": "F"}, str(tmp_path / "a"), lambda *a: asked.append(1) or None, lambda: True); assert len(asked) == 2
+    setting("OWN_MOVE_SCENES", "1"); asked.clear(); OM.make(jobs, {"id": "F"}, str(tmp_path / "b"), lambda *a: asked.append(1) or None, lambda: True); assert len(asked) == 1
+
+
+# ------------------------------------------------------------------ the models' files
+def test_the_models_come_from_our_own_store_first_and_a_wrong_sum_is_never_used(monkeypatch, tmp_path):
+    from whatifs import publish as PUB, storymask as SM
+    good = b"m" * 99; W = [{"name": "own_x.pt", "as": "x.pt", "from": "https://example.invalid/x", "sha256": hashlib.sha256(good).hexdigest()}]; monkeypatch.setattr(OM, "WEIGHTS", W); monkeypatch.setattr(OM, "WORK", str(tmp_path)); there, sent, page = {"own_x.pt": good}, [], []
+    monkeypatch.setattr(SM, "_in_store", lambda name: [name] if name in there else []); monkeypatch.setattr(PUB, "drive_download", lambda i, f: open(f, "wb").write(there[i])); monkeypatch.setattr(PUB, "drive_upload", lambda f, n: sent.append(n))
+    gone = lambda w, f: 1 / 0; p = os.path.join(OM.weights(gone), "x.pt"); assert open(p, "rb").read() == good and not sent      # the maker's page is away: our own store has it
+    os.remove(p); there.clear(); OM.weights(lambda w, f: page.append(1) or open(f, "wb").write(good)); assert sent == ["own_x.pt"] and page == [1]
+    os.remove(p); there["own_x.pt"] = b"other"
+    with pytest.raises(RuntimeError): OM.weights(lambda w, f: open(f, "wb").write(b"also another"))
+    assert not os.path.exists(p)
+    assert all(len(w["sha256"]) == 64 for w in OM.__dict__["WEIGHTS"])
+
+
+# ------------------------------------------------------------------ the workflow
+def test_the_machines_hold_no_key_of_a_seller_and_as_many_as_the_shares():
+    import yaml
+    t = open(os.path.join(ROOT, ".github", "workflows", "ownmove.yml"), encoding="utf-8").read(); j = yaml.safe_load(t)["jobs"]["move"]
+    assert j["strategy"]["matrix"]["part"] == list(range(OM.MACHINES)) and j["timeout-minutes"] <= 60 and "schedule" not in t and not any(k in t for k in ("WA_TOKEN", "GH_MERGE_TOKEN", "API_KEY", "MODAL", "GEMINI"))
