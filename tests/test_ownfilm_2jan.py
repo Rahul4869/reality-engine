@@ -152,7 +152,7 @@ def test_a_no_is_a_plainer_telling_of_the_same_painting_never_an_order(tmp_path,
 
 # ------------------------------------------------------------------ the Short
 def test_the_short_is_staged_upright_by_the_same_program(film, monkeypatch):
-    p, s, wd, desk = film(6); ups = []; seen = []; real = OM.planned; monkeypatch.setattr(OM, "planned", lambda jobs, d: seen.extend(jobs) or real(jobs, d))
+    p, s, wd, desk = film(6); ups = []; seen = []; real = OM.planned; monkeypatch.setattr(OM, "planned", lambda jobs, d, *a: seen.extend(jobs) or real(jobs, d, *a))
     for k in (2, 3): x = PA.bare(s["painted"]["plans"][k]); x.update(w=1080, h=1920, at=k); ups.append(x)
     sh = {"ep": "LOOKT", "tries": 1}; desk.store.rows.clear(); got = OF.phone(sh, ups, s, wd, lambda: None, lambda inr: True, None, **desk.how)
     assert got == 1.0 and all(j["tall"] and j["scene"]["does"] for j in seen) and all(x["layers"][0]["film"] for x in ups)
@@ -189,7 +189,7 @@ def test_a_wall_beside_a_moving_head_stays_straight(tmp_path):
 
 
 def test_the_short_reads_the_whole_wide_painting_and_joins_its_looks(film, monkeypatch):
-    p, s, wd, desk = film(6); seen = []; real = OM.planned; monkeypatch.setattr(OM, "planned", lambda jobs, d: seen.extend(jobs) or real(jobs, d)); shown = []; monkeypatch.setattr(LF, "_shown", lambda f: shown.append(cv2.imread(f).shape) or b"x")
+    p, s, wd, desk = film(6); seen = []; real = OM.planned; monkeypatch.setattr(OM, "planned", lambda jobs, d, *a: seen.extend(jobs) or real(jobs, d, *a)); shown = []; monkeypatch.setattr(LF, "_shown", lambda f: shown.append(cv2.imread(f).shape) or b"x")
     L = s["painted"]["plans"][2]["layers"][0]; cv2.imwrite(os.path.join(wd, L["pic"]), np.full((180, 320, 3), 90, np.uint8)); s["painted"]["shots"][2]["hits"] = []
     eye = {"ok": True, "heads": [H_("Nora", .2), H_("Theo", .8)], "recipe": "stare", "second": "quiet_talk", "lights": [[.8, .1, .05]], "water": [[.5, .9, .5, .05]], "does": [{"who": "Theo", "how": "hold", "hand": [.85, .6, .02], "joint": [.82, .5]}]}
     desk.reader = lambda prompt, pics: {"items": [eye]}; joined = []; monkeypatch.setattr(OF, "_joined", lambda parts, got, wd_, key: joined.append([q["secs"] for q in parts]) or got[parts[0]["key"]][0])

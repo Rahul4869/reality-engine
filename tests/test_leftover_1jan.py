@@ -53,7 +53,7 @@ def test_the_camera_keeps_off_a_place_nobody_could_mend():
 @pytest.mark.parametrize("has", [True, False])
 def test_in_a_film_the_piece_is_laid_in_or_the_camera_keeps_off_and_nothing_is_painted_or_held(film, monkeypatch, has):      # noqa: F811
     p, s, wd, desk = film(6); L = s["painted"]["plans"][2]["layers"][0]; cv2.imwrite(os.path.join(wd, L["pic"]), sky(ghost=True)); has and cv2.imwrite(os.path.join(wd, "fields", "earlier.png"), sky(man=.24)); seen = []; real = OM.planned
-    monkeypatch.setattr(OM, "planned", lambda jobs, d: seen.extend(jobs) or real(jobs, d)); H_ = [{"who": "Nora", "at": [.2, .48], "r": .062, "mouth": None}]
+    monkeypatch.setattr(OM, "planned", lambda jobs, d, *a: seen.extend(jobs) or real(jobs, d, *a)); H_ = [{"who": "Nora", "at": [.2, .48], "r": .062, "mouth": None}]
     desk.reader = lambda prompt, pics: {"items": [{"ok": True, "heads": H_, "recipe": "stare", "second": "quiet_talk", **({"leftover": SPOT} if k == 2 and len(pics) == 5 else {})} for k in range(len(pics))]}
     assert OF.step(p, s, None, wd, **desk.how) and len(s["painted"]["alive"]["views"]) == 6 and not p.get("still"); j = seen[2]
     if has: assert "clean_" in j["first"] and "leftover" not in j["eye"] and np.abs(cv2.imread(j["first"]).astype(int) - sky(man=.24))[:, 420:540].max() <= 3
