@@ -1,11 +1,10 @@
-"""One small paid proof (1 Jan 2027): may Google's yes/no model (gemini-decision-2) be the FIRST eye on a painted page, before today's long look?
-
-python tools/decision_proof.py FOLDER          asks nobody: counts the cases and says the most it can cost
-python tools/decision_proof.py FOLDER --pay    asks, books each request as DECISION-PROOF, says PASSED, FAILED or NO VERDICT
-
-FOLDER holds cases.json and its pictures (private, never in the repo): [{"pic": "a.jpg", "truth": "good" | "real" | "built", "people": ["who must be seen", ...],
-"plan": [["a question whose right answer is yes", "what yes means", "what no means"], ...]}]. real = a fault the long look found in a bought page, built = a fault made on purpose.
-It prints numbers only. THE RULE below was written before the run and is not changed after it."""
+"""One small paid proof (1 Jan 2027): may Google's yes/no model (gemini-decision-2) be the FIRST eye on a painted page, before the long look? See docs/CURRENT/SYSTEM.md."""
+# python tools/decision_proof.py FOLDER          asks nobody: counts the cases and says the most it can cost
+# python tools/decision_proof.py FOLDER --pay    asks, books each request as DECISION-PROOF, says PASSED, FAILED or NO VERDICT
+#
+# FOLDER holds cases.json and its pictures (private, never in the repo): [{"pic": "a.jpg", "truth": "good" | "real" | "built", "people": ["who must be seen", ...],
+# "plan": [["a question whose right answer is yes", "what yes means", "what no means"], ...]}]. real = a fault the long look found in a bought page, built = a fault made on purpose.
+# It prints numbers only. THE RULE below was written before the run and is not changed after it.
 import base64, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
