@@ -18,7 +18,7 @@ def _own():
     """whatifs/ownmove.py: can(job) = the name of the tested movement that carries this scene's deed, or nothing; make(jobs, p, wd) = {scene key: [clip file]}. None where it does not stand."""
     try: from whatifs import ownmove
     except ImportError: return None
-    return ownmove
+    return ownmove if ownmove.on() else None      # its own switch (OWN_MOVE_ON) is shut: it does not stand, and nothing of it is counted or asked
 
 
 def _cell():
