@@ -185,8 +185,11 @@ def _practice(p): return bool(p.get("hand")) and not p.get("no_practice")      #
 def _film(film, now):
     """The film in the making when it is this one and may be worked on, else the reason why not."""
     from whatifs import comicfilm as CF, manage as MG
-    p = CF.current() if re.fullmatch(r"[A-Z0-9]{3,30}", str(film or "")) else None
-    if not p or p["id"] != film: return None, "this film is not in the making"
+    p = None
+    if re.fullmatch(r"[A-Z0-9]{3,30}", str(film or "")):
+        p = CF.current()
+        if not p or p["id"] != film: p = next((x for x in CF.open_films() if x["id"] == film), None)
+    if not p: return None, "this film is not in the making"
     if MG.paused() and not _practice(p): return None, "the engine is paused"
     return p, ""
 

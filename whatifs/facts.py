@@ -103,7 +103,7 @@ def _ask_door(now, what):
 
 def _why_not(now):
     """The one reason why no film is asked for, "" = none."""
-    p = CF.current()
+    p = CF.runnable(now) or (None if CF.may_begin(now) else CF.current())
     if p: return f"a film is in the making or held: {p.get('title')}"
     if held(now): return "the money used is ahead of the days"
     if G.remaining_inr() < G.long_price(): return "the month's money has no room for one more"

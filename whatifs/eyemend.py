@@ -17,7 +17,8 @@ STAGE_WHY = {"looks cheap": "empty", "wrong face or gesture": "face missing", "c
 def on(): return S("STRANGER_MENDS_ON", bool)
 
 
-GRAVE_DAYS = 3      # K46: a grave fault is made again on two days; on the third the film goes on without that view
+GRAVE_DAYS = 3      # K46: a grave fault is made again twice; at the third try the film goes on without that view
+GRAVE_REST_H = 2.0  # so long it rests before it is made again (job 118; it was 20)
 
 
 def grave(faults):
@@ -397,9 +398,9 @@ def _held(p, script, v, wd, made, left):
     if n < GRAVE_DAYS - 1:      # one more day of making it again: the same round, on what is still wrong
         e.pop("state", None); e.update(first={"moments": bad}, first_sha=REL.sha(os.path.join(wd, "film.mp4")), asked=["first"])
     else: e["drop"] = bad
-    p["after"] = iso(now_utc() + dt.timedelta(hours=20))
-    _tell(p, f"The film '{p.get('title') or p['id']}' is not posted: it shows a grave fault ({bad[0]['wrong']}). It is made again tomorrow; after three days it goes on without that view.")
-    CF._keep(p); raise CF.Waits(f"a grave fault stays in it ({bad[0]['wrong']}), day {n} of {GRAVE_DAYS}: it goes on tomorrow")
+    p["after"] = iso(now_utc() + dt.timedelta(hours=GRAVE_REST_H))
+    _tell(p, f"The film '{p.get('title') or p['id']}' is not posted: it shows a grave fault ({bad[0]['wrong']}). It is made again in {GRAVE_REST_H:g} hours; after three tries it goes on without that view.")
+    CF._keep(p); raise CF.Waits(f"a grave fault stays in it ({bad[0]['wrong']}), try {n} of {GRAVE_DAYS}: it goes on in {GRAVE_REST_H:g} hours")
 
 
 def _go_without(p, script, v, wd, bad):

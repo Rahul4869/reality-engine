@@ -36,10 +36,10 @@ def test_the_eye_can_name_the_grave_faults_and_they_come_first():
 
 def test_a_grave_fault_that_stays_holds_the_film_for_two_days_and_on_the_third_it_goes_on_without_that_view(eye, told, monkeypatch):
     eye.eye.answers = [said([GRAVE, THUD]), said([GRAVE])]
-    with pytest.raises(CF.Waits, match="day 1 of 3"): make(eye)
+    with pytest.raises(CF.Waits, match="try 1 of 3"): make(eye)
     assert not posted() and len(told()) == 1 and paper()["eye"]["grave_days"] == 1 and len(eye.eye.asked) == 2
     painted = eye.ask.n("paint_shots"); eye.eye.answers = [said([GRAVE])]      # (the redrawn shot of day 2 gives the stand-in the same bytes: no new look is bought for them)
-    with pytest.raises(CF.Waits, match="day 2 of 3"): again(eye)
+    with pytest.raises(CF.Waits, match="try 2 of 3"): again(eye)
     assert not posted() and len(told()) == 1 and eye.ask.n("paint_shots") > painted      # made again
     looked = len(eye.eye.asked); painted, dropped = eye.ask.n("paint_shots"), []
     monkeypatch.setattr(PA, "drop", lambda script, v, seconds: dropped.append(seconds) or True)
@@ -49,8 +49,8 @@ def test_a_grave_fault_that_stays_holds_the_film_for_two_days_and_on_the_third_i
 
 def test_where_no_view_beside_it_can_tell_it_the_film_stays_private(eye, told):
     eye.eye.answers = [said([GRAVE]), said([GRAVE]), said([GRAVE])]
-    with pytest.raises(CF.Waits, match="day 1 of 3"): make(eye)
-    with pytest.raises(CF.Waits, match="day 2 of 3"): again(eye)
+    with pytest.raises(CF.Waits, match="try 1 of 3"): make(eye)
+    with pytest.raises(CF.Waits, match="try 2 of 3"): again(eye)
     assert not posted()
     again(eye)      # this road's paintings have no clips: nothing can run on
     assert paper()["still"] is True and posted()

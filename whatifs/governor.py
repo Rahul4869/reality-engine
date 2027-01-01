@@ -492,7 +492,7 @@ def begun_films():
     for p in (SPL.current() if S("SET_ON", bool) else None, SPL.alone()):
         ep = str(p["film"].get("ep") or "") if p else ""
         if ep and (had := _paid_for({ep})) > 0: out[ep] = max(0.0, SF._most(p) - had)
-    if c := _begun_comic(): out[c[0]] = c[1]
+    out.update(_begun_comics())
     return list(out.items())
 
 def road(name):
@@ -503,11 +503,10 @@ def road(name):
         if e.name != "whatifs." + name: raise
         return None
 
-def _begun_comic():
-    """Ruling 13 (26 Dec): (its id, what it may still cost) of the long film of the film road that is in the making and has something spent, or None. While COMIC_ON is FALSE it does not go on and keeps nothing."""
-    CF = road("comicfilm") if S("COMIC_ON", bool) else None; p = CF.current() if CF else None
-    had = CF._had(p["id"]) if p else 0.0                     # what is spent and what is ordered; what it may still cost is up to its own stop
-    return (str(p["id"]), max(0.0, CF.stop(p) - had)) if had > 0 else None
+def _begun_comics():
+    """Ruling 13 (26 Dec): [(its id, what it may still cost)] of the long films of the film road that are in the making and have something spent, the eldest first. While COMIC_ON is FALSE they do not go on and keep nothing."""
+    CF = road("comicfilm") if S("COMIC_ON", bool) else None
+    return [(str(p["id"]), max(0.0, CF.stop(p) - had)) for p in (CF.open_films() if CF else []) if (had := CF._had(p["id"])) > 0]      # what is spent and what is ordered; what it may still cost is up to its own stop
 
 def film_room_inr(ref="", but=(), now=None, owed=True):
     """LONG FILMS FIRST: what a film may take now - production's room, less what other jobs hold, less what is begun and has no living job still needs, so that no half-made Short or film is left standing. A Short that is not
@@ -516,8 +515,9 @@ def film_room_inr(ref="", but=(), now=None, owed=True):
     others = OB.others_inr(again=True); by, live = OB.held(ref); near = cap_inr() - own_spend_inr() - lowered_inr() < OB.NEAR_INR
     room = production_room_inr() + (others if near else 0.0) - sum(by.values())      # near the month's end remaining_inr took them off already
     # long_kept counts the film road's begun film among those still owed: a new ask that takes `kept` off as well (no ref, no begun Short) must not take its money twice
-    c = _begun_comic() if not (ref and owed) and not but and long_first() else None; twice = c[0] if c and long_kept(now) else None
-    return room - sum(r for _n, ids, r in begun_shorts(now) if not ids & (live | set(but))) - sum(r for ep, r in begun_films() if ep not in (ref, twice) and ep not in live)
+    mine = [ep for ep, _r in _begun_comics()]; young = mine[mine.index(ref):] if ref in mine else []      # the elder film in the making asks before the younger: what the younger still needs is never kept from it
+    twice = mine[:long_kept(now)] if mine and not (ref and owed) and not but and long_first() else []
+    return room - sum(r for _n, ids, r in begun_shorts(now) if not ids & (live | set(but))) - sum(r for ep, r in begun_films() if ep != ref and ep not in twice and ep not in young and ep not in live)
 
 def begun_next(now=None):
     """The begun Short that the road takes up next, as begun_shorts says it, or None."""
@@ -912,8 +912,9 @@ def _begun_comic_had():
     fid = _begun_fid(); return _had_of(fid) if fid else 0.0
 
 def _line_ids():
-    """The films of the line ahead (comicfilm._line) that are this month's, in their order: a part of each is paid before its turn. One made ahead for the next month is none of them until that month begins."""
-    CF = road("comicfilm") if S("COMIC_ON", bool) else None; return [str(d["id"]) for d in CF._line() if not CF.next_month(d)] if CF else []
+    """The films behind the eldest in the making that have paid a part already, in their order: the others in the making, then those of the line ahead (comicfilm._line) that are this month's. One made ahead for the next month is none of
+    them until that month begins."""
+    CF = road("comicfilm") if S("COMIC_ON", bool) else None; return [str(d["id"]) for d in CF.open_films()[1:] + [x for x in CF._line() if not CF.next_month(x)]] if CF else []
 
 def _had_ahead():
     """What the films still to come have paid already, in their order, the begun one first: each is counted at its whole price, so this counts for it."""

@@ -4,7 +4,7 @@
 # -> its records -> the send. Every step is kept in his Drive (setfilm._store) before the next one is paid, so the next job on an empty disk goes on from there. Waits = the next job goes on; Held = one card, never again.
 from __future__ import annotations
 import shutil
-import contextlib, datetime as dt, hashlib, json, math, os, re, subprocess, time
+import calendar, contextlib, datetime as dt, hashlib, json, math, os, re, subprocess, time
 
 from whatifs.core import GoogleSignInDead, S, WAIT_D, WORK, _swallowed, channel_name, disk_full, iso, log, now_utc, our_fault, parse_iso, quiet, scrub, store, whole_words
 from whatifs import breath as BR
@@ -32,6 +32,7 @@ VOID_MOST = 3                   # K53: so often in a row a judge (the check or t
 JOBS_MOST = 12                  # the jobs one film gets
 ORDER_REST_H = 3.0              # after a job whose order is out: the next visit reads it
 REST_H = 24.0                   # after a job that found no money for it
+VOID_RESTS = (2.0, 6.0, 24.0)   # a judge without an answer is asked again after so long: after the first, the second and every later no-answer
 MINUTES = {"script": 30, "voice": 15, "pictures": 15, "scenes": 40, "sound": 10, "check": 10, "cover": 10, "moments": 10}      # what the job must still have for the step: an ESTIMATE, no film was made yet
 MOOD = {"warm": "TENDER", "cool": "MYSTERY", "candy": "PLAYFUL", "autumn": "TENDER", "night": "MYSTERY", "sea": "EPIC"}      # the palette's music (storysound's moods)
 VOICES = ("MAN", "WOMAN", "HE", "SHE")      # the figures' voices (storysound.CAST), given in the order they first speak
@@ -135,9 +136,39 @@ def _again_due(now):
     return next(iter(sorted([(r, d) for r, d in ideas(now) if d.get("laid") and d.get("kept") in have], key=lambda x: x[1]["laid"])), None)
 
 def papers(): return [(r, _js(r)) for r in ST.rows(PAPER)]
+def open_most(): return max(1, S("COMIC_OPEN_MOST", int))      # so many films may be in the making at once; one job carries one of them a step, and one more where the first now only waits
+def open_films():
+    """The papers of the films in the making, the eldest first (by the day it was begun, else as the tab holds them). A paper written ahead and not yet begun is none."""
+    P = [(str(d.get("begun") or r.get("ts") or ""), d) for r, d in papers() if not str(r.get("short_id") or "").strip() and d.get("step") not in AHEAD_STEPS]      # a film of a new idea has no "begun": its row's day
+    return [d for _t, d in sorted(P, key=lambda x: x[0])]
+
 def current():
-    """The paper of the film in the making (its id, idea, step, jobs), or None: one film at a time, one that rests by a fault of our own too (_ours). A paper written ahead and not yet begun is none."""
-    return next((d for r, d in papers() if not str(r.get("short_id") or "").strip() and d.get("step") not in AHEAD_STEPS), None)
+    """The paper of the eldest film in the making (its id, idea, step, jobs), or None."""
+    return next(iter(open_films()), None)
+
+def asleep(p, now): return bool((after := parse_iso(p.get("after"))) and now < after)
+def _gives_way(p, now, hours=None):
+    """Does this film's rest leave a whole job to a younger one? It lasts until the next job can start at all (setfilm.GAP_H; hours = what this job has left), and it is no wait for money: what comes in is the elder's."""
+    return asleep(p, now) and parse_iso(p["after"]) - now >= dt.timedelta(hours=SF.GAP_H if hours is None else hours) and p.get("holds") != "money"
+
+def runnable(now, hours=None):
+    """The film this job carries: the eldest that does not rest. A younger one only while every elder one gives way (_gives_way): none is ever kept waiting by it."""
+    for p in open_films():
+        if not asleep(p, now): return p
+        if not _gives_way(p, now, hours): return None
+    return None
+
+def may_begin(now, hours=None):
+    """May one more film be in the making beside those that are (room() asks the month, the week and the money)? Fewer than COMIC_OPEN_MOST, each of them gives way, and none rests for something of ours ("holds": money, a fault of
+    our own, a full or silent Drive). And only one of the line whose directing is done: begun sooner it would be directed at the full price, and the month counts the half (governor.at_half)."""
+    P = open_films()
+    return not P or len(P) < open_most() and all(_gives_way(p, now, hours) and not p.get("holds") for p in P) and _directed_next(now)
+
+def _directed_next(now):
+    """Is the film that would be begun now (begin) directed already, or is there no line of films ahead?"""
+    from whatifs import flowplan as FP
+    if not (S("PAINTED_ON", bool) and FP.on() and line_most(now)) or _owed() or _again_due(now): return True
+    d = _hit_next() or _next_of(_line()); return bool(d) and d.get("step") in LINE_STEPS[LINE_STEPS.index(_line_goal()):]
 
 LINE_STEPS = ("lined", "voiced", "directed", "painted")      # 1 Jan 2027, THE LINE AHEAD: a film whose turn is next: its place is fixed; its voice is bought; its scenes are directed; its pictures are painted (off: COMIC_PAINT_AHEAD_ON)
 AHEAD_STEPS = ("writing", "ordered", "ready", "speaking", "spoken", *LINE_STEPS)      # a paper written ahead: being written, waiting for a half-price order (several may stand side by side), waiting for its film; the desk's own: its voices alone are bought, or lie ready
@@ -375,7 +406,7 @@ def _line_next(now):
     from whatifs import comicwrite as CW, facts as FCT, flowplan as FP, governor as G, manage as MG
     if not (S("COMIC_ON", bool) and S("PAINTED_ON", bool) and FP.on()) or not (most := line_most(now)) or MG.paused() or S("CHANNEL_SHUT_AT") or method_off(): return None
     if _owed() or _voice_rest(now) or _budget_blocked(now) or _brake_row(None, now) or FCT.held(now) or not G.long_first(): return None
-    L, goal = _line(), _line_goal(); theirs = [d for d in L if next_month(d, now)]; L = [d for d in L if not next_month(d, now)]; month = G.films_now(now) - (1 if current() else 0); most = min(most, month)
+    L, goal = _line(), _line_goal(); theirs = [d for d in L if next_month(d, now)]; L = [d for d in L if not next_month(d, now)]; month = G.films_now(now) - len(open_films()); most = min(most, month)
     for d in L[:max(0, most)]:
         after = parse_iso(d.get("after"))
         if LINE_STEPS.index(d["step"]) < LINE_STEPS.index(goal) and not d.get("line_no") and not (after and now < after): return d
@@ -385,11 +416,11 @@ def _line_next(now):
     return next((d for d in _far_first(_ready()) if not d.get("mending") and not old_paper(d) and _world(d) not in near and (due or d.get("own_mend") or not CW.new_points(d.get("law")))), None)      # one the writer still mends at half price joins later
 
 def line_due(now=None):
-    """Would a job of its own make a part of the line now? Only when the film in the making rests longer than two jobs are apart: it is never kept waiting. Reading only, never raises."""
+    """Would a job of its own make a part of the line now? Only when every film in the making rests longer than two jobs are apart: none is ever kept waiting. Reading only, never raises."""
     now = now or now_utc()
     try:
-        p = current(); after = parse_iso((p or {}).get("after"))
-        if _due(now) or S("PREFLIGHT_MAIL_DAY") == now.strftime("%Y-%m-%d") or p and not (after and after - now >= dt.timedelta(hours=SF.GAP_H)): return False
+        P = open_films()
+        if _due(now) or S("PREFLIGHT_MAIL_DAY") == now.strftime("%Y-%m-%d") or not all(asleep(p, now) and parse_iso(p["after"]) - now >= dt.timedelta(hours=SF.GAP_H) for p in P): return False
         return _line_next(now) is not None
     except Exception as x: log(f"comic films: whether a film of the line is due was not read: {scrub(x)[:160]}", "WARN"); return False
 
@@ -1210,7 +1241,7 @@ def _say_stop(p, where):
     except Exception as e: log(f"the stop card was not sent: {scrub(e)[:120]}", "WARN", p["id"])
 
 def _aside(p, now):
-    p["after"] = iso(now + dt.timedelta(hours=REST_H))      # not "aside": that is the money eyemend lays aside
+    p["after"] = iso(now + dt.timedelta(hours=REST_H)); p["holds"] = "ours"      # not "aside": that is the money eyemend lays aside
     _away(p, "ours", f"The comic film '{p.get('title')}' rests: a fault in our own program stops it. The repair is asked for by itself and the film is tried once a day. No other long film is begun meanwhile; after {WAIT_D} days with nothing new it is given up.", now, at_once=True)
 
 AWAY_H = 20.0
@@ -2308,7 +2339,7 @@ def _more(p, ev): return int(p.get("again") or 0) < AGAINS and bool(_named(ev) o
 
 def goes_on(fid, ev):
     """Is this film drawn again after the no `ev`? Then nobody is told of the no."""
-    p = current(); return bool(p) and p["id"] == fid and _more(p, ev)
+    p = next((x for x in open_films() if x["id"] == fid), None); return bool(p) and _more(p, ev)
 
 def _again(p, script, wd, ev):
     """A no is mended, not the end: the shots it names are drawn again from the kept paper and voices (a no that names none: the whole film, once), and both looks are asked once more. False = no more."""
@@ -3360,6 +3391,10 @@ def _length(p, v, wd):
         if re.fullmatch(r"script\.json|voice\d*\.(json|wav)", n): os.remove(os.path.join(wd, n))
     _keep(p); raise Waits(f"{why}; the telling is mended")
 
+def _void_rest(p, count):
+    """The hours until the judge is asked again; count = the cell of the paper that counts its no-answers ("void_looks" the check's, "void_doors" the door's)."""
+    return VOID_RESTS[min(max(int(p.get(count) or 0), 1), len(VOID_RESTS)) - 1]
+
 def _of(p):
     """Which film of this paper: the check's mends and the door's. It stands on the kept film itself, so a job killed between saying and keeping never leaves the film before the mend as the mended one."""
     return f"{int(p.get('rounds') or 0)}.{int(p.get('again') or 0)}"
@@ -3545,7 +3580,7 @@ def make(p, wd, now, have=None):
         p["verdict"] = [status, {k: ev.get(k) for k in ("why", "faults", "mend", "not_checked", "digest", "misfits", "mends", "watched")}]; _back_in(p)
     status, ev = p["verdict"]
     if status == "void":
-        p.pop("verdict"); p["after"] = iso(now + dt.timedelta(hours=REST_H)); _keep(p); _away(p, "check", f"The comic film '{p['title']}' waits: it could not be checked yet. The finished film is kept and it goes on by itself.", now)
+        p.pop("verdict"); p["after"] = iso(now + dt.timedelta(hours=_void_rest(p, "void_looks"))); _keep(p); _away(p, "check", f"The comic film '{p['title']}' waits: it could not be checked yet. The finished film is kept and it goes on by itself.", now)
         raise Waits(f"its check gave no verdict ({scrub(ev.get('why') or '')[:120]}): the next job asks again")
     if status != "pass":
         if _again(p, script, wd, ev): return make(p, wd, now, _notes(p))
@@ -3645,7 +3680,7 @@ def make(p, wd, now, have=None):
             said = _door_without_a_judge(p, rec, wd)
             if said == "rejoin": return make(p, wd, now, _notes(p))
             if said == "unseen": raise Unseen(f"the door's judge gave no verdict {VOID_MOST} times")
-    if said == "void": p["door"] = False; p["after"] = iso(now + dt.timedelta(hours=REST_H)); _keep(p); raise Waits("the door's judge gave no verdict yet: the next job asks again")
+    if said == "void": p["door"] = False; p["after"] = iso(now + dt.timedelta(hours=_void_rest(p, "void_doors"))); _keep(p); raise Waits("the door's judge gave no verdict yet: the next job asks again")
     if said != "pass":
         if _again(p, script, wd, DOOR._ev(DOOR._rows(p["id"], DOOR.VERDICT)[-1])): return make(p, wd, now, _notes(p))
         raise DoorNo("the door's judge said no")
@@ -3793,7 +3828,7 @@ def coming(but="", now=None):
                    and (r.get("status") in waits or str(r.get("status") or "").startswith("PRIVATE"))
                    and not (r.get("status") == DOOR.NO_VERDICT and DOOR.verdict(r["id"])[0] == "fail")), key=lambda r: str(r.get("ts") or ""))
     out = [(str(r["id"]), str(r.get("title") or ""), None) for r in made]
-    out += [(str(p["id"]), str(p.get("title") or ""), p) for p in ([current()] if current() else []) + _line() + _ready()]
+    out += [(str(p["id"]), str(p.get("title") or ""), p) for p in open_films() + _line() + _ready()]
     return [x for x in out if x[0] != str(but) and x[0] not in public]
 
 
@@ -3895,10 +3930,19 @@ def _held_up(row, why, line=""):
     except Exception as x: log(f"the line about the comic film's upload was not sent: {scrub(x)[:120]}", "WARN")
     return {"status": f"HELD ({why})"}
 
-def evenly(day, held, n):
-    """Would a film on this day keep the week even: in any m sevenths-of-n of a week at most m films (five a week: three days, one free, two days, one free; three a week: every second day)."""
+def evenly(day, held, n, of=7):
+    """Would a film on this day keep `of` days even with n films in them: in any m n-ths of those days at most m films (five a week: three days, one free, two days, one free; three a week: every second day)."""
     days = set(held) | {day}
-    return all(sum(1 for d in days if 0 <= (d - day).days + back < span) <= m for m in range(1, n + 1) for span in [m * 7 // n] for back in range(span))
+    return all(sum(1 for d in days if 0 <= (d - day).days + back < span) <= m for m in range(1, n + 1) for span in [m * of // n] for back in range(span))
+
+def month_even(day, held, today):
+    """Would a film on this day keep its month even: the films the cells COMIC_FILMS_MONTH / MIX_LONG still give it, over the days it still has (all of them for a month to come), one a day at most."""
+    from whatifs import governor as G
+    first = today if (day.year, day.month) == (today.year, today.month) else day.replace(day=1)
+    span = calendar.monthrange(day.year, day.month)[1] - first.day + 1
+    own = {d for d in held if (d.year, d.month) == (day.year, day.month)}      # the month before crowds none of this one (the week's pace still looks across)
+    left = G.comic_month(day) - sum(1 for d in own if d < first)
+    return left <= 0 or evenly(day, {d for d in own if d >= first}, min(left, span), span)      # a month that has its count asks the week's pace alone (publicdoor.month_full holds the film)
 
 
 _COUNTING = []
@@ -3936,7 +3980,9 @@ def publish_slot(now, but=""):
         shift = dt.timedelta(hours=LC.hour_shift())      # JOB K15 door 0, third change: another hour of the day
     except Exception: shift = dt.timedelta(0)
     from whatifs import reachhelps as REACH      # but = whose hour it is: its minute is moved off the quarter mark, later only, so the lead after the upload still holds
-    at = next((t for t in (x + shift for x in MG.next_slots(30, after=now, days=range(7))) if t >= now + dt.timedelta(hours=HD_LEAD_H) and fixed(t.astimezone(MG.ET).date()) and apart(t.astimezone(MG.ET).date()) and t.astimezone(MG.ET).date() not in held and evenly(t.astimezone(MG.ET).date(), held, n)), None)
+    even = lambda d: d not in held and fixed(d) and apart(d) and evenly(d, held, n); today = now.astimezone(MG.ET).date()
+    hours = [t for t in (x + shift for x in MG.next_slots(62, after=now, days=range(7))) if t >= now + dt.timedelta(hours=HD_LEAD_H) and even(t.astimezone(MG.ET).date())]
+    at = next((t for t in hours if month_even(t.astimezone(MG.ET).date(), held, today)), hours[0] if hours else None)      # the month even where a day for it is left; the week's pace always
     return None if at is None else REACH.odd_hour(iso(at), but, now)
 
 OWED, OWED_AFTER_H = "comicowed", (2.0, 6.0, 24.0, 24.0, 48.0, 48.0)      # what YouTube refused of a film that is up, on tab Stories; asked again so many hours after each no, then one card
@@ -4874,7 +4920,7 @@ def _dear(p, why, now):
     elif not f.get("nosecond") and not p.get("verdict"): f["nosecond"] = True
     else:
         if not p.get("verdict"): f.pop("nosecond", None)      # it would not help: our own look is not given away for nothing
-        p["after"] = iso(now + dt.timedelta(hours=REST_H))
+        p["after"] = iso(now + dt.timedelta(hours=REST_H)); p["holds"] = "money"
         _away(p, "money_stop", f"The comic film '{p['title']}' waits for money, what is paid for it is kept ({why[:220]}). It tries again each day.", now, at_once=True)
     _keep(p, now); return {"ok": False, "waits": why[:200], "why": why[:200], "id": p["id"]}
 
@@ -4997,7 +5043,7 @@ def _own_due():
             if not p and (F := pace_faults(q["lines"])): raise ValueError(f"its pace is not that of the films that win, nothing is bought: {'; '.join(F[:6])}")
             return "voices", q, p
         if not p or p["step"] == "speaking": raise ValueError("its voices are not bought yet")
-        if (c := current()) and c["id"] != p["id"]: raise ValueError("another film is in the making")
+        if any(c["id"] != p["id"] for c in open_films()): raise ValueError("another film is in the making")
         return "film", q, p
     except ValueError as x: log(f"comic films: the desk's own paper: {scrub(x)[:200]}", "WARN"); return None
 
@@ -5346,8 +5392,8 @@ def _send_waiting(now, private):
     return out
 
 def _film_due(now):
-    p = current(); after = parse_iso((p or {}).get("after"))
-    if p: return "" if after and now < after else "film"
+    if runnable(now): return "film"
+    if not may_begin(now): return ""
     if _owed(): return "film" if room(now) else ""
     if _budget_blocked(now): return ""
     if S("PREFLIGHT_MAIL_DAY") == now.strftime("%Y-%m-%d"): return ""      # today's check before a film failed (_unsound): no machine is started for it again before tomorrow
@@ -5396,7 +5442,7 @@ def room(now):
         if _owed() or _again_due(now) or not _first_next(now) or any(d.get("above") and (t := parse_iso(d.get("begun") or r.get("ts"))) and (t.year, t.month) == (now.year, now.month) for r, d in P): return False
         return week < week_most(now) and not FCT.held(now) and not _full_by_hand() and not _voice_rest(now) and (not S("PAINTED_ON", bool) or PA.affordable()) and G.one_more_film(now) and not _our_stop(now)
     if begun(now) == G.comic_month(now) - 1 > 0 and now.day < LAST_PLACE_DAY and not _first_next(now): return False      # Job 98: until the 25th the month's last place is kept for a hit's next part (Job 105: not a month's only place)
-    return begun(now) < G.comic_month(now) and week < week_most(now) and not FCT.held(now) and not _full_by_hand() and not _voice_rest(now) and (not S("PAINTED_ON", bool) or PA.affordable()) and (not G.long_first() or G.films_now(now) > 0) and not _our_stop(now)      # never one the money, fal's purse and the machine cannot carry whole
+    return begun(now) < G.comic_month(now) and week < week_most(now) and not FCT.held(now) and not _full_by_hand() and not _voice_rest(now) and (not S("PAINTED_ON", bool) or PA.affordable()) and (not G.long_first() or G.films_now(now) > len(open_films())) and not _our_stop(now)      # those in the making are among the films still owed; never one the money, fal's purse and the machine cannot carry whole
 
 def run(now=None, hand=False):
     """One job of the comic films. hand = started by hand (LONG_ALONE "comic..."): its film goes up private. Never raises."""
@@ -5417,7 +5463,7 @@ def run(now=None, hand=False):
             if stuck and _film_due(now): return _film(now, private)      # K53: each was tried; they hold no film up
             return {"ok": bool(r.get("yt_id")) or r.get("status") == SH.HAND_WAITS, "did": what, "id": r.get("yt_id") or ""}
         if what == "film":
-            t0 = time.monotonic(); got = _film(now, private)
+            t0 = time.monotonic(); got = _round(now, private)
             if not private and not got.get("why"): line_ahead(now + dt.timedelta(seconds=time.monotonic() - t0))      # the film rests or is made: what is left of this job makes a part of the next ones
             return got
         _shut_card()
@@ -5450,15 +5496,25 @@ def _unsound(now):
     return why
 
 
-def _film(now, private):
+def _round(now, private):
+    """One film a step; where that film now only waits for an outside answer (its order out, its judge silent, its rest of a grave fault), the same job carries the next one a step (one more, never two): no job can start before this
+    one's gap is over, so the elder loses nothing. A job by hand carries the one alone: a second would go up private for it."""
+    from whatifs import shorts2 as SH
+    t0 = time.monotonic(); got = _film(now, private); p = next((x for x in open_films() if x["id"] == got.get("id")), None); now = now + dt.timedelta(seconds=time.monotonic() - t0)
+    left = SH.time_left_min(); hours = None if left is None else max(0.0, left) / 60
+    if private or not got.get("waits") or not p or p.get("holds") or not asleep(p, now) or left is not None and left < LINE_JOB_MIN: return got
+    return _film(now, private, hours) if runnable(now, hours) or may_begin(now, hours) and room(now) else got
+
+def _film(now, private, hours=None):
     from whatifs import governor as G, models as M, preflight as PRE
     full = not PRE.drive_room(now)
-    if full and not current(): return {"ok": False, "skipped": "the Drive is full: no film is begun"}      # JOB K22: a film already begun is finished
-    if not current() and room(now) and (why := _unsound(now)): return {"ok": False, "skipped": f"a check before the film failed: {why}"}
-    began = time.monotonic(); p = current() or (begin(now, private) if room(now) else None); private = private or any((p or {}).get(k) for k in ("private", "desk"))      # a paper of the desk goes up private, whichever job ends it: the desk makes it public
+    p = runnable(now, hours); new = not p and may_begin(now, hours)
+    if full and not p: return {"ok": False, "skipped": "the Drive is full: no film is begun"}      # JOB K22: a film already begun is finished
+    if new and room(now) and (why := _unsound(now)): return {"ok": False, "skipped": f"a check before the film failed: {why}"}
+    began = time.monotonic(); p = p or (begin(now, private) if new and room(now) else None); private = private or any((p or {}).get(k) for k in ("private", "desk"))      # a paper of the desk goes up private, whichever job ends it: the desk makes it public
     if not p: return {"ok": False, "skipped": "no idea waits, or the week or the month began its films"}
     if private: p["private"] = True      # JOB K30 D: a film begun or gone on with by hand carries it; no later scheduled job sends it public
-    p["jobs"] = int(p.get("jobs") or 0) + 1; p.pop("after", None)
+    p["jobs"] = int(p.get("jobs") or 0) + 1; p.pop("after", None); p.pop("holds", None)
     if isinstance(p.get("aside"), str): p.pop("aside")      # an older paper's rest mark stands where money is laid aside now
     from whatifs import manage as MG
     if SF._BY_HAND and MG.paused(): p["hand"] = True; p.pop("no_practice", None)      # made by hand while everything is paused: its drawing machines may work, and they wake it as a practice (stagejob._practice)
@@ -5481,7 +5537,7 @@ def _film(now, private):
         if not str(x).endswith("goes on from here"): p["jobs"] -= 1
         from whatifs import steward as STW
         if str(x).startswith("money") or (str(x).startswith("writing waits:") and STW.account_fault(x) == "money"):      # a new month brings new money: the rest never runs past its first minute
-            p["after"] = iso(min(now + dt.timedelta(hours=REST_H), (now.replace(day=1) + dt.timedelta(days=32)).replace(day=1, hour=0, minute=0, second=0, microsecond=0)))
+            p["after"] = iso(min(now + dt.timedelta(hours=REST_H), (now.replace(day=1) + dt.timedelta(days=32)).replace(day=1, hour=0, minute=0, second=0, microsecond=0))); p["holds"] = "money"
         elif isinstance(x, M.BatchLater):      # its order is out: the machines cut Shorts meanwhile
             p["after"] = iso(now + dt.timedelta(hours=ORDER_REST_H))
             from whatifs import sellers as SL
@@ -5499,7 +5555,7 @@ def _film(now, private):
             if gone := _waited_out(p, str(x), now, own=True): return gone
             was_ahead = bool(p.get("half_only"))
             p["ahead"] = p["half_only"] = True; p["jobs"] -= 1      # dear only because it is due at once: the next job goes on at half price, no day is lost
-            if was_ahead: p["after"] = iso(now + dt.timedelta(hours=REST_H))
+            if was_ahead: p["after"] = iso(now + dt.timedelta(hours=REST_H)); p["holds"] = "money"
             _keep(p, now)
             if was_ahead: _away(p, "money_stop", f"The comic film '{p['title']}' cannot fit under COMIC_FILM_MAX_INR even at half price ({scrub(x)[:140]}). It waits and retries daily.", now, at_once=True)
             return {"ok": False, "waits": scrub(x)[:160], "id": p["id"]}
@@ -5516,7 +5572,7 @@ def _film(now, private):
             p["jobs"] -= 1; _away(p, "disk", f"The comic film '{p['title']}' waits: the runner's disk filled up while putting it together. Paid pieces are kept and the next job goes on from where it was.", now, at_once=True); _keep(p, now)
             return {"ok": False, "waits": "disk full", "id": p["id"]}
         if not p.get("out") and (DR.away(x) or "drive" in str(x).lower()):
-            if p.get("unkept"): p["after"] = iso(now + dt.timedelta(hours=REST_H))      # what was paid and not kept is bought again a day later at the soonest
+            if p.get("unkept"): p["after"] = iso(now + dt.timedelta(hours=REST_H)); p["holds"] = "drive"      # what was paid and not kept is bought again a day later at the soonest
             if gone := _waited_out(p, str(x), now): return gone
             p["jobs"] -= 1; _away(p, "drive", f"The comic film '{p['title']}' waits: Google Drive could not be reached ({scrub(x)[:120]}). Paid pieces are kept and it goes on by itself.", now); _keep(p, now)
             return {"ok": False, "waits": scrub(x)[:160], "id": p["id"]}
