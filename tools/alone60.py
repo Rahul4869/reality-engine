@@ -223,6 +223,7 @@ def go_on(life, folder):
     with open(os.path.join(folder, "world.pkl"), "rb") as f: old = pickle.load(f)
     for k in ("videos", "vars", "paid", "looks", "posts", "asks"): setattr(w, k, old[k])
     for k, v in (old.get("more") or {}).items(): setattr(w, k, v)
+    w.aired = max([w.aired] + [int(m[1]) for k in w.videos if (m := re.match(r"OUR(\d+)x", str(k)))])      # the channel counts on: a second film under the first one's number was held as "another long film"
     w.born = len(w.drive) + 1000; return papers(w)
 
 
