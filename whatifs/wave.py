@@ -261,6 +261,7 @@ def look(now, ask=None, spent=None):
     prompt = (("WISHES ALREADY SEEN THIS WEEK (use the same words when a title has one of them): " + "; ".join(wishes[-20:]) + "\n") if wishes else "") + \
         "THE TITLES:\n" + "\n".join(f"{k}. {t}" for k, t in enumerate(titles, 1))
     purse = CI.Purse(ask or CW._door, f"CIR-wave-{now:%Y-%m-%d}", spent, stop=LOOK_INR)
+    s["looked_on"] = f"{now:%Y-%m-%d}"; _save(s, now)      # READ3: said before it is paid: an answer that cannot be read, a Sheet that fails or a killed job never buys the day's look twice
     try: got = CW._json(purse(CI.WISH_ROLE, prompt, system=LOOK_SYSTEM, max_tokens=LOOK_TOKENS, step="wave"))
     except Exception as e: log(f"wave board: the look was not made ({scrub(e)[:100]})", "WARN"); return 0
     by = {}; ours = dict(s.get("titles") or {})

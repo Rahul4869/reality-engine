@@ -1,7 +1,7 @@
 """Cost controls that never touch pictures: the per-stage estimator, the spend monitor and the overrun ladder. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json
-from whatifs.core import S, fit_json, log, store, iso, now_utc, month_spend, set_setting
+from whatifs.core import S, cost_rows, fit_json, log, store, iso, now_utc, month_spend, set_setting
 from whatifs import notify as NT
 
 # ---------------------------------------------------------------- the cost model: ONE table of lines (v12 V2d)
@@ -23,7 +23,7 @@ BATCH_JOBS = ("learn", "research", "brief", "money", "trends")     # the jobs no
 def _month_rows(now=None):
     from whatifs.core import store, now_utc
     ym = (now or now_utc()).strftime("%Y-%m")
-    return [r for r in store().rows("Cost_Log") if str(r.get("ts") or "")[:7] == ym and str(r.get("basis") or "") != "summary"]
+    return [r for r in cost_rows() if str(r.get("ts") or "")[:7] == ym and str(r.get("basis") or "") != "summary"]
 
 def _inr(r):
     try: return float(r.get("inr") or 0)
@@ -61,7 +61,7 @@ def owner_messages(now=None):
     messages) and the free replies left; the Money tab's line. Every delivered message is a Cost_Log row of item "whatsapp", episode "owner". "Spent" is this
     month's MESSAGES at today's prices, not the rupees booked: December's rows stand at the made-up Rs 1.0 and would keep his "Needs you" list quiet to the 31st."""
     mk = (now or now_utc()).strftime("%Y-%m")
-    rows = [r for r in store().rows("Cost_Log") if r.get("item") == "whatsapp" and str(r.get("ts", "")).startswith(mk)]
+    rows = [r for r in cost_rows() if r.get("item") == "whatsapp" and str(r.get("ts", "")).startswith(mk)]
     tpl = sum(1 for r in rows if r.get("basis") == "template"); rep = len(rows) - tpl
     free = S("WA_SERVICE_FREE_PER_MONTH", int); spent = tpl * S("PRICE_WA_UTILITY_INR", float) + max(0, rep - free) * S("PRICE_WA_SERVICE_INR", float)
     return {"spent": round(spent, 2), "cap": S("WA_MONTHLY_CAP_INR", float), "templates": tpl, "replies": rep, "free_left": max(0, free - rep)}
@@ -109,7 +109,7 @@ def write_measured(fmt, scripts=None):
     ids = {str(r["id"]): str(r.get("ts") or "") for r in SH._rows() if str(r.get("format") or "") == str(fmt or "") and r.get("id") and (scripts is None or many(r) == scripts)}
     if not ids: return []
     tot = {}
-    for r in store().rows("Cost_Log"):
+    for r in cost_rows():
         e = str(r.get("episode_id") or "")
         if e not in ids or not str(r.get("basis") or "").startswith("measured") or str(r.get("role") or "").rsplit(":", 1)[-1] not in WRITE_ROLES: continue
         try: tot[e] = tot.get(e, 0.0) + float(r.get("inr") or 0)
@@ -884,7 +884,7 @@ def reconcile(episode, L, kind=""):
     try:
         from whatifs.core import flush_costs
         flush_costs(); paid = {}
-        for r in store().rows("Cost_Log"):
+        for r in cost_rows():
             if r.get("episode_id") != episode or stage_of(r.get("item"), r.get("provider")) != "visuals": continue      # pictures and clips only (a summary row is no paid item: its stage is 'other')
             try: paid[r["item"]] = paid.get(r["item"], 0.0) + float(r.get("units") or 0)
             except (TypeError, ValueError): pass
@@ -954,7 +954,7 @@ def ai_measured(episode):
     try: flush_costs()
     except Exception: pass
     m = 0.0
-    for r in store().rows("Cost_Log"):
+    for r in cost_rows():
         if r.get("episode_id") == episode and stage_of(r.get("item"), r.get("provider")) == "ai_writing":
             try: m += float(r.get("inr") or 0)
             except Exception: pass
@@ -993,7 +993,7 @@ def deviation_report(days=7):
     """[(stage, measured per video, estimated per video, pct)] for stages off by more than DEVIATION_PCT, over videos with a summary row in the window."""
     import datetime as dt
     from whatifs.core import parse_iso
-    rows = store().rows("Cost_Log"); since = now_utc() - dt.timedelta(days=days)
+    rows = cost_rows(); since = now_utc() - dt.timedelta(days=days)
     eps = {r["episode_id"] for r in rows if r.get("item") == "ai_per_video_summary" and (parse_iso(str(r.get("ts"))) or since) >= since}
     if not eps: return []
     per = {}

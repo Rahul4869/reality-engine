@@ -94,7 +94,20 @@ def _parts(d, fid):
         wd = os.path.join(WORK, f"{fid}_hand"); os.makedirs(wd, exist_ok=True)
         for x, n in ((one, 1), (two, 2)): PUB.drive_download(x, os.path.join(wd, f"cover{n}.jpg"))
         SF._store({"id": fid}, "covers", wd, ["cover1.jpg", "cover2.jpg"]); store().update("Specials", "id", fid, {"cover": f"drive:{one}"}); got.append("covers")
+    _passed(fid)
     return got
+
+
+def _passed(fid):
+    """READ3 3: the door's verdict for the file that was taken in, written from what was checked here (the desk's own record whole, the film public on our own channel at the record's length):
+    without it no other road (the film on the Facebook page) may ever take it. Once; a file that cannot be read now is asked again at the next run, and nothing stops for it."""
+    from whatifs import publicdoor as DOOR, publish as PUB, release as REL
+    row = next((r for r in store().rows("Specials") if r.get("id") == fid), {}); f = str(row.get("file") or "")
+    if not f.startswith("drive:") or DOOR.verdict(fid)[0] != "void": return      # a pass stands, and a written no is never turned here
+    try:
+        wd = os.path.join(WORK, f"{fid}_hand"); os.makedirs(wd, exist_ok=True); path = PUB.drive_download(f[6:], os.path.join(wd, "film.mp4"))
+        DOOR.record(fid, "pass", {"why": "made and checked by the desk by hand; handfilm checked its record whole and that it is public on our own channel at its length", "by": "handfilm"}, REL.sha(path))
+    except Exception as x: log(f"long film {fid}: its file was not read for the door's verdict ({type(x).__name__}): asked again at the next run", "WARN", fid)
 
 
 def _own_up(d, fid, vid, at):

@@ -68,7 +68,12 @@ def ideas(now=None):
     out = [(r, _js(r)) for r in ST.rows(IDEA)]; today = iso(now or now_utc())[:10]
     got = sorted([(r, d) for r, d in out if d.get("state") == "waiting" and r.get("id") not in named and str(d.get("title") or "").strip() and d.get("gave_way") != today and not (str(d.get("not_before") or "") > iso(now or now_utc())) and (not d.get("laid") or _its_turn_again(d, now or now_utc()))],
                  key=lambda x: str(x[0].get("ts") or ""))
-    strong = _strong([d for _r, d in got]); return [x for _n, x in sorted(enumerate(got), key=lambda e: (0 if e[1][1].get("first") else 1 if e[1][1].get("source") == "owner" else 2, -strong[e[0]], e[0]))]
+    strong = _strong([d for _r, d in got]); return [x for _n, x in sorted(enumerate(got), key=lambda e: (_rank(e[1][1]), -strong[e[0]], e[0]))]
+
+def _rank(d):
+    """READ3 10: a hit's next idea or one given back (first, of no season) first; then his own; then the season's (wave: first, with its wish or fixed name); then the others."""
+    season = bool(d.get("wave") or d.get("fixed"))
+    return 0 if d.get("first") and not season else 1 if d.get("source") == "owner" else 2 if d.get("first") else 3
 
 def _strong(ds):
     """1 Jan 2027: how strong each of these waiting ideas is: what its judge gave it ("best", 1 to 10), a point less for each weakness he named. A row filed before that word was kept stands in the middle of the others;

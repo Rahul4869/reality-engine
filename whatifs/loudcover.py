@@ -1236,6 +1236,11 @@ def _put(covers, fid, files, feats, chosen, order=None):
         with open(f, "wb") as h: h.write(data)
 
 
+def _first_is(order, words):
+    """READ3: the words of each cover once a new one goes first and the old first becomes the second: what the film's row says of them follows the pictures. None = the row names no words."""
+    return {**order, "a": {"words": words}, "b": order["a"]} if isinstance(order, dict) and order.get("a") else None
+
+
 def _quiet_ones(wd, covers, chosen):
     """[(which of the two covers, its number, its quieter version)]: each cover that has one."""
     import glob
@@ -1321,10 +1326,10 @@ def shelved(p, script, wd, covers):
                 i = c["idea"]; new = {"n": c["n"], **{k: i.get(k) for k in ("moment", "thing_giant", "from_line")}, "word": i.get("word") or "", **({"at_s": i["at_s"]} if "at_s" in i else {})}
                 if _may_lead({"loud_covers": [(feats or [{}])[0], new]}, [said[0], seen]):
                     if not third(wd) and len(feats) > 1 and feats[1].get("moment"): shutil.copyfile(covers[1], os.path.join(wd, "cover3.jpg")); CK.note(fid, cover3=feats[1])      # the one that gives way is kept for day two
-                    _put(covers, fid, [f, covers[0]], [new, (feats or [{}])[0]], [c["n"], *chosen[:1]]); said = [seen, said[0]]
+                    _put(covers, fid, [f, covers[0]], [new, (feats or [{}])[0]], [c["n"], *chosen[:1]], _first_is(order, new["word"])); said = [seen, said[0]]
                 else: new = None
         if new is None and p.get("cover_stills") and all(x["place"] is None for x in said) and (got_still := _next_still(p, script, wd, got["others"], said[0])):
-            f, seen = got_still; _put(covers, fid, [f, covers[0]], [], []); said = [seen, said[0]]; new = {"still": True}      # JOB 119 (4): the stills went up untapped: the next strong still, tapped, goes first
+            f, seen = got_still; _put(covers, fid, [f, covers[0]], [], [], _first_is(order, "")); said = [seen, said[0]]; new = {"still": True}      # JOB 119 (4): the stills went up untapped: the next strong still, tapped, goes first
         CK.note(fid, shelf={"swapped": best == 1, "new": bool(new), "said": said, **({"quiet": {str(n): v for n, v in quiet.items()}} if quiet else {})})
         log(f"comic film {fid}: on the shelf {'its new cover' if new else 'its second cover' if best else 'its first cover'} goes up ({'tapped' if said[0]['place'] is not None else 'not among the three tapped'})", "INFO", fid)
     except Exception as x: log(f"comic film {fid}: its covers were not looked at on the shelf ({scrub(x)[:160]}): the first goes up", "WARN", fid)

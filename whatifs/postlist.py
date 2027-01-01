@@ -153,17 +153,30 @@ def youtube(row, vid, kind, send=True, now=None):
     if kind == "yt_short":
         film = film_of(row)
         if not film: rc["film_link"] = [NA, "a story of its own: there is no long film"]
-        else: rc["film_link"] = [KEPT, "in its description"] if film in str(got.get("description") or "") else [KEPT, "in the channel's first comment"] if c else [DRIFT, "the long film is named nowhere under it"]
+        else: rc["film_link"] = [KEPT, "in its description"] if _named_film(got.get("description"), row, kind) else [KEPT, "in the channel's first comment"] if c else [DRIFT, "the long film is named nowhere under it"]
         if not S("SCENE_TEASER_ON", bool) or not film: rc["teaser"] = [NA, "no teaser is made for it"]
         else: rc["teaser"] = [KEPT, "its file ends on the film's teaser"] if ";tease=" in str(row.get("turns") or "") else [DRIFT, "its file has no teaser; a posted file is never changed"]
     return {k: rc.get(k, [WAITING, "not read"]) for k in parts_of(kind)}
 
 
-def _named_film(text, row):
-    """A reel's words name its long film: its address, or the search line seo writes for Instagram."""
-    from whatifs import scenecut as SC
+def _named_film(text, row, kind="ig_reel"):
+    """Do these words name the long film by the line seo writes in that place (READ3 2): on YouTube "Full film on @handle: <title>", on Facebook film_line's "Full film: <its page>" or
+    "The full film is on YouTube: <title>", on Instagram the search line; its address (older texts) everywhere."""
+    from whatifs import release as REL, scenecut as SC
     film = film_of(row); t = str(text or "")
-    return bool(film and film in t) or SC.IG_LINE_PREFIX.strip() in t
+    if not film: return False
+    if film in t: return True
+    title = next((" ".join(str(r.get("title") or "").split()) for r in store().rows("Specials") if str(r.get("yt_id") or "").strip() == film), "")
+    if kind.startswith("yt_"): return bool(title) and any(m.group(0).endswith(f": {title}") for m in REL.FULL_LINE.finditer(t))
+    if kind.startswith("fb_"): return bool(REL.FB_FILM_LINE.search(t)) or bool(title) and f"The full film is on YouTube: {title}" in t
+    return SC.IG_LINE_PREFIX.strip() in t
+
+
+def _ig_line_ours(row):
+    """Does the caption seo writes for this Short carry the Instagram search line (it does on one scene in two)? None = it could not be read."""
+    from whatifs import release as REL
+    try: return bool(REL.IG_LINE.search(str(((REL.texts(row) or {}).get("instagram") or {}).get("caption") or "")))
+    except Exception: return None
 
 
 def meta(row, pid, kind):
@@ -177,7 +190,8 @@ def meta(row, pid, kind):
         rc["cover"] = [KEPT, "was there"] if got.get("cover") else [DRIFT, "no cover; it cannot be set from here"]
         rc["ai"] = [KEPT, "the AI answer is set"] if got.get("ai") else [DRIFT, "no AI answer; it cannot be set from here"]
     if "film_link" in parts_of(kind):
-        rc["film_link"] = [NA, "a story of its own: there is no long film"] if not film_of(row) else [KEPT, "the long film is named"] if _named_film(text, row) else [DRIFT, "the long film is named nowhere; it cannot be set from here"]
+        rc["film_link"] = ([NA, "a story of its own: there is no long film"] if not film_of(row) else [KEPT, "the long film is named"] if _named_film(text, row, kind)
+                           else [NA, "our own caption names no film here (the search line stands on one scene in two)"] if ig and _ig_line_ours(row) is False else [DRIFT, "the long film is named nowhere; it cannot be set from here"])
     return {k: rc[k] for k in parts_of(kind)}
 
 
@@ -263,7 +277,7 @@ def before(row, now=None):
           "captions": [NA, "nobody speaks in it"] if not str(row.get("script") or "").strip() else [FIXED, "its caption file is made"] if _srt(row) else [DRIFT, "no timed lines fit its script"],
           "playlist": [KEPT, f"'{want['playlist']}'"] if want["playlist"] else [DRIFT, "no playlist"],
           "kids": [KEPT, "not made for kids (the upload says so)"], "ai": [KEPT, "the upload carries the AI answer"],
-          "film_link": [NA, "a story of its own: there is no long film"] if not film else [KEPT, "its description names the long film"] if film in want["description"] else [DRIFT, "its description does not name the long film"]}
+          "film_link": [NA, "a story of its own: there is no long film"] if not film else [KEPT, "its description names the long film"] if _named_film(want["description"], row, "yt_short") else [DRIFT, "its description does not name the long film"]}
     rc["teaser"] = [NA, "no teaser is made for it"] if not S("SCENE_TEASER_ON", bool) or not film else [KEPT, "its file ends on the teaser"] if ";tease=" in str(row.get("turns") or "") else [DRIFT, "its file has no teaser"]
     try: text = LAD.own_text(row, f"https://youtu.be/{film}" if film else "")
     except Exception: text = ""

@@ -2,7 +2,7 @@
 import datetime as dt, json
 
 import pytest
-from whatifs import core, manage as MG, postlist as PL, publish as PUB
+from whatifs import core, manage as MG, postlist as PL, publish as PUB, release as REL
 from whatifs.release import DRIFT, FIXED, KEPT, WAITING
 
 T = dt.datetime(2027, 1, 3, 10, 0, tzinfo=dt.timezone.utc)
@@ -47,7 +47,7 @@ def rows(key=None): return [dict(r, ev=json.loads(r["evidence"])) for r in core.
 
 
 def test_a_short_public_without_its_captions_gets_them_once_and_the_row_says_so(on):
-    _film(); row = _short(); _on_youtube("vidSHORT1", playlist=PL._want(row, "yt_short")["playlist"])
+    _film(); row = _short(); _on_youtube("vidSHORT1", playlist=PL._want(row, "yt_short")["playlist"], ai=REL.ai_answer(row))      # READ3 2: uploaded with release's own answer (release._one)
     PL.tick(T + dt.timedelta(hours=2, minutes=5))
     got = rows("yt_short:vidSHORT1"); assert len(got) == 1 and got[0]["ev"]["look"] == 2
     assert got[0]["ev"]["parts"]["captions"][0] == FIXED and got[0]["ev"]["sent"] == {"captions": 1} and on == [("captions", "vidSHORT1")]

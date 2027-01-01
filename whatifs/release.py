@@ -1027,13 +1027,15 @@ def _plain_title(t): return " ".join(str(t or "").lower().split())
 def _fb_film_text(row):
     """The film's words for the page: its question first, then its own description without the chapters, the Shorts block and any link, last line the channel's name from its cell."""
     from whatifs import publish as PUB
-    title = " ".join(str(row.get("title") or "").split()); ask = " ".join(str(row.get("premise") or row.get("ask") or "").split()) or title
+    link = re.compile(r"https?://|\bwww\.|youtu\.?be|youtube\.com", re.I)
+    title = " ".join(str(row.get("title") or "").split()); ask = " ".join(str(row.get("premise") or row.get("ask") or "").split())
+    ask = " ".join(w for w in ask.split() if not link.search(w)) or title      # READ3: no link stands in the question either (Facebook never carries a YouTube one)
     try: body = str((PUB.yt_read(str(row.get("yt_id") or "")) or {}).get("description") or "")
     except Exception: body = ""
     keep = []
     for ln in body.splitlines():
         t = ln.strip()
-        if not t or _TS_LINE.match(t) or re.search(r"https?://|\bwww\.|youtu\.?be|youtube\.com", t, re.I) or t.lower().startswith("the shorts about"): continue
+        if not t or _TS_LINE.match(t) or link.search(t) or t.lower().startswith("the shorts about"): continue
         if _plain_title(t) not in (_plain_title(ask), _plain_title(title)) and not t.startswith("#"): keep.append(t)
     return "\n".join([ask, *([""] + keep if keep else []), "", "More films on YouTube: " + channel_name()]).strip()
 
