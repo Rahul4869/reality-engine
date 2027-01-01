@@ -117,8 +117,8 @@ def test_mends_that_fit_stay_when_all_of_them_together_would_be_too_long(monkeyp
     got = TL._anew(STORY, {"stretches": longer}, {"2", "5", "8"}); assert len(got.split()) == n + 24 and longer["2"] in got and longer["5"] in got and longer["8"] not in got and ps[7] in got
 
 
-def test_the_teller_hears_the_middle_as_his_aim(tmp_path):
-    ask = Ask({}); told(tmp_path, ask); assert "Aim at about 1525 words." in ask.of("telling")["system"]
+def test_the_teller_hears_the_middle_of_its_own_length_as_his_aim(tmp_path):      # 2 Jan 2027: each story has a length of its own (telling.aim), no longer the same middle for all
+    ask = Ask({}); told(tmp_path, ask); said = ask.of("telling")["system"]; assert sum(f"it runs {a} to {b} words" in said and f"Aim at about {(a + b) // 2} words." in said for a, b in TL.aims()) == 1
 
 
 # ------------------------------------------------------------------ our last films: the same words, the same ending

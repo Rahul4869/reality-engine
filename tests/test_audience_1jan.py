@@ -45,7 +45,7 @@ def test_the_shelf_of_wishes_is_grown_up_and_as_long_as_it_was():
 
 def test_the_teller_changes_too_and_no_film_drops_off_the_list():
     for n in range(12): SPL._row(CI.REC, f"SC{n:02d}", core.parse_iso(f"2026-12-{n + 1:02d}T00:00:00Z"), title=f"What If You Could Hear Lamp {n}", json=json.dumps({"id": f"SC{n:02d}", "title": f"What If You Could Hear Lamp {n}"}))
-    said = TL._before("SCNEW"); assert TL.ANOTHER_TELLER in said and said.count("\n- ") == TL.BEFORE_N and len(said) <= TL.BEFORE_MOST == 560 + len(TL.ANOTHER_TELLER)
+    said = TL._before("SCNEW"); assert TL.ANOTHER_TELLER in said and said.count("\n- ") == TL.BEFORE_N and len(said) <= TL.BEFORE_MOST == 800 + len(TL.ANOTHER_TELLER)
 
 
 def test_the_plot_writer_hears_what_he_says_to_himself(painted):

@@ -89,9 +89,24 @@ def _cuts(eye, ww, secs, scene=None):
         lights = sorted((q for q in eye.get("lights") or [] if isinstance(q, (list, tuple)) and len(q) > 2), key=lambda q: -q[2]); x = lights[0][0] if lights else .5; looks = [left(x, x)]
     said = str(eye.get("land") or "").strip().casefold(); lands = next((w["t"] for w in (scene or {}).get("words") or [] if said and str(w.get("w")).strip(" .,!?;:").casefold() == said), next((h["t"] for h in (scene or {}).get("hits") or []), secs * .7))
     if len(looks) > 1 and lands >= LOOK_S * (len(looks) - 1): looks = looks[1:] + looks[:1]      # the deed has the last look; where it lands early it has the first, and the others answer it
-    n = len(looks); each = secs / n; long = [each] * n
-    if n > 1 and lands >= LOOK_S * (n - 1): before = min(each, max(LOOK_S, (lands - .5) / (n - 1))); long = [before] * (n - 1) + [secs - before * (n - 1)]
-    return list(zip(looks, long))
+    return list(zip(looks, _stands(len(looks), secs, lands, (scene or {}).get("words"))))
+
+
+def _stands(n, secs, lands, words=()):
+    """How long each of the `n` looks stands: never equal pieces (2 Jan 2027: a scene told in equal looks runs like a timer). The look of the deed stands longest; each cut falls where the voice begins a new phrase, if one is near."""
+    from whatifs import recipes as RC
+    if n < 2: return [secs] * n
+    late = lands >= LOOK_S * (n - 1); share = [.8, 1.0][-(n - 1):] if late else [1.35, .8, 1.0][:n]; each = secs / n
+    if late:      # the looks before it end before the deed lands
+        room = min(each * .9 * (n - 1), max(LOOK_S * (n - 1), lands - .5)); long = [max(LOOK_S, room * s / sum(share)) for s in share]; long.append(secs - sum(long))
+    else: long = [max(LOOK_S, secs * s / sum(share)) for s in share]; long[0] = secs - sum(long[1:])
+    at = [sum(long[:k]) for k in range(1, n)]; breaths = RC._breaths(words, secs)
+    for k, t0 in enumerate(at):
+        a, b = at[k - 1] if k else 0.0, at[k + 1] if k + 1 < len(at) else secs
+        for t in sorted((t for t in breaths if abs(t - t0) <= .6), key=lambda t: abs(t - t0)):
+            if t - a < LOOK_S or b - t < LOOK_S or (late and t > lands - .2) or (not late and k == 0 and t < lands + .3) or (n == 2 and abs((t - a) - (b - t)) < RC.SAME_S): continue
+            at[k] = t; break
+    return [y - x for x, y in zip([0.0, *at], [*at, secs])]
 
 
 def _looks(j, eye, wd):

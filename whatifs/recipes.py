@@ -1120,13 +1120,82 @@ def _place_lights(places, col=COL_WARM, a=0.32, fl=0.35):
 CALM_MIN_S = 1.15      # a calm scene is not chopped: its shots stand so long at least
 
 
-def _timing_plan(secs, weights, lands, quiet=False, deed=None, fewest=2):
+OFF_BREATH = 1.0      # a cut off the voice's own breath weighs so much more
+SAME_S = 0.25      # two shots this near in length feel equally long; a film may hold three in ten of one length (2 Jan 2027: every painting was cut into equal parts, 1.63, 1.63, 1.63 s, like a timer)
+HELD = frozenset(("towering", "arrival", "reveal_behind", "thing_found", "door", "triumph", "last_look"))      # the last look of these is the reveal: it stands
+
+
+def _paces(shots, seed, quiet=False, loud=False, held=False, go=0):
+    """How long each shot of a scene stands beside the others: short in the blow itself and in a chase, long on a face, a reveal and what the blow left."""
+    r, out = _rng(seed, f"pace{go}"), []
+    deed = next((i for i, s in enumerate(shots) if s.get("_mark_kind") in MARK_KINDS), None)
+    for i, s in enumerate(shots):
+        near = min(float(k[3]) for k in s.get("cam") or _wide_cam()) >= 1.35
+        if quiet:
+            w = 1.7 if near and s.get("_focus_head") else 1.0 if near else 0.75
+        elif held and i == len(shots) - 1:
+            w = 1.8
+        elif i == deed:
+            w = 0.55
+        elif loud:
+            w = 1.5 if deed is not None and i == deed + 1 else 0.7 if near else 1.1
+        else:
+            w = 1.25 if near and s.get("_focus_head") else 0.8
+        out.append(float(s["_dur_w"]) if _is_num(s.get("_dur_w")) else w * r.uniform(0.5, 1.9))
+    for i in range(1, len(out)):      # two neighbours are never equally long
+        if 0.8 < out[i] / max(1e-6, out[i - 1]) < 1.25:
+            out[i] *= 0.65 if r.random() < 0.5 else 1.5
+    return out
+
+
+def _breaths(words, secs):
+    """The seconds of a scene at which the voice begins a new phrase: after a stop or a breath."""
+    out, was = [], None
+    for w in words or ():
+        t = w.get("s", w.get("t", w.get("start"))) if isinstance(w, dict) else None
+        if not _is_num(t):
+            continue
+        if was and (str(was.get("w") or "").rstrip("\"' ")[-1:] in ".,!?;:" or _is_num(was.get("e")) and t - was["e"] >= 0.14) and 0 < t < secs:
+            out.append(float(t))
+        was = w
+    return out
+
+
+def _on_breath(durs, breaths, caps, keep=()):
+    """Each cut goes to the nearest new phrase of the voice, where one is near and both shots keep their bounds; the cuts into the deed and out of a blow stay."""
+    for i in range(1, len(durs)):
+        at = sum(durs[:i])
+        for t in sorted(breaths, key=lambda q: abs(q - at))[:1] if i not in keep else ():
+            d = _snap_t(t) - at
+            if abs(d) <= 0.5 and SHOT_MIN_S <= durs[i - 1] + d <= caps and SHOT_MIN_S <= durs[i] - d <= caps:
+                durs[i - 1], durs[i] = round(durs[i - 1] + d, 4), round(durs[i] - d, 4)
+    return durs
+
+
+def _crowded(durs, film):
+    """How many shots of the film so far stand as long as these, and as these among themselves: the fewer, the less it looks like a timer."""
+    whole = [*(film or ()), *durs]
+    return round(sum(sum(abs(a - b) <= SAME_S for b in whole) ** 6 for a in durs) / len(durs), 3) + 3 * sum(abs(a - b) <= SAME_S for i, a in enumerate(durs) for b in durs[:i])
+
+
+def lengths_of(plan):
+    """How long each shot of a plan stands."""
+    at = [s["at"] for s in plan.get("shots") or []] + [float(plan.get("secs") or 0)]
+    return [round(b - a, 3) for a, b in zip(at, at[1:])]
+
+
+def alike(lengths):
+    """The greatest share of a film's shots that stand within SAME_S of one length."""
+    return max((sum(abs(x - c) <= SAME_S for x in lengths) / len(lengths) for c in lengths), default=0.0)
+
+
+def _timing_plan(secs, weights, lands, quiet=False, deed=None, fewest=2, held=False):
     """Split secs into shot durations obeying Law 1 and aligning a cut/frame to lands (Law 7)."""
     secs = max(0.1, float(secs))
     if secs < 2.0 * SHOT_MIN_S:
         return [round(secs, 4)], (0 if lands is not None else None)
 
-    last_max = QUIET_LAST_MAX_S if quiet else SHOT_MAX_S
+    last_max = QUIET_LAST_MAX_S if quiet or held else SHOT_MAX_S      # a reveal may stand alone for four seconds
     n_min = 1
     while (n_min - 1) * SHOT_MAX_S + last_max < secs - 1e-6:
         n_min += 1
@@ -3138,17 +3207,18 @@ RINGLESS = frozenset(("disbelief", "crowd_reacts", "fear_dark", "reveal_behind",
 FACE_GLOW = 0.5      # a light laid on a face has so much of its strength: more, and the face is washed out
 
 
+FEW_S = 2.0
 LONG_S, SHOTS_MOST = 2.5, 4      # a shot that stands longer is told in two, as film one does (1.76 s a shot)
 
 
-def _split_long(pool, durs, heads, lands, land_idx):
-    """Every too long shot becomes two: the same, then somebody else from near (or the whole again where nobody else is)."""
+def _split_long(pool, durs, heads, lands, land_idx, part=0.52, most=LONG_S, last=None):
+    """Every too long shot becomes two, never two equal ones: the same, then somebody else from near (or the whole again where nobody else is)."""
     i = 0
     while i < len(durs) and len(durs) < SHOTS_MOST:
         at = sum(durs[:i])
-        half = _snap_t(at + durs[i] * 0.52) - at
+        half = _snap_t(at + durs[i] * part) - at
         here = lands is not None and i == land_idx and lands - at > half - 0.1
-        if durs[i] <= LONG_S or min(half, durs[i] - half) < SHOT_MIN_S or here or pool[i].get("to"):
+        if durs[i] <= (last if last and i == len(durs) - 1 else most) or min(half, durs[i] - half) < SHOT_MIN_S or here or pool[i].get("to"):
             i += 1
             continue
         old = pool[i]
@@ -3188,7 +3258,7 @@ def _small_glow(f, places, asp):
     return f
 
 
-def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=False, last_dirs=(), loud=False, even=None, fewest=2):
+def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=False, last_dirs=(), loud=False, even=None, fewest=2, held=False, rush=False, words=None, film=None):
     """Apply all 10 laws to a recipe's draft shots and emit contract shots + marks."""
     asp = _asp(tall)
     z_max = _z_max(places, tall)
@@ -3196,12 +3266,19 @@ def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=Fals
     r = _rng(seed, "finalize")
 
     # Decide durations obeying Law 1 and Law 7
-    weights = []
-    for sh in raw_shots:
-        d = sh.get("_dur_w")
-        weights.append(float(d) if _is_num(d) else 1.0)
     marked = next((i for i, sh in enumerate(raw_shots) if sh.get("_mark_kind") in MARK_KINDS), None) if not quiet else None
-    durs, land_idx = _timing_plan(secs, weights, lands, quiet=quiet, deed=marked, fewest=fewest)
+    breaths, goes = _breaths(words, secs), []
+    for go in range(96):      # of 96 ways to share out the seconds the one whose lengths the film has had least
+        ws = _paces(raw_shots, seed, quiet, loud, held, go)
+        if rush and len(ws) < SHOTS_MOST and secs >= 1.1 * SHOTS_MOST:
+            ws += [0.6 + 0.1 * (go % 7)] * (SHOTS_MOST - len(ws))      # a chase is cut fast: as many views as a painting may give
+        few = len(ws) - 1 if go % 4 > 1 and not rush and len(ws) > max(3 if loud else 2, fewest, (marked or 0) + 1) and secs / len(ws) < FEW_S else len(ws)      # a scene may hold its looks longer and show one fewer; a blow or a chase keeps three
+        d, k = _timing_plan(secs, ws[:few], lands, quiet=quiet, deed=marked, fewest=fewest, held=held)
+        keep = (k, k + 1) if loud and k is not None and lands is not None else (k,)
+        d = _on_breath(d, breaths, SHOT_MAX_S, keep); cuts = [sum(d[:i]) for i in range(1, len(d)) if i not in keep]
+        off = sum(min((abs(c - b) for b in breaths), default=0) > 0.05 for c in cuts) / max(1, min(len(cuts), len(breaths)))
+        goes.append((_crowded(d, film) * (1 + OFF_BREATH * off), go, d, k))
+    _n, go, durs, land_idx = min(goes)
 
     # Match shot list length to durs
     pool = [copy.deepcopy(x) for x in raw_shots] if raw_shots else [_shot(_wide_cam())]
@@ -3212,7 +3289,7 @@ def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=Fals
     if marked is not None and land_idx is not None and marked != land_idx and land_idx < len(durs):
         pool[marked], pool[land_idx] = pool[land_idx], pool[marked]      # the word comes in another shot: the deed's shot goes there
     pool = pool[:len(durs)]
-    _split_long(pool, durs, heads, lands, land_idx)
+    _split_long(pool, durs, heads, lands, land_idx, 0.38 if go % 2 else 0.62, SHOT_MAX_S, QUIET_LAST_MAX_S if quiet or held else SHOT_MAX_S)
     if land_idx is not None and lands is not None:
         land_idx = max(i for i in range(len(durs)) if sum(durs[:i]) <= _snap_t(lands) + 1e-6)
 
@@ -3592,7 +3669,7 @@ def plan(scene, answer, last=(), last_dirs=()):
 
     quiet = recipe_name in QUIET_RECIPES
     even = _even(sc.get("image"))
-    final = lambda raw: _finalize_shots(raw, places, secs, lands, sid, tall=tall, quiet=quiet, last_dirs=last_dirs, loud=recipe_used in LOUD, even=even, fewest=min(2, len(raw)))
+    final = lambda raw: _finalize_shots(raw, places, secs, lands, sid, tall=tall, quiet=quiet, last_dirs=last_dirs, loud=recipe_used in LOUD, even=even, fewest=min(2, len(raw)), held=recipe_used in HELD, rush=recipe_used == "chase", words=sc.get("words"), film=sc.get("film"))
     shots, marks = final(raw_shots)
     while tall and len(shots) > 1 and secs <= SHOT_MAX_S * (len(shots) - 1):      # a narrow picture has few views: a cut that shows the same one again is no cut, the shot before it runs on
         twin = next((i for i in range(1, len(shots)) if not _differs(shots[i - 1]["cam"][-1], shots[i]["cam"][0])), None)

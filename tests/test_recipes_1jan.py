@@ -64,7 +64,7 @@ def _check_laws(tc, out, tall, secs, lands=None, pic_w=None, check_blink=False):
     shots = out["shots"]
     tc.assertTrue(len(shots) >= 1)
     quiet = out["recipe"] in RC.QUIET_RECIPES or out["recipe"] == "plain"
-    last_cap = RC.QUIET_LAST_MAX_S if quiet else RC.SHOT_MAX_S
+    last_cap = RC.QUIET_LAST_MAX_S if quiet or out["recipe"] in RC.HELD else RC.SHOT_MAX_S      # 2 Jan 2027: a reveal may stand four seconds
 
     # Law 1: durations
     durs = []

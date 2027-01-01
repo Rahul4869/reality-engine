@@ -1750,36 +1750,52 @@ def _cover_key_word(words):
     return max(cands)[1] if cands else max(0, len(words) - 1)
 
 
+COVER_TOP, COVER_LOW = 70, 1250      # so far under the free band's head the words may begin; the row under which YouTube and Instagram write over a Short
+
+
 def _boxes_hit(a, b):
     return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
 
 
 def cover(frame, title, path, said=None, hero=(), names=(), eyes=(), at=None):
     """The strongest frame with the strongest short spoken line (in quotes, lower case, key word yellow) or two/three title words,
-    between row 260 and row 1660 and inside the free width, avoiding known eyes."""
+    in the upper middle (2 Jan 2027: they stood at the bottom, under YouTube's own writing), between row 260 and row 1660, inside the free width and clear of every known face."""
     from PIL import Image, ImageDraw, ImageEnhance
     from whatifs import clickrules as CK, coverquiet as CQ, drawn as DR, loudcover as LC
     spoken = spoken_cover(said, hero, names, at=at) if said else ""
     frame = CQ.frame(frame, LC.BUSY_MOST)      # 1 Jan 2027: a crowded ground gets less light before the words are laid on it
     W, H = SIZE; im = ImageEnhance.Color(Image.open(frame).convert("RGB").resize(SIZE, Image.LANCZOS)).enhance(1.15); dr = ImageDraw.Draw(im)
+    from whatifs import shortread as RD
+    eye_boxes = [list(e[1] if isinstance(e, (list, tuple)) and len(e) == 2 and isinstance(e[1], (list, tuple)) else e) for e in (eyes or ()) if e]
+    eye_boxes = [[x0 - .15 * r, y0 - .3 * r, x1 + .15 * r, max(y1, y0 + (RD.EYE_UP + 1.3) * r)] for x0, y0, x1, y1 in eye_boxes for r in [(x1 - x0) / (2 * RD.EYE_X)]]      # the whole face, mouth and chin too
+    def box_of(lines, y, font, step, stroke):
+        ys = [dr.textbbox(((W - dr.textlength(x, font=font)) / 2, y + i * step), x, font=font, stroke_width=stroke) for i, x in enumerate(lines)]
+        return [min(b[0] for b in ys), min(b[1] for b in ys), max(b[2] for b in ys), max(b[3] for b in ys)]
+    def spot(lines, font, step, stroke):
+        """The highest place for the words that is clear of every face, above YouTube's own writing (COVER_LOW) where there is one, else the highest clear one of all; None = none at this size."""
+        lo, hi = CK.UPRIGHT_BAND[0] * H // CK.UPRIGHT_SIZE[1], CK.UPRIGHT_BAND[1] * H // CK.UPRIGHT_SIZE[1]; clear = []
+        for y in range(lo + COVER_TOP, hi - step * len(lines) + 1, 10):
+            box = box_of(lines, y, font, step, stroke)
+            if not CK.upright_faults((W, H), [("the words", box)]) and not any(_boxes_hit(box, e) for e in eye_boxes): clear.append((box[3] > COVER_LOW, y))
+        return min(clear)[1] if clear else None
+    def settle(lines, size, least, stroke):
+        """(the words' height, their first line's place): smaller while no place is clear."""
+        while True:
+            font, step = DR.font(size), int(size * 1.12); y = spot(lines, font, step, stroke(size))
+            if y is not None: return size, y
+            if size <= least: log("the cover's line has no room clear of the faces", "WARN"); return size, CK.UPRIGHT_BAND[0] + COVER_TOP
+            size = max(least, size - 6)
     if not spoken:
         w = cover_words(title).split(); size = 240
         if len(w) > 2: w = [" ".join(w[:2]), w[2]] if len(w[0] + w[1]) <= len(w[1] + w[2]) else [w[0], " ".join(w[1:])]
         wide = lambda: max(dr.textlength(x, font=DR.font(size)) + 2 * (size // 14) for x in w)
         while size > 70 and (wide() > W - 2 * RIGHT or int(size * 1.12) * len(w) > 480): size -= 6
-        font = DR.font(size); step = int(size * 1.12); y = 1620 - step * len(w); lo, hi = CK.UPRIGHT_BAND[0] * H / CK.UPRIGHT_SIZE[1], CK.UPRIGHT_BAND[1] * H / CK.UPRIGHT_SIZE[1]
-        while w:
-            sw = size // 14; ys = [dr.textbbox(((W - dr.textlength(x, font=font)) / 2, y + i * step), x, font=font, stroke_width=sw) for i, x in enumerate(w)]
-            box = [min(b[0] for b in ys), min(b[1] for b in ys), max(b[2] for b in ys), max(b[3] for b in ys)]
-            if not CK.upright_faults((W, H), [("the words", box)]): break
-            if box[3] > hi: y -= int(box[3] - hi) + 1
-            elif box[1] < lo: y += int(lo - box[1]) + 1
-            if (box[3] - box[1]) > (hi - lo) and size > 70: size = max(70, size - 6); font = DR.font(size); step = int(size * 1.12)
+        size, y = settle(w, size, 70, lambda n: n // 14) if w else (size, 0); font = DR.font(size); step = int(size * 1.12)
         for x in w:
             dr.text(((W - dr.textlength(x, font=font)) / 2, y), x, font=font, fill=(255, 210, 63), stroke_width=size // 14, stroke_fill=(23, 15, 28)); y += step
         im.save(path, quality=92); return path
-    # Spoken line: quoted, lower case, key word yellow, rest white, thick black edge.
-    raw_ws = spoken.lower().split()
+    # Spoken line: quoted, lower case but for "I", key word yellow, rest white, thick black edge.
+    raw_ws = re.sub(r"\bi\b", "I", spoken.lower()).split()      # "I" and "I'm" stay as English writes them (2 Jan 2027)
     key_i = _cover_key_word(raw_ws)
     tokens = [(tok, i == key_i) for i, tok in enumerate(raw_ws)]
     tokens[0] = ('"' + tokens[0][0], tokens[0][1])
@@ -1795,33 +1811,7 @@ def cover(frame, title, path, said=None, hero=(), names=(), eyes=(), at=None):
     size = 220
     while size > 64 and (max(dr.textlength(line_text(ln), font=DR.font(size)) + 2 * max(4, size // 12) for ln in lines) > W - 2 * RIGHT or int(size * 1.12) * len(lines) > 480):
         size -= 6
-    lo, hi = CK.UPRIGHT_BAND[0] * H / CK.UPRIGHT_SIZE[1], CK.UPRIGHT_BAND[1] * H / CK.UPRIGHT_SIZE[1]
-    eye_boxes = [list(e[1] if isinstance(e, (list, tuple)) and len(e) == 2 and isinstance(e[1], (list, tuple)) else e) for e in (eyes or ()) if e]
-    from whatifs import shortread as RD
-    eye_boxes = [[x0 - .15 * r, y0 - .3 * r, x1 + .15 * r, max(y1, y0 + (RD.EYE_UP + 1.3) * r)] for x0, y0, x1, y1 in eye_boxes for r in [(x1 - x0) / (2 * RD.EYE_X)]]      # the whole face, mouth and chin too
-    font = DR.font(size); step = int(size * 1.12); sw = max(4, size // 12); y = 1620 - step * len(lines)
-    def box_at(yy, fnt, stp, stroke):
-        ys = [dr.textbbox(((W - dr.textlength(line_text(ln), font=fnt)) / 2, yy + i * stp), line_text(ln), font=fnt, stroke_width=stroke) for i, ln in enumerate(lines)]
-        return [min(b[0] for b in ys), min(b[1] for b in ys), max(b[2] for b in ys), max(b[3] for b in ys)]
-    while True:
-        box = box_at(y, font, step, sw)
-        if not CK.upright_faults((W, H), [("the words", box)]) and not any(_boxes_hit(box, eb) for eb in eye_boxes): break
-        cands = [int(hi) - int(box[3] - y) - 2, int(lo) - int(box[1] - y) + 2]
-        for eb in eye_boxes:
-            cands += [int(eb[1]) - int(box[3] - y) - 18, int(eb[3]) - int(box[1] - y) + 18]
-        picked = None
-        for cy in cands:
-            cb = box_at(cy, font, step, sw)
-            if not CK.upright_faults((W, H), [("the words", cb)]) and not any(_boxes_hit(cb, eb) for eb in eye_boxes):
-                picked = cy; break
-        if picked is not None: y = picked; break
-        if box[3] > hi: y -= int(box[3] - hi) + 1
-        elif box[1] < lo: y += int(lo - box[1]) + 1
-        if size <= 64:
-            if any(_boxes_hit(box_at(y, font, step, sw), eb) for eb in eye_boxes): log("the cover's line has no room clear of the faces", "WARN")
-            break
-        size = max(64, size - 6); font = DR.font(size); step = int(size * 1.12); sw = max(4, size // 12)
-        y = max(int(lo), min(int(hi) - step * len(lines), y))
+    size, y = settle([line_text(ln) for ln in lines], size, 64, lambda n: max(4, n // 12)); font = DR.font(size); step = int(size * 1.12); sw = max(4, size // 12)
     for ln in lines:
         full = line_text(ln); x = (W - dr.textlength(full, font=font)) / 2
         for k, (tok, is_key) in enumerate(ln):

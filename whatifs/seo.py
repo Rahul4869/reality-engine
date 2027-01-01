@@ -50,6 +50,7 @@ def channel_keywords():
 
 TERMS_DAYS, EVERY_D = 28, 7
 TERMS_MAX, TAGS_MAX = 5, 500
+TAGS_OWN, TAGS_MOST = 5, 8      # a film's tags: five of its own, and up to three more that viewers really typed (2 Jan 2027: fifteen near-alike ones under every film look machine-made)
 
 def is_story(row):
     """THE ONE PLACE that says whether a Short is a story: the story road (branch desk/storyroad-23dec) writes "story:<id>" in its row's column "slate"."""
@@ -129,39 +130,37 @@ def film_line(row):
     return f"The full film is on YouTube: {t}" if t else None
 
 def texts(row, title, hook, two):
-    """release.texts for a story: no science word, no line about a law of nature, category 24, the typed twin once."""
+    """release.texts for a story: no science word, no line about a law of nature, category 24, the typed twin once. Nothing stands under every upload alike: whose stories these are stands once, on the channel's own page (2 Jan 2027)."""
     from whatifs import release as REL
     words = story_words(row); typed, said = twin(row)
     def marks(n):
-        have = [t for t in REL.hashtags(n) if t.lower() != "#science"]
-        for w in words if REL.hashtags(n) else ():               # his empty cell stays empty
-            if len(have) >= min(3, n): break
-            if (h := "#" + re.sub(r"[^a-z0-9]", "", w)) not in [x.lower() for x in have]: have.append(h)      # a hashtag has no space: #stoptime
-        return have
+        """At most three: up to two words of THIS story first, then the fixed ones of the cell (2 Jan 2027: the fixed one led under every film). His empty cell stays empty."""
+        fixed = [t for t in REL.hashtags(n) if t.lower() != "#science"]
+        own = ["#" + h for w in words if (h := re.sub(r"[^a-z0-9]", "", w))][:2] if REL.hashtags(n) else []      # a hashtag has no space: #stoptime
+        return list({t.lower(): t for t in [*own, *fixed][::-1]}.values())[::-1][:min(3, n)]
     if typed and typed in _plain(" ".join((title, hook, two))): said = ""      # it stands there already: never twice
-    how = f"Original story and characters by {channel_name()}."      # row L109: the line about AI tools stands once, on the channel's own page
     said = said or None; yt = " ".join(marks(REL.LIMITS["youtube"]))
-    tags = ([typed] if typed else []) + [t.lstrip("#") for t in marks(8)] + ["what if"] + REL.search_phrases({"title": title, "subject": (words or [""])[0]}) + words
+    tags = ([typed] if typed else []) + words + REL.search_phrases({"title": title, "subject": (words or [""])[0]}) + ["what if"] + [t.lstrip("#") for t in marks(8)]      # this film's own first; what every film has only where it has too few
     from whatifs import scenecut as SC
     vid = SC.long_of(row); named = (long_named(vid) or None) if vid else None      # a scene of a long film leads to it, never to another; on YouTube by its name: an address in a Short's description is dead there
     fb_full = film_line(row)      # K65: Facebook never carries a YouTube link
     ig_line = None
     try: ig_line = SC.ig_search_line(row) or None      # 28 Dec 2026: Instagram has no link in a caption, so one scene in two names the long film to search for, only while search really finds it
     except Exception as e: log(f"the Instagram search line was not read ({scrub(e)[:100]}): no line", "WARN"); ig_line = None
-    desc = "\n".join(x for x in (hook, said, two or None, named, "", how, yt) if x is not None).strip()
-    yt_tags = list(dict.fromkeys(t for t in tags if len(t) <= REL.TAG_MAX))
+    desc = "\n".join(x for x in (hook, said, two or None, named, "", yt) if x is not None).strip()
+    yt_tags = list(dict.fromkeys(t for t in tags if len(t) <= REL.TAG_MAX))[:TAGS_OWN]
     terms = terms_for(row, title, hook, words)
     if terms:      # in the tags alone: a list of them in the description is spam by YouTube's own page; the twin above is its one sentence
         seen = {t.lower() for t in yt_tags}
         cost = sum(len(t) + (2 if " " in t else 0) for t in yt_tags) + max(0, len(yt_tags) - 1)
         for t in terms:
             add = len(t) + (2 if " " in t else 0) + (1 if yt_tags else 0)
-            if len(t) <= REL.TAG_MAX and t.lower() not in seen and cost + add <= TAGS_MAX:
+            if len(t) <= REL.TAG_MAX and t.lower() not in seen and cost + add <= TAGS_MAX and len(yt_tags) < TAGS_MOST:
                 yt_tags.append(t); seen.add(t.lower()); cost += add
     again = None if _plain(title) == _plain(hook) else title      # with no hook of its own the hook IS the title: said once
     return {"youtube": {"title": core.whole_words(title, 100), "description": desc, "tags": yt_tags, "category": CATEGORY},
-            "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, ig_line, "", again, how, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
-            "facebook": {"description": under(row, "\n".join(x for x in (title, hook if again else None, fb_full, how, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
+            "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, ig_line, "", again, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
+            "facebook": {"description": under(row, "\n".join(x for x in (title, hook if again else None, fb_full, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
 
 def line_verdict(rows, now=None):
     """The Instagram search line's verdict (scenecut.line_verdict): True = it stops."""
