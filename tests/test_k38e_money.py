@@ -96,7 +96,8 @@ def test_a_short_with_one_failed_clip_borrows_the_wide_scene_only_where_nobody_c
     assert ups[0]["layers"][0]["film"]["pic"] == "fields/own.mp4" and ups[1]["layers"][0].get("film", {}).get("pic") == second
 
 
-def test_the_plan_and_the_page_count_the_same_films_and_then_the_shorts():      # a Short never costs a film
+def test_the_plan_and_the_page_count_the_same_films_and_then_the_shorts(monkeypatch):      # a Short never costs a film
     from tools import gen_docs as GEN
+    monkeypatch.setitem(core.DEFAULTS, "MOVERS", ("own", core.DEFAULTS["MOVERS"][1]))      # the page as it ships: our own movement makes every film (the owner, 1 Jan 2027); conftest holds the older tests on the machine's road
     month = GEN.render_month_money().split("## A month: ")[1].split("## What gives way")[0]
-    films, shorts = map(int, re.match(r"(\d+) long films and (\d+) Shorts", month).groups()); assert films >= 9 and shorts >= 1 and "their moving pictures on the machine" in month and "| left under the top | | -" not in month, month
+    films, shorts = map(int, re.match(r"(\d+) long films and (\d+) Shorts", month).groups()); assert films >= 14 and shorts == films * SC.limit() and "their moving pictures on the machine" in month and "| left under the top | | -" not in month, month

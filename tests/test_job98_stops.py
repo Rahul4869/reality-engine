@@ -86,14 +86,14 @@ def test_a_fault_from_outside_changes_nothing(road, monkeypatch):
     assert not str(next(r for r, d in CF.papers() if d["id"] == "SCO1").get("short_id") or "")
     CF._close(out, "none: test", NOW)
     ours = _break_film(monkeypatch, "SCO2", _crash())      # the same road with a crash of our own marks it: the test sees the difference
-    assert ours["broke_at"]["where"] == "scenecut.mark_faults" and ours["ours"] == 1 and ours["jobs"] == 0
+    assert ours["broke_at"]["where"] == "comicfilm._brake_stands" and ours["ours"] == 1 and ours["jobs"] == 0
 
 
 # ------------------------------------------------------------------ ITEM 4: a hit at the end of the month does not wait for the next
 @pytest.fixture
 def month(road, setting, monkeypatch):
     from whatifs import facts as FCT, governor as G
-    monkeypatch.setattr(G, "comic_month", lambda: 6); monkeypatch.setattr(CF, "week_most", lambda now: 99); monkeypatch.setattr(FCT, "held", lambda now: False)
+    monkeypatch.setattr(G, "comic_month", lambda *a: 6); monkeypatch.setattr(CF, "week_most", lambda now: 99); monkeypatch.setattr(FCT, "held", lambda now: False)
     monkeypatch.setattr(G, "long_first", lambda: False); setting("PAINTED_ON", "FALSE"); money = [1]
     monkeypatch.setattr(G, "long_kept", lambda now=None: money[0])
     if hasattr(G, "films_now"): monkeypatch.setattr(G, "films_now", lambda now=None: money[0])

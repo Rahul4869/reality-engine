@@ -265,12 +265,14 @@ def test_a_power_film_shows_him_the_power_and_which_scenes_it_works_in():
     assert "a ring of light from her palms, bright violet" in text and '"power": "great"' in text and LINES[0] in text
 
 
-def test_januarys_page_still_holds_with_him_in_the_price(setting):
+def test_januarys_page_still_holds_with_him_in_the_price(setting, monkeypatch):
     from tools import gen_docs as GEN
     from tests.test_k38d_money import january_cells
+    from whatifs import core
+    monkeypatch.setitem(core.DEFAULTS, "MOVERS", ("own", core.DEFAULTS["MOVERS"][1]))      # the page as it ships: our own movement makes every film (the owner, 1 Jan 2027); conftest holds the older tests on the machine's road
     january_cells(setting); setting("SCRIPT_SUPERVISOR_ON", "TRUE")
     month = GEN.render_month_money().split("## A month: ")[1].split("## What gives way")[0]
     n = int(month.split(" long films")[0]); price = float(re.search(r"moving film costs \(Rs ([0-9,]+) each\)", month)[1].replace(",", ""))
     left = float(re.search(r"\| left under the top \| \| (-?[0-9,.]+) \|", month)[1].replace(",", ""))
-    assert 1300 <= price <= 1480 and left >= 0 and n == 8 and "| 14,750 |" in month, month      # 1,480 as its sister in test_k38d_money: the clip judge sees the scenes a film hangs on in large (Rs 4 a film, 1 Jan 2027); the eight films, the top and the stop stand
+    assert 700 <= price <= 950 and left >= 0 and n >= 14 and "| 14,750 |" in month, month      # without a bought clip or a machine's dollar a film is Rs 900 and fourteen stand (they were eight at Rs 1,400)
     setting("COMIC_FILM_MAX_INR", "1500"); assert PA.film_stop() <= 1500

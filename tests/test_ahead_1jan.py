@@ -110,6 +110,7 @@ def line(now=NOW, most=9):
 
 def test_two_stand_in_the_line_five_while_a_free_credit_is_open_none_when_the_cell_says_so(quick, setting, monkeypatch):
     for k in range(8): paper(f"P{k}", when=NOW - 5 * D + k * H)
+    setting("COMIC_LINE_NEXT", "0"); setting("COMIC_LINE_CREDIT", "5")      # (ships 25) this month's line alone: the next month's first films, which a free credit puts behind it, have their own tests
     setting("COMIC_LINE", "0"); assert line() == []; setting("COMIC_LINE", "2"); assert line() == ["P0", "P1"]
     from whatifs.org import finance as FIN
     monkeypatch.setattr(FIN, "wide_open", lambda *a: True); assert line() == ["P0", "P1", "P2", "P3", "P4"] and all(step(f"P{k}") == "directed" for k in range(5))
