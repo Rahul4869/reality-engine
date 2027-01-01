@@ -378,7 +378,9 @@ def add(lid, st, p, long_, script, voice, wd, src, silent, mix, voices, said, pa
     """scenecut._finish's one step between the story's sound and its join: (silent, mix, voices, said, total) with the teaser, or unchanged where there is none. Never raises."""
     try:
         t = plan(lid, st, p, long_, script, voice, src, total, keep=keep, now=now)
-        if not t.get("way"): return silent, mix, voices, said, total
+        if not t.get("way"):
+            if isinstance(p.get("tease"), dict): p["tease"].pop("way", None)      # a film taken back since, or a story grown too long: its row and its words name no teaser it does not have; the look is kept
+            return silent, mix, voices, said, total
         fps = _rate(silent); pic = draw(t, src, wd, fps)
         joined = _join_picture(silent, pic, fps, os.path.join(wd, "silent_teased.mp4"))
         mix, voices = sound(src, parts, t, wd, total)

@@ -1440,14 +1440,15 @@ def cut_sound(src, parts, out, loud=False, slap=False):
 
 FIND_TOP, FIND_SIZE = 264, 34          # the small writing's row, the highest the apps leave free, and its letters
 
-def small_writing(script, ep, long_title, silent, total, opens=""):
+def small_writing(script, ep, long_title, silent, total, opens="", standing=False):
     """31 Dec 2026 (C1-5): what else stands small on a Short, [(from, to, words, x, y, anchor)]: over the last seconds what the film still answers and where the whole of it is. A Short asks nobody to subscribe:
-    its one wish is the film. Cell SMALL_WRITING_ON off: nothing. 1 Jan 2027: no search words any more; beside the hook and the captions they were a third thing to read."""
-    from whatifs import scenemend as MEND
+    its one wish is the film. Cell SMALL_WRITING_ON off: nothing. 1 Jan 2027: no search words any more; beside the hook and the captions they were a third thing to read.
+    standing = the Short's own question stands at the top to the last picture (Job 96): then the film's name stands low, over the captions, and no second question is asked beside it."""
+    from whatifs import filmteaser as TEASE, scenemend as MEND
     if not S("SMALL_WRITING_ON", bool): return []
     out = []
     try:
-        if end := MEND.end_rows(long_title, opens): out.append((round(total - MEND.QUESTION_S, 3), total, end, SIZE[0] // 2, FIND_TOP, 8))
+        if end := MEND.end_rows(long_title, "" if standing else opens): out.append((round(total - MEND.QUESTION_S, 3), total, end, SIZE[0] // 2, *((TEASE.WORDS_Y, 2) if standing else (FIND_TOP, 8))))
     except Exception as x: log(f"Short {ep}: its small writing was left out ({type(x).__name__}: {scrub(x)[:100]})", "WARN", ep)
     return out
 
@@ -1553,7 +1554,7 @@ def hook_on(text, silent, path):
     from whatifs import shortread as RD
     return hook_overlay(text, path) if RD.face_up_there(silent, HOOK_S) else RD.hook(text, path)
 
-def join(silent, sound, ass, out, seconds, hook_png=None, back=False, stand_png=None):
+def join(silent, sound, ass, out, seconds, hook_png=None, back=False, stand_png=None, stand_to=None):
     """The drawn picture, the opening hook, the words on it and the sound: the Short's file. back = its words do not lead into its start: its last moment turns into its first picture (31 Dec 2026, C1-2), so that it comes round without a jump; nothing runs backwards."""
     from whatifs import shortab as AB, shorts2 as SH
     fd = AB.fonts_dir()
@@ -1569,7 +1570,8 @@ def join(silent, sound, ass, out, seconds, hook_png=None, back=False, stand_png=
     if hook: cmd += ["-i", hook_png]
     stand = bool(stand_png and os.path.isfile(stand_png)); si = 3 if hook else 2      # Job 96: the standing question takes the big hook's rows the moment it is gone, so that one line stands there and never two
     if stand: cmd += ["-i", stand_png]
-    stands = (lambda a: f"[{a}];[{a}][{si}:v]overlay=0:0" + (f":enable='gt(t,{HOOK_S:g})'" if hook else "")) if stand else (lambda a: "")
+    when = "*".join(([f"gt(t,{HOOK_S:g})"] if hook else []) + ([f"lt(t,{stand_to:.3f})"] if stand_to is not None else []))      # stand_to = the second the film's teaser begins: the question is the story's, and ends with it
+    stands = (lambda a: f"[{a}];[{a}][{si}:v]overlay=0:0" + (f":enable='{when}'" if when else "")) if stand else (lambda a: "")
     turn = min(LOOP_BACK_S, S("SHORT_LOOP_S", float)) if back and rate and seconds > 3 else 0.0
     if turn > 0:      # the first frame, held, comes up over the last moment; it is whole two frames before the end
         chain = (f"[0:v]{lead}split[m][f];[f]trim=end_frame=1,loop=loop=-1:size=1:start=0,setpts=N/({rate:g}*TB),format=yuva420p,fade=t=in:st={seconds - turn:.3f}:d={max(.05, turn - 2 / rate):.3f}:alpha=1[first];"
@@ -2201,10 +2203,10 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     if p.get("hook"):
         hook_png = os.path.join(wd, "hook.png")
         hook_on(p["hook"], silent, hook_png)
-    ass = captions(said, os.path.join(wd, "captions.ass"), small=small_writing(script, ep, str(long_.get("title") or ""), silent, total, MEND.last_words(script, p, long_.get("title"))) + TEASE.small(p), hero=hero_names(script), hook=p.get("hook") or "")
-    stand_png = None
-    if S("SCENE_QUESTION_ON", bool) and any(stand_overlay(q, os.path.join(wd, "stand.png"))[0] for q in stand_texts(p)): stand_png = os.path.join(wd, "stand.png")      # Job 96: what this is about stands to the last picture
-    out = join(silent, mix, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png, back=not p.get("loops"), stand_png=stand_png)
+    stand_png = None; film_line = TEASE.small(p)      # with a teaser its one line names the film; without one the last two seconds do (small_writing): never both
+    if S("SCENE_QUESTION_ON", bool) and any(stand_overlay(q, os.path.join(wd, "stand.png"))[0] for q in stand_texts(p)): stand_png = os.path.join(wd, "stand.png")      # Job 96: what this is about stands to the last picture of the story
+    ass = captions(said, os.path.join(wd, "captions.ass"), small=film_line or small_writing(script, ep, str(long_.get("title") or ""), silent, total, MEND.last_words(script, p, long_.get("title")), standing=bool(stand_png)), hero=hero_names(script), hook=p.get("hook") or "")
+    out = join(silent, mix, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png, back=not p.get("loops"), stand_png=stand_png, stand_to=film_line[0][0] if film_line else None)
     if joined:
         text = "\n".join(u["text"] for u in said); lost = CF.missed(out, voices, said)
         return out, said, text, sorted({*lost, *(chk["bad_lines"] if chk and chk["fail"] else ())}), STR.seen({"path": out}, text, ep)[0]
