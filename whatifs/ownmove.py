@@ -73,7 +73,7 @@ def planned(jobs, folder):
             pic = _pic(j["first"], folder); sc = {**(j.get("scene") or {}), "scene": j["key"], "pic": pic, "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall"))}; wide = _wide(os.path.join(folder, pic)); sc.update(pic_w=SHARPER * wide, image=os.path.join(folder, pic))
             try: plan = R.plan(sc, None if j.get("plainly") else j.get("eye"), last, ways)
             except Exception as e: log(f"a scene's telling could not be planned ({type(e).__name__}: {scrub(e)[:80]}): it gets the plain one", "WARN"); plan = R.plan(sc, None, last, ways)
-            plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"], **({"cut": True} if j.get("cut") else {})); mended(plan, wide); ways = [R.cam_direction(s["cam"]) for s in plan["shots"]][-2:]; last = (last + [plan.get("recipe") or ""])[-2:]; out[j["key"]] = plan
+            plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"], **({"cut": True} if j.get("cut") else {})); unlit(plan, (j.get("eye") or {}).get("lights")); mended(plan, wide); ways = [R.cam_direction(s["cam"]) for s in plan["shots"]][-2:]; last = (last + [plan.get("recipe") or ""])[-2:]; out[j["key"]] = plan
         except Exception as e: log(f"a painting could not be handed to our own movement ({type(e).__name__}: {scrub(e)[:80]})", "WARN")
     return out
 
@@ -89,6 +89,12 @@ BIG_DEG, HUGE_DEG = 6.0, 4.0
 def _wide(path):
     import cv2
     im = cv2.imread(path); return im.shape[1] if im is not None else 2752
+
+
+def unlit(plan, lights=None):
+    """No glow of ours lies on somebody's face like a lamp under the skin, unless the reader saw a light there (shining eyes, a crown)."""
+    for s in plan.get("shots") or []:
+        if s.get("fx"): s["fx"] = [e for e in s["fx"] if e.get("k") != "glow" or not e.get("at") or not any(math.hypot(e["at"][0] - q["at"][0], (e["at"][1] - q["at"][1]) * (16 / 9 if plan.get("tall") else 9 / 16)) < q["r"] for q in plan.get("heads") or []) or any(isinstance(z, (list, tuple)) and len(z) > 2 and abs(z[0] - e["at"][0]) + abs(z[1] - e["at"][1]) < .02 for z in lights or [])]
 
 
 def mended(plan, wide):

@@ -173,6 +173,13 @@ def test_a_wide_painting_on_the_phone_loses_nobody_and_the_deed_lands_in_the_las
     assert len(OF._cuts({"heads": [H_("a", .1), H_("b", .5), H_("c", .9)]}, ww, 2.9)) == 2 and len(OF._cuts(None, ww, 4.5)) == 1      # no look under LOOK_S; nothing read: one look
     got = OF._cuts({"heads": [H_("a", .5, .1), H_("b", .66, .03)], "does": [{"who": "a", "how": "hold", "hand": None}]}, ww, 1.5); assert len(got) == 1 and all(_sees(ww, got, h) or h["at"][0] - h["r"] >= got[0][0] + ww for h in (H_("a", .5, .1), H_("b", .66, .03)))      # no head stands half in
 
+    looks_right = {**H_("a", .5), "mouth": [.54, .45, .01]}; assert OF._cuts({"heads": [looks_right]}, ww, 2.0)[0][0] > OF._cuts({"heads": [H_("a", .5)]}, ww, 2.0)[0][0] + .02      # air before the face
+
+
+def test_no_glow_of_ours_lies_on_a_face_where_no_light_was_seen():
+    p = lambda: {"heads": [{"at": [.5, .4], "r": .1}], "shots": [{"fx": [{"k": "glow", "at": [.5, .42]}, {"k": "glow", "at": [.8, .4]}, {"k": "fall"}]}]}
+    a, b = p(), p(); OM.unlit(a); OM.unlit(b, [[.5, .42, .03]]); assert [e.get("at") for e in a["shots"][0]["fx"]] == [[.8, .4], None] and len(b["shots"][0]["fx"]) == 3
+
 
 def test_the_short_reads_the_whole_wide_painting_and_joins_its_looks(film, monkeypatch):
     p, s, wd, desk = film(6); seen = []; real = OM.planned; monkeypatch.setattr(OM, "planned", lambda jobs, d: seen.extend(jobs) or real(jobs, d)); shown = []; monkeypatch.setattr(LF, "_shown", lambda f: shown.append(cv2.imread(f).shape) or b"x")
