@@ -195,3 +195,17 @@ def test_the_first_shorts_owed_are_inside_the_count_of_films(own, setting, monke
     bare = [G.film_lacks(JAN, 20)(n)[0] for n in (3, 9)]; n = G.films_carried(JAN, 20); owed[0] = 5; one = 5 * (FP.short_inr() + G.film_short_inr())
     assert one > 200 and [G.film_lacks(JAN, 20)(n)[0] for n in (3, 9)] == [pytest.approx(x + one, abs=0.05) for x in bare] and n - 1 <= G.films_carried(JAN, 20) <= n
     monkeypatch.setattr(PA, "own_only", lambda: False); assert G.firsts_owed_inr(JAN) == 0.0
+
+
+def test_a_film_is_counted_only_where_its_three_shorts_are_covered(own, setting, monkeypatch):
+    lacks, room, asks = G.film_lacks(JAN, 20)(18)[0], G.production_room_inr(), 18 * 2 * G.SHORT_ASKS_INR
+    monkeypatch.setattr(G, "production_room_inr", lambda *a, **k: room + lacks - asks + 5)      # the money of 18 films and Rs 5 more
+    assert G.films_carried(JAN, 20) == 17
+    monkeypatch.setattr(G, "furthers_inr", lambda now: (0.0, 0.0)); assert G.films_carried(JAN, 20) == 18      # before: bare, and the third Short of an earlier film found its rupees gone
+
+
+def test_the_further_shorts_of_films_made_already_stand_in_the_count(own, setting, monkeypatch):
+    bare = G.film_lacks(JAN, 20)(9)[0]; states = [{"made": [], "no": ""}, {"made": [{}], "no": ""}, {"made": [{}, {"failed": "x"}, {}], "no": ""}, {"made": [{}, {}, {}], "no": ""}, {"made": [{}], "no": "nothing to cut"}]
+    monkeypatch.setattr(SC, "_made_states", lambda now: states); monkeypatch.setattr(SC, "_first_owed", lambda now: 0)
+    assert SC._further_owed(JAN) == 5 and G.film_lacks(JAN, 20)(9)[0] - bare == pytest.approx(5 * G.SHORT_ASKS_INR, abs=.05)
+    monkeypatch.setattr(PA, "own_only", lambda: False); assert G.furthers_inr(JAN) == (0.0, 0.0)
