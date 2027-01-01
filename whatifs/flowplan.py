@@ -786,7 +786,14 @@ def usual_inr(sec=None, ahead=False):
     sec = float(sec or CF.ORDER_S[1]); half = bool(CF.half_picture_on({"ahead": True, "step": "ready"})); by = {x["key"]: float(x["ahead_usual_inr" if ahead else "usual_inr"]) for x in CG.paid_steps("long", seconds=sec, half=half)}; n = math.ceil(sec / BEST_S)
     k = PA.great_most(); long = min(3, k); own = ("writing_shots", "writing_moments", "painted_sheets", "paint_sheets", "paint_shots", "pictures")
     return round(sum(v for x, v in by.items() if x not in own) + math.ceil(n / PART) * PF.ask_usual(PP.SHOTS_STEP) * (SD.ahead_share() if ahead else 1.0) + SUP.usual_inr() + pages_inr(n, .5 if half else 1.0, True) + PA.looks_inr(math.ceil(n / PA.LOT), True, True)
-                 + short_inr(True) + long * PA.great_inr(PA.sold(LONG_BEST)) + (k - long) * PA.great_inr(PA.sold(BEST_S)) + EYE.usual_inr({}, sec), 2)      # K38e: and the stranger who watches the finished film
+                 + short_inr(True) + greats_inr(k, long) + EYE.usual_inr({}, sec), 2)      # K38e: and the stranger who watches the finished film
+
+
+def greats_inr(k, long):
+    """The rupees of k great scenes, `long` of them long ones, at the price of the maker the cell GREAT_MOVERS names; one that makes no long clip gets none (long_most)."""
+    from whatifs import movers as MV, paintalive as PA
+    price = lambda secs: PA.great_inr(MV.great_kind(secs) or PA.sold(secs)); long = 0 if MV.great_kind(BEST_S) and not MV.great_kind(LONG_BEST) else long
+    return long * price(LONG_BEST) + (k - long) * price(BEST_S)
 
 
 def pages_inr(n, half=1.0, usual=False):
@@ -804,8 +811,9 @@ def usual_usd(sec=None):
 
 def long_most(p):
     """So many of the first scenes are cut long, for the maker of the approved clip: only as many as the film's own stop will still carry when everything else is paid; the month's machine makes no good long one."""
-    from whatifs import comicfilm as CF, eyemend as EYE, paintalive as PA
-    kind = PA.sold(LONG_BEST); fits = lambda inr: CF._fits(p, inr + short_inr() + EYE.aside_inr(p), "script"); k = 0
+    from whatifs import comicfilm as CF, eyemend as EYE, movers as MV, paintalive as PA
+    if MV.great_kind(BEST_S) and not MV.great_kind(LONG_BEST): return 0      # the maker of the great scenes makes no clip so long: the opening is cut for him
+    kind = MV.great_kind(LONG_BEST) or PA.sold(LONG_BEST); fits = lambda inr: CF._fits(p, inr + short_inr() + EYE.aside_inr(p), "script"); k = 0
     while k < min(OPEN_MOST, PA.great_most() - 1) and PA.great_room(p, 0, kind, fits, k * PA.great_inr(kind)): k += 1
     return k
 
@@ -814,7 +822,7 @@ def carries(p, n, asks_inr):
     """Does the film's stop hold this flowing film whole: its director's asks, every painting (one in five made again), its Short, its bought scenes, its paid machine, what the viewer's no may cost and its own music?"""
     from whatifs import comicfilm as CF, eyemend as EYE, musicmade as MM, paintalive as PA
     k = PA.great_most(); long = min(OPEN_MOST, k)
-    great = long * PA.great_inr(PA.sold(LONG_BEST)) + (k - long) * PA.great_inr(PA.sold(BEST_S))
+    great = greats_inr(k, long)
     return CF._fits(p, asks_inr + pages_inr(n, 0.5 if CF.half_picture_on(p) else 1.0) + short_inr() + great + PA.moving_inr() + EYE.aside_inr(p) + MM.left_inr(p), "pictures")
 
 
