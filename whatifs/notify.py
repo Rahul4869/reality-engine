@@ -154,6 +154,7 @@ STAND = (      # ONE MATTER, ONE CARD (24 Dec 2026): (the start of a stop's key,
     (r"^pipeline_stop\|preflight\|", "A health check failed", SHORTS_GO_ON, True, False), (r"^pipeline_stop\|start\|", "Long videos wait", SHORTS_GO_ON, False, False),
     (r"^pipeline_stop\|fails", "Three tries failed", SHORTS_GO_ON, False, False), (r"^pipeline_stop\|stall\|", "No new long video", SHORTS_GO_ON, False, False),
     (r"^pipeline_stop\|ourfault\|", "New long films wait", "the films begun before go on, and so do the Shorts", False, False),      # Job 98: two films in a row broke at the same place of our code
+    (r"^pipeline_stop\|torn\|", "A film is drawn again", "the other films and the Shorts go on", False, False), (r"^pipeline_stop\|files\|", "A film lacks one file", "it is drawn without it, and the others go on", False, False),      # ownfilm._card
     (r"^pipeline_stop\|machine_base\|", "Machine time runs out", "everything goes on until then", True, False), (r"^pipeline_stop\|machine\|", "Held for machine time", "finished films still go out", False, False),
     (r"^pipeline_stop\|same_check\|(?!.*(?:Nothing for you to do|The pipeline is repairing it))", "Same stop three times", "the next ones are still tried", True, False), (r"^pipeline_stop\|same_check\|", "Same stop three times", "the next ones are still tried", False, False),
     (r"^pipeline_stop\|main\|", "The code was changed", "", True, False), (r"^pipeline_stop\|default\|", "A choice was not applied", "it is tried again at the next run", False, False),
