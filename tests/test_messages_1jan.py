@@ -92,6 +92,13 @@ def test_half_a_model_name_is_no_page():
     page = '<a href="/models/acme/zeta/image-to-video">z</a> zeta/image-to-video <b>fal-ai/solo/image-to-video</b>'
     assert STW._fal_ids(page) == ["acme/zeta/image-to-video", "fal-ai/solo/image-to-video"]
 
+def test_a_card_says_what_each_of_its_taps_does():
+    from whatifs import plain as PL
+    row = lambda *b, kind="special_ready": {"kind": kind, "text": "x", "default_action": "it waits", "buttons": json.dumps([list(x) for x in b])}
+    assert PL.words(row(("Approve", "APPROVE SP1"), ("Remake", "REMAKE SP1")))["means"] == "Approve: it goes out. Remake: it is made once more."
+    assert PL.words(row(("Use the preview", "PREVIEW judge"), ("OK", "OK"), kind="model_preview_only"))["means"] == "Use the preview: the pipeline works with it from now on. OK: nothing changes."
+    assert "means" not in PL.words(row(("Turn it", "AN UNKNOWN VERB"), ("OK", "OK"))) and "means" not in PL.words(row(("OK", "OK")))      # a tap nobody described says nothing wrong; the card's own text stands under it
+
 # ------------------------------------------------------------------ 5. the auditor: the films of the story road, monthly from its day, a second look when the first saw hardly a film
 T = lambda d, m=1: dt.datetime(2027, m, d, 17, 30, tzinfo=dt.timezone.utc)
 

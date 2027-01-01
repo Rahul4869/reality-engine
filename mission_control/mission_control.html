@@ -414,15 +414,15 @@ nav.tabs button[aria-current="true"] svg { color: var(--accent); }
 .nd-info ul { padding: 0; margin: 0; }
 .nd-info li { font-size: 14px; margin: 6px 0 0 16px; }
 /* 1 Jan 2027 (his item 1882): the first screen answers in five seconds - is it running, does it need me, what went up and do people stay, what comes next, what did it cost, what did it learn */
-.hx { display: grid; gap: 16px; min-width: 0; } .hx > div { display: grid; gap: 16px; min-width: 0; align-content: start; }
-.hx-hero { padding: 16px; display: grid; gap: 12px; }
+.hx { display: grid; gap: 12px; min-width: 0; } .hx > div { display: grid; gap: 12px; min-width: 0; align-content: start; }
+.hx-hero { padding: 12px 14px 14px; display: grid; gap: 10px; }
 .hx-state { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .hx-state > i { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--chip-ok, rgba(79,212,155,.18)); color: var(--vale); }
 .hx-state > i svg { width: 22px; height: 22px; } .hx-state.bad > i { background: rgba(255,120,110,.16); color: var(--grimm); } .hx-state.paused > i, .hx-state.none > i { background: rgba(242,184,75,.16); color: var(--brass); }
-.hx-state h2 { margin: 0; font-size: 20px; line-height: 1.2; letter-spacing: 0; text-transform: none; color: var(--chalk); font-weight: 750; } .hx-state p { margin: 2px 0 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.hx-state strong { display: block; font-size: 20px; line-height: 1.2; color: var(--chalk); font-weight: 750; } .hx-state p { margin: 2px 0 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
 .hx-state .btn { flex: none; margin-left: auto; }
 .hx-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.hx-fact { text-align: left; min-height: 64px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel-2); color: var(--chalk); min-width: 0; cursor: pointer; font: inherit; }
+.hx-fact { text-align: left; min-height: 56px; padding: 7px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel-2); color: var(--chalk); min-width: 0; cursor: pointer; font: inherit; }
 .hx-fact small { display: block; font-size: 13px; color: var(--muted); } .hx-fact b { display: block; font-size: 19px; line-height: 1.25; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } .hx-fact b small { display: inline; font-weight: 500; }
 .hx-fact.hot { border-color: var(--accent); }
 .hx-sec { padding: 14px 16px; min-width: 0; } .hx-sec > h2, .hx-h { margin: 0 0 10px; font-size: 17px; letter-spacing: 0; text-transform: none; color: var(--chalk); font-weight: 750; display: flex; align-items: baseline; gap: 8px; } .hx-sec > h2 small { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--muted); text-align: right; }
@@ -433,7 +433,7 @@ nav.tabs button[aria-current="true"] svg { color: var(--accent); }
 .hx-film { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--line); min-width: 0; } .hx-film:first-of-type { border-top: 0; padding-top: 0; }
 .hx-film b { font-size: 15px; font-weight: 650; overflow-wrap: anywhere; } .hx-film .v { text-align: right; font-size: 17px; font-weight: 750; font-variant-numeric: tabular-nums; } .hx-film small { font-size: 13px; color: var(--muted); } .hx-film .v small { display: block; font-weight: 500; }
 .hx-film p { grid-column: 1 / -1; margin: 2px 0 0; font-size: 14px; color: var(--chalk); }
-.hx-m { margin-top: 12px; } .hx-m:first-of-type { margin-top: 0; } .hx-m .row { font-size: 15px; } .hx-m .row > span:last-child { color: var(--muted); font-size: 13px; text-align: right; } .hx-m .row b { font-weight: 750; font-variant-numeric: tabular-nums; }
+.hx-all { font-size: 15px; border-top: 1px solid var(--line); padding-top: 10px; } .hx-all b { font-size: 17px; font-weight: 750; } .hx-m { margin-top: 12px; } .hx-m:first-of-type { margin-top: 0; } .hx-m .row { font-size: 15px; } .hx-m .row > span:last-child { color: var(--muted); font-size: 13px; text-align: right; } .hx-m .row b { font-weight: 750; font-variant-numeric: tabular-nums; }
 .hx-bar { position: relative; height: 8px; margin: 6px 0 0; border-radius: 4px; background: var(--line); } .hx-bar > i { display: block; height: 8px; min-width: 4px; border-radius: 4px; background: var(--accent); } .hx-bar.good > i { background: var(--vale); } .hx-bar.over > i { background: var(--grimm); }
 .hx-bar > u { position: absolute; top: -3px; width: 2px; height: 14px; border-radius: 1px; background: var(--chalk); }
 .hx-money { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; } .hx-money b { font-size: 26px; font-weight: 780; line-height: 1.1; font-variant-numeric: tabular-nums; } .hx-money span { color: var(--muted); font-size: 14px; }
@@ -1014,23 +1014,24 @@ function hxState() {         // ONE sentence: is everything running? What waits 
 function hxHero(h) {
   const st = hxState(), e = S.engine || {}, n = (S.needs || []).filter(x => !ruled[x.id]).length, m = h.money || {}, sb = ((S.goal || {}).bars || []).find(b => b && b.id === "subs") || {}, nx = hxRows(h.next)[0];
   const fact = (view, anchor, k, v, hot) => `<button class="hx-fact ${hot ? "hot" : ""}" data-go="${view}" data-anchor="${anchor}"><small>${k}</small><b>${v}</b></button>`;
-  const soon = nx ? (nx.when ? when(nx.when) : (nx.steps || []).length ? "in the making" : "planned") : "being chosen";
-  return `<div class="card hx-hero"><div class="hx-state ${st.k}" role="status"><i aria-hidden="true">${ICON[st.icon]}</i><div><h2>${st.head}</h2><p>${esc(st.line)}</p></div>${st.more && e.status !== "paused" ? `<button class="btn ghost" data-go="settled" data-anchor="status">Look</button>` : ""}${e.status === "paused" ? `<button class="btn good" data-pause="RESUME">Resume</button>` : ""}</div>
-    <div class="hx-facts">${fact("home", "needs", "Needs you", n ? plural(n, "thing") : "nothing", n)}${fact("home", "hx-next", "Next film", esc(soon))}
+  const soon = nx ? (nx.when ? esc(dateWord(new Date(new Date(nx.when).getTime() + 5.5 * H).toISOString().slice(0, 10))) + `<small> ${esc(when(nx.when).split(", ").pop())}</small>` : (nx.steps || []).length ? "in the making" : "planned") : "being chosen";
+  return `<div class="card hx-hero"><div class="hx-state ${st.k}" role="status"><i aria-hidden="true">${ICON[st.icon]}</i><div><strong>${st.head}</strong><p>${esc(st.line)}</p></div>${st.more && e.status !== "paused" ? `<button class="btn ghost" data-go="settled" data-anchor="status">Look</button>` : ""}${e.status === "paused" ? `<button class="btn good" data-pause="RESUME">Resume</button>` : ""}</div>
+    <div class="hx-facts">${fact("home", "needs", "Needs you", n ? plural(n, "thing") : "nothing", n)}${fact("home", "hx-next", "Next film", soon)}
       ${fact("home", "hx-road", "Subscribers", known(sb.v) ? `${num(sb.v)}<small> of ${num(sb.of)}</small>` : "not read yet")}${fact("home", "hx-money", "Left this month", known(m.left) ? inr(m.left) : "not read yet")}</div></div>`;
 }
 function hxNeeds() {
   const items = S.needs || [];
   return items.length ? `<div class="blk b-needs nd" id="needs"><div class="sec-head"><h2>Needs you</h2><span class="nd-count">${items.length}</span><span class="nd-note">the most pressing first</span></div>${items.map(planRow).join("")}</div>`
-    : `<div class="card hx-sec" id="needs"><h2>Needs you</h2><p class="hx-none">Nothing. The pipeline decides by itself.</p></div>`;
+    : `<div class="card hx-sec" id="needs"><h2>Needs you</h2><p class="hx-none">Nothing needs you now. The pipeline decides by itself.</p></div>`;
 }
-function hxBar(v, of, mark, cls) { const w = x => Math.max(0, Math.min(100, x / of * 100)).toFixed(2); return `<div class="hx-bar ${cls || ""}"><i style="width:${w(v)}%"></i>${known(mark) && mark > 0 ? `<u style="left:${w(mark)}%"></u>` : ""}</div>`; }
+function hxBar(v, of, mark, cls) { const w = x => Math.max(0, Math.min(100, x / of * 100)).toFixed(2); return `<div class="hx-bar ${cls || ""}">${v > 0 ? `<i style="width:${w(v)}%"></i>` : ""}${known(mark) && mark > 0 ? `<u style="left:${w(mark)}%"></u>` : ""}</div>`; }
 function hxWent(h) {         // what went up, and do people stay
   const w = hxRows(h.went), st = hxRows(h.stay), vt = { Strong: "better than usual", Good: "good", Below: "below usual" };
   const film = r => `<div class="hx-film"><span><b>${esc(r.title || "Untitled")}</b><br><small>${r.kind === "short" ? "Short" : "Long film"}${DOT}${esc(ago(r.at))}${vt[r.verdict] ? DOT + vt[r.verdict] : ""}</small></span><span class="v">${known(r.views) ? short(r.views) : "-"}<small>${known(r.views) ? "views" : "not read yet"}</small></span>
     ${r.stay || r.subs > 0 ? `<p>${[r.stay ? esc(r.stay) : "", r.subs > 0 ? "+" + plural(r.subs, "subscriber") : ""].filter(Boolean).join(DOT)}</p>` : ""}</div>`;
   const keep = r => `<div class="hx-m"><div class="row"><span>${esc(r.label)}: <b>${r.pct}%</b> watched</span><span>${r.aim ? "the line is our aim, " + r.aim + "%" : plural(r.films, "film")}</span></div>${hxBar(r.pct, 100, r.aim, r.aim && r.pct >= r.aim ? "good" : "")}</div>`;
-  return `<div class="card hx-sec" id="published"><h2>What went up ${w.length && w[0].read ? `<small>read ${esc(ago(w[0].read))}</small>` : ""}</h2>${w.length ? w.map(film).join("") : hxNone(h.went)}<p class="hx-sub">Do people stay?</p>${st.length ? st.map(keep).join("") : hxNone(h.stay)}</div>`;
+  const all = ((S.channel || {}).tiles || []).find(t => t && t.id === "views_28" && known(t.v));
+  return `<div class="card hx-sec" id="published"><h2>What went up ${w.length && w[0].read ? `<small>read ${esc(ago(w[0].read))}</small>` : ""}</h2>${w.length ? w.map(film).join("") : hxNone(h.went)}${all ? `<div class="row hx-all"><span>Views, 28 days</span><span><b>${num(all.v)}</b>${known(all.change_7d) && all.change_7d ? ` <small class="muted">${all.change_7d > 0 ? "+" : ""}${num(all.change_7d)} in 7 days</small>` : ""}</span></div>` : ""}<p class="hx-sub">Do people stay?</p>${st.length ? st.map(keep).join("") : hxNone(h.stay)}</div>`;
 }
 function hxRoad() {          // the two bars of YouTube's partner programme, with the day they were read
   const g = S.goal || {}, by = id => (g.bars || []).find(b => b && b.id === id), rows = [by("subs"), by("hours")].filter(b => b && known(b.of) && b.of > 0), sh = by("shorts"), day = String((S.channel || {}).read || "");
@@ -1049,8 +1050,8 @@ function hxMoney(h) {
   const most = rows.length > 7 ? 6 : 7, shown = rows.slice(0, most), rest = rows.slice(most).reduce((a, r) => a + r.inr, 0);
   return `<div class="card hx-sec" id="hx-money"><h2>Rupees, ${esc(m.month)} <small>read ${esc(ago(m.read || S.generated_at))}</small></h2>
     <div class="hx-money"><b>${inr(m.left)}</b><span>left. ${inr(m.spent)} of ${inr(m.cap)} spent.</span></div>${hxBar(m.spent, m.cap || 1, today, m.spent >= m.cap ? "over" : "")}<p class="hx-none" style="margin-top:6px;font-size:13px">The line is today: ${m.spent <= today ? "the spending is not ahead of the month." : "the spending is ahead of the month."}</p>
-    <dl class="hx-pay">${shown.map(r => `<dt>${esc(r.label)}</dt><dd>${inr(r.inr)}</dd>`).join("")}${rest ? `<dt>Other</dt><dd>${inr(rest)}</dd>` : ""}${m.free ? `<dt class="all">of it paid by free credits</dt><dd class="all">${inr(m.free)}</dd>` : ""}${(m.parts || []).map(p => `<dt class="all">${esc(p.label)}</dt><dd class="all">${esc(p.show)}</dd>`).join("")}</dl>
-    ${rows.length ? "" : `<p class="hx-none">Nothing was bought this month yet.</p>`}</div>`;
+    ${rows.length ? "" : `<p class="hx-none" style="margin-top:10px">Nothing was bought this month yet.</p>`}<dl class="hx-pay">${shown.map(r => `<dt>${esc(r.label)}</dt><dd>${inr(r.inr)}</dd>`).join("")}${rest ? `<dt>Other</dt><dd>${inr(rest)}</dd>` : ""}${m.free ? `<dt class="all">of it paid by free credits</dt><dd class="all">${inr(m.free)}</dd>` : ""}${(m.parts || []).map(p => `<dt class="all">${esc(p.label)}</dt><dd class="all">${esc(p.show)}</dd>`).join("")}</dl>
+    ${(S.money || {}).tile ? `<p class="hx-none" style="margin-top:10px;font-size:13px">${esc(S.money.tile)}</p>` : ""}</div>`;
 }
 function hxLearned(h) {
   const l = h.learned || {}, li = x => `<li>${esc(x)}</li>`, rows = hxRows(l), f = hxRows(h.found);
@@ -1058,7 +1059,7 @@ function hxLearned(h) {
 }
 function hxMore() {
   const info = Array.isArray(S.info) ? S.info : [];
-  return (info.length ? fold("info", "Good to know", plural(info.length, "note") + ", no tap", `<ul class="hx-list">${info.map(i => `<li>${esc(i.text)}${linkButtons(i) ? `<div class="nd-btns">${linkButtons(i)}</div>` : ""}</li>`).join("")}</ul>`) : "")
+  return (info.length ? fold("info", "For your information", plural(info.length, "note") + ", no tap", `<ul class="hx-list">${info.map(i => `<li>${esc(i.text)}${linkButtons(i) ? `<div class="nd-btns">${linkButtons(i)}</div>` : ""}</li>`).join("")}</ul>`) : "")
     + `<div class="blk b-lines"><button class="lrow" data-go="settled" data-anchor="box"><span class="lt"><b>Write to the pipeline</b><small>An idea, a wish, a worry</small></span>${ICON.right}</button></div>`;
 }
 function hxHome(h) {
