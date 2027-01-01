@@ -2,7 +2,7 @@
 import os, types
 import pytest, yaml
 from whatifs import comicwrite as CW
-from tests.test_comicwrite import IDEA, LOSS, RULE, Writer
+from tests.test_comicwrite import IDEA, LOSS, RULE, Writer, spine
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TELL = ("A mother had one night left with her boy. The river lord wanted him by dawn. So the boy walked into the water and told it to stand. "
@@ -17,7 +17,7 @@ NONE = {"stop": "", "why": "", "know": "what next"}
 def _told(monkeypatch, setting):
     from whatifs import telling as TL
     setting("TELLING_ON", "TRUE"); setting("BUDGET_FLOOR_INR", "20000"); setting("BUDGET_CEILING_INR", "20000")
-    monkeypatch.setattr(TL, "shortest_words", lambda: 0); monkeypatch.setattr(TL, "first", lambda *a: "")      # the road that plots before it tells
+    monkeypatch.setattr(TL, "shortest_words", lambda: 0); monkeypatch.setattr(TL, "least_words", lambda: 0); monkeypatch.setattr(TL, "first", lambda *a: "")      # the road that plots before it tells
     monkeypatch.setattr(CW, "_in_cast", lambda name: None)      # the made-up plot's people are not our small stage's, which matters only while not painted
     monkeypatch.setattr(TL, "paper", lambda text, spine, purse, ask, book: (TL.fit(text, [{"say": text, "who": "", "place": "river", "seen": "water"}]), []))
 
@@ -54,6 +54,17 @@ def test_not_painted_and_no_mend_the_second_look_is_not_paid(tmp_path, setting):
 def test_a_second_look_that_cannot_be_read_holds_nothing(tmp_path, setting):
     steps, asked = write(tmp_path, setting, "FALSE", STOP, second={"retell": ""})
     assert "telling_mend" in steps and "ALSO STUMBLED" not in prompts(asked, "telling_mend")[0]
+
+
+def test_a_second_look_ordered_at_half_price_is_waited_for(tmp_path, setting, monkeypatch):
+    from whatifs import models as M
+    setting("STORY_HALF_PRICE_ON", "TRUE"); setting("BATCH_ON", "TRUE")
+    def out(*a, **k): raise M.BatchLater("the order is out")
+    monkeypatch.setattr(M, "ask_batch", out)
+    purse = CW.Purse("E1", spent=lambda ep: 0.0, keep=0.0, stop=9999.0); book = CW.Book("E1", work=str(tmp_path))
+    with CW.half_price("p1"), pytest.raises(M.BatchLater):      # swallowed, the order is paid and the mend goes out without its notes
+        CW.second_look(spine(), purse, lambda role, prompt, **kw: dict(SECOND), book, "E1")
+    assert not book.has("strangers2")
 
 
 def test_painted_is_as_before_the_teller_reads_the_second_look(tmp_path, setting):
