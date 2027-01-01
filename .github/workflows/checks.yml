@@ -135,6 +135,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
+      max-parallel: 14          # never all twenty machines at once: the live clock and a film's own job must get one (1 January 2027)
       fail-fast: false          # a red part never cancels the others: every part reports its own tests
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]          # the unit suite in 18 parts, one machine each (tests/_shard.py; 6 parts, a test at a time, took over 3 hours on 29 Dec 2026): as one process it reached 55% in 4 h on the 2-core machine
