@@ -115,6 +115,14 @@ def test_a_solid_thing_glides_as_one_whole_and_leaves_clean_ground(room):
     e["deed"]["to"] = [900, 620]; OM._engine(); import find; assert find.check(json.loads(json.dumps(e)), "The box slides.") == ("", "somebody stands in the way of the thing that should glide")
 
 
+def test_the_view_in_a_round_glass_slides_and_the_glass_stays(room):
+    d, n = room; im = picture(); y, x = np.mgrid[0:720, 0:1280]; r = np.hypot(x - 640, y - 360); im[r > 330] = (24, 20, 22); im[(r > 322) & (r <= 338)] = (90, 96, 110); im[358:362, 318:962] = (20, 20, 24); im[38:682, 638:642] = (20, 20, 24); m = "own_aim"; cv2.imwrite(os.path.join(d, m + ".png"), im)
+    e = {**eye("aim", (745, 300)), "people": []}; e["deed"].update(who=None, thing={"box": [318, 38, 962, 682]}); json.dump(e, open(os.path.join(d, m + ".eye.json"), "w")); json.dump({"name": m, "words": "The aim in the glass slides slowly to the other one.", "seconds": 4.0, "seed": 3}, open(os.path.join(d, m + ".json"), "w")); _run(d, "cut.py", d, m)
+    a, b = _stills(d, m, "aim", 0.0, 3.6)[:2]; own = cv2.resize(cv2.resize(im, (240, 136), interpolation=cv2.INTER_AREA), (640, 360), interpolation=cv2.INTER_AREA).astype(np.float32); assert np.abs(cv2.GaussianBlur(a, (0, 0), 4) - cv2.GaussianBlur(own, (0, 0), 4)).mean() < 3
+    Y, X = np.mgrid[0:360, 0:640]; q = np.hypot(X - 320, Y - 180); assert np.abs(b - a)[q > 172].mean() < 1 < 8 < np.abs(b - a)[q < 150].mean()      # the glass stands, the view in it went
+    dark = lambda v: v[100:140, 312:329].mean((0, 2)); assert abs(int(dark(a).argmin()) - int(dark(b).argmin())) <= 1 and dark(b).min() < dark(b).max() - 20      # and so do its lines
+
+
 def test_a_joint_outside_the_outline_is_a_no(room):
     d, n = room; m = "own_bad"; e = eye("raise_hand", (300, 200), 0); e["people"][0]["arms"][0].update(elbow=[268, 560], hand=[262, 640], wrist=[264, 610])
     rep = _again(d, n, m, "One of them raises a hand.", e); assert rep["act"] == "" and "arm" in rep["why"]
@@ -131,7 +139,7 @@ def _job(words, **k): return {"key": "k", "first": "", "w": 1280, "h": 720, "sec
 
 
 def test_any_doubt_is_a_no(setting):
-    setting("OWN_MOVE_ON", "TRUE"); yes = {"A woman laughs.": "laugh", "He nods.": "nod", "She shouts to the far shore.": "talk", "The boy raises his hand.": "raise_hand", "He stares at the light, amazed.": "look", "The boat drifts over the lake.": "glide", "Her mouth falls open, huge eyes on the light.": "still", "He watches as the breath climbs, like a runner who falls behind.": "look", "The men fall silent and stare.": "look", "She trembles and holds on.": "hold"}
+    setting("OWN_MOVE_ON", "TRUE"); yes = {"A woman laughs.": "laugh", "He nods.": "nod", "She shouts to the far shore.": "talk", "The boy raises his hand.": "raise_hand", "He stares at the light, amazed.": "look", "The boat drifts over the lake.": "glide", "His glass slides to the far window.": "aim", "Her mouth falls open, huge eyes on the light.": "still", "He watches as the breath climbs, like a runner who falls behind.": "look", "The men fall silent and stare.": "look", "She trembles and holds on.": "hold"}
     for w, k in yes.items(): assert OM.can(_job(w)) == k, w
     for w in ("He throws the stone.", "She falls.", "He runs to the door.", "He hugs her.", "They wrestle.", "She grabs the rope.", "He turns around and walks away.", "He hits the wall.", ""): assert OM.can(_job(w)) == "", w
     assert OM.can(_job("She laughs.", secs=1.5)) == OM.can(_job("She laughs.", secs=11)) == OM.can(_job("She laughs.", w=720, h=1280)) == ""
@@ -168,32 +176,46 @@ def _jobs(tmp_path, n):
     return out
 
 
+def _eyes(one, asked=None):
+    """The eye as the film asks it: several paintings in one question, an answer for each; asked = where every painting is noted."""
+    def ask(system, prompt, images, ep):
+        assert f"These are {len(images)} finished paintings" in prompt and len(images) <= OM.SHEET
+        out = []
+        for k in range(len(images)):
+            if asked is not None: asked.append(1)
+            e = one()
+            if e is not None: out.append({"picture": k + 1, **e})
+        return {"pictures": out}
+    return ask
+
+
 def _draws(log_, die=()):
     def draw(d, names, w):
         for n in names:
             if n in die: raise RuntimeError("the machine died")
-            log_.append(n); open(os.path.join(d, n + ".mp4"), "wb").write(b"clip " + n.encode()); yield n, {"movement": "laugh", "draw_s": 1}
+            log_.append(n); open(os.path.join(d, n + ".mp4"), "wb").write(b"clip " + n.encode()); yield n, {"movement": "laugh", "draw_s": 1, "lands": 1.1}
     return draw
 
 
 def test_the_scenes_go_out_come_home_and_are_never_asked_or_drawn_twice(store, tmp_path):
-    jobs = _jobs(tmp_path, 6); asked, drew = [], []; p = {"id": "F"}; wd = str(tmp_path / "film"); ask = lambda s, q, im, ep: asked.append(ep) or eye("laugh")
+    jobs = _jobs(tmp_path, 6); asked, drew = [], []; p = {"id": "F"}; wd = str(tmp_path / "film"); ask = _eyes(lambda: eye("laugh"), asked)
     go = lambda: [OM.part("F", k, _draws(drew)) for k in range(OM.MACHINES)] or True
     got = OM.make(jobs, p, wd, ask, go, sleep=lambda s: None); assert sorted(got) == [f"s{k}" for k in range(6)] and all(os.path.isfile(v[0]) for v in got.values()) and len(asked) == 6 == len(set(drew)) == len(drew)
+    assert OM.lands(p) == {f"s{k}": 1.1 for k in range(6)} and OM.lands({}) == {}      # for the step that lays the sound
     assert OM.make(jobs, p, str(tmp_path / "later"), ask, lambda: 1 / 0, sleep=lambda s: None).keys() == got.keys() and len(asked) == 6 == len(drew)      # a later visit finds them
 
 
 def test_a_part_that_was_killed_draws_only_what_is_missing(store, tmp_path):
-    jobs = _jobs(tmp_path, 9); drew = []; p = {"id": "F"}; wd = str(tmp_path / "film"); ask = lambda *a: eye("laugh"); t = iter(range(0, 10 ** 6, 50)); asked = []
+    jobs = _jobs(tmp_path, 9); drew = []; p = {"id": "F"}; wd = str(tmp_path / "film"); ask = _eyes(lambda: eye("laugh")); t = iter(range(0, 10 ** 6, 50)); asked = []
     mine = []
     def go(): mine.extend(OM.shares([n for n in json.loads(store["own_ask"][1])["names"]], 0)); assert OM.part("F", 0, _draws(drew, die=mine[1:]))["ok"] is False; return True
     got = OM.make(jobs, p, wd, ask, go, sleep=lambda s: None, clock=lambda: next(t)); assert len(got) == 1 and len(mine) == 3 and drew == mine[:1]      # what is home is used, the rest goes to the next maker
-    got = OM.make(jobs, p, str(tmp_path / "later"), lambda *a: asked.append(1) or eye("laugh"), lambda: [OM.part("F", k, _draws(drew)) for k in range(4)] or True, sleep=lambda s: None, clock=lambda: next(t))
+    got = OM.make(jobs, p, str(tmp_path / "later"), _eyes(lambda: eye("laugh"), asked), lambda: [OM.part("F", k, _draws(drew)) for k in range(4)] or True, sleep=lambda s: None, clock=lambda: next(t))
     assert len(got) == 9 and sorted(drew) == sorted(set(drew)) and len(drew) == 9 and not asked      # nothing twice: no drawing, and no question
 
 
 def test_a_refused_scene_says_why_and_is_not_asked_again(store, tmp_path, capsys):
-    jobs = _jobs(tmp_path, 2); asked = []; ask = lambda *a: asked.append(1) or (eye("none") if len(asked) == 1 else eye("laugh")); drew = []
+    jobs = _jobs(tmp_path, 2); asked = []; ask = _eyes(lambda: eye("none") if len(asked) == 1 else eye("laugh"), asked); drew = []
     def draw(d, names, w):
         for n in names: drew.append(n); yield n, {"movement": "", "refused": "the moved picture does not stay as beautiful as the painting"}
     go = lambda: [OM.part("F", k, draw) for k in range(4)] or True
@@ -202,13 +224,13 @@ def test_a_refused_scene_says_why_and_is_not_asked_again(store, tmp_path, capsys
 
 
 def test_machines_that_do_not_start_and_an_eye_that_is_blind_cost_the_film_nothing(store, tmp_path):
-    jobs = _jobs(tmp_path, 2); assert OM.make(jobs, {"id": "F"}, str(tmp_path / "a"), lambda *a: eye("laugh"), lambda: False, sleep=lambda s: 1 / 0) == {}
+    jobs = _jobs(tmp_path, 2); assert OM.make(jobs, {"id": "F"}, str(tmp_path / "a"), _eyes(lambda: eye("laugh")), lambda: False, sleep=lambda s: 1 / 0) == {}
     store.clear(); assert OM.make(jobs, {"id": "F"}, str(tmp_path / "b"), lambda *a: None, lambda: 1 / 0) == {} and not store
 
 
 def test_one_film_asks_for_no_more_than_its_rupees_and_its_number(store, tmp_path, setting, monkeypatch):
-    asked = []; jobs = _jobs(tmp_path, 5); setting("OWN_MOVE_ASK_INR", "2"); OM.make(jobs, {"id": "F"}, str(tmp_path / "a"), lambda *a: asked.append(1) or None, lambda: True); assert len(asked) == 2
-    setting("OWN_MOVE_SCENES", "1"); asked.clear(); OM.make(jobs, {"id": "F"}, str(tmp_path / "b"), lambda *a: asked.append(1) or None, lambda: True); assert len(asked) == 1
+    asked = []; jobs = _jobs(tmp_path, 5); setting("OWN_MOVE_ASK_INR", "2"); OM.make(jobs, {"id": "F"}, str(tmp_path / "a"), _eyes(lambda: None, asked), lambda: True); assert len(asked) == 2
+    setting("OWN_MOVE_SCENES", "1"); asked.clear(); OM.make(jobs, {"id": "F"}, str(tmp_path / "b"), _eyes(lambda: None, asked), lambda: True); assert len(asked) == 1
 
 
 # ------------------------------------------------------------------ the models' files

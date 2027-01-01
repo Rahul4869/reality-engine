@@ -4,7 +4,7 @@
 # THE WAY. can() reads the order's own words and costs nothing. make() asks the cheap eye ONE question a painting (ownmotion/ask.py: who is where, in numbers), ownmotion/find.py checks every number, and the
 # scenes that pass are drawn by .github/workflows/ownmove.yml, MACHINES machines side by side, each scene kept in Drive the moment it is done. The film's own job waits for them as long as it can afford; what is
 # not home by then goes to the next maker, and a later visit finds it. ownmotion/auto.py looks at its own pictures beside the painting and refuses what has lost its beauty.
-# THE SOUND OF ITS SCENES (two listeners, 1 Jan 2027; for whoever lays the sound): every deed's second stands in the scene's row under "lands". A blow there is as loud as the voice, never louder, and has body between 120 and
+# THE SOUND OF ITS SCENES (two listeners, 1 Jan 2027; for whoever lays the sound): every deed's second is given by lands(p). A blow there is as loud as the voice, never louder, and has body between 120 and
 # 400 Hz, because a phone plays nothing deeper: a thud made of deep bass alone was noticed by nobody. Water that is hit has a full splash over the blow, not a hollow knock. Under a voice that goes on over a still
 # place lies always the place itself (wind, sea, wood, a room), never silence. What stands nearest is heard: planks, ropes, chains, cloth. No comic spring, whistle or boing on a great or serious deed.
 from __future__ import annotations
@@ -17,7 +17,8 @@ MACHINES = 4                       # ownmove.yml's machines
 LEAST_S, MOST_S = 2.5, 8.0         # shorter is over before a face has changed; longer holds one painting too long
 KEEP_MIN, POLL_S = 35, 30          # what the film's job must still have after the wait: the next makers are asked then, and the film is drawn
 AT_ONCE, ONE_MOST_S = 4, 1500     # so many scenes one machine cuts and draws side by side; and where a drawing is hanging
-ASK_INR = 1.0                      # one question to the cheap eye, about: a picture and 6,000 letters in, some 900 words of numbers out
+SHEET = 4                          # so many paintings in one question
+ASK_INR = 1.0                      # what one painting costs in it, about, at the prices of 1 Jan 2027 (USD 1.50 in, 7.50 out a million): 1,700 in and some 800 out, most of them the numbers themselves
 SYSTEM = "You measure paintings for an animation program. You answer with exact numbers, as JSON only."
 # The models that find and fill, each free for a channel that earns: code and weights Apache-2.0 (SAM 2.1, LaMa, Depth Anything V2 in its size Small) and BSD-3 (Real-ESRGAN), read on their makers' pages 1 Jan 2027.
 _HF = "https://huggingface.co/{}/resolve/{}/{}".format
@@ -40,7 +41,7 @@ MOVES = [(re.compile(t, re.I), k) for t, k in (
     (r"\b(?:says?|shouts?|speaks?|talks?|calls?|whispers?|yells?|screams?|asks?|answers?|sings?)\b", "talk"), (r"\b(?:leans?|bends?|bows?) (?:back|away)\b|\brecoils?\b", "lean_back"), (r"\b(?:leans?|bends?|bows?)\b", "lean_in"),
     (r"\b(?:straightens?|rises?|squares?|(?:lifts?|pushes) (?:the|his|her) (?:chin|chest|shoulders?))\b", "rise"), (r"\b(?:sinks?|slumps?|sags?)\b", "sink"), (r"\b(?:strains?|trembles?|shivers?|braces?|holds? (?:on|firm|fast|still)|grips?)\b", "hold"),
     (r"\b(?:looks?|stares?|glances?|watch\w*|turns? (?:the |his |her |its )?(?:head|eyes|face)|eyes? (?:widen|narrow|open)\w*|blinks?|frowns?|smiles?|grins?|smirks?|listens?|sees?|notices?|gasps?|breathes?|peers?|squints?|glares?|freez\w+|presses|clench\w+|narrow\w*|raises? (?:the|his|her) eyes?|eyebrows?|eyelids?|(?:shuts?|opens?|lowers?|lifts?|raises?) (?:the|his|her|their) (?:\w+ )?(?:eyes?|head|chin|mouth))\b", "look"),
-    (r"\b(?:slides?|glides?|drifts?|floats?|rolls?|creeps?|sails?|rushes|roars|shoots)\b", "glide"))]
+    (r"\b(?:glass|aim|scope|telescope|spyglass|rifle)\b.{0,40}\b(?:slides?|swings?|drifts?|moves?|turns?|glides?|creeps?)\b|\bdrags? (?:his|her|the) aim\b", "aim"), (r"\b(?:slides?|glides?|drifts?|floats?|rolls?|creeps?|sails?|rushes|roars|shoots)\b", "glide"))]
 # what the eye would refuse anyway, so that no question is paid for it: a hand that changes what it holds, a body that goes
 MORE_NO = re.compile(r"\b(?:rolls?|lunges?|yanks?|rips?|heaves?|hauls?|hammers?|rams?|ties|buckles|tightens?|skids?|ducks?|hops?|kneels?|thumps?|slams?|crash\w*|surges?|dives?|bumps?|slews?|flings?|fl(?:y|ies) (?:back|off|up)|hangs? up|shakes? the|sets (?:a|his|her|it)|pulls? (?:a|the|his|her|it)|pushes? (?:the|one|on|it)|steps?|stepping|folds? (?:his|her|the)|slips?|clos(?:es|ing) (?:round|around)|tears?|wraps?|wip(?:es|ing)|cuts?|folds|digs?|squats?|crouches|kneels? down|swerv\w+|shoves?|scoops?|unfolds?|flips?|pours?|opens? (?:the|a) (?:door|box|bag|lid)|puts?|picks?|lays?|sets? down|takes? (?:hold|off|out|up)|lets? go|rises? (?:half|to|over|off))\b", re.I)
 
@@ -85,7 +86,7 @@ def can(j):
     if sum(bool(x.get("near")) for x in seen.get("people") or []) > 5: return ""
     k = next((k for rx, k in MOVES if rx.search(t)), "still")      # no body's verb at all: a face, a light, a thing at rest; the eye says which
     m = F.NEVER.search(F.plain(t)) or MORE_NO.search(F.plain(t))
-    if m and not (k == "draw_close" and re.match(r"hug|embrac|pull", m[0], re.I) or k == "glide" and m[0].lower().startswith("roll")): return ""
+    if m and not (k == "draw_close" and re.match(r"hug|embrac|pull", m[0], re.I) or k == "glide" and re.match(r"roll|plung|tears|spin|whirl|climb|bump", m[0], re.I) or k == "aim" and m[0].lower().startswith("drag")): return ""
     if k == "glide" and re.search(r"\b(?:legs?|feet|arms?|hands?|fingers?|back|chin)\b", t, re.I): return ""      # somebody slides, not a thing
     if k and isinstance(j.get("eye"), dict): k = F.check(json.loads(json.dumps(j["eye"])), t)[0]
     return k
@@ -115,14 +116,21 @@ def _hand_over(j, n, d):
     return im
 
 
-def _asked(j, im, p, ask=None):
-    """The eye's one answer about a painting, checked: (answer, "") or (None, why not)."""
+def _asked(lot, p, ask=None):
+    """The eye's answers about a few paintings in ONE question, each checked on its own: [(answer, "") or (None, why not)]. lot = [(job, its painting)]. Each painting goes as a picture of its own, so that none is made smaller;
+    the long rules are paid for once. Seven paintings asked four and three at a time were answered as well as one by one (1 Jan 2027)."""
     import base64, cv2
     from whatifs import paintalive as PA
-    a, F = _engine(); ok, b = cv2.imencode(".png", cv2.resize(im, (a.W, a.H), interpolation=cv2.INTER_CUBIC if im.shape[1] < a.W else cv2.INTER_AREA))
-    got = (ask or PA._ask_one)(SYSTEM, a.text(deed(j)), [("image/png", base64.b64encode(b.tobytes()).decode())], p["id"])
-    if not isinstance(got, dict): return None, "the painting was not read"
-    k, why = F.check(json.loads(json.dumps(got)), deed(j)); return (got, "") if k else (None, why)
+    a, F = _engine(); pics = []
+    for _j, im in lot: ok, b = cv2.imencode(".png", cv2.resize(im, (a.W, a.H), interpolation=cv2.INTER_CUBIC if im.shape[1] < a.W else cv2.INTER_AREA)); pics.append(("image/png", base64.b64encode(b.tobytes()).decode()))
+    got = (ask or PA._ask_one)(SYSTEM, a.many([deed(j) for j, _im in lot]), pics, p["id"]); rows = got.get("pictures") if isinstance(got, dict) else None; out = []
+    for k, (j, _im) in enumerate(lot):
+        mine = [e for e in rows or [] if isinstance(e, dict) and e.get("picture") == k + 1]
+        if len(mine) != 1: out.append((None, "the painting was not read")); continue
+        try: name, why = F.check(json.loads(json.dumps(mine[0])), deed(j))
+        except Exception as e: name, why = "", f"the answer could not be used ({type(e).__name__})"
+        out.append((mine[0], "") if name else (None, why))
+    return out
 
 
 # ------------------------------------------------------------------ the film's side
@@ -130,7 +138,7 @@ def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time):
     """{scene key: [its clip]} for every scene our own program could move and bring home in time. Never raises for a scene; what is missing goes to the next maker."""
     from whatifs import builds as BLD, setfilm as SF, shorts2 as SH
     if not on(): return {}
-    d = os.path.join(wd, "own"); os.makedirs(d, exist_ok=True); rows = SF._rows(p); names, todo, no, spent, earlier = {}, [], {}, 0.0, None
+    d = os.path.join(wd, "own"); os.makedirs(d, exist_ok=True); rows = SF._rows(p); names, todo, no, want, earlier = {}, [], {}, [], None
     for j in sorted((j for j in jobs if can(j)), key=lambda j: can(j) == "still")[:scenes_most()]:      # whose deed is named goes first
         try:
             n = name_of(j); note = json.loads((rows.get(n) or {}).get("json") or "{}")
@@ -140,12 +148,18 @@ def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time):
             if earlier is None: earlier = set(SF._back(p, wd, "own_ask") and os.listdir(d)) if "own_ask" in rows else set()
             im = _hand_over(j, n, d)
             if n + ".eye.json" in earlier: todo.append(n); continue      # asked at an earlier visit whose machines did not come to it
-            if spent + ASK_INR > ask_most(): names.pop(j["key"]); continue
-            spent += ASK_INR; eye, why = _asked(j, im, p, ask)
+            if (len(want) + 1) * ASK_INR > ask_most(): names.pop(j["key"]); continue
+            want.append((j, im))
+        except Exception as e: names.pop(j["key"], None); log(f"a scene of {p['id']} was not handed to our own movement ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
+    for at in range(0, len(want), SHEET):
+        lot = want[at:at + SHEET]
+        try: answers = _asked(lot, p, ask)
+        except Exception as e: answers = [(None, f"the eye did not answer ({type(e).__name__})")] * len(lot)
+        for (j, _im), (eye, why) in zip(lot, answers):
+            n = names[j["key"]]
             if eye is None: names.pop(j["key"]); no[j["key"]] = why; continue
             with open(os.path.join(d, n + ".eye.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(eye, f)
             todo.append(n)
-        except Exception as e: names.pop(j["key"], None); log(f"a scene of {p['id']} was not handed to our own movement ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
     if todo:
         try:
             SF._store(p, "own_ask", wd, [f"own/{n}{x}" for n in todo for x in (".png", ".json", ".eye.json")], {"names": todo})
@@ -163,9 +177,16 @@ def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time):
             if note.get("refused"): no[key] = note["refused"]
             if not note.get("file"): continue
             SF._back(p, wd, n); f = os.path.join(wd, "own", note["file"])
-            if os.path.isfile(f): out[key] = [f]
+            if os.path.isfile(f):
+                out[key] = [f]
+                if note.get("lands") is not None: p.setdefault("own_lands", {})[key] = note["lands"]
         except Exception as e: log(f"a moved scene of {p['id']} did not come home ({type(e).__name__})", "WARN", p["id"])
     log(f"our own movement of {p['id']}: {len(out)} scenes moved, {len(no)} refused, {len(open_)} not home in time", "INFO", p["id"]); return out
+
+
+def lands(p):
+    """{scene key: the second, counted from the clip's first picture, at which its deed lands}: for the step that lays the sound. Only clips of ours with a deed that lands; the key is the one under which the film keeps the scene's clip."""
+    return {k: float(t) for k, t in (p.get("own_lands") or {}).items()}
 
 
 # ------------------------------------------------------------------ a machine's side

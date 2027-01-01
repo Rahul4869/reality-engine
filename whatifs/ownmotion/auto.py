@@ -229,6 +229,7 @@ class Scene:
         j = json.load(open(f"{D}/{n}.json", encoding="utf-8")); L = json.load(open(f"{D}/layers/{n}.json", encoding="utf-8")); s.why, s.act, e = L["why"], L["act"], L.get("eye"); s.n = n
         if not s.act: return
         s.T = T = float(j["seconds"]); seed = int(j.get("seed", 1)); d = e["deed"]; said = find.deed_words(j["words"]); slow = bool(re_(r"\b(slow|slowly|gently|a little|softly|heav)", said)) or s.act in ("rise", "sink"); at = .55 if T > 2.5 else .35; at = float(np.clip(j.get("beat", at), .3, max(.3, T - 1.4))); s.plan = dict(at=at, act=s.act, b2=at + 1.6, dir=1., dur=min(1.6, .36 * T) if slow else .46, arm=d.get("arm"), pump=bool(re_(r"\bpump|wave|shake|brandish", said))); who = d.get("who") or 0; to = d.get("to") if find.num(d.get("to"), 2) and any(d["to"]) else None
+        s.aim = dict(d["thing"], to=d["to"]) if s.act == "aim" else None; s.ring = None
         s.world = World(n, e, j["words"], T, seed); s.P = []
         for i, p in enumerate(e["people"]):
             a = i == who and s.act not in find.FREE; s.plan["dir"] = float(np.sign((to[0] if to else 0) - (p["head"][0] + p["head"][2]) / 2) or 1) if a else s.plan["dir"]; h = e["people"][who]["head"] if e["people"] else None; tg = to if a else ([(h[0] + h[2]) / 2, (h[1] + h[3]) / 2] if s.act not in find.FREE else to if s.act == "glide" else None); q = Person(n, i, p, s.act, T, seed, tg, a, s.plan); m = s.f_depth(p, s.world.raw, n, i); q.d = m; s.P.append(q)
@@ -256,24 +257,45 @@ class Scene:
                         if find.num(b, 4): f = max(0, min(b[2], x + hw) - max(b[0], x - hw)) * max(0, min(b[3], y + hh) - max(b[1], y - hh)) / max(1, (b[2] - b[0]) * (b[3] - b[1])); bad += .05 < f < .95
                     if not bad: k_ = zz - .9 * math.hypot(dx, dy); best = max(best, (k_, zz, x, y)) if best else (k_, zz, x, y)
         if best: _, z, *c = best; c = A_(c)
-        if T >= FULL + 1.2 and best and A.act != "swing":
+        if T >= FULL + 1.2 and best and A.act not in ("swing", "aim"):
             cut = float(np.clip(max(FULL, at + s.plan["dur"] + .75), FULL, T - 1.2)); s.cut = round(cut * FPS) / FPS; z = min(z, FACE if T - s.cut <= LONG else NEAR); s.b0, s.b1 = Cam(c[0], c[1], z / 1.05, 0, 0, 0, .08), Cam(c[0], c[1] - 3, z, 0, 0, 0, .12); s.plan["b2"] = s.cut + min(.55, .3 * (T - s.cut)); near = [q for q in s.P if abs(q.c[0] - c[0]) < 640 / z and abs(q.c[1] - c[1]) < 360 / z]
         else: s.plan["b2"] = min(at + s.plan["dur"] + 1.0, T - .9)
         for q in s.P: d_ = s.plan["b2"] + q.lag - q.b2; q.blinks = sorted([b for b in q.blinks if abs(b - q.b2 - d_) > .5 and abs(b - q.b2 + .06) > 1e-6] + [q.b2 + d_ - .06]); q.b2 += d_
     def f_depth(s, p, d, n, i):
         m = cv2.resize(cv2.imread(f"{puppet.SRC}{n}_p{i}.png", 0), (d.shape[1], d.shape[0]), interpolation=cv2.INTER_AREA) > 128; return float(np.clip(.25 + .5 * np.median(d[m]), .25, .8)) if m.any() else .5
+    def glass(s):
+        """the round edge of the glass, found by the jump of the light round the told circle: (middle, radius)"""
+        b = s.aim["box"]; c = A_(((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)); r = (b[2] - b[0] + b[3] - b[1]) / 4; g = cv2.GaussianBlur(cv2.resize(pic(s.n + "_x.jpg"), (VW, VH), interpolation=cv2.INTER_AREA), (0, 0), 1).astype(np.float32).mean(2); a = np.linspace(0, TAU, 120, endpoint=False); F_ = []
+        for dr in range(-9, 8):
+            for dx in range(-6, 7, 2):
+                for dy in range(-6, 7, 2):
+                    v = [cv2.remap(g, np.float32(c[0] + dx + (r + dr + q) * np.cos(a))[None], np.float32(c[1] + dy + (r + dr + q) * np.sin(a))[None], 1, borderMode=cv2.BORDER_REPLICATE)[0] for q in (-2, 2)]; z = float(np.minimum(np.abs(v[0] - v[1]), 60).mean()) - .15 * (abs(dr) + abs(dx) + abs(dy)); F_.append((z, r + dr, c + (dx, dy)))
+        _, r, c = max(F_, key=lambda q: q[0])
+        h = f"{puppet.SRC}{s.n}_h.png"; s.hairs = cv2.imread(h, -1) if os.path.exists(h) else None; return c, r
+    def aimed(s, st, t, td, n):
+        """the view in the round glass slides to its aim and comes nearer: what stood at the edge never leaves a gap, the glass itself and all round it stay where they are"""
+        if s.ring is None: s.ring = s.glass()
+        c, R = s.ring; st.begin(Cam(640, 360, 1.)); s.layers(st, t, td, n); out = st.im; R_ = R + .5; v = A_(s.aim["to"]) - c; L = max(1., float(np.hypot(*v))); z1 = min(NEAR, R_ / max(1., R_ - L)) * 1.02; off1 = -v / L * min(z1 * L, (z1 - 1) * R_); at = s.plan["at"]; d = max(.9, min(2.2, .45 * s.T)); u = float(keys(t, [(at - .22, 0.), (at, -.02), (at + d * .8, 1.02, "s"), (at + d, 1.)])); u = max(0., u); z = 1 + (z1 - 1) * u; on = float(sm((t - at - d) / .6)); off = off1 * u
+        off = off * min(1., (z - 1) * R_ / max(1e-6, float(np.hypot(*off)))) if u > 0 else off * 0; off = off + on * A_((math.sin(t * 1.5), .7 * math.sin(t * 2.3 + 1))) * .010 * R * min(1., max(0., (z - 1) * 4))      # the hand that aims breathes
+        p = (A_((640, 360)) + z * c - c - off) / z; st.begin(Cam(p[0], p[1], z)); s.layers(st, t, td, n); k = st.k; Y, X = np.mgrid[0:st.H, 0:st.W].astype(np.float32); m = np.clip((R_ * k - np.hypot(X + .5 - c[0] * k, Y + .5 - c[1] * k)) / (2.5 * k) + .5, 0, 1)[..., None]
+        s.seen = m[..., 0]
+        if s.hairs is not None: h = cv2.resize(s.hairs, (st.W, st.H), interpolation=cv2.INTER_AREA).astype(np.float32); a = h[..., 3:] / 255; st.im = st.im * (1 - a) + h[..., :3] * a
+        st.im = st.im * m + out * (1 - m); return st.out(*OUT)
+    def layers(s, st, t, td, n):
+        s.world.back(st, t)
+        for q in s.P: q.draw(st, t, td, n)
+        s.world.light(st, t); s.world.air(st, t)
     def frame(s, st, t):
         n = int(t * 12 + 1e-6); td = n / 12.
+        if s.aim: return s.aimed(st, t, td, n)
         if s.cut and t >= s.cut - 1e-6: u = (t - s.cut) / (s.T - s.cut); c = lens(s.b0, s.b1, u)
         else: u = t / (s.cut or s.T); c = lens(s.a0, s.a1, float(sm(u)))
-        st.begin(c); s.world.back(st, t)
-        for q in s.P: q.draw(st, t, td, n)
-        s.world.light(st, t); s.world.air(st, t); return st.out(*OUT)
+        st.begin(c); s.layers(st, t, td, n); return st.out(*OUT)
 OUT = [int(v) for v in os.environ.get("OUT", "1280x720").split("x")]
 def main():
     D, n, out = sys.argv[1:4]; t0 = time.time(); s = Scene(D, n); rp = f"{os.path.splitext(out)[0]}.report.json"; rep = dict(name=n, movement=s.act, refused=s.why)
     if not s.act: json.dump(rep, open(rp, "w"), indent=1); print(n, "REFUSED:", s.why); return
-    st = Stage(*[int(v) for v in os.environ.get("SIZE", "1920x1080").split("x")]); rep["seconds"] = s.T; rep["cut"] = s.cut; rep["lands"] = None if s.act in ("still", "talk", "glide") else round(s.plan["at"] + .72 * s.plan["dur"], 2)      # where a sound belongs
+    st = Stage(*[int(v) for v in os.environ.get("SIZE", "1920x1080").split("x")]); rep["seconds"] = s.T; rep["cut"] = s.cut; rep["lands"] = None if s.act in find.FREE + ("talk",) else round(s.plan["at"] + .72 * s.plan["dur"], 2)      # where a sound belongs
     if out.endswith(".jpg"):
         F = [cv2.resize(s.frame(st, float(t)), (640, 360), interpolation=cv2.INTER_AREA) for t in sys.argv[4:]]
         while len(F) % 3: F.append(F[0] * 0)
@@ -283,7 +305,10 @@ def main():
     def look(k):
         """every fifth picture beside the same piece of the painting, and how far the drawing of a body is stretched"""
         B = []
-        for i in range(0, N, k): im = s.frame(st, i / FPS); r = beauty.ratio(im, cv2.resize(beauty.piece(st, whole), OUT, interpolation=cv2.INTER_AREA)); B.append(dict(t=round(i / FPS, 2), **{q: round(v, 3) for q, v in r.items()}))
+        for i in range(0, N, k):
+            im = s.frame(st, i / FPS); ref = cv2.resize(beauty.piece(st, whole), OUT, interpolation=cv2.INTER_AREA)
+            if s.aim: m = cv2.resize(s.seen, OUT, interpolation=cv2.INTER_AREA)[..., None] > .5; im = np.where(m, im, ref)      # only what is seen in the glass went
+            r = beauty.ratio(im, ref); B.append(dict(t=round(i / FPS, 2), **{q: round(v, 3) for q, v in r.items()}))
         return B, max(q.stretch(i / 12.) for q in s.P for i in range(0, int(s.T * 12), 2)) if s.P else 0.
     for a in (1., .7, .45):
         AMT[0] = a; B, far = look(10); low = [b for b in B if min(b["detail"], b["light"], b["colour"]) < .90]; rep.setdefault("tries", []).append(dict(amount=a, low=len(low), of=len(B), stretch=round(far, 3)))

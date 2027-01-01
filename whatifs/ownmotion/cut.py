@@ -55,6 +55,14 @@ def inside(p):
     for a in p["arms"]:
         if a["ok"]: P += [a["elbow"], a["hand"], [(a["elbow"][0] + a["shoulder"][0]) / 2, (a["elbow"][1] + a["shoulder"][1]) / 2]]
     return [v for v in P if b[0] < v[0] < b[2] and b[1] < v[1] < b[3]]
+def hairs(M, b):
+    """the thin dark lines that cross in the middle of a round glass: they belong to the glass and never slide with the view. M 1672 wide, b in units -> mask or None"""
+    k = 1672 / 1280; c, r = ((b[0] + b[2]) / 2 * k, (b[1] + b[3]) / 2 * k), (b[2] - b[0]) / 2 * k; g = cv2.cvtColor(M, cv2.COLOR_BGR2GRAY).astype(np.int16); o = np.zeros(g.shape, np.uint8)
+    for turn in (False, True):
+        q, (x, y) = (g.T, c[::-1]) if turn else (g, c); a, z = int(max(0, x - .9 * r)), int(min(q.shape[1], x + .9 * r)); e = 9; Y = np.arange(max(e, int(y - .05 * r)), min(q.shape[0] - e, int(y + .05 * r))); d = np.array([np.mean(np.minimum(q[v - e, a:z], q[v + e, a:z]) - q[v, a:z] > 14) for v in Y])
+        if not len(d) or d.max() < .55: continue
+        on = Y[d > .30]; (o.T if turn else o)[on.min() - 2:on.max() + 3, int(max(0, x - r)):int(x + r)] = 255
+    return o if o.any() else None
 def soft(m): return np.clip((m - .35) / .32, 0, 1)
 def one(D, n):
     im = ask.frame(cv2.imread(f"{D}/{n}.png")); e = json.load(open(f"{D}/{n}.eye.json", encoding="utf-8")); w = json.load(open(f"{D}/{n}.json", encoding="utf-8")); O = f"{D}/layers/{n}"; os.makedirs(D + "/layers", exist_ok=True); t0 = time.time(); act, why = find.check(e, w["words"]); rep = dict(act=act, why=why)
@@ -62,6 +70,9 @@ def one(D, n):
     if not act: return done()
     if im.shape[1] > 1344: im = cv2.resize(im, (1344, 756), interpolation=cv2.INTER_AREA)
     h, wd = im.shape[:2]; U = cv2.resize(up4(im), (TW, TH), interpolation=cv2.INTER_AREA); say(n, "sharp"); M = cv2.resize(U, (1672, 941), interpolation=cv2.INTER_AREA); cv2.imwrite(O + "_x.jpg", U, [1, 95]); S, hole = im.copy(), np.zeros((h, wd), np.uint8); SU = U; P = sorted(range(len(e["people"])), key=lambda i: e["people"][i]["near"]); took = np.zeros((941, 1672), np.float32); TQ = []
+    hs = hairs(M, e["deed"]["thing"]["box"]) if act == "aim" else None
+    if hs is not None:
+        hole = (cv2.resize(hs, (wd, h), interpolation=cv2.INTER_AREA) > 20).astype(np.uint8) * 255; S = behind(im, hole); SU = patch(S, S, U, hole); M = cv2.resize(SU, (1672, 941), interpolation=cv2.INTER_AREA); L0, L1 = [v.astype(np.float32).mean(2) for v in (SU, U)]; a = np.clip((L0 - L1) / np.maximum(L0, 20) * 1.5, 0, 1) * (cv2.resize(hs, (TW, TH), interpolation=cv2.INTER_LINEAR) / 255.); cv2.imwrite(O + "_h.png", np.dstack([U, (a * 255).astype(np.uint8)])); say(n, "the lines in the glass")
     for q in e.get("swings") or []:      # what hangs lies before the wall: cut like a person
         if find.num(q.get("box"), 4) and find.num(q.get("top"), 2) and 24 < q["box"][3] - q["box"][1] < 420: TQ.append(q)
     e["swings"] = []
