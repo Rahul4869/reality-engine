@@ -203,9 +203,27 @@ def _code_files():
     return sorted(glob.glob(os.path.join(root, "whatifs", "**", "*.py"), recursive=True) + glob.glob(os.path.join(root, "tools", "*.py")))
 
 
+def encoder_calls(paths):
+    """Job 117 lesson 7: THE ONE LIST of the ffmpeg calls that encode, read from the code itself: [(file, line, says BT.709)]. An encoder's words count from the list that names the encoder up to the call
+    that holds it; they say BT.709 when TAGS (or the words bt709) stand in them."""
+    import ast
+    from whatifs import truecolour as TC
+    out = []
+    for p in paths:
+        src = open(p, encoding="utf-8").read()
+        if not any(f'"{e}"' in src for e in TC.ENCODERS): continue
+        tree, lines = ast.parse(src), src.split("\n"); spans = [(n.lineno, n.end_lineno) for n in ast.walk(tree) if isinstance(n, ast.Call)]
+        for n in ast.walk(tree):
+            if isinstance(n, (ast.List, ast.Tuple)) and any(isinstance(e, ast.Constant) and e.value in TC.ENCODERS for e in n.elts) and any(isinstance(e, ast.Constant) and e.value in ("-c:v", "-vcodec", "-codec:v") for e in n.elts):
+                a, b = min(((x, y) for x, y in spans if x <= n.lineno and y >= n.end_lineno), key=lambda s: s[1] - s[0], default=(n.lineno, n.end_lineno))
+                text = "\n".join(lines[min(a, n.lineno) - 1:max(b, n.end_lineno)])
+                out.append((str(p), n.lineno, "TAGS" in text or "bt709" in text))
+    return sorted(set(out))
+
+
 def test_every_ffmpeg_call_that_encodes_says_its_colours_are_bt709():
     from whatifs import truecolour as TC
-    calls = TC.encoder_calls(_code_files())
+    calls = encoder_calls(_code_files())
     assert len(calls) >= 50      # the one list: every call the code holds today
     assert not [f"{os.path.relpath(f)}:{n}" for f, n, ok in calls if not ok]
 
@@ -214,7 +232,7 @@ def test_the_list_finds_a_call_that_does_not_say_it(tmp_path):
     from whatifs import truecolour as TC
     bad = tmp_path / "bad.py"; bad.write_text('import subprocess\nsubprocess.run(["ffmpeg", "-i", "a.mp4", "-c:v", "libx264", "b.mp4"])\n')
     good = tmp_path / "good.py"; good.write_text('import subprocess\nfrom whatifs import truecolour as TC\nsubprocess.run(["ffmpeg", "-i", "a.mp4", "-c:v", "libx264", *TC.TAGS, "b.mp4"])\n')
-    assert TC.encoder_calls([str(bad), str(good)]) == [(str(bad), 2, False), (str(good), 3, True)]
+    assert encoder_calls([str(bad), str(good)]) == [(str(bad), 2, False), (str(good), 3, True)]
 
 
 def test_a_raw_picture_is_coded_by_bt709_not_only_said_so(tmp_path):

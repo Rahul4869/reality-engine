@@ -63,23 +63,6 @@ ENCODERS = ("libx264", "libx265", "libvpx", "libvpx-vp9", "libaom-av1", "libsvta
 SEAM_DARK, SEAM_SAME = 0.03, 0.4      # a piece's last or first picture this dark (mean light, 0..1) is black; two pictures this close (mean difference, of 255) across a join are one picture twice
 
 
-def encoder_calls(paths):
-    """Job 117 lesson 7: THE ONE LIST of the ffmpeg calls that encode, read from the code itself: [(file, line, says BT.709)]. An encoder's words count from the list that names the encoder up to the call
-    that holds it; they say BT.709 when TAGS (or the words bt709) stand in them."""
-    import ast
-    out = []
-    for p in paths:
-        src = open(p, encoding="utf-8").read()
-        if not any(f'"{e}"' in src for e in ENCODERS): continue
-        tree, lines = ast.parse(src), src.split("\n"); spans = [(n.lineno, n.end_lineno) for n in ast.walk(tree) if isinstance(n, ast.Call)]
-        for n in ast.walk(tree):
-            if isinstance(n, (ast.List, ast.Tuple)) and any(isinstance(e, ast.Constant) and e.value in ENCODERS for e in n.elts) and any(isinstance(e, ast.Constant) and e.value in ("-c:v", "-vcodec", "-codec:v") for e in n.elts):
-                a, b = min(((x, y) for x, y in spans if x <= n.lineno and y >= n.end_lineno), key=lambda s: s[1] - s[0], default=(n.lineno, n.end_lineno))
-                text = "\n".join(lines[min(a, n.lineno) - 1:max(b, n.end_lineno)])
-                out.append((str(p), n.lineno, "TAGS" in text or "bt709" in text))
-    return sorted(set(out))
-
-
 def seams(paths):
     """Job 117 lesson 7: the joins of a film's pieces as a viewer sees them: [(k, what)] where the last picture of piece k or the first of piece k + 1 is black, or the two are one picture twice. Reads, never mends."""
     import cv2, numpy as np
