@@ -73,35 +73,47 @@ def test_a_pause_of_many_days_opens_no_watchdog_alarm(monkeypatch, setting):
     assert _watchdogs() == [] and bodies == [] and box == []
 
 
-def test_a_watchdog_that_really_stopped_is_told_after_a_day_as_one_matter(monkeypatch, setting):
+@pytest.mark.parametrize("few", ["FALSE", "TRUE"])
+def test_a_watchdog_that_really_stopped_is_told_after_a_day_as_one_matter(few, monkeypatch, setting):
     """Not paused: the alarm stands on the dashboard at once and is said when it still stands after a day (24 Dec 2026: it mostly heals by itself, and he got a push and an URGENT mail each time); the next days
-    are counted on the same row, it leaves at the tick that sees the watchdog run again, and a later stop is a new row."""
+    are counted on the same row, it leaves at the tick that sees the watchdog run again, and a later stop is a new row. Under the law of few messages (1 Jan 2027, as it ships) it stands on the dashboard alone, counted the same way."""
+    setting("MESSAGES_FEW_ON", few); told = int(few == "FALSE")
     with _at(FIRED[0][1]):
         bodies, box = _live(setting, monkeypatch, paused="FALSE")
         assert RUN.daily_check()["told"] is True and len(_watchdogs("OPEN")) == 1 and bodies == [] and box == []      # the dashboard only
         assert NT.alarm_retry() == 0 and SETTLE.run() == 0 and bodies == [] and len(_watchdogs("OPEN")) == 1
     for n, (_a, t, _h) in enumerate(FIRED[1:], start=2):
         with _at(core.parse_iso(t) + dt.timedelta(hours=n)): RUN.daily_check(); NT.alarm_retry()
-        rows = _watchdogs(); assert len(rows) == 1 and int(rows[0]["count"]) == n and len(box) == 1 and len(bodies) == 1, rows      # one matter: one row, one mail, one push
+        rows = _watchdogs(); assert len(rows) == 1 and int(rows[0]["count"]) == n and len(box) == told and len(bodies) == told, rows      # one matter: one row, one mail, one push
     with _at("2026-12-21T16:10:53Z"):
         setting("ORG_WATCHDOG_AT", "2026-12-21T16:00:00Z"); assert SETTLE.run() == 1 and _watchdogs("OPEN") == [] and "the watchdog ran again" in _watchdogs()[0]["answer"]
-    with _at("2026-12-22T16:10:53Z"): assert RUN.daily_check()["told"] is True and len(_watchdogs()) == 2 and len(_watchdogs("OPEN")) == 1 and len(bodies) == 1
+    with _at("2026-12-22T16:10:53Z"): assert RUN.daily_check()["told"] is True and len(_watchdogs()) == 2 and len(_watchdogs("OPEN")) == 1 and len(bodies) == told
 
 
 REAL = [k for k in NT.ALARM_KINDS if k != "org_watchdog"]
+ONE_ROAD = ("kids_flag", "risk_gone", "input_unread")      # the law of few messages (1 Jan 2027, item 1882): WhatsApp, and the mail only when WhatsApp did not take it; the others stop the films and go by both
+def test_what_whatsapp_could_not_deliver_in_a_pause_follows_by_mail_once(monkeypatch, setting):
+    """Few messages (1 Jan 2027): a card that goes by one road and that Meta could not deliver is mailed by the next tick, a paused one too; then silent."""
+    with _at("2026-12-21T16:10:53Z"):
+        bodies, box = _live(setting, monkeypatch); a = NT.send("expiry", "planted: a key ends soon.", [["Done", "DONE"]], tier="now", default="it waits", dedupe_key="expiry|q1")
+        assert _row(a)["channel"] == "whatsapp" and bodies and box == []; _refuse()
+    for t in ("2026-12-21T17:00:52Z", "2026-12-21T17:50:55Z"):
+        with _at(t): assert MG.tick() == {"action": "paused"} and len([m for m in box if "planted" in m]) == 1 and _row(a)["channel"] == "email", (box, _row(a))
+
+
 def test_the_real_alarms_are_the_ones_he_must_have():
     assert {"kids_flag", "policy", "risk_lock", "risk_gone", "uploads_private", "money_stop", "pipeline_stop", "input_unread"} <= set(REAL)
 
 
 @pytest.mark.parametrize("kind", REAL)
 def test_a_real_alarm_in_a_pause_reaches_him_once_at_once(kind, monkeypatch, setting):
-    """Money, policy, the channel's safety, a crash that stops videos: pushed and mailed in the minute they fire, paused or not; then silent."""
+    """Money, policy, the channel's safety, a crash that stops videos: pushed in the minute they fire, and mailed too when the films stop, paused or not; then silent."""
     with _at("2026-12-21T16:10:53Z"):
         bodies, box = _live(setting, monkeypatch); a = NT.send(kind, f"planted: {kind} is real", dedupe_key=f"{kind}|q1")
-        assert [r["action_id"] for r in _alarms_told()] == [a] and f"planted: {kind} is real" in json.dumps(bodies[0]) and len(box) == 1, (bodies, box)
+        assert [r["action_id"] for r in _alarms_told()] == [a] and f"planted: {kind} is real" in json.dumps(bodies[0]) and len(box) == (kind not in ONE_ROAD), (bodies, box)
     with _at("2026-12-21T17:00:52Z"):                                                                        # the next paused tick, and the same matter fired again
         assert MG.tick() == {"action": "paused"} and _row(a)["status"] == "OPEN"
-        assert NT.send(kind, f"planted: {kind} is real", dedupe_key=f"{kind}|q1") == a and len(_alarms_told()) == 1 and not [m for m in box[1:] if "planted" in m], (box, _alarms_told())
+        assert NT.send(kind, f"planted: {kind} is real", dedupe_key=f"{kind}|q1") == a and len(_alarms_told()) == 1 and not [m for m in box[int(kind not in ONE_ROAD):] if "planted" in m], (box, _alarms_told())
 
 
 def test_the_lost_sign_in_still_reaches_him_in_a_pause(monkeypatch, setting):

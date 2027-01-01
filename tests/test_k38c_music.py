@@ -176,5 +176,9 @@ def test_the_rise_falls_on_the_second_of_the_films_hush_wherever_the_maker_put_i
 
 def test_a_film_orders_one_piece_a_great_moment(setting, monkeypatch):
     setting("USD_INR", "118.9"); monkeypatch.setenv("GEMINI_KEY", "k")
+    setting("SOUND_NEW_ON", "FALSE")      # as it ships; the older tests stand under TRUE (conftest)
     assert MM.pieces_n(525.0) == 4 and MM.planned(525.0) == 4 and MM.most_pieces() == 4
     assert MM.left_inr({"seconds": 525.0}) == pytest.approx(4 * 0.10 * 118.9 + MM.ASK_MOST_INR)
+    setting("SOUND_NEW_ON", "TRUE")      # 1 Jan 2027: under the new mix three pieces cover up to 855 s, and the fourth's price stays for a second try
+    assert MM.planned(525.0) == MM.planned(855.0) == 3 and 3 * MM.FIT_S >= 855.0 and MM.planned(856.0) == 4
+    assert MM.left_inr({"seconds": 525.0}) == pytest.approx(3 * 0.10 * 118.9 + MM.ASK_MOST_INR)
