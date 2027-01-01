@@ -752,6 +752,9 @@ def tick():
     try:                                                        # 23 Dec 2026 (his item 1200): a film he put up by hand gets what is still empty on it, once (never while paused)
         from whatifs import wholefilm as WFH; WFH.hand()
     except Exception as x: log(f"a film put up by hand was not finished: {scrub(x)}", "WARN")
+    try:                                                        # JOB 110 (1 Jan 2027): every post's one strict list, before its hour and at 2, 24 and 72 hours (never while paused)
+        from whatifs import postlist as PLI; PLI.tick()
+    except Exception as x: log(f"the post list was not read: {scrub(x)}", "WARN")
     try:                                                        # v12 F314: the language lane's reading - each Short's watch time by country, seven days on (once a UTC day, five Shorts at most)
         from whatifs import hours as HRW
         HRW.watch_tick()
