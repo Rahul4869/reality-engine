@@ -321,6 +321,7 @@ def test_one_practice_month_with_a_job_killed_at_a_different_point_every_day(roa
     assert clean >= 8 and waited <= 3 * DAY
     from whatifs import comicfilm as CF
     st = core.store(); st.d = {t: (rows if t == "Settings" else []) for t, rows in st.d.items()}; st.save(); monkeypatch.setattr(CF, "WORK", CF.WORK + "_killed")
+    core._session.clear(); core._base["v"] = None      # the first month's money too: where the real month is the practice month (January 2027) this process would count both months as one
     st.append("Stories", [{"ts": core.iso(NOW - 2 * DAY), "kind": "comicidea", "id": "idea-kettle", "json": json.dumps({"title": "The Kettle That Flew", "wish": "a kettle that flies", "engine": "grows", "palette": "warm", "opening": "thing", "ending": "return", "state": "waiting"})}])
     cut, waited, died = _month(road, monkeypatch, POINTS)
     print("undisturbed", clean, "killed", cut, "longest wait", waited, "jobs died", len(died), sorted(set(died)))

@@ -1,6 +1,7 @@
 """THE STORY ROAD, piece 5 (23 Dec 2026): one story from the question what is due to his card, and every older check that would have stopped it. Offline stand-ins only: no key, no network, no money."""
 import copy, datetime as dt, json, sys
 import pytest
+import time_machine
 from whatifs import cli, core, contract as CON, costguard as CG, filmjudge as FJ, freemotion as FM, governor as G, ladder as LAD, launch as LA, publicdoor as PD, shortab as AB, shorts2 as SH, storypics as SP, storyrun as STR, storyshort as ST, stranger as STRG
 from tests.test_s1d_clips import _d_run
 from tests.test_s1d_joins import YES, _looks
@@ -75,6 +76,7 @@ def test_a_cover_is_one_moment_with_one_near_face_and_no_words():
 # ------------------------------------------------------------------ the money, both ways (ruling 17)
 def _by(shots=None, seconds=None): return {x["key"]: x for x in CG.lines("short", fmt="D", shots=shots, seconds=seconds)}
 
+@time_machine.travel(dt.datetime(2026, 12, 31, 12, tzinfo=dt.timezone.utc), tick=True)      # its rupees are December's: from 1 January 2027 the code counts Google's doubled prices, Rs 185 for this Short; its stop is far above
 def test_a_film_the_free_machine_carries_costs_no_picture_and_no_clip(setting):
     setting("STORY_ON", "TRUE"); setting("FREE_MOTION_PROOF", "x pass y"); v = spoken(first()); pl = STR.plan(first(), v); L = _by(pl["shots"], v["seconds"])
     assert L["hero_clips"]["n"] == 0 == L["pictures"]["n"] and L["hero_clips"]["most"] > 0 and "rented_machine" not in L

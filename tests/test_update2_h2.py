@@ -1,6 +1,8 @@
 """UPDATE2 H2 (his order, 13 Dec 2026 07:09 UTC): every Short's first line is scored by the hook lab's own judge BEFORE any voice, still or clip
 is bought; under the bar (CONTRACT_HOOK_MIN_SCORE) the line alone is rewritten, at most SHORT_HOOK_TRIES times, the best one is kept and the Short
 goes on - never held; a failed call never stops it ("hook not scored"); the score and the tries go on its row; switch off = yesterday's path. Fake mode."""
+import datetime as dt
+import time_machine
 from whatifs import core, shorthook as SHH, shorts2 as SH, hooks as HK, models as M, notify as NT, costguard as CG
 from whatifs.org import shortseat as SEAT
 
@@ -47,6 +49,7 @@ def test_the_fake_path_under_the_bar_never_holds_and_a_failed_judge_never_stops_
     assert out == _sc() and rec == {"hook_score": SHH.NOT_SCORED, "hook_tries": 0}
 
 
+@time_machine.travel(dt.datetime(2026, 12, 31, 12, tzinfo=dt.timezone.utc), tick=True)      # its rupees are December's: one call of the judge costs Rs 1.07 at Google's doubled prices of January 2027
 def test_switch_off_is_yesterdays_path_and_the_cost_line_counts_the_worst_case(setting, monkeypatch):
     setting("SHORT_HOOK_SCORE_ON", "FALSE")
     def no_call(*a, **k): raise AssertionError("no call while the switch is off")
