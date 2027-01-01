@@ -1544,7 +1544,7 @@ def _same_day(sid, now):
         if lid := SC.scene_of(row):      # two scenes of one long film never go out on the same day
             same = {str(r.get("id")) for r in SH2._rows() if SC.scene_of(r) == lid}
             if any(i in same and t.astimezone(IST).date() == now.astimezone(IST).date() for i, t in day): return True
-        if sum(1 for _i, t in day if t.astimezone(IST).date() == now.astimezone(IST).date()) >= S("SHORTS_DAY_MOST", int): return True      # shipped 2: the film of the day and a follow-up
+        if sum(1 for _i, t in day if t.astimezone(IST).date() == now.astimezone(IST).date()) >= S("SHORTS_DAY_MOST", int): return True      # shipped 3 (2 Jan 2027: three Shorts out of each of up to 25 films)
         sc = _scene_gap(sid, now)
         return any(abs((now - t).total_seconds()) < sc(i, h) * 3600 for i, t in day if (i in hits) == SH2.tells(row))
     except Exception as e: log(f"release: {sid}: when our other Shorts went public was not read ({scrub(e)[:120]}): it is not held up", "WARN", sid); return False

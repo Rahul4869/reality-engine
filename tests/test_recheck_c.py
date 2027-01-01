@@ -55,7 +55,7 @@ def instagram_only(sid, at):
 
 def test_a_post_that_went_to_instagram_alone_keeps_the_next_short_its_hours_away():
     instagram_only("SH3", NOW - H); short("SH4")
-    assert REL._same_day("SH4", NOW) is True      # SHORT_DAY_H 20; one post of the day is under SHORTS_DAY_MOST 2
+    assert REL._same_day("SH4", NOW) is True      # SHORT_DAY_H 20; one post of the day is under SHORTS_DAY_MOST 3
 
 
 def test_and_lets_it_go_once_the_hours_are_over():
