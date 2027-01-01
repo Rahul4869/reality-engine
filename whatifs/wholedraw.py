@@ -6,6 +6,7 @@ import math, os, random, subprocess
 
 import cv2, numpy as np
 
+from whatifs import truecolour as TC      # job 117 lesson 7: coded by BT.709 and said so; ownmove's last coding keeps these numbers
 from whatifs.paintmove import ease, view
 
 SHARP_FILE, DEPTH_FILE = "realesr-animevideov3.pth", "depth_anything_v2_small.onnx"      # ownmove.WEIGHTS brings them, checked; without them a scene is softer and flatter, and still acts
@@ -273,7 +274,7 @@ class Drawing:
         """All shots one after the other into one file, `frames` pictures long."""
         FP = self.FP; st = [round(s["at"] * FP) for s in shots] + [frames]
         if st != sorted(st) or st[0] != 0 or len(set(st)) != len(st): raise ValueError(f"the shots do not follow each other: {st}")
-        p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{self.W}x{self.H}", "-r", str(FP), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "13", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
+        p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{self.W}x{self.H}", "-r", str(FP), "-i", "-", "-vf", TC.CODED, "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "13", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
         try:
             for i, s in enumerate(shots):
                 for n in range(st[i], st[i + 1]): p.stdin.write(self.frame(s, n - st[i], st[i + 1] - st[i]).tobytes())
