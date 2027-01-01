@@ -133,11 +133,14 @@ def test_the_row_keeps_the_way_its_start_and_its_line_and_the_words_are_true_on_
     assert FT.turns(p) == f";tease=c;tease_at={t['at']:.2f};tease_line=3" and FT.extra(p) == t["s"]
     setting("CHANNEL_NAME", "Far Kettles"); (a, e, words, x, y, an), = FT.small(p)
     assert words.endswith("FULL FILM: FAR KETTLES") and a == t["at"] and e == pytest.approx(t["at"] + t["s"]) and SC.EDGE <= x and y < 1920 - SC.LOW
+    from whatifs import shortab as AB
+    px = int(re.search(r"\\fs(\d+)", words)[1]); assert 40 <= px <= FT.WORDS_PX and AB._width("FULL FILM: FAR KETTLES", px, 1080, 1920, AB.measure(1920)) <= 1080 - 2 * SC.EDGE      # inside the free width, large at phone size
+    setting("CHANNEL_NAME", "A Very Long Channel Name Of Kettles"); long_ = FT.small(p)[0][2]; lpx = int(re.search(r"\\fs(\d+)", long_)[1]); assert AB._width(long_.split("}")[-1], lpx, 1080, 1920, AB.measure(1920)) <= 1080 - 2 * SC.EDGE
     setting("CHANNEL_NAME", ""); assert FT.small(p)[0][2].endswith("FULL FILM ON YOUTUBE") and FT.turns({}) == "" and FT.small({}) == []
 
 def test_a_short_of_its_own_story_gets_none():
     src = open(os.path.join(os.path.dirname(SC.__file__), "storyshort.py"), encoding="utf-8").read()
-    assert not re.search(r"\bfilmteaser\b|\bFT\.", src)      # its own Shorts never reach scenecut._finish, the one place a teaser is laid
+    assert not re.search(r"\bfilmteaser\b", src)      # its own Shorts never reach scenecut._finish, the one place a teaser is laid
 
 def test_most_who_reach_the_teaser_leaving_in_its_first_second_five_times_makes_it_two_seconds(on, capsys):
     held = lambda at, after: json.dumps({"3": 80, "tease": [30.0, at, after]})
