@@ -104,7 +104,7 @@ def own_stands(): return OWN in list_() and _own() is not None
 
 def machine_needed():
     """Is the film machine's key worth a word to him? Never where our own movement moves the films, or the cell does not name the machine (1 January 2027)."""
-    return MODAL in list_() and not own_stands()
+    return MODAL in _cell() and not own_stands()
 
 
 def shape(name, up):

@@ -312,3 +312,14 @@ def test_a_short_of_still_pictures_waits_and_is_drawn_again(film, cards):
     p, s, wd, desk = film(6); up = lambda: [{**PA.bare(s["painted"]["plans"][k]), "w": 1080, "h": 1920, "at": k} for k in (2, 3)]; sh = {"ep": "LOOKT", "tries": 1}; desk.store.rows.clear(); how = _broken(desk, lambda n: n <= 2)
     assert OF.phone(sh, up(), s, wd, lambda: None, lambda inr: True, None, **how) < PA.MOVING_LEAST; sh["tries"] = 2; assert OF.phone(sh, up(), s, wd, lambda: None, lambda inr: True, None, **how) == 1.0 and len(desk.drawn) == 4
     assert OF.phone({"ep": "LOOKT"}, up(), s, wd, lambda: None, lambda inr: True, None, files=lambda: ["own_depth.onnx"], **how) == 0.0 and len(desk.drawn) == 4
+
+
+def test_a_film_whose_scenes_never_move_does_not_stop_the_channel_for_good(film, cards):
+    """Each try stores its drawings under new names: counted as something new, the film would wait for ever and no other be begun."""
+    import datetime as dt
+    p, s, wd, desk = film(12); how = _broken(desk, lambda n: True); now = core.now_utc()
+    for k in range(3):
+        with pytest.raises(CF.Waits): OF.step(p, s, None, wd, **how)
+        assert CF._dry(p, now + dt.timedelta(days=k)) is False
+    with pytest.raises(CF.Waits): OF.step(p, s, None, wd, **how)
+    assert CF._dry(p, now + dt.timedelta(days=core.WAIT_D, minutes=5)) is True

@@ -34,7 +34,7 @@ def test_row1_a_short_comment_never_names_one_film_twice(monkeypatch, setting):
     said = {}; monkeypatch.setattr(MG, "paused", lambda: False); monkeypatch.setattr(DR, "yt_allowed", lambda *a: True)
     monkeypatch.setattr(PUB, "yt_comment", lambda vid, text: said.setdefault(vid, text) and "cid" + vid)
     LAD.own_comment(now)
-    assert said["SHORTFILM09"].count("LONGFILM001") == 1
+    assert said["SHORTFILM09"].count("What If Your Shadow Started Giving Orders?") == 1 and "LONGFILM001" not in said["SHORTFILM09"]      # by its name: YouTube makes no link of an address under a Short (A1)
 
 
 def test_row2_the_card_by_hand_carries_the_words_the_upload_sends(road, monkeypatch, setting):
@@ -80,7 +80,7 @@ def test_row6_a_name_is_not_lowercased_when_no_sentence_tells_of_it(monkeypatch)
 
 
 def test_row7_the_claim_over_a_question_ends_as_a_sentence(monkeypatch):
-    monkeypatch.setattr(SEO, "_story_no", lambda row: ("L1", 3))
+    monkeypatch.setattr(SEO, "_story_no", lambda row: ("L1", 2))      # the deal opens the second little story since a film has two or three of them
     monkeypatch.setattr(SEO, "_paper_words", lambda lid: {"dare": {"claim": "a shadow is still yours", "ask": "Do you keep it", "a": "keep it", "b": "lose it", "for": "it knows you", "against": "it wants your life"}})
     assert SEO.travels({"id": "S3"})[0] == "A shadow is still yours."
 

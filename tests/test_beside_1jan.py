@@ -47,9 +47,12 @@ def test_the_movement_pays_no_second_look_for_a_painting_that_stands(tmp_path, m
     assert known["views"] and [re.search(r"Scene (\d+)", r["painted"])[1] for rows in desk.asked for r in rows] == ["3"], "only the one painted anew is looked at again"
 
 
-def test_so_many_wrong_ones_are_not_believed_and_a_blind_look_is_written_down(tmp_path, monkeypatch, setting):
+def test_so_many_wrong_ones_are_not_believed(tmp_path, monkeypatch, setting):
     eye = Sees({n: {"people": [BEARD]} for n in range(1, 8)}); p, script, v, wd, bought = film(tmp_path, monkeypatch, setting, eye); EL.step(p, script, v, wd); assert not bought
-    b = tmp_path / "b"; b.mkdir(); eye = Sees({n: {"people": [{"who": "x"}]} for n in range(1, 4)}); p, script, v, wd, bought = film(b, monkeypatch, setting, eye); EL.step(p, script, v, wd)
+
+
+def test_a_blind_look_is_written_down(tmp_path, monkeypatch, setting):      # a film of its own: what was seen in one of the same id comes down from Drive
+    eye = Sees({n: {"people": [{"who": "x"}]} for n in range(1, 4)}); p, script, v, wd, bought = film(tmp_path, monkeypatch, setting, eye); EL.step(p, script, v, wd)
     assert not bought and script["painted"]["early"]["unjudged_people"] == 3
 
 

@@ -4724,9 +4724,9 @@ def _set_aside(p, why, now):
 
 # ------------------------------------------------------------------ no film waits for ever
 def _dry(p, now):
-    """Asked after a visit that ended waiting: have WAIT_D days passed since this paper last got something new (a kept step, a step or round first reached, an answer of its writing)? Keeps its count on the paper."""
+    """Asked after a visit that ended waiting: have WAIT_D days passed since this paper last got something new (a kept step, a step or round first reached, an answer of its writing)? Keeps its count on the paper. The drawings of a film whose scenes do not move (own_torn) are nothing new: each try stores them under new names, and it would wait for ever."""
     had = set(p.get("marks") or ())
-    got = set(SF._rows(p)) | {f"step:{p.get('step')}", f"round:{_of(p)}", f"written:{_book_n(os.path.join(WORK, p['id'], 'write'))}", *([f"flow:{p['flow_parts']}"] if p.get("flow_parts") else []), *([f"alive:{p['alive_asks']}"] if p.get("alive_asks") else []), *([f"grave:{p['eye']['grave_days']}"] if (p.get("eye") or {}).get("grave_days") else [])}      # an ask for clips that were judged, or a day of making a grave fault again, is something new
+    got = {n for n in SF._rows(p) if not (p.get("own_torn") and str(n).startswith("own_"))} | {f"step:{p.get('step')}", f"round:{_of(p)}", f"written:{_book_n(os.path.join(WORK, p['id'], 'write'))}", *([f"flow:{p['flow_parts']}"] if p.get("flow_parts") else []), *([f"alive:{p['alive_asks']}"] if p.get("alive_asks") else []), *([f"grave:{p['eye']['grave_days']}"] if (p.get("eye") or {}).get("grave_days") else [])}      # an ask for clips that were judged, or a day of making a grave fault again, is something new
     since = parse_iso(p.get("stuck"))
     if got - had or not since: p.update(marks=sorted(had | got), stuck=iso(now)); p.pop("held_since", None); return False
     return now - since >= dt.timedelta(days=WAIT_D)
