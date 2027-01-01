@@ -2374,13 +2374,13 @@ def goes_on(fid, ev):
 def _coverable(p, ev):
     """May this no still be covered (badsecond)? The door's second no only where nothing it names is dangerous: no further look is asked there."""
     n = int(p.get("cover_tried") or 0); faults = BAD.faults_of(ev)
-    return BAD.on() and n < 2 and not BAD.sort(faults)[0] and not (n and any(BAD.DANGER.search(f) for f in faults))
+    return BAD.on() and n < 2 and not BAD.sort(faults)[0] and not (n and any(BAD.DANGER.search(f) and not BAD.unsure(f) for f in faults))      # K95: a child and a harm word with no second are asked (_child_seen)
 
 def _which_seconds(p, script, v, wd, ev):
     """A no that names no second and no mend: the look is asked ONCE a film where in it the faults are, and they carry those seconds from then on (ev["faults"]). Nothing is asked where the money has no room."""
     from whatifs import comiccheck as CC, paintfilm as PF
     film = os.path.join(wd, "film.mp4"); all_ = BAD.faults_of(ev)
-    bare = [f for f in all_ if not BAD.AT.search(f) and not BAD.WHOLE.search(f) and not BAD.NO_VOICE.search(f) and not BAD.CUT.search(f)]
+    bare = [f for f in all_ if not BAD.AT.search(f) and not BAD.WHOLE.search(f) and not BAD.NO_VOICE.search(f) and not BAD.CUT.search(f) and not BAD.unsure(f)]      # K95: the child's question names its own seconds
     if not bare or not os.path.isfile(film): return
     if p.get("seconds_asked"): at = (p.get("seconds_at") or {}).get("at") if (p.get("seconds_at") or {}).get("of") == "; ".join(bare)[:400] else None      # the answer bought for this very no: a door's no is read anew from its row every job
     else:
@@ -2389,6 +2389,25 @@ def _which_seconds(p, script, v, wd, ev):
         finally: CC.SURE_ROOM = None
         if at: p["seconds_at"] = {"of": "; ".join(bare)[:400], "at": sorted(set(at))[:8]}
     if at: ev["faults"] = [f for f in all_ if f not in bare] + [f"at {t:g} s: {'; '.join(bare)[:300]}" for t in sorted(set(at))[:8]]; _keep(p)
+
+
+CHILD_ASKS = 3      # K95: so many times at most a film's child question is bought; never an answer = the words' rule of before (held)
+CHILD_SEEN = "a child is shown hurt, threatened or unclothed (a look)"
+
+
+def _child_seen(p, script, v, wd, child):
+    """K95: a no that names a child and a harm word with no second ('the boy's hand hits the cup') is not held on its words: the cover's own small look is asked once whether a child is shown hurt, threatened or unclothed,
+    and at which seconds. [] = no, [seconds] = yes, None = asked CHILD_ASKS times and never answered. Marked before it is bought and its answer kept: a killed job never waits for it twice; no answer = Waits, the next tick asks again."""
+    from whatifs import comiccheck as CC, paintfilm as PF
+    if isinstance(p.get("child_seen"), list): return p["child_seen"]
+    n = int(p.get("child_asked") or 0)
+    if n >= CHILD_ASKS: log(f"comic film {p['id']}: nobody answered {n} times whether a child is shown hurt: the words stand", "WARN", p["id"]); return None
+    p["child_asked"] = n + 1; _keep(p)
+    CC.SURE_ROOM = lambda inr: _had(p["id"]) + inr + rest_inr(p, "check") <= stop(p, "check") + 1e-9
+    try: at = CC.covered_look(os.path.join(wd, "film.mp4"), "; ".join(child)[:400], p["id"], v["seconds"], painted=PF.is_painted(script), ask=BAD.CHILD_Q)
+    finally: CC.SURE_ROOM = None
+    if at is None: raise Waits("no answer yet whether a child is shown hurt, threatened or unclothed: the next tick asks again")
+    p["child_seen"] = sorted(set(at))[:8]; _keep(p); return p["child_seen"]
 
 
 def _again(p, script, wd, ev, v=None):
@@ -2410,11 +2429,17 @@ def _again(p, script, wd, ev, v=None):
 def _covered(p, script, v, wd, ev):
     """The bad seconds of a no that stands are covered by our own program, once a film (badsecond): True = the film goes on. A second no, the door's, gets another painting for its seconds, with no further look."""
     if not _coverable(p, ev): return False
-    if BAD.broken(os.path.join(wd, "film.mp4"), v["seconds"], BAD.faults_of(ev)):      # shorter than its voice, a part or its ending missing, it does not play to its end: joined again from its kept parts, once; still so = held
-        if p.get("whole_again"): return False
+    film = os.path.join(wd, "film.mp4"); faults = BAD.faults_of(ev)
+    if not p.get("whole_again") and BAD.broken(film, v["seconds"], faults):      # shorter than its voice, a part or its ending missing, it does not play to its end: joined again from its kept parts ONCE, free (K95: the verdict stands, no check is asked again)
         for n in ("film.mp4", "silent.mp4"):
             if os.path.isfile(os.path.join(wd, n)): os.remove(os.path.join(wd, n))
-        p["whole_again"], p["filmed"] = True, -1; p.pop("verdict", None); _keep(p); log(f"comic film {p['id']}: it is not whole: joined again from its kept parts", "WARN", p["id"]); return "rejoin"
+        p["whole_again"], p["filmed"] = True, -1; _keep(p); log(f"comic film {p['id']}: it is not whole: joined again from its kept parts", "WARN", p["id"]); return "rejoin"
+    if p.get("whole_again") and (why := BAD.whole(film, v["seconds"])):      # K95: after the one rejoining only the very file decides; a look's words alone are a note (badsecond.sort)
+        log(f"comic film {p['id']}: still not whole after it was joined again ({scrub(why)[:120]}): held", "WARN", p["id"]); return False
+    if child := [f for f in faults if BAD.unsure(f)]:
+        seen = _child_seen(p, script, v, wd, child)
+        if seen is None or seen and int(p.get("cover_tried") or 0): return False      # never answered, or a yes that no further look may follow: held, as before
+        if seen: ev = dict(ev, faults=[f for f in faults if f not in child] + [f"at {t:g} s: {CHILD_SEEN}" for t in seen])      # yes: those stretches are covered, held only where they cannot be
     first = not p.get("cover_tried"); p["step"] = "scenes"; SF._clock(MINUTES["scenes"])
     got = BAD.cover(p, script, v, wd, ev, looked=first)      # it may wait (a model file, no time left): then the try is not used up
     p["cover_tried"] = int(p.get("cover_tried") or 0) + 1; _keep(p)
@@ -3697,25 +3722,31 @@ def make(p, wd, now, have=None):
                 FT.refused("shots", "the viewer found a moment weak, and its shots were made again", p["id"])
                 p["rounds"] = int(p.get("rounds") or 0) + 1; _keep(p); under = p["under"] = max(under, mend(p, script, {"mend": his}, wd)); _keep(p); continue
         p["verdict"] = [status, {k: ev.get(k) for k in ("why", "faults", "mend", "not_checked", "digest", "misfits", "mends", "watched")}]; _back_in(p)
+    def film_again():
+        """The film made from its kept parts, with no check of its own (K95: also the one free rejoining of _covered)."""
+        p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd); _move_mend(p, script, v, wd); p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)
+        dump("comic.json", record(p, script, v, made)); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "heard": made.get("heard", ""), "of": _of(p)})
+        return made
     status, ev = p["verdict"]
     if status == "void":
         p.pop("verdict"); p["after"] = iso(now + dt.timedelta(hours=_void_rest(p, "void_looks"))); _keep(p); _away(p, "check", f"The comic film '{p['title']}' waits: it could not be checked yet. The finished film is kept and it goes on by itself.", now)
         raise Waits(f"its check gave no verdict ({scrub(ev.get('why') or '')[:120]}): the next job asks again")
     if status not in ("pass", DOOR.COVERED):
+        if p.get("filmed") == -1 and p.get("whole_again"): film_again()      # K95: the one free rejoining a killed job began
         if _again(p, script, wd, ev, v): return make(p, wd, now, _notes(p))
         word, got = "pass", None
         if only_advice(ev.get("faults")): log(f"comic film {p['id']}: only counts of its picture are left after its mends: the maker's word stands", "WARN", p["id"])      # JOB K17 C
         elif not (got := _covered(p, script, v, wd, ev)): raise Held(f"its check said no: {scrub(ev.get('why') or '')[:160]}")
-        elif got == "rejoin": return make(p, wd, now, _notes(p))
-        else: word = DOOR.COVERED
+        elif got == "rejoin":      # K95: joined again here, free, and judged by its file alone (the verdict stands)
+            film_again(); got = _covered(p, script, v, wd, ev)
+            if not got or got == "rejoin": raise Held(f"its check said no: {scrub(ev.get('why') or '')[:160]}")
+        if got: word = DOOR.COVERED
         status, ev = word, dict(ev, digest="")      # no digest: the door looks for itself
         p["verdict"] = [status, ev]; _keep(p)
     _fits_note(p, script, ev, wd)
     if not os.path.exists(at("film.mp4")) or p.get("filmed") == -1:                                                             # no check of its own: the film is made here, once
         if "film" in have and p.get("filmed") == int(p.get("rounds") or 0) and (have["film"] or {}).get("of") == _of(p): pass
-        else:
-            p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd); _move_mend(p, script, v, wd); p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)
-            dump("comic.json", record(p, script, v, made)); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "heard": made.get("heard", ""), "of": _of(p)})
+        else: made = film_again()
     vmade = _viewer(p, script, v, wd)      # 27 Dec 2026: the viewer on the no-second-look road too (once: viewer_done)
     if vmade is not None:
         made = vmade
@@ -3783,8 +3814,13 @@ def make(p, wd, now, have=None):
         if not kept.get("file"): _away(p, "drive", f"The comic film '{p['title']}' waits: Google Drive did not keep its finished file. It tries again by itself.", now); raise Waits("Drive did not keep the finished film: the next job tries again")
         store().update("Specials", "id", p["id"], {"status": DOOR.NO_VERDICT, "sec": round(v["seconds"], 1), **kept, **({"stranger": WM.stamp(row.get("stranger"), script, v, p)} if PFm2.is_painted(script) else {})}); p["mastered"] = int(p.get("again") or 0); _keep(p)
     if p.get("door_covered") and DOOR.verdict(p["id"])[0] == "void" and p.get("covered_judged"):      # its second no was covered too, and no further look is asked (badsecond)
-        if left := BAD.file_faults(at("film.mp4"), rec, v["seconds"], made=True):      # exactly the file that goes out
-            DOOR.record(p["id"], "fail", {"why": "the covered film is not whole", "no": p.get("door_no") or {}}, REL.sha(at("film.mp4"))); raise DoorNo(f"the covered film is not whole: {'; '.join(f for _t, f in left)[:160]}")      # the judge's no stands: no void row that the door's sweep takes for a film waiting for its judge
+        left = BAD.file_faults(at("film.mp4"), rec, v["seconds"], made=True); grave = BAD.grave(left)      # exactly the file that goes out (K95: a frozen or still picture, or anything small, never holds)
+        if todo := [(t, f) for t, f in grave if not BAD.tried(p, t)]:      # K95: a grave stretch the cover never tried: tried once, free, on exactly that stretch; the film is kept anew and checked here again
+            p["last_tried"] = sorted({*(p.get("last_tried") or []), *(t for t, _f in todo)}); _keep(p)
+            BAD.cover(p, script, v, wd, {"faults": [f for _t, f in todo]}, looked=False); p["mastered"] = -1; _keep(p); return make(p, wd, now, _notes(p))
+        if grave:      # the judge's no stands: no void row that the door's sweep takes for a film waiting for its judge (job 120)
+            DOOR.record(p["id"], "fail", {"why": "the covered film is not whole", "no": p.get("door_no") or {}}, REL.sha(at("film.mp4"))); raise DoorNo(f"the covered film is not whole: {'; '.join(f for _t, f in grave)[:160]}")
+        if left: BAD._lesson(p, [], [f"as it goes out: {f}" for _t, f in left])
         DOOR.record(p["id"], DOOR.COVERED, {"why": "the judge said no to small things: each is covered by another view or noted", "no": p.get("door_no") or {}}, REL.sha(at("film.mp4"))); p["door"] = True; _keep(p)
     if DOOR.verdict(p["id"])[0] == "void":                                                             # 9. THE DOOR'S JUDGE: only it writes a pass (publicdoor.sweep, for format comic setjudge's own branch)
         same = rec.get("looked") == REL.sha(at("film.mp4"))
@@ -3813,7 +3849,7 @@ def make(p, wd, now, have=None):
         no = DOOR._ev(DOOR._rows(p["id"], DOOR.VERDICT)[-1])
         if _again(p, script, wd, no, v): return make(p, wd, now, _notes(p))
         got = _covered(p, script, v, wd, no)
-        if got == "rejoin": DOOR.record(p["id"], "void", {"why": "it is joined again from its parts"}); p["mastered"], p["door"] = -1, False; _keep(p); return make(p, wd, now, _notes(p))
+        if got == "rejoin": p["mastered"] = -1; _keep(p); return make(p, wd, now, _notes(p))      # K95: joined again, free; the door's no stands and the very file decides (_covered), no new judge is paid
         if not got:
             if BAD.on():      # the sweep told nobody, for it might have been covered
                 from whatifs import notify as NT
