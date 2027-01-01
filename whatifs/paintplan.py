@@ -18,6 +18,9 @@ KINDS = ("figure", "faces", "place", "things", "move", "force")
 LAYOUT_BY_KIND = {"figure": "row", "faces": "grid", "place": "grid", "things": "grid", "move": "six", "force": "grid"}
 FIELDS_BY_KIND = {"figure": 4, "faces": 4, "place": 4, "things": 4, "move": 6, "force": 4}
 FORCE_LONG_PIECES = ("roar", "lines", "ripple")
+FOOD_STAIN = re.compile(r"\b(stain|stains|stained|spill|spills|spilled|spilt|splash|splashes|splashed|splatter|sauce|ketchup|jam|soup|curry|gravy|juice|smear|smeared|blot)\b", re.I)      # job 117 lesson 8: food, a stain, a spill
+RED_NEAR = re.compile(r"\b(red|crimson|scarlet|blood-red|dark red|bright red)(\s+)(?=(\w+\s+){0,2}(stain|stains|spill|sauce|ketchup|jam|splash|splatter|smear|blot|juice|soup|curry|gravy)\b)", re.I)      # ... a red one reads as blood
+STAIN_RULE = "Any food stain, splash or spilled sauce is drawn small and orange-brown, never red, so that nobody can read it as blood."
 FORCE_FRONT = "the front of the force flying to the RIGHT: hooked claws and crests of its own matter with bright edges, a hollow in the middle lit from inside, torn pieces flying ahead of it; its left end runs open to the left border"
 FORCE_BODY = "a long band of the same matter from the left border to the right border, the same height at both ends so that it can be joined to itself; dark inside, lit from inside by its light (lightning, fire or sun), its upper and lower edge ragged flames of the same matter"
 FORCE_CLOSE = "the same matter so near that it fills the whole field to every border, no ground to be seen: folds, light and torn pieces rushing from the upper right to the lower left"
@@ -2945,6 +2948,14 @@ def _face_seat(path, size, shift, alone, box=None):
     return round(size, 4), [shift[0], round(max(float(shift[1]), (0.53 - (b - 0.5) * size) * 9 / 16), 4)]
 
 
+def stain_rule(text):
+    """Job 117 lesson 8 (the one rule for the painted and the flowing film): an order that names a food stain or a spill says it is small and orange-brown, never red; a colour word red before such a stain becomes orange-brown."""
+    t = str(text or "")
+    if not FOOD_STAIN.search(t): return t
+    t = RED_NEAR.sub(lambda m: "orange-brown" + m.group(2), t)
+    return t if STAIN_RULE in t else t + "\n" + STAIN_RULE
+
+
 def order(sheet):
     """The exact order to the picture maker for one sheet: its layout in words, its fields by number, the look sentence, the light by side and colour, the ground, and the style line."""
     if isinstance(sheet, dict) and sheet.get("flow"):      # a flowing film's sheets have an order of their own
@@ -3003,7 +3014,7 @@ def order(sheet):
             text = _force_sentence(role, fword)
         lines.append(f"field {i + 1} ({spot}): {nm} - {text}")
     lines.append(PAINT_STYLE if (is_moment or kind not in ("place", "things")) else PAINT_STYLE.replace(", hair and cloth in motion, big open faces with their whole feeling", ""))      # nobody lives in a place: a word of faces there paints one
-    return "\n".join(lines)
+    return stain_rule("\n".join(lines))      # job 117 lesson 8
 
 
 def _point(v):

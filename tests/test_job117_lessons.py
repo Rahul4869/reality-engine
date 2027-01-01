@@ -92,3 +92,20 @@ def test_the_comic_film_keeps_its_music_and_air_quiet_before_a_great_blow():
     from whatifs import comicfilm as CF
     src = inspect.getsource(CF.bed)
     assert "SO.quiet_before(" in src and "room_wave = room_wave * quiet" in src and 'SO.LAST["quiet_before"]' in src
+
+
+# ------------------------------------------------------------------ lesson 8: a food stain is ordered small and orange-brown, never red
+def test_a_food_stain_is_ordered_small_and_orange_brown_never_red():
+    from whatifs import paintplan as PP
+    t = PP.stain_rule("field 1: the cook drops the pot and red sauce splashes over her apron.")
+    assert "red sauce" not in t and "orange-brown sauce" in t and PP.STAIN_RULE in t
+    assert PP.stain_rule("field 1: a red kite over the hill.") == "field 1: a red kite over the hill."      # no stain: nothing added
+    assert PP.stain_rule(PP.stain_rule("a jam stain")).count(PP.STAIN_RULE) == 1
+
+
+def test_both_orders_of_a_picture_say_the_stain_rule():
+    import inspect
+    from whatifs import flowplan as FP, paintplan as PP
+    assert "stain_rule(" in inspect.getsource(PP.order) and "PP.stain_rule(" in inspect.getsource(FP.order)
+    sheet = {"kind": "things", "of": "a kitchen", "look": "a spilled bowl of soup on the floor", "fields": [{"n": 1, "what": "soup spilled on the floor"}]}
+    assert PP.STAIN_RULE in PP.order(sheet)

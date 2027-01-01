@@ -732,7 +732,8 @@ def order(sheet, cast=()):
     fields = [f for f in sheet.get("fields") or []][:4]; room = max(300, (ORDER_MOST - len("\n".join(L))) // max(1, len(fields)) - 40)      # a long order shortens every picture alike: none of the four is ever cut away
     hidden = lambda f: HIDE.format(f["hidden"]) if f.get("hidden") else ""
     L += [f"field {k + 1} ({spots[k]}): {_t(f['text'], max(120, room - len(f.get('in') or '') - len(f.get('worn') or '') - len(hidden(f)) - 2))} {f.get('in') or ''}".rstrip() + (f" {f['worn']}" if f.get("worn") else "") + hidden(f) for k, f in enumerate(fields)]      # the names and what has changed are never what is shortened
-    return "\n".join(L) + "\n" + NONE
+    from whatifs import paintplan as PP
+    return PP.stain_rule("\n".join(L)) + "\n" + NONE      # job 117 lesson 8: a food stain is small and orange-brown, never red
 
 
 def refs(ep, wd, sheet, sheets, get=None):
