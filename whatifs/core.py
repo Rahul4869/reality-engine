@@ -3020,13 +3020,13 @@ def cost_rows(rows=None):
     return out
 
 _seen_memo = {"store": None, "undated": {}, "limits": {}, "raw": None, "new": False}
-SEEN_CELL, SEEN_MOST = "COST_SEEN_STATE", 300
+SEEN_MOST = 300
 def money_seen():
     """Job 125: what the money's reads saw last - in this process's memory and in ONE Settings cell (COST_SEEN_STATE), the memory first; a new Sheet (store) starts empty.
     {"undated": {a row's key: the month it was first seen}, "limits": {"YYYY-MM": {"allin" | "push": rupees}}}."""
     st = store()
     if _seen_memo["store"] is not st: _seen_memo.update(store=st, undated={}, limits={}, raw=None, new=False)
-    try: raw = str(S(SEEN_CELL) or "")
+    try: raw = str(S("COST_SEEN_STATE") or "")
     except Exception: raw = _seen_memo["raw"]
     if raw and raw != _seen_memo["raw"]:
         try: got = json.loads(raw)
@@ -3044,7 +3044,7 @@ def money_seen_keep():
     _seen_memo["limits"] = {k: v for k, v in _seen_memo["limits"].items() if k == mk}
     raw = json.dumps({"undated": und, "limits": _seen_memo["limits"]}, separators=(",", ":"), sort_keys=True)
     if raw == _seen_memo.get("raw"): return
-    try: set_setting(SEEN_CELL, raw); _seen_memo["raw"] = raw
+    try: set_setting("COST_SEEN_STATE", raw); _seen_memo["raw"] = raw
     except Exception as e: log(f"what the money's reads saw could not be kept in the Sheet ({scrub(e)[:100]}): this job still knows it", "WARN")
 def _row_key(r):
     cid = str(r.get("cid") or "").strip()
