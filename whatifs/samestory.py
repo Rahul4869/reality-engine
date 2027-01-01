@@ -1,4 +1,4 @@
-"""NO TWO FILMS RUN THE SAME WAY (K80): how a story runs, read from its written plot, beside our last 20 films. See docs/CURRENT/SYSTEM.md."""
+"""NO TWO FILMS RUN THE SAME WAY: how a story runs, read from its written plot, beside our last 20 films. See docs/CURRENT/SYSTEM.md."""
 # The idea step already keeps the closed words (opening, engine, ending) apart over 2 to 3 films: comicidea.NOT_AGAIN, telling._unlike. This file adds what was missing: the WRITTEN plot (who
 # stands against him, what he wants, where, what goes wrong, the turn, the price, the end) over the last LAST films. Code reads it; the plot step says it in one short field ("run") of its own answer.
 from __future__ import annotations
