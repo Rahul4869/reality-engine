@@ -99,7 +99,7 @@ ORDER = (
     "- id: painting id string.\n"
     "- ok: true if usable, else false with one fault word from FAULTS.\n"
     "- fault: \"\" or one of doubled, missing_person, wrong_clothes, bad_face, bad_hands, broken, off_scene, text_smear, dark, indecent.\n"
-    "- heads: [{\"who\":\"A\",\"at\":[x,y],\"r\":r,\"mouth\":[x,y,r]|null,\"lips\":[x,y,r]|null,\"child\":false}] (mouth: one that is painted open; lips: the line of one that is painted shut, r half its length; both null where it is hidden; at most 6; main subject first; leave out a face that is only a shape under water or in the dark).\n"
+    "- heads: [{\"who\":\"A\",\"at\":[x,y],\"r\":r,\"top\":y,\"mouth\":[x,y,r]|null,\"lips\":[x,y,r]|null,\"child\":false}] (top: the highest point of hair, hat or crown; mouth: one that is painted open; lips: the line of one that is painted shut, r half its length; both null where it is hidden; at most 6; main subject first; leave out a face that is only a shape under water or in the dark).\n"
     "- hands: [[x,y,r]] (up to 4 moving hands).\n"
     "- does: [{\"who\":\"A\",\"how\":\"raise\",\"hand\":[x,y,r],\"joint\":[x,y]}] (1 or 2, the main one first: the hand that acts at the land word and the elbow or shoulder it turns about; "
     "how is one of raise, lower, close, push, pull, hold, step; hold = carries or withstands a weight, step = is thrown or steps back; nobody's hand in sight: hand null).\n"
@@ -168,6 +168,7 @@ SCHEMA = {
                                         {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
                                     ]
                                 },
+                                "top": {"type": "number"},
                                 "lips": {"anyOf": [{"type": "null"}, {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}]},
                                 "child": {"type": "boolean"},
                             },
@@ -380,9 +381,10 @@ def _norm_head(raw, idx=0):
     age = raw.get("age")
     child = bool(raw.get("child") or raw.get("minor")) or (_is_num(age) and float(age) < 18)
     who = str(raw.get("who") or f"P{idx + 1}").strip() or f"P{idx + 1}"
+    top = float(raw["top"]) if _is_num(raw.get("top")) and -0.02 <= raw["top"] < y and y - raw["top"] < 6 * r * 16 / 9 else None
     lips = None if mouth else _norm_circle(raw.get("lips"), default_r=max(0.004, r * 0.2), lo=0.002, hi=0.1)
     lips = lips if lips and math.hypot(lips[0] - x, (lips[1] - y) / 1.3) < 1.3 * r else None      # a mouth is on its face
-    return {"who": who, "at": [round(x, 4), round(y, 4)], "r": r, "mouth": mouth, **({"lips": lips} if lips else {}), "speaks": speaks, "child": child}
+    return {"who": who, "at": [round(x, 4), round(y, 4)], "r": r, "mouth": mouth, **({"lips": lips} if lips else {}), **({"top": round(top, 4)} if top is not None else {}), "speaks": speaks, "child": child}
 
 
 def _clean_does(raw):
@@ -2557,7 +2559,8 @@ def _faceless(k, crowd):
     x, y, w, h = crowd
     half = 0.5 / k[3]
     top, across = k[2] - half, min(k[1] + half, x + w / 2) - max(k[1] - half, x - w / 2)
-    return round(max(0.0, across) / (2 * half), 2) if y - 0.4 * h < top < y + 2.2 * h and across > 0.16 * half else 0.0
+    deep = min(1.0, (y + 2.2 * h - top) / (0.8 * half))      # a narrow strip of robes counts less than a third of the picture
+    return round(max(0.0, across) / (2 * half) * deep, 2) if y - 0.4 * h < top < y + 2.2 * h and across > 0.16 * half else 0.0
 
 
 def _stray(cam, places, asp):
@@ -2698,6 +2701,29 @@ def _great_deeds(shots, secs, places, ans, words, asp, z_max, seed):
                 shots[i].setdefault("event", []).append(round(max(0.0, t0 - span(i)[0]), 4))
 
 
+def _crowns(shots, secs, places, asp, z_max):
+    """Where the painting holds a whole crown, hat or head of hair, a camera at rest does not cut it: it looks a little higher, and in the last shot, the one people carry away, it goes back as far as that needs."""
+    heads = places["heads"]
+    for i, s in enumerate(shots):
+        last = i == len(shots) - 1
+        for n in ((-1,) if len(s["cam"]) == 2 and not last else range(len(s["cam"]))):
+            k = s["cam"][n]
+            h = max((h for h in heads if h.get("top") is not None and _head_state(k[1], k[2], k[3], h, asp)[0] == "whole"), key=lambda h: h["r"], default=None)
+            edge = k[2] - 0.5 / k[3]
+            if h is None or h["r"] * k[3] < 0.05 or (edge <= h["top"] - 0.012 and h["top"] > 0.03):
+                continue
+            low = h["at"][1] + 1.25 * h["r"] * asp      # his chin stays in
+            z = min(k[3], 1 / max(0.05, low - h["top"] + 0.03)) if last else k[3]
+            z = max(z, 1.06) if h["top"] <= 0.03 else max(z, Z_MIN)      # where it ends at the painting's own edge, what the depth takes away is taken below
+            y = min(k[2], max(0.5 / z, h["top"] - 0.015 + 0.5 / z))
+            c = _clamp_cam_key([k[0], k[1], y, z, *k[4:]], asp, z_max)
+            beside = (i and n in (0, -len(s["cam"])) and not _differs(shots[i - 1]["cam"][-1], c)) or (n in (-1, len(s["cam"]) - 1) and not last and not _differs(c, shots[i + 1]["cam"][0]))
+            if c[2] + 0.5 / c[3] >= low and not beside and not _cut_heads_count(c, heads, asp) and not _headless(c, heads, asp):
+                s["cam"][n] = c
+                if h["top"] <= 0.03:
+                    s["par"], s["drift"] = 0.012, 0.0
+
+
 def _alive(shots, secs, places, asp, z_max, most, often, air, seed):
     """No painting stands longer than `most` without something happening in it: the great thing comes a good way nearer, lightning lights it, or a gust goes through all that hangs. Counted before a picture is drawn."""
     great, turn = places.get("great"), 0
@@ -2834,6 +2860,7 @@ def _other_end(first, focus, places, asp, z_max, prev, shown=(), deed=False):
     if deed and d and d["hand"]:      # the deed itself stands at the end: near enough for the hand and its owner's face
         c = _shows([_cam_key(0.0, *d["hand"][:2], NEAR_MAX), _cam_key(1.0, *d["hand"][:2], NEAR_MAX)], d, owner, asp, z_max)[0]
         tries.insert(0, (owner, [_clamp_cam_key([0.0, *c[0][1:3], c[0][3] * 0.92, 0.0, "io"], asp, z_max), c[1]]))
+        tries.insert(1, (owner, _wide_cam(1.15, 1.0)))      # or the whole of it: a face alone would leave out what the hands do
     if focus:
         z = min(z_max, max(k[3] for k in first) * 1.5)
         tries.append((focus, [_cam_key(0.0, *focus["at"], z * 0.94), _cam_key(1.0, *focus["at"], z)]))
@@ -3071,6 +3098,12 @@ def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=Fals
             if face:
                 fhead, safe_cam = face
                 by_hand = False
+        bare = lambda c: max(_faceless(k, places.get("crowd")) for k in (c[0], c[-1]))
+        if bare(safe_cam) > 0:      # a little lower, where whoever is in the picture stays whole: no robes without faces over him
+            state = lambda c: [_head_state(k[1], k[2], k[3], h, asp)[0] for k in (c[0], c[-1]) for h in heads]
+            lower = [[_clamp_cam_key([k[0], k[1], k[2] + d, *k[3:]], asp, z_max) for k in safe_cam] for d in (0.02, 0.04, 0.06, 0.08, 0.1, 0.13)]
+            lower = [c for c in lower if state(c) == state(safe_cam) and bare(c) < bare(safe_cam) - 0.02 and (prev_end is None or _differs(prev_end, c[0]))]
+            safe_cam = min(lower, key=bare, default=safe_cam)
         if not by_hand:      # no half empty picture, and never the same look twice in one scene
             new = _fresh(safe_cam, [q["cam"] for q in out_shots], places, asp, z_max, prev_end, says, doer["hand"] if doer and i == main else None, i == n - 1 and n > 1, even)
             if new is not safe_cam:
@@ -3349,6 +3382,7 @@ def plan(scene, answer, last=(), last_dirs=()):
         shots, marks = final(raw_shots)
     _great_deeds(shots, secs, places, ans, sc.get("words"), _asp(tall), min(NEAR_MAX, _z_max(places, tall)), sid)
     _going(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), quiet)
+    _crowns(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)))
     stands = _alive(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), HOLD_MOST_TALL if tall else HOLD_MOST, HAPPENS_TALL if tall else HAPPENS, ans.get("air") or "", sid)
     _dims(shots, secs, places, _asp(tall))
     _reasons(shots, secs, places["heads"], lands)
