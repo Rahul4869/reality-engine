@@ -17,9 +17,10 @@ def spoken(hz, sec, sr=SR):
 
 
 @pytest.fixture
-def sold(monkeypatch, tmp_path):
+def sold(monkeypatch, tmp_path, setting):
     """The seller's stand-in: each speaker at his own pitch (HZ), 0.6 s a word; the film's road without money or store. Returns (HZ, what was bought)."""
     from whatifs import eleven as EL
+    setting("VOICE_CHILD_OWN", "")      # these tests are of the voice made younger: no child's voice of the seller's own
     hz, bought = {}, []
     class Stub:
         engine = "eleven"
@@ -85,10 +86,19 @@ def test_the_two_measures_are_cells(setting):
     setting("STORY_AGES_ON", "FALSE"); x = spoken(200, 1.0); assert SV.age_track(x, SR, [{"speaker": "Pip", "start": 0, "end": 1.0}], {}, lifts={"Pip": [1.2, 1.4]}) is x
 
 
+def _second_formant(v, hz):
+    """Where the throat's second formant lies, read from the heights of the voice's own harmonics: a plain middle of a band follows the harmonics that fall into it, not the throat (even a tone played 13 % faster moved it by 6 %)."""
+    v = v[SR // 4:-SR // 4]; n = len(v); s = np.abs(np.fft.rfft(v * np.hanning(n))); k = np.arange(1, int(5000 / hz))
+    high = np.array([s[int((j - .3) * hz * n / SR):int((j + .3) * hz * n / SR)].max() for j in k]) * k; g = np.arange(1300, 3200, 5.0); e = np.exp(np.interp(g, k * hz, np.log(high))); m = e > e.max() * .5; return float((g[m] * e[m]).sum() / e[m].sum())
+
+
 def test_the_throat_is_shorter_too_not_the_pitch_alone():
-    x = spoken(200, 1.5); y = SV._filter_piece(x, SR, SV.younger(1.13, 1.3, SR), align=True)
-    def middle(v): s = np.abs(np.fft.rfft(v)) ** 2; f = np.fft.rfftfreq(len(v), 1 / SR); m = (f > 1200) & (f < 3400); return float((s[m] * f[m]).sum() / s[m].sum())
-    assert middle(y) > 1.06 * middle(x) and abs(_hz(y, SR) - 260) < 6
+    """Over three voices: the throat's formant goes up by more than 8 %, and by more than it does where the pitch alone is raised as far."""
+    hers, pitch = [], []
+    for hz in (140, 170, 200):
+        x = spoken(hz, 1.5); was = _second_formant(x, hz); y = SV._filter_piece(x, SR, SV.younger(1.13, 1.3, SR), align=True); assert abs(_hz(y, SR) - 1.3 * hz) < 6, hz
+        hers.append(_second_formant(y, 1.3 * hz) / was); pitch.append(_second_formant(SV._filter_piece(x, SR, SV.younger(1.0, 1.3, SR), align=True), 1.3 * hz) / was)
+    assert np.mean(hers) > 1.08 and np.mean(hers) > np.mean(pitch) + .03, (hers, pitch)
 
 
 def test_no_word_moves_by_more_than_ten_milliseconds_and_the_length_stays():
@@ -292,8 +302,34 @@ def test_an_empty_cell_is_the_grown_voice_made_younger(seller, tmp_path, setting
 
 def test_every_childs_voice_has_a_lasting_one_behind_it():
     from whatifs import eleven as EL
-    assert EL.KIDS and all(back in EL.LASTING and name not in EL.LASTING for name, (_id, back) in EL.KIDS.items()) and core.DEFAULTS["VOICE_CHILD_OWN"][0] in ("", *EL.KIDS)
+    for name in EL.KIDS:      # one child's voice may stand behind another (Gigi behind Lola); every line of them ends in a lasting one
+        seen = [name]
+        while seen[-1] in EL.KIDS: assert seen[-1] not in EL.LASTING and len(seen) <= len(EL.KIDS); seen.append(EL.KIDS[seen[-1]][1])
+        assert seen[-1] in EL.LASTING, seen
+    assert EL.KIDS and core.DEFAULTS["VOICE_CHILD_OWN"][0] in ("", *EL.KIDS)
 
 
 def test_a_shouted_line_finds_its_sellers_voice_though_the_speakers_come_in_capitals():
     x = spoken(430.0, .9); got = SV.lifts_of(x, SR, [{"speaker": "Pip", "start": 0, "end": .9, "direction": "shout"}], {"Pip": 9}, [{"direction": "shout"}], None, {"PIP": "Jade"}); assert got["Pip"] == list(SV.lift_of(9, SV.VOICE_HZ["Jade"]))
+
+
+# ---------------------------------------------------------------- the winner of the hearing of 1 Jan 2027 is the one in use; Gigi, then the bent voice, stand behind her
+LOLA, GIGI = "mHX7OoPk2G45VMAuinIt", "n7Wi4g1bhpw4Bs8HK5ph"
+
+
+def test_a_girl_of_nine_is_asked_from_the_seller_with_lolas_id(seller, tmp_path, setting):
+    asked, _s, cards = seller; setting("VOICE_CHILD_OWN", core.DEFAULTS["VOICE_CHILD_OWN"][0]); p = girls_film(tmp_path)
+    assert [v for v in asked if v in (LOLA, GIGI)] == [LOLA, LOLA] and p["kid"] == {"PIP": "Lola"} and not p.get("lift") and not cards
+
+
+@pytest.mark.parametrize("gone", [(LOLA,), (LOLA, GIGI)])
+def test_behind_lola_stands_gigi_and_behind_her_the_bent_voice_never_silence(seller, tmp_path, setting, gone):
+    from whatifs import eleven as EL
+    asked, says, cards = seller; setting("VOICE_CHILD_OWN", core.DEFAULTS["VOICE_CHILD_OWN"][0]); says.update({v: "fal failed 404: voice not found" for v in gone}); p = girls_film(tmp_path); jade = EL._voice_id("Jade")
+    assert asked.count(LOLA) == 1 and asked.count(GIGI) == (1 if GIGI in gone else 2) and asked.count(jade) == (2 if GIGI in gone else 0) and not cards      # who is gone is asked once in a film
+    assert p["kid"] == {"PIP": "Jade" if GIGI in gone else "Gigi"} and bool(p.get("lift")) == (GIGI in gone)      # only the grown voice is bent
+
+
+def test_in_one_job_a_line_goes_straight_to_the_last_one_who_speaks(seller):
+    from whatifs import eleven as EL
+    EL._gone(["Lola"], "Gigi"); EL._gone(["Gigi"], "Jade"); assert EL.spoken("Lola") == "Jade" and EL.spoken("Darian") == "Darian"
