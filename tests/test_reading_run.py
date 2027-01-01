@@ -12,16 +12,16 @@ def road(tmp_path, monkeypatch):
         def rows(self, tab): return list(rows)
     monkeypatch.setattr(core, "store", lambda: Store()); monkeypatch.setattr(core, "flush_costs", lambda *a, **k: None); monkeypatch.setattr(G, "fits", lambda x, *a, **k: True); monkeypatch.setenv("GITHUB_RUN_ID", "77"); monkeypatch.delenv("GITHUB_RUN_ATTEMPT", raising=False)
     monkeypatch.setattr(core, "cost", lambda item, provider, units, usd, episode="", role="", **k: rows.append({"item": item, "episode_id": episode, "role": role, "usd": usd, "inr": usd * 118, **k}))
-    texts = ["a secret " + "x" * (n - 9) for n in (104, 68, 307, 246)]; (tmp_path / "requests.json").write_text(json.dumps({"requests": [{"name": f"new{k}", "text": t} for k, t in enumerate(texts, 1)]})); said, asks = [], []
+    texts = ["a secret " + "x" * (n - 9) for n in (117, 117, 117)]; put = lambda card, T: (tmp_path / "requests.json").write_text(json.dumps({"card": card, "stability": 0.4, "requests": [{"name": f"new{k}", "voice": str(k) * 20, "letters": len(t), "text": t} for k, t in enumerate(T, 1)]})); put("voice-film-one-c15", texts); R.put = put; said, asks = [], []
     def call(kind, text, **k): asks.append((kind, text, k)); return {"state": "paid", "usd": len(text) * 0.08 / 1000, "data": b"wav", "extra": {"timestamps": [1]}, "model": "m", "why": ""}
     return rows, said, asks, texts, lambda mode, c=call: R.main(mode, lambda *a: said.append(" ".join(map(str, a))), c, str(tmp_path), str(tmp_path / "out")), tmp_path, cell
 
 
-def test_four_orders_once_booked_as_the_films_voice(road):
+def test_three_orders_once_booked_as_the_films_voice(road):
     rows, said, asks, texts, go, tmp, _cell = road
-    assert go("dry") == 0 and not asks and go("paid") == 0 and [a[1] for a in asks] == texts and all(a[2] == {"voice": R.VOICE, "seed": R.SEED, "stability": 0.4} for a in asks)
-    assert [(r["episode_id"], r["role"]) for r in rows[-4:]] == [("SMP77", f"sample:voice-film-one-c14:voices:new{k}") for k in (1, 2, 3, 4)] and len(os.listdir(tmp / "out" / "reading")) == 8
-    assert go("paid") == 4 and len(asks) == 4 and "secret" not in " ".join(said), "a second start asks nobody, and no word of the story is said"
+    assert go("dry") == 0 and not asks and go("paid") == 0 and [a[1] for a in asks] == texts and [a[2] for a in asks] == [{"voice": str(k) * 20, "seed": R.SEED, "stability": 0.4} for k in (1, 2, 3)]
+    assert [(r["episode_id"], r["role"]) for r in rows[-3:]] == [("SMP77", f"sample:voice-film-one-c15:voices:new{k}") for k in (1, 2, 3)] and len(os.listdir(tmp / "out" / "reading")) == 6
+    assert go("paid") == 4 and len(asks) == 3 and "secret" not in " ".join(said), "a second start asks nobody, and no word of the story is said"
 
 
 def test_the_stops_hold(road):
@@ -29,13 +29,19 @@ def test_the_stops_hold(road):
     assert go("paid") == 5 and not asks      # past the film's own 218
     rows[1]["inr"] = 0.0; rows[0]["inr"] = 0.0
     assert go("paid") == 5 and not asks      # the earlier cards were not read
-    (tmp / "requests.json").write_text(json.dumps({"requests": [{"name": f"n{k}", "text": "x" * 300} for k in range(4)]})); assert go("paid") == 3 and not asks
+    rows[0]["inr"], rows[1]["inr"] = 100.0, 50.0; R.put("voice-film-one-c15", ["x" * 330] * 3); assert go("paid") == 5 and not asks      # its job's own 9.50
+    R.put("voice-film-one-c15", ["x" * 300] * 4); assert go("paid") == 3 and not asks
 
 
-def test_an_order_without_an_end_stops_the_rest_at_its_most(road):
+def test_the_second_card_counts_the_first(road):
+    rows, _said, asks, _t, go, _tmp, _cell = road; assert go("paid") == 0; R.put("voice-film-one-c16", ["x" * 387]); rows[-1]["inr"] = 5.0
+    assert go("paid") == 5 and len(asks) == 3; rows[-1]["inr"] = 1.1; assert go("paid") == 0 and len(asks) == 4 and go("paid") == 4
+
+
+def test_an_order_without_an_end_counts_at_its_most_and_a_refused_one_nothing(road):
     rows, said, asks, _t, go, _tmp, _cell = road; many = []
-    def lost(kind, text, **k): many.append(text); return {"state": "unsettled", "usd": 0.04, "data": None, "extra": None, "model": "m", "why": "a secret"}
-    assert go("paid", lost) == 1 and len(many) == 1 and rows[-1]["basis"] == "bound" and "secret" not in " ".join(said)
+    def lost(kind, text, **k): many.append(text); return {"state": "failed" if len(many) == 2 else "unsettled", "usd": 0.04, "data": None, "extra": None, "model": "m", "why": "a secret"}
+    n = len(rows); assert go("paid", lost) == 1 and len(many) == 3 and [r["basis"] for r in rows[n:]] == ["bound"] * 2 and "secret" not in " ".join(said)
 
 
 @pytest.mark.parametrize("names", ["", "two", None])
