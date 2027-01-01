@@ -518,7 +518,8 @@ def test_10_the_house_grade_stands_under_the_captions_and_one_source_grades_the_
     assert seen[1] == today.replace("[body]ass=", f"[body]{RN.GRADE},ass="), seen[1]                          # the grade UNDER the captions, never over them
     assert 'grade=RN.GRADE if S("SHORT_GRADE_ON", bool) else ""' in inspect.getsource(SH.make)
     setting("GRAIN_LEVEL", "3")
-    assert RN._enc_args(640, 360)[1] == "scale=640:360:flags=lanczos,eq=contrast=1.06:saturation=1.08:gamma=0.98,vignette=PI/5,noise=alls=3:allf=t,format=yuv420p"   # no pixel of a long video moves
+    from whatifs import truecolour as TC
+    assert RN._enc_args(640, 360)[1] == "scale=640:360:flags=lanczos,eq=contrast=1.06:saturation=1.08:gamma=0.98,vignette=PI/5,noise=alls=3:allf=t,format=yuv420p," + TC.CODED   # the grade of a long video stays as it was; job 117 lesson 7: its numbers are coded by BT.709, as its words now say
 
 def test_11_a_short_below_the_bar_is_re_graded_once_for_free_and_looked_at_again(bar, films, monkeypatch):
     from tests.paid_calls import watch

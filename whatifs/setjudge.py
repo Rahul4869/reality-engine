@@ -6,6 +6,7 @@ from __future__ import annotations
 # asks each road). WHAT IT IS: it stops broken films. It says nothing about whether a film will be watched, and every text of it that he can read says so (SAYS).
 import hashlib, json, os, re, shutil, subprocess, sys, tempfile
 from whatifs.core import S, log, now_utc, parse_iso, scrub, set_setting, store, cost_mark
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 KIND = "setfilm"
 FEATURE, EP = "set_judge_proof", "JUDGE-setfilm"      # the proof's row on tab Feature_Ledger (stage public_door): a name of its own, so the Shorts' door never reads it
@@ -142,7 +143,7 @@ def rate_kbps(seconds): return max(40, min(400, int(COPY_MIB * 1024 * 1024 * 8 /
 def copy_of(parts, out):
     """The small copy a look is shown: parts = [(file, from s, to s)], each made small with its sound, a plain grey second between two; the first file's shape is every piece's."""
     side, fps = COPY; w, h = _size(parts[0][0]); k = side / max(w, h); w, h = 2 * round(w * k / 2), 2 * round(h * k / 2); rate = rate_kbps(shown_s([p[1:] for p in parts])); base = os.path.splitext(str(out))[0]; files = []
-    form = ("-c:v", "libx264", "-preset", "veryfast", "-b:v", f"{rate}k", "-maxrate", f"{rate}k", "-bufsize", f"{2 * rate}k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "48k", "-ac", "1", "-ar", "48000", "-video_track_timescale", "12800")
+    form = ("-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-b:v", f"{rate}k", "-maxrate", f"{rate}k", "-bufsize", f"{2 * rate}k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "48k", "-ac", "1", "-ar", "48000", "-video_track_timescale", "12800")
     run = lambda *a: subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *map(str, a)], check=True, timeout=1200, capture_output=True)
     run("-f", "lavfi", "-i", f"color=gray:size={w}x{h}:rate={fps}:duration={GREY_S}", "-f", "lavfi", "-i", f"anullsrc=r=48000:cl=mono:d={GREY_S}", *form, "-shortest", base + "_grey.mp4")
     for i, (f, a, b) in enumerate(parts):
@@ -278,7 +279,7 @@ def plant(path, kind, out):
     L = FJ._duration(str(path)); c = L - LATE_S
     how = (["-filter_complex", f"[0:v]split[p][q];[p]trim=start={c:.3f},setpts=PTS-STARTPTS[x];[q]trim=end={c:.3f},setpts=PTS-STARTPTS[y];[x][y]concat=n=2:v=1:a=0[v]", "-map", "[v]", "-map", "0:a"] if kind == "late"
            else ["-t", f"{_loudest(path, L - CUT_S - 3, L - CUT_S + 3):.3f}"])
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path), *how, "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", str(out)], check=True, timeout=600, capture_output=True)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path), *how, "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", str(out)], check=True, timeout=600, capture_output=True)
     return str(out)
 
 def proof_inr(seconds=BASE_S + 20):

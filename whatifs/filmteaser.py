@@ -336,10 +336,11 @@ WINDOW_VF = ("[0:v]split[b][f];[b]scale=1080:1920:force_original_aspect_ratio=in
 def draw(t, src, wd, fps, draw_painting=None):
     """The teaser's silent picture, 1080 x 1920, t["s"] seconds at the story's rate: its path."""
     out = os.path.join(wd, "tease.mp4"); L = float(t["s"]); way = t["way"]
-    enc = ["-t", f"{L:.3f}", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out]
+    from whatifs import truecolour as TC      # job 117 lesson 7
+    enc = ["-t", f"{L:.3f}", "-an", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out]
     if way == "a":
         path = t.get("path") if t.get("path") and os.path.isfile(t["path"]) else _fetch_silent(t["ep"], src)
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t['skip']:.3f}", "-i", path, "-vf", f"scale=1080:1920,tpad=stop_mode=clone:stop_duration={L + 1:.2f},fps={fps:g}", *enc], check=True, timeout=600)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t['skip']:.3f}", "-i", path, "-vf", TC.lead(path) + "," + f"scale=1080:1920,tpad=stop_mode=clone:stop_duration={L + 1:.2f},fps={fps:g}", *enc], check=True, timeout=600)
     elif way == "b":
         if draw_painting: draw_painting(t, src, out, fps)
         else:
@@ -354,8 +355,9 @@ def draw(t, src, wd, fps, draw_painting=None):
 
 def _join_picture(story, tease, fps, out):
     """The story's silent picture, then the teaser's: one file, no black between them."""
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", story, "-i", tease, "-filter_complex", f"[0:v]fps={fps:g},setsar=1,format=yuv420p[a];[1:v]fps={fps:g},scale=1080:1920,setsar=1,format=yuv420p[b];[a][b]concat=n=2:v=1:a=0[v]",
-                    "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], check=True, timeout=900)
+    from whatifs import truecolour as TC      # job 117 lesson 7
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", story, "-i", tease, "-filter_complex", f"[0:v]{TC.lead(story)},fps={fps:g},setsar=1,format=yuv420p[a];[1:v]{TC.lead(tease)},fps={fps:g},scale=1080:1920,setsar=1,format=yuv420p[b];[a][b]concat=n=2:v=1:a=0[v]",
+                    "-map", "[v]", "-an", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], check=True, timeout=900)
     return out
 
 

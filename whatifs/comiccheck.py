@@ -10,6 +10,7 @@ from whatifs.comicfilm import SECONDS, only_advice
 from whatifs.core import S, iso, log, quiet, scrub, store
 from whatifs import direction as DIR
 from whatifs import voicefit as VFT
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 SAYS = "this check stops broken films, it says nothing about whether a film is good"
 LENGTH_S = (SECONDS[0] - 2.0, SECONDS[1] + 2.0)      # a comic film runs so many seconds: the maker's own bounds (comicfilm.SECONDS), and two seconds for the joins
@@ -988,7 +989,7 @@ SURE_WATCH_Q = ("These are the four seconds round second {t} of one drawn comic 
 
 def _closer(path, t, still, out):
     """That very second, larger: one picture for a fault of the stills, four seconds with their sound for a fault of the watch."""
-    cut = ["-ss", f"{max(0.0, t):.3f}", "-i", str(path), "-frames:v", "1", "-vf", "scale=960:540"] if still else ["-ss", f"{max(0.0, t - 2.0):.3f}", "-t", "4", "-i", str(path), "-vf", "scale=1280:720", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-c:a", "aac", "-b:a", "96k"]
+    cut = ["-ss", f"{max(0.0, t):.3f}", "-i", str(path), "-frames:v", "1", "-vf", "scale=960:540"] if still else ["-ss", f"{max(0.0, t - 2.0):.3f}", "-t", "4", "-i", str(path), "-vf", TC.lead(str(path)) + "," + "scale=1280:720", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "28", "-c:a", "aac", "-b:a", "96k"]
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *cut, out], check=True, timeout=300); return out
 
 GRAVE = re.compile(      # what is kept although no second look ran: a broken or missing body part, a second head, a wrong person, a thing that vanishes, unreadable or foreign writing, a child in danger, nudity

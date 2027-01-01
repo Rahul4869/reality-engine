@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from whatifs.core import DISK_FULL, S, cost, cost_mark, disk_full, iso, log, scrub
 from whatifs import storycover as COVER, storyshort as ST
 from whatifs import stagefilm as SF, storyready as READY
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 W, H = 768, 1360                # a picture with people, as the edit model makes it (the hand-made film's size)
 SW, SH = 1152, 2048             # a sheet, and a picture without a person
@@ -337,7 +338,7 @@ def whole_run(path, said, need, see, k, ep):
     try:
         long = STR._long(path); at = sorted(x * long for x in at); room = 1.5 / A_SECOND; need += 0.15; deed = _DEEDS.get(_print(path)); a, b = max(((x, y) for x, y in ((0.0, at[0] - room), (at[-1] + room, long))[:1 if k == 1 else 2]), key=lambda r: r[1] - r[0])
         if b - a < need or deed and not (a - 0.05 <= deed[0] and deed[1] <= b + 0.05): return said
-        part = path[:-4] + "_part.mp4"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", path, "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p", part], check=True, timeout=300); new = see(part)
+        part = path[:-4] + "_part.mp4"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", path, "-an", "-vf", TC.lead(path), "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p", part], check=True, timeout=300); new = see(part)
         if new["faults"]: return said
         os.replace(path, path[:-4] + "_bought.mp4"); os.replace(part, path); log(f"Short {ep}: the clip of shot {k} is whole from {a:.1f} to {b:.1f} s, and its shot needs {need:.1f}: used without its fault ({said['faults'][0][0]}), nothing is bought again", "INFO", ep); return new
     except Exception as e: log(f"Short {ep}: whether a part of the clip of shot {k} is whole was not seen ({type(e).__name__}: {scrub(e)[:120]})", "WARN", ep); return said
@@ -1090,7 +1091,7 @@ def _fit(src, out, secs, most=QUICK):
         long, need = STR._long(src), secs + 0.1
         if long > secs + 0.25:
             a = min(_wakes(src), long - need); quick = min(most, (long - a) / need); keep = need * quick; at = max(a, _start(src, keep)) if keep < long - a - 0.1 else a
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{at:.3f}", "-t", f"{keep:.3f}", "-i", src, "-vf", f"setpts=PTS/{quick:.4f},fps={SH2.FPS}", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], check=True, timeout=300)
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{at:.3f}", "-t", f"{keep:.3f}", "-i", src, "-vf", TC.lead(src) + "," + f"setpts=PTS/{quick:.4f},fps={SH2.FPS}", "-an", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], check=True, timeout=300)
             if (h := _HEARD.get(_print(src))) is not None and at <= h <= at + secs * quick: _HEARD[_print(out)] = round((h - at) / quick, 3)
             return out
     except Exception as e: log(f"a clip could not be fitted to its shot, its first {secs:.1f} s are shown ({scrub(e)[:120]})", "WARN")
@@ -1154,7 +1155,7 @@ def _replay(src, out, was, secs):
     from whatifs import shorts2 as SH2
     SH2._reverse(src, out, was)
     if secs < was - 0.05:
-        quick = out[:-4] + "_quick.mp4"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", out, "-vf", f"setpts=PTS*{secs / was:.4f},fps={SH2.FPS}", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", quick], check=True, timeout=300); os.replace(quick, out)
+        quick = out[:-4] + "_quick.mp4"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", out, "-vf", TC.lead(out) + "," + f"setpts=PTS*{secs / was:.4f},fps={SH2.FPS}", "-an", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "18", quick], check=True, timeout=300); os.replace(quick, out)
     return out
 
 def moved(img, out, secs, k, fps=30):
@@ -1162,7 +1163,7 @@ def moved(img, out, secs, k, fps=30):
     import subprocess
     import cv2, numpy as np
     im = cv2.imread(img); h, w = im.shape[:2]; n = max(2, round(secs * fps)); s = max(CW * 1.5 / w, CH * 1.5 / h); im = cv2.resize(im, None, fx=s, fy=s, interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC); h, w = im.shape[:2]; oW, oH = 1080, 1920
-    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{oW}x{oH}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
+    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{oW}x{oH}", "-r", str(fps), "-i", "-", "-vf", TC.CODED, "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
     for i in range(n):
         u = i / (n - 1); e = u * u * (3 - 2 * u); z = 1.0 + 0.12 * (e if k % 2 else 1 - e); b = max(oW / w, oH / h) * z; dx = (0.5 - e) * 0.02 * w * (1 if k % 4 < 2 else -1)
         f = cv2.warpAffine(im, np.float32([[b, 0, oW / 2 - b * (w / 2 + dx)], [0, b, oH / 2 - b * h / 2]]), (oW, oH), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)

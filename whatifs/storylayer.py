@@ -10,6 +10,7 @@
 # A piece whose file is not there: the whole field falls away and the shot is drawn and filmed as its words say.
 from __future__ import annotations
 import contextlib, functools, json, math, os, re
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 W, H = 1080, 1920
 PIECES, KEYS = 16, 40           # the most pieces of a shot, the most keys of a piece
@@ -193,7 +194,6 @@ def still(lay, base, out, t=0.0):
 def pipe(out, fps=30, size=None):
     """ffmpeg, waiting for the pictures of a shot one by one; size = the width and height of them, a Short's when nothing is said."""
     import subprocess
-    from whatifs import truecolour as TC
     size = size or (W, H)
     return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{size[0]}x{size[1]}", "-r", f"{fps:g}", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", *TC.WAS, out], stdin=subprocess.PIPE)
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib, json, os, re
 
 from whatifs.core import log, scrub
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 FPS, PAIRS = 30, 24
 
@@ -173,7 +174,7 @@ def tight(st, v, pl, got, ep, wd):
 def _short(clip, out, head, secs, slow):
     """The clip without its first `head` seconds, `secs` long, as slow as the film showed it."""
     import subprocess
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", clip, "-vf", f"setpts={slow:.4f}*PTS,fps={FPS},tpad=stop_mode=clone:stop_duration=2,trim=start_frame={round(head * FPS)}:end_frame={round((head + secs) * FPS)},setpts=PTS-STARTPTS", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], check=True, timeout=300); return out
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", clip, "-vf", TC.lead(clip) + "," + f"setpts={slow:.4f}*PTS,fps={FPS},tpad=stop_mode=clone:stop_duration=2,trim=start_frame={round(head * FPS)}:end_frame={round((head + secs) * FPS)},setpts=PTS-STARTPTS", "-an", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], check=True, timeout=300); return out
 
 def whole(v, pl, wd):
     """The clock with its rests again, in place: a shot that is made once more is made for its planned length, as its deed and its cut are written for that (storyrun._mended)."""
