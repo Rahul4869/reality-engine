@@ -39,7 +39,9 @@ class Eye(Judge):
         self.questions.append(prompt); self.sheets.append([cv2.imdecode(np.frombuffer(base64.b64decode(b), np.uint8), 1) for _m, b in images]); return {"rows": [{"row": k + 1, "ok": k != 2 or len(self.questions) > 1, "good": 8, "why": "the lamp is gone"} for k in range(60)]}
 
 
-def seen(flowing, monkeypatch, n=8, up=False, strong=6, **more):
+def seen(flowing, monkeypatch, n=8, up=False, strong=6, eye=(), **more):
+    from whatifs import takepick as TP
+    monkeypatch.setattr(TP, "code", lambda path, kind=None: {"ok": True, "why": ["something painted is gone"] if any(f"v{k}" in os.path.basename(path) for k in eye) else [], "good_s": 9.0})
     monkeypatch.setattr(PA, "hung_on", HUNG); p, script, wd = flowing([shot(k) for k in range(1, n + 1)]); script["painted"]["early"] = {"strongest": strong}; d = Eye(wd, None); known = PA.order(p, script, wd, d.take, d.ask, room=9.0, up=up, **more); return d, known
 
 
@@ -59,6 +61,13 @@ def test_the_small_question_is_the_old_one_word_for_word():
 def test_without_an_early_look_the_great_one_is_the_strongest_hit_after_the_opening():
     shots = [shot(k) for k in range(1, 9)]; shots[6]["hits"] = [{"at": 1}] * 4; want = [("view", f"v{k}", 4.5, (k, 0, {})) for k in range(8)]; assert HUNG({"shots": shots}, [], want) == ["v0", "v6"]
     assert HUNG({"shots": shots, "early": {"strongest": 4}}, [], want) == ["v0", "v3"] and HUNG({"shots": shots}, [], want, True) == [f"v{k}" for k in range(8)] and HUNG({"shots": shots}, [], []) == []
+
+
+def test_a_clip_the_free_check_wonders_at_takes_one_of_the_free_large_places(flowing, monkeypatch, setting):
+    large = lambda d: [l.split(":")[0] for l in d.questions[0].split("THE DEEDS\n")[1].splitlines()]
+    d, _k = seen(flowing, monkeypatch, eye=(3, 7)); said = d.questions[0].split("THE DEEDS\n")[1].splitlines(); assert len(said) == 4 and sum("look at this: something painted is gone" in l for l in said) == 2
+    setting("PAINT_LARGE_LOOKS", "3"); d, _k = seen(flowing, monkeypatch, eye=(1, 2, 3, 4)); got = large(d); assert len(got) == 3 and {"1", "6"} <= set(got)      # the two the film hangs on keep their places, whoever comes first
+    setting("PAINT_LARGE_LOOKS", "0"); d, _k = seen(flowing, monkeypatch, eye=(3,)); assert d.questions[0] == PA.ASK_SMALL
 
 
 def test_every_scene_of_a_short_is_seen_in_large_up_to_the_cell(flowing, monkeypatch, setting):

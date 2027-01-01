@@ -1076,7 +1076,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
     clips, good = {}, {}
     def ask_for(lot, seed=0, watch=None): return ((take or FM.takes)("clip", [dict({k: v for k, v in j.items() if k not in ("great", "said", "flow", "kind", "buy", "for", "spill", "surplus", "seen")}, **({"words": LF.flat(j["words"])} if LF.on() and not j.get("seen") else {}), **({"seed": seed + n} if seed else {})) for n, j in enumerate(lot)], p["id"], film=spent + room, **({"watch": watch} if watch and _watched(take or FM.takes) else {})) or {}) if lot else {}
     told_ = [(name_of(x), line.get(name_of(x), "")) for _i, _j, x in views(painted["plans"])]; beside = {n: ((told_[k - 1][1] if k else "")[:80], (told_[k + 1][1] if k + 1 < len(told_) else "")[:80]) for k, (n, _s) in enumerate(told_)}; against, deeds, said_of, looked = {}, {}, {}, set()      # what a clip is held against; how its deed is seen; the rest the judge said of it; the files that were looked at
-    hung = set(hung_on(painted, script.get("lines") or [], want, up))      # large pictures only where the film hangs on the scene
+    hung = set(hung_on(painted, script.get("lines") or [], want, up)); shown_large = []      # large pictures only where the film hangs on the scene, or the free check wonders; never more of them than the cell, which is what they are priced at
     def held_to(key):
         if key in against: return against[key]
         import cv2
@@ -1106,7 +1106,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
                         whys.setdefault(key, bad_); looked.add(path); no.add(key); log(f"a moving picture of {p['id']} is not shown: {bad_}", "INFO", p["id"])
                         if good_s > tried.get(key, (0,))[0]: tried[key] = (good_s, (path, secs, head))
                         continue
-                    if keep[key][1] in hung: more = {**held_to(key), "last": last, "look": eye}
+                    if len(shown_large) < large_most() and (keep[key][1] in hung or eye and len(shown_large) + len(hung - set(shown_large)) < large_most()): more = {**held_to(key), "last": last, "look": eye}; shown_large.append(keep[key][1])      # a clip the free check wonders at takes a free place; those the film hangs on keep theirs
                 rows.append(((key, n), pics, more)); of[key, n] = (path, secs, head); steps_[key, n] = (step, rate)
         for a in range(0, len(rows), LOT):
             right = {}
