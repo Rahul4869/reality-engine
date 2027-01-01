@@ -83,8 +83,12 @@ def bound_waves(plan, lines=()):
             if a.get("k") != "wave": continue
             across, down = math.sin(a.get("dir", 0)), math.cos(a.get("dir", 0)); px = lambda b: max([abs(across * u + down * v) * b["amp"] * _weight(b, x, y, A) for P, u, v in L for x, y in P], default=0) * z * 1920
             if px(a) <= LINE_PX: continue
-            n += 1; rx, ry = _pair(a["r"])
-            for f in (.9, .8, .7, .6):      # first narrower, so that the water itself keeps its height of wave
+            n += 1; rx, ry = _pair(a["r"]); cy = a["at"][1] * A
+            level = [sum(y for _, y in P) / len(P) for P, _, v in L if abs(v) > .98 and any(_weight(a, x, y, A) > .02 for x, y in P)]; low = max([y for y in level if y < cy + ry * .35], default=None)
+            if low is not None and cy + ry - low > .04:      # a level line across it is the horizon: the sea begins under it, its waves stay as high as they were
+                b = dict(a, at=[a["at"][0], round((low + cy + ry) / 2 / A, 4)], r=[rx, round((cy + ry - low) / 2, 4)])
+                if px(b) < px(a): a = b; rx, ry = _pair(a["r"])
+            for f in (.9, .8, .7, .6) if px(a) > LINE_PX else ():      # narrower, so that the water itself keeps its height of wave
                 b = dict(a, r=[round(rx * f, 4), round(ry * f, 4)])
                 if px(b) < px(a): a = b
                 if px(a) <= LINE_PX: break
