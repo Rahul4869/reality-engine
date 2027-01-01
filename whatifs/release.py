@@ -1414,6 +1414,16 @@ def gap_to(hit):
     h = S("PUBLIC_GAP_H", float); hits = {str(r.get("id")) for r in SH._rows() if SH.tells(r)}; films = _long_films(); lg = S("LONG_SHORT_GAP_H", float)
     return lambda i: lg if not i or i in films else h if (i in hits) == bool(hit) else min(h, float(MU.OWED_GAP_MIN_H))
 
+SCENE_GAP_H = 8.0      # so many hours between two scene Shorts of two long films while more than one waits
+
+def _scene_gap(sid, now):
+    """1 Jan 2027: three Shorts out of each of 20 films are 60 a month, and one in PUBLIC_GAP_H / SHORT_DAY_H hours lets out 36 at most: the others pile up behind them and grow old. While more than one finished scene Short
+    waits, two of DIFFERENT long films keep SCENE_GAP_H hours only; SHORTS_DAY_MOST a day and one a day of the same film stand as they are. f(id, hours) = the hours that hold between this Short and that film of ours."""
+    from whatifs import scenecut as SC, shorts2 as SH
+    rows = SH._rows(); film = {str(r.get("id")): SC.scene_of(r) for r in rows}; mine = film.get(str(sid))
+    if not mine or sum(1 for r in SH.on_way(rows, now) if film.get(str(r.get("id")))) < 2: return lambda i, h: h
+    return lambda i, h: min(h, SCENE_GAP_H) if film.get(str(i)) and film[str(i)] != mine else h
+
 def _hits(sid):
     from whatifs import shorts2 as SH
     return SH.tells(_short_row(sid) or {})
@@ -1431,7 +1441,8 @@ def _near(sid, now):
     if h <= 0: return False
     try:
         recs = _others(sid); gap = (lambda _i: h) if follow else gap_to(_hits(sid))      # a follow-up: the same hours from a long film and from any Short
-        return bool(_busy(recs, now)) or any(abs((now - t).total_seconds()) < gap(i) * 3600 for i, t in outs(sid, recs))
+        sc = (lambda _i, g: g) if follow else _scene_gap(sid, now)
+        return bool(_busy(recs, now)) or any(abs((now - t).total_seconds()) < sc(i, gap(i)) * 3600 for i, t in outs(sid, recs))
     except Exception as e: log(f"release: {sid}: when our other films went public was not read ({scrub(e)[:120]}): it is {'kept back' if follow else 'not held up'}", "WARN", sid); return follow
 
 def day_h(): return S("SHORT_DAY_H", float)      # shipped 20: a day between two stories, a little less, so that tomorrow's hour of the slot is free again
@@ -1456,7 +1467,8 @@ def _same_day(sid, now):
             same = {str(r.get("id")) for r in SH2._rows() if SC.scene_of(r) == lid}
             if any(i in same and t.astimezone(IST).date() == now.astimezone(IST).date() for i, t in day): return True
         if sum(1 for _i, t in day if t.astimezone(IST).date() == now.astimezone(IST).date()) >= S("SHORTS_DAY_MOST", int): return True      # shipped 2: the film of the day and a follow-up
-        return any(abs((now - t).total_seconds()) < h * 3600 for i, t in all_ if (i in hits) == SH2.tells(row))
+        sc = _scene_gap(sid, now)
+        return any(abs((now - t).total_seconds()) < sc(i, h) * 3600 for i, t in all_ if (i in hits) == SH2.tells(row))
     except Exception as e: log(f"release: {sid}: when our other Shorts went public was not read ({scrub(e)[:120]}): it is not held up", "WARN", sid); return False
 
 # ------------------------------------------------------------------ D9's run: one Short, three native uploads, a receipt for every row
