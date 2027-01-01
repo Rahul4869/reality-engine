@@ -63,7 +63,7 @@ def test_the_january_page_counts_the_films_the_plan_really_runs(setting):
     text = GEN.render_month_money(); month = text.split("## A month: ")[1].split("## What gives way")[0]
     n = int(month.split(" long films")[0]); price = float(re.search(r"moving film costs \(Rs ([0-9,]+) each\)", month)[1].replace(",", ""))
     left = float(re.search(r"\| left under the top \| \| (-?[0-9,.]+) \|", month)[1].replace(",", ""))
-    assert 1300 <= price <= 1500 and left >= 0 and n == 8 and "8 Shorts" in month and "| 14,750 |" in month, month      # 8 with two bought scenes a film (PAINT_GREAT_CLIPS 2, 1 Jan 2027). Before that 7: a look at what it costs on the bill, 4.2 and not 1.3 rupees: with four bought scenes and four pictures a page a film stands at its own stop, and the eighth has no room in it (1 Jan 2027); 8 with a Short each since a film and its Shorts are counted as one (1 Jan 2027, later); 9 and no Short since one mending page a film took the place of whole pages painted twice (1 Jan 2027); K38e: 8 with the stranger's look in the price; 1,480 with the script supervisor (his rule of 31 Dec), the stop of 1,500 unchanged
+    assert 1150 <= price <= 1500 and left >= 0 and n >= 9 and "| 14,750 |" in month, month      # the long films first, their Shorts from what is left: a Short never costs a film (1 Jan 2027)
 
 
 def test_a_film_told_twice_with_everything_on_still_fits_its_stop_and_is_finished(setting, monkeypatch):

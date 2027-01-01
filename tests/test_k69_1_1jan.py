@@ -46,3 +46,21 @@ def test_a_killed_title_change_is_not_a_second_title_and_keeps_the_first(monkeyp
     assert set(titles) == {B}, f"a second new title went on the film: {titles}"
     rec = DT.row("K1")
     assert rec["change"]["old_title"] == FIRST and rec["change"]["new_title"] == B
+
+
+@pytest.mark.parametrize("youtube, asked", [(True, [B, ALT]), (False, [B, B])])
+def test_a_title_youtube_itself_refused_is_not_asked_again_and_any_other_failure_is(monkeypatch, youtube, asked):
+    from whatifs import daytwo as DT, publish as PUB, setplan as SPL
+    pub = NOW - dt.timedelta(hours=48); yt = "yt_K1"
+    core.store().append("Specials", [{"id": "K1", "kind": "setfilm", "format": "comic", "status": "POSTED", "yt_id": yt, "ts": _iso(pub), "title": FIRST, "sec": 600,
+                                      "premise": "to stop every clock", "stranger": json.dumps({"curve": {"7": {"ret30": 68.0, "drop15": 3}}})}])
+    for off in (0, 1):
+        d = (pub.date() + dt.timedelta(days=off)).isoformat()
+        core.store().append("Reach", [{"key": f"{d}|{yt}", "date": d, "video_id": yt, "impressions": 60, "ctr": 0.05}])
+    core.store().append("Analytics", [{"episode_id": "K1", "yt_id": yt, "avg_view_pct": 42.0}])
+    SPL._row("comicclick", "K1", pub, json=json.dumps({"vid": yt, "posted": _iso(pub), "title_b": B, "alt_title": ALT}))
+    titles = []
+    monkeypatch.setattr(PUB, "yt_status", lambda vid: "public")
+    monkeypatch.setattr(PUB, "yt_set_title", lambda vid, t: titles.append(t) or PUB.TITLE_ANSWER.update(no=youtube) or False)
+    monkeypatch.setattr(PUB, "yt_retention", lambda vid, d: (None, None))
+    DT.read(NOW); DT.read(NOW + dt.timedelta(hours=24)); assert titles == asked and not DT.row("K1").get("change")
