@@ -1099,7 +1099,7 @@ def _place_lights(places, col=COL_WARM, a=0.32, fl=0.35):
 CALM_MIN_S = 1.15      # a calm scene is not chopped: its shots stand so long at least
 
 
-def _timing_plan(secs, weights, lands, quiet=False, deed=None):
+def _timing_plan(secs, weights, lands, quiet=False, deed=None, fewest=2):
     """Split secs into shot durations obeying Law 1 and aligning a cut/frame to lands (Law 7)."""
     secs = max(0.1, float(secs))
     if secs < 2.0 * SHOT_MIN_S:
@@ -1110,10 +1110,10 @@ def _timing_plan(secs, weights, lands, quiet=False, deed=None):
     while (n_min - 1) * SHOT_MAX_S + last_max < secs - 1e-6:
         n_min += 1
     n_max = max(n_min, int(math.floor(secs / (CALM_MIN_S if quiet else SHOT_MIN_S) + 1e-6)))
-    want_n = max(2, min(4, len(weights)))
+    want_n = max(fewest, min(4, len(weights)))
     n = max(n_min, min(n_max, want_n))
-    if n < 2 and n_max >= 2:
-        n = 2
+    if n < fewest and n_max >= fewest:
+        n = fewest
 
     ws = list(weights[:n])
     while len(ws) < n:
@@ -2642,7 +2642,7 @@ def _split_long(pool, durs, heads, lands, land_idx):
         i += 2
 
 
-def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=False, last_dirs=(), loud=False, even=None):
+def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=False, last_dirs=(), loud=False, even=None, fewest=2):
     """Apply all 10 laws to a recipe's draft shots and emit contract shots + marks."""
     asp = _asp(tall)
     z_max = _z_max(places, tall)
@@ -2655,7 +2655,7 @@ def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=Fals
         d = sh.get("_dur_w")
         weights.append(float(d) if _is_num(d) else 1.0)
     marked = next((i for i, sh in enumerate(raw_shots) if sh.get("_mark_kind") in MARK_KINDS), None) if not quiet else None
-    durs, land_idx = _timing_plan(secs, weights, lands, quiet=quiet, deed=marked)
+    durs, land_idx = _timing_plan(secs, weights, lands, quiet=quiet, deed=marked, fewest=fewest)
 
     # Match shot list length to durs
     pool = [copy.deepcopy(x) for x in raw_shots] if raw_shots else [_shot(_wide_cam())]
@@ -2938,7 +2938,7 @@ def _reasons(shots, secs, heads, lands):
                 s["acts"].append(_act_nod(h, [lands - st + 0.05], -4.0, 0.42))
 
 
-def _dressed(shots, secs, places, air, quiet, seed):
+def _dressed(shots, secs, places, air, quiet, seed, asp):
     """Weather over the whole picture, the painting's own light that breathes, full colours, and a camera that never stands at either end of its way."""
     lamps = [[*q[:3]] for q in places["lights"][:3]]
     for i, s in enumerate(shots):
@@ -2946,6 +2946,8 @@ def _dressed(shots, secs, places, air, quiet, seed):
         for f in s["fx"]:
             if f["k"] in ("ring", "bolt"):
                 f["core"] = 1
+            if f["k"] == "ring":      # it opens round a face, never over it
+                f["r0"] = round(max([f.get("r0", 0.01)] + [1.15 * h["r"] for h in places["heads"] if math.hypot(h["at"][0] - f["at"][0], (h["at"][1] - f["at"][1]) / asp) < h["r"]]), 4)
             if f["k"] == "flash":
                 f["screen"] = 1
         k = 0.6 if quiet else 1.0
@@ -3035,10 +3037,21 @@ def plan(scene, answer, last=(), last_dirs=()):
             s["fx"] = [f for f in s.get("fx") or [] if f.get("k") != "ring"]
 
     quiet = recipe_name in QUIET_RECIPES
-    shots, marks = _finalize_shots(raw_shots, places, secs, lands, sid, tall=tall, quiet=quiet, last_dirs=last_dirs, loud=recipe_used in LOUD, even=_even(sc.get("image")))
+    even = _even(sc.get("image"))
+    final = lambda raw: _finalize_shots(raw, places, secs, lands, sid, tall=tall, quiet=quiet, last_dirs=last_dirs, loud=recipe_used in LOUD, even=even, fewest=min(2, len(raw)))
+    shots, marks = final(raw_shots)
+    while tall and len(shots) > 1 and secs <= SHOT_MAX_S * (len(shots) - 1):      # a narrow picture has few views: a cut that shows the same one again is no cut, the shot before it runs on
+        twin = next((i for i in range(1, len(shots)) if not _differs(shots[i - 1]["cam"][-1], shots[i]["cam"][0])), None)
+        if twin is None:
+            break
+        raw_shots = raw_shots[:len(shots)]
+        raw_shots.pop(twin - 1 if twin < len(raw_shots) and raw_shots[twin].get("_mark_kind") in MARK_KINDS else min(twin, len(raw_shots) - 1))
+        if not raw_shots:
+            break
+        shots, marks = final(raw_shots)
     _dims(shots, secs, places, _asp(tall))
     _reasons(shots, secs, places["heads"], lands)
-    _dressed(shots, secs, places, ans.get("air"), quiet, sid)
+    _dressed(shots, secs, places, ans.get("air"), quiet, sid, _asp(tall))
 
     heads_out = [
         {
