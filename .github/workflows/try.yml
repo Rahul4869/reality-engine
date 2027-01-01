@@ -1,0 +1,38 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p fonts out; for k in \"anton/Anton-Regular.ttf Anton-Regular.ttf\" \"inter/Inter%5Bopsz,wght%5D.ttf Inter-Bold.ttf\"; do set -- $k; curl -sfL --retry 4 --retry-all-errors -o fonts/$2 \"https://github.com/google/fonts/raw/main/ofl/$1\"; done; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > /dev/null 2>&1; export WI_FAKE=1 PYTHONUTF8=1; pip install -q pytest-xdist; python -m pytest -n 4 --dist loadfile -q --tb=short tests/test_v12_owner.py tests/test_silentmonth_27dec.py tests/test_years_24dec.py tests/test_money_screen.py tests/test_review1_b.py tests/test_longmoney_26dec.py tests/test_v94a.py tests/test_s1z_fit.py tests/test_lookfirst_31dec.py tests/test_year_two_b_27dec.py tests/test_m28_stale_lines.py tests/test_halfdirect_1jan.py tests/test_lookfirst_seen_1jan.py tests/test_k30_machine.py tests/test_facts.py tests/test_paintbuy_27dec.py tests/test_k23_second_pass.py tests/test_longbegun_25dec.py tests/test_job67_dollars.py tests/test_facesfill_30dec.py tests/test_roles_b5.py tests/test_ownmoney_2jan.py tests/test_noultra_25dec.py tests/test_ow6_bill.py tests/test_m_allin_credit.py tests/test_unread_cost_26dec.py tests/test_job67_earmark.py tests/test_musicagain_1jan.py tests/test_v11_stage_a.py tests/test_m7_months.py tests/test_push_30dec.py tests/test_job61_month.py tests/test_v12_desk9_5.py tests/test_duet20_f4_one_ask_a_month.py tests/test_cost_dates_2jan.py tests/test_job125.py tests/test_batch1_join.py > out/part0.txt 2>&1; rc=$?; tail -60 out/part0.txt; exit $rc'"
+          - "bash -c 'mkdir -p fonts out; for k in \"anton/Anton-Regular.ttf Anton-Regular.ttf\" \"inter/Inter%5Bopsz,wght%5D.ttf Inter-Bold.ttf\"; do set -- $k; curl -sfL --retry 4 --retry-all-errors -o fonts/$2 \"https://github.com/google/fonts/raw/main/ofl/$1\"; done; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > /dev/null 2>&1; export WI_FAKE=1 PYTHONUTF8=1; pip install -q pytest-xdist; python -m pytest -n 4 --dist loadfile -q --tb=short tests/test_v12_strategy.py tests/test_tools_partb_money.py tests/test_tools_v_eleven.py tests/test_partb_to.py tests/test_halfprice_26dec.py tests/test_alonelong_25dec.py tests/test_s1j_model_half.py tests/test_freecredit_26dec.py tests/test_monthmoney_27dec.py tests/test_p1_share.py tests/test_v10_growth.py tests/test_ahead_1jan.py tests/test_batch2_join_22dec.py tests/test_levelexam_27dec.py tests/test_gapmends_27dec.py tests/test_paintbuy2_28dec.py tests/test_m_allin_tap.py tests/test_sends_2jan.py tests/test_income_27dec.py tests/test_steady_money_1jan.py tests/test_k23_month_money.py tests/test_secondshort_month_1jan.py tests/test_monthcount_24dec.py tests/test_s1f_visibility.py tests/test_job125_pC.py tests/test_standards_29dec.py tests/test_s1j_code_half.py tests/test_job125_pA.py tests/test_job49_proof_prod.py tests/test_job105_month.py tests/test_patch2_minor.py tests/test_repair_money_24dec.py tests/test_k38_month.py tests/test_job125_pB.py tests/test_rupee_rate_27dec.py tests/test_firstpush_lock_24dec.py tests/test_firstday_1jan.py tests/test_ledger_twice_job89.py > out/part1.txt 2>&1; rc=$?; tail -60 out/part1.txt; exit $rc'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
