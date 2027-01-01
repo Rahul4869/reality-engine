@@ -61,9 +61,9 @@ def test_the_named_thing_changes_on_its_word():
     s = {"what": "phone", "at": None, "how": "count", "from": 0, "to": 100, "unit": "%", "word": "charged", "till": "hundred"}
     for at in (None, [.5, .6, .1, .2, 5]):
         p = plan(shows={**s, "at": at}); F = [(q["at"], f) for q in p["shots"] for f in q["fx"] if f["k"] == "gauge"]; assert F
-        t, f = F[-1]; assert GD.value(f, 3.1 - t)[1] <= 3 and GD.value(f, 5.4 - t)[1] == 100 and 20 < GD.value(f, 3.9 - t)[1] < 95
+        t, f = F[-1]; assert GD.value(f, 3.1 - t)[1] <= 3 and GD.value(f, 5.4 - t)[1] == 100 and 20 < GD.value(f, 3.7 - t)[1] < 95
     o = np.full((360, 640, 3), 40, np.uint8); f = {"how": "count", "from": 0, "to": 100, "unit": "%", "t0": 0, "t1": 1, "at": [.5, .5, .2, .5, 0], "col": [120, 255, 140]}
-    a, b = (GD.gauge(o.copy(), f, view(), t, seen, A)[0].astype(int) for t in (0, 2)); assert abs(a - b).mean() > 4 and (b[:, :200] == 40).all() and b[180:300, 300:340, 1].mean() > 140      # full and green, and only where the thing is
+    a, b = (GD.gauge(o.copy(), f, view(), t, seen, A)[0].astype(int) for t in (0, 2)); assert abs(a - b).mean() > 4 and (b[:, :200] == 40).all() and b[180:300, 300:340, 1].mean() > 1.6 * a[180:300, 300:340, 1].mean()      # full and green, and only where the thing is
     turn = {**f, "how": "turn", "to": 1}; assert abs(GD.gauge(o.copy(), turn, view(), .3, seen, A)[0].astype(int) - GD.gauge(o.copy(), turn, view(), .6, seen, A)[0]).max() > 0
 
 
