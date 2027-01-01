@@ -83,7 +83,8 @@ def _same_view(a, b):
     spots = [(k[1], k[2]), *((h["at"][0], min(.95, h["at"][1] + .1)) for h in sorted(b.get("heads") or [], key=lambda h: -h["r"])), (.5, .5)]
     k = next((c for m in (1.0, .9, .8, .7, .6, 1.15) for x, y in spots for dx in (0, -.05, .05, -.1, .1) for c in [R._clamp_cam_key([0, x + dx, y, max(1.0, k[3] * m), 0, "lin"], asp, POSE_Z)] if ok(c)), None)
     if k is None: return False
-    a["shots"][-1]["cam"] = [[0.0, k[1], k[2], round(max(1.0, k[3] / 1.05), 4), 0.0, "io"], [1.0, *k[1:5], "lin"]]; b["shots"][0]["cam"][0] = [0.0, *k[1:5], "io"]; b["shots"][0]["whip"] = 0
+    n = a["secs"] - a["shots"][-1]["at"]; z = k[3] * math.exp(-.1 * n)
+    c = next((c for q in (z, k[3] / 1.05, k[3]) for c in [R._clamp_cam_key([0.0, k[1], k[2], max(1.0, q), 0.0, "io"], asp, POSE_Z)] if ok(c)), [0.0, *k[1:5], "io"]); a["shots"][-1]["cam"] = [c, [1.0, *k[1:5], "lin"]]; b["shots"][0]["cam"][0] = [0.0, *k[1:5], "io"]; b["shots"][0]["whip"] = 0
     if not any(h[0] < .1 for h in b["shots"][0]["hits"]): b["shots"][0]["hits"] = [[0.0, .34], *b["shots"][0]["hits"]]
     return True
 
