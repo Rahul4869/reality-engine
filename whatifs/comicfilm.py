@@ -4581,10 +4581,12 @@ def week_most(now):
 LAST_PLACE_DAY = 25      # Job 98: from this day of the month any idea may take the month's last place
 
 def _first_next(now):
-    """Job 98: is the idea a new film would be begun from marked "first" (a hit's next part): the first ready paper, else the first waiting idea?"""
+    """Job 98: is the film begin() would take now a hit's next part (marked "first")? Job 105: in begin's own order - an owed or laid-aside film, the first ready paper, the first
+    ordered paper (an older one that begin gives back is passed over), else the first waiting idea. Reading only."""
     try:
-        r = _ready()
-        if r: return bool(r[0].get("first"))
+        if w := _owed() or _again_due(now): return bool(w[1].get("first"))
+        for r in (_ready(), _ordered()):
+            if r := next((x for x in r if not old_paper(x)), None): return bool(r.get("first"))
         w = [x for x in ideas(now) if not x[1].get("laid")]
         return bool(w and w[0][1].get("first"))
     except Exception: return False
@@ -4597,7 +4599,7 @@ def room(now):
     week = sum(1 for r, d in P if (_alive(r) or row and str(r.get("short_id") or "").startswith("none")) and (t := parse_iso(d.get("begun") or r.get("ts"))) and now - t < dt.timedelta(days=7))
     from whatifs import paintalive as PA
     n, most, first = begun(now), G.comic_month(), _first_next(now)
-    if n == most - 1 and not first and now.day < LAST_PLACE_DAY: return False      # Job 98: until the 25th the month's last place is kept for a hit's next part
+    if most > 1 and n == most - 1 and not first and now.day < LAST_PLACE_DAY: return False      # Job 98: until the 25th the month's last place is kept for a hit's next part (Job 105: not a month's only place)
     if n >= most and most > 0 and first and not any(d.get("above") for r, d in P if (t := parse_iso(d.get("begun") or r.get("ts"))) and (t.year, t.month) == (now.year, now.month)):      # ... and a hit in a full month: ONE film above the number, when the money says yes
         return week < week_most(now) and not FCT.held(now) and not _full_by_hand() and not _voice_rest(now) and (not S("PAINTED_ON", bool) or PA.affordable()) and (G.films_now(now) if hasattr(G, "films_now") else G.long_kept(now)) > 0 and not _our_stop(now)
     return begun(now) < G.comic_month() and week < week_most(now) and not FCT.held(now) and not _full_by_hand() and not _voice_rest(now) and (not S("PAINTED_ON", bool) or PA.affordable()) and (not G.long_first() or G.long_kept(now) > 0) and not _our_stop(now)      # never one the money and the machine cannot carry whole
