@@ -254,7 +254,7 @@ def _cloud_paint(film, now, p, wd, rows, clock, script):
             with open(os.path.join(d, "report.json")) as f: said = (json.load(f).get("segments") or {}).get(str(k))
             if said is None or said["fault"] or _shape(src) != shapes[k]: continue      # not yet noted, or not what was asked: looked at again on the next turn, and missing at the end
             shutil.move(src, os.path.join(parts, name))
-            SF._store(p, f"pscene{k:03d}", wd, [os.path.join("silent.mp4.scenes", name)], {"file": name, "shot": segs[k]["shot"]}); made.append(k)
+            SF._store(p, f"pscene{k:03d}", wd, [os.path.join("silent.mp4.scenes", name)], {"file": name, "shot": segs[k]["shot"]}); made.append(k); _fell_out(film, k, said)
     try:
         shutil.copy(CP.__file__, d); pkg = os.path.join(d, "whatifs"); os.makedirs(pkg)
         here = os.path.dirname(os.path.abspath(CP.__file__))
@@ -279,6 +279,11 @@ def _cloud_paint(film, now, p, wd, rows, clock, script):
         if not made: return no(why or "nothing came home")
         return {"ok": not badsegs, "made": len(made), "failed": badsegs}
     finally: shutil.rmtree(d, ignore_errors=True)
+
+
+def _fell_out(film, k, said):
+    """A step a rented machine could not do is said here: its own log is not ours."""
+    if said.get("bare"): log(f"stage: {film}: segment {k} came home {said['bare']}", "WARN", film)
 
 
 def _cloud(film, now, p, wd, rows, clock):
