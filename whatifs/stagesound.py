@@ -537,7 +537,8 @@ def grows(script, clock, total=None, fid=""):
     k = deep_index(every, _lines_of(script)); short = (total is not None and total < SHORT_S) or str((script or {}).get("kind") or "").strip().lower() == "short"
     at = [(lands(m, clock), i) for i, m in enumerate(every)]
     if k is None or not 0 <= k < len(every) or at[k][0] is None: return []
-    before = sorted([(h, i) for h, i in at if h is not None and i != k and h < at[k][0]], reverse=True)[:GROWS_MOST - 1]
+    great = max(0.0, hush_window(at[k][0], every[k], True, short)[0] - GROW_LONG[-1])      # Job 105: the great one is placed first, whole; the others only where they land before it begins
+    before = sorted([(h, i) for h, i in at if h is not None and i != k and h + 0.5 <= great + 1e-9], reverse=True)[:GROWS_MOST - 1]
     chosen = sorted(before) + [(at[k][0], k)]; out = []; floor = 0.0
     for rank, (h, i) in enumerate(chosen):
         r = len(GROW_LONG) - len(chosen) + rank      # the last (the deep one) takes the last, largest row

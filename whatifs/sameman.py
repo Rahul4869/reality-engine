@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import numpy as np
 
-from whatifs.core import S, log, scrub
+from whatifs.core import S, log, now_utc, scrub
 
 # a clear step of the narrator: half tones, share, share, dB; against the middle of the first so many films; two of the four = another man.
 # Checked on our own takes of 31 Dec and 1 Jan: two whole voices lay 1.1 half tones, 8 %, 11 % and 0.1 dB apart, five parts of one film at most 0.6, 4 %, 6 % and 0.2 dB from its whole. One passage alone may lie 3.7 half tones off: only whole films are compared.
@@ -33,7 +33,7 @@ def measure(path, units, narrator=""):
     x, sr = sf.read(path, dtype="float32", always_2d=True); x = x.mean(1); by = max(1, sr // HZ); f0s, parts, words, spoken = [], [], 0, 0.0
     for u in units or []:
         ws = [w for w in u.get("words") or [] if str(w.get("w") or "").strip()]
-        if str(u.get("who") or "") != narrator or not ws: continue
+        if (w_ if (w_ := str(u.get("who") or "").strip()).upper() != "NARRATOR" else "") != narrator or not ws: continue      # empty and NARRATOR are the narrator
         seg = x[int(float(u["start"]) * sr):int(float(u["end"]) * sr)].astype(np.float64); parts.append(seg); words += len(ws); spoken += sum(max(0.0, float(w["e"]) - float(w["s"])) for w in ws)
         low = seg[:len(seg) // by * by].reshape(-1, by).mean(1); r = sr / by; fr = int(0.04 * r); f0s += [f for k in range(0, len(low) - fr, fr) if (f := _f0(low[k:k + fr], r))]
     if not f0s or spoken < LEAST_S: return None
@@ -52,17 +52,23 @@ def steps(m, base):
     return out if len(out) > 1 else []
 
 
+def _voice(p):
+    """Whose voice tells this film: a story told by its own teller (comicfilm.narrator) is never another man than the usual one, it is another person."""
+    from whatifs import eleven as EL
+    return str(p.get("narrator") or EL.short_voice() or EL.DEFAULT_VOICE)
+
+
 def keep(p, units, wd):
-    """The measure of a film's whole voice on its paper, once (voice_measure); where it is another man than in the first films, what is other (voice_steps) and ONE plain card. Never raises, never stops, buys nothing."""
+    """The measure of a film's whole voice on its paper, once (voice_measure); where it is another man than in the first films, what is other (voice_steps) and ONE plain card a month. Compared only with films the same voice told. Never raises, never stops, buys nothing."""
     from whatifs import comicfilm as CF, notify as NT
     if p.get("voice_measure"): return
     try:
         m = measure(os.path.join(wd, "voice.wav"), units)
         if not m: return
-        p["voice_measure"] = m; earlier = [d["voice_measure"] for _r, d in CF.papers() if d.get("id") != p.get("id") and isinstance(d.get("voice_measure"), dict)]
+        p["voice_measure"] = m; earlier = [d["voice_measure"] for _r, d in CF.papers() if d.get("id") != p.get("id") and isinstance(d.get("voice_measure"), dict) and _voice(d) == _voice(p)]
         if got := steps(m, earlier):
             p["voice_steps"] = got; log(f"comic film {p['id']}: its narrator does not sound like the one of our first films: {'; '.join(got)}", "WARN", p["id"])
-            NT.send("slot_skipped", f"The narrator of the film '{str(p.get('title') or p['id'])[:80]}' does not sound like the same man as in our first films: {'; '.join(got)}. Nothing is stopped; the film goes on.", episode=p["id"], dedupe_key=f"voice_same|{p['id']}")
+            NT.send("slot_skipped", f"The narrator of the film '{str(p.get('title') or p['id'])[:80]}' does not sound like the same man as in our first films: {'; '.join(got)}. Nothing is stopped; the film goes on.", episode=p["id"], dedupe_key=f"voice_same|{now_utc():%Y-%m}")
     except Exception as e: log(f"comic film {p.get('id')}: its narrator was not measured ({type(e).__name__}: {scrub(e)[:100]})", "WARN", p.get("id"))
 
 
