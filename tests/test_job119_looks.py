@@ -128,3 +128,40 @@ def test_without_a_promise_the_first_line_is_left_as_it_was(setting):
     setting("NEXT_FILM_ON", "FALSE")
     assert CF.describe(dict(_FILM, promise=None), "", _UNDER).split("\n")[0] == "What If Your Shadow Walked Off?"
     assert CF.line_faults("What If Your Shadow Walked Off?", _FILM["title"]) and CF.line_faults("Nothing is not something.", "x")
+
+
+# ------------------------------------------------------------------ point 4: the still covers on the shelf when the loud ones failed
+from tests.test_shelf_2jan import GREEN, _colour, _covers, _eye, board      # noqa: F401,E402 (board: a fixture)
+
+
+def _stills(monkeypatch, drawn):
+    from whatifs import paintfilm as PF
+    def still(p, script, wd, k, words=None):
+        f = os.path.join(wd, f"cover{k + 1}.jpg"); Image.new("RGB", (1920, 1080), GREEN).save(f, quality=95); drawn.append(k); return f
+    monkeypatch.setattr(PF, "still_cover", still, raising=False)
+
+
+def test_still_covers_the_shelf_taps_neither_of_give_way_to_the_next_strong_still_it_taps(board, tmp_path, monkeypatch):
+    from whatifs import loudcover as LC, models as M
+    seen, drawn = [], []; monkeypatch.setattr(M, "ask_vision", _eye({"green": 0}, seen)); _stills(monkeypatch, drawn)
+    p = {"id": "SFSTILL", "title": "What If You Held A Rope", "cover_stills": True}; cv = _covers(tmp_path)
+    LC.shelved(p, {}, str(tmp_path), cv)
+    assert _colour(cv[0]) == "green" and _colour(cv[1]) == "red" and seen == ["red", "blue", "green"] and drawn == [2]      # before: red stayed first, untapped
+
+
+def test_the_next_still_is_not_shown_when_a_still_was_tapped_or_the_covers_are_loud(board, tmp_path, monkeypatch):
+    from whatifs import loudcover as LC, models as M
+    seen, drawn = [], []; monkeypatch.setattr(M, "ask_vision", _eye({"blue": 1}, seen)); _stills(monkeypatch, drawn)
+    cv = _covers(tmp_path); LC.shelved({"id": "SFSTILL2", "title": "T", "cover_stills": True}, {}, str(tmp_path), cv)
+    assert _colour(cv[0]) == "blue" and drawn == []      # the tapped still goes first, as it did
+    seen2 = []; monkeypatch.setattr(M, "ask_vision", _eye({}, seen2)); os.makedirs(tmp_path / "x"); cv = _covers(tmp_path / "x")
+    LC.shelved({"id": "SFLOUD", "title": "T"}, {}, str(tmp_path / "x"), cv)
+    assert drawn == []      # loud covers: no still is drawn for the shelf
+
+
+def test_the_next_still_is_not_shown_without_money(board, tmp_path, monkeypatch):
+    from whatifs import comicfilm as CF, loudcover as LC, models as M
+    seen, drawn = [], []; monkeypatch.setattr(M, "ask_vision", _eye({"green": 0}, seen)); _stills(monkeypatch, drawn)
+    monkeypatch.setattr(CF, "_optional", lambda p, name, need, after, reserve=0.0: name != "one more still cover on the shelf")
+    cv = _covers(tmp_path); LC.shelved({"id": "SFPOOR2", "title": "T", "cover_stills": True}, {}, str(tmp_path), cv)
+    assert _colour(cv[0]) == "red" and drawn == []
