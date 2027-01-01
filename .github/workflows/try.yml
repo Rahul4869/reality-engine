@@ -1,0 +1,38 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p fonts out; for k in \"anton/Anton-Regular.ttf Anton-Regular.ttf\" \"inter/Inter%5Bopsz,wght%5D.ttf Inter-Bold.ttf\"; do set -- $k; curl -sfL --retry 4 --retry-all-errors -o fonts/$2 \"https://github.com/google/fonts/raw/main/ofl/$1\"; done; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > /dev/null 2>&1; export WI_FAKE=1 PYTHONUTF8=1; pip install -q pytest-xdist; python -m pytest -n 4 --dist loadfile -q --tb=short tests/test_flowplan_30dec.py tests/test_repair_hears_shorts.py tests/test_scenecut_26dec.py tests/test_comiccheck.py tests/test_k30_still.py tests/test_k30_machine.py tests/test_order10_1jan.py tests/test_k30_waits.py tests/test_k38c_music.py tests/test_k86.py tests/test_filmteaser_116.py tests/test_k30_mends.py tests/test_k85.py tests/test_k34b_orders.py tests/test_k33_private_paid.py tests/test_k20_picture.py tests/test_k43b_31dec.py tests/test_k57_31dec.py tests/test_k20_second.py tests/test_k42_craft_31dec.py tests/test_k38e_money.py tests/test_k38d_money.py tests/test_k30_wears.py tests/test_door_30dec.py tests/test_k33_r2.py tests/test_k30_exam.py tests/test_k38_painter.py tests/test_k44d_31dec.py > out/part0.txt 2>&1; rc=$?; tail -60 out/part0.txt; exit $rc'"
+          - "bash -c 'mkdir -p fonts out; for k in \"anton/Anton-Regular.ttf Anton-Regular.ttf\" \"inter/Inter%5Bopsz,wght%5D.ttf Inter-Bold.ttf\"; do set -- $k; curl -sfL --retry 4 --retry-all-errors -o fonts/$2 \"https://github.com/google/fonts/raw/main/ofl/$1\"; done; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > /dev/null 2>&1; export WI_FAKE=1 PYTHONUTF8=1; pip install -q pytest-xdist; python -m pytest -n 4 --dist loadfile -q --tb=short tests/test_k31_flow.py tests/test_job3_short_formats.py tests/test_k30_faces.py tests/test_filmteaser_1jan.py tests/test_m9_public_door.py tests/test_scenerules_1jan.py tests/test_k30_covers.py tests/test_recheck_e.py tests/test_k30_private.py tests/test_k30_letters.py tests/test_k38_music.py tests/test_k44b_31dec.py tests/test_k38_director.py tests/test_k43d_31dec.py tests/test_greatdeed_1jan.py tests/test_k33_deed.py tests/test_k42b_31dec.py tests/test_k43_flow_31dec.py tests/test_k49_skills.py tests/test_k33_wears.py tests/test_k44c_31dec.py tests/test_k30_public.py tests/test_k43c_31dec.py tests/test_k38_month.py tests/test_k33_r1.py tests/test_shortsound_real_2jan.py tests/test_k44_31dec.py > out/part1.txt 2>&1; rc=$?; tail -60 out/part1.txt; exit $rc'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
