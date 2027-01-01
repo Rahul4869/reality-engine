@@ -697,6 +697,13 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
         if row.get("state") == "fulled":
             return _lost(f"{what}: paid, file lost")
         if age_h > PIC_UNREADABLE_H and (not painted and pays is None or _fits(p, pays, full_usd * S("USD_INR", float))):
+            try:      # paid already: its answer is asked for once more by its id before anything is bought again
+                r2 = requests.get(GEM_BASE + bid, headers=headers, timeout=(10, 60)); j2 = (r2.json() or {}) if 200 <= r2.status_code < 300 else {}
+                raw2 = _pic_bytes(_pic_item(j2, custom))[0] if _pic_state(j2) == "JOB_STATE_SUCCEEDED" else None
+            except Exception: raw2 = None
+            if raw2:
+                log(f"picture batch {bid} for {label}: {what}, read once more after {age_h:.0f} h: its paid picture came, nothing is bought", "INFO", ep)
+                _pic_write(kind, path, raw2); _pic_mark(row, state="done"); return path
             log(f"picture batch {bid} for {label}: {what} after {age_h:.0f} h: ordered once more at full price", "WARN", ep)
             return _full()
         raise PictureLater(f"{label}: {what}", bid)
