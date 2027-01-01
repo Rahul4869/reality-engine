@@ -46,7 +46,8 @@ def test_a_part_of_a_long_film_without_a_word_of_mood_is_a_low_mystery(cell):
     p = SC.plan(s, c, t); assert p["parts"] and p["low"] == list(range(len(p["parts"]))) and "PLAYFUL" not in {m for _a, _b, m, _l in p["parts"]} and p["parts"][0][2] == "MYSTERY"
     glad = SC.plan(*film([{"face": "happy"}] * 45)); assert {m for _a, _b, m, _l in glad["parts"]} <= {"TENDER", "MYSTERY"}
     wish = film([{}] * 45); wish[0]["paper"] = {"kind": "WISH"}; assert "PLAYFUL" not in {m for _a, _b, m, _l in SC.plan(*wish)["parts"]}
-    cell("TRUE"); assert "PLAYFUL" in {m for _a, _b, m, _l in SC.plan(s, c, t)["parts"]}
+    cell("TRUE"); s["rows"][22:] = [{**r, "place": "hill"} for r in s["rows"][22:]]      # two parts: the last one is never playful (score.plan), on the old way too
+    assert [m for _a, _b, m, _l in SC.plan(s, c, t)["parts"]] == ["PLAYFUL", "EPIC"]
 
 
 def test_a_funny_part_of_12_seconds_has_no_music_and_its_own_sound_stands_nearer(cell):

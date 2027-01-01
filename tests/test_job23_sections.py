@@ -28,7 +28,7 @@ def test_five_named_tabs_and_home_holds_the_list_the_lines_and_four_tiles(monkey
     home = d["home"]
     order = [home.find(x) for x in ('class="hx-facts"', 'id="needs"', 'id="published"', 'id="hx-road"', 'id="hx-next"', 'id="hx-money"', 'id="hx-learned"', 'data-fold="info"')]
     assert -1 not in order and order == sorted(order), order      # 1 Jan 2027 (item 1882): is it running; what needs him; what went up; the road; what comes next; rupees; what it learned; then what he may like to know
-    assert re.findall(r'class="hx-fact[^"]*" data-go="([a-z]+)" data-anchor="([\w-]+)"', home) == [("home", "needs"), ("home", "hx-next"), ("home", "hx-road"), ("home", "hx-money")]      # four figures, each one tap from its part
+    assert re.findall(r'class="hx-fact[^"]*" data-go="([a-z]+)" data-anchor="([\w-]+)"', home) == [("home", "needs"), ("home", "hx-next"), ("home", "hx-road"), ("home", "hx-money")] * 2      # four figures, each one tap from its part (each view is dumped twice: as it shows, then opened: mission_control/render_check.mjs)
     assert re.search(r'data-go="settled" data-anchor="box"[^>]*>.*?Write to the pipeline', home, re.DOTALL)  # writing: one tap from Home
     assert 'id="box"' in d["settled"] and 'data-input="1"' in d["settled"]
     assert 'data-fold="plan"' in d["videos"] and 'id="goal"' not in d["videos"]                       # the plan goes to Videos
