@@ -17,6 +17,20 @@ class Judge(Desk):
         return {"rows": [dict({"row": k + 1, "ok": True, "good": 8, "deed": "full", "hit": 5, "goes_on": "both"}, **(self.say(len(self.questions), k + 1) or {})) for k in range(n)]}
 
 
+SHIPPED = PA.DEED_BELIEVED
+
+
+@pytest.fixture(autouse=True)
+def believed(monkeypatch): monkeypatch.setattr(PA, "DEED_BELIEVED", True)      # how it works once a proof says so; as it ships: the next test
+
+
+def test_as_it_ships_only_his_word_on_the_picture_counts(flowing, monkeypatch):
+    monkeypatch.setattr(PA, "DEED_BELIEVED", SHIPPED); assert SHIPPED is False      # a test that says True here needs a proof that says it first
+    p, script, wd = flowing(); d = Judge(wd, lambda q, r: {"ok": False, "good": 1, "why": "the lamp is gone"} if (q, r) == (1, 1) else {"deed": "no", "hit": 3, "goes_on": "none"}); known = PA.order(p, script, wd, d.take, d.ask, room=9.0)
+    assert "THE DEEDS" in d.questions[0] and len(d.lots) == 2 and [j["key"] for j in d.lots[1]] == [d.lots[0][0]["key"]]      # the question is the proven one; what vanished is made again, a deed he calls undone is not
+    assert len(known["views"]) == 8 and all(c["deed"] == "unjudged" and "hit" not in c and "goes_on" not in c for c in known["views"].values())
+
+
 @pytest.fixture(autouse=True)
 def moves(monkeypatch, request):
     """The stand-in of read() says how much moves from picture to picture, as the real one does."""

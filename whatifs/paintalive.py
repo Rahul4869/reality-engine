@@ -37,6 +37,8 @@ SHEET_ROWS, PICS, THUMB = 8, 4, (256, 144)
 BIG = (2 * THUMB[0], 2 * THUMB[1])            # a flowing scene's painting and its clip's last picture stand over the eight, in double size
 WEAK_MOST = 1                                 # so many scenes whose deed is not fully seen go along in a second start that is made anyway; none opens one of its own (a take is about USD 0.03, a start USD 0.48)
 STRIKE_MOVE_S, STRIKE_SAME_S = 1.0, 0.08      # the blow's sound goes to the second its deed strikes in the picture: so far at most, and not for less
+DEED_BELIEVED = False                         # his small proof on real clips (1 Jan 2027): what vanishes, appears or is another scene he saw 5 of 5 times and refused no sound clip, a deed that is not done only 2 of 4. So his "ok" counts;
+                                              # what he says of the deed, its second and its neighbour is asked (the question stays the proven one) and not used: no second start, no moved sound, no other neighbour comes of it. Each such clip says "unjudged"
 DEEDS = {"full": 2, "weak": 1, "no": 0}       # how much of its deed a clip shows; nobody said = it is not called weak, and "unjudged" stands on the film
 FLOW_PICS = 8                                 # a scene of up to 7.6 seconds (flowplan) is looked at in so many pictures, two rows of four
 HEAD = "A hand-drawn comic painting with bold ink outlines comes fully alive as big-budget feature animation. "
@@ -594,7 +596,7 @@ def look(rows, ep, ask=None, good=None):
         if good is not None and 0 < n <= len(rows):
             try: good[rows[n - 1][0]] = max(0, min(len(rows[n - 1][1]), int(r.get("good") or 0)))
             except (TypeError, ValueError): pass
-            if rows[n - 1][2].get("deed") and r.get("deed") in DEEDS:
+            if DEED_BELIEVED and rows[n - 1][2].get("deed") and r.get("deed") in DEEDS:
                 good.setdefault("deed", {})[rows[n - 1][0]] = r["deed"]
                 if r.get("goes_on") in ("before", "after", "both", "none"): good.setdefault("goes_on", {})[rows[n - 1][0]] = r["goes_on"]
                 if r["deed"] != "no" and isinstance(r.get("hit"), int) and 0 < r["hit"] <= len(rows[n - 1][1]): good.setdefault("hit", {})[rows[n - 1][0]] = r["hit"]
