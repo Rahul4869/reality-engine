@@ -1633,7 +1633,7 @@ SPINE = """STEP: THE SPINE. Find in the idea below the ONE great moment nobody f
  "gives_up": {"what": "what he loses for good, at most 12 words, with its number", "kind": "%(losses)s", "scene": its scene, "gets": "the person he gets instead"},
  "choice": {"could": "what would give him everything", "instead": "what he does", "own": "why the loss is his own"},
  "ways_out": [{"way": "how a viewer gets round the rule", "shut": "the picture that shuts it", "at": its second, at most 50}],
- "people": [{"name": "the hero first", "want": "what he wants", "habit": "one funny habit", "voice": "%(voices)s", "sex": "he or she", "i": true if the I, "moves": scene where it comes back and moves us}],
+ "people": [{"name": "the hero first", "want": "what he wants", "habit": "one funny habit", "voice": "%(voices)s", "sex": "he or she", "age": a number, "i": true if the I, "moves": scene where it comes back and moves us}],
  "carries": [{"bit": "what bit the hero in the first half", "bit_scene": its scene, "scene": one in the last quarter where it carries him}],
  "uses": [{"wish": "at most 12 words", "does": "what he does", "result": "SEEN at once", "scene": its scene, "place": "one word", "seen_by": "one|few|crowd|city"}],
  "send_on": {"line": "THE SEND-ON MOMENT: its one line, as said, at most 16 words", "who": "who does what then", "why": "why one sends it on", "answers": "what a friend types that this line answers, at most 12 words"},
@@ -1856,6 +1856,13 @@ DESC_ASK = "desc_hook: two sentences to open the text under the film, 60 to 150 
 SPINE_GOOD = " A spine stands when he gives up after the middle scene and no later scene holds the lost thing; the uses begin by scene 2, in 4 places or more, half of them seen by a crowd or a city, at most two seen by one, the widest audience again in the last third, no two wishes alike, never three scenes in a row without one; a stranger who reads only the scenes can tell the rule and the loss."
 DESC_ASK += SPINE_GOOD      # Q1: with DESC_ASK it reaches the spine's writer and its mender
 POWER_SPINE_ASK = '\nAlso "power": true if the wish is a power over people, things, time, nature or luck, else false.'      # 27 Dec 2026: asked only where the idea did not say it (an older row): the spine writer decides it then
+
+def child_speaks(idea, spine):
+    """What the storyteller is told when a child is in the story: our child's voice is made from a grown one and holds in short lines, and children talk so. "" = no child in sight."""
+    from whatifs import comicfilm as CF
+    small = any(CF.said_age(q) == "child" or q.get("child") is True for q in (spine or {}).get("people") or () if isinstance(q, dict)) or CF._CHILD.search(json.dumps({k: (idea or {}).get(k) for k in ("title", "told", "promise", "hero", "who")}))
+    return "A CHILD WHO SPEAKS: at most eight words at a time, plain and a little sideways, as children talk; never a speech, never a wise saying." if small else ""
+
 
 def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
     from whatifs import telling as TL
@@ -2492,7 +2499,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
                 if got2 is None: log(f"comic writing: the power plot goes on as mended: a judge's taste throws no idea away", "WARN", ep)      # JOB K17 C
                 else: spine, two = got2
     from whatifs import telling as TL
-    told = given or TL.tell(idea, spine, purse, ask, book) if given or TL.on() and (book.has("telling") or not book.has("act1")) else ""      # words written before the telling stay as they are
+    told = given or TL.tell(idea, spine, purse, ask, book, more=child_speaks(idea, spine)) if given or TL.on() and (book.has("telling") or not book.has("act1")) else ""      # words written before the telling stay as they are
     from whatifs.core import S as _S
     if not told and _S("PAINTED_ON", bool) and not book.has("act1"):      # NO OLD METHOD WHILE PAINTED: words already written stand (comicfilm drops them from a paper no film has begun)
         raise NotTold("telling: the reply could not be read twice (no story was told): while films are painted no paper is written line by line")
