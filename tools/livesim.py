@@ -295,6 +295,8 @@ class Life:
             kind = inputs.get("kind") or ""; g = "special-" + ("compilation" if kind == "compilation" else "film" if kind == "set" else "reel")
             h_ = inputs.get("rehearse") or ""; argv = ["special", "--kind", kind] + (["--rehearse"] if h_ == "true" else ["--rehearse", "--own", h_[4:]] if h_.startswith("own ") else ["--skip-wait"] if inputs.get("skip_wait") == "true" else []) if kind else ["special", "--kind", "special", "--if-due"]
             add("special", argv, g, self.special.get("short_min", 60), False, 170)
+        elif wf == "ownmove.yml":      # 1 Jan 2027: the machines that move our paintings, side by side as the file's own matrix says, each a job of its own
+            for k in self.flow(wf)["jobs"]["move"]["strategy"]["matrix"]["part"]: add("move", ["ownpart", str(inputs.get("film") or ""), str(k)], "", 60, False, 150)
         elif wf == "preprod.yml":
             add("due", ["preprod", "--check"], "", 10, True, 25, lambda job, code, out: T.queue(Job(r, "preprod", ["preprod"], "preprod", 330, lead=150)) if code != 0 or self.last_line(job) == "yes" else None)
         elif wf in ("learn.yml", "trends.yml", "brief.yml"): add("run", [wf[:-4]], "sheet-heavy", 30 if wf == "trends.yml" else 60, False, 120)
