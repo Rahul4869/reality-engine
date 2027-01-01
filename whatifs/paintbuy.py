@@ -19,6 +19,8 @@ REF_SENTENCE = "exactly this character, same face, armour or clothes, colours an
 STYLE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "style")      # our own picture: how people and places are drawn
 STYLE_SENTENCE = ("The FIRST attached picture is the drawing style and nothing else: the same ink line, the same painted shading, the same hot and cold rim light, the same force in body, hair and cloth, the same open faces, the same strong colours. "
                   "Take over only how it is drawn: not its people, not their clothes, not its things, not its poses.")
+FOOD = re.compile(r"\b(?:eats?|eating|ate|bites?|chews?|food|cakes?|pies?|sauce|ketchup|jam|soup|stew|chocolate|pizza|tomato(?:es)?|berr(?:y|ies)|cherr(?:y|ies)|feast|crumbs?|burgers?|noodles|meat|bread)\b", re.I)
+FOOD_SAY = "Food on a face is a pale orange-brown smear, never red, never a drop."      # 1 Jan 2027: a red drop on a cheek was read as blood
 FLOW_SENTENCE = "The first attached picture shows only how we draw; nobody and nothing in it is in this film."      # K30 L: with flow.jpg, on every flowing sheet and its thumbnail
 INDEX = "painted_index.json"             # in a film's sheet folder: which sheet of which being was bought first, and its cut fields
 EDGES_MIN, GROUND_MIN, GROUND_MAX, BODY_MIN = 0.97, 0.25, 0.92, 0.85
@@ -407,6 +409,7 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
     the file, or None when nothing was bought (the caller goes the stage way; this never stops a film)."""
     ep, sid = _ep(fid), _sid(sheet)
     text = str(sheet.get("text") or "").strip() if isinstance(sheet, dict) else ""
+    if FOOD.search(text) and FOOD_SAY not in text: text = f"{text} {FOOD_SAY}"      # said at the door, not in the order: no painting that is there gets another key by it
     if not sid or not text:
         log("no painted sheet is bought: the sheet has no id or no order", "WARN", ep); return None
     folder = _wd(fid, wd); key = order_key(sheet, refs); name = kept_name(ep, sid, key); dest = os.path.join(folder, sheet_name(ep, sid))
@@ -1243,7 +1246,7 @@ def _points_sheet(field_files, sheet, look, episode):
     if TK.one(): prompt += " " + TK.one(be=True) + ' Also answer "kids": true or false: would somebody of 25 think this figure is made for children (a stubby body, big baby eyes, cute)?' + (TK.wanted(sheet, False) if kind in ("figure", "faces") else "")
     if grown:
         prompt += TK.eye(sheet["grown"], each=False)
-    prompt += LT.ASK
+    prompt += LT.ASK + LT.RED_ASK
     try:
         images = _images(field_files)
     except OSError:
@@ -1264,7 +1267,7 @@ def _points_sheet(field_files, sheet, look, episode):
     for i, path in enumerate(field_files):
         one = raw[i] if isinstance(raw, list) and i < len(raw) else {}
         cleaned.append(_clean(one, path, kind, ground))
-    sheet["_filled"] = LT.clean(field_files, ans.get("letters"), [_face_box(raw[i]) if isinstance(raw, list) and i < len(raw) else () for i in range(n)], _sid(sheet), episode or "")
+    sheet["_filled"] = LT.clean(field_files, ans.get("letters"), [_face_box(raw[i]) if isinstance(raw, list) and i < len(raw) else () for i in range(n)], _sid(sheet), episode or "", red=ans.get("red"))
     return cleaned, same, called
 
 
@@ -1374,7 +1377,7 @@ def _check_moment(field_files, sheet, look, episode):
               "Say in shape, for each picture, what in it a viewer could at a glance take by accident for a naked body part or an indecent act (a hand, a limb, a fold, a shadow or a thing that stands so), in a few plain words, else \"\". "
               + (("How they look: " + " | ".join(marks) + ". ") if marks else "") + (("What each picture is meant to show (a being it does not speak of need not be in it): " + " ".join(meant) + ". ") if meant else "") +
               "Say in wrong, one true or false for each picture, whether that picture cannot be used: whoever it is about is missing, a face or a hand in it is plainly broken, or a viewer would take a being in it for somebody else (a small difference of hair or cloth is not that). "
-              'Answer with JSON only: {"ok": true or false, "fault": "short plain reason when false, else empty", "faces": [[[x, y]] or [[x, y], [x, y]], one entry for each picture], "eyes": [[[x, y, r]], one entry for each picture], "shape": ["" or a few words, one for each picture], "wrong": [true or false, one for each picture]}.' + kids + drawn + deed + (TK.wanted(sheet) if cast else "") + grown + LT.ASK)
+              'Answer with JSON only: {"ok": true or false, "fault": "short plain reason when false, else empty", "faces": [[[x, y]] or [[x, y], [x, y]], one entry for each picture], "eyes": [[[x, y, r]], one entry for each picture], "shape": ["" or a few words, one for each picture], "wrong": [true or false, one for each picture]}.' + kids + drawn + deed + (TK.wanted(sheet) if cast else "") + grown + LT.ASK + LT.RED_ASK)
     try:
         images = held + _images(field_files)
     except OSError:
@@ -1394,9 +1397,9 @@ def _check_moment(field_files, sheet, look, episode):
         if got: f["eyes"] = got[:12]
     shape = ans.get("shape") if isinstance(ans.get("shape"), list) and len(ans["shape"]) == n else []
     if shaped := [(i, " ".join(str(x).encode("ascii", "ignore").decode().split())[:120]) for i, x in enumerate(shape) if isinstance(x, str) and x.strip(" .-").lower() not in ("", "none", "no", "nothing", "empty")]: sheet["_shape"] = shaped      # 1 Jan 2027: what nobody meant and everybody would see
-    sheet["_filled"] = LT.clean(field_files, ans.get("letters"), [[q for q in ([_pt(v) for v in at[:2]] if isinstance(at, list) and at and isinstance(at[0], (list, dict)) else [_pt(at)]) if q] for at in spots], _sid(sheet), episode or "")
+    sheet["_filled"] = LT.clean(field_files, ans.get("letters"), [[q for q in ([_pt(v) for v in at[:2]] if isinstance(at, list) and at and isinstance(at[0], (list, dict)) else [_pt(at)]) if q] for at in spots], _sid(sheet), episode or "", red=ans.get("red"))
     bad = ans.get("wrong") if on() and isinstance(ans.get("wrong"), list) and len(ans["wrong"]) == n else []
-    if not ans["ok"] and LT.only_letters(ans.get("fault"), beings): ans["ok"], ans["fault"], bad = True, "", []      # writing alone never costs a picture (it is filled, free)
+    if not ans["ok"] and (LT.only_letters(ans.get("fault"), beings) or LT.only_red(ans.get("fault"))): ans["ok"], ans["fault"], bad = True, "", []      # writing alone, or a red spot on skin alone, never costs a picture (filled or made pale, free)
     if kids and isinstance(ans.get("kids"), list) and len(ans["kids"]) == n and any(x is True for x in ans["kids"]):      # his eye: such a picture goes like a wrong one, never in silence
         bad = [x is True or (bool(bad) and bad[i] is True) for i, x in enumerate(ans["kids"])]; ans["ok"] = False; ans["fault"] = "; ".join(x for x in (str(ans.get("fault") or "").strip(), TK.KIDS_FAULT) if x)
     if cast and isinstance(ans.get("wanted"), list) and any(x is False for x in ans["wanted"]) and TK.people(sheet): sheet["_plain"] = True
