@@ -17,7 +17,7 @@ VOICE_S = 50.0                  # so much of the film is spoken in one piece (st
 LOST_MOST = 3                   # so many pictures may stay without a faultless one: the picture before it is shown instead, from another side; never the first, a hero or a clip
 JOBS_MOST = 12                  # the jobs one long film gets
 GAP_H = 2.0                     # between two jobs of a set
-SCENE_AWAKE_H = 12.0      # ... and one in so many hours also while the eldest film never rests (two a day: three Shorts of each of twenty films are sixty a month)
+SCENE_AWAKE_H = 9.0      # ... and one in so many hours also while the eldest film never rests (up to 80 a month: three Shorts of each of 25 films are 75; with 12 hours the first Short of a film was cut a day after it)
 SCENE_TURN_H, TURN = 8.0, "sceneturn"      # while films in the making fill every job, a due scene Short gets one job in so many hours (three a day); TURN = its row on tab Stories
 REST_H = 24.0                   # after a job that found no money for the film
 ZOOM = {"whole": (1.0, 0.5), "left": (1.4, 0.36), "middle": (1.4, 0.5), "right": (1.4, 0.64)}      # a view: how near the camera stands, and where the middle of what it sees lies from left to right
