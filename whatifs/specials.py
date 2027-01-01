@@ -2,7 +2,7 @@
 from __future__ import annotations
 import hashlib, json, os, subprocess
 import numpy as np
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, scrub, SMALL, channel_name, CHANNEL_TOKEN
+from whatifs.core import cost_rows, S, log, store, iso, now_utc, parse_iso, FAKE, WORK, scrub, SMALL, channel_name, CHANNEL_TOKEN
 
 LOOK_SUFFIX = "cinematic, dramatic rim light, shallow depth of field, rich film colour, vertical 9:16 framing, no text"
 CAST_INTRO = [        # v10.2 (owner 2026-11-09: witty, set-driven, voiced): one comic beat per character in their own world, then the doors
@@ -50,7 +50,7 @@ def _vsize(): return (360, 640) if SMALL else (1080, 1920)
 def spent_this_month():
     """This month's spend on specials: every Cost_Log row of a special reel (episode id 'SP…': clips, pictures) plus the concept call (role 'special')."""
     mk = now_utc().strftime("%Y-%m"); tot = 0.0
-    for r in store().rows("Cost_Log"):
+    for r in cost_rows(store().rows("Cost_Log")):
         if r.get("basis") == "summary" or not str(r.get("ts", "")).startswith(mk): continue
         if str(r.get("episode_id") or "").startswith("SP") or str(r.get("role") or "") == "special":
             try: tot += float(r.get("inr") or 0)

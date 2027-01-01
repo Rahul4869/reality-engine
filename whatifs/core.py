@@ -2931,6 +2931,20 @@ def row_usd(r, rate=None) -> float:
         x = inr / (rate or booked_rate())(r.get("ts"))
         return x if x == x and abs(x) != float("inf") else 0.0
     except Exception: return 0.0
+def cost_rows(rows=None):
+    """Job 107 (4): the rows of tab Cost_Log as a STOP counts them, core._spend_base's rule: a row written twice under the same cid (its answer was lost and it
+    went again) counts once; every row without a cid counts, and a second purchase has a cid of its own. Asked by every sum that decides a stop: a film's
+    (comicfilm._spent, governor.trial_starts/_paid_for, storyrun.past_inr), a month's line (governor's funds and month_spend_of, specials.spent_this_month,
+    push.winner_spend), the month itself (_spend_base)."""
+    seen, out = set(), []
+    for r in (store().rows("Cost_Log") if rows is None else rows):
+        cid = str(r.get("cid") or "").strip()
+        if cid:
+            if cid in seen: continue
+            seen.add(cid)
+        out.append(r)
+    return out
+
 def _spend_base():
     if _base["v"] is not None and _base["v"].get("m", "") != now_utc().strftime("%Y-%m"): refresh_spend()      # JOB 14: the month turned inside this job - its rows are flushed and the new month is read again (never last month's spend as this month's; REVIEW1 B9)
     if _base["v"] is None:
