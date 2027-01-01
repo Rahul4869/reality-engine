@@ -3,3 +3,4 @@ BEFORE EACH JOB: git fetch, then git ls-remote for its branch. If a -wip branch 
 - DUET/JOB_120.md: START AT ONCE (added 11:35 UTC), before JOB_115; JOB_115 then from 13:15 UTC
 - DUET/JOB_116.md: START AT ONCE; last hour 11:45 UTC
 - DUET/JOB_115.md: from 13:15 UTC, the hostile reading of the third update; last hour 15:00 UTC
+- DUET/JOB_124.md: next, if nobody is at it (added 12:45 UTC); last hour 15:15 UTC
