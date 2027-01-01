@@ -39,6 +39,7 @@ OLD_STANDARDS = {
     "PAINT_SHEETS_MAX": ("14",),      # 30 Dec 2026: a flowing film (flowplan) has a painting for every scene of four seconds
     "PUBLIC_GAP_H": ("4",),
     "SHORTS_BESIDE_LONG": ("10", "20"),
+    "SHORTS_DAY_MOST": ("2",),      # 2 Jan 2027: three Shorts out of each film need three on one day
     "SCENE_SHORTS": ("2",),
     "SCENE_SHORTS_MONTH": ("20",),
     "SHORTS_PER_MONTH": ("8",),
