@@ -24,7 +24,7 @@ def test_the_second_one_made_while_the_first_waits_waits_too(roads):
 
 def _first_up(roads, monkeypatch, opened=False):
     CF.send(_film("SC1"), False, NOW); assert roads == [("upload", "private", None)]
-    DOOR.record("SC1", "pass", digest="sha-SC1"); monkeypatch.setattr(DOOR, "sent_digest", lambda fid, vid="": "sha-SC1")
+    sha = CF._tried("SC1")["sha"]; assert sha; DOOR.record("SC1", "pass", digest=sha)      # no stand-in for the door's sent row: a private upload left none, and no first film could ever open
     monkeypatch.setattr(PUB, "yt_status_full", lambda vid: {"privacyStatus": "public" if opened else "private"})
     dated = []; monkeypatch.setattr(PUB, "yt_schedule", lambda vid, at: dated.append((vid, at)) or True); return dated
 

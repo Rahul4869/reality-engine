@@ -4078,6 +4078,7 @@ def first_wait(now=None):
         try:
             stt = PUB.yt_status_full(vid) or {}
             if stt.get("privacyStatus") != "private" or parse_iso(stt.get("publishAt")): continue      # a person opened or dated it: it is theirs
+            if rec.get("sha") and not DOOR.sent_digest(fid, vid): DOOR.record_sent(fid, str(rec["sha"]), vid)      # 1 Jan 2027: a private upload wrote no sent row, so the door said "the pass is for another cut" for ever and no first film ever opened by itself (seen in the lives of tools/alone60.py)
             ok, why = DOOR.may_go_public(fid, FIRST_ROAD, None, KIND, now=now, vid=vid)
             if not ok: log(f"long film {fid} waited {h:g} hours as the first painted film and stays private: {why}", "INFO", fid); continue
             at = _next_free("", now + dt.timedelta(minutes=45), fid)
