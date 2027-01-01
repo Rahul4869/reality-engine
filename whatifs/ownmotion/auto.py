@@ -273,7 +273,7 @@ OUT = [int(v) for v in os.environ.get("OUT", "1280x720").split("x")]
 def main():
     D, n, out = sys.argv[1:4]; t0 = time.time(); s = Scene(D, n); rp = f"{os.path.splitext(out)[0]}.report.json"; rep = dict(name=n, movement=s.act, refused=s.why)
     if not s.act: json.dump(rep, open(rp, "w"), indent=1); print(n, "REFUSED:", s.why); return
-    st = Stage(*[int(v) for v in os.environ.get("SIZE", "1920x1080").split("x")]); rep["seconds"] = s.T; rep["cut"] = s.cut
+    st = Stage(*[int(v) for v in os.environ.get("SIZE", "1920x1080").split("x")]); rep["seconds"] = s.T; rep["cut"] = s.cut; rep["lands"] = None if s.act in ("still", "talk", "glide") else round(s.plan["at"] + .72 * s.plan["dur"], 2)      # where a sound belongs
     if out.endswith(".jpg"):
         F = [cv2.resize(s.frame(st, float(t)), (640, 360), interpolation=cv2.INTER_AREA) for t in sys.argv[4:]]
         while len(F) % 3: F.append(F[0] * 0)

@@ -131,7 +131,7 @@ def _job(words, **k): return {"key": "k", "first": "", "w": 1280, "h": 720, "sec
 
 
 def test_any_doubt_is_a_no(setting):
-    setting("OWN_MOVE_ON", "TRUE"); yes = {"A woman laughs.": "laugh", "He nods.": "nod", "She shouts to the far shore.": "talk", "The boy raises his hand.": "raise_hand", "He stares at the light, amazed.": "look", "The boat drifts over the lake.": "glide", "She trembles and holds on.": "hold"}
+    setting("OWN_MOVE_ON", "TRUE"); yes = {"A woman laughs.": "laugh", "He nods.": "nod", "She shouts to the far shore.": "talk", "The boy raises his hand.": "raise_hand", "He stares at the light, amazed.": "look", "The boat drifts over the lake.": "glide", "Her mouth falls open, huge eyes on the light.": "still", "He watches as the breath climbs, like a runner who falls behind.": "look", "The men fall silent and stare.": "look", "She trembles and holds on.": "hold"}
     for w, k in yes.items(): assert OM.can(_job(w)) == k, w
     for w in ("He throws the stone.", "She falls.", "He runs to the door.", "He hugs her.", "They wrestle.", "She grabs the rope.", "He turns around and walks away.", "He hits the wall.", ""): assert OM.can(_job(w)) == "", w
     assert OM.can(_job("She laughs.", secs=1.5)) == OM.can(_job("She laughs.", secs=11)) == OM.can(_job("She laughs.", w=720, h=1280)) == ""
@@ -207,7 +207,7 @@ def test_machines_that_do_not_start_and_an_eye_that_is_blind_cost_the_film_nothi
 
 
 def test_one_film_asks_for_no_more_than_its_rupees_and_its_number(store, tmp_path, setting, monkeypatch):
-    asked = []; jobs = _jobs(tmp_path, 5); monkeypatch.setattr(OM, "ASK_FILM_INR", 2 * OM.ASK_INR); OM.make(jobs, {"id": "F"}, str(tmp_path / "a"), lambda *a: asked.append(1) or None, lambda: True); assert len(asked) == 2
+    asked = []; jobs = _jobs(tmp_path, 5); setting("OWN_MOVE_ASK_INR", "2"); OM.make(jobs, {"id": "F"}, str(tmp_path / "a"), lambda *a: asked.append(1) or None, lambda: True); assert len(asked) == 2
     setting("OWN_MOVE_SCENES", "1"); asked.clear(); OM.make(jobs, {"id": "F"}, str(tmp_path / "b"), lambda *a: asked.append(1) or None, lambda: True); assert len(asked) == 1
 
 

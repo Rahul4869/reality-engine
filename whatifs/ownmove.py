@@ -4,6 +4,9 @@
 # THE WAY. can() reads the order's own words and costs nothing. make() asks the cheap eye ONE question a painting (ownmotion/ask.py: who is where, in numbers), ownmotion/find.py checks every number, and the
 # scenes that pass are drawn by .github/workflows/ownmove.yml, MACHINES machines side by side, each scene kept in Drive the moment it is done. The film's own job waits for them as long as it can afford; what is
 # not home by then goes to the next maker, and a later visit finds it. ownmotion/auto.py looks at its own pictures beside the painting and refuses what has lost its beauty.
+# THE SOUND OF ITS SCENES (two listeners, 1 Jan 2027; for whoever lays the sound): every deed's second stands in the scene's row under "lands". A blow there is as loud as the voice, never louder, and has body between 120 and
+# 400 Hz, because a phone plays nothing deeper: a thud made of deep bass alone was noticed by nobody. Water that is hit has a full splash over the blow, not a hollow knock. Under a voice that goes on over a still
+# place lies always the place itself (wind, sea, wood, a room), never silence. What stands nearest is heard: planks, ropes, chains, cloth. No comic spring, whistle or boing on a great or serious deed.
 from __future__ import annotations
 import hashlib, json, os, re, subprocess, sys, time
 
@@ -14,7 +17,7 @@ MACHINES = 4                       # ownmove.yml's machines
 LEAST_S, MOST_S = 2.5, 8.0         # shorter is over before a face has changed; longer holds one painting too long
 KEEP_MIN, POLL_S = 35, 30          # what the film's job must still have after the wait: the next makers are asked then, and the film is drawn
 AT_ONCE, ONE_MOST_S = 4, 1500     # so many scenes one machine cuts and draws side by side; and where a drawing is hanging
-ASK_INR, ASK_FILM_INR = 0.6, 30.0  # one question to the cheap eye at most, and all of one film's
+ASK_INR = 1.0                      # one question to the cheap eye, about: a picture and 6,000 letters in, some 900 words of numbers out
 SYSTEM = "You measure paintings for an animation program. You answer with exact numbers, as JSON only."
 # The models that find and fill, each free for a channel that earns: code and weights Apache-2.0 (SAM 2.1, LaMa, Depth Anything V2 in its size Small) and BSD-3 (Real-ESRGAN), read on their makers' pages 1 Jan 2027.
 _HF = "https://huggingface.co/{}/resolve/{}/{}".format
@@ -39,7 +42,7 @@ MOVES = [(re.compile(t, re.I), k) for t, k in (
     (r"\b(?:looks?|stares?|glances?|watch\w*|turns? (?:the |his |her |its )?(?:head|eyes|face)|eyes? (?:widen|narrow|open)\w*|blinks?|frowns?|smiles?|grins?|smirks?|listens?|sees?|notices?|gasps?|breathes?|peers?|squints?|glares?|freez\w+|presses|clench\w+|narrow\w*|raises? (?:the|his|her) eyes?|eyebrows?|eyelids?|(?:shuts?|opens?|lowers?|lifts?|raises?) (?:the|his|her|their) (?:\w+ )?(?:eyes?|head|chin|mouth))\b", "look"),
     (r"\b(?:slides?|glides?|drifts?|floats?|rolls?|creeps?|sails?|rushes|roars|shoots)\b", "glide"))]
 # what the eye would refuse anyway, so that no question is paid for it: a hand that changes what it holds, a body that goes
-MORE_NO = re.compile(r"\b(?:rolls?|lunges?|steps?|stepping|folds? (?:his|her|the)|slips?|clos(?:es|ing) (?:round|around)|tears?|wraps?|wip(?:es|ing)|cuts?|folds|digs?|squats?|crouches|kneels? down|swerv\w+|shoves?|scoops?|unfolds?|flips?|pours?|opens? (?:the|a) (?:door|box|bag|lid)|puts?|picks?|lays?|sets? down|takes? (?:hold|off|out|up)|lets? go|rises? (?:half|to|over|off))\b", re.I)
+MORE_NO = re.compile(r"\b(?:rolls?|lunges?|yanks?|rips?|heaves?|hauls?|hammers?|rams?|ties|buckles|tightens?|skids?|ducks?|hops?|kneels?|thumps?|slams?|crash\w*|surges?|dives?|bumps?|slews?|flings?|fl(?:y|ies) (?:back|off|up)|hangs? up|shakes? the|sets (?:a|his|her|it)|pulls? (?:a|the|his|her|it)|pushes? (?:the|one|on|it)|steps?|stepping|folds? (?:his|her|the)|slips?|clos(?:es|ing) (?:round|around)|tears?|wraps?|wip(?:es|ing)|cuts?|folds|digs?|squats?|crouches|kneels? down|swerv\w+|shoves?|scoops?|unfolds?|flips?|pours?|opens? (?:the|a) (?:door|box|bag|lid)|puts?|picks?|lays?|sets? down|takes? (?:hold|off|out|up)|lets? go|rises? (?:half|to|over|off))\b", re.I)
 
 
 def on():
@@ -52,7 +55,8 @@ def _cell(name, low, high, other):
     except (TypeError, ValueError, KeyError): return other
 
 
-def scenes_most(): return _cell("OWN_MOVE_SCENES", 0, 120, 40)
+def scenes_most(): return _cell("OWN_MOVE_SCENES", 0, 200, 120)
+def ask_most(): return _cell("OWN_MOVE_ASK_INR", 0, 200, 30)
 def wait_most(): return _cell("OWN_MOVE_WAIT_MIN", 0, 50, 40)
 
 
@@ -73,13 +77,14 @@ def seconds(j): return float(j.get("for") or j.get("secs") or 0)
 
 
 def can(j):
-    """The name of the tested movement that carries this scene's deed, or "". It reads words only and costs nothing; an answer of the eye that is already there is checked as well. Any doubt is a no."""
+    """The name of the tested movement that carries this scene's deed, or "". It reads words only and costs nothing: it keeps away what surely is no scene for us.
+    The eye in make() decides the rest (ask.py: a wrong yes is worse than a no); an answer of it that is already there is checked here."""
     if not on() or not LEAST_S <= seconds(j) <= MOST_S or float(j.get("h") or 0) > float(j.get("w") or 1): return ""      # the phone's upright pictures are not proven
     _a, F = _engine(); t = deed(j); seen = j.get("seen") or {}
     if not t.strip(): return ""
     if sum(bool(x.get("near")) for x in seen.get("people") or []) > 5: return ""
-    k = next((k for rx, k in MOVES if rx.search(t)), "" if seen.get("people") or not j.get("seen") else "still")
-    m = F.NEVER.search(t) or MORE_NO.search(t)
+    k = next((k for rx, k in MOVES if rx.search(t)), "still")      # no body's verb at all: a face, a light, a thing at rest; the eye says which
+    m = F.NEVER.search(F.plain(t)) or MORE_NO.search(F.plain(t))
     if m and not (k == "draw_close" and re.match(r"hug|embrac|pull", m[0], re.I) or k == "glide" and m[0].lower().startswith("roll")): return ""
     if k == "glide" and re.search(r"\b(?:legs?|feet|arms?|hands?|fingers?|back|chin)\b", t, re.I): return ""      # somebody slides, not a thing
     if k and isinstance(j.get("eye"), dict): k = F.check(json.loads(json.dumps(j["eye"])), t)[0]
@@ -126,7 +131,7 @@ def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time):
     from whatifs import builds as BLD, setfilm as SF, shorts2 as SH
     if not on(): return {}
     d = os.path.join(wd, "own"); os.makedirs(d, exist_ok=True); rows = SF._rows(p); names, todo, no, spent, earlier = {}, [], {}, 0.0, None
-    for j in [j for j in jobs if can(j)][:scenes_most()]:
+    for j in sorted((j for j in jobs if can(j)), key=lambda j: can(j) == "still")[:scenes_most()]:      # whose deed is named goes first
         try:
             n = name_of(j); note = json.loads((rows.get(n) or {}).get("json") or "{}")
             if note.get("refused"): no[j["key"]] = note["refused"]; continue
@@ -135,7 +140,7 @@ def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time):
             if earlier is None: earlier = set(SF._back(p, wd, "own_ask") and os.listdir(d)) if "own_ask" in rows else set()
             im = _hand_over(j, n, d)
             if n + ".eye.json" in earlier: todo.append(n); continue      # asked at an earlier visit whose machines did not come to it
-            if spent + ASK_INR > ASK_FILM_INR: names.pop(j["key"]); continue
+            if spent + ASK_INR > ask_most(): names.pop(j["key"]); continue
             spent += ASK_INR; eye, why = _asked(j, im, p, ask)
             if eye is None: names.pop(j["key"]); no[j["key"]] = why; continue
             with open(os.path.join(d, n + ".eye.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(eye, f)
@@ -182,7 +187,7 @@ def part(film, k, draw=None, now=None):
         try:
             for n, rep in (draw or drawn)(d, lot, w) if lot else ():
                 there = not rep.get("refused") and os.path.isfile(os.path.join(d, n + ".mp4")); made += there
-                SF._store(p, n, wd, [f"own/{n}.mp4"] if there else [], {"file": n + ".mp4", "by": rep.get("movement"), "s": rep.get("draw_s")} if there else {"refused": str(rep.get("refused") or "no clip came")[:160]})
+                SF._store(p, n, wd, [f"own/{n}.mp4"] if there else [], {"file": n + ".mp4", "by": rep.get("movement"), "s": rep.get("draw_s"), "lands": rep.get("lands")} if there else {"refused": str(rep.get("refused") or "no clip came")[:160]})
         except Exception as e: log(f"own movement: a lot of {p['id']} was not finished ({type(e).__name__}: {scrub(e)[:120]})", "WARN", p["id"])
     bad = len([n for n in mine if n not in SF._rows(p)]); log(f"own movement: {p['id']} machine {k}: {made} scenes drawn, {bad} failed", "INFO", p["id"]); return {"ok": not bad, "made": made, "failed": bad}
 
