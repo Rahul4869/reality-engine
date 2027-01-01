@@ -32,7 +32,7 @@ WAVE = {"k": "wave", "at": [.5, .8], "r": [.5, .2], "core": .4, "amp": .004, "f"
 
 def test_a_horizon_stays_straight_beside_the_sea_and_its_own_ripples_go_on():
     y = .66 * A; p = plan(acts=[dict(WAVE)]); MR.bound_waves(p, [[.1, y, .9, y]]); a = p["shots"][0]["acts"][0]
-    assert max(a["amp"] * MR._weight(a, .1 + .8 * i / 40, y, A) for i in range(41)) * 1.5 * 1920 <= MR.LINE_PX + .05 and a["amp"] > 0
+    assert max(a["amp"] * MR._weight(a, .1 + .8 * i / 40, y, A) for i in range(41)) * 1.5 * 1920 <= MR.LINE_PX + .05 and a["amp"] == WAVE["amp"] and a["at"][1] - a["r"][1] / A > .65      # the sea begins under it, as lively as before
     p = plan(acts=[dict(WAVE)]); MR.bound_waves(p, [[.45, .8 * A, .55, .8 * A]]); assert p["shots"][0]["acts"][0] == WAVE      # a short line is the water itself
 
 
