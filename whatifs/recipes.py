@@ -99,7 +99,7 @@ ORDER = (
     "- id: painting id string.\n"
     "- ok: true if usable, else false with one fault word from FAULTS.\n"
     "- fault: \"\" or one of doubled, missing_person, wrong_clothes, bad_face, bad_hands, broken, off_scene, text_smear, dark, indecent.\n"
-    "- heads: [{\"who\":\"A\",\"at\":[x,y],\"r\":r,\"mouth\":[x,y,r]|null,\"child\":false}] (at most 6; main subject first; leave out a face that is only a shape under water or in the dark).\n"
+    "- heads: [{\"who\":\"A\",\"at\":[x,y],\"r\":r,\"mouth\":[x,y,r]|null,\"lips\":[x,y,r]|null,\"child\":false}] (mouth: one that is painted open; lips: the line of one that is painted shut, r half its length; both null where it is hidden; at most 6; main subject first; leave out a face that is only a shape under water or in the dark).\n"
     "- hands: [[x,y,r]] (up to 4 moving hands).\n"
     "- does: [{\"who\":\"A\",\"how\":\"raise\",\"hand\":[x,y,r],\"joint\":[x,y]}] (1 or 2, the main one first: the hand that acts at the land word and the elbow or shoulder it turns about; "
     "how is one of raise, lower, close, push, pull, hold, step; hold = carries or withstands a weight, step = is thrown or steps back; nobody's hand in sight: hand null).\n"
@@ -154,6 +154,7 @@ SCHEMA = {
                                         {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
                                     ]
                                 },
+                                "lips": {"anyOf": [{"type": "null"}, {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}]},
                                 "child": {"type": "boolean"},
                             },
                         },
@@ -365,7 +366,9 @@ def _norm_head(raw, idx=0):
     age = raw.get("age")
     child = bool(raw.get("child") or raw.get("minor")) or (_is_num(age) and float(age) < 18)
     who = str(raw.get("who") or f"P{idx + 1}").strip() or f"P{idx + 1}"
-    return {"who": who, "at": [round(x, 4), round(y, 4)], "r": r, "mouth": mouth, "speaks": speaks, "child": child}
+    lips = None if mouth else _norm_circle(raw.get("lips"), default_r=max(0.004, r * 0.2), lo=0.002, hi=0.1)
+    lips = lips if lips and math.hypot(lips[0] - x, (lips[1] - y) / 1.3) < 1.3 * r else None      # a mouth is on its face
+    return {"who": who, "at": [round(x, 4), round(y, 4)], "r": r, "mouth": mouth, **({"lips": lips} if lips else {}), "speaks": speaks, "child": child}
 
 
 def _clean_does(raw):
@@ -2210,6 +2213,18 @@ def _enforce_mouths(acts, heads, shot_t0, shot_t1):
     return out
 
 
+def _says(shots, secs, heads):
+    """Somebody whose mouth is painted shut and who speaks opens it: drawn by the engine, as wide as the real voice is loud (by beats where no voice is at hand)."""
+    for i, s in enumerate(shots):
+        st, en = s["at"], shots[i + 1]["at"] if i + 1 < len(shots) else secs
+        for h in heads:
+            for sp in (h.get("speaks") or ()) if h.get("lips") else ():
+                a, b = max(st, float(sp[0])), min(en, float(sp[1]))
+                if b - a > 0.06:
+                    said = str(h.get("voice") or "")[int(round(a * 24)):int(round(b * 24)) + 1]
+                    s.setdefault("say", []).append({"at": h["lips"], "w": ["said", round(a - st, 3), round(b - st, 3), said] if len(said) > 2 else ["talk", round(a - st, 3), round(b - st, 3)]})
+
+
 def _cap_flashes(shots, starts):
     """Law 10: at most FLASH_MAX_PER_S (3) flashes in any rolling 1.0 s window across the scene."""
     kept_times = []
@@ -3098,6 +3113,7 @@ def plan(scene, answer, last=(), last_dirs=()):
     _going(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), quiet)
     _dims(shots, secs, places, _asp(tall))
     _reasons(shots, secs, places["heads"], lands)
+    _says(shots, secs, places["heads"])
     _dressed(shots, secs, places, ans.get("air"), quiet, sid, _asp(tall))
 
     heads_out = [

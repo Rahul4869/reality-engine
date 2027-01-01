@@ -102,7 +102,7 @@ def _looks(j, eye, wd):
         if n == 0: cv2.imwrite(os.path.join(wd, j["still"]), cv2.resize(im[:, a:a + round(ww * w)], (OM.H, OM.W), interpolation=cv2.INTER_CUBIC))      # and where no clip comes home, the standing picture shows somebody too
         inside = lambda x, r=0.0: x0 - r * .5 <= x <= x0 + ww + r * .5; X = lambda x: round((x - x0) / ww, 4); seen = None
         if isinstance(eye, dict):
-            seen = {**eye, "heads": [{**q, "at": [X(q["at"][0]), q["at"][1]], "r": round(q["r"] / ww, 4), "mouth": [X(q["mouth"][0]), q["mouth"][1], round(q["mouth"][2] / ww, 4)] if q.get("mouth") else None} for q in eye.get("heads") or [] if inside(q["at"][0])]}
+            seen = {**eye, "heads": [{**q, "at": [X(q["at"][0]), q["at"][1]], "r": round(q["r"] / ww, 4), **({"lips": [X(q["lips"][0]), q["lips"][1], round(q["lips"][2] / ww, 4)]} if q.get("lips") else {}), "mouth": [X(q["mouth"][0]), q["mouth"][1], round(q["mouth"][2] / ww, 4)] if q.get("mouth") else None} for q in eye.get("heads") or [] if inside(q["at"][0])]}
             for k in ("hands", "hangs", "lights", "floats"): seen[k] = [[X(q[0]), q[1], round(q[2] / ww, 4), *q[3:]] for q in eye.get(k) or [] if isinstance(q, (list, tuple)) and len(q) > 2 and inside(q[0])]
             if eye.get("leftover"): q = eye["leftover"]; seen.pop("leftover"); seen.update({"leftover": [X(q[0]), q[1], round(q[2] / ww, 4)]} if x0 - q[2] < q[0] < x0 + ww + q[2] else {})
             seen["water"] = []

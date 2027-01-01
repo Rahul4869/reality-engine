@@ -131,6 +131,27 @@ def birds(o, fx, seen, v, t, W, A):
     return o
 
 
+def open_of(w, t):
+    """How wide a drawn mouth is open at second t: 0 shut, 1 wide. Shut outside its words and between them."""
+    if not w[1]<=t<w[2]: return 0.0
+    env=sm1((t-w[1]+.04)/.06)*sm1((w[2]-t)/.08)
+    if w[0]=="said": return env*min(1.0,max(0.0,1-k_of(w,t)/max(.02,env)))
+    return env*(.5+.5*math.sin(t*2*math.pi*4.3+math.sin(t*9.1)*1.4))
+
+
+def said_open(im, A, at, wide):
+    """A mouth that was painted shut, drawn open over its own line: ink, a dark inside, a tongue. wide = 0 to 1. Gives back what stood there, so that the painting is whole again after the picture."""
+    w = im.shape[1]; x, y, r = at[0] * w, at[1] * w * A, max(3.0, at[2] * w); rx, ry = r * (.62 + .25 * wide), r * (.22 + .78 * wide); ink = max(1.5, r * .17)
+    x0, x1, y0, y1 = (int(v) for v in (max(0, x - r * 1.5), min(w, x + r * 1.5) + 1, max(0, y - r * 1.5), min(im.shape[0], y + r * 1.5) + 1)); part = im[y0:y1, x0:x1]; was = part.copy()
+    if part.size == 0: return None
+    f = 16; c = (int((x - x0) * f), int((y + ry * .35 - y0) * f)); ax = lambda a, b: (max(1, int(a * f)), max(1, int(b * f)))
+    cv2.ellipse(part, c, ax(rx + ink, ry + ink), 0, 0, 360, (14, 10, 16), -1, cv2.LINE_AA, 4); cv2.ellipse(part, c, ax(rx, ry), 0, 0, 360, (30, 18, 26), -1, cv2.LINE_AA, 4)
+    if wide > .3:
+        m = np.zeros(part.shape[:2], np.uint8); cv2.ellipse(m, c, ax(rx, ry), 0, 0, 360, 255, -1, cv2.LINE_AA, 4); t = np.zeros_like(m); cv2.ellipse(t, (c[0], c[1] + int(ry * .75 * f)), ax(rx * .72, ry * .6), 0, 0, 360, 255, -1, cv2.LINE_AA, 4)
+        m = (np.minimum(m, t).astype(np.float32) / 255)[..., None]; part[:] = (part * (1 - m) + np.float32([100, 92, 248]) * m).astype(np.uint8)
+    return y0, y1, x0, x1, was
+
+
 class Drawing:
     """One scene's drawing: its size, its pictures a second, its painting and who stands in it."""
     gr = 2      # the places are reckoned for every second point and filled in between
@@ -264,7 +285,10 @@ class Drawing:
             u=min(1,max(0,tt*FP/max(1,N-1))); v=view(s,u,tt,n,W/H); e=o.get("hand",1)*.0022/v["z"]**.5; v["cx"]+=e*noise(tt*.9,3); v["cy"]+=e*noise(tt*.9,8); v["r"]+=.12*o.get("hand",1)*noise(tt*.7,5); return v
         H_=[float(h[0]) for h in o.get("hits") or []]; lo,hi=max([h for h in H_ if h<=t+1e-6],default=-9),min([h for h in H_ if h>t+1e-6],default=1e9); within=lambda q:min(hi-1e-4,max(lo,q))      # a picture never mixes the moment before a blow with the moment after it: brows and mouth would stand double
         v=at(t); w=at(within(t+.5/FP)); w0=at(within(t-.5/FP)); fast=max(abs(w["cx"]-w0["cx"])*v["z"]*W,abs(w["cy"]-w0["cy"])*v["z"]*W,abs(w["z"]/w0["z"]-1)*W/2); sub=1 if fast<5 else min(24,math.ceil(fast*.5/(2*W/1920)));  # as many copies as the speed needs: never two more than 2 pixels apart, or a viewer sees double lines
-        acc=None; to=o.get("to")
+        acc=None; to=o.get("to"); mouths=[]
+        for q in o.get("say",[]) if not(to and t>=to["t"]) else []:
+            tq=n//2*2/FP; wide=open_of(q["w"],tq)      # a drawn mouth changes every second picture
+            if wide>.12: mouths.append(said_open(im,A,q["at"],wide))
         for i in range(sub):
             tt=within(t+(i-(sub-1)/2)/sub*.5/FP); vv=at(tt) if sub>1 else v; gx,gy=grid(vv,d); bx,by=bend(gx,gy,o.get("acts",[]),tt,A,self.heads); up=lambda m,s:cv2.resize(m,(W,H),interpolation=cv2.INTER_LINEAR)*s
             g=cv2.remap(im,up(bx,im.shape[1]),up(by,im.shape[1]),cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT)
@@ -276,6 +300,7 @@ class Drawing:
                     else: e=gx+.18*gy-1.25*u+.02*np.sin(gy*60+tt*20)
                     m=1-sm((e+.012)/.024); g=(g*(1-up(m,1)[...,None])+g2*up(m,1)[...,None]).astype(np.uint8); rim=np.exp(-(e/.016)**2)*(1-u*.5); c=to.get("col",(255,226,150)); g=cv2.add(g,np.clip(up(rim,1)[...,None]*np.float32([c[2],c[1],c[0]]),0,255).astype(np.uint8))
             acc=g.astype(np.float32) if acc is None else acc+g
+        for y0,y1,x0,x1,was in [q for q in mouths[::-1] if q]: im[y0:y1,x0:x1]=was
         g=(acc/sub).astype(np.uint8) if sub>1 else g; w=o.get("whip",0)
         if w and t<.17: l=int(w*W/1920*(1-t/.17))|1; g=cv2.blur(g,(l,1) if o.get("dir","x")=="x" else (1,l)) if l>2 else g
         fx=list(o.get("fx",[]))
