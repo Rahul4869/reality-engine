@@ -3,6 +3,12 @@ import os, subprocess
 
 import numpy as np
 
+from tests.test_paintfilm_28dec import road, clean_paint      # noqa: F401 (fixtures of the painted road, for point 4)
+from whatifs import comicfilm as _CF
+_MUSIC = [_CF.music]
+import importlib as _il
+_CC = [_il.import_module("whatifs.comiccheck")]
+
 
 def _clip(path, colour, secs, sound=False):
     """A small clip of one colour at 30 frames a second (with a quiet sound when asked)."""
@@ -51,3 +57,27 @@ def test_a_still_covers_words_keep_off_the_face_the_moving_clip_shows():
     b = ImageDraw.Draw(im).textbbox((x, y), words, font=font, stroke_width=12)
     hx, hy, hr = .21 * 1920, .14 * 1080, .08 * 1080
     assert not (b[0] - hr < hx < b[2] + hr and b[1] - hr < hy < b[3] + hr), ("the words lie on the face the clip shows", b)
+
+
+# 4. A long film's end: after its last word the sound goes out over the tail (paintfilm.music_goes); the filler of holes never lays the place's sound back into that fade (the walk: -27 dB to the last frame, then cut off)
+def test_a_long_films_sound_goes_out_at_its_end_and_is_not_filled_again(road, monkeypatch):
+    import json, soundfile as sf
+    from tests import test_paintfilm_28dec as PT
+    from whatifs import comicfilm as CF, paintfilm as PF
+    monkeypatch.setattr(CF, "music", _MUSIC[0])      # the film's own music, as it ships (the painted road's fixture silences it)
+    import sys, whatifs
+    monkeypatch.setitem(sys.modules, "whatifs.comiccheck", _CC[0]); monkeypatch.setattr(whatifs, "comiccheck", _CC[0], raising=False)      # the real filler of holes (the fixture's stand-in check has none)
+    monkeypatch.setattr(_CC[0], "verdict", lambda rec, path=None, *a, **k: ("pass", {"why": "", "faults": [], "mend": [], "not_checked": []}))
+    script = PT.script_of(PT.lines9())
+    for r in script["rows"]: r["set"] = "street"      # a place whose own sound we keep: the filler has something to lay into a hole
+    p = PT.seed("SCPF122END", road.wd, script)
+    try: CF.make(p, road.wd, PT.NOW, have={"script": {}})
+    except CF.Waits: pass
+    CF.make(p, road.wd, PT.NOW)
+    script = json.load(open(os.path.join(road.wd, "script.json"))); v = json.load(open(os.path.join(road.wd, "voice.json")))
+    assert PF.tail_to(script), "the film has no tail"
+    x, r = sf.read(os.path.join(road.wd, "mix.wav"), dtype="float64", always_2d=True); m = x.mean(1)
+    last = float(np.sqrt(np.mean(m[-int(.3 * r):] ** 2))); word = PF._last_word(v); after = m[int((word + .3) * r):int((word + 1.3) * r)]
+    level = float(np.sqrt(np.mean(after ** 2)))
+    assert level > 1e-4, "nothing lies under the tail"
+    assert last <= level * 10 ** (-18 / 20), (20 * np.log10(last + 1e-12), 20 * np.log10(level + 1e-12))
