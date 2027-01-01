@@ -767,7 +767,7 @@ def month_plan(n_long=20, n_short=20, top=None, now=None):
 
 def month_counted(top=None, now=None):
     """The month the plan really runs, for the page: the count of long films is the planner's own (governor.long_kept) at its price of a painted, moving film (governor.long_price), their paid machine
-    as it sums it (paintalive.month_inr), the Shorts from the films' scenes, and the month's other lines. Never over the top: the Shorts give way first, then a film. A Short never costs a film."""
+    as it sums it (paintalive.month_inr), the Shorts from the films' scenes, and the month's other lines. Never over the top: the Shorts give way first, then a film. In the month as it is lived the films' Shorts can cost it a film or two (1 Jan 2027, decided)."""
     import datetime as _dt
     from whatifs import governor as G, paintalive as PA, scenecut as SC
     now = (now or now_utc()).replace(day=1, hour=12, minute=0, second=0, microsecond=0); top = month_top(now) if top is None else int(top)
@@ -856,7 +856,7 @@ def month_money_text(top=None, now=None):
     A("")
     A(f"At the top the plan stands with {plan['n_long']} long films and {plan['n_short']} Shorts"
       + (f"; what gave way: {', '.join(plan['cuts'])}." if plan["cuts"] else "; nothing had to give way."))
-    A("The long films have the month's money and the machine's free dollars first. Then one Short for each long film, staged anew with its own upright paintings, and moved by what no long film needs of the machine or by our own movement; further Shorts only from what is left, and never a still one. A Short never costs a film; where nothing is left that could move it, it waits.")
+    A("The long films have the month's money and the machine's free dollars first. Then one Short for each long film, staged anew with its own upright paintings, and moved by what no long film needs of the machine or by our own movement; further Shorts only from what is left, and never a still one. Every film is to have its three Shorts, also where the month then holds one or two long films fewer; where nothing is left that could move a Short, it waits.")
     for k, inr, usd, stop in plan["held"]:
         A(f"Film {k} is held back by " + (" and ".join(([f"Rs {inr:,.0f} the month lacks"] if inr > 0.5 else []) + ([f"{usd:.1f} dollars of the machine, whose scenes would be bought elsewhere (they stand in those rupees)"] if usd > 0 else []) + ([] if stop else ["its own stop, which would not hold"])) or "the count of films a month or a week") + ".")
     A("")

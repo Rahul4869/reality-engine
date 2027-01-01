@@ -83,7 +83,7 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 ## What gives way first when it gets tight
 
 At the top the plan stands with 14 long films and 42 Shorts; what gave way: long films.
-The long films have the month's money and the machine's free dollars first. Then one Short for each long film, staged anew with its own upright paintings, and moved by what no long film needs of the machine or by our own movement; further Shorts only from what is left, and never a still one. A Short never costs a film; where nothing is left that could move it, it waits.
+The long films have the month's money and the machine's free dollars first. Then one Short for each long film, staged anew with its own upright paintings, and moved by what no long film needs of the machine or by our own movement; further Shorts only from what is left, and never a still one. Every film is to have its three Shorts, also where the month then holds one or two long films fewer; where nothing is left that could move a Short, it waits.
 Film 15 is held back by Rs 207 the month lacks.
 Film 16 is held back by Rs 1,139 the month lacks.
 Film 17 is held back by Rs 2,070 the month lacks.
