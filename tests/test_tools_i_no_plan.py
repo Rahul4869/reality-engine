@@ -57,17 +57,24 @@ def test_a_build_the_month_holds_is_dispatched_with_its_model_its_cap_and_its_co
     room = G.build_room_inr(); assert est <= room <= core.S("BUILDS_MONTH_INR", float)
     assert BLD.request_build(SPEC, "tweak") and len(posted) == 1
     url, body = posted[0]; ins = body["inputs"]
-    assert url.endswith("/actions/workflows/claude-build.yml/dispatches") and ins["spec"] == SPEC and ins["model"] == "fake-sonnet"
+    assert url.endswith("/actions/workflows/claude-build.yml/dispatches") and ins["spec"] == SPEC and ins["model"] == "sonnet"
     assert float(ins["max_usd"]) == pytest.approx(min(core.S("BUILD_MAX_USD", float), int(room / core.S("USD_INR", float) * 100) / 100.0))
     rows = _build_rows(); assert len(rows) == 1 and rows[0]["provider"] == "anthropic" and rows[0]["basis"] == "estimate" and float(rows[0]["inr"]) == pytest.approx(est, abs=0.01)
     assert G.builds_spent_inr() == pytest.approx(est, abs=0.01) and not _rows("build_wait") and BLD.said(True) == "build started"
 
-def test_the_model_comes_from_the_models_list_and_nothing_else_reaches_the_command_line(posted, setting, monkeypatch):
-    setting("BUILD_MODEL", "opus"); assert BLD._model_id() == "fake-opus"
-    setting("BUILD_MODEL", "claude-x-1"); assert BLD._model_id() == ""                 # an id typed by hand is never used: the class is
-    setting("BUILD_MODEL", "sonnet"); from whatifs import models as M
+@pytest.mark.parametrize("cell,sent", (("opus", "opus"), (" Haiku ", "haiku"), ("sonnet", "sonnet"), ("", "sonnet"), ("claude-x-1", "sonnet"), ("x --dangerously-skip-permissions", "sonnet")))
+def test_the_builder_is_handed_the_class_whatever_the_models_list_says(posted, setting, monkeypatch, cell, sent):
+    """2 Jan 2027 (was: the live id): an id of our list can be newer than the action's Claude Code; its own short name never is."""
+    from whatifs import models as M
+    setting("BUILD_MODEL", cell); monkeypatch.setattr(M, "model", lambda role: "claude-newest-9" if role == sent else "")
+    assert BLD.request_build(SPEC, "tweak") and posted[-1][1]["inputs"]["model"] == sent
+    assert _build_rows()[-1]["model"] == "claude-newest-9"      # the live id stays on the cost row
+
+def test_a_models_list_that_cannot_be_read_or_lies_stops_no_build(posted, monkeypatch):
+    from whatifs import models as M
     monkeypatch.setattr(M, "model", lambda role: "x --dangerously-skip-permissions"); assert BLD._model_id() == ""
-    assert BLD.request_build(SPEC, "tweak") and "model" not in posted[-1][1]["inputs"]      # the workflow's stand-by, the alias sonnet
+    def broken(role): raise RuntimeError("no list")
+    monkeypatch.setattr(M, "model", broken); assert BLD.request_build(SPEC, "tweak") and posted[-1][1]["inputs"]["model"] == "sonnet" and _build_rows()[-1]["model"] == "sonnet"
 
 def test_the_hard_cap_is_never_above_what_the_month_has_left_for_builds(posted, monkeypatch):
     monkeypatch.setattr(G, "build_room_inr", lambda repair=False, now=None: 190.0)      # JOB 30 E4: a room just over one build (Rs 175.50 at Rs 117; it was Rs 160 over Rs 148.50 at Rs 99)

@@ -122,14 +122,18 @@ def est_inr():
     from whatifs import costguard as CG
     return CG.total(CG.lines("build"))
 
+def _model_class():
+    """BUILD_MODEL's class (sonnet, opus, haiku, fable), any other word = sonnet. The builder is handed this short name, never an id: Claude Code knows its own short names and takes the newest model it can
+    speak to, while an id of our live list can be newer than the Claude Code the action installs (2 Jan 2027: 2.1.345 was handed Sonnet 5.6, and the repair ended after 357 ms)."""
+    from whatifs import models as M
+    role = str(S("BUILD_MODEL") or "").strip().lower(); return role if role in M.CLAUDE_FAMILIES else "sonnet"
+
 def _model_id():
-    """BUILD_MODEL names a class (sonnet, opus, haiku, fable); its id is read from the models list (tab Models, found live as every model is).
-    '' = none found: the workflow's stand-by, Claude Code's alias sonnet."""
-    role = str(S("BUILD_MODEL") or "sonnet").strip().lower()
+    """The live id of that class (tab Models), for the cost row alone; '' = none found."""
     try:
         from whatifs import models as M
-        mid = str(M.model(role) or "") if role in M.CLAUDE_FAMILIES else ""
-    except Exception as x: log(f"the build's model was not read ({scrub(x)[:120]}): the workflow's stand-by is used", "WARN"); mid = ""
+        mid = str(M.model(_model_class()) or "")
+    except Exception as x: log(f"the build's model was not read ({scrub(x)[:120]}): its cost row names the class", "WARN"); mid = ""
     return mid if _MODEL_ID.match(mid) else ""
 
 REPAIR_SPEC = "REPAIR."      # tools/repair.py's spec of a failed run starts so (its traceback follows)
@@ -167,8 +171,7 @@ def _priced(inputs):
         log(f"the build money door could not read the month ({scrub(x)[:160]}): the build waits for the 1st", "WARN"); est, room = None, 0.0
     if est is None or est > room:
         LAST["held"] = True; wait(inputs, est, room=room); return None
-    out = dict(inputs); mid = _model_id()
-    if mid: out["model"] = mid
+    out = dict(inputs, model=_model_class())
     cap = min(S("BUILD_MAX_USD", float), room / max(1e-9, S("USD_INR", float)))      # the hard cap never above what the month's build money has left
     out["max_usd"] = f"{max(0.01, int(cap * 100) / 100.0):.2f}"
     return out, est
@@ -179,7 +182,7 @@ def _book(inputs, est):
     from whatifs.core import cost, flush_costs
     from whatifs import governor as G
     try:
-        cost(G.BUILD_ITEM, "anthropic", 1, est / max(1e-9, S("USD_INR", float)), "build", role=G.BUILD_ITEM, model=str(inputs.get("model") or "sonnet"), basis="estimate")
+        cost(G.BUILD_ITEM, "anthropic", 1, est / max(1e-9, S("USD_INR", float)), "build", role=G.BUILD_ITEM, model=_model_id() or inputs["model"], basis="estimate")
         flush_costs()
     except Exception as x: log(f"the build's cost row was not written ({scrub(x)[:160]})", "WARN")
     _drop(_key(inputs))
