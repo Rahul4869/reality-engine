@@ -12,12 +12,17 @@ def promise_start(shots, units):
     return None
 
 # ------------------------------------------------------------------ 2. the still detector
-def _frames(path, fps=2, width=320):
-    """Grey frames at `fps` (H x W uint8 arrays) via ffmpeg."""
+def _frames(path, fps=2, width=320, old_grey=False):
+    """Grey frames at `fps` (H x W uint8 arrays) via ffmpeg. old_grey = grey as the older coding (BT.601) weighs the colours, whatever the file says: what ALIVE_PIXEL_DELTA and ALIVE_PIXEL_SHARE were measured on."""
     pr = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", path],
                         capture_output=True, text=True, timeout=60)
     w0, h0 = [int(x) for x in pr.stdout.strip().split(",")[:2]]
     h = int(round(h0 * width / w0 / 2) * 2)
+    if old_grey:
+        import cv2
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf", f"fps={fps},scale={width}:{h},format=rgb24", "-f", "rawvideo", "-"], capture_output=True, timeout=1800).stdout
+        n = len(raw) // (width * h * 3); pics = np.frombuffer(raw[:n * width * h * 3], np.uint8).reshape(n, h, width, 3)
+        return np.stack([cv2.cvtColor(x, cv2.COLOR_RGB2GRAY) for x in pics]) if n else np.zeros((0, h, width), np.uint8)
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf", f"fps={fps},scale={width}:{h},format=gray", "-f", "rawvideo", "-"],
                          capture_output=True, timeout=1800).stdout
     n = len(raw) // (width * h)
@@ -26,7 +31,7 @@ def _frames(path, fps=2, width=320):
 def aliveness(path, fps=2, width=None):
     """{'alive_share', 'dead_stretches': [(start_s, end_s)], 'windows'} - residual motion after removing each frame pair's camera move."""
     import cv2
-    fr = _frames(path, fps, width or S("ALIVE_DETECT_WIDTH", int))
+    fr = _frames(path, fps, width or S("ALIVE_DETECT_WIDTH", int), old_grey=True)      # the encoders say BT.709 since job 117
     if len(fr) < 2: return {"alive_share": 1.0, "dead_stretches": [], "windows": 0}
     delta, share_min = S("ALIVE_PIXEL_DELTA", float), S("ALIVE_PIXEL_SHARE", float); alive = []
     for a, b in zip(fr[:-1], fr[1:]):

@@ -103,10 +103,10 @@ def test_b_the_rooms_are_asked_once_and_each_place_picks_a_set_of_the_stage(tmp_
 
 @pytest.mark.parametrize("spoil, why", [(lambda d: d["rooms"].pop(), "office"), (lambda d: d["rooms"].append(dict(d["rooms"][0])), "twice"), (lambda d: d["rooms"][0].update(set="moon"), "moon"),
                                         (lambda d: d["rooms"][0].pop("set"), "set"), (lambda d: d["rooms"][0].update(place="cave"), "cave"), (lambda d: d["rooms"][1].update(same_as="moon"), "moon")])
-def test_b_a_wrong_room_is_refused_with_its_reason_and_asked_once_more(tmp_path, spoil, why):
+def test_b_a_slip_in_the_rooms_is_mended_by_code_and_never_asked_again(tmp_path, spoil, why):      # K83
     bad = rooms_answer(); spoil(bad)
-    with pytest.raises(ValueError, match=why): ST.read_rooms(bad, list(PLACES))
-    w = Planted(rooms=[bad, None]); purse, book = box(tmp_path); assert [r["place"] for r in ST.rooms_step(paper(), purse, w, book)] == list(PLACES) and w.steps() == ["rooms", "rooms"]
+    got = ST.read_rooms(bad, list(PLACES)); assert [r["place"] for r in got] == list(PLACES) and all(r["set"] in SR.catalogue() for r in got), why
+    w = Planted(rooms=[bad, None]); purse, book = box(tmp_path); assert [r["place"] for r in ST.rooms_step(paper(), purse, w, book)] == list(PLACES) and w.steps() == ["rooms"]
 
 
 def test_b_one_place_twice_named_is_one_room_and_a_set_used_again_or_far_off_is_noted_never_stopped():
