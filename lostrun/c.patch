@@ -1,0 +1,314 @@
+diff --git a/tests/data/standards.json b/tests/data/standards.json
+index 4cec9c74..654849a1 100644
+--- a/tests/data/standards.json
++++ b/tests/data/standards.json
+@@ -610,6 +610,7 @@
+   "FORMAT_SHARE_F3":["s91032ad7bb"],
+   "FOUND_FOOTAGE_ON":["sfddf1df7c3"],
+   "FPS":["s22d200f867"],
++  "FREE_MOTION_MEM":["sda39a3ee5e"],
+   "FREE_MOTION_NOTE":["sda39a3ee5e"],
+   "FREE_MOTION_ON":["sfddf1df7c3","s0ed2d7b5cd"],
+   "FREE_MOTION_LIMIT_USD":["s6e2853ffaa"],
+diff --git a/tests/fake_modal/modal/__init__.py b/tests/fake_modal/modal/__init__.py
+index cf213942..8012ccbc 100644
+--- a/tests/fake_modal/modal/__init__.py
++++ b/tests/fake_modal/modal/__init__.py
+@@ -124,7 +124,7 @@ class Function:
+         """The machine that is still up, or a new one; FAKE_MODAL's reaped = it was taken away while nobody asked."""
+         if self.box and CFG.get("reaped"): self.box[0].kill(); self.box[0].join()
+         if not self.box or not self.box[0].is_alive():
+-            _log(name=self.name, gpu=self.opts.get("gpu"), timeout=self.opts.get("timeout"), retries=None, max_containers=self.opts.get("max_containers"), window=self.opts.get("scaledown_window"))
++            _log(name=self.name, gpu=self.opts.get("gpu"), timeout=self.opts.get("timeout"), retries=None, max_containers=self.opts.get("max_containers"), memory=self.opts.get("memory"), window=self.opts.get("scaledown_window"))
+             ctx = mp.get_context("spawn"); a, b = ctx.Pipe(); p = ctx.Process(target=_stays, args=(self.name, b), daemon=True); p.start(); b.close(); self.box = (p, a); UP.append(p)
+         a = self.box[1]; self.call = getattr(self, "call", 0) + 1; a.send((self.call, args))
+         while True:
+@@ -136,7 +136,7 @@ class Function:
+             yield x
+ 
+     def _machine(self, args):
+-        _log(name=self.name, gpu=self.opts.get("gpu"), timeout=self.opts.get("timeout"), retries=self.opts.get("retries"), max_containers=self.opts.get("max_containers"))
++        _log(name=self.name, gpu=self.opts.get("gpu"), timeout=self.opts.get("timeout"), retries=self.opts.get("retries"), max_containers=self.opts.get("max_containers"), memory=self.opts.get("memory"))
+         fork = "fork" in mp.get_all_start_methods(); ctx = mp.get_context("fork" if fork else "spawn"); a, b = ctx.Pipe(duplex=False)
+         if not fork: p = ctx.Process(target=_anew, args=(self.name, args, b), daemon=True); p.start(); b.close(); return p, a      # a PC without fork: a fresh Python reads the file again, as a container does
+         def run():
+diff --git a/tests/test_machinemem_1jan.py b/tests/test_machinemem_1jan.py
+new file mode 100644
+index 00000000..a31971c6
+--- /dev/null
++++ b/tests/test_machinemem_1jan.py
+@@ -0,0 +1,38 @@
++"""THE FILM MACHINE ASKS FOR NO MORE MEMORY THAN ITS STARTS REALLY HELD (1 Jan 2027, cell FREE_MOTION_MEM, written by the code): all of it until three starts have said it, and again for a month after one broke with less. No key, no network, no machine."""
++import json
++
++import pytest
++
++from tests.test_free_takes import _clip, free      # noqa: F401 - a fixture
++from tests.test_freemotion import _starts, cloud      # noqa: F401 - a fixture
++from whatifs import cloud_motion as CM, core, freemotion as FM
++
++
++@pytest.fixture(autouse=True)
++def whole():
++    yield; CM.set_mem(CM.MEM_FULL)
++
++
++def said(ram, clips=12, **k): return {"starts": 1, "why": "", "mem": {"ram": ram}, "takes": [{}] * clips, **k}
++
++
++def test_less_is_asked_for_only_once_three_starts_have_said_what_they_held(setting):
++    setting("FREE_MOTION_MEM", ""); assert FM.mem_gib() == 192
++    for ram, clips, gib in ((38.0, 12, 192), (300.0, 5, 192), (41.2, 12, 192), (35.0, 12, 48)): FM._mem_seen(said(ram, clips), 192); assert FM.mem_gib() == gib      # one of few clips held too little to go by
++    FM._mem_seen(said(44.0), 48); assert FM.mem_gib() == 56; FM._mem_seen(said(180.0), 56); assert FM.mem_gib() == 192      # never more than before
++    setting("FREE_MOTION_MEM", ""); [FM._mem_seen(said(41.2), 192, first=not k) for k in range(5)]; assert FM.mem_gib() == 192      # five orders of one start are one start
++    for broken in ("x", "[]", json.dumps({"most": "much", "n": 9}), json.dumps({"most": 0, "n": 9})): setting("FREE_MOTION_MEM", broken); assert FM.mem_gib() == 192
++
++
++@pytest.mark.parametrize("why", ["crash", "restart"])
++def test_one_that_broke_with_less_gives_the_month_all_of_it_back(setting, monkeypatch, why):
++    setting("FREE_MOTION_MEM", json.dumps({"most": 41.2, "n": 3})); FM._mem_seen({"starts": 0, "why": why}, 48); assert FM.mem_gib() == 48      # no machine came at all
++    FM._mem_seen({"starts": 1, "why": "stop"}, 48); FM._mem_seen({"starts": 1, "why": why}, 192); assert FM.mem_gib() == 48      # not its memory
++    FM._mem_seen({"starts": 1, "why": why}, 48); assert FM.mem_gib() == 192; now = FM.month(); monkeypatch.setattr(FM, "month", lambda: "2099-01" if now != "2099-01" else "2099-02"); assert FM.mem_gib() == 48
++
++
++def test_the_machine_gets_it_and_every_count_goes_by_it(free, setting, tmp_path):      # noqa: F811
++    free.on(meter=1.0); most = {}
++    for ep, cell in (("SHFULL", ""), ("SHLESS", json.dumps({"most": 41.2, "n": 3}))):
++        setting("FREE_MOTION_MEM", cell); assert sorted(FM.takes("clip", [_clip(tmp_path, k, tries=1, looked=True) for k in "ab"], ep, film=4.0)) == ["a", "b"]; most[ep] = float(next(r for r in core.store().rows(FM.TAB) if r["ep"] == ep)["usd_most"])
++    assert [x["memory"] for x in _starts(free)] == [[192 * 512, 192 * 1024], [48 * 512, 48 * 1024]] and CM.RATE == CM.rate_of(48) and most["SHLESS"] == pytest.approx(most["SHFULL"] * CM.rate_of(48) / CM.rate_of(192), abs=.002)      # what it may hold at most is what is counted: never under the bill
+diff --git a/whatifs/cloud_motion.py b/whatifs/cloud_motion.py
+index e0025bad..9eb2121e 100644
+--- a/whatifs/cloud_motion.py
++++ b/whatifs/cloud_motion.py
+@@ -7,7 +7,15 @@ else: import modal
+ 
+ # ---- the money (modal.com/pricing, read 22 Dec 2026: USD a second, billed for the card, the cores and the memory together)
+ B200, CORE, GIB = 0.002081, 0.0000131, 0.00000222
+-RATE = B200 + 8 * CORE + 192 * GIB          # the machine that films; its LIMITS are counted, so the count is high, never low
++MEM_FULL = 192                              # GiB of memory a machine may hold while nobody knows better; half of its most is asked for, and billed is what is asked or what is held, whichever is more
++# What less memory saves: the REAL bill falls by about 7 in 100 at most (half of 192 was asked for and paid, not all of it), by nothing if a start holds 96 or more, and only after three starts have said what they held
++# (freemotion.mem_gib). What is COUNTED falls by more (192 to 48 GiB: 12 in 100), because all a machine MAY hold is counted, and stays above the bill. Until then every film is counted at 192: none is planned on the saving.
++def rate_of(gib): return B200 + 8 * CORE + gib * GIB      # the machine that films; its LIMITS are counted, so the count is high, never low
++def set_mem(gib):
++    """What the next machine may hold, as its earlier starts showed it (freemotion.mem_gib), and its price with it."""
++    global MEM, RATE
++    MEM = int(gib) if 8 <= int(gib) <= MEM_FULL else MEM_FULL; RATE = rate_of(MEM)
++set_mem(float(os.environ.get("FREE_MOTION_MEM") or MEM_FULL))
+ FETCH_RATE = 4 * CORE + 32 * GIB            # the one without a card that brings the model's weights, and anything before a machine is asked for
+ USD_RUN_MOST = 1.50                         # one run's most, whatever is asked of it
+ BOOT, TAIL = 60, 15                         # seconds counted for the start and the end nobody sees
+@@ -190,7 +198,9 @@ def shelve(p, j, x, ext):
+ def most_mem():
+     """The most memory this run has held, in GiB: "ram" of the machine (what memory= asks and the bill counts) and "card" of its card. What cannot be read is left out."""
+     out = {}
+-    try: import resource; out["ram"] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2 ** 20, 1)
++    try:
++        import resource; held = lambda who: resource.getrusage(getattr(resource, who)).ru_maxrss / 2 ** 20 if hasattr(resource, who) else 0.0
++        out["ram"] = round(held("RUSAGE_SELF") + 3 * held("RUSAGE_CHILDREN"), 1)      # three writers of clips work beside the model, each of them a process of its own
+     except Exception: pass
+     try: import torch; out["card"] = round(torch.cuda.max_memory_reserved() / 2 ** 30, 1)
+     except Exception: pass
+@@ -210,10 +220,10 @@ def film(p):
+     clock time after which nobody waits), drop}. It says when it starts, so a second start by itself is seen at home. The money: a clip that could
+     pass `allow` is not begun, and a watch ends the machine at `allow` whatever it is doing. A faulty clip is made once more, with another seed."""
+     from PIL import Image
+-    usd = lambda more=0.0: (time.time() - T0 + BOOT + more) * RATE
++    rate = rate_of(p.get("mem") or MEM_FULL); usd = lambda more=0.0: (time.time() - T0 + BOOT + more) * rate      # the machine itself knows no setting: its order says what it holds
+     yield {"hello": round(time.time() - T0, 1)}
+     if usd(LOAD_S) > p["allow"] or time.time() > p["until"]: yield {"end": "stop"}; return
+-    watch(p, RATE); pipe = _load(); yield {"loaded": round(time.time() - T0, 1)}
++    watch(p, rate); pipe = _load(); yield {"loaded": round(time.time() - T0, 1)}
+     for n, j in enumerate(p["jobs"]):
+         if usd(clip_s(j) * 1.3) > p["allow"]: yield {"end": "stop"}; return
+         im = Image.open(io.BytesIO(base64.b64decode(j["png"]))).convert("RGB")
+@@ -252,8 +262,8 @@ def takes(p):
+     import tempfile
+     from concurrent.futures import ThreadPoolExecutor
+     from PIL import Image
+-    fits = lambda s: (time.time() - T0 + START_S + s) * RATE <= p["allow"] and time.time() + s <= p["until"]
+-    yield {"hello": round(time.time() - T0, 1), "me": ME}; watch(p, RATE, T0, START_S)
++    rate = rate_of(p.get("mem") or MEM_FULL); fits = lambda s: (time.time() - T0 + START_S + s) * rate <= p["allow"] and time.time() + s <= p["until"]
++    yield {"hello": round(time.time() - T0, 1), "me": ME}; watch(p, rate, T0, START_S)
+     if "clip" not in HELD:
+         if not fits(TAKES_LOAD_S - time.time() + T0): yield {"end": "stop"}; return
+         HELD["clip"] = _load(); yield {"loaded": round(time.time() - T0, 1)}
+@@ -339,14 +349,14 @@ if modal:
+ 
+     _stay = dict(_one, scaledown_window=int(WAIT) + 2 * SPARE, single_use_containers=False) if WAIT else _one      # Modal's own end of an idle machine: the last of three (the client's clock, the machine's, this)
+ 
+-    @app.function(image=_film, gpu="B200", cpu=(4, 8), memory=(192 * 512, 192 * 1024), volumes={"/w": W.with_mount_options(read_only=True)},
++    @app.function(image=_film, gpu="B200", cpu=(4, 8), memory=(MEM * 512, MEM * 1024), volumes={"/w": W.with_mount_options(read_only=True)},
+                   timeout=max(1, int(ALLOW / RATE - BOOT)), **_one)
+     def film_it(p): yield from film(p)
+ 
+     _takes = _film.pip_install("opencv-python-headless==4.13.0.92")                 # the sift reads the takes with it (whatifs/takepick.py, laid beside this file by whatifs/freemotion.py `_child`)
+     _takes = _beside(_beside(_takes, "takepick"), "cloud_smooth")                   # our own files last: the client refuses a build step after one of them
+ 
+-    @app.function(image=_takes, gpu="B200", cpu=(4, 8), memory=(192 * 512, 192 * 1024), volumes={"/w": W.with_mount_options(read_only=True), "/t": T},
++    @app.function(image=_takes, gpu="B200", cpu=(4, 8), memory=(MEM * 512, MEM * 1024), volumes={"/w": W.with_mount_options(read_only=True), "/t": T},
+                   timeout=max(1, int(ALLOW / RATE - START_S)), **_stay)
+     def takes_it(p): yield from stay(takes(p))
+ 
+@@ -389,7 +399,7 @@ class Run:
+     lower than what is billed) and closes the run at its most, at a second start, when no machine comes, or when its time is over. Everything it
+     says is in report.json, in codes and the names of error classes: an error's own words can hold the name of his workspace."""
+     rate, boot = RATE, BOOT                                                         # USD a second of its machine; the seconds of a start nobody sees
+-    told = ("jobs", "allow", "drop")                                                # what the machine is told of in.json
++    told = ("jobs", "allow", "drop", "mem")                                                # what the machine is told of in.json
+     def app(self): return app
+     def lacks(self): return [] if MARK in {e.path.strip("/") for e in W.listdir("/")} else [MODEL]      # the weights that are not over there
+     def bring(self, lacks): fetch_weights.remote()
+@@ -402,7 +412,7 @@ class Run:
+ 
+     def __init__(self, d):
+         self.d, self.out, self.t0, self.end = d, d, time.time(), None; self.t1 = self.t0      # t1 = when the order came that is worked on
+-        with open(os.path.join(d, "in.json")) as f: self.p = json.load(f)
++        with open(os.path.join(d, "in.json")) as f: self.p = {**json.load(f), "mem": MEM}
+         self.up = self.get = self.got = self.ask = self.hello = 0.0; self.since, self.starts = 0.0, 0
+         self.r = {"why": "", "err": "", "closed": False, "usd": 0.0, "starts": 0, "clips": {}}; self.save()      # on disk before anything is asked for: no report = no machine
+ 
+@@ -473,7 +483,7 @@ class Run:
+ 
+ class Takes(Run):
+     """A felt Short's order: every take is written down as it comes (t<shot>_<take>.mp4), with what the machine said of it."""
+-    told, boot = ("jobs", "allow", "drop", "files", "remakes"), START_S
++    told, boot = ("jobs", "allow", "drop", "files", "remakes", "mem"), START_S
+     def need(self): return takes_s(self.p["jobs"], tries=False)
+     def lacks(self):
+         there = {e.path.strip("/") for e in W.listdir("/")}
+@@ -535,7 +545,7 @@ class Warm:
+         p = os.path.join(self.d, f"order_{self.n}.json")
+         while not self.left and time.time() < self.free + self.p["wait"]:
+             if os.path.isfile(p):
+-                with open(p) as f: self.p = json.load(f)
++                with open(p) as f: self.p = {**json.load(f), "mem": MEM}
+                 os.replace(p, p + ".taken"); self.place(); return True
+             time.sleep(0.05)
+         return False
+diff --git a/whatifs/core.py b/whatifs/core.py
+index 9544e529..b6d84d98 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -1948,6 +1948,7 @@ DEFAULTS = {
+  "FREE_MOTION_USD_MONTH": ("28", "Modal's free 30 dollars are for DRAWING the stage's films (and, on the old road, for pictures and clips): one stop for both uses, from tab Free_Motion. The free machines: the month's own stop in US dollars (calendar month, UTC), counted high on tab Free_Motion; the free credit is 30 a month and no value here lifts the stop above that; what does not fit is bought from the stand-in makers"),
+  "FREE_MOTION_SHARP_S": ("0", "The free machines: read by the older one-start order of clips only (freemotion.clips with a folder), which no Short uses now; a story's clips are always 720 x 1280"),
+  "FREE_MOTION_PROOF": ("", "The free machines: written by the proof started by hand (.github/workflows/free_motion.yml): its time, pass or fail, the US dollars counted; never by hand"),
++ "FREE_MOTION_MEM": ("", "The film machine: the most memory (GiB) its starts really held, how many said it, and the month in which one broke with less than all; written by the code, which asks for that and 15 in a hundred more. Empty = it asks for all 192 until three starts have said it"),
+  "FREE_MOTION_NOTE": ("", "The free machines: their own trouble of this month (the day and the reason; 'over' once their work came home again), for the one line on the Videos card; written by the code"),
+  "FELT_FILM_USD": ("3.6", "The free machines: the most US dollars of the month's credit ONE film may use, all its orders together (a story is counted at 2.0 to 3.2); what goes over it is bought from the stand-in makers"),
+  "FREE_MOTION_LIMIT_USD": ("42.5", "The free machines: what Modal lets this account use in one month, in US dollars, its free credit in it (its billing page, 30 Dec 2026: 42.50; the page raises it by itself after 10 dollars of charges). The program stops 1.50 below it, whatever the budget would still carry; when the films still planned need more, the scenes it does not carry are bought from Google"),
+diff --git a/whatifs/freemotion.py b/whatifs/freemotion.py
+index fdb6903e..2012e1fe 100644
+--- a/whatifs/freemotion.py
++++ b/whatifs/freemotion.py
+@@ -1,6 +1,6 @@
+ """FREE MOTION: a form-D Short's clips from an open model on Modal's monthly free credit; today's maker makes every shot it does not bring home. See docs/CURRENT/SYSTEM.md."""
+ from __future__ import annotations
+-import atexit, base64, datetime as dt, hashlib, io, json, os, re, shutil, signal, subprocess, sys, tempfile, time, types, zlib
++import atexit, base64, datetime as dt, hashlib, io, json, math, os, re, shutil, signal, subprocess, sys, tempfile, time, types, zlib
+ from whatifs.core import FAKE, S, WORK, cost, iso, log, now_utc, parse_iso, set_setting, store
+ from whatifs import cloud_motion as CM, cloud_pictures as CP
+ 
+@@ -45,9 +45,33 @@ def _n(v, bad):
+ 
+ def _rows():
+     """The runs on record. A Sheet older than this tab gets it here; one that cannot be read raises, and then nothing is started."""
++    CM.set_mem(mem_gib())      # every sum about the machine begins here
+     try: return store().rows(TAB)
+     except Exception: store().ensure_tabs(); return store().rows(TAB)
+ 
++MEM_STARTS, MEM_CLIPS = 3, 6      # so many starts with so many clips each must have said what they held before less is asked for
++def _mem():
++    """{"most": the most GiB a start ever held, "n": how many said it, "full": the month in which a machine with less memory broke}, from the cell FREE_MOTION_MEM."""
++    try: d = json.loads(str(S("FREE_MOTION_MEM") or "{}")); return d if isinstance(d, dict) else {}
++    except Exception: return {}
++
++def mem_gib():
++    """The memory the film machine is asked for: the most its starts really held and 15 in a hundred more, up to the next 8 GiB. All of it (CM.MEM_FULL) until MEM_STARTS starts have said it, and for the rest of a month in which one broke with less.
++    The real bill falls by about 7 in 100 at most; no film is counted on it before those starts (cloud_motion.rate_of)."""
++    d = _mem()
++    try: most, n = float(d.get("most") or 0), int(d.get("n") or 0)
++    except (TypeError, ValueError): return CM.MEM_FULL
++    return CM.MEM_FULL if n < MEM_STARTS or not most > 0 or d.get("full") == month() else min(CM.MEM_FULL, 8 * math.ceil(most * 1.15 / 8 - 1e-9))
++
++def _mem_seen(r, asked, first=True):
++    """A start's report: what it held is remembered; one that broke or was started twice with less than all the memory (asked) gives all of it back to this month, whatever broke it: a machine killed for its memory cannot say so."""
++    try:
++        d = _mem(); was = dict(d); held = (r.get("mem") or {}).get("ram")
++        if isinstance(held, (int, float)) and held > 0 and len(r.get("takes") or []) >= MEM_CLIPS: d.update(most=max(float(d.get("most") or 0), float(held)), n=int(d.get("n") or 0) + bool(first))      # a start that serves several orders is one start
++        if asked < CM.MEM_FULL and int(r.get("starts") or 0) and r.get("why") in ("crash", "restart"): d["full"] = month(); log(f"the film machine broke with {asked} GiB of memory: it gets {CM.MEM_FULL} again until the month ends", "WARN")
++        if d != was: set_setting("FREE_MOTION_MEM", json.dumps(d))
++    except Exception as e: log(f"what the film machine held was not kept ({type(e).__name__})", "WARN")
++
+ def used_usd(rows=None): return sum(_n(r.get("usd"), CM.USD_RUN_MOST) for r in (_rows() if rows is None else rows) if str(r.get("month")) == month())
+ 
+ def booked_usd(but=""):
+@@ -131,7 +155,7 @@ ENDS_S = 30      # so long a client that was told to end may take to let go of i
+ def _child(d, limit, allow, script="cloud_motion.py", tick=None):
+     """The client in a process of its own: alone in its folder, with the two keys only, and all it prints goes nowhere (its lines hold the name of his
+     workspace, and this repository's logs are public). True = it ended by itself in its time; else it was interrupted, then ended. tick = called while it works; where it answers True the client is told to end now, and has its time to close the machine and count it."""
+-    _lay(d); no = subprocess.DEVNULL; p = subprocess.Popen([_py(), script, d], cwd=d, env=dict(_env(), FREE_MOTION_ALLOW=f"{allow:.4f}"), stdin=no, stdout=no, stderr=no, start_new_session=True)
++    _lay(d); no = subprocess.DEVNULL; p = subprocess.Popen([_py(), script, d], cwd=d, env=dict(_env(), FREE_MOTION_ALLOW=f"{allow:.4f}", FREE_MOTION_MEM=str(CM.MEM)), stdin=no, stdout=no, stderr=no, start_new_session=True)
+     try:
+         end = time.time() + limit
+         while tick and p.poll() is None and time.time() < end:
+@@ -172,10 +196,11 @@ def _run(run, ep, jobs, wd, room, limit):
+         store().append(TAB, [{"run": run, "month": month(), "ts": iso(), "ep": ep, "state": "open", "asked": len(jobs), "used": 0, "usd_most": most, "usd": most, "freed_inr": 0}])
+         if not any(str(r.get("run")) == run for r in _rows()): raise RuntimeError("the run's row is not in the Sheet")
+         log(f"free motion: {len(jobs)} clips asked of one machine, at most USD {most:.2f} (this month's stop: USD {stop_usd():g})", "INFO", ep)
+-        whole = _child(d, limit, most); r = {"closed": True, "usd": 0.0, "why": "crash"}      # no report at all: the client never came to asking for a machine
++        mem = CM.MEM; whole = _child(d, limit, most); r = {"closed": True, "usd": 0.0, "why": "crash"}      # no report at all: the client never came to asking for a machine
+         try:
+             with open(os.path.join(d, "report.json")) as f: r = json.load(f)
+         except (OSError, ValueError): pass
++        _mem_seen(r, mem)
+         said = {int(k): v for k, v in (r.get("clips") or {}).items()}; got, bad = {}, {}
+         for j in jobs:
+             src = os.path.join(d, f"c{j['i']}.mp4"); bad[j["i"]] = str((said.get(j["i"]) or {}).get("fault") or "")
+@@ -367,7 +392,7 @@ def _takes_run(what, jobs, files, keys, ep, run, room, limit, top=None, watch=No
+     most = round(min(room, CP.MODELS[what]["most"] if what != "clip" else top or CM.TAKES_USD_MOST, secs(True) * 1.2 * rate), 4)
+     if limit < secs(False): return {}, "late", {}
+     if most < secs(False) * rate * 1.1: return {}, "credit", {}                       # not even one try of each
+-    d = tempfile.mkdtemp(prefix="ft_"); to = os.path.join(WORK, "free_takes", _safe(ep)); os.makedirs(to, exist_ok=True)
++    mem = CM.MEM; d = tempfile.mkdtemp(prefix="ft_"); to = os.path.join(WORK, "free_takes", _safe(ep)); os.makedirs(to, exist_ok=True)
+     try:
+         with open(os.path.join(d, "in.json"), "w") as f:
+             json.dump({"what": what, "make": what, "jobs": jobs, "files": files, "remakes": CM.REMAKES, "allow": most, "limit": max(limit / 2, limit - 20), "busy": BUSY_S, "ahead": max(0.0, secs(False) - CM.BOOT), "drop": float(_margin()), "stop": stop_usd()}, f)
+@@ -386,6 +411,7 @@ def _takes_run(what, jobs, files, keys, ep, run, room, limit, top=None, watch=No
+         try:
+             with open(os.path.join(d, "report.json")) as f: r = json.load(f)
+         except (OSError, ValueError): pass
++        if what == "clip": _mem_seen(r, mem)
+         came = r.get("takes") or []; got, bad = _bring(what, jobs, keys, came, d, to, _safe(run), home)
+         why = str(r.get("why") or ("" if whole else "look" if cut else "time")) or " ".join(bad)[:120]; usd = round(float(r["usd"]), 4) if r.get("closed") else most
+         row = {"state": "closed", "used": len(got), "usd": usd, "freed_inr": round(len(got) * _clip_inr(), 2) if what == "clip" else 0, "why": why, "closed": iso()}
+@@ -447,8 +473,9 @@ class _Up:
+     """One machine of a film, seen from the job: the client's process (it holds the machine only as long as we hold the other end of its standard input), its folder and what it costs."""
+     def __init__(self, what, wait):
+         self.what, self.wait, self.rate = what, wait, CP.MODELS[what]["usd_s"] if what != "clip" else CM.RATE; self.d = tempfile.mkdtemp(prefix="ff_"); self.n, self.count, self.free, self.told, self.p, self.over = 0, 0.0, 0.0, 0.0, None, False
+-        self.early = None      # early(report, folder of the takes, order number): called while an order is worked on
++        self.mem = CM.MEM; self.early = None      # early(report, folder of the takes, order number): called while an order is worked on
+ 
++    def _seen(self, r, first=True): self.what == "clip" and _mem_seen(r, self.mem, first)
+     def up(self): return self.p is not None and self.p.poll() is None
+     def usd(self):
+         """What it has cost up to now, the wait with it (never lower than the bill). One whose client is gone without a word is counted to the end of its wait."""
+@@ -472,14 +499,14 @@ class _Up:
+             if not os.path.isfile(p + ".taken"): return None, True, ""
+         else:
+             with open(os.path.join(self.d, "in.json"), "w") as f: json.dump(order, f)
+-            _lay(self.d); no = subprocess.DEVNULL; script = os.path.basename((CP if self.what != "clip" else CM).__file__)
+-            self.p = subprocess.Popen([_py(), script, self.d], cwd=self.d, env=dict(_env(), FREE_MOTION_ALLOW=f"{allow:.4f}", FREE_MOTION_WAIT=str(self.wait)), stdin=subprocess.PIPE, stdout=no, stderr=no, start_new_session=True)
++            self.mem = CM.MEM; self.rate = CM.RATE if self.what == "clip" else self.rate; _lay(self.d); no = subprocess.DEVNULL; script = os.path.basename((CP if self.what != "clip" else CM).__file__)
++            self.p = subprocess.Popen([_py(), script, self.d], cwd=self.d, env=dict(_env(), FREE_MOTION_ALLOW=f"{allow:.4f}", FREE_MOTION_MEM=str(CM.MEM), FREE_MOTION_WAIT=str(self.wait)), stdin=subprocess.PIPE, stdout=no, stderr=no, start_new_session=True)
+         done, at, t = os.path.join(self.d, f"done_{self.n}.json"), os.path.join(self.d, str(self.n)), time.time()
+         while self.up() and not os.path.isfile(done) and time.time() < t + limit + 30:
+             if self.early: self.early(os.path.join(self.d, "report.json"), at, self.n)
+             time.sleep(0.05)
+-        if os.path.isfile(done): r = self._r(os.path.basename(done)); self.count, self.free = float(r["usd"]), time.time(); self.n += 1; return r, warm, at
+-        self.close(); self.over = True; r = self._r("report.json"); self.count = float(r.get("usd", 0.0)) if r.get("closed") else max(allow, float(r.get("usd", 0.0))); return dict(r, why=r.get("why") or "crash"), warm, at      # it did not end in order: what cannot be counted is counted at its most
++        if os.path.isfile(done): r = self._r(os.path.basename(done)); self._seen(r, not self.n); self.count, self.free = float(r["usd"]), time.time(); self.n += 1; return r, warm, at
++        self.close(); self.over = True; r = self._r("report.json"); self.count = float(r.get("usd", 0.0)) if r.get("closed") else max(allow, float(r.get("usd", 0.0))); self._seen(dict(r, why=r.get("why") or "crash")); return dict(r, why=r.get("why") or "crash"), warm, at      # it did not end in order: what cannot be counted is counted at its most
+ 
+     def close(self):
+         """It lets go of the machine and waits for its end: 20 seconds, then it is interrupted, then killed (the machine's own clock ends it all the same)."""

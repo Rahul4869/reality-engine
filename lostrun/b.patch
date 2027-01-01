@@ -1,0 +1,1152 @@
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index 79f7e7b0..a80abdbc 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -527,6 +527,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/drawn.py | Drawn by code (D6): the house kit and its closed scene language - a scene is DATA (a template, its slots, its cue words), checked, expanded, laid out and timed here alone. |
+ | whatifs/drift.py | Outside-provider drift: the book of live checks, text-model candidates, prices by model id, the canary and the roll-back. |
+ | whatifs/earlylook.py | THE EARLY LOOK (cell EARLY_LOOK_ON): before any movement of a flowing film its one viewer sees the whole story, the weak scenes are painted once more and the better painting stays. |
++| whatifs/oldnew.py | THE OLD SCENE BESIDE THE NEW (1 Jan 2027): a scene that was told or painted again is compared with the one it stands for, without names and with the sides changing, in one question for all of them (paintalive.step, after the new clips are home); the worse goes back. Nobody compared it = the first stays and painted["told"] says unjudged. A fault of the painting is painted again (one sheet a film), then moved. A fault of the sound goes to the mix alone (eyemend.hear); a voice without the feeling or a wrong word is noted on the film and for the next (eyemend.voice_note), never mended |
+ | whatifs/eleven.py | ElevenLabs bought through fal (no account of its own): the voice on Eleven v4 with the service's own word timings, a Short's music bed and its two moment sounds; Google's voice is the long videos' whole stand-by. |
+ | whatifs/enddates.py | End dates of the sellers' pages: the monthly table and at most one repair build a month, bought only for a thing in use that ends or an error that keeps stopping. It sends no card of its own (a price and an ending key have theirs: whatifs/googleprices.py, whatifs/caretaker.py). |
+ | whatifs/enforce.py | Hard enforcement of the researched breakout rules: writer instruction, one automatic fix, then the Feature Contract check. |
+diff --git a/tests/test_comiccheck.py b/tests/test_comiccheck.py
+index 5db09862..fb8fd21f 100644
+--- a/tests/test_comiccheck.py
++++ b/tests/test_comiccheck.py
+@@ -229,8 +229,8 @@ def test_a_broken_still_fails_the_film_at_its_second_and_the_whole_film_is_not_b
+     t = CC.still_s(5, SEC); assert s == "fail" and ev["faults"] == [f"at {t:.0f} s: still 5: an arm bent the wrong way (a look)"] and [x[0] for x in lk.asked] == ["see"], ev
+ 
+ def test_the_whole_film_names_a_second(film, short, tmp_path, room):
+-    lk = Looks(b={"broken": [{"second": 40, "what": "the voice breaks off"}, {"second": 999, "what": "outside the film"}, {"what": "no second"}]}); s, ev = judged("SC0202", film, tmp_path, lk)
+-    assert s == "fail" and ev["faults"] == ["at 40 s: the voice breaks off (a look)"] and ev["mend"] == [CC.mend_of_row(rec()["rows"], 13)], ev
++    lk = Looks(b={"broken": [{"second": 40, "what": "the drawing breaks"}, {"second": 999, "what": "outside the film"}, {"what": "no second"}]}); s, ev = judged("SC0202", film, tmp_path, lk)
++    assert s == "fail" and ev["faults"] == ["at 40 s: the drawing breaks (a look)"] and ev["mend"] == [CC.mend_of_row(rec()["rows"], 13)], ev
+ 
+ def test_an_answer_that_only_praises_adds_nothing_and_one_not_read_is_void(film, short, tmp_path, room):
+     lk = Looks(a={"broken": [], "why": "a lovely film, the best yet"}, b={"broken": [], "score": 10}); s, ev = judged("SC0203", film, tmp_path, lk); assert s == "pass" and "lovely" not in json.dumps(ev)
+diff --git a/tests/test_k52_31dec.py b/tests/test_k52_31dec.py
+index 37215ba1..0084ccd4 100644
+--- a/tests/test_k52_31dec.py
++++ b/tests/test_k52_31dec.py
+@@ -55,9 +55,18 @@ def director(prompt):
+ 
+ class Desk:
+     """A faked writer's door: the director answers his scenes, the supervisor answers what he is given."""
+-    def __init__(self, answer=ANSWER): self.answer, self.steps, self.asks = answer, [], []
++    def __init__(self, answer=ANSWER): self.answer, self.steps, self.asks, self.reads, self.read, self.keeps = answer, [], [], [], None, lambda text: True
+     def __call__(self, role, prompt, system="", max_tokens=0, step="", **k):
+         self.steps.append(step)
++        if step == SUP.READ_STEP:      # mend 7: the reader of another maker sees old beside new; here he keeps the changed one wherever self.keeps says so
++            self.reads.append({"role": role, "prompt": prompt, "room": max_tokens})
++            if isinstance(self.read, BaseException): raise self.read
++            if self.read is not None: return self.read
++            old = json.dumps([[s["first"], s["place"], s["wears"], [g["does"] for g in s["goes"]]] for s in DIRECTED]); rows = []
++            for x in (json.loads(l) for l in prompt.splitlines() if l.startswith("{")):
++                new = "B" if all(json.dumps(x["A"][k])[1:-1] in old for k in ("first", "place") if k in x["A"]) and all(json.dumps(g) in old for g in x["A"].get("goes", [])) and ("wears" not in x["A"] or x["A"]["wears"]) else "A"
++                rows.append({"n": x["n"], "better": new if self.keeps(json.dumps(x[new])) else "AB".replace(new, "")})
++            return {"rows": rows}
+         if step != SUP.STEP: return director(prompt)
+         self.asks.append({"role": role, "prompt": prompt, "system": system, "room": max_tokens})
+         if isinstance(self.answer, BaseException): raise self.answer
+@@ -92,7 +101,7 @@ def made(tmp_path, monkeypatch, setting, desk, on="TRUE"):
+ # ------------------------------------------------------------------ the proof: five faults, mended before any sheet
+ def test_the_five_faults_are_mended_before_any_sheet_is_ordered(tmp_path, monkeypatch, setting, capsys):
+     desk = Desk(); p, got, S_, bought = made(tmp_path, monkeypatch, setting, desk)
+-    assert desk.steps[:3] == ["paint_shots", SUP.STEP, "picture"] and desk.steps.count(SUP.STEP) == 1 and len(S_) == 8
++    assert desk.steps[:4] == ["paint_shots", SUP.STEP, SUP.READ_STEP, "picture"] and desk.steps.count(SUP.STEP) == 1 and len(S_) == 8
+     assert "Mira" in S_[3]["who"] and "hangs from his hand" in S_[3]["first"] and "her hand locked in his" in S_[3]["goes"][0]["does"]
+     assert "ladder" not in S_[4]["first"] and S_[4]["goes"][0]["does"] == DIRECTED[3]["goes"][0]["does"]      # only the field he changed
+     assert S_[5]["worn"]["Bruno"] == SNAPPED and "wears" not in S_[5] and "snapped apron strap" in S_[5]["first"] and S_[8]["worn"]["Bruno"] == SNAPPED      # torn stays torn
+@@ -206,13 +215,13 @@ def test_a_refused_scene_asked_another_way_keeps_what_the_book_says_is_seen():
+     assert does.startswith(FP.other_way(plain, "the coat vanishes")["flow"]["goes"][0]["does"])
+ 
+ 
+-# ------------------------------------------------------------------ the money: at most Rs 14, counted in the film's price
++# ------------------------------------------------------------------ the money: at most Rs 14, and Rs 5 for the reader who compares his changes (mend 7), counted in the film's price
+ def test_at_most_rs_14_and_counted_like_the_directors_call(setting, monkeypatch):
+     for k, x in (("PAINTED_ON", "TRUE"), ("PAINT_FLOW_ON", "TRUE"), ("PAINT_ALIVE_ON", "TRUE")): setting(k, x)
+     setting("SCRIPT_SUPERVISOR_ON", "FALSE"); p = {"id": "X", "seconds": 525.0}; off = (CF.price_inr(p), PF.paint_asks_inr(), PF.paint_asks_inr(most=True), FP.usual_inr()); stop = core.S("COMIC_FILM_MAX_INR")
+     setting("SCRIPT_SUPERVISOR_ON", "TRUE")
+-    assert CF.price_inr(p) - off[0] == pytest.approx(SUP.MOST_INR) == 14 and PF.paint_asks_inr(most=True) - off[2] == pytest.approx(14)
+-    usual = SUP.usual_inr(); assert 0 < usual <= 14 and PF.paint_asks_inr() - off[1] == pytest.approx(usual, abs=.02) and FP.usual_inr() - off[3] == pytest.approx(usual, abs=.02)
++    assert CF.price_inr(p) - off[0] == pytest.approx(SUP.MOST_INR + SUP.READ_INR) == 19 and PF.paint_asks_inr(most=True) - off[2] == pytest.approx(19) and SUP.MOST_INR == 14
++    usual = SUP.usual_inr(); assert 0 < usual <= 19 and PF.paint_asks_inr() - off[1] == pytest.approx(usual, abs=.02) and FP.usual_inr() - off[3] == pytest.approx(usual, abs=.02)
+     assert core.S("COMIC_FILM_MAX_INR") == stop
+     assert CI.BOUNDS[SUP.STEP] == {"most_inr": 14.0, "letters": 3}
+ 
+diff --git a/tests/test_m14_stranger_mends.py b/tests/test_m14_stranger_mends.py
+index 463aa987..8a91b4d0 100644
+--- a/tests/test_m14_stranger_mends.py
++++ b/tests/test_m14_stranger_mends.py
+@@ -151,7 +151,7 @@ def test_the_better_film_is_kept_when_the_second_is_worse(eye):
+     assert any("slides like a cutout" in x for x in lame) and any("wrong mood" in x for x in lame)
+ 
+ 
+-@pytest.mark.parametrize("second, kept", [(said(FOUR[:1], gone=15), "mended"), (said(FOUR, gone=16), "mended"), (said(FOUR, gone=15), "first"), (said(FOUR[:3], gone=15), "mended"), (said([], gone=14), "first"), (said(FOUR[:2], gone=None), "mended"), (None, "mended")])
++@pytest.mark.parametrize("second, kept", [(said(FOUR[:1], gone=15), "mended"), (said(FOUR, gone=16), "mended"), (said(FOUR, gone=15), "first"), (said(FOUR[:3], gone=15), "mended"), (said([], gone=14), "first"), (said(FOUR[:2], gone=None), "mended"), (None, "first")])      # None = nobody compared them: the first stays (mend 7)
+ def test_later_leaving_wins_then_fewer_faults(eye, second, kept):
+     eye.eye.answers = [said(FOUR[:3], gone=15), second]
+     make(eye)
+@@ -176,15 +176,15 @@ def test_killed_after_the_look_it_goes_on_and_pays_nothing_twice(eye, monkeypatc
+     assert len(eye.eye.asked) == 2 and mends == [1] and paper()["eye"]["kept"] == "mended"
+ 
+ 
+-def test_killed_in_the_second_look_the_mended_film_stays_on_the_disk(eye):
++def test_killed_in_the_second_look_nobody_compared_the_two_and_the_first_film_comes_back_whole(eye):
+     def die(): raise Killed()
+     eye.eye.answers = [said(FOUR, gone=15), die]
+     with pytest.raises(Killed): make(eye)
+     mended = disk(eye, "script.json")["painted"]["shots"]
+     for n in ("film.mp4", "comic.json", "script.json"): os.remove(os.path.join(eye.wd, n))      # the next job has another machine: everything comes back from the Drive
+     make(eye)
+-    assert len(eye.eye.asked) == 2 and sha(eye) != eye.eye.first["sha"] and disk(eye, "script.json")["painted"]["shots"] == mended != eye.eye.first["script.json"]["painted"]["shots"]
+-    assert paper()["eye"]["kept"] == "mended"
++    assert len(eye.eye.asked) == 2 and sha(eye) == eye.eye.first["sha"] and disk(eye, "script.json")["painted"]["shots"] == eye.eye.first["script.json"]["painted"]["shots"] != mended
++    assert paper()["eye"]["kept"] == "first" and paper()["eye"]["unjudged"]      # mend 7: what nobody compared is not kept; the look is not paid twice
+ 
+ 
+ def test_the_painted_mend_leaves_the_checks_money_alone(eye, monkeypatch):
+@@ -235,7 +235,7 @@ def test_when_only_one_look_fits_the_second_is_dropped_never_the_first(eye, monk
+     eye.eye.answers = [first]; del eye.eye.asked[:]
+     p = paper(); script, v = disk(eye, "script.json"), disk(eye, "voice.json")
+     assert EYE.step(p, script, v, eye.wd) is not None
+-    assert len(eye.eye.asked) == 1 and p["eye"]["kept"] == "mended" and len(logged("second look is dropped")) == 1
++    assert len(eye.eye.asked) == 1 and p["eye"]["kept"] == "first" and p["eye"]["unjudged"] and len(logged("second look is dropped")) == 1      # mend 7: what nobody compared is not kept
+ 
+ 
+ @pytest.mark.parametrize("answer", [None, "blah", [], {"about": ""}, {"about": "x", "moments": "junk", "gone": "soon"},
+@@ -405,8 +405,8 @@ def test_a_dropped_second_look_is_not_asked_by_the_door_either(eye, monkeypatch)
+     monkeypatch.setattr(EYE, "_room", lambda p, sec, need, what, look=False: False if what == "the stranger's look" and eye.eye.asked else real(p, sec, need, what, look))
+     eye.eye.answers = [said(FOUR[2:3], gone=15)]
+     make(eye)
+-    assert len(eye.eye.asked) == 1 and paper()["eye"]["kept"] == "mended"
+-    assert disk(eye, "comic.json")["stranger"] == {"digest": sha(eye), "said": {}}      # the door finds these bytes answered for: nothing more is paid
++    assert len(eye.eye.asked) == 1 and paper()["eye"]["kept"] == "first" and sha(eye) == eye.eye.first["sha"]      # mend 7: what nobody compared is not kept
++    assert disk(eye, "comic.json")["stranger"]["digest"] == sha(eye) and disk(eye, "comic.json")["stranger"]["said"]["about"]      # the door finds these bytes answered for: nothing more is paid
+ 
+ 
+ def test_the_doors_money_is_kept_again_when_the_check_mends_the_film():
+diff --git a/tests/test_madegood_30dec.py b/tests/test_madegood_30dec.py
+index ea0fcf82..42b273f7 100644
+--- a/tests/test_madegood_30dec.py
++++ b/tests/test_madegood_30dec.py
+@@ -538,6 +538,8 @@ def test_e_a_scene_told_again_is_drawn_with_a_clip_of_its_own(tmp_path, monkeypa
+     def order(p_, s, wd_, take=None, ask=None, room=None, up=False, had=None, film=None):
+         new = {PA.name_of(x): {"pic": "fields/alive_new.mp4", "still": "fields/alive_new.png", "secs": 5.0, "head": 0.0} for _i, _j, x in PA.views(s["painted"]["plans"]) if PA.name_of(x) not in had["views"]}
+         return {"pics": dict(had["pics"]), "views": {**had["views"], **new}, "great": 0}
++    from whatifs import oldnew as ON
++    monkeypatch.setattr(ON, "_ask", lambda p_, s, v_, wd_, known, todo, ask: {k: True for k in todo})      # mend 7: the new clips are the better ones here
+     monkeypatch.setattr(PA, "order", order); monkeypatch.setattr(PA, "ready", lambda: True); monkeypatch.setattr(FM, "_py", lambda: True)
+     tiny = os.path.join(wd, "tiny.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=s=64x36:d=0.1", "-pix_fmt", "yuv420p", tiny], check=True)
+     pics = []
+diff --git a/tests/test_mend7_1jan.py b/tests/test_mend7_1jan.py
+new file mode 100644
+index 00000000..cdf69092
+--- /dev/null
++++ b/tests/test_mend7_1jan.py
+@@ -0,0 +1,178 @@
++"""MEND 7 (1 Jan 2027), who checks whom: a wrong sound never buys a picture, a mended scene stays only where it is better than the one it stands for, a fault of the painting is painted again. Stand-in makers and judges only."""
++import base64, copy, json, os
++import numpy as np, pytest
++from whatifs import comiccheck as CC, comicfilm as CF, comicwrite as CW, comicidea as CI, earlylook as EL, eyemend as EYE, paintalive as PA, paintfilm as PF, supervisor as SUP
++try: from whatifs import oldnew as ON
++except ImportError: ON = None      # before the mend: the tests below are red for what they ask
++from tests import test_k52_31dec as TK, test_madegood_30dec as TM
++
++GOOD, WEAK = (40, 200, 40), (200, 40, 40)      # a clip that is told well is green, a weak one blue: the stand-in viewer sees pictures, never names
++
++
++# ------------------------------------------------------------------ each finding to its own mend
++def test_the_two_looks_say_where_a_fault_lies_and_a_look_that_does_not_is_sorted_by_its_words():
++    for q in (CC.STILLS_Q, CC.WATCH_Q): assert '"in"' in q and "painting" in q and "picture" in q
++    assert "sound" in CC.WATCH_Q.split('In "in" say')[1]
++    for given, text, want in (("sound", "the bell", "sound"), ("Painting", "the king", "painting"), ("", "the blow is heard too late", "sound"), ("", "his face smiles", "picture"), ("nonsense", "the voice breaks off", "sound")): assert CC.mark_of(given, text) == want
++    assert CC.mark_of("sound", "a shout", still=True) == "picture"      # a page of stills has no sound
++    for text, want in (("the narrator's voice breaks off", "voice breaks off"), ("is a splash too early should be on the landing", "sound at the wrong moment"), ("is happy music should be danger", "wrong mood"), ("is a bark should be thunder", "wrong sound"), ("is the blow has no sound should be a thud", "silent blow")): assert CC.sound_word(text) == want, text
++
++
++def looked(monkeypatch, watch, stills=None):
++    from whatifs import governor as G, setjudge as SJ
++    monkeypatch.setattr(G, "production_room_inr", lambda *a, **k: 5000.0); monkeypatch.setattr(CC, "page", lambda *a, **k: "page.jpg"); monkeypatch.setattr(SJ, "copy_of", lambda *a, **k: "small.mp4")
++    rec = {"rows": [{"kind": "pair", "place": "a"}], "clock": {"words": [{"w": "x", "t0": 0.0, "t1": 1.0}], "lines": [{"first": 0, "last": 0, "who": "hero"}]}, "lines": [{"say": "The god is calm.", "who": "hero"}]}
++    return CC.looks("film.mp4", rec, "SCM7", 64.0, see=lambda *a, **k: stills or {"broken": [], "misfit": []}, watch=lambda *a, **k: watch)
++
++
++def test_a_voice_that_breaks_off_holds_no_film_and_goes_to_the_sound_mend(monkeypatch):
++    got = looked(monkeypatch, {"broken": [{"second": 30, "what": "the voice breaks off in the middle of the sentence", "in": "sound"}, {"second": 9, "what": "a second head", "in": "painting"}], "misfit": [{"second": 20, "is": "a dog barks", "should": "thunder", "in": "sound"}, {"second": 5, "is": "he smiles", "should": "he is afraid", "in": "picture"}]})
++    assert len(got) == 1 and "a second head" in got[0][0] and got[0][1]["of"] == "painting"
++    assert [(m.get("of"), m["at"]) for m in got.misfits] == [("sound", 30.0), ("sound", 20.0), (None, 5.0)]
++    script = {}; assert EYE.hear(script, [m for m in got.misfits if m.get("of") == "sound"]) and [(x["t"], x["wrong"]) for x in script["eye_sound"]] == [(30.0, "voice breaks off"), (20.0, "wrong sound")]
++    assert not EYE.hear(script, got.misfits[:1]) and len(script["eye_sound"]) == 2      # named by two looks: mended once
++    v = {"units": [{"line": 4, "start": 28.0, "end": 33.0}]}; assert EYE.ducks(script, v) == {4: 4.0}
++    assert EYE.effects(script, [{"t": 20.2, "name": "dog", "gain": 1.0}])[0]["name"] == "thunder"
++    assert EYE.effects({"eye_sound": [{"t": 20.0, "wrong": "wrong sound", "instead": "nothing we own"}]}, [{"t": 20.2, "name": "dog", "gain": 1.0}]) == []
++
++
++def test_the_jump_in_the_voice_is_smoothed_in_a_copy_and_nothing_else_moves(tmp_path):
++    import soundfile as sf
++    rate = 24000; t = np.arange(rate * 6) / rate; x = (0.2 * np.sin(2 * np.pi * 150 * t)).astype(np.float32); x[rate * 3:] += 0.45; sf.write(tmp_path / "voice.wav", x, rate, subtype="FLOAT"); was = (tmp_path / "voice.wav").read_bytes()
++    assert EYE.voice_file({}, str(tmp_path)) == os.path.join(str(tmp_path), "voice.wav")
++    out = EYE.voice_file({"eye_sound": [{"t": 3.1, "wrong": "voice breaks off", "instead": ""}]}, str(tmp_path)); y, _r = sf.read(out, dtype="float32")
++    assert out.endswith("voice_smooth.wav") and len(y) == len(x) and np.abs(np.diff(y)).max() < 0.05 < np.abs(np.diff(x)).max() and np.array_equal(y[:rate * 3], x[:rate * 3]) and np.allclose(y[rate * 3 + 200:], x[rate * 3 + 200:], atol=1e-6)
++    assert (tmp_path / "voice.wav").read_bytes() == was
++    assert EYE.voice_file({"eye_sound": [{"t": 1.0, "wrong": "voice breaks off", "instead": ""}]}, str(tmp_path)).endswith("voice.wav")      # no jump there: the voice as it is
++
++
++def test_a_wrong_sound_on_a_right_scene_leaves_its_picture_untouched(tmp_path, monkeypatch, setting):
++    _E, p, script, v, wd, told, _l = TM.finished(tmp_path, monkeypatch, setting, TM.said(True), TM.said(True)); monkeypatch.setattr(CF, "_redraw_room", lambda p_, sec, painted: asked.append(painted) or True); asked, drawn = [], []
++    monkeypatch.setattr(PF, "film", lambda *a, **k: drawn.append(1)); monkeypatch.setattr(PA, "told_again", lambda *a, **k: drawn.append(2)); open(os.path.join(wd, "silent.mp4"), "wb").close()
++    was = copy.deepcopy(script["painted"]); script["misfits"] = [{"scene": 5, "at": 20.0, "of": "sound", "why": "is a dog barks should be thunder"}]
++    rec, made = CF._fits_redraw(p, script, {}, v, wd, {})
++    assert made and told == [] and drawn == [] and script["painted"] == was and asked == [False] and not p["viewer_rounds"]
++    assert script["eye_sound"] == [{"t": 20.0, "wrong": "wrong sound", "instead": "thunder"}]
++
++
++def test_a_line_not_heard_is_mixed_softer_and_buys_no_picture(tmp_path, monkeypatch, setting):
++    _E, p, script, v, wd, told, _l = TM.finished(tmp_path, monkeypatch, setting, TM.said(True), TM.said(True))
++    assert CF.mend(p, script, {"mend": [{"line": 3}]}, wd) == 3.0 and told == []
++
++
++# ------------------------------------------------------------------ the old scene beside the new
++def clip(path, colour, secs=3.0):
++    import cv2
++    w = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"), 24, (256, 144)); im = np.full((144, 256, 3), colour, np.uint8)
++    for k in range(int(secs * 24)):
++        f = im.copy(); f[40:100, 2 * k % 200:2 * k % 200 + 40] = 255; w.write(f)
++    w.release()
++
++
++class Two:
++    """A viewer who sees the two films of every scene and keeps the green one."""
++    def __init__(self, answer=None): self.asked, self.answer = [], answer
++    def __call__(self, system, prompt, images, episode=None):
++        import cv2, re
++        self.asked.append(prompt)
++        if self.answer is not None: return self.answer
++        sheet = np.vstack([cv2.imdecode(np.frombuffer(base64.b64decode(b), np.uint8), 1) for _m, b in images]); rows = []
++        pairs = re.findall(r"^scene (\d+): film A is row (\d+), film B is row (\d+)", prompt, re.M); high = len(sheet) // (2 * len(pairs))
++        for n, a, b in pairs:
++            green = lambda r: float(sheet[(int(r) - 1) * high + 5:(int(r) - 1) * high + 30, 70:300, 1].mean())
++            rows.append({"n": int(n), "better": "A" if green(a) > green(b) else "B"})
++        return {"rows": rows}
++
++
++def retold(tmp_path, monkeypatch, setting, new, old, scenes=(2, 3), why="nobody does anything"):
++    """A flowing film whose scenes move, some of them told again, the new clips at home."""
++    _E, p, script, v, wd, told, _l = TM.finished(tmp_path, monkeypatch, setting, TM.said(True), TM.said(True)); painted = script["painted"]; names = [PA.name_of(x) for x in painted["plans"]]
++    os.makedirs(os.path.join(wd, "fields"), exist_ok=True); clip(os.path.join(wd, "fields", "old.mp4"), old); clip(os.path.join(wd, "fields", "new.mp4"), new)
++    for n in ("old", "new"): open(os.path.join(wd, "fields", n + ".png"), "wb").close()
++    monkeypatch.setattr(PA, "_bring", lambda *a, **k: None)
++    painted["alive"] = {"pics": {}, "views": {n: {"pic": "fields/old.mp4", "still": "fields/old.png", "secs": 5.0, "head": 0} for n in names}, "share": 1.0, "said": 8}; PA.lay(painted["plans"], painted["alive"]); first = copy.deepcopy(painted["shots"])
++    lines = sorted({i for n in scenes for i in PF._shot_line_idxs(painted["shots"][n - 1], n - 1, len(script["lines"]))}); PF.replan(p, script, lines, [f"scene {n}: {why}." for n in scenes], v, wd, only={n - 1 for n in scenes})
++    assert sorted(painted["told_was"]) == [str(n - 1) for n in scenes] and all(painted["shots"][n - 1] != first[n - 1] for n in scenes)
++    for n in scenes: painted["alive"]["views"][PA.name_of(painted["plans"][n - 1])] = {"pic": "fields/new.mp4", "still": "fields/new.png", "secs": 5.0, "head": 0}
++    return p, script, v, wd, first, names
++
++
++def shown(script): PA.lay(script["painted"]["plans"], script["painted"]["alive"]); return [x["layers"][0]["film"]["pic"].split("/")[1] for x in script["painted"]["plans"]]
++
++
++def test_a_worse_new_clip_loses_to_the_old_one_with_the_places_swapped(tmp_path, monkeypatch, setting):
++    p, script, v, wd, first, names = retold(tmp_path, monkeypatch, setting, WEAK, GOOD); eye = Two(); ON.settle(p, script, v, wd, script["painted"]["alive"], eye); painted = script["painted"]
++    assert len(eye.asked) == 1 and "scene 2: film A is row 1" in eye.asked[0] and "nobody does anything" in eye.asked[0] and not any(w in eye.asked[0].lower() for w in ("old ", "the new", "mended"))      # one question, no names
++    assert painted["told"]["back"] == [1, 2] and painted["shots"] == first and [PA.name_of(x) for x in painted["plans"]] == names and set(shown(script)) == {"old.mp4"} and "told_was" not in painted
++    assert [s["goes"] for s in painted["flow"]["scenes"]] == [s["flow"]["goes"] for s in first] and not p.get("out")
++
++
++def test_a_better_new_clip_stays_on_either_side(tmp_path, monkeypatch, setting):
++    p, script, v, wd, first, _n = retold(tmp_path, monkeypatch, setting, GOOD, WEAK); ON.settle(p, script, v, wd, script["painted"]["alive"], Two())
++    assert script["painted"]["told"]["new"] == [1, 2] and ON.judged(script) and [k for k, n in enumerate(shown(script)) if n == "new.mp4"] == [1, 2]
++
++
++@pytest.mark.parametrize("answer", [{}, {"rows": [{"n": 2, "better": "both"}]}, "junk"])
++def test_no_answer_never_counts_as_good_the_first_stays_and_the_paper_says_unjudged(tmp_path, monkeypatch, setting, answer):
++    p, script, v, wd, first, _n = retold(tmp_path, monkeypatch, setting, GOOD, WEAK); ON.settle(p, script, v, wd, script["painted"]["alive"], Two(answer))
++    assert script["painted"]["told"]["unjudged"] == [1, 2] and script["painted"]["shots"] == first and not ON.judged(script)
++
++
++def test_a_grave_fault_is_never_taken_back_unseen(tmp_path, monkeypatch, setting):
++    p, script, v, wd, first, _n = retold(tmp_path, monkeypatch, setting, GOOD, WEAK, why="extra head or arm"); ON.settle(p, script, v, wd, script["painted"]["alive"], Two({}))
++    assert script["painted"]["shots"] != first and script["painted"]["told"]["unjudged"] == [1, 2]
++
++
++def test_a_scene_whose_new_clip_did_not_come_keeps_its_first_deeds_and_sounds_and_a_dropped_one_stays_dropped(tmp_path, monkeypatch, setting):
++    p, script, v, wd, first, _n = retold(tmp_path, monkeypatch, setting, GOOD, WEAK); painted = script["painted"]; painted["plans"][1]["grave"] = True
++    for k in (1, 2): painted["alive"]["views"].pop(PA.name_of(painted["plans"][k]))
++    eye = Two(); ON.settle(p, script, v, wd, painted["alive"], eye); assert eye.asked == [] and painted["shots"] == first and painted["plans"][1]["grave"] and not ON.stood(script, 1)
++
++
++def test_a_mended_film_that_nobody_compared_is_not_kept(tmp_path, monkeypatch, setting):
++    E, p, script, v, wd, told, _l = TM.finished(tmp_path, monkeypatch, setting, None, None)
++    answers = [TM.said(False, moments=[1.0]), None]; monkeypatch.setattr(CC, "stranger", lambda *a, **k: answers.pop(0))
++    E.step(p, script, v, wd)
++    assert told and p["eye"]["kept"] == "first" and p["eye"]["unjudged"] and TM.film_of(wd) == b"first"
++
++
++# ------------------------------------------------------------------ a fault of the painting
++def test_a_fault_of_the_painting_is_painted_again_once_and_the_deeds_stay(tmp_path, monkeypatch, setting):
++    _E, p, script, v, wd, told, _l = TM.finished(tmp_path, monkeypatch, setting, TM.said(True), TM.said(True)); painted = script["painted"]; was = TM.paintings(script); first = copy.deepcopy(painted["shots"]); from whatifs import sellers as SL
++    bought = []; real = SL.buy; monkeypatch.setattr(SL, "buy", lambda kind, text, *a, **k: bought.append(text) or real(kind, text, *a, **k))
++    TM.old_clips(script); at = first[1]["lines"][0] - 1; here = [n for n, s in enumerate(first, 1) if at + 1 in s["lines"]]
++    CF.mend(p, script, {"mend": [{"scene": at, "row": at, "of": "painting", "why": "is another man should be the tall woman in the red coat"}]}, wd); now = TM.paintings(script)
++    assert [n for n in was if now[n] != was[n]] == here and all(now[n].startswith("mend_") for n in here) and len(bought) == 1 and "MOST OF ALL IT SHOWS: the tall woman in the red coat" in bought[0]
++    assert told == [] and [s["flow"]["goes"] for s in painted["shots"]] == [s["flow"]["goes"] for s in first]      # the director is not asked: his deed was right
++    assert all(painted["plans"][n - 1]["flow_was"] and str(n - 1) in painted["told_was"] for n in here)
++    far = first[7]["lines"][0] - 1; CF.mend(p, script, {"mend": [{"scene": far, "row": far, "of": "painting", "why": "is a torn face should be a whole face"}]}, wd)
++    assert len(bought) == 1 and told and 8 in told[0]      # one sheet a film: the next one is told anew, as before
++
++
++# ------------------------------------------------------------------ the supervisor's changes are seen by another maker's reader
++def test_a_change_that_drops_the_deed_is_put_back_and_the_good_ones_stay(tmp_path, monkeypatch, setting, capsys):
++    lost = {"n": 2, "fault": "the strap", "first": "The broad man and the small girl look at each other in the quiet square.", "goes": [{"on": "", "does": "The broad man smiles at the small girl and nods his head."}]}
++    desk = TK.Desk({"book": TK.BOOK, "mends": [lost, *TK.MENDS]}); desk.keeps = lambda text: "nods his head" not in text
++    p, got, S_, bought = TK.made(tmp_path, monkeypatch, setting, desk)
++    assert desk.steps.count(SUP.READ_STEP) == 1 and desk.steps.index(SUP.READ_STEP) < desk.steps.index("picture")      # before any sheet is ordered
++    assert S_[2]["first"] == TK.DIRECTED[1]["first"] and "book" not in S_[2] and "hangs from his hand" in S_[3]["first"] and S_[3]["book"] == TK.BOOK["3"] and "1 not called the better one" in capsys.readouterr().out
++    assert got["painted"]["supervisor"]["better"] == [3, 4, 5, 6, 8] and "nods his head" not in "\n".join(bought)
++    q = desk.reads[0]; assert q["role"] == SUP.READER and CI.BOUNDS[SUP.READ_STEP]["most_inr"] == SUP.READ_INR == 5.0 and not any(w in q["prompt"].lower() for w in ("mended", "changed", "supervisor"))
++
++
++@pytest.mark.parametrize("answer", [RuntimeError("no money"), {"rows": []}, "junk"])
++def test_where_nobody_compares_them_the_directors_scenes_stand(tmp_path, monkeypatch, setting, answer):
++    desk = TK.Desk(); desk.read = answer; p, got, S_, _b = TK.made(tmp_path, monkeypatch, setting, desk)
++    assert [S_[n]["first"] for n in range(1, 9)] == [x["first"] for x in TK.DIRECTED] and "book" not in S_[3] and S_[1]["book"] == TK.BOOK["1"]
++
++
++# ------------------------------------------------------------------ mend 5, VOICE-V4: a word for a bad voice
++def test_a_bad_voice_has_its_words_and_its_places_and_is_noted_but_never_mended():
++    rows = [{"second": k, "wrong": "still picture"} for k in range(1, 7)] + [{"second": 9, "wrong": "voice without the feeling", "instead": "afraid"}, {"second": 11, "wrong": "wrong word"}, {"second": 12, "wrong": "too loud"}]
++    got = CC.read_moments(rows, 60.0); assert [m["kind"] for m in got] == ["picture"] * 4 + ["sound"] * 2 and {"voice without the feeling", "wrong word"} <= {m["wrong"] for m in got}
++    assert "voice without the feeling" in CC.STRANGER_Q and CC.sound_word("is the voice is flat should be afraid") == "voice without the feeling" and CC.sound_word("is the narrator says the wrong word should be king") == "wrong word"
++    assert [m["kind"] for m in EYE._faults({"moments": got}, False)] == ["picture"] * 4
++    p, script = {"id": "SCM7"}, {}; assert not EYE.hear(script, [{"at": 9.0, "of": "sound", "why": "is the voice is flat should be afraid"}]) and script == {}
++    assert len(EYE.voice_note(p, got)) == 2 and EYE.voice_note(p, got) == [] and [(x["t"], x["wrong"]) for x in p["voice_said"]] == [(9.0, "voice without the feeling"), (11.0, "wrong word")]
++    from whatifs import core, masters as MA
++    assert any("afraid" in r["lesson"] for r in core.store().rows("Lessons") if r.get("evidence") == "SCM7") and any("afraid" in x for x in MA.learned("sound"))
+diff --git a/tools/repair.py b/tools/repair.py
+index 74a582e7..c0a91709 100644
+--- a/tools/repair.py
++++ b/tools/repair.py
+@@ -36,7 +36,7 @@ PROTECTED = ("whatifs/qc.py", "whatifs/reachhelps.py", "whatifs/storyclear.py",
+              "whatifs/remake.py", "whatifs/render.py", "whatifs/replan.py", "whatifs/research.py", "whatifs/room2.py", "whatifs/scout.py", "whatifs/seedbook.py", "whatifs/seo.py", "whatifs/setfilm.py", "whatifs/setjudge.py", "whatifs/setplan.py",
+              "whatifs/sheets.py", "whatifs/silence.py", "whatifs/smallproof.py", "whatifs/steward.py", "whatifs/storycold.py", "whatifs/storycover.py", "whatifs/storydraw.py",
+              "whatifs/stagefilm.py", "whatifs/storydirect.py", "whatifs/storyfind.py", "whatifs/storylife.py", "whatifs/storymarks.py", "whatifs/storymask.py", "whatifs/storypics.py", "whatifs/storyrun.py", "whatifs/storyshort.py", "whatifs/storytake.py", "whatifs/storyview.py", "whatifs/storyvoice.py",
+-             "whatifs/storywords.py", "whatifs/topicroad.py", "whatifs/touches.py", "whatifs/turns.py", "whatifs/unwatched.py", "whatifs/paintbuy.py", "whatifs/earlylook.py", "whatifs/paintalive.py", "whatifs/paintplan.py", "whatifs/cloud_paint.py", "whatifs/paintcut.py", "whatifs/paintfilm.py", "whatifs/worlds.py", "whatifs/yardstick.py", "whatifs/viewer.py", "whatifs/viewers.py", "whatifs/voiceheard.py", "whatifs/voice.py",
++             "whatifs/storywords.py", "whatifs/topicroad.py", "whatifs/touches.py", "whatifs/turns.py", "whatifs/unwatched.py", "whatifs/paintbuy.py", "whatifs/earlylook.py", "whatifs/oldnew.py", "whatifs/eyemend.py", "whatifs/paintalive.py", "whatifs/paintplan.py", "whatifs/cloud_paint.py", "whatifs/paintcut.py", "whatifs/paintfilm.py", "whatifs/worlds.py", "whatifs/yardstick.py", "whatifs/viewer.py", "whatifs/viewers.py", "whatifs/voiceheard.py", "whatifs/voice.py",
+              "whatifs/voice_lab.py", "whatifs/voice_trial.py", "whatifs/wa.py", "whatifs/storypiece.py",
+              # 26 Dec 2026: the ten laws a film's paper is held to, and every drawing file of our own stage (it makes the film the public sees)
+              "whatifs/musicmade.py", "whatifs/scenedirector.py",      # K38 (31 Dec 2026): a film's own music is bought from Google; its scene director's money rule
+diff --git a/whatifs/comiccheck.py b/whatifs/comiccheck.py
+index 16f9d07b..5cc34c60 100644
+--- a/whatifs/comiccheck.py
++++ b/whatifs/comiccheck.py
+@@ -453,16 +453,18 @@ def _eye(prompt): return _named(LOOK_SYSTEM, "painted film" in str(prompt).split
+ STILLS, GRID = 24, (6, 4)       # one page of so many stills, so many across and down, each at SIDE
+ LOOK_SYSTEM = "You look for what is broken in a drawn comic film. Reply with the JSON only."
+ STILLS_Q = ("These are 24 numbered stills of ONE drawn comic film, in its order. Name ONLY what is broken in a still: an arm or a leg that is broken or bent the wrong way, a face left empty, "
+-            "a word on the picture that cannot be read. Name nothing else. Beside that, in a second list \"misfit\", name at most five moments where a face, a gesture, a movement or the light contradicts what is said or done at that moment; say what it should be in a few words. "
+-            "Answer ONLY with this JSON: {\"broken\": [{\"still\": <its number>, \"what\": \"<a few words>\"}], \"misfit\": [{\"still\": <its number>, \"is\": \"<what contradicts>\", \"should\": \"<what it should be>\"}]}; empty lists when none.")
++            "a word on the picture that cannot be read. Name nothing else. Beside that, in a second list \"misfit\", name at most five moments where a face, a gesture, a movement or the light contradicts what is said or done at that moment; say what it should be in a few words. In \"in\" say where the fault lies: \"painting\" when somebody or something looks wrong from the first picture of its scene on, \"picture\" when it is the movement, the face or the light. "
++            "Answer ONLY with this JSON: {\"broken\": [{\"still\": <its number>, \"what\": \"<a few words>\", \"in\": \"<painting or picture>\"}], \"misfit\": [{\"still\": <its number>, \"is\": \"<what contradicts>\", \"should\": \"<what it should be>\", \"in\": \"<painting or picture>\"}]}; empty lists when none.")
+ WATCH_Q = ("This is ONE drawn comic film with its sound, from its first second to its last. Say ONLY what is broken in it, and at which second: a drawing that breaks, a word on the picture that cannot be read, "
+-           "a voice or a sound that breaks off or jumps. Name nothing else. Beside that, in a second list \"misfit\", name at most five moments where a face, a gesture, a movement, the light or a sound contradicts what is said or done at that moment: a sound of the wrong kind, a sound too early or too late; say what it should be in a few words. "
+-           "Answer ONLY with this JSON: {\"broken\": [{\"second\": <the second>, \"what\": \"<a few words>\"}], \"misfit\": [{\"second\": <the second>, \"is\": \"<what contradicts>\", \"should\": \"<what it should be>\"}]}; empty lists when none.")
++           "a voice or a sound that breaks off or jumps. Name nothing else. Beside that, in a second list \"misfit\", name at most five moments where a face, a gesture, a movement, the light or a sound contradicts what is said or done at that moment: a sound of the wrong kind, a sound too early or too late; say what it should be in a few words. In \"in\" say where the fault lies: \"painting\" when somebody or something looks wrong from the first picture of its scene on, \"picture\" when it is the movement, the face or the light, \"sound\" when it is heard. "
++           "Answer ONLY with this JSON: {\"broken\": [{\"second\": <the second>, \"what\": \"<a few words>\", \"in\": \"<painting, picture or sound>\"}], \"misfit\": [{\"second\": <the second>, \"is\": \"<what contradicts>\", \"should\": \"<what it should be>\", \"in\": \"<painting, picture or sound>\"}]}; empty lists when none.")
+ GRAVE_WRONG = ("extra head or arm", "wrong person", "adult as child", "suddenly bare", "torn face", "wrong letters", "deed not as told")      # orders 766 and 768: one laughs at it, is disgusted or does not know who is who; never posted
+ PICTURE_WRONG = GRAVE_WRONG + ("slides like a cutout", "hangs in the air", "still picture", "looks cheap", "wrong face or gesture", "cannot tell what happens", "looks made for children")
+-SOUND_WRONG = ("silent blow", "too quiet", "too loud", "wrong mood", "words not understood", "sound at the wrong moment", "sounds made for children")
+-MOMENTS_MOST = 4
+-STRANGER_Q = ("You are a stranger who found this video by chance; you watch it once, with its sound. Retell its story in one plain sentence. Then name at most four moments that would make you leave: "
++SOUND_WRONG = ("silent blow", "too quiet", "too loud", "wrong mood", "words not understood", "sound at the wrong moment", "sounds made for children", "voice breaks off", "voice without the feeling", "wrong word")
++VOICE_NOTED = ("voice without the feeling", "wrong word")      # mend 5, VOICE-V4: after the pictures nothing is spoken again, so these are noted for this film and the next: no picture, no softer music
++PAINTING_WRONG = ("extra head or arm", "wrong person", "adult as child", "torn face", "wrong letters", "looks cheap", "looks made for children")      # what a new movement of the same painting does not take out (mend 7)
++MOMENTS_MOST, SOUNDS_LEAST = 4, 2      # so many moments of one answer; so many places the sound has in it, whatever the pictures fill
++STRANGER_Q = ("You are a stranger who found this video by chance; you watch it once, with its sound. Retell its story in one plain sentence. Then name at most four moments that would make you leave, and at most two more for the sound or the voice alone: "
+               "the second, what looks or sounds wrong, and what you should see or hear instead in a few words. For the picture say one of (the first seven before all others): " + ", ".join(PICTURE_WRONG) + ". For the sound say one of: "
+               + ", ".join(SOUND_WRONG) + ". Then the second at which you would leave for good, null when you would watch to the end. Do not praise and do not rate it. Answer ONLY with this JSON: "
+               "{\"about\": \"<one sentence>\", \"moments\": [{\"second\": <the second>, \"wrong\": \"<one of the words>\", \"instead\": \"<a few words>\"}], \"gone\": <the second or null>}")
+@@ -579,7 +581,30 @@ def watch_inr(seconds, usual=False):
+     from whatifs import realprice
+     return realprice.usual("watch", need)
+ 
+-def read_look(a, key, most):
++HEARD = re.compile(r"\b(?:sounds?|noises?|music|voices?|narrator|narration|hear[ds]?|audio|songs?|loud|louder|audible|inaudible|thuds?|speech)\b", re.I)
++def mark_of(given, text, still=False):
++    """Where a finding lies: "sound", "painting" or "picture" (mend 7). The look says it; where it does not, its words do. A page of stills has no sound."""
++    given = str(given or "").strip().lower()
++    if still: return "painting" if given == "painting" else "picture"
++    return given if given in ("sound", "painting", "picture") else "sound" if HEARD.search(text) else "picture"
++
++
++def sound_word(text):
++    """A look's own words for a wrong sound as one of the words the sound mend knows (SOUND_WRONG); "wrong sound" = another kind of sound than the moment needs."""
++    was = re.split(r" should be ", str(text), maxsplit=1)[0].lower(); has = lambda rx, s=was: re.search(rx, s)
++    if has(r"\b(?:voice|narrat|speech|sentence|speaker)") and has(r"break|broke|cut|jump|stop|skip|stutter|drop"): return "voice breaks off"
++    if has(r"wrong word|says? the wrong|mispronounc|misread"): return "wrong word"
++    if has(r"understood|unclear|mumbl|drown|cover"): return "words not understood"
++    if has(r"\b(?:early|late|before|after|moment|delay)"): return "sound at the wrong moment"
++    if has(r"\bloud"): return "too loud"
++    if has(r"\b(?:voice|narrat|speaker)") and has(r"flat|bored|dull|lifeless|feeling|calm|cheer|tone|emotion|cold|monoton"): return "voice without the feeling"
++    if has(r"\bno (?:sound|noise)|silent|without (?:a |any )?sound|missing"): return "silent blow"
++    if has(r"quiet|faint|inaudible|soft"): return "too quiet"
++    if has(r"music|mood|song|tune"): return "wrong mood"
++    return "voice breaks off" if has(r"breaks? off|cuts? off|\bjumps?\b") else "wrong sound"
++
++
++def read_look(a, key, most, marks=None):
+     """[(number, what)] of what an answer names as broken; None = it cannot be read. Only "broken" is read: an answer that only praises adds nothing."""
+     if isinstance(a, list) and len(a) == 1: a = a[0]
+     if not isinstance(a, dict) or not isinstance(a.get("broken"), list): return None
+@@ -593,10 +618,11 @@ def read_look(a, key, most):
+             malformed = True
+             continue
+         out.append((n, what))
++        if marks is not None: marks.append(mark_of(x.get("in"), what, key == "still"))
+     return None if malformed and not out else out
+ 
+ 
+-def read_misfit(a, key, most):
++def read_misfit(a, key, most, marks=None):
+     """[(number, "is ... should be ...")] of what an answer says does not fit the moment; None = it cannot be read. At most five rows are kept, and an answer without a "misfit" list is not read."""
+     if isinstance(a, list) and len(a) == 1: a = a[0]
+     if not isinstance(a, dict) or not isinstance(a.get("misfit"), list): return None
+@@ -613,6 +639,7 @@ def read_misfit(a, key, most):
+             malformed = True
+             continue
+         out.append((n, f"is {is_} should be {should}"))
++        if marks is not None: marks.append(mark_of(x.get("in"), is_ + " " + should, key == "still"))
+     return None if malformed and not out else out[:5]
+ 
+ 
+@@ -657,14 +684,19 @@ class _Looked(list):
+         super().__init__(faults); self.misfits = list(misfits); self.watched = watched; self.stills = stills
+ 
+ 
+-def _misfit_rows(rec, rows, clock, key, found, seconds):
++def _lies(m, of, what):
++    """A mend that says its fault lies in the painting, with the words of it."""
++    return dict(m, of=of, why=what) if of == "painting" and isinstance(m, dict) else m
++
++
++def _misfit_rows(rec, rows, clock, key, found, seconds, marks=()):
+     """What the two looks named does not fit, each a row of the mend round with its "is ... should be ..." as why."""
+     out = []
+-    for k, why in found or []:
++    for z, (k, why) in enumerate(found or []):
+         t = still_s(int(k), seconds) if key == "still" else float(k)
+         m = _mend(rec, rows, _row_at(rows, clock, t))
+         if m is not None:
+-            m = dict(m, why=why, at=round(t, 1), **({key: int(k) if key == "still" else round(float(k), 1)}))
++            m = dict(m, why=why, at=round(t, 1), **({"of": marks[z]} if z < len(marks) and marks[z] != "picture" else {}), **({key: int(k) if key == "still" else round(float(k), 1)}))
+             out.append(m)
+     return out
+ 
+@@ -682,10 +714,10 @@ def looks(p, rec, fid, seconds, see=None, watch=None, only=""):
+         if only != "watch":
+             room(stills_inr(first=only == "stills"), "the look at its stills")
+             a = (see or (_see_other if OTHER else _see))(page(p, seconds, os.path.join(d, "page.jpg")), _still_prompt(rec, seconds), fid)
+-            broken = read_look(a, "still", STILLS)
++            marks, lie = [], []; broken = read_look(a, "still", STILLS, marks)
+             if broken is None: raise Void("the look at its stills could not be read")
+-            for k, what in broken: t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
+-            misfits += _misfit_rows(rec, rows, clock, "still", read_misfit(a, "still", STILLS) or [], seconds)
++            for (k, what), of in zip(broken, marks): t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), _lies(_mend(rec, rows, _row_at(rows, clock, t)), of, what)))
++            misfits += _misfit_rows(rec, rows, clock, "still", read_misfit(a, "still", STILLS, lie) or [], seconds, lie)
+         if out or only == "stills": return _Looked(out, misfits, watched=False)
+         have = float(G.production_room_inr())
+         need, call_room = look_room(have, seconds)
+@@ -694,10 +726,12 @@ def looks(p, rec, fid, seconds, see=None, watch=None, only=""):
+         small = SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4"))
+         kw = {"room": call_room} if call_room is not None and call_room != WHOLE_ROOM_TOK else {}
+         a = (watch or _watch)(small, _named(WATCH_Q, _is_painted(rec)), seconds, fid, **kw)
+-        broken = read_look(a, "second", seconds)
++        marks, lie = [], []; broken = read_look(a, "second", seconds, marks)
+         if broken is None: raise Void("the look at the whole film could not be read")
+-        for t, what in broken: out.append((_at(t, f"{what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
+-        misfits += _misfit_rows(rec, rows, clock, "second", read_misfit(a, "second", seconds) or [], seconds)
++        loud = [x for x, of in zip(broken, marks) if of == "sound"]      # a voice or a sound that breaks off holds no film and buys no picture: it goes to the sound mend beside the misfits
++        for (t, what), of in zip(broken, marks):
++            if of != "sound": out.append((_at(t, f"{what} (a look)"), _lies(_mend(rec, rows, _row_at(rows, clock, t)), of, what)))
++        misfits += _misfit_rows(rec, rows, clock, "second", loud, seconds, ["sound"] * len(loud)) + _misfit_rows(rec, rows, clock, "second", read_misfit(a, "second", seconds, lie) or [], seconds, lie)
+     return _Looked(out, misfits, stills=only != "watch")
+ 
+ 
+@@ -709,7 +743,9 @@ def read_moments(rows, seconds):
+         except (TypeError, KeyError, ValueError, AttributeError): continue
+         kind = "picture" if wrong in PICTURE_WRONG else "sound" if wrong in SOUND_WRONG else ""
+         if kind and 0 <= t <= seconds: out.append({"second": t, "kind": kind, "wrong": wrong, "instead": scrub(str(x.get("instead") or "")).strip()[:80]})
+-    return sorted(out, key=lambda m: m["wrong"] not in GRAVE_WRONG)[:MOMENTS_MOST]      # a grave fault is never the one that falls off the end
++    out = sorted(out, key=lambda m: m["wrong"] not in GRAVE_WRONG)      # a grave fault is never the one that falls off the end
++    got, rest = out[:MOMENTS_MOST], [m for m in out[MOMENTS_MOST:] if m["kind"] == "sound"]
++    return got + rest[:max(0, SOUNDS_LEAST - sum(m["kind"] == "sound" for m in got))]
+ 
+ 
+ def viewer_question(hit="", who=""):
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index f79ec635..c35b2199 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -1708,18 +1708,19 @@ def sound(p, script, v, wd, under=0.0, reader=None):
+     import soundfile as sf
+     from whatifs import shortab as AB, storysound as SS, voiceheard as VH
+     from whatifs import eyemend as EYE, musicmade as MM
++    spoken = EYE.voice_file(script, wd)
+     MM.ready(p, script, v, wd)      # the music made for this film, ordered once and kept; where there is none, the library as before
+     at = lambda n: os.path.join(wd, n); rate = sf.info(at("voice.wav")).samplerate
+     extra, chk, laid, out = EYE.ducks(script, v) or 0.0, None, [], at("film.mp4"); SOUNDS_LACKED.pop(p["id"], None)
+     for _try in range(2):
+         from whatifs import stagesound as SO; SO.LAST["alone"] = []
+         laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); _duck_bed(at("bed.wav"), at("voice.wav"))
+-        AB.mix(at("bed.wav"), at("voice.wav"), at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under, spans=v["units"], extra_db=extra,
++        AB.mix(at("bed.wav"), spoken, at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under, spans=v["units"], extra_db=extra,
+                hits=[float(t) for t, n in laid if not str(n).startswith("music:")])
+         SS.loud(at("mix.wav"))
+         from whatifs import paintfilm as PF
+         if staged(script) or PF.is_painted(script): SO.lift(at("mix.wav"))      # what is done in it, against the voice, not as low as the music; after loud(), which presses the voice's peaks
+-        VH.duck_file(at("mix.wav"), at("voice.wav"), v["units"], extra_db=extra, hits=[float(t) for t, n in laid if not str(n).startswith("music:")], local=True, alone=SO.LAST["alone"])      # the lifted deeds too: nothing over a word stands loud
++        VH.duck_file(at("mix.wav"), spoken, v["units"], extra_db=extra, hits=[float(t) for t, n in laid if not str(n).startswith("music:")], local=True, alone=SO.LAST["alone"])      # the lifted deeds too: nothing over a word stands loud
+         AB.master(at("mix.wav"), [])      # as loud as every film of ours (27 Dec 2026: the whole practice film came out at -19.4 LUFS and would have been held); no lines given: the hush at the end stays a hush
+         from whatifs import shorts2 as SH      # the finished file carries no name of a tool (shorts2.CLEAN), as a Short's does
+         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", at("silent.mp4"), "-i", at("mix.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{v['seconds']:.3f}", *SH.CLEAN, "-movflags", "+faststart", out], check=True, timeout=900)
+@@ -1845,7 +1846,9 @@ def _door_without_a_judge(p, rec, wd):
+ 
+ def mend(p, script, ev, wd):
+     """What the check named, alone: a scene is drawn again (of our stage: the shot it names from a plainer paper, for the same paper gives the same picture), a place or a picture bought again (and its scenes drawn again), a line mixed again softer under its voice. Returns how many dB further the bed lies. On a painted film: what is named by scene, row, line, place or picture leads to new shots for those lines (paintfilm.mend), drawn again by scenes()."""
+-    from whatifs import paintfilm as PF
++    from whatifs import eyemend as EYE, paintfilm as PF
++    if loud := [m for m in ev.get("mend") or [] if isinstance(m, dict) and m.get("of") == "sound"]:      # mend 7: a wrong sound is mixed again and never buys a picture
++        EYE.hear(script, loud); ev = dict(ev, mend=[m for m in ev["mend"] if not any(m is x for x in loud)])
+     if PF.is_painted(script):
+         return PF.mend(p, script, ev, wd)
+     under = 0.0; d = os.path.join(wd, "silent.mp4.scenes"); rows = script["rows"]; anew = False
+@@ -2694,33 +2697,42 @@ def _fits_note(p, script, ev, wd):
+ 
+ def _fits_redraw(p, script, ev, v, wd, rec):
+     """A passed check with misfits: redraw only the feared moments once, if FITS_ON, a viewer round and the money door allow; any fault leaves the film as it was and it goes on."""
+-    from whatifs import paintfilm as PF, paintplan as PP, viewer as VW
++    from whatifs import comiccheck as CC, eyemend as EYE, paintfilm as PF, paintplan as PP, viewer as VW
+     mis = script.get("misfits") or []
+     left = int(p.get("viewer_rounds") or 0)
+     if not mis or not PP.fits_on() or p.get("misfit_redrawn") or VW.rounds() <= 0 or left >= VW.rounds(): return rec, None
+     try:
++        seen = [m for m in mis if m.get("of") != "sound"]; EYE.voice_note(p, [m for m in mis if m.get("of") == "sound"]); heard = any(m.get("of") == "sound" and CC.sound_word(m.get("why")) not in CC.VOICE_NOTED for m in mis)      # mend 7: a wrong sound goes to the sound mend alone: no shot is asked, no clip is made
++        if not seen and not heard: return rec, None
+         early = (p.get("eye") or {}).pop("for_door", None)      # a redraw makes new bytes: the door's look is kept for them again
+-        if not _redraw_room(p, v["seconds"], PF.is_painted(script)):
++        def stands():
+             if early: p["eye"]["for_door"] = early
+             return rec, None
+-        p["misfit_redrawn"] = True; p["viewer_rounds"] = left + 1; _keep(p)
++        if not _redraw_room(p, v["seconds"], PF.is_painted(script) and bool(seen)): return stands()
++        p["misfit_redrawn"] = True; p["viewer_rounds"] = left + bool(seen); _keep(p)
+         _pays(p, "the misfit's shot", door_inr(v["seconds"], full=True) - door_inr(v["seconds"], own=True), "check")
+         if PF.is_painted(script):
+-            before = json.dumps([script.get("painted", {}).get("shots"), script.get("painted", {}).get("plans")], default=str)
++            shots = lambda: json.dumps(script.get("painted", {}).get("shots"), default=str)
++            before = json.dumps([script.get("painted", {}).get("shots"), script.get("painted", {}).get("plans")], default=str); first = shots()
+             mend(p, script, {"mend": mis}, wd)
+-            if json.dumps([script.get("painted", {}).get("shots"), script.get("painted", {}).get("plans")], default=str) == before:
+-                log(f"comic film {p['id']}: its misfits got no new shot; the film goes on", "WARN", p["id"]); return rec, None
+-            from whatifs import paintalive as PA
+-            PA.told_again(p, script, v, wd); PF.film(p, script, v, wd)
++            drawn = json.dumps([script.get("painted", {}).get("shots"), script.get("painted", {}).get("plans")], default=str) != before
++            if not drawn and not heard:
++                log(f"comic film {p['id']}: its misfits got no new shot; the film goes on", "WARN", p["id"]); return stands()
++            if drawn:
++                from whatifs import paintalive as PA
++                PA.told_again(p, script, v, wd)
++                if not heard and (script["painted"].get("told") or {}).get("back") is not None and shots() == first:
++                    log(f"comic film {p['id']}: its first scenes were the better ones or nobody compared them: the film stays as it is", "INFO", p["id"]); PF._dump(p, script, wd); return stands()
++            if drawn or not os.path.exists(os.path.join(wd, "silent.mp4")): PF.film(p, script, v, wd)
+         else:
+             mend(p, script, {"mend": mis}, wd)
+-            scenes(p, script, v, wd)
++            if seen or not os.path.exists(os.path.join(wd, "silent.mp4")): scenes(p, script, v, wd)
+         made = sound(p, script, v, wd, float(p.get("under") or 0))
+         rec = record(p, script, v, made)
+         with open(os.path.join(wd, "comic.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(rec, f)
+         p["filmed"] = int(p.get("rounds") or 0); _keep(p)
+         SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "heard": made.get("heard", ""), "of": _of(p)})
+-        log(f"comic film {p['id']}: its misfits were redrawn: " + "; ".join(str(m.get("why") or "") for m in mis)[:240], "INFO", p["id"])
++        log(f"comic film {p['id']}: its misfits were {'redrawn' if seen else 'mixed again, no picture touched'}: " + "; ".join(str(m.get("why") or "") for m in mis)[:240], "INFO", p["id"])
+         return rec, made
+     except (GiveWay, SafeWait): raise
+     except Exception as x:
+diff --git a/whatifs/comicidea.py b/whatifs/comicidea.py
+index bf5e4c48..5230b316 100644
+--- a/whatifs/comicidea.py
++++ b/whatifs/comicidea.py
+@@ -528,7 +528,7 @@ def retitle(later, ask, theirs=(), episode=None, beside=()):
+ MORE_TITLES_N, MORE_TITLES_TOKENS = 2, 400      # the answer alone; the thought gets what the ceiling leaves (models.room_within)
+ MORE_TITLES_INR = 8.0           # the one call usually: about 2,500 tokens in and a short answer with its thought (the cost model's line "more_titles")
+ MORE_TITLES_CEILING_INR = 12.0      # K40b: and never more than this: one request, its room cut to that price, at medium thinking
+-BOUNDS = {"more_titles": {"most_inr": MORE_TITLES_CEILING_INR, "effort": "medium"}, SUP.STEP: {"most_inr": SUP.MOST_INR, "letters": SUP.LETTERS}}      # the writer's door (comicwrite._door) asks these steps so
++BOUNDS = {"more_titles": {"most_inr": MORE_TITLES_CEILING_INR, "effort": "medium"}, SUP.STEP: {"most_inr": SUP.MOST_INR, "letters": SUP.LETTERS}, SUP.READ_STEP: {"most_inr": SUP.READ_INR, "letters": SUP.LETTERS}}      # the writer's door (comicwrite._door) asks these steps so
+ STORY_LETTERS = 8000            # the most letters of the told story the call reads
+ MORE_TITLES_SYSTEM = ('Our story film is finished. Write two more titles for it, for YouTube\'s own test of titles: each another way in than its title and than each other, by what it costs, by the one impossible detail or by another person\'s side. '
+                       'Each is true to this story, begins "What If", says "You" or "Your", has at most 60 characters, is plain at once, names a thing one can picture and never tells the end. None says a word that stands on its covers. '
+diff --git a/whatifs/eyemend.py b/whatifs/eyemend.py
+index b2efa612..50274127 100644
+--- a/whatifs/eyemend.py
++++ b/whatifs/eyemend.py
+@@ -34,8 +34,8 @@ NO_SECOND, LEAVES = "he says no", "he leaves here"
+ def lay_aside(p):
+     """What the mend of the viewer's NO may cost a flowing film, laid aside on its paper in the film's own money before its first optional extra is bought (comicfilm.make). No stop is raised."""
+     if not on() or (p.get("eye") or {}).get("done"): return
+-    from whatifs import comiccheck as CC, comicfilm as CF, paintalive as PA, paintfilm as PF, paintplan as PP
+-    p["aside"] = round(PF._ask_most(PP.SHOTS_STEP, ()) + PA.looks_inr(1, True) + CC.viewer_inr(float(p.get("seconds") or CF.ORDER_S[1])), 2)      # the scenes told again, the look at their new clips, the second look
++    from whatifs import comiccheck as CC, comicfilm as CF, oldnew as ON, paintalive as PA, paintfilm as PF, paintplan as PP
++    p["aside"] = round(PF._ask_most(PP.SHOTS_STEP, ()) + PA.looks_inr(1, True) + ON.inr(AGAIN_MOST) + CC.viewer_inr(float(p.get("seconds") or CF.ORDER_S[1])), 2)      # the scenes told again, the look at their new clips, old beside new, the second look
+ 
+ 
+ def aside_inr(p):
+@@ -52,7 +52,8 @@ def _flows(script): return isinstance((script or {}).get("painted"), dict) and i
+ 
+ def _faults(a, flows):
+     """What one mend round takes up, worst first: on a flowing film the second he leaves for good, then the second that decides his NO, then the moments at which he would leave."""
+-    got = list(a.get("moments") or [])
++    from whatifs import comiccheck as CC
++    got = [m for m in a.get("moments") or [] if m.get("wrong") not in CC.VOICE_NOTED]      # a bad voice is noted, no mend reaches it (voice_note)
+     if flows and (thing := DIR.viewer_no(a)) and a.get("thing_at") is not None:
+         got.insert(0, {"second": float(a["thing_at"]), "kind": "picture", "wrong": NO_SECOND, "instead": thing[:80]})
+     if flows and a.get("gone") is not None: got.insert(0, {"second": float(a["gone"]), "kind": "picture", "wrong": LEAVES, "instead": ""})
+@@ -70,16 +71,70 @@ def usual_inr(p, sec):
+ def _mends(script, *what): return [m for m in (script or {}).get("eye_sound") or [] if m.get("wrong") in what]
+ 
+ 
++def hear(script, rows):
++    """What a look named as a fault of the SOUND (comiccheck, "of": "sound") goes to the sound mend, never to new pictures (mend 7). True = there is something new to mix."""
++    from whatifs import comiccheck as CC
++    had = list(script.get("eye_sound") or []); new = []
++    for m in rows:
++        if not isinstance(m, dict) or not isinstance(m.get("at", m.get("second")), (int, float)): continue
++        t, why = float(m.get("at", m.get("second"))), str(m.get("why") or ""); wrong = m.get("wrong") if m.get("wrong") in CC.SOUND_WRONG else CC.sound_word(why)
++        if wrong in CC.VOICE_NOTED: continue      # no mix mends it: noted (voice_note)
++        if any(x["wrong"] == wrong and abs(x["t"] - t) <= NEAR_S for x in had + new): continue      # named by two looks: mended once
++        new.append({"t": t, "wrong": wrong, "instead": str(m.get("instead") or why.split(" should be ", 1)[-1] if " should be " in why or m.get("instead") else "")[:80]})
++    if new: script["eye_sound"] = had + new
++    return bool(new)
++
++
++def voice_note(p, rows):
++    """What a viewer says of the voice itself, which nobody speaks again once the pictures stand: on this film's paper and in the lesson book for the next, once a fault."""
++    from whatifs import comiccheck as CC
++    had = p.setdefault("voice_said", []); new = []
++    for m in rows or []:
++        t, why = float(m.get("second", m.get("at")) or 0), str(m.get("why") or ""); wrong = m.get("wrong") or CC.sound_word(why)
++        if wrong in CC.VOICE_NOTED and not any(x["wrong"] == wrong and abs(x["t"] - t) <= MOVE_S for x in had + new): new.append({"t": round(t, 1), "wrong": wrong, "instead": scrub(str(m.get("instead") or why.split(" should be ", 1)[-1] if m.get("instead") or " should be " in why else ""))[:80]})
++    if not had and not new: p.pop("voice_said"); return []
++    had += new
++    try:
++        if new: store().append("Lessons", [{"ts": iso(), "lesson": f"misfit: the voice at {x['t']:g} s: {x['wrong']}" + (f", should be: {x['instead']}" if x["instead"] else ""), "evidence": str(p.get("id") or "")[:80], "applies_to": "sound"} for x in new])
++    except Exception as x: log(f"comic film {p.get('id')}: the note on its voice was not written ({scrub(x)[:80]})", "WARN", p.get("id"))
++    return new
++
++
++STEP_LEAST, STEP_TIMES, STEP_S, BREAK_S = 0.05, 12.0, 0.005, 2.0      # a jump in the voice: so large, so many times the usual step round it, smoothed over so long, looked for so far from the named second
++
++
++def voice_file(script, wd):
++    """The voice as it is mixed: where a look heard it break off, its jumps near that second are smoothed in a copy. The voice itself, its words and their times stay."""
++    path = os.path.join(wd, "voice.wav"); at = [float(m["t"]) for m in _mends(script, "voice breaks off")]
++    if not at: return path
++    try:
++        import numpy as np, soundfile as sf
++        x, rate = sf.read(path, dtype="float32"); y = x.astype(np.float64); n = max(2, int(STEP_S * rate)); done = 0
++        for t in at:
++            i, j = max(0, int((t - BREAK_S) * rate)), min(len(y), int((t + BREAK_S) * rate)); d = np.abs(np.diff(y[i:j], axis=0)); d = d if d.ndim == 1 else d.max(1)
++            if len(d) < 4 * n: continue
++            usual = np.convolve(d, np.ones(4 * n + 1) / (4 * n + 1), "same")
++            for k in np.nonzero((d > STEP_LEAST) & (d > STEP_TIMES * np.maximum(usual - d / (4 * n + 1), 1e-9)))[0][:20]:
++                a = i + int(k); m = min(n, len(y) - a - 1); step = y[a + 1] - y[a]; fall = np.linspace(1.0, 0.0, m); y[a + 1:a + 1 + m] -= fall * step if y.ndim == 1 else fall[:, None] * step; done += 1
++        if not done: return path
++        out = os.path.join(wd, "voice_smooth.wav"); sf.write(out, y.astype(np.float32), rate, subtype=sf.info(path).subtype); return out
++    except Exception as x: log(f"its voice was not smoothed ({type(x).__name__}: {scrub(x)[:100]}): it is mixed as it is", "WARN"); return path
++
++
+ def effects(script, hits):
+     """The effects [{"t", "name", "gain", ...}] as the stranger wants them heard: a blow almost without a sound louder, a missing one added from the sounds we own, a loud one softer, a late one moved."""
+     out = [dict(h) for h in hits]
+-    for m in _mends(script, "silent blow", "too quiet", "too loud", "sound at the wrong moment"):
++    for m in _mends(script, "silent blow", "too quiet", "too loud", "sound at the wrong moment", "wrong sound"):
+         t, what = float(m["t"]), m["wrong"]; far = MOVE_S if what == "sound at the wrong moment" else NEAR_S
+         near = min((e for e in out if abs(e["t"] - t) <= far), key=lambda e: abs(e["t"] - t), default=None)
+         if what == "sound at the wrong moment":
+             if near: near["t"] = t
+         elif what == "too loud":
+             if near: near["gain"] *= 0.5
++        elif what == "wrong sound":      # the right one of our sounds in its place; where we own none, silence is better than the wrong one
++            better = next((n for n, rx in SOUNDS if rx and re.search(rx, str(m.get("instead") or "").lower())), None)
++            if near and better and better != near["name"]: near["name"] = better
++            elif near: out.remove(near)
+         elif near: near["gain"] *= 2.0
+         elif what == "silent blow": out.append({"t": t, "name": next(n for n, rx in SOUNDS if re.search(rx, str(m.get("instead") or "").lower())), "gain": 1.0, "new": True})
+     return out
+@@ -123,7 +178,7 @@ def ducks(script, v):
+     """{line: dB} more the bed lies under a line whose words were not understood."""
+     from whatifs import voiceheard as VH
+     out = {}
+-    for m in _mends(script, "words not understood"):
++    for m in _mends(script, "words not understood", "voice breaks off"):
+         t = float(m["t"])
+         u = min(v.get("units") or [], key=lambda u: 0.0 if u["start"] <= t <= u["end"] else min(abs(u["start"] - t), abs(u["end"] - t)), default=None)
+         if u: out[u["line"]] = VH.LISTEN_DOWN_DB
+@@ -162,7 +217,7 @@ def _look(p, film, sec, which, painted=None):
+     stranger = CC.stranger      # who is asked is known before any money is: no stranger, no booking
+     if not _room(p, sec, CC.viewer_inr(sec), "the stranger's look", look=True):      # ONE viewer (V1): his question carries the direction
+         if which == "second": seen[digest] = {}      # RULES 15: dropped for money, so these bytes are answered for: the one viewer does not buy it after all
+-        _say(p, "no room in the film's money: the film goes on as today" if which == "first" else "no room for it: the second look is dropped, the mended film goes on"); return None
++        _say(p, "no room in the film's money: the film goes on as today" if which == "first" else "no room for it: the second look is dropped"); return None
+     seen[digest] = {}; asked.append(which); CF._sent(p, f"eye-{which}")      # said before it is asked: a job killed in it never pays these bytes twice, nor does the door
+     got = []
+     def watch(small, prompt, seconds, ep=None):
+@@ -185,8 +240,9 @@ def _look(p, film, sec, which, painted=None):
+ 
+ def _score(a):
+     """Fewer grave faults, then a later second of leaving, then a yes before a no, then fewer faults."""
++    from whatifs import comiccheck as CC
+     gone = a["gone"] if "gone" in a else min((x["second"] for x in a.get("leave") or []), default=None)
+-    return -len(grave(a.get("moments"))), (float("inf") if gone is None else float(gone)), a.get("viral") is True, -len(a.get("moments") or [])
++    return -len(grave(a.get("moments"))), (float("inf") if gone is None else float(gone)), a.get("viral") is True, -sum(m.get("wrong") not in CC.VOICE_NOTED for m in a.get("moments") or [])      # the voice is one and the same in both
+ 
+ 
+ def _keep_first(p, script, wd):
+@@ -228,6 +284,9 @@ def _pictures(p, script, v, wd, faults):
+                 chosen.append(k)
+             taken.append(m); told.append(k); lines += PF._shot_line_idxs(shots[k] if 0 <= k < len(shots) else {}, k, len(script.get("lines") or []))
+         faults = taken
++        paint = {}      # a fault of the painting is painted again, then moved (mend 7)
++        for m, k in zip(faults, told):
++            if _flows(script) and m["wrong"] in CC.PAINTING_WRONG: paint[k] = m["instead"] or f"no {m['wrong']}"
+         words = [f"at {m['second']:g} s the picture {m['wrong']}" + (f", show instead: {m['instead']}" if m["instead"] else "") + "." for m in faults]
+         if _flows(script):      # the director knows its scenes by number, not by second; the NO's one thing is what is wrong, never what to show
+             words = [f"scene {shots[k]['n']}: {m['wrong']}" + (f"{': ' if m['wrong'] == NO_SECOND else ', show instead: '}{m['instead'].rstrip('.')}" if m["instead"] else "") + "." for m, k in zip(faults, told)]
+@@ -235,7 +294,7 @@ def _pictures(p, script, v, wd, faults):
+         need = (0 if _flows(script) else (parts - 1) * PF.ask_usual(PP.SHOTS_STEP)) + PF._ask_most(PP.SHOTS_STEP, script["painted"].get("sheets") or ())      # a flowing film's scenes are told again in one call
+         if not _room(p, v["seconds"], need, "the stranger's mend"): p["eye"]["unmended"] = True; _say(p, "no room to ask for new shots: the pictures stand"); return
+         p["eye"]["state"] = "asked"; CF._sent(p, "eye-mend")
+-        PF.replan(p, script, sorted(set(lines)), words, v=v, wd=wd, keep=_reserve(p, v["seconds"]), only=set(chosen) if _flows(script) else None); CF._back_in(p)
++        PF.replan(p, script, sorted(set(lines)), words, v=v, wd=wd, keep=_reserve(p, v["seconds"]), only=set(chosen) if _flows(script) else None, paint=paint); CF._back_in(p)
+     elif CF.staged(script):
+         p["eye"]["state"] = "asked"; CF._keep(p)      # mended once, also when the drawing machines make this job wait
+         for m in faults:
+@@ -244,20 +303,31 @@ def _pictures(p, script, v, wd, faults):
+             CF.mend(p, script, {"mend": CF._viewer_ev(script, changed) if changed else [{"scene": i, "row": i}]}, wd)
+ 
+ 
++def _seen_of(script):
++    """What of the paper a viewer sees or hears: not the clips and paintings that lie at home unused."""
++    painted = script.get("painted")
++    return {**script, "painted": {k: x for k, x in painted.items() if k not in ("alive", "told", "told_was", "fields", "sheets")}} if isinstance(painted, dict) else script
++
++
++def _shot_at(script, v, t):
++    from whatifs import paintfilm as PF
++    times = PF.shot_times(script, v); return next((i for i, (a, b) in enumerate(times) if a <= t < b), len(times) - 1)
++
++
+ def _mend(p, script, v, wd, faults):
+     """One mend round, taken up where a killed job left it. Returns the mended film's made."""
+     from whatifs import comicfilm as CF, paintfilm as PF, setfilm as SF
+     heard = [{"t": m["second"], "wrong": m["wrong"], "instead": m["instead"]} for m in faults if m["kind"] == "sound"]
+     if heard: script["eye_sound"] = heard
+     seen = [m for m in faults if m["kind"] == "picture"]
+-    from whatifs import comiccheck as CC, paintalive as PA
++    from whatifs import comiccheck as CC, oldnew as ON, paintalive as PA
+     small = [(m, PA.on_screen(script, v, m["second"])) for m in seen if m["wrong"] in CC.PICTURE_WRONG and not grave([m])] if PF.is_painted(script) else []
+     if seen and p["eye"]["state"] == "kept": _pictures(p, script, v, wd, seen)
+     if PF.is_painted(script):
+         PA.told_again(p, script, v, wd)      # a scene told again gets its clip
+         for m, was in small:      # K46b: a picture fault is mended as surely as a sound one: where its view could not be made anew (no room, no answer, no clip), the view beside it tells it, which costs nothing
+-            if was and PA.on_screen(script, v, m["second"]) == was: PA.drop(script, v, [m["second"]])
+-    with open(os.path.join(wd, FIRST, "script.json"), encoding="utf-8") as f: unchanged = json.load(f) == script
++            if was and not ON.stood(script, _shot_at(script, v, m["second"])) and PA.on_screen(script, v, m["second"]) == was: PA.drop(script, v, [m["second"]])
++    with open(os.path.join(wd, FIRST, "script.json"), encoding="utf-8") as f: unchanged = _seen_of(json.load(f)) == _seen_of(script)
+     if unchanged and not (seen and CF.staged(script) and not PF.is_painted(script)): return None      # nothing to mend with: the first film stands (a stage shot is drawn again from an unchanged paper too)
+     with open(os.path.join(wd, "script.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(script, f)
+     SF._store(p, "script", wd, ["script.json"])
+@@ -338,7 +408,7 @@ def _step(p, script, v, wd):
+         first = _look(p, film, v["seconds"], "first", PF.is_painted(script))
+         if not first: _done(p, script, v, []); return None
+         e["first"], e["first_sha"] = first, REL.sha(film); CF._keep(p)
+-    faults = _faults(e["first"], _flows(script))
++    voice_note(p, e["first"].get("moments")); faults = _faults(e["first"], _flows(script))
+     if not faults: _done(p, script, v, []); return None
+     if not e.get("state"): _keep_first(p, script, wd)
+     if e["state"] == "drawn": made = _made(wd)
+@@ -347,8 +417,12 @@ def _step(p, script, v, wd):
+     second = _look(p, film, v["seconds"], "second", PF.is_painted(script))
+     if second and _score(second) < _score(e["first"]):
+         made = _restore(p, script, wd); e["kept"] = "first"; return _held(p, script, v, wd, made, faults)
++    from whatifs import oldnew as ON
++    if not second and not grave(faults) and (any(m["kind"] == "sound" for m in faults) or not ON.judged(script)):      # nobody saw the mended film and nobody compared its scenes: the first version stays
++        made = _restore(p, script, wd); e.update(kept="first", unjudged=True); _say(p, "nobody compared the mended film with the first: the first stays"); return _held(p, script, v, wd, made, faults)
+     e["kept"] = "mended"
+-    left = second.get("moments") or [] if second else [m for m in faults if m["kind"] == "picture" and (grave([m]) or e.get("unmended") or not (script.get("painted") or CF.staged(script)))]      # a grave one counts as mended only when a look says so
++    from whatifs import comiccheck as CC
++    left = [m for m in second.get("moments") or [] if m.get("wrong") not in CC.VOICE_NOTED] if second else [m for m in faults if m["kind"] == "picture" and (grave([m]) or e.get("unmended") or not (script.get("painted") or CF.staged(script)))]      # a grave one counts as mended only when a look says so
+     return _held(p, script, v, wd, made, left)
+ 
+ 
+diff --git a/whatifs/oldnew.py b/whatifs/oldnew.py
+new file mode 100644
+index 00000000..9b46f2e1
+--- /dev/null
++++ b/whatifs/oldnew.py
+@@ -0,0 +1,155 @@
++"""THE OLD SCENE BESIDE THE NEW: a scene that was told or painted again is compared with the one it stands for, without names, in one question for all of them; the worse goes back. See docs/CURRENT/SYSTEM.md."""
++# Mend 7 (1 Jan 2027): a mended scene was kept whatever it was like. Where nobody could compare, the first version stays and the film's paper says "unjudged"; only a scene with a grave fault waits for the film's own second look.
++from __future__ import annotations
++import copy, os
++
++from whatifs.core import log, scrub
++
++MOST, SHEET = 8, 4      # so many scenes in one question, so many of them on one picture
++PRE = "mend_"      # the paintings a mend orders (earlylook._repaint)
++SHEETS_MOST = 1      # so many sheets a film buys for the faults of its paintings: four scenes
++SYSTEM = "You compare two films of one scene of a story, made twice. Answer with JSON only."
++ASK = ("Each scene below was filmed twice, film A and film B. The numbered rows show the pictures of each in their order of time. Under SCENES are the words heard over the scene, what a viewer said was wrong in one of the two, and the rows. "
++       "For each scene say which film to keep: the one that tells those words better to somebody who sees it once, moves better and has nothing broken in it. "
++       'Answer ONLY with this JSON: {"rows": [{"n": <scene>, "better": "A"}]}')
++
++
++def _flow(painted): return isinstance(painted, dict) and isinstance(painted.get("flow"), dict)
++
++
++def remember(painted, why):
++    """Before a mend: the scenes it may change ({shot: what was said of it}), whole as they stand now."""
++    from whatifs import paintalive as PA
++    shots, plans = painted.get("shots") or [], painted.get("plans") or []; was = painted.setdefault("told_was", {})
++    for k, text in why.items():
++        if 0 <= k < min(len(shots), len(plans)) and isinstance(plans[k], dict) and isinstance(shots[k], dict) and str(k) not in was:      # mended twice before its clip came: the one that is seen is the first
++            n = shots[k].get("n"); scene = next((s for s in painted["flow"].get("scenes") or [] if s.get("n") == n), None)
++            was[str(k)] = {"shot": copy.deepcopy(shots[k]), "plan": PA.bare(plans[k]), "scene": copy.deepcopy(scene), "why": scrub(" ".join(str(text or "").split()))[:160]}
++
++
++def unchanged(painted):
++    """After the mend: what it left as it was is not compared."""
++    from whatifs import paintalive as PA
++    was = painted.get("told_was") or {}
++    for k in [k for k, x in was.items() if PA.name_of(x["plan"]) == PA.name_of(painted["plans"][int(k)])]: was.pop(k)
++    if not was: painted.pop("told_was", None)
++
++
++def _back(painted, k, x):
++    """The first version of this scene stands again: its deeds, its sounds, its painting, its clip."""
++    now = painted["plans"][k]; plan = copy.deepcopy(x["plan"])
++    if isinstance(now, dict) and now.get("grave"): plan["grave"] = now["grave"]      # never shown again (paintalive.drop) stays so
++    painted["shots"][k], painted["plans"][k] = copy.deepcopy(x["shot"]), plan; S_ = painted["flow"].get("scenes") or []
++    for i, s in enumerate(S_):
++        if x.get("scene") and s.get("n") == x["scene"].get("n"): S_[i] = copy.deepcopy(x["scene"])
++
++
++def _sheets(rows):
++    """[[pictures of one film, eight at most]] as numbered rows, both films of a scene on one picture: the images for the question."""
++    import base64, cv2, numpy as np
++    from whatifs import paintalive as PA
++    w, h = PA.THUMB; out = []; deep = max(1, max(len(x) for x in rows) // PA.PICS)
++    for a in range(0, len(rows), 2 * SHEET):
++        part = rows[a:a + 2 * SHEET]; sheet = np.full((len(part) * deep * h, PA.PICS * w + 60, 3), 255, np.uint8)
++        for k, pics in enumerate(part):
++            for z in range(min(deep, len(pics) // PA.PICS)): sheet[(k * deep + z) * h:(k * deep + z + 1) * h, 60:] = np.hstack([cv2.resize(x, (w, h)) for x in pics[z * PA.PICS:(z + 1) * PA.PICS]])
++            cv2.putText(sheet, str(a + k + 1), (6, k * deep * h + 84), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 0, 0), 2, cv2.LINE_AA)
++        ok, buf = cv2.imencode(".jpg", sheet, [cv2.IMWRITE_JPEG_QUALITY, 88])
++        if not ok: raise RuntimeError("the two films could not be laid side by side")
++        out.append(("image/jpeg", base64.b64encode(buf.tobytes()).decode()))
++    return out
++
++
++def inr(n):
++    """The most one comparison of so many scenes can cost."""
++    from whatifs import viewer as VW
++    n = min(MOST, max(1, n)); return VW.look_inr(-(-n // SHEET), len(SYSTEM) + len(ASK) + 400 * n)
++
++
++def new_is_a(n): return bool(int(n) % 2)      # the two change places from scene to scene, so that no side is ever "the new one"
++
++
++def _ask(p, script, v, wd, known, todo, ask):
++    """{shot: is the new one better}; a shot nobody answered for is not in it."""
++    from whatifs import comicfilm as CF, earlylook as EL, paintalive as PA, tellkind as TK
++    painted = script["painted"]; views = known.get("views") or {}; rows, told, asked = [], [], {}
++    for k in todo[:MOST]:
++        x = painted["told_was"][str(k)]; n = int(painted["shots"][k]["n"]); new = PA.read(os.path.join(wd, views[PA.name_of(painted["plans"][k])]["pic"]))[3]; old = PA.read(os.path.join(wd, views[PA.name_of(x["plan"])]["pic"]))[3]
++        if not new or not old: continue
++        rows += [new, old] if new_is_a(n) else [old, new]; asked[n] = k
++        told.append(f"scene {n}: film A is row {len(rows) - 1}, film B is row {len(rows)} | words: {EL._words(script, v, x['shot'])[:200]}" + (f" | said of one of them: {x['why']}" if x.get("why") else ""))
++    if not asked: return {}
++    prompt = ASK + "\nSCENES\n" + "\n".join(told); system = TK.eyes(SYSTEM, prompt, script.get("paper"))
++    if not CF._fits(p, inr(len(asked)), "pictures"): log(f"comic film {p['id']}: no room to compare its mended scenes with the first ones", "WARN", p["id"]); return {}
++    CF._pays(p, "the old scenes beside the new", inr(len(asked)), "pictures"); CF._sent(p, "eye-oldnew")
++    try: a = (ask or PA._ask_one)(system, prompt, _sheets(rows), p["id"])
++    finally: CF._back_in(p)
++    if isinstance(a, list) and len(a) == 1: a = a[0]
++    got = {}
++    for x in (a.get("rows") if isinstance(a, dict) and isinstance(a.get("rows"), list) else []):
++        n, side = EL._n(x.get("n")) if isinstance(x, dict) else None, str(x.get("better") or "").strip().upper() if isinstance(x, dict) else ""
++        if n in asked and side in ("A", "B"): got[asked[n]] = (side == "A") == new_is_a(n)
++    return got
++
++
++def settle(p, script, v, wd, known, ask=None):
++    """Every mended scene whose new clip is home beside the one it stands for; the worse is put back. A scene whose new clip did not come is as it was, its sounds with it. Kept in painted["told"]."""
++    from whatifs import comiccheck as CC, comicfilm as CF, paintalive as PA
++    painted = (script or {}).get("painted")
++    if not _flow(painted) or not painted.get("told_was"): return
++    was, views = painted["told_was"], known.get("views") or {}; note = painted["told"] = {"new": [], "back": [], "unjudged": [], "no_clip": []}; todo = []
++    for k in sorted(int(x) for x in was):
++        new, old = PA.name_of(painted["plans"][k]), PA.name_of(was[str(k)]["plan"])
++        if new not in views: note["no_clip"].append(k); _back(painted, k, was[str(k)])
++        elif old not in views or painted["plans"][k].get("grave"): note["new"].append(k)      # the first never moved, or is not shown any more: nothing to compare
++        else: todo.append(k)
++    got = {}
++    if todo:
++        try: PA._bring(p, wd, known); got = _ask(p, script, v, wd, known, todo, ask)
++        except CF.Waits as x: log(f"comic film {p['id']}: its mended scenes were not compared ({scrub(x)[:120]})", "WARN", p["id"])
++        except Exception as x: log(f"comic film {p['id']}: its mended scenes were not compared ({type(x).__name__}: {scrub(x)[:120]})", "WARN", p["id"])
++    for k in todo:
++        if k in got: note["new" if got[k] else "back"].append(k)
++        else: note["unjudged"].append(k)
++        if got.get(k) is False or k not in got and not any(w in was[str(k)]["why"] for w in CC.GRAVE_WRONG): _back(painted, k, was[str(k)])      # a grave fault is never taken back unseen: the film's second look or its third day decides
++    painted.pop("told_was", None)
++    log(f"comic film {p['id']}: {len(note['new'])} mended scene(s) stay, {len(note['back'])} went back to the first, {len(note['unjudged'])} unjudged, {len(note['no_clip'])} got no clip", "INFO" if not note["unjudged"] else "WARN", p["id"])
++
++
++def judged(script):
++    """Were the mended scenes of the last round all compared?"""
++    note = ((script or {}).get("painted") or {}).get("told") if isinstance((script or {}).get("painted"), dict) else None
++    return bool(note and (note["new"] or note["back"]) and not note["unjudged"] and not (script or {}).get("painted", {}).get("told_was"))
++
++
++def stood(script, k):
++    """Did this scene go back to its first version because the new one was worse, or because nobody compared them? (Not: because no clip came.)"""
++    note = ((script or {}).get("painted") or {}).get("told") or {}
++    return k in (note.get("back") or ()) or k in (note.get("unjudged") or ())
++
++
++# ------------------------------------------------------------------ a fault of the painting: painted again, then moved
++def repaint(p, script, v, wd, want):
++    """{shot: what it should show}: these scenes get a new painting by the painter's own road, one sheet a film, and their deeds stay. Returns the shots that have one; any other is told anew over its painting, as before."""
++    from whatifs import earlylook as EL, sellers as SL
++    from whatifs.core import GoogleSignInDead
++    painted = script["painted"]; shots = painted["shots"]; want = dict(list(want.items())[:4])
++    if not want or not _flow(painted) or int(p.get("mend_sheets") or 0) >= SHEETS_MOST: return []
++    by = {shots[k]["n"]: k for k in want if shots[k].get("flow")}; e = {"weak": [{"n": n, "why": "", "shows": scrub(" ".join(str(want[k] or "").split()))[:220]} for n, k in by.items()]}
++    from whatifs import paintalive as PA
++    try:
++        p["mend_sheets"] = int(p.get("mend_sheets") or 0) + 1
++        new = EL._repaint(p, script, v, wd, painted, e, by, pre=PRE); new = {n: f for n, f in new.items() if shots[by[n]]["layers"][0]["place"] != f}
++        old = {n: PA.name_of(painted["plans"][by[n]]) for n in new}; EL._lay(p, script, v, wd, painted, e, by, new, list(new)); done = []
++        for n in new:
++            k = by[n]
++            if painted["shots"][k]["layers"][0]["place"] != new[n]: continue
++            if old[n] in ((painted.get("alive") or {}).get("views") or {}): painted["plans"][k]["flow_was"] = old[n]      # the old clip plays until the new one is home
++            done.append(k)
++        if done: log(f"comic film {p['id']}: {len(done)} scene(s) whose painting was at fault are painted again", "INFO", p["id"])
++        return done
++    except (GoogleSignInDead, SL.Unsettled): raise
++    except Exception as x:
++        log(f"comic film {p['id']}: its faulty paintings were not made again ({type(x).__name__}: {scrub(x)[:120]})", "WARN", p["id"])
++        if str(p.get("out") or "").startswith("paint-" + PRE): p.pop("out", None)
++        return []
+diff --git a/whatifs/paintalive.py b/whatifs/paintalive.py
+index 21422c21..ca746bb3 100644
+--- a/whatifs/paintalive.py
++++ b/whatifs/paintalive.py
+@@ -1829,8 +1829,9 @@ def told_again(p, script, v, wd):
+     if not isinstance(painted, dict) or not isinstance(painted.get("flow"), dict) or not isinstance(painted.get("alive"), dict): return
+     have, asked = painted["alive"].get("views") or {}, list(p.get("told_asked") or ())
+     new = [n for _i, _j, x in views(painted.get("plans")) if x.get("flow_was") and (n := name_of(x)) not in have and n not in asked]
+-    from whatifs import comicfilm as CF, eyemend as EYE
+-    if not new or not CF._fits(p, looks_inr(1, True) + EYE.aside_inr(p), "pictures"): return      # never out of what is laid aside for the viewer's NO
++    from whatifs import comicfilm as CF, eyemend as EYE, oldnew as ON
++    if not new or not CF._fits(p, looks_inr(1, True) + ON.inr(len(new)) + EYE.aside_inr(p), "pictures"):      # with the comparison that decides which of the two stays (oldnew); never out of what is laid aside for the viewer's NO
++        return ON.settle(p, script, v, wd, painted["alive"])      # no clip comes: the scene stands as it was, its sounds with it
+     was = p.pop("alive_mended", None); step(p, script, v, wd)
+     if p.get("alive_mended"): p["told_asked"] = asked + new
+     if was: p["alive_mended"] = was
+@@ -1913,6 +1914,9 @@ def step(p, script, v, wd, take=None, ask=None):
+             CF._pays(p, "the look at its mended moving pictures", looks_inr(1, isinstance(painted.get("flow"), dict)), "pictures")
+             painted["alive"] = known = {**{k: v for k, v in known.items() if k != "bought"}, **{k: v for k, v in order(p, script, wd, take, ask, had=known).items() if k in HOMES}}
+         except Exception as e: painted["alive"] = known = _paid(p, known); log(f"the mended shots of {p['id']} got no clip of their own ({type(e).__name__}): the painting is shown", "WARN", p["id"])
++    if painted.get("told_was"):      # mend 7: a mended scene stays only where it is better than the one it stands for
++        from whatifs import oldnew as ON
++        ON.settle(p, script, v, wd, known, ask)
+     _open_again(p, painted, known)
+     before = json.dumps(painted["plans"], sort_keys=True, default=str); n = _place(painted["plans"], known, painted.get("shots") or []); all_ = sum(1 for _ in views(painted["plans"]))
+     if known.get("said") is None:
+diff --git a/whatifs/paintfilm.py b/whatifs/paintfilm.py
+index cecd65e1..81ae6413 100644
+--- a/whatifs/paintfilm.py
++++ b/whatifs/paintfilm.py
+@@ -1411,7 +1411,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+     return script
+ 
+ 
+-def replan(p, script, idxs, words=(), v=None, wd=None, ask=None, keep=0.0, only=None):
++def replan(p, script, idxs, words=(), v=None, wd=None, ask=None, keep=0.0, only=None, paint=None, whys=None):
+     """New shots for the named lines (paintplan asked once more, with their words), planned again; only the changed lines come back. No room: nothing asked, nothing changed. Lines are named, shots are replaced: a shot covering a named line (one line, part of a long line, or two short ones) is asked again over the whole clock and replaced only where the new shot covers exactly its lines, so the film's times never move. Shots without clock times (the old way) are asked a line at a time as before."""
+     if not is_painted(script) or not idxs:
+         return []
+@@ -1429,6 +1429,17 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None, keep=0.0, only=
+     todo = sorted({int(i) for i in idxs if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(paper_all)})
+     if not todo:
+         return []
++    flow, anew = isinstance(painted.get("flow"), dict), []
++    if flow:      # mend 7: the scenes as they stand are remembered (oldnew.settle compares), and a fault of the painting is painted again instead of told anew over the same painting
++        from whatifs import oldnew as ON
++        mine = lambda k: _shot_line_idxs(old_shots_[k], k, len(paper_all)); old_shots_ = painted.get("shots") or []
++        hit = [k for k in range(len(old_shots_)) if (only is None or k in only) and set(mine(k)) & set(todo)]
++        said = lambda k: next((str(w) for w in words or () if str(w).startswith(f"scene {old_shots_[k].get('n')}: ")), "") or "; ".join(dict.fromkeys(str((whys or {})[i]) for i in mine(k) if (whys or {}).get(i))) or " ".join(str(w) for w in words or ())
++        ON.remember(painted, {k: said(k) for k in hit})
++        if paint: anew = ON.repaint(p, script, v, wd, {k: paint[k] for k in hit if k in paint})
++        if anew: only = set(hit) - set(anew); todo_ = sorted({i for k in only for i in mine(k)} & set(todo))
++        if anew and not todo_:
++            ON.unchanged(painted); _dump(p, script, wd); return sorted({i for k in anew for i in mine(k)} & set(todo))
+     try:
+         CF._pays(p, "the painted shots again", _ask_most(PP.SHOTS_STEP, sheets), "check")
+     except Exception as e:
+@@ -1437,7 +1448,9 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None, keep=0.0, only=
+     extra = " ".join(str(w or "").strip() for w in (words or ()) if str(w or "").strip())
+     if isinstance(painted.get("flow"), dict):
+         from whatifs import flowplan as FP
+-        return FP.again(p, script, todo, extra, v, wd, ask, keep, only)
++        got = FP.again(p, script, todo, extra, v, wd, ask, keep, only); ON.unchanged(painted)
++        if wd and painted.get("told_was"): _dump(p, script, wd)
++        return sorted(set(got) | {i for k in anew for i in mine(k)} & set(todo))
+     files = _files(painted.get("fields") or {}, painted.get("sheets") or (), wd)
+     fps = _fps(script)
+     old_shots = painted.get("shots") or []
+@@ -1550,7 +1563,7 @@ def _only_shot(old_shots, new, si, want, n_lines):
+ def mend(p, script, ev, wd, ask=None):
+     """What the viewer or the check named, by scene, row, line, place or picture, as new shots for those lines. Returns how many dB further the bed lies (a line not heard, as today)."""
+     under = 0.0
+-    lines, words = set(), []
++    lines, words, paint, whys = set(), [], {}, {}
+     rows = script.get("rows") or []
+     def add_row(i):
+         if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(rows) and isinstance(rows[i], dict):
+@@ -1563,6 +1576,7 @@ def mend(p, script, ev, wd, ask=None):
+             continue
+         if str(m.get("why") or "").strip():
+             words.append(str(m["why"]).strip())
++        was = set(lines)
+         if isinstance(m.get("scene"), int):
+             add_row(m["scene"])
+             if isinstance(m.get("row"), int):
+@@ -1570,16 +1584,21 @@ def mend(p, script, ev, wd, ask=None):
+         elif isinstance(m.get("row"), int):
+             add_row(m["row"])
+         elif isinstance(m.get("line"), int):
+-            under = 3.0
+-            lines.add(int(m["line"]))
++            under = 3.0      # a line not heard is mixed softer underneath; its pictures are not at fault (mend 7)
+         elif "place" in m:
+             for i, r in enumerate(rows):
+                 if isinstance(r, dict) and (r.get("place") == m["place"] or r.get("set") == m["place"]):
+                     add_row(i)
+         elif isinstance(m.get("picture"), int):
+             add_row(m["picture"])
++        for i in lines - was:
++            whys[i] = str(m.get("why") or "")
++            if m.get("of") == "painting": paint[i] = whys[i].split(" should be ", 1)[1] if " should be " in whys[i] else f"no {whys[i]}"
+     if lines:
+-        replan(p, script, sorted(lines), words, wd=wd, ask=ask)
++        at = {}
++        for k, s in enumerate((script.get("painted") or {}).get("shots") or []) if paint else ():
++            if (i := next((i for i in _shot_line_idxs(s, k, len(script.get("lines") or [])) if i in paint), None)) is not None: at[k] = paint[i]
++        replan(p, script, sorted(lines), words, wd=wd, ask=ask, paint=at, whys=whys)
+     return under
+ 
+ 
+diff --git a/whatifs/supervisor.py b/whatifs/supervisor.py
+index 12dbab52..8b40d3e5 100644
+--- a/whatifs/supervisor.py
++++ b/whatifs/supervisor.py
+@@ -19,6 +19,12 @@ Mend each fault in its scene. Give only the fields you change, each one whole, i
+ Answer with JSON only: {"book": {"1": "...", "2": "..."}, "mends": [{"n": 2, "fault": "...", "first": "..."}]}. Leave "mends" empty where the story holds."""
+ 
+ 
++# Mend 7 (1 Jan 2027): his own changes were seen by nobody before they were painted. The scenes he changed go once, old beside new and without names, to a reader of another maker than his; what is not called the better one is not taken.
++READER, READ_STEP, READ_INR, READ_USUAL = "story_reader", "paint_better", 5.0, (3000, 700)      # the most one film pays for it, and a usual film's tokens (about five scenes; reckoned, not yet measured)
++BETTER = """Some scenes of an animated film are written twice, A and B, for the same words of the narrator. Say for each which one to paint: the one whose picture shows the very deed its words tell, with everybody in it who must be there, and that holds together with the scene before it. A version that loses the deed of its words is never the better one.
++Answer with JSON only: {"rows": [{"n": 3, "better": "A"}]}, every scene below once."""
++
++
+ def on():
+     from whatifs import flowplan as FP
+     return bool(S("SCRIPT_SUPERVISOR_ON", bool)) and FP.on()
+@@ -29,10 +35,11 @@ def usual_inr():
+     if not on(): return 0.0
+     from whatifs import comicwrite as CW, paintfilm as PF
+     got = PF._paid_before(STEP)
+-    return min(MOST_INR, got if got is not None else round(CW.price(ROLE, (IN_USUAL, OUT_USUAL)), 2))
++    read = PF._paid_before(READ_STEP)
++    return min(MOST_INR, got if got is not None else round(CW.price(ROLE, (IN_USUAL, OUT_USUAL)), 2)) + min(READ_INR, read if read is not None else round(CW.price(READER, READ_USUAL), 2))
+ 
+ 
+-def most_inr(): return MOST_INR if on() else 0.0
++def most_inr(): return MOST_INR + READ_INR if on() else 0.0
+ 
+ 
+ def answer_room(system, prompt, scenes):
+@@ -47,7 +54,7 @@ def answer_room(system, prompt, scenes):
+ def affords(p, sheets):
+     """It never costs a film a painting: the film's stop holds as many sheets with its most asked first."""
+     from whatifs import flowplan as FP
+-    return FP.sheets_room(p, sheets, MOST_INR) >= FP.sheets_room(p, sheets, 0.0)
++    return FP.sheets_room(p, sheets, MOST_INR + READ_INR) >= FP.sheets_room(p, sheets, 0.0)
+ 
+ 
+ def prompt_of(made, rows, clock):
+@@ -115,6 +122,31 @@ def apply(made, answer, rows, clock, turn=0):
+     return {**made, "scenes": FP.dress(FP.sides(scenes, turn), made["people"])}, done, refused
+ 
+ 
++def new_is_a(n): return bool(int(n) % 2)      # the two change places from scene to scene
++
++
++def better(p, made, got, done, answer, rows, clock, ask, kept, save):
++    """Which of his changed scenes are the better ones: asked once for a film, kept on its paper. No money, no answer, or a scene he says nothing of: the director's stays."""
++    from whatifs import comicwrite as CW, flowplan as FP, models as M
++    if "better" in kept: return [n for n in done if n in kept["better"]]
++    if kept.get("read"): return []      # a job was killed in it
++    old, new = ({s["n"]: s for s in x["scenes"]} for x in (made, got)); order = [s["n"] for s in made["scenes"]]; out = []
++    short = lambda s, keys: {k: ([g["does"] for g in s["goes"]] if k == "goes" else s.get(k) or ({} if k == "wears" else "")) for k in keys}
++    for n in done:
++        keys = [k for k in FIELDS if short(old[n], (k,)) != short(new[n], (k,))] or ["first"]; keys += [k for k in ("who", "first", "goes") if k not in keys]; i = order.index(n); pair = [short(new[n], keys), short(old[n], keys)]
++        if not new_is_a(n): pair.reverse()
++        out.append(json.dumps({"n": n, "words": " ".join(w for w, _t in FP.said(old[n], rows, clock)), **({"before": new[order[i - 1]]["first"], "true_before": answer["book"].get(str(order[i - 1]), "")} if i else {}), "A": pair[0], "B": pair[1]}))
++    prompt = "SCENES\n" + "\n".join(out); prov, r = M.chain_for(READER)[0]; room = min(6000, M.room_within(prov, r, BETTER, prompt, READ_INR, letters=LETTERS))
++    if room < 40 * len(done) + 300: return []
++    kept["read"] = True; save()
++    try: a = CW._json(ask(READER, prompt, system=BETTER, max_tokens=room, episode=p["id"], step=READ_STEP))
++    except GoogleSignInDead: raise
++    except Exception as e: log(f"comic film {p['id']}: the script supervisor's changes were compared by nobody ({type(e).__name__}: {scrub(e)[:100]})", "INFO", p["id"]); return []
++    said = {str(x.get("n")).strip(): str(x.get("better") or "").strip().upper() for x in (a.get("rows") if isinstance(a, dict) and isinstance(a.get("rows"), list) else []) if isinstance(x, dict)}
++    kept["better"] = [n for n in done if said.get(str(n)) in ("A", "B") and (said[str(n)] == "A") == new_is_a(n)]; kept["unjudged"] = [n for n in done if said.get(str(n)) not in ("A", "B")]; save()
++    return kept["better"]
++
++
+ def supervise(p, script, wd, made, rows, clock, ask, turn=0):
+     """The director's answer (flowplan.direct) read through once and mended. No answer, no money or an unreadable answer: it stands as it came, with one line in the log. Never asked twice for a film:
+     that it was asked is written on the paper before the call leaves, and what was answered is kept there for a second job."""
+@@ -132,9 +164,14 @@ def supervise(p, script, wd, made, rows, clock, ask, turn=0):
+             DEC.mark(CELL, p["id"])
+         if not kept.get("answer") or kept.get("told") != told:
+             say("was asked before and left nothing for these scenes: not asked again, the director's scenes stand"); return made
+-        got, done, refused = apply(made, kept["answer"], rows, clock, turn); done = list(dict.fromkeys(done))
++        got, done, refused = apply(made, kept["answer"], rows, clock, turn); done = list(dict.fromkeys(done)); back = []
++        if done:
++            take = better(p, made, got, done, kept["answer"], rows, clock, ask, kept, lambda: PF._dump(p, script, wd)); back = [n for n in done if n not in take]
++            if back:      # the director's scene stands, without the line of the book that was written for the changed one
++                got = apply(made, {"book": {k: x for k, x in kept["answer"]["book"].items() if k not in {str(n) for n in back}}, "mends": [m for m in kept["answer"]["mends"] if str(m.get("n") or "").strip() in {str(n) for n in take}]}, rows, clock, turn)[0]; done = take
+         say(f"read {len(made['scenes'])} scenes: {len(done)} mended" + (f" (scenes {', '.join(map(str, done))})" if done else "")
+-            + (f", {len(refused)} refused and left as they were (scenes {', '.join(map(str, refused))})" if refused else ""), "INFO")
++            + (f", {len(refused)} refused and left as they were (scenes {', '.join(map(str, refused))})" if refused else "")
++            + (f", {len(back)} not called the better one: the director's stay (scenes {', '.join(map(str, back))})" if back else ""), "INFO")
+         return got
+     except GoogleSignInDead: raise
+     except Exception as e:      # the film never waits or dies for this reading
