@@ -158,6 +158,40 @@ def test_the_short_is_staged_upright_by_the_same_program(film, monkeypatch):
     assert got == 1.0 and all(j["tall"] and j["scene"]["does"] for j in seen) and all(x["layers"][0]["film"] for x in ups)
 
 
+H_ = lambda who, x, r=.05: {"who": who, "at": [x, .4], "r": r, "mouth": None}
+
+
+def _sees(ww, cuts, h): return any(x <= h["at"][0] - h["r"] + 1e-6 and h["at"][0] + h["r"] <= x + ww + 1e-6 for x, _s in cuts)
+
+
+def test_a_wide_painting_on_the_phone_loses_nobody_and_the_deed_lands_in_the_last_look():
+    ww = 9 / 16 * 940 / 1672; far = [H_("king", .25, .068), H_("lady", .7)]; eye = {"heads": far, "does": [{"who": "king", "how": "raise", "hand": [.3, .6, .02], "joint": [.27, .5]}], "land": "stay"}
+    got = OF._cuts(eye, ww, 4.5, {"words": [{"w": "stay,", "t": 3.0}]}); assert len(got) == 2 and all(_sees(ww, got, h) for h in far) and sum(s for _x, s in got) == pytest.approx(4.5) and got[0][0] > got[1][0] and got[0][1] == pytest.approx(2.25)
+    early = OF._cuts(eye, ww, 4.5, {"words": [{"w": "stay", "t": .4}]}); assert early[0][0] < early[1][0]      # the deed first, and the other one answers it
+    near = [H_("a", .5), H_("b", .62)]; got = OF._cuts({"heads": near}, ww, 4.5); assert len(got) == 1 and all(_sees(ww, got, h) for h in near)      # who fits together stays together
+    edge = [H_("a", .97, .02)]; got = OF._cuts({"heads": edge}, ww, 4.5); assert _sees(ww, got, edge[0]) and got[0][0] <= 1 - ww + 1e-9
+    assert len(OF._cuts({"heads": [H_("a", .1), H_("b", .5), H_("c", .9)]}, ww, 2.9)) == 2 and len(OF._cuts(None, ww, 4.5)) == 1      # no look under LOOK_S; nothing read: one look
+    got = OF._cuts({"heads": [H_("a", .5, .1), H_("b", .66, .03)], "does": [{"who": "a", "how": "hold", "hand": None}]}, ww, 1.5); assert len(got) == 1 and all(_sees(ww, got, h) or h["at"][0] - h["r"] >= got[0][0] + ww for h in (H_("a", .5, .1), H_("b", .66, .03)))      # no head stands half in
+
+
+def test_the_short_reads_the_whole_wide_painting_and_joins_its_looks(film, monkeypatch):
+    p, s, wd, desk = film(6); seen = []; real = OM.planned; monkeypatch.setattr(OM, "planned", lambda jobs, d: seen.extend(jobs) or real(jobs, d)); shown = []; monkeypatch.setattr(LF, "_shown", lambda f: shown.append(cv2.imread(f).shape) or b"x")
+    L = s["painted"]["plans"][2]["layers"][0]; cv2.imwrite(os.path.join(wd, L["pic"]), np.full((180, 320, 3), 90, np.uint8)); s["painted"]["shots"][2]["hits"] = []
+    eye = {"ok": True, "heads": [H_("Nora", .2), H_("Theo", .8)], "recipe": "stare", "second": "quiet_talk", "lights": [[.8, .1, .05]], "water": [[.5, .9, .5, .05]], "does": [{"who": "Theo", "how": "hold", "hand": [.85, .6, .02], "joint": [.82, .5]}]}
+    desk.reader = lambda prompt, pics: {"items": [eye]}; joined = []; monkeypatch.setattr(OF, "_joined", lambda parts, got, wd_, key: joined.append([q["secs"] for q in parts]) or got[parts[0]["key"]][0])
+    from whatifs import paintcut as PC
+    ups = PA.upright(PC.upright(s["painted"]["plans"], s["painted"]["shots"], s["painted"].get("fields") or {}, 2, 3, folder=wd), s)
+    desk.store.rows.clear(); assert OF.phone({"ep": "LOOKT", "tries": 1}, ups, s, wd, lambda: None, lambda inr: True, None, **desk.how) == 1.0
+    assert shown == [(180, 320, 3)] and [[h["who"] for h in j["eye"]["heads"]] for j in seen] == [["Nora"], ["Theo"]] and joined == [[j["secs"] for j in seen]] and sum(joined[0]) == pytest.approx(ups[0]["secs"], abs=.01)
+    assert all(cv2.imread(j["first"]).shape == (180, 101, 3) and abs(j["eye"]["heads"][0]["at"][0] - .5) < .12 and j["eye"]["heads"][0]["r"] == pytest.approx(.05 * 320 / 101.25, abs=.002) for j in seen) and seen[1]["eye"]["does"][0]["hand"] and not seen[0]["eye"]["does"]
+
+
+def test_the_looks_of_one_scene_are_one_clip_of_its_length(tmp_path):
+    d = str(tmp_path); os.makedirs(d + "/own"); got = {k: [clip(f"{d}/{k}.mp4", 1.08 + n, up=True)] for n, k in enumerate("ab")}; out = OF._joined([{"key": "a", "secs": 1.0}, {"key": "b", "secs": 2.0}], got, d, "v"); c = cv2.VideoCapture(out)
+    assert abs(c.get(cv2.CAP_PROP_FRAME_COUNT) - 74) <= 1 and c.get(cv2.CAP_PROP_FRAME_HEIGHT) == 160 and OF._joined([{"key": "a", "secs": 1.0}, {"key": "z", "secs": 1.0}], got, d, "v") == ""
+    assert OF._later({"t": 1.0, "kind": "blow"}, 2.0)["t"] == 3.0 and OF._later([.5, []], 2.0) == [2.5, []]
+
+
 # ------------------------------------------------------------------ what film one's desk saw most: mended in the plan, never a stop
 def told_shot(z=1.0, acts=(), secs=2.0, r=.05): return {"secs": secs, "heads": [{"at": [.5, .4], "r": r}], "shots": [{"at": 0.0, "cam": [[0, .5, .45, z, 0], [1, .5, .45, z, 0]], "acts": [dict(a) for a in acts]}]}
 
