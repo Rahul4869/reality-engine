@@ -68,6 +68,26 @@ def frames(path, fps=FPS):
     if not n: raise RuntimeError("the film has no frame")
     runs.append((start / fps, (n - start) / fps)); return {"runs": [r for r in runs if r[1] > 0], "changes": cuts, "seconds": n / fps}
 
+LIVE_SIDE, LIVE_CUT, QUIET, QUIET_S = (192, 108), .15, 1.0, 4      # how much a painted film moves from frame to frame (grey levels, its cuts left out): a winning one about 6 in the middle; under 1 for so many seconds it stands nearly still
+
+
+def liveliness(path, fps=24):
+    """{"movement": the middle one of its frames, "movement_low": its lowest tenth, "quiet": [[from s, s long]] that hardly move}: a measure for the next film, never a fault and never a reason to hold one."""
+    w, h = LIVE_SIDE; p = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-i", str(path), "-vf", f"fps={fps},scale={w}:{h}:flags=area,format=gray", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL); last, d = None, []
+    with p.stdout:
+        while len(raw := p.stdout.read(w * h)) == w * h:
+            g = np.frombuffer(raw, np.uint8).astype(np.int16)
+            if last is not None: a = np.abs(g - last); d.append((float(a.mean()), float((a > 24).mean()) > LIVE_CUT))
+            last = g
+    p.wait(); calm = [m for m, cut in d if not cut]
+    if not calm: return {}
+    per = [float(np.mean([m for m, _c in d[a:a + fps]])) for a in range(0, len(d) - fps // 2, fps)]; quiet, at = [], None
+    for s, m in enumerate(per + [QUIET]):
+        if m < QUIET: at = s if at is None else at
+        elif at is not None: quiet += [[at, s - at]] if s - at >= QUIET_S else []; at = None
+    return {"movement": round(float(np.median(calm)), 2), "movement_low": round(float(np.percentile(calm, 10)), 2), "quiet": quiet}
+
+
 def still_s_of(fr): return sum(d for _a, d in fr["runs"] if d >= STILL_RUN_S - 1e-9)
 
 
@@ -596,6 +616,11 @@ def code_faults(path, rec):
             if painted and " picture changes in " in what: soft.append(_at(t, what)); continue      # 1 Jan 2027: its scenes run about 4.7 s on purpose (flowplan), 13 a minute: a measure, no fault, and no scene is painted anew for it
             add(t, what, mend_of_row(rows, _row_at(rows, clock, t)))
     if hole_soft: soft = list(soft) + hole_soft
+    live = {}
+    if painted:
+        try: live = liveliness(path)
+        except Exception as e: log(f"how much the film moves was not measured ({type(e).__name__})", "WARN")
+        soft += [_at(a, f"hardly anything moves for {n} s") for a, n in live.get("quiet") or []]
     out += lack_faults(rec)
     lines = clock.get("lines") or []; ws = clock.get("words") or []
     for n in rec.get("missed") or []:
@@ -618,7 +643,7 @@ def code_faults(path, rec):
         m = re.match(r"row (\d+) at ([\d.]+) s: (.*)", f)
         if m: add(float(m.group(2)), f"row {m.group(1)}: {m.group(3)}", mend_of_row(rows, int(m.group(1)), m.group(3)))
         else: add(0, f, None)
-    m = {"seconds": sec, "size": q["has_video"][1], "lufs": q["loudness"][1], "bars_s": nb, "changes": len(fr["changes"]), "longest_still_s": max((d for _a, d in fr["runs"]), default=0.0), "still_share": round(still_s_of(fr) / sec, 4), **({"soft": soft, **_pace(rows, clock)} if stage else {"soft": soft} if soft else {})}
+    m = {"seconds": sec, "size": q["has_video"][1], "lufs": q["loudness"][1], "bars_s": nb, "changes": len(fr["changes"]), "longest_still_s": max((d for _a, d in fr["runs"]), default=0.0), "still_share": round(still_s_of(fr) / sec, 4), **({"soft": soft, **_pace(rows, clock)} if stage else {"soft": soft} if soft else {}), **{k: v for k, v in live.items() if k != "quiet"}}
     return out, m
 
 

@@ -347,7 +347,7 @@ def _shown(path):
 
 def _told(s, n):
     """One scene as the reader of its painting hears it: which picture it is, the words with their seconds, who does what."""
-    return {"id": s["scene"], "picture": n, "seconds": s.get("secs"), "said": [[w["w"], w["t"], *([w["who"]] if w.get("who") else [])] for w in s.get("words") or []] or s.get("said") or "", "happens": s.get("does") or s.get("painted") or "", "who": s.get("who") or []}
+    return {"id": s["scene"], "picture": n, "seconds": s.get("secs"), "said": [[w["w"], w["t"], *([w["who"]] if w.get("who") else [])] for w in s.get("words") or []] or s.get("said") or "", "happens": s.get("does") or s.get("painted") or "", "who": s.get("who") or [], **({"after": "the same scene as the picture before this one, one beat later"} if s.get("after") else {})}
 
 
 def places(p, jobs, wd, fits=None, ask=None, up=False):
