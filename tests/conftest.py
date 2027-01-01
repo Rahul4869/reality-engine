@@ -239,8 +239,8 @@ OWN_MOVE_FILES = ("test_ownfilm_2jan.py", "test_wholemove_1jan.py", "test_recipe
 
 @pytest.fixture(autouse=True)
 def the_machine_road(monkeypatch):
-    """2 January 2027: our own movement makes every film (MOVERS = own). The older tests are of the road of the film machine and the bought makers, whose code stays for a trial: they run it. As it ships: test_ownfilm_2jan.py"""
-    if _test_file() not in OWN_MOVE_FILES: monkeypatch.setitem(core.DEFAULTS, "MOVERS", ("modal", core.DEFAULTS["MOVERS"][1]))
+    """2 January 2027: our own movement makes every film (MOVERS = own). The older tests are of the road of the film machine and the bought makers, whose code stays for a trial: they run it. As it ships: test_ownfilm_2jan.py, and any file with WI_ROAD=own in the environment"""
+    if _test_file() not in OWN_MOVE_FILES and os.environ.get("WI_ROAD") != "own": monkeypatch.setitem(core.DEFAULTS, "MOVERS", ("modal", core.DEFAULTS["MOVERS"][1]))
 
 def _heal_clocks():
     """Every loaded whatifs module's own now_utc binding back to the real clock: a module first imported while a test had planted core.now_utc bound the planted clock itself (from core import now_utc at import time), and no undo of core's reaches it - premise._age_days then judged a 60-day-old bench row by the planted day and let it back into the coming lists."""
