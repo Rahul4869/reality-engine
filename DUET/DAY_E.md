@@ -3,3 +3,4 @@ BEFORE EACH JOB: git fetch, then git ls-remote for its branch. If a -wip branch 
 - DUET/JOB_121.md: START AT ONCE (added 11:35 UTC), before JOB_108; JOB_108 after it
 - DUET/JOB_117.md: START AT ONCE; last hour 11:30 UTC
 - DUET/JOB_108.md: start 15:30 UTC, last hour 22:00 UTC; every fault with file:line goes into the report the moment it is found (push the report to BRANCH-wip every hour)
+- DUET/JOB_125.md: next, if nobody is at it (added 12:45 UTC); last hour 15:15 UTC
