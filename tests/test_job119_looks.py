@@ -1,0 +1,86 @@
+"""JOB 119: the looks that job 112 found and did not build. Offline, WI_FAKE=1, no key, no net; ffmpeg makes the small files."""
+import os, subprocess
+
+import numpy as np
+import pytest
+from PIL import Image
+from whatifs import scenecut as SC
+from tests import test_sceneshort_27dec as TS
+
+
+def _ff(*args): subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *args], check=True, timeout=300)
+
+
+def _picture(path, seconds, dark=0.0):
+    """A moving test picture; dark = its first seconds are black."""
+    _ff("-f", "lavfi", "-i", f"testsrc2=s=1080x1920:d={seconds}:r=30", *(["-vf", f"drawbox=c=black:t=fill:enable='lt(t,{dark:g})'"] if dark else []), "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", path); return path
+
+
+def _sound(path, seconds, quiet_s):
+    """A tone at 1 kHz (well inside what a phone plays) after `quiet_s` seconds of silence."""
+    _ff("-f", "lavfi", "-i", f"sine=frequency=1000:sample_rate=48000:duration={seconds - quiet_s}", "-af", f"adelay={int(quiet_s * 1000)}:all=1,volume=0.5", "-ac", "2", path); return path
+
+
+def _phone_onset(path):
+    from whatifs import sound as SD
+    return SD.first_second(path)["onset_s"]
+
+
+def _finish_road(tmp_path, monkeypatch, quiet_s, dark=0.0):
+    """_finish driven to the checks of its file with small real files; returns what the checks saw: {"out", "said", "rows"}."""
+    script, voice = TS._rich_film(); c = dict(SC.pick_scenes(script, voice, n=1, learned=[])[0], ep="SHQ", hook="")
+    said = SC.units(script, voice, c); total = sum(n for _a, _b, n in SC.pieces(voice, c)); first = said[0]["start"]
+    late = [dict(u, start=u["start"] - first + quiet_s, end=u["end"] - first + quiet_s, words=[dict(w, s=w["s"] - first + quiet_s, e=w["e"] - first + quiet_s) for w in u["words"]]) for u in said]
+    monkeypatch.setattr(SC, "units", lambda *a: [dict(u) for u in late])
+    silent = _picture(str(tmp_path / "silent.mp4"), int(total) + 2, dark=dark)
+    mix = _sound(str(tmp_path / "mix_src.wav"), int(total) + 2, quiet_s)
+    monkeypatch.setattr(SC.SF, "_back", lambda *a, **k: {})
+    monkeypatch.setattr(SC, "cut_sound", lambda s, parts, out, **k: mix)
+    from whatifs import voiceheard as VH
+    monkeypatch.setattr(VH, "duck_file", lambda *a, **k: None); monkeypatch.setattr(VH, "check_file", lambda *a, **k: None)
+    monkeypatch.setattr(SC, "captions", lambda said, path, small=(): path); monkeypatch.setattr(SC, "small_writing", lambda *a: [])
+    def join(silent, sound, ass, out, seconds, hook_png=None, back=False):
+        _ff("-i", silent, "-i", sound, "-map", "0:v", "-map", "1:a", "-t", f"{seconds:.3f}", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", out); return out
+    monkeypatch.setattr(SC, "join", join); monkeypatch.setattr(SC, "_painted", lambda s: True)
+    monkeypatch.setattr(SC, "cover_second", lambda *a: 1.0)
+    from whatifs import storyrun as STR
+    seen = {}
+    def cover(shot, title, path):
+        from whatifs.org import shortseat as SEAT
+        seen["cover"] = SEAT.light_of(shot); return shot
+    monkeypatch.setattr(SC, "cover", cover)
+    gate = STR.gate
+    def gated(ep, step, rows):
+        seen.setdefault("rows", []).extend(rows); return gate(ep, step, rows)
+    monkeypatch.setattr(STR, "gate", gated)
+    class Reached(Exception): pass
+    def look(f, text, ep):
+        seen["out"] = f["path"]; return "", "it moves"
+    monkeypatch.setattr(STR, "seen", look)
+    from whatifs import comicfilm as CF, publicdoor as DOOR
+    monkeypatch.setattr(CF, "missed", lambda *a: [])
+    def stop(*a, **k): raise Reached()
+    monkeypatch.setattr(DOOR, "record_stills", stop)
+    with pytest.raises(Reached): SC._finish("L", {}, c, {"title": "A long title"}, script, voice, str(tmp_path), str(tmp_path), silent, TS.NOW)
+    seen["said"] = SC.units(); return seen
+
+
+# ------------------------------------------------------------------ point 1: the first second of a scene Short as a phone plays it
+def test_a_scene_short_that_opens_on_a_hush_is_mended_so_its_first_word_opens_it(tmp_path, monkeypatch):
+    seen = _finish_road(tmp_path, monkeypatch, quiet_s=1.6)
+    on = _phone_onset(seen["out"])
+    assert on is not None and on <= 0.1, on      # before: the file reached its checks silent for 1.6 s on a phone (onset None)
+
+
+def test_a_scene_short_whose_hush_cannot_be_cut_fails_its_sound_row(tmp_path, monkeypatch):
+    monkeypatch.setattr(SC, "front", lambda silent, mix, voices, said, total, wd: (silent, mix, voices, said, total, 0.0))      # nothing can be cut
+    seen = _finish_road(tmp_path, monkeypatch, quiet_s=1.6)
+    row = next(r for r in seen["rows"] if r[0] == "story_sound")
+    assert "on a phone" in row[1]
+
+
+def test_a_scene_short_that_sounds_at_once_is_not_cut(tmp_path, monkeypatch):
+    seen = _finish_road(tmp_path, monkeypatch, quiet_s=0.0)
+    assert _phone_onset(seen["out"]) == 0.0 and not os.path.exists(str(tmp_path / "front_mix.wav"))
+    assert next(r for r in seen["rows"] if r[0] == "story_sound")[1] == ""
+

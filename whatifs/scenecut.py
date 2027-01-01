@@ -1841,6 +1841,45 @@ def _shape(path):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", path], capture_output=True, text=True, timeout=60)
     return r.stdout.strip()
 
+FRONT_PAD_S, FRONT_LEAST_S = 0.02, 0.05      # JOB 119 (1): a hush at the front is cut so that the first word or blow stands this near the first frame; a lead under FRONT_LEAST_S is no hush worth a cut
+
+def hush(path):
+    """JOB 119 (1): None = the finished Short sounds from its first frame AS A PHONE PLAYS IT (sound.first_second, the law of contract.p_short_sound: SHORT_SOUND_BY_S, SHORT_SOUND_MIN_DB); else why not, in words."""
+    from whatifs import sound as SD
+    r = SD.first_second(path); by, mn = S("SHORT_SOUND_BY_S", float), S("SHORT_SOUND_MIN_DB", float)
+    if r["onset_s"] is None: return "on a phone it is silent in its first second and a half"
+    if r["onset_s"] > by + 1e-6: return f"on a phone its first sound comes at {r['onset_s']:g} s (inside {by:g} s)"
+    if r["db_200"] < mn - 1e-6: return f"on a phone its first fifth of a second is only {r['db_200']:g} dBFS loud (at least {mn:g}): it fades in"
+    return None
+
+def first_sound_s(path, upto=60.0):
+    """JOB 119 (1): the second at which a sound file first sounds AS A PHONE PLAYS IT (the band and the level of sound.first_second), None = never inside `upto` seconds."""
+    import math
+    import numpy as np
+    from whatifs import sound as SD
+    sr = 16000
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-t", f"{upto:g}", "-i", path, "-vn", "-ac", "1", "-ar", str(sr), "-af", f"highpass=f={SD.PHONE_HZ},highpass=f={SD.PHONE_HZ}", "-f", "s16le", "-"], capture_output=True, timeout=300).stdout
+    x = np.frombuffer(raw, "<i2").astype(np.float64) / 32768.0; hop = sr // 100
+    for k in range(0, max(0, len(x) - hop), hop):
+        if 20 * math.log10(max(1e-6, float(np.sqrt(np.mean(x[k:k + hop] ** 2))))) >= SD.ONSET_DB: return round(k / sr, 3)
+    return None
+
+def front(silent, mix, voices, said, total, wd):
+    """JOB 119 (1): the hush at the start of a scene Short mended by code, before it is a fault: the first spoken word or the first blow (whichever sounds first on a phone) is
+    moved to the front - the picture, the sound and the voices lose the same lead, the words' clock moves with them. (silent, mix, voices, said, total, lead); lead 0 = nothing was cut."""
+    word = min((float(u["start"]) for u in said if u.get("start") is not None), default=None); blow = first_sound_s(mix)
+    at = min([t for t in (word, blow) if t is not None], default=None)
+    if at is None: return silent, mix, voices, said, total, 0.0
+    lead = round(max(0.0, at - FRONT_PAD_S), 3)
+    if lead < FRONT_LEAST_S or total - lead < SHORT_S[0] * 0.5: return silent, mix, voices, said, total, 0.0
+    def cut(src, out, video=False):
+        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{lead:.3f}", "-i", src] + (["-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p"] if video else ["-vn"]) + [out]
+        subprocess.run(cmd, check=True, timeout=900); return out
+    silent2 = cut(silent, os.path.join(wd, "front_silent.mp4"), video=True); mix2 = cut(mix, os.path.join(wd, "front_mix.wav")); voices2 = cut(voices, os.path.join(wd, "front_voice.wav"))
+    moved = [dict(u, start=round(u["start"] - lead, 3), end=round(u["end"] - lead, 3), words=[dict(w, s=round(max(0.0, w["s"] - lead), 3), e=round(max(0.0, w["e"] - lead), 3)) for w in u.get("words") or []]) for u in said]
+    log(f"scene Short: a hush of {lead:g} s at its front was cut, so that its first word or blow opens it", "INFO")
+    return silent2, mix2, voices2, moved, round(total - lead, 3), lead
+
 def cover_second(silent, total, wd):
     """The strongest moment of the first two seconds of a drawn file: the frame with the most edges and colour. Always inside the file."""
     import numpy as np
@@ -1877,6 +1916,12 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
         hook_overlay(p["hook"], hook_png)
     ass = captions(said, os.path.join(wd, "captions.ass"), small=small_writing(script, ep, str(long_.get("title") or ""), silent, total))
     out = join(silent, mix, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png, back=not p.get("loops"))
+    quiet = hush(out) if out and os.path.isfile(str(out)) else None      # JOB 119 (1): its first second as a phone plays it; a hush is mended by code (the first word or blow to the front), a fault only when it stays
+    if quiet:
+        silent, mix, voices, said, total, lead = front(silent, mix, voices, said, total, wd)
+        if lead:
+            ass = captions(said, os.path.join(wd, "captions.ass"), small=small_writing(script, ep, str(long_.get("title") or ""), silent, total))
+            out = join(silent, mix, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png, back=not p.get("loops")); quiet = hush(out)
     title = own_title(title_of(long_["title"], p), lid, ep); shot = os.path.join(wd, "cover.png")
     if not _painted(script): sheet = paper(script, voice, p); k = next((k for k, r in enumerate(sheet["shots"]) if r["row"] == p["s"]), 0); mid = (sheet["shots"][k]["from"] + sheet["shots"][k]["to"]) / 2 / FPS      # the middle of the strongest shot
     else: mid = cover_second(silent, total, wd)      # the painted file is not timed by the stage paper
@@ -1893,7 +1938,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
     if chk and chk["fail"]: lost = sorted(set(lost) | set(chk["bad_lines"]))
     size = _shape(out); wrong = bad or ("" if size == f"{SIZE[0]},{SIZE[1]}" else f"its picture is {size or 'not read'}, not upright")
     gf = STR.gate(ep, "short_file", [("story_film", wrong, found, "an upright film of a story's length that moves and does not end in the dark"),
-                                      ("story_sound", f"lines {lost} are not heard in the file ({chk['line']})" if lost and chk else f"lines {lost} are not heard in the file" if lost else "", "every line is heard", "every spoken line is heard")])
+                                      ("story_sound", "; ".join(x for x in (f"lines {lost} are not heard in the file ({chk['line']})" if lost and chk else f"lines {lost} are not heard in the file" if lost else "", quiet or "") if x), "every line is heard" + ("" if quiet else ", and it sounds from its first frame on a phone"), "every spoken line is heard and it sounds from its first frame on a phone")])
     DOOR.record_stills(ep, "void", {"why": "NOT CHECKED: drawn by our stage, no model looked at these stills", "judge_looks": True, "long": lid})      # nobody looked, so no pass is written: the door's paid judge looks at the figures too
     rec.update(SH._keep_master(ep, out, cov, now))
     if not SH._not_checked((g, gf)): rec["checks"] = "pass"
