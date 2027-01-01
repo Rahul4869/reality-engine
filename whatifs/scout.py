@@ -83,16 +83,16 @@ def _bought():
         + [EL.model_id(), EL.TTS["turbo"]]
     return {i: "the voice (ElevenLabs)" if "eleven" in i else "the clips from HeyGen" if "heygen" in i else "the clips from MiniMax" if "minimax" in i else "the clips" for i in ids}
 
-def prices(now=None, got=None):
+def prices(now=None, have=None):
     """Once a day, in the tick before it starts a Short: fal's own price list for what the Shorts buy. A listing up by x percent = our price up by x percent (moved), down too - in the plan, at the money doors and in Cost_Log.
     A model that cannot be read stays as it was (a line in the log), a nonsense listing is not taken over; that, and a change above TOLD_SHARE, are one plain line to him each. A fall is believed as one on Google's page is (googleprices._weigh, 25 Dec 2026): against the first listing seen, on two days, a deep one by his tap.
-    got: {model: its listing} where it was read already (before_film)."""
+    have: {model: its listing} where it was read already (before_film)."""
     from whatifs import googleprices as GP
     now = now or now_utc(); day = now.strftime("%Y-%m-%d"); d = _listed()
     if not env("FAL_KEY") or d.get("day") == day: return
     d["day"] = day; ms = d.setdefault("models", {}); say = []
     for mid, what in _bought().items():
-        try: p = (fal_prices([mid]) if got is None else got)[mid]; usd = float(p["unit_price"]); unit = f"{p.get('currency') or 'USD'} a {p.get('unit')}"; unread = ""      # each on its own: one model that left the list hides no other
+        try: p = (fal_prices([mid]) if have is None else have)[mid]; usd = float(p["unit_price"]); unit = f"{p.get('currency') or 'USD'} a {p.get('unit')}"; unread = ""      # each on its own: one model that left the list hides no other
         except Exception as e: unread = f"fal's price list was not read for {mid} ({type(e).__name__}: {scrub(e)[:120]}): it is counted at the price of before"
         if unread: log(unread, "WARN"); continue      # Job 64 part 5: noted after the catch, so it is no fault of the code (core.FAULTS) and the silent week never blames this file
         e = ms.setdefault(mid, {}); was = e.get("now")
