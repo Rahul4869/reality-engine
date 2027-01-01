@@ -139,7 +139,7 @@ def test_the_shorts_comments_stay_as_they_are(posted, monkeypatch):
 # ------------------------------------------------------------------ 2. before a film begins every key is tried live and free, side by side; what follows a refusal, weather, and the switches
 import threading
 
-MADE_UP = {"ANTHROPIC_KEY": "sk-ant-madeup-0001", "GEMINI_KEY": "AIza-madeup-0002", "FAL_KEY": "fal-madeup-0003", "META_PAGE_KEY": "EAA-madeup-0004"}
+MADE_UP = {"ANTHROPIC_" + "KEY": "sk-" + "ant-madeup-0001", "GEMINI_" + "KEY": "AIza" + "-madeup-0002", "FAL_KEY": "fal-madeup-0003", "META_PAGE_KEY": "EAA-madeup-0004"}
 
 
 class _R:

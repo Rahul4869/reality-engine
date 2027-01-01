@@ -77,7 +77,7 @@ def test_a_second_painting_for_the_eye_after_a_cut_field_is_cut_by_all_its_place
 # ------------------------------------------------------------------ the wide film, its real road (paintfilm.prepare)
 def long_film(tmp_path, monkeypatch, setting, cut, deed=None):
     """cut = (page, field) is nearly black in that page's first painting; deed = a page on which the eye misses the first picture's deed."""
-    page = [""]; done = set()
+    page = [""]; done = set(); monkeypatch.setattr(FP, "strongest", lambda scenes: [])      # the spare fields of a page show second choices here, not the deeds one beat later
     def look(prompt):
         n = 3 if cut[0] == page[0] else 4; out = {"ok": True, "fault": "", "faces": [[[.5, .4]]] * n, "wrong": [False] * n}
         if page[0] == deed and 'Also answer "deed"' in prompt: out.update(deed=[False] + [True] * (n - 1), missing=["his feet stand on the deck"] + [""] * (n - 1))

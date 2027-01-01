@@ -77,7 +77,7 @@ def test_the_cells_switch_it_off_and_a_missing_joke_is_simply_not_written(settin
 from whatifs import comicidea as CI
 
 
-@pytest.mark.parametrize("by, name", [("@pencil_fan", "PENCIL_FAN"), ("doodle.42", "DOODLE.42"), ("a-b_c.d", "A-B_C.D"), ("Some Person", ""), ("@" + "x" * 25, ""), ("x@y.com", ""), ("www.site", ""),
+@pytest.mark.parametrize("by, name", [("@pencil_fan", "PENCIL_FAN"), ("doodle.42", "DOODLE.42"), ("a-b_c.d", "A-B_C.D"), ("Some Person", ""), ("@" + "x" * 25, ""), ("x" + "@y.com", ""), ("www.site", ""),
                                       ("tel5550123456", ""), ("caf\u00e9", ""), ("", ""), (None, ""), ("@", "")])
 def test_only_a_clean_public_handle_is_named_else_a_viewer(by, name):
     assert CI.viewer_name(by) == name

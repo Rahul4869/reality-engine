@@ -1,11 +1,9 @@
-"""K87: rules of movement and light laid over a planned scene, called at one place in ownmove.planned(). Nothing is asked and nothing is paid.
-
-Written by a partner and measured on drawn shapes; on 1 January 2027 laid over real paintings and narrowed there. As first written it took 45 living movements
-out of one minute (every body near the painting's edge or a neighbour stood still) and laid a standing shade over pictures. Here each rule acts only where the fault
-can be SEEN on the screen, and it makes a movement smaller, never nothing.
-Not here, because something else holds them already: the painting's edge (wholedraw.inside), a small act beside a head (wholedraw.bend), a glow on a face
-(ownmove.unlit), the ground behind a thing that leaves (greatdeeds.parted) and a thing painted out (leftover.py).
-"""
+"""Rules of movement and light laid over a planned scene, called at one place in ownmove.planned(). Nothing is asked and nothing is paid. See docs/CURRENT/SYSTEM.md."""
+# Written by a partner and measured on drawn shapes; on 1 January 2027 laid over real paintings and narrowed there. As first written it took 45 living movements
+# out of one minute (every body near the painting's edge or a neighbour stood still) and laid a standing shade over pictures. Here each rule acts only where the fault
+# can be SEEN on the screen, and it makes a movement smaller, never nothing.
+# Not here, because something else holds them already: the painting's edge (wholedraw.inside), a small act beside a head (wholedraw.bend), a glow on a face
+# (ownmove.unlit), the ground behind a thing that leaves (greatdeeds.parted) and a thing painted out (leftover.py).
 from __future__ import annotations
 
 import math
