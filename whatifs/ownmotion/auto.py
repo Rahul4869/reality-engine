@@ -72,13 +72,13 @@ class Person:
         elif k == "swing": o["sw"] = 9. * s.plan["dir"] * (1 - math.cos(TAU * max(0, t - at + .3) / 2.9)) / 2 * float(sm((t - at + .3) / .5)) * 1.25; o["sl"] = 7. * s.plan["dir"] * math.sin(TAU * max(0, t - at + .3) / 2.9 - .5) * float(sm((t - at + .2) / .6))
         elif k == "draw_close": o["lean"] = 4. * v * np.sign((s.tgt - s.c)[0] if s.tgt is not None else 1); o["up"] = -.26 * v; o["hy"] += .8 * v
         elif k.endswith("_hand"): o["hand"] = v; o["lean"] = 1.6 * v * np.sign((s.tgt - s.c)[0] if s.tgt is not None else 1)
-        if s.headup: o["hy"] += s.headup * (.75 * v + .25 * o["v2"]); o["tr"] = max(o["tr"], .25 * v)
         if s.actor: b = spring(t, s.b2, 1.6, 3.); o["hy"] += .55 * b; o["lean"] += (2.0 * b + 1.6 * o["v2"]) * (1 if s.c[0] > s.f.J["hip"][0] else -1); o["hand"] -= .22 * b * (o["hand"] > 0); o["acc"] = .62 * v + .38 * o["v2"] - .30 * float(sm((t - at - 1.1) / .5)) * (1 - float(sm((t - s.b2) / .15))) + .2 * b; o["side"] = .06 * v - .10 * o["v2"]      # the deed has an echo: nobody does one thing and freezes
         elif s.p.get("touches") and s.plan["act"] == "draw_close" and s.tgt is not None: w = ease(t, at + .12, s.plan["dur"]); g = np.clip((s.tgt - s.c) / (2 * r), -1, 1); o["side"] = .30 * np.sign(g[0]) * min(1., 2.5 * abs(g[0])) * w; o["up"] = .10 * w; o["lean"] = 5. * np.sign(g[0]) * w
         else: w = ease(t, s.b1, .5); o["lean"] += 1.6 * w * np.sign(s.c[0] - s.f.J["hip"][0] or 1) * (-1 if s.p.get("becomes", s.p.get("feels")) in ("afraid", "amazed") else 1); o["up"] += .035 * w * quiet
         a = on * (1 - .5 * min(1, abs(v) * (abs(v) < .98))); o["up"] += a * .018 * math.sin(TAU * t / 2.5) * 1.6; o["breath"] = on * math.sin(TAU * t / 2.5); o["lean"] += a * .55 * noise(t, .55, 20 + s.i); o["hx"] += a * .10 * noise(t, .8, 40 + s.i); o["hy"] += a * .09 * noise(t, .7, 60 + s.i) + .05 * o["breath"]; o["tilt"] = a * 1.5 * noise(t, .6, 80 + s.i) + 3.5 * o["hx"] * (1 if s.p.get("seen") != "side" else .6); o["tr"] *= quiet; z = AMT[0] * s.bear[0]
         if s.carry: o["lean"] *= .15; o["side"] = 0.; o["up"] *= .8
         for k_ in ("lean", "up", "side", "hx", "hy", "tilt", "acc"): o[k_] *= z
+        if s.headup: o["hy"] += AMT[0] * s.headup * (.95 * v + .25 * o["v2"]); o["tr"] = max(o["tr"], .25 * v)
         o["ex"] += a * .18 * noise(t, .9, 100 + s.i) * (1 if int(t * 1.7 + s.i) % 2 else .2); return o
     def pose(s, t):
         f, r, o = s.f, s.r, s.sig(t); P = f.rest(); hold = {a["z"]: P["wr" + a["z"]].copy() for a in s.arms if a["fast"]}; q = o["tr"] * r * .012; sh = A_((noise(t, 11, 7 + s.i), noise(t, 11, 17 + s.i))) * q; up = [k for k, v in f.par.items() if v == "hip" and k != "low"]
