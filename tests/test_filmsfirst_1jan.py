@@ -103,3 +103,23 @@ def test_the_plan_counts_a_look_at_clips_as_it_is_billed_and_the_money_doors_at_
     bill("F1", 4.0, 5.0); bill("F2", 6.0, 90.0); assert PA.looks_inr(3, True, True) == plan      # two films tell nothing yet
     bill("F3", 5.5); assert PA.looks_inr(3, True, True) == pytest.approx(3 * 2 * 5.5) and PA.looks_inr(3, True) == most      # the middle of 4, 5, 5.5, 6, 90
     assert usual - FP.usual_inr() == pytest.approx(4 * (lot - 11.0), abs=0.03); bill("F4", 99.0, 99.0, 99.0, 99.0, 99.0); assert PA.looks_inr(3, True, True) == most      # never more than its door keeps
+
+
+def test_a_proven_google_credit_is_room_for_films_from_that_day_on_and_only_in_its_month(month, setting):
+    bare = [G.film_lacks(JAN1, 14)(n)[0] for n in range(1, 15)]; films = G.films_carried(JAN1, 14); setting("GOOGLE_CREDIT_MONTH_INR", "924")
+    for proven in ("", core.iso(FEB1)): setting("GOOGLE_CREDIT_PROVEN_AT", proven); assert [G.film_lacks(JAN1, 14)(n)[0] for n in range(1, 15)] == bare and G.google_room_inr(JAN1, 9) == 0      # asked for, or proven in another month: nothing
+    setting("GOOGLE_CREDIT_PROVEN_AT", core.iso(JAN1)); one = G._long_google(); assert 40 < one < G.long_price() / 2
+    for n in range(1, 15): assert G.film_lacks(JAN1, 14)(n)[0] == pytest.approx(bare[n - 1] - min(924.0, n * one), abs=.05)      # never more than Google's own bill for these films
+    assert G.films_carried(JAN1, 14) >= films; m = plan(month, JAN1); line = next(x for x in m["lines"] if x["key"] == "google_credit")
+    assert line["usual_inr"] == pytest.approx(-G.google_room_inr(JAN1, m["n_long"])) and m["left_inr"] >= 0
+    lacks = G.film_lacks(JAN1, 14)(films + 1); setting("GOOGLE_CREDIT_PAUSED", core.iso(JAN1)); assert G.film_lacks(JAN1, 14)(films + 1)[0] > lacks[0] and G.google_room_inr(JAN1, 9) == 0      # Google holds it back: gone at once
+
+
+def test_what_the_google_credit_has_paid_already_is_not_counted_twice(month, setting, monkeypatch):
+    from whatifs.org import finance as FIN
+    setting("GOOGLE_CREDIT_MONTH_INR", "924"); setting("GOOGLE_CREDIT_PROVEN_AT", core.iso(JAN1)); whole = G.google_room_inr(JAN1, 14)
+    monkeypatch.setattr(FIN, "google_cover", lambda now=None: 800.0); assert G.google_room_inr(JAN1, 14) == pytest.approx(min(124.0, whole)) and G.google_room_inr(JAN1, 0) == 0
+
+
+def test_a_great_scene_google_does_not_make_is_none_of_its_bill(month, setting):
+    setting("GREAT_MOVERS", "google"); ours = G._long_google(); setting("GREAT_MOVERS", "clip_mischief2_wide_5s"); assert 0 < G._long_google() < ours - 50
