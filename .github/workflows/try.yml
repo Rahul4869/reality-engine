@@ -1,0 +1,43 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf'; pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; python -m pytest tests/test_af_L7a.py tests/test_audit2_72.py tests/test_builder_why_2jan.py tests/test_dashwish.py tests/test_deed_line_2jan.py tests/test_docs_current.py tests/test_facesfill_30dec.py tests/test_fine_30dec.py tests/test_finish_7dec_b.py tests/test_firsttry_29dec.py tests/test_flowplan_30dec.py tests/test_fm3_paused_build.py tests/test_guards_29dec.py tests/test_job117_lessons.py tests/test_job120_s2_sheet.py tests/test_job125.py tests/test_job62_ownchange.py tests/test_job_imports.py tests/test_jobk22_years.py tests/test_k20_picture.py tests/test_k26_named_30dec.py tests/test_k26_picture.py tests/test_k26_sellers.py tests/test_k30_faces.py tests/test_k30_wears.py tests/test_k31_flow.py tests/test_k33_deed.py tests/test_k33_private_paid.py tests/test_k33_wears.py tests/test_k35_faults.py tests/test_k44b_31dec.py tests/test_k46_hidden.py tests/test_k57_31dec.py tests/test_k61_31dec.py tests/test_k83_firstgo.py tests/test_k86.py tests/test_k89.py tests/test_k96_a.py tests/test_k96_b.py tests/test_lessons_2jan.py tests/test_lock_1jan.py tests/test_lookfirst_seen_1jan.py tests/test_looks_24dec.py tests/test_mend2_11dec.py tests/test_moments_29dec.py tests/test_order10_1jan.py tests/test_paidonce_29dec.py tests/test_paintbuy2_28dec.py tests/test_paintbuy_27dec.py tests/test_paintdeeds_28dec.py tests/test_painted_attack_28dec.py tests/test_partb_to.py tests/test_piece_25dec.py tests/test_pr10_machine_time.py tests/test_pr11_growth.py tests/test_private_minutes_29dec.py tests/test_reaches_him_23dec.py tests/test_recheck_e.py tests/test_recheck_k83.py tests/test_redspot_2jan.py tests/test_repair_hears_shorts.py tests/test_repairback_25dec.py tests/test_safety.py tests/test_scenerules_1jan.py tests/test_second_pose_2jan.py tests/test_tools_i_no_plan.py tests/test_v11_audit.py tests/test_v12_b10.py tests/test_v12_exec.py tests/test_v12_v4c_17.py tests/test_v94a.py tests/test_walk_30dec.py  -q -n 4 --tb=short -p no:cacheprovider > out/r.txt 2>&1; grep -E '^FAILED|^ERROR|passed|failed' out/r.txt; python tools/plan_guard.py > out/guard.txt 2>&1; tail -3 out/guard.txt"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
