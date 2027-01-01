@@ -85,7 +85,7 @@ def test_in_the_evening_the_newest_films_short_goes_first_and_else_the_oldest(da
     assert [x[0] for x in REL._evening_first(order, made, at(23))] == ["SH3", "SH2", "SH1"] and REL._evening_first(order, made, at(14)) == order
 
 
-@pytest.mark.parametrize("rests, hours, turn", [(True, 7, False), (True, 9, True), (False, 9, False), (False, 13, True)])
+@pytest.mark.parametrize("rests, hours, turn", [(True, 7, False), (True, 9, True), (False, 8.5, False), (False, 9.5, True)])
 def test_a_short_gets_its_job_also_while_the_eldest_film_never_rests(monkeypatch, rests, hours, turn):
     """With twenty films a month one is always at work: a Short waited for its rest and could wait for ever."""
     from whatifs import comicfilm as CF, scenecut as SC, setfilm as SF
