@@ -5,6 +5,10 @@ import os, re
 
 import numpy as np
 
+DULL = r"boom|thud|bang|slam|crash|explosion|thunder|fall|gong|stamp|thump|door|table"      # job 117 lesson 1: a dull blow, which covers a word's first sound; a bright click (snap, tick, knock, clap, clink) stays where it is
+BRIGHT = r"click|snap|tick|clap|clink|knock|latch|switch|shutter|pencil|keys"
+DULL_ON_WORD_S, DULL_MOVE_MAX_S = 0.12, 0.2      # a dull blow whose onset falls within this long after a spoken word's start moves to the nearest free place, at most this much later
+
 HUSH_DB, FALL_S, BACK_S = 24.0, 0.33, 0.045      # the deep hush: everything around drops so far, so fast, and is back so fast; counted on 23 films, 27 Dec 2026
 BREATH_DB = 15.0                                 # counted on 23 films, 27 Dec 2026: every other big moment's hush is only this deep
 DEEP_OUT_S, BREATH_OUT_S = (1.2, 2.5), (0.5, 0.9)      # counted on 23 films, 27 Dec 2026: the deep hush's seconds, and a breath's
@@ -552,6 +556,27 @@ def great_blows(times, blows, quiet=()):
         out.append(b["t"])
     return sorted(out)
 
+def is_dull(name):
+    """Job 117 lesson 1: is a sound a dull blow (boom, thud, bang ...), not a bright click?"""
+    n = str(name or "").lower(); return bool(re.search(DULL, n)) and not re.search(BRIGHT, n)
+
+
+def off_word(t, name, starts):
+    """Job 117 lesson 1: the onset (seconds) of a sound, moved off a word's beginning: a dull blow whose onset falls within DULL_ON_WORD_S after a spoken word's start (starts = the words' starts)
+    moves to the nearest free place, at most DULL_MOVE_MAX_S later; none free, or a bright click: it stays where it is."""
+    if not is_dull(name): return t
+    on = lambda x: any(w <= x < w + DULL_ON_WORD_S for w in starts)
+    if not on(t): return t
+    free = [x for x in [t] + [w + DULL_ON_WORD_S for w in starts] if t <= x <= t + DULL_MOVE_MAX_S + 1e-9 and not on(x)]
+    return round(min(free), 4) if free else t
+
+
+def word_starts(word, r):
+    """The spoken words' starts (seconds) of a 0..1 curve of speech, sample by sample (_talk with no gap)."""
+    w = np.asarray(word) >= 0.5
+    return (np.flatnonzero(w[1:] & ~w[:-1]) + 1) / float(r)
+
+
 def before(times, n, r):
     """The gain of the music around the great blows, sample by sample: a short nothing before each, back behind it."""
     t = np.arange(n) / r; g = np.zeros(n)
@@ -623,7 +648,7 @@ def lift(path):
     if not LAST.get("blows") or not os.path.exists(stem): return out
     y, r = sf.read(path, dtype="float64", always_2d=True); v = np.abs(sf.read(stem, dtype="float64", always_2d=True)[0].mean(1)); on = v > 0.02 * v.max(initial=0.0) + 1e-9; n = len(y)
     if not on.any(): return out
-    v, on = (np.pad(q, (0, max(0, n - len(q))))[:n] for q in (v, on)); top = float(np.quantile(np.abs(y).max(1)[on], 0.999)); own = float(np.quantile(v[on], 0.999)); word, line = _talk(v, r, own, 0.0), _talk(v, r, own, 0.6)
+    v, on = (np.pad(q, (0, max(0, n - len(q))))[:n] for q in (v, on)); top = float(np.quantile(np.abs(y).max(1)[on], 0.999)); own = float(np.quantile(v[on], 0.999)); word, line = _talk(v, r, own, 0.0), _talk(v, r, own, 0.6); starts = word_starts(word, r)
     done, struck = np.zeros(n), np.zeros(n)
     spans = []      # filled by the marks really laid, which therefore go first
     sv = sf.read(stem, dtype="float64", always_2d=True)[0].mean(1); sv = np.pad(sv, (0, max(0, n - len(sv))))[:n]
@@ -653,6 +678,7 @@ def lift(path):
             for k in range(1, 7): SS._put(z, k * TEAR_AGAIN, _pitch_array(rec, -2 - k % 3), SS.HIT_PEAK * 0.8)
         pk, i = float(np.max(np.abs(z), initial=0.0)), int(round((e["t"] + (0.0 if e["build"] else PICTURE_LAG_S - lead)) * r))      # the stroke, not the file's start, one frame after the picture
         if pk <= 0 or i >= n: continue
+        if not e["build"] and not e.get("alone") and is_dull(name): i = int(round(off_word(i / r, name, starts) * r))      # job 117 lesson 1: a dull blow never lies on a word's beginning
         end = next((s1 for s0, s1 in spans if s0 <= i < s1), None)
         if end is not None and not e["build"]:      # inside a power sound: the greatest blow moves to its end, any other hit is left out
             if not e["deep"] or end >= n: continue
