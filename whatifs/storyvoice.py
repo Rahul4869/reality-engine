@@ -640,7 +640,7 @@ def speak(st, ep, wd, anew=0):
         key = _said_of(st, kind)
         first = _said_of(st, model(LK.voice_pick()[0]))
         if not LK._PIN and first != key and not _kept(wd, key) and _kept(wd, first): key = first      # a Short's voice paid for before its model ended: it is used, never bought twice
-        if was := _kept(wd, key): log(f"Short {ep}: its voice was paid for by an earlier try and is used again", "INFO", ep); _retold(st, was.get("retold")); return _kept_written_only(was, st)
+        if was := _kept(wd, key): log(f"Short {ep}: its voice was paid for by an earlier try and is used again", "INFO", ep); _retold(st, was.get("reworded")); return _kept_written_only(was, st)
         if not EL.wanted(short=True): raise V.NewVoiceOnce("the Shorts' voice could not speak: no key, or the month's ElevenLabs money of its plan is used up")
         try: be = EL.ElevenBackend(voices(st), episode=f"{ep}|short", take=True); be.figures = {f["id"] for f in st["figures"] if f["voice"] != ST.NARRATOR}; be.whole = True; be.seed += int(anew); be.ear, be.opens, be.as_is, be.room = st.get("ear") or {}, bool(st.get("first")), bool(st.get("as_is")), st.get("room"); be.prime(units)
         except Exception as e:
@@ -693,4 +693,4 @@ def speak(st, ep, wd, anew=0):
     tl = {"style": "story", "humanized": True, "duration": round(total, 3), "units": rows, "engine": "eleven", "engine_note": "", "align": be.align, "tts_stats": be.stats, "eleven_voices": dict(be.spk), "eleven_notes": list(be.notes), "voice_fallback": [], **({"lift": lift} if lift else {}), **({"lift_odd": odd} if odd else {})}
     with open(base + "_timeline.json", "w", encoding="utf-8", newline="\n") as f: json.dump(tl, f, indent=1)
     log(f"Short {ep}: {len(rows)} lines in {len(be.spk)} voices, {total:.1f} s" + (f"; left out for its length: line {', '.join(str(i + 1) for i in out)}" if out else "") + (f"; spoken {pace:g} times as fast" if pace > 1.0 else ""), "INFO", ep)
-    return {"wav": base + ".wav", "timeline": tl, "seconds": round(total, 3), "clock": clock, "secs": [round(c["end"] - c["start"], 3) for c in clock], "left_out": out, "pace": pace, "key": key, "own_words": True, **({"retold": {str(i): t for i, t in told.items()}, "key_new": _said_of(st, kind)} if told else {})}
+    return {"wav": base + ".wav", "timeline": tl, "seconds": round(total, 3), "clock": clock, "secs": [round(c["end"] - c["start"], 3) for c in clock], "left_out": out, "pace": pace, "key": key, "own_words": True, **({"reworded": {str(i): t for i, t in told.items()}, "key_new": _said_of(st, kind)} if told else {})}

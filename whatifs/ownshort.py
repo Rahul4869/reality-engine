@@ -698,9 +698,9 @@ def _spoken(p, film, script, wd, now, keep):
     """One voice in one take a speaker, the road of the films. Words the seller would not say and that were told anew (flagged.py) stand on this Short's own paper, so that a later visit shows what its voice says."""
     from whatifs import comicfilm as CF, flagged as FG
     ep = p["ep"]
-    if p.get("retold"): film["retold"] = p["retold"]; FG.again(film, script)
+    if p.get("reworded"): film["reworded"] = p["reworded"]; FG.again(film, script)
     v = CF.speak(film, script["lines"], wd, people=script["paper"]["people"], now=now, paper=script["paper"], pays=lambda _p, what, need, _after: _pays(ep, what, need), room=lambda inr: fits(ep, inr))
-    if film.get("retold"): p["retold"] = film["retold"]; keep()
+    if film.get("reworded"): p["reworded"] = film["reworded"]; keep()
     return v
 
 

@@ -3623,7 +3623,7 @@ def make(p, wd, now, have=None):
     if fresh := "voice" not in have:                                      # 2. the voices, 3. the clock
         if script.get("rows_by_code") and not S("PAINTED_ON", bool): raise Waits("its paper was made to be painted, and the cell PAINTED_ON is off: it waits for it, before its voices are bought")      # RULES 48
         p["step"] = "voice"; v = speak(p, script["lines"], wd, (script.get("paper") or {}).get("people") or (), now=now, paper=script.get("paper") or {})
-        if p.get("retold"): FG.again(p, script); dump("script.json", script); SF._store(p, "script", wd, ["script.json"])
+        if p.get("reworded"): FG.again(p, script); dump("script.json", script); SF._store(p, "script", wd, ["script.json"])
         if v["seconds"] > length_of(p)[1]: v = _quicker(p, v, wd, v["seconds"] - length_of(p)[1])
         if staged(script):
             from whatifs import stagesound as SO

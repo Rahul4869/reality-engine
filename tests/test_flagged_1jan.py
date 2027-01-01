@@ -149,6 +149,6 @@ def test_an_own_short_takes_the_same_road_inside_its_own_money_and_its_later_vis
     room = []; monkeypatch.setattr(OWN, "fits", lambda ep, inr: room.append((ep, inr)) or True); monkeypatch.setattr(CF, "_fits", lambda *a: pytest.fail("the film's money was asked"))
     p, kept = {"ep": "OSFLAG"}, []; fresh = lambda: {"lines": [{"say": x, "who": ""} for x in LINES], "rows": [], "paper": {"people": []}}; film = lambda: {"id": "OSFLAG", "title": "t", "flags": {}, "step": "own"}
     one = fresh(); OWN._spoken(p, film(), one, str(tmp_path), None, lambda: kept.append(1))
-    want = ["The lantern stood in your kitchen."] + LINES[1:]; assert [l["say"] for l in one["lines"]] == want and p["retold"] and kept == [1] and room and {ep for ep, _n in room} == {"OSFLAG"}
+    want = ["The lantern stood in your kitchen."] + LINES[1:]; assert [l["say"] for l in one["lines"]] == want and p["reworded"] and kept == [1] and room and {ep for ep, _n in room} == {"OSFLAG"}
     n, calls = len(seller.asked), len(writer.calls); p = json.loads(json.dumps(p)); two = fresh(); OWN._spoken(p, film(), two, str(tmp_path), None, lambda: None)
     assert [l["say"] for l in two["lines"]] == want and len(seller.asked) == n and len(writer.calls) == calls and not CF.papers()
