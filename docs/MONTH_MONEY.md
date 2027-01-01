@@ -49,7 +49,7 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 | the second reader, 30 scenes an ask | 2 | 21.15 | 10.57 |
 | all scenes read one after the other (Google) | 1 | 12.48 | 12.48 |
 | its whole directing | | 108.68 | 60.58 |
-| a whole painted, moving film with its Short's room, written and directed so | | 1,472.03 | 1,331.36 |
+| a whole painted, moving film with its Short's room, written and directed so | | 1,464.52 | 1,323.85 |
 
 ## One Short
 
@@ -61,7 +61,7 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 
 | line | count | usual (Rs) |
 |---|---|---|
-| 8 long films at what a painted, moving film costs (Rs 1,460 each) | 8 | 11,681.12 |
+| 8 long films at what a painted, moving film costs (Rs 1,465 each) | 8 | 11,716.16 |
 | their moving scenes past the machine's free dollars | 8 | 523.16 |
 | 8 Shorts, each staged anew from a scene of a film | 8 | 480.00 |
 | their moving pictures on the machine | 8 | 760.96 |
@@ -73,8 +73,8 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 | one repair: a build and its second reading | 1 | 235.03 |
 | kept free for what no estimate knows (not spent) | 1 | 300.00 |
 | the month's top | | 14,750 |
-| planned | | 14,425.12 |
-| left under the top | | 324.88 |
+| planned | | 14,460.16 |
+| left under the top | | 289.84 |
 
 ## What gives way first when it gets tight
 

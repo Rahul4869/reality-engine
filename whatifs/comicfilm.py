@@ -3636,7 +3636,7 @@ def _apart(now, held):
 def _fixed_days(n):
     """COMIC_DAYS ("2027-02-01 Tue,Thu,Sat,Sun"): from that day on the long films go public on these days of the week alone, as long as the pace asks no more films a week than it names. -> may(day)."""
     from whatifs import manage as MG
-    since, _bar, names = str(S("COMIC_DAYS") or "").strip().partition(" "); days = {MG.DAYS[x.strip()[:3].title()] for x in names.split(",") if x.strip()[:3].title() in MG.DAYS}
+    since, _bar, names = str(S("COMIC_DAYS") or "").strip().partition(" "); days = {MG.DAYS[x.strip()[:3].capitalize()] for x in names.split(",") if x.strip()[:3].capitalize() in MG.DAYS}
     try: since = dt.date.fromisoformat(since)
     except ValueError: days = set()
     return lambda day: not days or n > len(days) or day < since or day.weekday() in days
