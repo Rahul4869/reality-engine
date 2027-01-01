@@ -158,7 +158,7 @@ def test_a_thing_that_reaches_in_from_outside_is_taken_and_fades(tmp_path):
     assert not PB.cut(str(p), things, out_dir=str(tmp_path / "g"), fid="SCP1")["ok"]
 
 
-def test_a_worse_second_painting_never_replaces_a_usable_first(tmp_path):
+def test_one_thing_that_cannot_be_cut_is_left_out_and_the_painting_stays(tmp_path):      # K83: three good ones of four buy no second sheet
     import shutil
     from PIL import Image, ImageDraw
     first = Image.new("RGB", (1600, 900), (0, 255, 0)); d = ImageDraw.Draw(first)
@@ -170,7 +170,7 @@ def test_a_worse_second_painting_never_replaces_a_usable_first(tmp_path):
     things = {"id": "props", "kind": "things", "of": "props", "layout": "grid", "ground": "green", "text": "THE ORDER", "fields": [{"name": n, "text": n} for n in "abcd"]}
     rec = PB.sheet_ready("SCP9", things, wd=str(tmp_path / "w"), buy=buy, pays=lambda n: True)
     assert rec["ready"], rec["fault"]
-    assert len(bought) == 2 and "must not happen again" in bought[1] and bought[1].count("THE ORDER") == 1
+    assert len(bought) == 1
 
 
 # ------------------------------------------------------------------ a thing really travels, and the question says what it wants
