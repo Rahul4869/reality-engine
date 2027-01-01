@@ -246,17 +246,35 @@ def test_a_call_counts_as_public_unless_its_privacy_is_a_constant_that_is_not_pu
     assert c("PUB.yt_schedule(v, s)") and c("PUB.ig_reel(a)") and c("PUB.fb_reel_finish(a)") and c("PUB._ig_finish(a, b)") and not c("PUB.yt_read(v)")
 
 
+def _passes(src, rel):
+    """(the lines of a module that write a film verdict other than fail or void, the lines where it writes "covered" as K82 allows). K82 (1 Jan 2027): the word COVERED, never a pass, in comicfilm.py alone, and only under
+    the film's own marks that its no was covered and judged again."""
+    tree = ast.parse(src); bad, covered = [], []; up = {c: n for n in ast.walk(tree) for c in ast.iter_child_nodes(n)}
+    for n in ast.walk(tree):
+        if not (isinstance(n, ast.Call) and getattr(n.func, "attr", getattr(n.func, "id", "")) == "record" and len(n.args) > 1 and "DOOR" in ast.dump(n.func)): continue
+        v = n.args[1]; asked = ""; x = n
+        if isinstance(v, ast.Constant) and v.value in ("fail", "void"): continue
+        while x in up:
+            if isinstance(up[x], ast.If) and x in up[x].body: asked += ast.unparse(up[x].test)
+            x = up[x]
+        ok = rel == "whatifs/comicfilm.py" and ast.unparse(v) == "DOOR.COVERED" and "door_covered" in asked and "covered_judged" in asked and "void" in asked
+        (covered if ok else bad).append(n.lineno)
+    return bad, covered
+
+
 def test_only_the_judge_writes_a_pass():
-    JUDGE = []                                                                                       # the judge's module, named by DESIGN v2: none yet
+    allowed = []                                                                                     # the judge's module, named by DESIGN v2: none yet
     for dp, _d, fs in os.walk(os.path.join(ROOT, "whatifs")):
         for f in fs:
-            if not f.endswith(".py"): continue
             rel = os.path.relpath(os.path.join(dp, f), ROOT).replace(os.sep, "/")
-            for n in ast.walk(ast.parse(open(os.path.join(dp, f)).read())):
-                if isinstance(n, ast.Call) and getattr(n.func, "attr", getattr(n.func, "id", "")) == "record" and len(n.args) > 1:
-                    a = n.args[1]
-                    if not (isinstance(a, ast.Constant) and a.value in ("fail", "void")) and rel != "whatifs/publicdoor.py" and "DOOR" in ast.dump(n.func):
-                        assert rel in JUDGE, f"{rel}:{n.lineno} writes a film verdict"
+            if not f.endswith(".py") or rel == "whatifs/publicdoor.py": continue
+            bad, covered = _passes(open(os.path.join(dp, f), encoding="utf-8").read(), rel); allowed += [f"{rel}:{n}" for n in covered]
+            assert not bad, f"{rel}:{bad} writes a film verdict"
+    assert len(allowed) == 1, allowed
+    under = "if p.get('door_covered') and DOOR.verdict(i)[0] == 'void' and p.get('covered_judged'):\n    DOOR.record(i, %s, {}, 's')"
+    assert _passes(under % "DOOR.COVERED", "whatifs/comicfilm.py") == ([], [2])
+    for src, rel in ((under % "'pass'", "whatifs/comicfilm.py"), (under % "word", "whatifs/comicfilm.py"), (under % "DOOR.COVERED", "whatifs/other.py"), ("DOOR.record(i, DOOR.COVERED, {}, 's')", "whatifs/comicfilm.py"), (under.replace("covered_judged", "x") % "DOOR.COVERED", "whatifs/comicfilm.py")):
+        assert _passes(src, rel)[0] and not _passes(src, rel)[1], src
 
 
 def test_nothing_defaults_to_pass():
