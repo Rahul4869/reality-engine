@@ -23,7 +23,7 @@ def sold(monkeypatch, tmp_path, setting):
     setting("VOICE_CHILD_OWN", "")      # these tests are of the voice made younger: no child's voice of the seller's own
     hz, bought = {}, []
     class Stub:
-        engine = "eleven"
+        engine, seed = "eleven", 0      # the seller's seed: storyvoice.speak moves it on for a take made anew (1 Jan 2027)
         def __init__(self, voices, episode=None, take=False, model=None):
             self.spk = dict(voices); self.parts, self.align, self.notes, self.stats, self.figures, self.whole = {}, {}, [], {}, set(), False
         def prime(self, units):
