@@ -1,7 +1,7 @@
 """THE FILM'S TEASER: every upright Short cut out of a long film ends with 3 to 5 seconds that make a stranger want that whole film. See docs/CURRENT/SYSTEM.md."""
 # JOB 109 (1 Jan 2027, the owner's order): today a Short simply stops and nobody learns that a whole film exists. Here, after the little story's own end (never shortened for it), comes a teaser of
 # SCENE_TEASER_S seconds: a scene of the same film the Short did not show, the film's own sound coming up under the story's last ring, at most one sentence the film's narrator already speaks in the
-# finished film (cut whole at word borders, never a bought voice), and one line FULL FILM: and the channel's name. Then the last picture turns into the first one as before (scenecut.join, back).
+# finished film (cut whole at word borders, never a bought voice), and (JOB 116) no label: its question in letters to the last picture, a pointer to the Related video under it. Then the last picture turns into the first one as before (scenecut.join, back).
 # It buys no painting, no clip and no voice; its one cheap look (role flash, at most LOOK_TOKENS, booked in the film's own stop) picks the sentence once and is kept on the Short's paper (p["tease"]),
 # so a job killed at any second makes the same teaser again without a second look. Only while the film is public; a Short of a story of its own (storyshort.py) has no film and gets none.
 # The ways of its picture, in this order: "a" an upright moving scene made for another Short of the film, "b" a tall painting of another one with the program's slow push (paintshot.film),
@@ -22,8 +22,9 @@ LOOK_ROLE, LOOK_TOKENS, LOOK_MOST = "flash", 300, 5
 MOVE_LEAST = 1.5                                  # mean change of grey level between pictures a quarter second apart: under it the window does not move clearly (ESTIMATED on drawn test pictures)
 WENT_DAYS = 7                                     # who goes on from a Short to its film is counted for so many days
 LEAVE_N, LEAVE_SHARE = 5, 0.5                     # five shown Shorts in a row where most who reached the teaser left within its first second: it becomes LEARNED_S
-WORDS_Y, WORDS_PX = 1285, 96                      # the one line's foot row and its largest size: under a face, over the captions, inside the free width
-ASK_WORDS, ASK_TAKES, TOLD_MOST, REST_MOST = 8, 0.58, 900, 1500      # the question in letters: its most words, its part of the teaser (FULL FILM has the rest); the letters of this Short's own text and of the film's other lines the look reads
+WORDS_Y, WORDS_PX, PTR_PX, ROW_GAP, LINE_H = 1285, 96, 64, 16, 1.25      # the last row's foot (under a face, over the captions, inside the free width), the large row's largest size, the pointer's, the room between them, a row's height per size
+ASK_WORDS, TOLD_MOST, REST_MOST = 8, 900, 1500    # the question in letters: its most words (it stands to the last picture); the letters of this Short's own text and of the film's other lines the look reads
+POINTERS = {"p1": "THE ANSWER IS ONE TAP DOWN", "p2": "ONE TAP DOWN: WHAT HAPPENS"}      # JOB 116: the one thing a viewer can tap in a Short is the Related video under the channel's name: the last words point there, by turns, with a drawn arrow
 ASK_ROW = 18                                      # a question longer than so many letters stands in two rows
 LEARN_KIND, LEARN_ID = "filmteaser", "length"     # its row on tab Stories: {"short": true, "since": the hour it was said}
 DANGER = frozenset("danger dangerous trap fire burn burning crash fall falling collapse explode explosion drown drowning dying die dies dead kill killed storm flood poison bomb monster hunt hunted chase chased caught lost trapped alone dark sink sinking".split())
@@ -392,12 +393,33 @@ def unit(t, voice, script, total):
     return {"line": int(t["line"]), "who": u.get("who") or "", "text": str(script["lines"][int(t["line"])]["say"]), "start": words[0]["s"], "end": words[-1]["e"], "words": words}
 
 
-def _letters(text, a, b):
-    """Words over the teaser's scene, as scenecut.captions takes a small writing: (from, to, words, x, y, anchor). Each row stays inside the free width: the right 15 per cent holds the apps' buttons."""
+def _arrow(px, m):
+    """A drawn arrow pointing down, as tall as the capitals at ASS size px: an ASS drawing (libass gives it the letters' own colour and edge, no font needs a symbol for it) and its width."""
+    from whatifs import shortab as AB
+    h = max(8, round(float(m.get("ratio") or AB.RATIO_SAFE) * px)); w = max(6, round(h * 0.8)); s0, s1, k = round(w * 0.34), round(w * 0.66), round(h * 0.5)
+    return f"{{\\p1}}m {s0} 0 l {s1} 0 l {s1} {k} l {w} {k} l {w // 2} {h} l 0 {k} l {s0} {k}{{\\p0}} ", w + round(0.3 * px)
+
+
+def _letters(text, a, b, y=WORDS_Y, most=WORDS_PX, arrow=False):
+    """Words over the teaser's scene, as scenecut.captions takes a small writing: ((from, to, words, x, y, anchor), the rows' height). Each row stays inside the free width: the right 15 per cent holds the apps' buttons.
+    A question longer than ASK_ROW letters, or a row that would be set under the size a phone can read (READ_PX), stands in two rows; arrow = a drawn arrow down before the last row."""
     from whatifs import scenecut as SC, shortab as AB
-    W, H = SC.SIZE; m = AB.measure(H); rows = SC._two_rows(text) if len(text) > ASK_ROW and text.endswith("?") and " " in text else text
-    px = min(AB._fit(r, WORDS_PX, W - 2 * SC.EDGE, W, H, m) for r in rows.split("\\N"))
-    return (round(a, 3), round(b, 3), f"{{\\fs{px}\\b1\\1a&H00&\\3a&H00&\\bord5}}{rows}", 540, WORDS_Y, 2)
+    W, H = SC.SIZE; m = AB.measure(H); room = W - 2 * SC.EDGE; extra = _arrow(most, m)[1] if arrow else 0
+    fit = lambda rows: min(AB._fit(r, most, room - (extra if k == len(rows) - 1 else 0), W, H, m) for k, r in enumerate(rows))
+    rows = [text]
+    if " " in text and (len(text) > ASK_ROW and text.endswith("?") or fit(rows) < read_px(m)): rows = SC._two_rows(text).split("\\N")
+    px = fit(rows)
+    if arrow: rows[-1] = _arrow(px, m)[0] + rows[-1]
+    return (round(a, 3), round(b, 3), f"{{\\fs{px}\\b1\\1a&H00&\\3a&H00&\\bord5}}" + "\\N".join(rows), 540, int(y), 2), round(len(rows) * px * LINE_H)
+
+
+READ_640 = 11                                     # JOB 116: a row's capitals are at least so many pixels tall on a phone picture 360 x 640
+
+
+def read_px(m):
+    """The least ASS size at which the capitals stand READ_640 pixels tall once the 1080 x 1920 picture is shown at 360 x 640 (the measured height of the capitals per size)."""
+    from whatifs import shortab as AB
+    return int(-(-READ_640 * 3 // float(m.get("ratio") or AB.RATIO_SAFE)))
 
 
 def asks(t):
@@ -405,25 +427,40 @@ def asks(t):
     return str(t.get("ask") or "") if t.get("way") and t.get("line") is None and float(t.get("s") or 0) >= LEAST_S else ""
 
 
+def pointer_turn(rows=None):
+    """Which of the two pointers this Short carries: by turns over the channel's Shorts (their turns keep tease_end)."""
+    from whatifs.core import safe_rows
+    rows = rows if rows is not None else safe_rows("Specials")
+    used = [m[1] for r in sorted(rows, key=lambda r: str(r.get("ts") or "")) if (m := re.search(r"(?:^|;)tease_end=(p[12])\b", str(r.get("turns") or "")))]
+    return "p2" if used and used[-1] == "p1" else "p1"
+
+
+def ending(t):
+    """The teaser's last words: (the large row, or "", and the id of the last row: p1 | p2). JOB 116: never a label - no FULL FILM, no channel name."""
+    return asks(t).upper(), (t.get("ptr") or "p1")
+
+
 def words_line(t, total):
-    """The film's name on screen, to the teaser's last picture; a question stands in its place before it."""
-    name = " ".join(str(S("CHANNEL_NAME") or "").split())
-    return _letters(f"FULL FILM: {name.upper()}" if name else "FULL FILM ON YOUTUBE", total + (float(t["s"]) * ASK_TAKES if asks(t) else 0.0), total + t["s"])
+    """The teaser's rows, from its first picture to its last: the large row (its question) and under it, smaller, the pointer with its drawn arrow; [] = nothing stands."""
+    a, b = total, total + float(t["s"]); big, end = ending(t); out, y = [], WORDS_Y
+    if end in POINTERS:
+        row, h = _letters(POINTERS[end], a, b, y, PTR_PX, arrow=True); out.append(row); y -= h + ROW_GAP
+    if big: out.insert(0, _letters(big, a, b, y)[0])
+    return out
 
 
 def turns(p):
-    """What the row keeps of it in its turns: ;tease=a|b|c;tease_at=its start second;tease_line=the film's line used ('' = none);tease_ask=1 where a question of its own stands in letters, else 0."""
+    """What the row keeps of it in its turns: ;tease=a|b|c;tease_at=its start second;tease_line=the film's line used ('' = none);tease_ask=1 where a question of its own stands in letters, else 0;tease_end=its last row."""
     t = (p or {}).get("tease") or {}
     if not t.get("way"): return ""
-    return f";tease={t['way']};tease_at={t['at']:.2f};tease_line={'' if t.get('line') is None else t['line']};tease_ask={1 if asks(t) else 0}"
+    return f";tease={t['way']};tease_at={t['at']:.2f};tease_line={'' if t.get('line') is None else t['line']};tease_ask={1 if asks(t) else 0};tease_end={ending(t)[1]}"
 
 
 def small(p):
-    """What stands in letters on the teaser, in the list scenecut.captions takes ([] = no teaser): its question, then the film's name."""
+    """What stands in letters on the teaser, in the list scenecut.captions takes ([] = no teaser): its question, the pointer under it."""
     t = (p or {}).get("tease") or {}
     if not t.get("way"): return []
-    at, name = float(t["at"]), words_line(t, float(t["at"])); q = asks(t)
-    return [_letters(q.upper(), at, name[0]), name] if q else [name]
+    return words_line(t, float(t["at"]))
 
 
 def extra(p):
@@ -461,7 +498,7 @@ def plan(lid, st, p, long_, script, voice, src, total, keep=None, now=None, ask=
     if t.get("line") is not None and float(t["t1"]) - float(t["t0"]) + LEAD_S + TAIL_S > L + 1e-6: t = dict(t, line=None, t0=None, t1=None)
     pic = choose_picture(lid, st, p, script, voice, src, L, film_s, fetch=fetch, moves=moves)
     if not pic: return no("no scene of the film that this Short did not show moves clearly")
-    t = dict(t, **{k: v for k, v in pic.items() if k != "path"}, s=round(L, 3), at=round(total, 3))
+    t = dict(t, **{k: v for k, v in pic.items() if k != "path"}, s=round(L, 3), at=round(total, 3), ptr=t.get("ptr") or pointer_turn())
     p["tease"] = t; keep and keep()
     if pic.get("path"): t = dict(t, path=pic["path"])
     return t
