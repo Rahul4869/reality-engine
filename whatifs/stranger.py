@@ -11,6 +11,7 @@ from __future__ import annotations
 import json, os, subprocess, time
 from whatifs.core import S, log, quiet, store, FAKE, scrub
 from whatifs import direction as DIR
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 IN_TOK = 900                # the fixed form and its few words
 THINK = 8000                # REVIEW1 B1: the thinking room of the one call - the house's room for a look (org/floor.py THINK); was 1,800, and a Pro look that thought more was cut, paid, and read as could not look
@@ -122,7 +123,7 @@ def _story(ans, premise, title):
 def small_copy(path, out, seconds=None):
     """The small copy the stranger sees: SMALL_W wide, its sound kept (mono AAC), `seconds` from the start (None = the whole film). Nothing is uploaded."""
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path)] + (["-t", f"{float(seconds):.2f}"] if seconds else []) +
-                   ["-vf", f"scale={SMALL_W}:-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "32", "-c:a", "aac", "-b:a", "48k", "-ac", "1", str(out)],
+                   ["-vf", f"scale={SMALL_W}:-2", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "32", "-c:a", "aac", "-b:a", "48k", "-ac", "1", str(out)],
                    check=True, timeout=300, capture_output=True)
     return out
 

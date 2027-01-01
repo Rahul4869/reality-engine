@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime as dt, json, os, re, shutil, subprocess, tempfile, zipfile
 from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, scrub, set_setting, store
 from whatifs import setfilm as SF, setplan as SPL
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 MAX_MB, STILLS_MAX, KEEP_MONTHS = 40, 12, 24
 MIN_S, MAX_S, TARGET_S, MAX_FILMS, ADDRESS_WITHIN_S = 180, 300, 240, 5, 30
@@ -120,7 +121,7 @@ def _motion_score(path):
 
 def _cut_clip(film, start, dest):
     """Six seconds of the finished film at 1280 wide, with its sound when the film has one."""
-    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{start:.3f}", "-i", film, "-t", f"{CLIP_S}", "-vf", f"scale={CLIP_W}:-2,pad={CLIP_W}:720:(ow-iw)/2:(oh-ih)/2,setsar=1", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-ac", "2", "-ar", "44100", dest], capture_output=True, timeout=300)
+    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{start:.3f}", "-i", film, "-t", f"{CLIP_S}", "-vf", TC.lead(film) + "," + f"scale={CLIP_W}:-2,pad={CLIP_W}:720:(ow-iw)/2:(oh-ih)/2,setsar=1", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-ac", "2", "-ar", "44100", dest], capture_output=True, timeout=300)
     return r.returncode == 0 and os.path.isfile(dest) and os.path.getsize(dest) > 0
 
 
@@ -617,7 +618,7 @@ def _overlay_png(path, top_lines, caption, banner=False):
 def _seg_card(img, out, dur, wav=None):
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", img, "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
     if wav and os.path.isfile(wav): cmd = ["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", img, "-i", wav]
-    cmd += ["-t", f"{dur}", "-vf", f"scale={AW}:{AH},fade=t=in:st=0:d=0.4,fade=t=out:st={max(0.0, dur - 0.4):.2f}:d=0.4,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", "25", "-c:a", "aac", "-ac", "2", "-ar", "44100", "-shortest", out]
+    cmd += ["-t", f"{dur}", "-vf", f"scale={AW}:{AH},fade=t=in:st=0:d=0.4,fade=t=out:st={max(0.0, dur - 0.4):.2f}:d=0.4,format=yuv420p", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "20", "-r", "25", "-c:a", "aac", "-ac", "2", "-ar", "44100", "-shortest", out]
     r = subprocess.run(cmd, capture_output=True, timeout=600)
     if r.returncode: raise RuntimeError(f"appeal card segment failed: {r.stderr.decode('utf-8', 'ignore')[-300:]}")
 
@@ -639,7 +640,7 @@ def _seg_clip(clip, out, dur, overlay=None, wav=None):
         au = "[0:a]apad[aout]"
     else:
         au = f"[{ai}:a]apad[aout]"
-    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-stream_loop", "-1", "-i", clip] + extra + ["-filter_complex", vid + ";" + au, "-map", "[vout]", "-map", "[aout]", "-t", f"{dur}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-ac", "2", "-ar", "44100", "-shortest", out]
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-stream_loop", "-1", "-i", clip] + extra + ["-filter_complex", vid + ";" + au, "-map", "[vout]", "-map", "[aout]", "-t", f"{dur}", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-ac", "2", "-ar", "44100", "-shortest", out]
     r = subprocess.run(cmd, capture_output=True, timeout=600)
     if r.returncode: raise RuntimeError(f"appeal clip segment failed: {r.stderr.decode('utf-8', 'ignore')[-400:]}")
     if wav and os.path.isfile(wav):
@@ -933,7 +934,7 @@ def appeal(ids=None, wd=None, now=None, voice=False):
     final = os.path.join(wd, "appeal_film.mp4")
     r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", "-movflags", "+faststart", final], capture_output=True, timeout=1200)
     if r.returncode:   # the pieces did not all share one shape: code them together once
-        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ac", "2", "-ar", "44100", "-movflags", "+faststart", final], capture_output=True, timeout=1200)
+        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ac", "2", "-ar", "44100", "-movflags", "+faststart", final], capture_output=True, timeout=1200)
     if r.returncode: raise RuntimeError(f"appeal film failed: {r.stderr.decode('utf-8', 'ignore')[-300:]}")
     def ts(x):
         h, m, sec = int(x // 3600), int(x % 3600 // 60), int(round(x % 60)); return f"{h:02d}:{m:02d}:{sec:02d},000"

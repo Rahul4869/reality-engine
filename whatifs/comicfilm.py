@@ -9,6 +9,7 @@ import contextlib, datetime as dt, hashlib, json, math, os, re, subprocess, time
 from whatifs.core import GoogleSignInDead, S, WAIT_D, WORK, _swallowed, channel_name, disk_full, iso, log, now_utc, our_fault, parse_iso, quiet, scrub, store, whole_words
 from whatifs import breath as BR
 from whatifs import direction as DIR, setfilm as SF, setplan as SPL, storyshort as ST
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 DESK = "comicown"               # a paper the desk closed by hand (tools/paper_rows.py lays its rows)
 IDEA, REC, PAPER, FORMAT = "comicidea", "comicrec", "comicfilm", "comic"      # kinds of rows on tab Stories (an idea, the short record, the film's paper); the format of its row on Specials
@@ -3909,7 +3910,7 @@ def _phone_copy(path, name, sec, wd):
     out = os.path.join(wd, "phone", name); os.makedirs(os.path.dirname(out), exist_ok=True)
     rate = max(500_000, min(PHONE_RATE, int(PHONE_ROOM * 8 / max(1.0, sec)) - 192_000))
     try:
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-maxrate", str(rate), "-bufsize", str(2 * rate),
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-map", "0:v:0", "-map", "0:a:0?", "-vf", TC.lead(str(path)), "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "20", "-maxrate", str(rate), "-bufsize", str(2 * rate),
                         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", *SH.CLEAN, "-movflags", "+faststart", out], check=True, timeout=3600)
         return "drive:" + str(PUB.drive_upload(out, name)[0])
     except Exception as x: log(f"no copy for the phone was made, the master serves: {scrub(x)[:160]}", "WARN"); return ""

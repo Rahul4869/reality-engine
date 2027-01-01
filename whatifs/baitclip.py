@@ -4,6 +4,7 @@ import datetime as dt, json, os, shutil, subprocess, tempfile
 from PIL import Image, ImageDraw
 from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, scrub, store
 from whatifs import drawn as DR, paintalive as PA, paintcut as PC, paintfilm as PF, release as REL, setfilm as SF, setplan as SPL, storyshort as ST
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 KIND, SETTING = "baitclip", "BAIT_CLIP_ON"
 MIN_S, MAX_S, WANT_S, FREEZE_S, BREATH_S = 14.0, 22.0, 18.0, 0.6, 0.25
 SIZE, FILM_Y, FILM_H, CLAIM_BOTTOM, TEXT_W, MIN_GLYPH = (1080, 1920), 330, 1440, 320, 960, 78
@@ -192,8 +193,8 @@ def render(src, out, cut, script=None, voice=None, row=None, text=None, focus=No
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t0:.3f}", "-t", f"{dur + .2:.3f}", "-i", str(src), "-loop", "1", "-framerate", f"{fps:.6f}", "-i", cp, "-loop", "1", "-framerate", f"{fps:.6f}", "-i", ep]
     if info["audio"]:
         fc += f";[0:a]atrim=duration={sound_s:.5f},asetpts=PTS-STARTPTS,afade=t=out:st={max(0.0, sound_s - .04):.5f}:d=0.04[a]"
-        cmd += ["-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", f"{dur:.5f}", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", "-crf", "21", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(out)]
-    else: cmd += ["-filter_complex", fc, "-map", "[v]", "-t", f"{dur:.5f}", "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", "-crf", "21", "-movflags", "+faststart", str(out)]
+        cmd += ["-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", f"{dur:.5f}", "-c:v", "libx264", *TC.TAGS, "-pix_fmt", "yuv420p", "-preset", "veryfast", "-crf", "21", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(out)]
+    else: cmd += ["-filter_complex", fc, "-map", "[v]", "-t", f"{dur:.5f}", "-an", "-c:v", "libx264", *TC.TAGS, "-pix_fmt", "yuv420p", "-preset", "veryfast", "-crf", "21", "-movflags", "+faststart", str(out)]
     try: subprocess.run(cmd, check=True, timeout=600)
     finally: shutil.rmtree(tmp, ignore_errors=True)
     return out

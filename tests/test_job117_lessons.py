@@ -194,3 +194,52 @@ def test_the_own_films_voice_is_measured_before_its_takes_are_chosen():
     from whatifs import comicfilm as CF, core
     src = inspect.getsource(CF._used)
     assert src.index("one_voice(") < src.index("take_in(") and core.DEFAULTS["ONE_VOICE_ON"][0] == "TRUE"
+
+
+# ------------------------------------------------------------------ lesson 7: every encoder says BT.709, and the joins are looked at
+def _code_files():
+    import glob
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return sorted(glob.glob(os.path.join(root, "whatifs", "**", "*.py"), recursive=True) + glob.glob(os.path.join(root, "tools", "*.py")))
+
+
+def test_every_ffmpeg_call_that_encodes_says_its_colours_are_bt709():
+    from whatifs import truecolour as TC
+    calls = TC.encoder_calls(_code_files())
+    assert len(calls) >= 50      # the one list: every call the code holds today
+    assert not [f"{os.path.relpath(f)}:{n}" for f, n, ok in calls if not ok]
+
+
+def test_the_list_finds_a_call_that_does_not_say_it(tmp_path):
+    from whatifs import truecolour as TC
+    bad = tmp_path / "bad.py"; bad.write_text('import subprocess\nsubprocess.run(["ffmpeg", "-i", "a.mp4", "-c:v", "libx264", "b.mp4"])\n')
+    good = tmp_path / "good.py"; good.write_text('import subprocess\nfrom whatifs import truecolour as TC\nsubprocess.run(["ffmpeg", "-i", "a.mp4", "-c:v", "libx264", *TC.TAGS, "b.mp4"])\n')
+    assert TC.encoder_calls([str(bad), str(good)]) == [(str(bad), 2, False), (str(good), 3, True)]
+
+
+def test_a_raw_picture_is_coded_by_bt709_not_only_said_so(tmp_path):
+    import cv2
+    from whatifs import render as RN, truecolour as TC
+    assert RN._enc_args(64, 36)[1].endswith(TC.CODED)
+    red = np.zeros((36, 64, 3), np.uint8); red[:] = (30, 40, 200)
+    def off(vf):
+        out = str(tmp_path / "r.mp4")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", "64x36", "-r", "10", "-i", "-", "-vf", vf, "-c:v", "libx264", "-crf", "4", *TC.TAGS, "-pix_fmt", "yuv420p", out], input=red.tobytes() * 5, check=True)
+        cap = cv2.VideoCapture(out); ok, f = cap.read(); cap.release(); f = TC.seen(f) if TC.shifted(out) else f
+        return float(np.abs(f[18, 32].astype(float) - red[0, 0]).max())
+    assert off(TC.CODED) < off("format=yuv420p")      # said BT.709 and coded by it: nearer the painted colour than one coded the old way under the same words
+
+
+def test_a_black_or_doubled_picture_at_a_join_is_found(tmp_path):
+    from whatifs import truecolour as TC
+    a, b, c = (_clip(str(tmp_path / f"{k}.mp4"), col) for k, col in enumerate(("0x808080", "0x000000", "0x808080")))
+    found = TC.seams([a, b, c])
+    assert (0, "the first picture of the next piece is black") in found and (1, "the last picture of a piece is black") in found
+    assert (0, "one picture twice across the join") in TC.seams([a, c]) and TC.seams([a, _clip(str(tmp_path / "d.mp4"), "0x3060c0")]) == []
+
+
+def test_the_painted_film_looks_at_its_joins():
+    import inspect
+    from whatifs import paintfilm as PF
+    src = inspect.getsource(PF.film)
+    assert "TC.seams(paths)" in src and src.index("TC.seams(paths)") < src.index("CG.joined_list(paths)")

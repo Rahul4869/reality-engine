@@ -35,6 +35,7 @@
 from __future__ import annotations
 import hashlib, json, os, re, statistics, subprocess, sys, tempfile, time
 from whatifs.core import S, log, iso, store, FAKE, scrub, cost_mark
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 # ---- THE CODE GATES: the table of the design's section 5.1, exactly (a gate is never wider than this) ---------------------------------------------
 GATES = {"length_s": (45.0, 75.0), "median_shot_s": (1.3, 1.9), "longest_shot_s": (None, 6.7), "third_rate_per_10s": (3.5, None),
@@ -524,7 +525,7 @@ def design_plant(first, second, kind, out):
     shots = [f"[{k % 2}:v]trim=start={min((k // 2) * 0.9, room[k % 2]):.2f}:duration={DESIGN_SHOT_S},setpts=PTS-STARTPTS,scale=360:-2,setsar=1,fps=24"
              + (f",hue=h={DESIGN_HUE}" if kind == "hue" and k % 2 else "") + f"[s{k}]" for k in range(DESIGN_SHOTS)]
     graph = ";".join(shots) + ";" + "".join(f"[s{k}]" for k in range(DESIGN_SHOTS)) + f"concat=n={DESIGN_SHOTS}:v=1:a=0[v]"
-    r = _ff(["-y", "-i", srcs[0], "-i", srcs[1], "-filter_complex", graph, "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "32", "-pix_fmt", "yuv420p", str(out)])
+    r = _ff(["-y", "-i", srcs[0], "-i", srcs[1], "-filter_complex", graph, "-map", "[v]", "-an", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "32", "-pix_fmt", "yuv420p", str(out)])
     if r.returncode != 0: raise RuntimeError(f"design plant {kind} failed: {r.stderr[-200:]}")
     return str(out)
 

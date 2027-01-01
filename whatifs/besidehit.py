@@ -4,6 +4,7 @@ import hashlib, json, math, os, re, statistics
 
 from whatifs.core import S, iso, log, now_utc, parse_iso, safe_rows, scrub, store
 from whatifs import direction as DIR
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 OPEN_S, PEAK_S, HIT_PEAK_S = 40, 8, 8
 MAX_TOKENS, THINK, TOK_IN = 500, 0, 36000
@@ -231,7 +232,7 @@ def _too_large(path):
 def _smaller(clip, out):
     """The small copy made smaller once more: 360 lines high at 300 kbit/s."""
     import subprocess
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(clip), "-vf", "scale=-2:360", "-c:v", "libx264", "-preset", "veryfast", "-b:v", "300k", "-maxrate", "300k", "-bufsize", "600k", "-c:a", "aac", "-b:a", "32k", str(out)], check=True, timeout=600, capture_output=True)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(clip), "-vf", TC.lead(str(clip)) + "," + "scale=-2:360", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-b:v", "300k", "-maxrate", "300k", "-bufsize", "600k", "-c:a", "aac", "-b:a", "32k", str(out)], check=True, timeout=600, capture_output=True)
     return str(out)
 
 

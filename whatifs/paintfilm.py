@@ -2127,6 +2127,10 @@ def film(p, script, v, wd, share=None, store=True, kept=None):
     from whatifs import finish as FIN
     if FIN.on() and S("NEAR_SHOTS_ON", bool):      # job 117 lesson 6: light and skin of neighbours, after the finish
         FIN.neighbours(paths, [json.dumps(sg.get("plan") or {}, default=str) + " " + str(sg.get("shot") or "") for sg in segs], int(segs[0].get("fps") or 30) if segs else 30, (p or {}).get("id", "") if isinstance(p, dict) else "")
+    try:      # job 117 lesson 7: no black picture and no picture twice where two pieces meet (read and told; the mend is the desk's)
+        from whatifs import truecolour as TC
+        for k, what in TC.seams(paths): log(f"the painted film's join after piece {k + 1}: {what}", "WARN")
+    except Exception as e: log(f"the painted film's joins were not looked at ({scrub(e)[:100]})", "WARN")
     lst = out + ".list.txt"
     with open(lst, "w", encoding="utf-8", newline="\n") as f:
         from whatifs import comicstage as CG

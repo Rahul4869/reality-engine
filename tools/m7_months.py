@@ -3,6 +3,7 @@ import collections, copy, heapq, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
 from tools import livesim as L
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 CELLS = {"COMIC_ON": "TRUE", "PAINTED_ON": "TRUE", "PICTURE_HALF_PRICE_ON": "TRUE", "SHORT_ANSWERS_ON": "TRUE", "FLEX_LOOKS_ON": "TRUE", "REPAIR_TAKE_BACK": "TRUE",
          "COMIC_WEEK_FIRST": "3", "COMIC_WEEK_THEN": "5", "COMIC_FILMS_MONTH": "20", "SCENE_SHORTS": "2"}
@@ -181,7 +182,7 @@ def painted():
         if not os.path.isfile(path):
             tmp = path + f".{os.getpid()}.mp4"
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:s=1920x1080:r=1", "-f", "lavfi", "-i", "sine=f=220:r=22050", "-t", str(int(round(sec))),
-                            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "24k", tmp], check=True)
+                            "-c:v", "libx264", *TC.TAGS, "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "24k", tmp], check=True)
             os.replace(tmp, path)
         return path
     def clips(p, painted):

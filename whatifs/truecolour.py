@@ -57,3 +57,41 @@ def seen(bgr):
         m = rgb(.2126, .0722) @ np.linalg.inv(rgb(.299, .114)); seen.M = m[::-1, ::-1].astype(np.float32)
     return cv2.transform(bgr, seen.M)
 seen.M = None
+
+
+ENCODERS = ("libx264", "libx265", "libvpx", "libvpx-vp9", "libaom-av1", "libsvtav1", "mpeg4", "h264_nvenc")      # job 117 lesson 7: the words by which an ffmpeg call encodes a picture
+SEAM_DARK, SEAM_SAME = 0.03, 0.4      # a piece's last or first picture this dark (mean light, 0..1) is black; two pictures this close (mean difference, of 255) across a join are one picture twice
+
+
+def encoder_calls(paths):
+    """Job 117 lesson 7: THE ONE LIST of the ffmpeg calls that encode, read from the code itself: [(file, line, says BT.709)]. An encoder's words count from the list that names the encoder up to the call
+    that holds it; they say BT.709 when TAGS (or the words bt709) stand in them."""
+    import ast
+    out = []
+    for p in paths:
+        src = open(p, encoding="utf-8").read()
+        if not any(f'"{e}"' in src for e in ENCODERS): continue
+        tree, lines = ast.parse(src), src.split("\n"); spans = [(n.lineno, n.end_lineno) for n in ast.walk(tree) if isinstance(n, ast.Call)]
+        for n in ast.walk(tree):
+            if isinstance(n, (ast.List, ast.Tuple)) and any(isinstance(e, ast.Constant) and e.value in ENCODERS for e in n.elts) and any(isinstance(e, ast.Constant) and e.value in ("-c:v", "-vcodec", "-codec:v") for e in n.elts):
+                a, b = min(((x, y) for x, y in spans if x <= n.lineno and y >= n.end_lineno), key=lambda s: s[1] - s[0], default=(n.lineno, n.end_lineno))
+                text = "\n".join(lines[min(a, n.lineno) - 1:max(b, n.end_lineno)])
+                out.append((str(p), n.lineno, "TAGS" in text or "bt709" in text))
+    return sorted(set(out))
+
+
+def seams(paths):
+    """Job 117 lesson 7: the joins of a film's pieces as a viewer sees them: [(k, what)] where the last picture of piece k or the first of piece k + 1 is black, or the two are one picture twice. Reads, never mends."""
+    import cv2, numpy as np
+    def end(p, last):
+        cap = cv2.VideoCapture(str(p)); n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+        if last: cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, n - 1))
+        ok, f = cap.read(); cap.release(); return f if ok else None
+    out = []
+    for k, (a, b) in enumerate(zip(paths, paths[1:])):
+        x, y = end(a, True), end(b, False)
+        if x is None or y is None: out.append((k, "a picture at the join could not be read")); continue
+        if float(x.mean()) / 255 < SEAM_DARK: out.append((k, "the last picture of a piece is black"))
+        if float(y.mean()) / 255 < SEAM_DARK: out.append((k, "the first picture of the next piece is black"))
+        if x.shape == y.shape and float(np.abs(x.astype(np.float32) - y.astype(np.float32)).mean()) < SEAM_SAME: out.append((k, "one picture twice across the join"))
+    return out

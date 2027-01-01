@@ -5,6 +5,7 @@ import numpy as np, requests
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from whatifs.core import env, log, cost, S, FAKE, note_degraded, DEFAULTS, lost
 from whatifs.governor import fal_allowed
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 FAL = "https://queue.fal.run/"
 def FH(): return {"Authorization": "Key " + env("FAL_KEY"), "Content-Type": "application/json"}
@@ -416,12 +417,12 @@ def restyle(video_path, prompt, path, episode, seconds):
     try:
         if FAKE:
             cost("restyle_clip", "fal", n, 0.0, episode)
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video_path, "-vf", "hue=h=40:s=1.15,format=yuv420p", "-an", "-c:v", "libx264", "-preset", "veryfast",
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video_path, "-vf", TC.lead(video_path) + "," + "hue=h=40:s=1.15,format=yuv420p", "-an", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast",
                             "-crf", "20", "-f", "mp4", part], check=True, timeout=300)
         else:
             if not fal_allowed(): raise RuntimeError("fal credit exhausted")
             small = path + ".src.mp4"                                 # the source at the row's size, sent as a data URI
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video_path, "-vf", "scale=-2:720", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", small],
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video_path, "-vf", TC.lead(video_path) + "," + "scale=-2:720", "-an", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "23", small],
                            check=True, timeout=300)
             url = "data:video/mp4;base64," + base64.b64encode(open(small, "rb").read()).decode()
             try: out = fal_buy(CL.usd_s(r) * n, r["id"], CL.args(r, url, prompt, n), timeout=1500)

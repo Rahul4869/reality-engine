@@ -13,6 +13,7 @@ from __future__ import annotations
 import base64, concurrent.futures as cf, hashlib, math, os, shutil, subprocess
 import numpy as np
 from whatifs.core import S, log, cost, scrub, FAKE, WORK
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 MAX_S = 30.0                 # the model's longest request (its fal page: "1-30 seconds"); a longer clip goes in parts
 MIN_S = 1.0                  # ... and its shortest
@@ -143,7 +144,7 @@ def _fake_reply(part, a, sec, text, seed, path):
     wav = path + ".src.wav"; sf.write(wav, np.stack([x, x], 1).astype(np.float32), SR)
     try:
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{a:.3f}", "-t", f"{float(sec):.3f}", "-i", part, "-i", wav, "-map", "0:v:0", "-map", "1:a:0",
-                        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-vf", f"scale=-2:{SIDE}", "-c:a", "aac", "-shortest", path], check=True, timeout=300)
+                        "-c:v", "libx264", *TC.TAGS, "-preset", "ultrafast", "-crf", "30", "-vf", TC.lead(part) + "," + f"scale=-2:{SIDE}", "-c:a", "aac", "-shortest", path], check=True, timeout=300)
     finally:
         if os.path.exists(wav): os.remove(wav)
     return {"video": {"url": path, "content_type": "application/octet-stream", "file_name": "mmaudio_input.mp4", "file_size": os.path.getsize(path)}}
@@ -185,7 +186,7 @@ def _buy(clip, a, sec, text, seed, ep, tmp):
             out = _by_url(clip, a, sec, text, seed, ep); rowed = out is not None      # THIRD PR T9 (TV-e): the clip's own fal address first - nothing uploaded; a reply = its row is written
         if not FAKE and out is None:
             small = os.path.join(tmp, f"part_{a:.0f}.mp4")
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{a:.3f}", "-t", f"{float(sec):.3f}", "-i", clip, "-vf", f"scale=-2:{SIDE}", "-an", "-c:v", "libx264",
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{a:.3f}", "-t", f"{float(sec):.3f}", "-i", clip, "-vf", TC.lead(clip) + "," + f"scale=-2:{SIDE}", "-an", "-c:v", "libx264", *TC.TAGS,
                             "-preset", "veryfast", "-crf", "23", small], check=True, timeout=300)
             with open(small, "rb") as f: url = "data:video/mp4;base64," + base64.b64encode(f.read()).decode("ascii")      # a file we hold, as the client hands one (media.restyle)
             try: out = MD.fal_buy(usd(sec), model(), args(url, text, sec, seed), timeout=max(30, S("CLIP_SOUND_WAIT_S", int)))

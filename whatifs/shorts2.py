@@ -4,6 +4,7 @@ import datetime as dt, json, math, os, re, subprocess, time
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, scrub, quiet, count_in, WAIT_D
 from whatifs import formats as FMT
 from whatifs.org import shortseat as SEAT
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 VOICE_STYLE = "conversational"          # the guide's delivery in a Short (the voice job's own style table)
 LOOP_MAX = 0.01                         # the most the last frame may differ from the first (in the band of the picture that never carries words) for the Short to loop without a jump
@@ -2058,8 +2059,8 @@ def _closer(src, out, at, zoom, sec=0.3):
     import cv2
     cap = cv2.VideoCapture(src); dur = (cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0) / (cap.get(cv2.CAP_PROP_FPS) or FPS)
     at = max(0.0, min(float(at), dur - max(0.3, float(sec) + 1.0 / FPS))); cap.set(cv2.CAP_PROP_POS_MSEC, at * 1000.0); im = cap.read()[1] if zoom > 1.0 else None; cap.release(); x, y = _aim(im, 1.0 / zoom, True)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{at:.3f}", "-i", src, "-vf", f"crop=trunc(iw/{zoom:g}/2)*2:trunc(ih/{zoom:g}/2)*2:iw*{x:.4f}-ow/2:ih*{y:.4f}-oh/2", "-an",
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", out], check=True, timeout=300)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{at:.3f}", "-i", src, "-vf", TC.lead(src) + "," + f"crop=trunc(iw/{zoom:g}/2)*2:trunc(ih/{zoom:g}/2)*2:iw*{x:.4f}-ow/2:ih*{y:.4f}-oh/2", "-an",
+                    "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", out], check=True, timeout=300)
     return out
 
 def _motion_prompt(text, src):
@@ -2090,7 +2091,7 @@ def slow_of(shot):
 
 def _reverse(src, out, sec):
     """The first `sec` seconds of the first clip, played backwards: it ENDS on the Short's first frame."""
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-t", f"{sec:.3f}", "-i", src, "-vf", f"fps={FPS},reverse", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", out],
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-t", f"{sec:.3f}", "-i", src, "-vf", TC.lead(src) + "," + f"fps={FPS},reverse", "-an", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "18", out],
                    check=True, timeout=300)
     return out
 
@@ -2199,7 +2200,7 @@ def _assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0, swell=
     filt.append("".join(f"[v{k}]" for k in range(len(clips))) + f"concat=n={len(clips)}:v=1:a=0[body]")
     filt.append(f"[body]{f'eq=brightness={float(lift) / 256.0:.4f},' if lift else ''}{grade + ',' if grade else ''}{swell + ',' if swell else ''}ass={ass}:fontsdir={fd}[vout]")      # STAGE 1B J7: the lift
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + inputs + ["-i", snd, "-filter_complex", ";".join(filt), "-map", "[vout]", "-map", f"{len(clips)}:a", "-t", f"{total:.2f}",
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", *CLEAN, "-movflags", "+faststart", out], check=True, timeout=900)
+                    "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", *CLEAN, "-movflags", "+faststart", out], check=True, timeout=900)
     from whatifs import shortab as AB
     AB.under_peak(out, snd, total, (*CLEAN, "-movflags", "+faststart"))      # 25 Dec 2026: the encoder's own peaks
     AB.level(out, (*CLEAN, "-movflags", "+faststart"))      # RULES 7: -14 LUFS plus or minus 1, on the file itself
