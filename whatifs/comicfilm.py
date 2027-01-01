@@ -1293,8 +1293,8 @@ def cast_voices(who, people=(), paper=None):
     from whatifs import eleven as EL, storysound as SS
     by, told, named = {}, EL.short_voice() or EL.DEFAULT_VOICE, {**SS.CAST, **CAST_MORE}
     def pick(v):
-        near = {n for pair in ALIKE for n in pair if pair & {named[x] for x in by.values()}}; used = set(by.values()) | {x for x in KINDS if named[x] == told or EL.figure_voice(named[x]) == told or named[x] in near}; free = [x for x in dict.fromkeys((*VOICES, *CAST_MORE, *KINDS)) if x not in used]
-        if v and v not in used: return v
+        near = {n for pair in ALIKE for n in pair if pair & {named[x] for x in by.values()}}; used = set(by.values()) | {x for x in KINDS if named[x] == told or EL.figure_voice(named[x]) == told}; free = sorted((x for x in dict.fromkeys((*VOICES, *CAST_MORE, *KINDS)) if x not in used), key=lambda x: named[x] in near)      # one that only sounds like another comes last, and still before one voice for two
+        if v and v not in used and named[v] not in near: return v
         if v: return next((x for x in free if KINDS[x] == KINDS[v]), next((x for x in free if KINDS[x] == "she"), v) if v == "CHILD" else v)      # a second child: a woman's voice of its own, made younger as the first (figure_ages)
         return free[0] if free else VOICES[len(by) % len(VOICES)]
     given = [str(q.get("name") or "").strip() for q in people or () if isinstance(q, dict)]; known = {key(n) for n in given}
