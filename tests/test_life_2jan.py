@@ -158,6 +158,9 @@ def test_no_painting_stands_longer_than_four_seconds_without_something_new():
                 p = R.plan({"scene": "s1", "secs": 9.0, "tall": tall, "words": words}, eye(recipe="quiet_talk", second="stare", land="", speaks=[], air=air, **({"great": great} if great else {})))
                 assert p["stands"] <= (R.HOLD_MOST_TALL if tall else R.HOLD_MOST) + .35, (great, air, tall, p["stands"]); assert any(s.get("event") for s in p["shots"])
                 T = [*R._news(p["shots"], {"heads": []}, True), 9.0]; assert max(b - a for a, b in zip(T, T[1:])) <= (R.HAPPENS_TALL if tall else R.HAPPENS) + .35      # something moves somebody or the light: a new view alone is a still being zoomed
+                for q in p["shots"]:
+                    for g in q["fx"]:
+                        if g["k"] == "glow" and q.get("event") and g["t0"] in q["event"]: assert g["a"] <= .12 and all(np.hypot(h["at"][0] - g["at"][0], h["at"][1] - g["at"][1]) > h["r"] for h in p["heads"])
                 if great and not tall: assert [a for s in p["shots"] for a in s["acts"] if a.get("great")]      # the great thing itself comes nearer
     assert "stands" in R.plan(scene(), eye()) and R._clean_great({"at": [.5, .1, .4, .2], "goes": "flies"})["goes"] == "stays" and R._clean_great({"at": [.5, .1]}) is None
 
