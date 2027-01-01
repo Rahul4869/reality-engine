@@ -105,6 +105,7 @@ def _voice_came_back(monkeypatch, ep):
 
 def _orders(monkeypatch):
     """The order text that leaves for each writer: {who: text}."""
+    monkeypatch.setattr(OWN, "month_inr_cell", lambda *a: 300.0)      # the own Shorts' writer is asked only inside their own money line
     got = {}
     def model(role, system, prompt, **k): got["short"] = prompt; raise ValueError("stop here")
     monkeypatch.setattr(M, "ask", model); SS._draft("THE ORDER", "SH202701030000")

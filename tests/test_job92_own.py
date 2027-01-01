@@ -26,7 +26,7 @@ def test_money_zero_buys_nothing_whatever_the_switch_says(tmp_path, monkeypatch,
     out = OWN.run(NOW, rehearse=True)
     assert out.get("skipped") == "no room" and "OWN_SHORTS_INR_MONTH is 0" in out["why"] and not OWN.state()["made"]
     setting("OWN_SHORTS_INR_MONTH", str(OWN.price_inr() - 1)); assert "its own line" in OWN.may_begin(NOW)[1]
-    setting("OWN_SHORTS_INR_MONTH", str(OWN.price_inr() + 1)); assert OWN.may_begin(NOW)[0]
+    setting("OWN_SHORTS_INR_MONTH", str(OWN.price_inr() + OWN._six_inr() + 1)); assert OWN.may_begin(NOW)[0]      # K97: with an empty stock the call for six is counted first
 
 
 def test_heygen_counts_eight_clips_and_never_the_machine(setting):
@@ -77,8 +77,8 @@ def test_the_shelf_comes_first_in_its_order_once_each_and_never_beside_a_planned
     assert OWN.shelf_next(NOW) == "the-reply"                                                # one already public is left out
 
 
-def test_a_shelf_story_is_retold_once_for_30_to_40_seconds(monkeypatch):
-    calls = []
+def test_a_shelf_story_is_retold_once_for_30_to_40_seconds(monkeypatch, setting):
+    calls = []; setting("OWN_SHORTS_INR_MONTH", "300")      # the writer's call is held to their own line
     def ask(role, prompt, system="", step="", **k):      # K97: the shelf's stories are retold inside the one call for six
         calls.append((step, system, prompt))
         if step == OWN.PICK_STEP: return {"order": [0]}
