@@ -679,6 +679,12 @@ def on_credit_inr(ids, now=None):
     ids = {str(i) for i in ids if i}; L = lines(now) if ids else []
     return sum(_f(r.get("inr")) for r in _cost_rows() if r.get("provider") == "anthropic" and r.get("basis") != "summary" and str(r.get("episode_id") or "").split("|")[0] in ids and any(_in(l, _rday(r)) for l in L)) if L else 0.0
 
+def not_this_month_inr(ids, now=None):
+    """The booked rupees of these films that are not this month's money: what an earlier month paid, and the Claude rows of a day on which a line of the free credit was open."""
+    ids = {str(i) for i in ids if i}; L = lines(now) if ids else []; first = (now or now_utc()).strftime("%Y-%m-01")
+    return sum(_f(r.get("inr")) for r in _cost_rows() if r.get("basis") != "summary" and str(r.get("episode_id") or "").split("|")[0] in ids
+               and ("" < _rday(r) < first or r.get("provider") == "anthropic" and any(_in(l, _rday(r)) for l in L))) if ids else 0.0
+
 def is_wide(r): return str(r.get("episode_id") or "").startswith(WIDE_PREFIX)
 
 def wide_id(lane, now, n=0): return f"{WIDE_PREFIX}-{lane}-{now:%Y%m%d}-{n}"

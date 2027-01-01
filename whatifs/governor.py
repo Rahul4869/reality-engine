@@ -835,10 +835,20 @@ def reserve_left_inr(now):
     import calendar
     days = calendar.monthrange(now.year, now.month)[1]; return max(0.0, S("MONTH_RESERVE_INR", float)) * (days - now.day + 1) / days
 
+def next_month_holds(inr, now=None):
+    """(ok, why): may this month pay so many rupees for a film of the NEXT month? Only from what stays once every film it still makes has its whole money, the reserve stands and its Shorts of moved scenes have theirs."""
+    now = now or now_utc(); ok, why = extras_allowed(inr, kind="film")
+    if not ok: return ok, why
+    try: kept = long_kept(now); room = film_room_inr(now=now) - long_keep_inr(kept) - reserve_left_inr(now) - free_shorts(kept, now) * SHORT_ASKS_INR
+    except Exception as e: log(f"what this month has over was not read, nothing is bought for the next one: {str(e)[:100]}", "WARN"); return False, "what this month has over was not read"
+    return inr <= room, f"Rs {max(0.0, room):,.0f} are over this month once its {kept} film(s) have their money, Rs {inr:,.0f} are needed for a film of the next one"
+
 def line_free_inr(now=None):
-    """What the films still to come have on their books and a free Claude credit paid: their stories and their directing. The month page takes it off, for it counts those films at their whole price."""
+    """What the films still to come have on their books and this month does not pay: their stories and their directing by a free Claude credit, and all that an earlier month paid. The month page takes it off, for it counts those films at their whole price."""
     from whatifs.org import finance as FIN
-    try: return round(FIN.on_credit_inr([_begun_fid(), *_line_ids()], now) * (S("PRICE_BATCH_DISCOUNT", float) if at_half() else 1.0), 2)
+    try:
+        ids = [_begun_fid(), *_line_ids()]; gone = FIN.not_this_month_inr(ids, now)
+        return round(gone - (1.0 - S("PRICE_BATCH_DISCOUNT", float)) * FIN.on_credit_inr(ids, now) if at_half() else gone, 2)      # the credit's part at the half the plan reckons for it, as _had_of
     except Exception as e: log(f"what the free credit paid of the films in the line was not read ({str(e)[:100]}): nothing is taken off", "WARN"); return 0.0
 
 def film_lacks(now, most):
@@ -898,8 +908,8 @@ def _begun_comic_had():
     fid = _begun_fid(); return _had_of(fid) if fid else 0.0
 
 def _line_ids():
-    """The films of the line ahead (comicfilm._line), in their order: a part of each is paid before its turn."""
-    CF = road("comicfilm") if S("COMIC_ON", bool) else None; return [str(d["id"]) for d in CF._line()] if CF else []
+    """The films of the line ahead (comicfilm._line) that are this month's, in their order: a part of each is paid before its turn. One made ahead for the next month is none of them until that month begins."""
+    CF = road("comicfilm") if S("COMIC_ON", bool) else None; return [str(d["id"]) for d in CF._line() if not CF.next_month(d)] if CF else []
 
 def _had_ahead():
     """What the films still to come have paid already, in their order, the begun one first: each is counted at its whole price, so this counts for it."""
