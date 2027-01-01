@@ -163,3 +163,12 @@ def test_the_hole_takes_a_planned_own_place_and_the_month_plans_the_same(asked, 
     assert prompts and "What if he had known it: he could simply stay under a roof all day?" in prompts[0]
     assert [r for r, _s, _p in asked.log].count("story_writer") == 1      # the hole's place is written once, not twice
     assert any(r.get("id") == NOW.strftime("%Y-%m") for r in ST.rows(COM.HOLE_KIND)) and G.split() == before      # one place of the month's plan, and the month's Shorts and money as they were
+
+
+def test_the_little_stories_are_asked_beside_the_spine_and_its_fixed_order_stays(tmp_path, setting):
+    """The spine's system text stays the one the power law pins (test_powerlaw_27dec); the ask for the three little stories and the hole goes with the words beside it, as DESC_ASK does."""
+    from tests.test_powerlaw_27dec import PLAIN_IDEA, PowerWriter, run_with
+    from whatifs import direction as DIR
+    setting("COMIC_DRAWER", "cutout"); setting("POWER_LAW_ON", "TRUE"); setting("PROMISE_ON", "FALSE")      # as that file's own _drawer
+    w = PowerWriter(); run_with(tmp_path, w, PLAIN_IDEA, ep="PW94"); spine = w.by_step("spine")[0]
+    assert spine["system"] == DIR.head(CW._system(CW.SPINE)) and CW.PIECES_ASK.strip() in spine["prompt"]
