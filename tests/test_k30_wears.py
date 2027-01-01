@@ -30,7 +30,7 @@ def test_a_coat_lost_in_scene_3_is_gone_from_every_scene_after_it_across_parts(m
     s = flow["scenes"]; assert [bool(FP.worn(x, "Bo")) for x in s] == [False] * 2 + [True] * 7
     assert any(AFTER in x.split("SCENES\n")[0] for x in prompts[2:]) and not any(AFTER in x for x in prompts[:2])      # the next part knows what is worn
     for tall in (False, True):
-        fields = [f for sh in FP.scene_sheets(s, flow["people"], tall=tall) for f in sh["fields"]]
+        fields = [f for sh in FP.scene_sheets(s, flow["people"], tall=tall) for f in sh["fields"] if not f["name"].endswith(FP.THEN)]      # a second pose stands beside its first
         said = [f"Bo now wears {AFTER}, no longer what the people's picture shows." in FP.order(dict(id="x", fields=[f], people=flow["people"], flow="tall" if tall else "wide")) for f in fields[:9]]
         assert said == [False] * 2 + [True] * 7
     sh = FP.scene_sheets(s, flow["people"])[1]; assert all("now wears" in w for w in __import__("whatifs.paintbuy", fromlist=["x"])._marks(sh)[1])      # the paid look reads the same words

@@ -101,9 +101,10 @@ def test_an_own_short_is_begun_only_when_no_film_and_no_films_short_waits(monkey
     monkeypatch.setattr(CF, "due", lambda now=None, hand=False: ""); monkeypatch.setattr(SC, "due", lambda now=None, but=(): "")
     assert OWN.films_first(NOW) == ""
     for mod, name, value, says in ((CF, "due", "film", "long film"), (CF, "due", "send", "long film"), (CF, "current", {"id": "SC1"}, "long film"), (CF, "_owed", ({}, {}), "long film"), (SC, "due", "SC1", "film's Short")):
-        with monkeypatch.context() as m:
-            m.setattr(mod, name, lambda *a, **k: value)
-            ok, why = OWN.may_begin(NOW); assert not ok and says in why, (name, why)
+        m = pytest.MonkeyPatch(); m.setattr(mod, name, lambda *a, **k: value)
+        try: ok, why = OWN.may_begin(NOW)
+        finally: m.undo()
+        assert not ok and says in why, (name, why)
 
 
 def test_films_and_their_shorts_are_as_before_whatever_the_own_mover_says(setting, monkeypatch):

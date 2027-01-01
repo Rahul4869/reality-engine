@@ -44,7 +44,7 @@ def _finish_road(tmp_path, monkeypatch, quiet_s, dark=0.0):
     monkeypatch.setattr(SC, "join", join); monkeypatch.setattr(SC, "_painted", lambda s: True)
     monkeypatch.setattr(SC, "cover_second", lambda *a: 1.0)
     from whatifs import filmteaser as FT, shortread as RD
-    monkeypatch.setattr(FT, "add", lambda lid, st, p, long_, script, voice, wd, src, silent, mix, voices, said, parts, total, **k: (silent, mix, voices, said, total)); monkeypatch.setattr(FT, "small", lambda p: [])
+    monkeypatch.setattr(FT, "add", lambda lid, st, p, long_, script, voice, wd, src, silent, mix, voices, said, parts, total, **k: (silent, mix, voices, said, total)); monkeypatch.setattr(FT, "small", lambda p, *a: [])
     monkeypatch.setattr(RD, "eyes", lambda *a: None); monkeypatch.setattr(SC, "end_bed", lambda *a: "")
     from whatifs import storyrun as STR
     seen = {}

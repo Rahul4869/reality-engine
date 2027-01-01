@@ -292,6 +292,7 @@ def test_every_test_file_asks_only_for_what_the_proofs_serial_runner_gives():
             if isinstance(t, ast.Attribute) and t.attr == "fixture": return d
         return None
     known = {"tmp_path", "monkeypatch", "capsys"} | {n.name for t in trees.values() for n in t.body if isinstance(n, ast.FunctionDef) and fixture_of(n)}
+    known |= {a.asname for t in trees.values() for n in t.body if isinstance(n, ast.ImportFrom) for a in n.names if a.asname and a.name in known}      # a fixture of another file, brought in under a name of its own
     has = {"pytest": {"fixture", "mark", "raises", "approx", "skip", "fail", "importorskip", "MonkeyPatch"}, "capsys": {"readouterr"},
            "monkeypatch": {"setattr", "delattr", "setitem", "delitem", "setenv", "delenv", "chdir", "undo"}}
     bad = []

@@ -181,7 +181,7 @@ def _moment(monkeypatch, tmp_path, looks):
 @pytest.mark.parametrize("love", [False, True])
 def test_7_a_first_painting_that_passed_stays_when_nobody_can_look_at_the_second(tmp_path, setting, monkeypatch, love):
     from PIL import Image
-    setting("PICTURE_HALF_PRICE_ON", "FALSE"); _moment(monkeypatch, tmp_path, [(True, "", [(0, "no fall")]), (None, "no answer", [])])
+    setting("PICTURE_HALF_PRICE_ON", "FALSE"); _moment(monkeypatch, tmp_path, [(True, "", [(0, "no fall")]), (None, "no answer", []), (None, "no answer", [])])
     sheet = {"id": "m1", "kind": "place", "moment": True, "ground": "none", "layout": "row", "text": "four moments", "fields": [{"name": f"f{k}"} for k in range(1, 5)], **({"grown": []} if love else {})}
     r = PB.sheet_ready("CFK35", sheet, str(tmp_path / "w"))
     assert r["ready"], r["fault"]
@@ -219,7 +219,7 @@ def test_9_close_is_read_back_and_the_order_asks_only_for_what_is_read(monkeypat
     flow = {"place": "a kitchen", "view": "near", "first": "Anna and Ben stand at the table, his hand drawn back.", "goes": [{"at": 0.0, "does": "they only stand there"}], "who": [{"name": "Anna"}, {"name": "Ben"}]}
     shot = {"n": 1, "lines": [1], "t0": 0.0, "t1": 4.0, "secs": 4.0, "flow": flow, "hits": []}
     people = [{"name": n, "called": n.lower(), "look": "grown", "clothes": "a coat"} for n in ("Anna", "Ben")]
-    script = {"painted": {"shots": [shot], "plans": [{"layers": []}], "flow": {"people": people, "scenes": [dict(flow, n=1)]}}}
+    script = {"painted": {"shots": [shot], "plans": [{"layers": []}], "flow": {"people": people, "scenes": [dict(flow, n=1, who=["Anna", "Ben"])]}}}
     assert FP.again({"id": "CFK35"}, script, [0], "they never touch", {}, "", ask=object()) == [0]
     assert shot["flow"]["close"] is True and script["painted"]["flow"]["scenes"][0]["close"] is True
     order = seen["system"] + seen["prompt"]
