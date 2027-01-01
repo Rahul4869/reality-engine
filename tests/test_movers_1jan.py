@@ -69,7 +69,9 @@ def machine_alone(film, monkeypatch, setting, tmp_path):
     return said
 
 
-BEFORE = ['f4e5e31f94971055', 'b230f476ecf6fe06', 'eb6e1acea2dfb268', '523c77c054715f25']      # the same four films, one start of the machine each (pull request 92). On 1 Jan 2027 every letter of them was compared on the code right before MOVERS (13b76f30) and right after it (af827349): the same; since then only the note "deed: unjudged" of the clip sorter came to each clip
+BEFORE = ['8adc233a0b0a5a34', 'd114301870676662', '5b98b28ab23448d9', 'ae0cd51c652e21c1']      # the same four films, one start of the machine each (pull request 92). On 1 Jan 2027 every letter of them was compared on the code right before MOVERS (13b76f30) and right after it (af827349): the same; since then only the note "deed: unjudged" of the clip sorter came to each clip
+# Compared letter by letter again with 3935a405: the machine's orders are the same in all four. Wanted since then: two notes, "lands" (the blow falls on its word, 92be4deb) and "machine_need_usd" (the stop rule, 77ca4ca7);
+# and in the fourth film, whose part of the month carries 4 of its 22 scenes, the 18 that lack are bought once each inside its own stop instead of left still (77ca4ca7, paintalive.order: "what lacks is bought, where that makes it move")
 
 
 def test_named_alone_the_machine_is_sent_the_same_orders_and_the_same_is_bought(film, monkeypatch, setting, tmp_path):
@@ -300,7 +302,9 @@ def test_a_bought_clip_nobody_judged_lies_ready_and_is_never_paid_twice(film):
 def test_code_alone_throws_no_bought_clip_away_whoever_made_it(film, monkeypatch):
     from whatifs import takepick as TP
     monkeypatch.setattr(TP, "code", lambda path, kind: {"ok": False, "why": ["letters"], "good_s": 0.0}); p, s, wd, desk = film(6, brings=lambda n, go: False); known = go(p, s, wd, desk)
-    assert len(desk.sold) == 6 and all(len(v) == 1 for v in p["great_sold"].values()) and len(known["views"]) == 6      # each was shown to the judge, none was bought a second time
+    assert len(known["views"]) == 6      # each was shown to the judge in the end, and what he likes moves
+    # "None is bought a second time" (455bec81) was given up where the lines met (92be4deb took ee36d43d's, see paintalive.sieve): code is right about a next maker's clip in 57 of 57, so the scene has its second way with him, told otherwise, never a third
+    assert len(desk.sold) == 12 and all(len(set(v)) == len(v) == 2 for v in p["great_sold"].values()) and desk.sold[:6] != desk.sold[6:]
 
 
 def test_where_nobody_answers_at_the_machine_nothing_is_bought_in_its_place(film, monkeypatch):
