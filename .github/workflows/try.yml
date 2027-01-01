@@ -1,0 +1,40 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; export PYTHONUTF8=1; pip install -q pytest-xdist; python -m pytest -n 4 --dist loadfile $(ls tests/test_*.py | awk \"NR%3==0\") -q --tb=short -p no:cacheprovider > out/suite0.txt 2>&1; grep \"^FAILED\\|^ERROR\\|passed\\|failed\" out/suite0.txt | tail -40'"
+          - "bash -c 'mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; export PYTHONUTF8=1; pip install -q pytest-xdist; python -m pytest -n 4 --dist loadfile $(ls tests/test_*.py | awk \"NR%3==1\") -q --tb=short -p no:cacheprovider > out/suite1.txt 2>&1; grep \"^FAILED\\|^ERROR\\|passed\\|failed\" out/suite1.txt | tail -40'"
+          - "bash -c 'mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; export PYTHONUTF8=1; pip install -q pytest-xdist; python -m pytest -n 4 --dist loadfile $(ls tests/test_*.py | awk \"NR%3==2\") -q --tb=short -p no:cacheprovider > out/suite2.txt 2>&1; grep \"^FAILED\\|^ERROR\\|passed\\|failed\" out/suite2.txt | tail -40'"
+          - "bash -c 'mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; export PYTHONUTF8=1; pip install -q pytest-xdist; python tools/plan_guard.py > out/guard.txt 2>&1; echo guard $?; WI_FAKE=1 WI_SMALL=1 WI_WORK=rh python -m whatifs.cli rehearsal > out/rehearsal.txt 2>&1; echo rehearsal $?; tail -5 out/rehearsal.txt'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
