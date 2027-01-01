@@ -132,7 +132,7 @@ def test_a_film_written_without_marks_gets_them_from_one_small_call_of_its_write
     assert asked == [("story_writer", SC.MARK_STEP)] and marks and all(m["by"] == "writer" for m in marks)
     assert all(SC.mark_faults(script, voice, m) == [] for m in marks)
     monkeypatch.setattr(CF, "_had", lambda lid: 1e9)      # the film's own stop is spent: no call, the present search cuts
-    asked.clear(); assert SC.marks_of(script, voice, LID, ask=door) == [] and asked == []
+    asked.clear(); assert SC.marks_of(script, voice, LID, ask=door) is None and asked == []      # Job 105: no answer, asked again later (tests/test_job105_month.py)
     setting("PIECE_MARKS_ON", "FALSE"); monkeypatch.setattr(CF, "_had", lambda lid: 0.0)
     assert SC.marks_of(script, voice, LID, ask=door) == [] and asked == []
 
