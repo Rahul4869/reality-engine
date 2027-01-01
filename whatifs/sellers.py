@@ -200,7 +200,9 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, _half=
             break
         except OSError as e:
             if last: raise Unsettled(f"{kind}: paid, but its file could not be written ({scrub(e)[:120]})")
-    if kind.startswith("pic_google") and r.get("model") not in (None, "", k["model"]): _new_maker(k["model"], r["model"])
+    if kind.startswith("pic_google") and r.get("model") not in (None, "", k["model"]):
+        if r["model"] not in SK.NEXT.values(): log(f"{kind}: drawn by {r['model']}, a newer painter taken beside {k['model']}", "INFO", ep)      # K89D: nothing was ended, nothing to tell him
+        else: _new_maker(next((gone for gone, new in SK.NEXT.items() if new == r["model"] and gone != k["model"]), k["model"]), r["model"])      # named: the one that was really ended
     return path
 
 def _ended(kind, model, why):

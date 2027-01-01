@@ -1514,7 +1514,7 @@ def _short(lid, script, p, ups, src, lost, keep, fits, buy, look):
     if not scenes: return ups, lost
     ep, up = p["ep"], p.setdefault("flow_up", {"fields": {}, "tried": {}}); sheets = scene_sheets(scenes, flow["people"], pre="up_", tall=True, power=flow.get("power_look")); one = PB.sheet_inr() + float(STR.look_inr())
     SR.apart(sheets, flow); of_kind(sheets, script.get("paper"))
-    pay = buy or (lambda kind, text, _ep, path, refs=(): SL.buy(kind, text, lid, path, refs=refs))      # booked on the film: its stop is the one that is asked
+    pay = buy or (lambda kind, text, _ep, path, refs=(): SL.buy(kind, text, lid, path, refs=refs, model=PB.film_painter(lid, kind)))      # booked on the film: its stop is the one that is asked; K89D: its own painter
     PB.deed_share(up, sheets, great_sheets([sh for sh in sheets if not up["tried"].get(sh["id"])], flow["scenes"], PF.paper_shots(script)))      # K33 e: the Short's own third
     fields_ = (script.get("painted") or {}).get("fields") or {}; has = lambda n: any(f in up["fields"] for f in (field(n, "up_"), field(n, "up_") + "_b"))
     def wide(f):

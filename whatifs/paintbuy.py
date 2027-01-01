@@ -117,6 +117,13 @@ RECEIPTS = "paint_receipts.json"
 RECEIPTS_EVERY = 4      # K89C: the receipts file goes to Drive after every fourth page and at the film's last, not after each
 
 
+def film_painter(fid, kind):
+    """K89D: the model the film `fid` keeps for an order of `kind`, for its Shorts. Never the one taken since: a film with no name kept was painted by the seller's own."""
+    from whatifs import samplekinds as SAMPLE
+    base = SAMPLE.KINDS[kind]["model"]
+    return str(((_paper(fid) or {}).get("painter_models") or {}).get(base) or base)
+
+
 def _painter_model(p_obj, kind):
     """The model id an order of `kind` carries. A film's pages come from two painters, so it keeps one name per seller's model (KINDS[kind]["model"]), in painter_models."""
     from whatifs import samplekinds as SAMPLE

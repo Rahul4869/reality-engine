@@ -837,3 +837,55 @@ def test_k89c_4_no_trial_out_of_the_planned_films_money_and_the_looks_are_in_its
     got = go(room_inr=5000, cap_inr=pictures + looks - 1)      # the pictures alone fit under it
     assert not got["ok"] and got["why"] == "over_cap" and not sent
     assert go(room_inr=900 + pictures + looks + 1)["ok"] and len(sent) == 3
+
+
+# ------------------------------------------------------------------ K89D
+def test_k89d_7_a_taken_painter_that_draws_is_not_told_as_the_old_one_ended(monkeypatch, tmp_path):
+    from whatifs import governor as G, notify as NT, outbook as OB, sellers as SL
+    old, new = SK.KINDS["pic_google_wide2k"]["model"], "gemini-nano-banana-4"
+    monkeypatch.setattr(core, "store", lambda: _MemStore())
+    monkeypatch.setattr(G, "holding_usd", lambda *a, **k: __import__("contextlib").nullcontext())
+    monkeypatch.setattr(SL, "FAKE", False); monkeypatch.setattr(SL, "door", lambda kind: (True, "")); monkeypatch.setattr(SL, "cost", lambda *a, **k: 0.0)
+    monkeypatch.setattr(OB, "landed", lambda *a, **k: None)
+    monkeypatch.setattr(SK, "call", lambda kind, text, model=None, **k: {"state": "paid", "usd": 0.05, "data": b"png", "extra": None, "model": model, "why": ""})
+    told, said = [], []
+    monkeypatch.setattr(NT, "send", lambda what, text, *a, **k: told.append(text))
+    monkeypatch.setattr(SL, "log", lambda msg, *a, **k: said.append(str(msg)))
+    monkeypatch.setattr(SK, "NEXT", {})
+    SL.buy("pic_google_wide2k", "a hill", "FA", str(tmp_path / "a.png"), model=new)
+    assert told == [] and any(new in m for m in said), (told, said)
+    SK.NEXT.update({old: "gemini-nano-banana-5"})      # Google really ended one: he is still told, by its name
+    SL.buy("pic_google_wide2k", "a hill", "FA", str(tmp_path / "b.png"), model="gemini-nano-banana-5")
+    assert len(told) == 1 and f"Google ended {old}," in told[0]
+    SK.NEXT.update({old: "gemini-nano-banana-6", new: "gemini-nano-banana-6"})      # it was the taken one that ended
+    SL.buy("pic_google_wide2k", "a hill", "FA", str(tmp_path / "c.png"), model="gemini-nano-banana-6")
+    assert len(told) == 2 and f"Google ended {new}," in told[1]
+
+
+def test_k89d_8_the_shorts_upright_pages_use_the_painter_its_film_keeps(monkeypatch, tmp_path, setting):
+    from tests.test_flowplan_30dec import answer, film
+    from whatifs import comicfilm as CF, flowplan as FP, paintfilm as PF, sellers as SL
+    p, script, v, wd, _bought = film(tmp_path, monkeypatch, setting, lambda role, prompt, step="", **k: answer(prompt))
+    PF.prepare(p, script, v, wd)
+    base = SK.KINDS["pic_google_wide2k"]["model"]
+    shots = script["painted"]["shots"]
+    paint, models = SL.buy, []
+    monkeypatch.setattr(SL, "buy", lambda kind, text, ep, path, refs=(), model=None, **k: (models.append(model), paint(kind, text, ep, path, refs=refs))[1])
+    setting("NEW_PAINTER_STATE", json.dumps({"active": "gemini-nano-banana-9"}))      # taken since the film was painted
+    def short(ep):
+        del models[:]
+        up = {"w": 1080, "h": 1920, "fps": 30, "secs": shots[2]["secs"], "at": 2, "trim": {"skip": 0.0, "whole": shots[2]["secs"]}, "layers": [{"pic": "wide.png"}]}
+        FP.short(p["id"], script, {"ep": ep}, [up], wd, [], lambda: 0, lambda inr: True)
+        return set(models)
+    p["painter_models"] = {base: "gemini-nano-banana-4"}; CF._keep(p)
+    assert short("SHONE") == {"gemini-nano-banana-4"}, models
+    p.pop("painter_models"); CF._keep(p)      # a film painted before names were kept: by the seller's own, never the current one
+    assert short("SHTWO") <= {base}, models
+
+
+def test_k89d_9_a_taken_painter_the_seller_ended_is_not_ordered_again(monkeypatch):
+    _seed_store(monkeypatch); monkeypatch.setattr(SK, "NEXT", {})
+    NP.take("gemini-nano-banana-4", "gemini-nano-banana-3", now=_now(2027, 2, 10), baseline_repaints=1)
+    assert NP.active_model("gemini-nano-banana-3") == "gemini-nano-banana-4"
+    SK.NEXT["gemini-nano-banana-4"] = "gemini-nano-banana-5"      # ended: an order with no film's name (a cover) goes to what draws in its place
+    assert NP.active_model("gemini-nano-banana-3") == "gemini-nano-banana-5"
