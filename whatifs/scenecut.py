@@ -140,14 +140,23 @@ def phone_inr():
     kinds = [k for k in (MV.shape(m, True) for m in MV.able(None)) if k]
     return PA.great_inr(PA.sold(5.0, True)) + (UP_SCENES * 1.2 - 1) * max(map(PA.great_inr, kinds)) if kinds else None
 
+def _made_states(now):
+    """What is kept of the Shorts of every film of this month that is made already or public."""
+    public = {str(r["id"]) for r in films(now)}; m = iso(now)[:7]
+    mine = {str(r.get("id")) for r in store().rows("Specials") if r.get("kind") == SF.KIND and r.get("format") == "comic" and str(r.get("ts") or "").startswith(m) and not str(r.get("status") or "").upper().startswith(("HELD", "FILE_HELD", "FAILED"))}
+    return [_state(i) for i in mine | public]
+
 def _first_owed(now):
     """How many films of this month, made already or public, still wait for their first Short (one nothing can be cut of, or that had its tries, waits for none; the films still to come are counted by governor.long_kept)."""
-    public = {str(r["id"]) for r in films(now)}; m = iso(now)[:7]; n = 0
-    mine = {str(r.get("id")) for r in store().rows("Specials") if r.get("kind") == SF.KIND and r.get("format") == "comic" and str(r.get("ts") or "").startswith(m) and not str(r.get("status") or "").upper().startswith(("HELD", "FILE_HELD", "FAILED"))}
-    for i in mine | public:
-        st = _state(i); tried = [x for x in st["made"] if not str(x.get("failed") or "").startswith("upright")]
+    n = 0
+    for st in _made_states(now):
+        tried = [x for x in st["made"] if not str(x.get("failed") or "").startswith("upright")]
         n += not st["no"] and all(x.get("failed") for x in st["made"]) and len(tried) < max(2, limit())
     return n
+
+def _further_owed(now):
+    """How many second and third Shorts the films made already still wait for."""
+    return sum(max(0, limit() - max(1, sum(1 for x in st["made"] if not x.get("failed")))) for st in _made_states(now) if not st["no"])
 
 def _after_firsts(now):
     """What is left for ONE Short more once every film still to come is whole and every film begun, made or still to come has its first Short: (the films still to come, those first Shorts, do the machine's
