@@ -1,0 +1,49 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p out; export WI_FAKE=1; pip install -q pytest-xdist; python -m pytest -n 4 --dist loadfile tests/test_comicfilm.py tests/test_scenerules_1jan.py tests/test_order10_1jan.py tests/test_dead_ends_1jan.py tests/test_stoprule_1jan.py tests/test_great_30dec.py tests/test_free_stories_1jan.py tests/test_blow_joined_1jan.py -q --tb=short -p no:cacheprovider > out/t0.txt 2>&1; echo t0 exit $? >> out/sum0.txt; tail -1 out/t0.txt >> out/sum0.txt'"
+          - "bash -c 'mkdir -p out; export WI_FAKE=1; pip install -q pytest-xdist; python -m pytest -n 4 --dist loadfile tests/test_madegood_30dec.py tests/test_steady_money_1jan.py tests/test_alive_asks_1jan.py tests/test_onestart_1jan.py tests/test_hitlands_1jan.py tests/test_k38e_money.py tests/test_makers_done_1jan.py tests/test_falbill_1jan.py tests/test_paidonce_1jan.py -q --tb=short -p no:cacheprovider > out/t1.txt 2>&1; echo t1 exit $? >> out/sum1.txt; tail -1 out/t1.txt >> out/sum1.txt'"
+          - "bash -c 'mkdir -p out; export WI_FAKE=1; pip install -q pytest-xdist; python -m pytest -n 4 --dist loadfile tests/test_flowplan_30dec.py tests/test_lookfirst_seen_1jan.py tests/test_m0_kinds.py tests/test_beside_1jan.py tests/test_k44b_31dec.py tests/test_killed_ways_1jan.py tests/test_fits_28dec.py tests/test_housekeeping_1jan.py tests/test_job_imports.py tests/test_killed_movers_1jan.py -q --tb=short -p no:cacheprovider > out/t2.txt 2>&1; echo t2 exit $? >> out/sum2.txt; tail -1 out/t2.txt >> out/sum2.txt'"
+          - "bash -c 'mkdir -p out; export WI_FAKE=1; pip install -q pytest-xdist; python -m pytest -n 4 --dist loadfile tests/test_m14_stranger_mends.py tests/test_read4_31dec.py tests/test_wayout_walk_1jan.py tests/test_paintpage_1jan.py tests/test_short_movers_1jan.py tests/test_decided_28dec.py tests/test_k38d_money.py tests/test_firsttry_small_1jan.py tests/test_mostmem_1jan.py tests/test_killed_own_1jan.py -q --tb=short -p no:cacheprovider > out/t3.txt 2>&1; echo t3 exit $? >> out/sum3.txt; tail -1 out/t3.txt >> out/sum3.txt'"
+          - "bash -c 'mkdir -p out; export WI_FAKE=1; pip install -q pytest-xdist; python -m pytest -n 4 --dist loadfile tests/test_movers_1jan.py tests/test_docs_current.py tests/test_k52_31dec.py tests/test_mend7_1jan.py tests/test_wayout_1jan.py tests/test_price_days_24dec.py tests/test_mend92_1jan.py tests/test_k23_second_pass.py tests/test_decision_proof_1jan.py -q --tb=short -p no:cacheprovider > out/t4.txt 2>&1; echo t4 exit $? >> out/sum4.txt; tail -1 out/t4.txt >> out/sum4.txt'"
+          - "bash -c 'mkdir -p out; export WI_FAKE=1; pip install -q pytest-xdist; python -m pytest -n 4 --dist loadfile tests/test_k30_faces.py tests/test_paintalive_30dec.py tests/test_k23_month_money.py tests/test_lookfirst_31dec.py tests/test_monthmoney_27dec.py tests/test_unit_1jan.py tests/test_k33_deed.py tests/test_k38_month.py tests/test_k37_day.py -q --tb=short -p no:cacheprovider > out/t5.txt 2>&1; echo t5 exit $? >> out/sum5.txt; tail -1 out/t5.txt >> out/sum5.txt'"
+          - "bash -c 'mkdir -p out; export WI_FAKE=1; python tools/plan_guard.py > out/guard.txt 2>&1; echo guard exit $? > out/sum9.txt; python -m whatifs.cli rehearsal > out/rehearsal.txt 2>&1; echo rehearsal exit $? >> out/sum9.txt'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
