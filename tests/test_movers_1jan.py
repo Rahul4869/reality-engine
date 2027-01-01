@@ -217,7 +217,7 @@ def test_the_next_makers_are_looked_up_each_week_and_an_ended_one_gives_way(sett
 # ------------------------------------------------------------------ the plan's three prices, and a film with its Shorts as one sum
 def test_what_a_film_and_a_short_are_planned_at_are_cells_that_may_only_lower(setting):
     from whatifs import core
-    names = {"FILM_USD": ("PAINT_FILM_USD", 4.3, 1.5), "SHORT_USD": ("PAINT_SHORT_USD", 0.9, .5)}
+    names = {"FILM_USD": ("PAINT_FILM_USD", 4.3, 1.5), "SHORT_USD": ("PAINT_SHORT_USD", 0.8, .5)}
     for n, (cell, now, less) in names.items():
         assert float(core.DEFAULTS[cell][0]) == now == getattr(PA, n)      # today's value
         for said, is_ in ((str(less), less), (str(now + 2), now), ("", now), ("0", now), ("-3", now), ("nan", now), ("inf", now), ("much", now)): setting(cell, said); assert getattr(PA, n) == is_, (cell, said)

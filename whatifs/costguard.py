@@ -831,6 +831,22 @@ def month_money_text(top=None, now=None):
     A(f"| planned | | {plan['planned_inr']:,.2f} |")
     A(f"| left under the top | | {plan['left_inr']:,.2f} |")
     A("")
+    from whatifs import paintalive as PA
+    if S("PAINTED_ON", bool) and PA.by_machine():      # 1 Jan 2027: a month counted with every clip right at once promises films it cannot make
+        said = PA.again_share(); share = PA.AGAIN_GUESS if said is None else said
+        with PA.again_as(0.0): rows = [("0", month_counted(top=top, now=now))]
+        with PA.again_as(share): rows.append((f"{100 * share:.0f}", month_counted(top=top, now=now)))
+        A("## How many films the month can promise")
+        A("")
+        A("A moving scene that is refused is made once more, and that costs the same machine or maker again. "
+          + ("How often that happens no film of ours has said yet: the second line is a guess, and our first film puts the measured share in its place." if said is None else "The second line is what our last films really needed."))
+        A("")
+        A("| clips made once more, of 100 | long films | Shorts | planned (Rs) | left under the top (Rs) |")
+        A("|---|---|---|---|---|")
+        for what, q in rows: A(f"| {what} | {q['n_long']} | {q['n_short']} | {q['planned_inr']:,.0f} | {q['left_inr']:,.0f} |")
+        A("")
+        A(f"The machine is counted up to its limit at the seller (cell FREE_MOTION_LIMIT_USD, {S('FREE_MOTION_LIMIT_USD', float):g} dollars), and the scenes past it at the next maker's price (cell MOVERS).")
+        A("")
     A("## What gives way first when it gets tight")
     A("")
     A(f"At the top the plan stands with {plan['n_long']} long films and {plan['n_short']} Shorts"

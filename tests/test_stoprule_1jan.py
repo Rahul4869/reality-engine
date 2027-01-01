@@ -72,7 +72,7 @@ def test_a_flowing_scene_is_not_needed_only_because_it_is_long():
 
 # ------------------------------------------------------------------ the numbers are cells
 @pytest.mark.parametrize("cell, name, tried, good, bad", [("PAINT_MOVE_SHARE", "MOVING_LEAST", .85, "0.9", "0.1"), ("PAINT_HELD_MOST", "UNTOLD_MOST", 3, "5", "99"), ("PAINT_LATE_CLIPS", "REFUSED_MOST", 2, "4", "-1"),
-                                                            ("PAINT_FILM_USD", "FILM_USD", 4.3, "3.9", "0"), ("PAINT_SHORT_USD", "SHORT_USD", .9, "0.7", "50"), ("PAINT_FILM_LEAST_USD", "FILM_LEAST_USD", 4.0, "5", "x")])
+                                                            ("PAINT_FILM_USD", "FILM_USD", 4.3, "3.9", "0"), ("PAINT_SHORT_USD", "SHORT_USD", .8, "0.7", "50"), ("PAINT_FILM_LEAST_USD", "FILM_LEAST_USD", 4.0, "5", "x")])
 def test_the_numbers_stand_in_settings_and_a_senseless_one_changes_nothing(setting, cell, name, tried, good, bad):
     from whatifs import core
     assert float(core.DEFAULTS[cell][0]) == tried == getattr(PA, name)
@@ -93,7 +93,7 @@ def test_two_films_change_nothing_three_say_what_a_film_takes(monkeypatch):
     _took(monkeypatch, 4.9, 4.7, 3.1); assert PA.FILM_USD == 5.2      # the last one got only a part of what its scenes asked for: it is no cheaper film
 
 
-@pytest.mark.parametrize("usd, one", [((.6, .7, .8), .7), ((.1, .2, .3), .5), ((2.0, 3.0, 2.5), 1.2), ((.6, .7), .9)])
+@pytest.mark.parametrize("usd, one", [((.6, .7, .8), .7), ((.1, .2, .3), .5), ((2.0, 3.0, 2.5), 1.2), ((.6, .7), .8)])
 def test_a_short_is_reckoned_at_the_mean_of_the_last_three_inside_its_bounds(monkeypatch, usd, one):
     _took(monkeypatch, *usd, film=False); assert PA.SHORT_USD == pytest.approx(one)
 

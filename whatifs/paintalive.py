@@ -5,7 +5,7 @@
 # painting's place in the plan (layer["film"], paintlive.Layer); the camera, the effects, the words and the sound stay as planned.
 # Every no is a painting that stands still, as before: no credit, no key, no machine, a clip that cuts, melts or shows what was never there. It never holds a film and never
 # raises; a film asks once (a job killed on the way does not ask again).
-import copy, hashlib, json, math, os, re, shutil, time
+import contextlib, copy, hashlib, json, math, os, re, shutil, time
 
 from whatifs.core import FAKE, S, log, scrub
 
@@ -17,7 +17,7 @@ _CELLS = {
     "UNTOLD_MOST": (lambda: S("PAINT_HELD_MOST", int), 3, 0, 20),                # so many scenes that nobody tells are held without one more ask (wayout)
     "REFUSED_MOST": (lambda: S("PAINT_LATE_CLIPS", int), 2, 0, 12),              # scenes of the first minute and great deeds the month's machine failed at twice, bought beside the film's own number
     "FILM_USD": (lambda: S("PAINT_FILM_USD", float), 4.3, 1.0, 4.3),             # what an 8.5-minute film with every view moving is reckoned at
-    "SHORT_USD": (lambda: S("PAINT_SHORT_USD", float), 0.9, 0.2, 0.9),           # and its phone Short (one start, eight upright clips of five seconds)
+    "SHORT_USD": (lambda: S("PAINT_SHORT_USD", float), 0.8, 0.5, 0.8),           # and its phone Short whose pictures are not chosen yet (one start about 0.48, eight upright clips of five seconds about 0.04 each)
     "FILM_LEAST_USD": (lambda: S("PAINT_FILM_LEAST_USD", float), 4.0, 1.0, 12.0),     # what the month must still have before a film is begun
 }
 
@@ -185,6 +185,37 @@ def month_usd_left():
     return free, (max(free, FM.most_usd() - used) if S("FREE_MOTION_PAID_ON", bool) else free)
 
 
+AGAIN_GUESS, AGAIN_CLIPS = 0.35, 20      # how many of 100 clips are made once more, until our own films say it: a guess, shown on the month's page beside the sum without it; and the fewest clips that say anything
+_SAID = []                               # a share the month's page asks for (again_as)
+
+
+@contextlib.contextmanager
+def again_as(share):
+    """The month's sums with this share of clips made once more, for the page that shows both."""
+    _SAID.append(share)
+    try: yield
+    finally: _SAID.pop()
+
+
+def again_share():
+    """How many clips beyond the first one a scene of our last three ended films needed (order keeps it on the film's paper), at most one each. None until a film has ended, or when it cannot be read."""
+    if _SAID: return _SAID[-1]
+    try:
+        from whatifs import comicfilm as CF
+        ended = sorted((d for _r, d in CF.papers() if d.get("clips_made") and d.get("closed")), key=lambda d: str(d["closed"]))[-3:]
+        made, more = (sum(int(d["clips_made"][k]) for d in ended) for k in (0, 1))
+        return min(1.0, more / (made - more)) if made >= AGAIN_CLIPS and made > more else None
+    except Exception as e: log(f"how many clips were made once more was not read ({type(e).__name__})", "WARN"); return None
+
+
+def again_usd():
+    """The machine's dollars the month counts for the clips one film has made once more, beside FILM_USD, which is every scene once: the month promises no more films than its clips really carry. 0 until a film has ended,
+    and once three have: then FILM_USD is what they really took. No stop is moved by it, and no film's own share."""
+    from whatifs import cloud_motion as CM
+    if not (share := again_share()) or not _SAID and _took("FILM_USD") is not None: return 0.0
+    return share * max(0.0, _n("FILM_USD") - CM.takes_s([], False) * CM.RATE)
+
+
 def scene_usd():
     """The machine's dollars for one scene of a film, its second tries with it: the film's dollars over its scenes."""
     from whatifs import comicfilm as CF, flowplan as FP
@@ -237,9 +268,9 @@ def short_usd(shorts=1):
 
 
 def month_inr(n, shorts=0):
-    """What the machine costs `n` more films in rupees, and `shorts` Shorts counted with them: the dollars past the free ones, and the scenes bought where all its dollars do not reach."""
+    """What the machine costs `n` more films in rupees, and `shorts` Shorts counted with them: the dollars past the free ones, and the scenes bought where all its dollars do not reach, the clips made once more with them (again_usd)."""
     if n <= 0 or not by_machine(): return 0.0
-    free, all_ = month_usd_left(); need = n * _n("FILM_USD") + shorts * _n("SHORT_USD")
+    free, all_ = month_usd_left(); need = n * (_n("FILM_USD") + again_usd()) + shorts * _n("SHORT_USD")
     return max(0.0, min(need, all_) - free) * S("USD_INR", float) + bought_inr(need - all_)
 
 
@@ -1171,8 +1202,9 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
         paid = os.path.basename(path).startswith("great_") or key in own
         return ("" if r["ok"] or paid else r["why"][0]), float(r["good_s"]), ("; ".join(w for w in r["why"] if w != "not read")[:90] if r["ok"] or paid else "")      # a bought clip is never thrown away by code alone
     tried = {}      # {a scene: (the seconds for which its best refused clip is right, the clip)}
+    known_ = set((had or {}).get("refused") or {}) | set((had or {}).get("ways") or {})      # scenes that had a clip before
     def see(got, ask=ask):
-        rows, of, no, steps_ = [], {}, set(), {}
+        rows, of, no, steps_, before_ = [], {}, set(), {}, set(looked)
         for key, files in got.items():
             scene = any(j["key"] == key and j.get("flow") for j in jobs)
             for n, path in enumerate(files if scene else files[:1]) if files else ((0, ""),):
@@ -1200,6 +1232,9 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
                     good[key], clips[key], deeds[key] = True, of[key, n], how; placed.discard(key); hit = (right.get("hit") or {}).get((key, n)); goes = (right.get("goes_on") or {}).get((key, n))
                     said_of[key] = {**({"hit": t} if hit and (t := strike(hit, FLOW_PICS, *steps_[key, n])) else {}), **({"goes_on": goes} if goes else {})}
                 elif not ok and right.get((key, n), 0) > 1 and (s := (right[key, n] - 1) / (FLOW_PICS - 1) * of[key, n][1]) > tried.get(key, (0,))[0]: tried[key] = (s, of[key, n])
+        for key, files in got.items():      # the film's own count: clips that were judged, and how many of them a scene had beyond its first (again_share)
+            if film_ and by.get(key) != MV.OWN and (new_ := sum(1 for f in files or () if f in looked and f not in before_)):
+                c = p.get("clips_made") or [0, 0]; p["clips_made"] = [c[0] + new_, c[1] + new_ - (key not in known_)]; known_.add(key)
         no = {k for k in no if not good.get(k)}; unread.update(k for k, f in got.items() if f and k not in no and not good.get(k)); unread.difference_update(no, good); return no
     unread = set()      # came home and nobody has judged it yet: no other maker is paid for that scene meanwhile
     cut_at, placed, by = {}, set(), {}      # by = {a scene: our own movement}
