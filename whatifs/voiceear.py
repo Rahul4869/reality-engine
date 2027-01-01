@@ -228,11 +228,14 @@ def mend(p, lines, units, wd, anew, people=(), ask=None, reader=None):
             if x["fault"] not in PETTY: FT.learn("voice", x["fault"], ep)
         if not named: return end("", rec["status"])
         left = top - _paid(one, ask); pieces, pairs = {}, []
+        fit, takes_inr, secs, letters = [], 0.0, 0.0, 0      # all of them are reserved before the first is bought: each take, and the one comparison that hears both takes of all with 1.5 s after each
         for x in named:
             if x["fault"] in PETTY: rec["kept"][T[x["n"] - 1]["take"]] = "first: a note"; continue
-            t = T[x["n"] - 1]; cost = CF.letters_inr([lines[i] for i in t["lines"]], people); pair = hearing_inr(3 * (t["b"] - t["a"]), len(t["text"]), THINK2 + ANSWER2) if not pairs else 0.0
-            if cost + pair > left: rec["kept"][t["take"]] = "no room for a second take"; continue
-            left -= cost + pair; k, q = (int(v) for v in t["take"].split(".")); rec["kept"][t["take"]] = "asked"; CF._keep(p)
+            t = T[x["n"] - 1]; cost = CF.letters_inr([lines[i] for i in t["lines"]], people); s = 2.25 * (t["b"] - t["a"]) + 3.0      # a second take may run a little longer than the first
+            if takes_inr + cost + hearing_inr(secs + s, letters + len(t["text"]), THINK2 + ANSWER2) > left: rec["kept"][t["take"]] = "no room for a second take"; continue
+            fit.append(x); takes_inr += cost; secs += s; letters += len(t["text"])
+        for x in fit:
+            t = T[x["n"] - 1]; k, q = (int(v) for v in t["take"].split(".")); rec["kept"][t["take"]] = "asked"; CF._keep(p)
             tone = {i: x["should"] for i in t["lines"] if x["should"] and (i == t["lines"][0] or set(x["words"].split()) & {_norm(w) for w in lines[i]["say"].split()})}
             try: v = anew(t["lines"], tone, f"voice_{k}_anew{q}"); y, yr = sf.read(v["wav"], dtype="float32")
             except Exception as e: rec["kept"][t["take"]] = "first: no second take came"; log(f"comic film {ep}: a passage of its narrator was not spoken once more ({type(e).__name__}: {scrub(e)[:80]})", "WARN", ep); continue
@@ -242,7 +245,9 @@ def mend(p, lines, units, wd, anew, people=(), ask=None, reader=None):
             mine = [u for u in d["units"] if u.get("passage") == q]; old = x0[int(mine[0]["start"] * r):int(mine[-1]["end"] * r)]; fresh = y[int(new[0]["start"] * r):int(new[-1]["end"] * r)]
             pairs.append({"n": x["n"], "k": k, "q": q, "take": t["take"], "old": old, "new": fresh, "y": y, "units": new, "rate": r, "text": t["text"], "asked": x["should"] or ", ".join(t["asked"]), "fault": x["fault"], "gap": x.get("gap")})
         if not pairs: return end("", rec["status"])
-        try: liked = better([(x["n"], x["old"], x["new"], x["text"], x["asked"]) for x in pairs], pairs[0]["rate"], wd, ep, ask)
+        heard_ = list(pairs)      # a take that ran long: the comparison hears as many as the reserved money still carries, the free reader judges the rest
+        while heard_ and takes_inr + hearing_inr(sum((len(x["old"]) + len(x["new"])) / x["rate"] + 3.0 for x in heard_), sum(len(x["text"]) for x in heard_), THINK2 + ANSWER2) > left: heard_.pop()
+        try: liked = better([(x["n"], x["old"], x["new"], x["text"], x["asked"]) for x in heard_], pairs[0]["rate"], wd, ep, ask) if heard_ else {}
         except Exception as e: liked = {}; log(f"comic film {ep}: nobody said which take is better ({type(e).__name__}: {scrub(e)[:80]})", "WARN", ep)
         changed = set()
         for x in pairs:

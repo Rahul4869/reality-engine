@@ -315,7 +315,7 @@ def _files(p, files=None, keep=None):
 
 def order(p, script, wd, v=None, ask=None, fits=None, up=False, had=None, here=False, start=None, draw=None, sleep=None, films=None, without=(), other=None):
     """Every view of this film (up: of this Short, staged for the phone) that has no clip yet gets one of our own: {"views": {view: clip}, "pics": {}, "asked", "lacks": how many are not home yet}."""
-    from whatifs import flowplan as FP, lookfirst as LF, ownmove as OM, paintalive as PA
+    from whatifs import flowplan as FP, lookfirst as LF, ownmove as OM, paintalive as PA, setfilm as SF
     painted = {**script["painted"], "plans": PA.bared(script["painted"].get("plans"))}; out = {"pics": dict((had or {}).get("pics") or {}), "views": dict((had or {}).get("views") or {}), "asked": 0, "why": "", "lands": True, "own": True}
     rows = {r[1]: r for r in (PA.wanted_up(painted["plans"]) if up else PA.wanted(painted)) if r[0] == "view" and r[1] not in out["views"]}; jobs, of = [], {}; os.makedirs(os.path.join(wd, "fields"), exist_ok=True)
     wide = [q if isinstance(q, dict) else q[0] if isinstance(q, list) and len(q) == 1 else None for q in PA.bared(films or [])] if up else []
@@ -332,11 +332,20 @@ def order(p, script, wd, v=None, ask=None, fits=None, up=False, had=None, here=F
         except Exception as e: log(f"a view of {p['id']} could not be made one picture ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
     out["asked"] = len(jobs)
     if not jobs: return out
-    seen = OM.known(p, jobs); then = {} if up else _seconds([j for j in jobs if j["key"] not in seen], of, painted, wd); eyes = LF.places(p, _paired([j for j in jobs if j["key"] not in seen], then, LF.OWN_LOT), wd, fits, ask, up)
+    _looks_back(p, wd); had_eyes = LF._known(wd)
+    seen = OM.known(p, jobs); handed = OM._asked(p).get("of") or {}
+    seen |= {j["key"] for j in jobs if j["key"] + "a" in handed}      # a split scene was handed over as its looks or poses: their names are its own with a letter
+    look = [j for j in jobs if j["key"] not in seen or "own|" + j["key"] in had_eyes]      # what is kept is read, never asked again; without it a split scene is not split alike
+    then = {} if up else _seconds([j for j in look if j["key"] not in seen or "own|" + j["key"] + "t" in had_eyes], of, painted, wd); eyes = LF.places(p, _paired(look, then, LF.OWN_LOT), wd, fits, ask, up)
+    if LF._known(wd) != had_eyes:
+        try: SF._store(p, "looked", wd, [LF.FILE])      # paid: kept before anything is drawn or waited for
+        except Exception as e: log(f"what was seen in the paintings of {p['id']} was not kept ({type(e).__name__})", "WARN", p["id"])
     for j in jobs: j["eye"] = eyes.get(j["key"]); _cleaned(j, wd)
     views, looks = jobs, {}; then = {k: q for k, q in then.items() if _fits(eyes.get(k), eyes.get(k + "t"))}
     if then: looks = {j["key"]: _poses(j, j["eye"], then[j["key"]]["first"], eyes[j["key"] + "t"]) if j["key"] in then else [j] for j in jobs}; jobs = [q for j in views for q in looks[j["key"]]]; log(f"{len(then)} scenes of {p['id']} have a second pose, and the body changes at the beat of its deed", "INFO", p["id"])
     if up: looks = {j["key"]: _looks(j, j["eye"], wd) for j in jobs}; jobs = [q for j in views for q in looks[j["key"]]]
+    for j in jobs:
+        if j["key"] in (p.get("own_plain") or ()): j["plainly"] = True      # what the look over the film called broken stays plainly told at every visit
     more = {k: z for k, z in {"start": start, "draw": draw, "sleep": sleep, "without": without}.items() if z}; got = OM.make(jobs, p, wd, here=here, **more)
     if got and len(got) == len(jobs) and not up and not had and len(jobs) > 12 and not p.get("own_glanced"):      # the one look at the whole film, once: what is broken in it is told plainly
         p["own_glanced"] = True; bad = OM.glance({j["key"]: got[j["key"]][0] for j in jobs if j["key"] in got}, p, wd, ask)
@@ -344,8 +353,12 @@ def order(p, script, wd, v=None, ask=None, fits=None, up=False, had=None, here=F
             if j["key"] in bad and (n := (OM._asked(p).get("of") or {}).get(j["key"])): OM._counted(p, os.path.join(wd, "own"), n[1], j, bad[j["key"]])      # K83: its recipe goes last next film
         if bad:
             log(f"{len(bad)} of {len(jobs)} scenes of {p['id']} are told plainly after the look at the whole film", "INFO", p["id"])
+            p["own_plain"] = sorted(bad)
             for j in jobs: j["plainly"] = j["key"] in bad
-            again = OM.make(jobs, p, wd, here=True, **more); got.update(again)
+            again = OM.make(jobs, p, wd, here=True, now=True, **more)      # drawn by this job: its machines take one film at a time, and waiting for them used up the time
+            for k in bad:
+                if k not in again: got.pop(k, None)      # a clip still broken is not laid as one that was looked at and is good: it lacks, and the next visit draws it
+            got.update(again)
     if looks:      # one scene, one clip: its looks are joined, and what was marked in them keeps its second
         for g in ("own_marks", "own_faces"):
             if isinstance(p.get(g), dict): p[g] = {j["key"]: [_later(z, q.get("from") or 0.0) for q in looks[j["key"]] for z in p[g].get(q["key"]) or []] for j in views}
@@ -359,10 +372,38 @@ def order(p, script, wd, v=None, ask=None, fits=None, up=False, had=None, here=F
     p.pop("own_marks", None); p.pop("own_faces", None); p.pop("own_bare", None); out["lacks"] = sum(1 for j in jobs if of[j["key"]] not in out["views"]); return out
 
 
+FACES = "fields/own_faces.json"      # where the heads stand in each clip: too long for the row of a film (a cell of the Sheet), so they lie beside the clips in its archive
+
+
+def _faced(known, wd):
+    """A list read from the film's row gets its faces back from the archive."""
+    try:
+        with open(os.path.join(wd, FACES), encoding="utf-8") as f: faces = json.load(f)
+    except (OSError, ValueError): return known
+    for n, c in ((known or {}).get("views") or {}).items():
+        if n in faces and not c.get("faces"): c["faces"] = faces[n]
+    return known
+
+
+def _looks_back(p, wd):
+    """What an earlier job saw in the paintings and kept, laid over what this disk already holds."""
+    from whatifs import lookfirst as LF, setfilm as SF
+    try:
+        if "looked" not in SF._rows(p): return
+        here = LF._known(wd); SF._back(p, wd, "looked")
+        if here:
+            with open(os.path.join(wd, LF.FILE), "w", encoding="utf-8", newline="\n") as f: json.dump({**here, **LF._known(wd)}, f)
+    except Exception as e: log(f"what was seen in the paintings of {p['id']} did not come down ({type(e).__name__})", "WARN", p["id"])
+
+
 def _keep(p, wd, known):
     from whatifs import lookfirst as LF, setfilm as SF
     names = list(dict.fromkeys(c[k] for g in ("pics", "views") for c in known[g].values() for k in ("pic", "still") if c.get(k))) + [LF.FILE]
-    try: SF._store(p, "alive", wd, [z for z in names if os.path.isfile(os.path.join(wd, z))], {"alive": {k: z for k, z in known.items() if k != "lacks"}})
+    note = {k: z for k, z in known.items() if k != "lacks"}; faces = {n: c["faces"] for n, c in (known.get("views") or {}).items() if c.get("faces")}
+    if faces:
+        note["views"] = {n: {k: z for k, z in c.items() if k != "faces"} for n, c in known["views"].items()}; os.makedirs(os.path.join(wd, "fields"), exist_ok=True); names.append(FACES)
+        with open(os.path.join(wd, FACES), "w", encoding="utf-8", newline="\n") as f: json.dump(faces, f)
+    try: SF._store(p, "alive", wd, [z for z in names if os.path.isfile(os.path.join(wd, z))], {"alive": note})
     except Exception as e: log(f"the clips of {p['id']} could not be kept yet ({type(e).__name__})", "WARN", p["id"])
 
 
@@ -395,13 +436,14 @@ def step(p, script, v, wd, ask=None, files=None, **how):
         if old is None: SF._clock(OM.KEEP_MIN)
         without = _files(p, files) if files or not how.get("draw") else []
         PF.fetch_fields(script, wd, p)
-        if known: PA._bring(p, wd, known)
+        if known: PA._bring(p, wd, known); _faced(known, wd)
         visits = p["own_visits"] = int(p.get("own_visits") or 0) + 1; p["alive_asked"] = True; CF._keep(p)
         known = {**{k: z for k, z in (known or {}).items() if k in ("said", "share")}, **order(p, script, wd, v, ask, lambda inr: CF._fits(p, inr, "pictures"), had=known, here=visits >= OM.VISITS or old is not None, without=without, **how)}
         CF._keep(p)
         if known["lacks"] and old is None and visits < OM.VISITS:
             p["after"] = iso(now_utc() + dt.timedelta(minutes=OM.REST_MIN)); CF._keep(p); raise CF.Waits(f"{known['lacks']} of its {known['asked']} scenes are still being drawn by our own machines: the next visit brings them home")
         if known["lacks"]: log(f"comic film {p['id']}: {known['lacks']} scenes have no clip; the camera moves over their paintings", "WARN", p["id"])
+        if not known["lacks"]: p.pop("own_plain", None)      # a clip still to be drawn keeps its plain telling
         p.pop("own_visits", None); known.pop("said", None); _keep(p, wd, known); _whole(p, known, all_, lambda: _covered(p, script, wd, v, ask, known, how, without))
         if old is not None: p["alive_mended"] = True
         elif not known["lacks"]:
@@ -410,6 +452,9 @@ def step(p, script, v, wd, ask=None, files=None, **how):
                 DEC.mark("OWN_MOVE_ON", p["id"])
             except Exception as e: log(f"the mark of our own movement was not kept ({type(e).__name__})", "WARN", p["id"])
         CF._keep(p)
+    if known and old is None and not lacks:      # read from the film's row, nothing to draw: its faces lie in the archive
+        try: PA._bring(p, wd, known); _faced(known, wd)
+        except Exception as e: log(f"the faces of {p['id']} did not come down ({type(e).__name__}): its loud words are placed without them", "WARN", p["id"])
     painted["alive"] = known = known or {"pics": {}, "views": {}, "own": True}
     if painted.get("told_was"):      # a mended scene stays only where it is better than the one it stands for
         from whatifs import oldnew as ON
@@ -429,7 +474,7 @@ def phone(p, ups, script, wd, keep, fits, v=None, ask=None, files=None, **how):
     try: without = _files(one, files, lambda _q: None) if files or not how.get("draw") else []
     except CF.Waits as e: p["own_files_since"] = one["own_files_since"]; p["tries"] = max(0, int(p.get("tries") or 0) - 1); keep(); log(f"phone version {p['ep']}: {e}", "WARN", p["ep"]); return 0.0      # under MOVING_LEAST: the Short waits, and the visit is no try of it
     if not one.get("own_files_since"): p.pop("own_files_since", None)
-    try: had = json.loads((SF._rows(one).get("alive") or {}).get("json") or "{}").get("alive"); had and SF._back(one, wd, "alive")
+    try: had = json.loads((SF._rows(one).get("alive") or {}).get("json") or "{}").get("alive"); had and SF._back(one, wd, "alive"); had and _faced(had, wd)
     except Exception as e: had = None; log(f"the moving pictures of {p['ep']} did not come down ({type(e).__name__})", "WARN", p["ep"])
     if had and _torn(had, len(ups)): one["own_again"] = {n: int(p.get("tries") or 1) for n in _bares(had)}; had = {**had, "views": {n: c for n, c in had["views"].items() if not c.get("bare")}}      # drawn anew
     try:
