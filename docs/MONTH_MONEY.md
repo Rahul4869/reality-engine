@@ -39,6 +39,18 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | one long film, painted places apart | | 736.25 | 643.68 | 1,739.74 | 1,428.23 |
 | its stop (the most one film may cost) | | | | | 1,500 |
 
+## The directing of its scenes
+
+A film directed ahead of its turn orders Claude's answers at half price too; on the free credit, or when its turn is less than a day away, every one is asked directly at full price.
+
+| who | asks | usual, due at once (Rs) | usual, directed ahead (Rs) |
+|---|---|---|---|
+| the strong director, 30 scenes an ask | 2 | 75.05 | 37.53 |
+| the second reader, 30 scenes an ask | 2 | 21.15 | 10.57 |
+| all scenes read one after the other (Google) | 1 | 12.48 | 12.48 |
+| its whole directing | | 108.68 | 60.58 |
+| a whole painted, moving film with its Short's room, written and directed so | | 1,472.03 | 1,331.36 |
+
 ## One Short
 
 | step | count | usual (Rs) | at most (Rs) |

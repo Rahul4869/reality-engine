@@ -184,6 +184,11 @@ def test_the_days_line_is_the_days_money_and_two_films_and_never_more_than_the_m
 
 
 # ------------------------------------------------------------------ 4. four evenings a week
+def test_the_first_films_evening_and_the_count_of_films_do_not_ask_each_other_for_ever(month, setting, monkeypatch):
+    """The evening counts the films still to come, the count asks a film's price, and before the first film is made the price asks for its evening again."""
+    setting("PICTURE_HALF_PRICE_ON", "TRUE"); setting("COMIC_KEEP_INR", "0"); asked = []; own = G.films_now; monkeypatch.setattr(G, "films_now", lambda now=None: asked.append(1) or own(now)); monkeypatch.setattr(MG, "_learned_hour", lambda: None)
+    assert CF.publish_slot(NOW, "ONE") and len(asked) == 1 and FP.usual_inr() > 0 and len(asked) <= 2 and not CF._COUNTING
+
 def evenings(monkeypatch, start, weeks=4):
     took = []; monkeypatch.setattr(MG, "_learned_hour", lambda: None)
     for k in range(weeks * 4):

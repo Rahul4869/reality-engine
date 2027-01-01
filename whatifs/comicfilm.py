@@ -320,6 +320,31 @@ def line_due(now=None):
         return _line_next(now) is not None
     except Exception as x: log(f"comic films: whether a film of the line is due was not read: {scrub(x)[:160]}", "WARN"); return False
 
+ORDER_H, FILM_H = 24, 30      # the seller answers a half-price order within so many hours; a film takes so many from its first job to its last (a guess, until three are made)
+
+def _turn_far(p, now):
+    """Is this film of the line more than ORDER_H hours from its turn? Counted from below: the film in the making and each one before it as quick as the quickest of the last three made; or the week takes no more before then."""
+    made = sorted((t, (t - b).total_seconds() / 3600) for r, d in papers() if str(r.get("short_id") or "").startswith("made") and (b := parse_iso(d.get("begun"))) and (t := parse_iso(d.get("closed"))))[-3:]
+    one = min(h for _t, h in made) if len(made) == 3 else FILM_H; L = _line(); first = _next_of(L) or {}
+    k = 0 if first.get("id") == p["id"] else max(1, next((i for i, d in enumerate(L) if d["id"] == p["id"]), len(L))); cur = current(); at = parse_iso((cur or {}).get("begun"))
+    left = max(0.0, one - (now - at).total_seconds() / 3600) if at else 0.0; then = now + dt.timedelta(hours=ORDER_H)
+    if left + k * one >= ORDER_H: return True
+    week = sum(1 for r, d in papers() if _alive(r) and (t := parse_iso(d.get("begun") or r.get("ts"))) and then - t < dt.timedelta(days=7))
+    return not room(then) or week + k >= week_most(then)
+
+def flow_order(p):
+    """How Claude's answers to the scene director of this film are asked (flowplan.direct): None = directly, as ever. A film of the line directed on the month's money, its turn more than a day away: ordered at half price under
+    the writer's own switch (STORY_HALF_PRICE_ON), each read by this visit's one wait or a later visit. Its turn is near, the credit pays or the switch is off while an order of it is out: that one is read, or stopped and read, and the rest asked directly."""
+    from whatifs import comicwrite as CW, models as M, shorts2 as SH
+    from whatifs.org import finance as FIN
+    s = _LINED.get(p.get("id")); now = s[2] if s and len(s) > 2 else now_utc()
+    may = bool(s) and CW.half_on() and not _credit_ep(p) and not FIN.wide_open(now, "story") and _turn_far(p, now); mark = f"{p['id']}|flow"
+    if not may and not any(str(r.get("key")).startswith(f"{M.LATER}{mark}|") and r.get("state") in M.LATER_LIVE for r in store().rows("Text_Batches")): return None
+    had = M.WAITED["s"]
+    def wait():
+        left = SH.time_left_min(); return max(0.0, min(M.visit_wait_s() / 60 - (M.WAITED["s"] - had) / 60, float("inf") if left is None else left - LINE_JOB_MIN / 2))
+    return {"slot": mark, "may": may, "wait": wait}
+
 LINE_JOB_MIN = 30      # so many minutes a job must still have to begin a part of the line
 def line_ahead(now=None):
     """One film of the line is taken as far as its goal: its voice, then its directing (then its paintings, off). The film's own code makes them (make), so its stop, the month's door, the pieces kept and the halves of a killed job are the same;
@@ -332,7 +357,7 @@ def line_ahead(now=None):
         if not PRE.drive_room(now) or (why := not current() and _unsound(now)): return {"ok": False, "skipped": "a check before it failed"}
         fid = p["id"]
         if p["step"] == "ready": p.update(step="lined", lined=iso(now)); _keep(p, now); log(f"comic film {fid}: it stands in the line ahead", "INFO", fid)
-        p.pop("after", None); _LINED[fid] = [p["step"], _line_goal()]; over = None
+        p.pop("after", None); _LINED[fid] = [p["step"], _line_goal(), now]; over = None
         try:
             if not G.film_holds(fid, rest_inr(p, "voice" if p.get("seconds") else "script")): raise Waits("money: another job holds the last of this month's money")
             make(p, os.path.join(WORK, fid), now)
@@ -3546,11 +3571,15 @@ def evenly(day, held, n):
     return all(sum(1 for d in days if 0 <= (d - day).days + back < span) <= m for m in range(1, n + 1) for span in [m * 7 // n] for back in range(span))
 
 
+_COUNTING = []
 def _apart(now, held):
     """While the films the month still carries fit into every second day of what is left of it, none stands on the day beside another: else they would all be out by the 26th and the month would end with five empty evenings (played, 1 Jan 2027). -> may(day)."""
     from whatifs import governor as G, manage as MG
+    if _COUNTING: return lambda day: True      # the count asks a film's price, the price whether its pictures may wait, and that asks for this very evening: there any day will do
+    _COUNTING.append(1)
     try: left = 1 + G.films_now(now) if G.long_first() else 0
     except Exception as x: log(f"the films still to come were not counted for the evenings: {scrub(x)[:120]}", "WARN"); left = 0
+    finally: _COUNTING.clear()
     today = now.astimezone(MG.ET).date(); end = (today.replace(day=1) + dt.timedelta(days=32)).replace(day=1); last = max((d for d in held if d < end), default=today)
     wide = left and 2 * left <= (end - max(last, today)).days      # counted from the last evening that is taken
     return lambda day: not wide or day >= end or not {day - dt.timedelta(days=1), day + dt.timedelta(days=1)} & set(held)

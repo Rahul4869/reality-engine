@@ -937,7 +937,26 @@ def _room_tokens(role, system, prompt, max_tokens, room):
 
 class _PaintPurse:
     """The film's money stop for a step comicwrite's price table does not hold (stagewrite._Small's way): sized at its rupees, refused before the ask when the film's stop has no room."""
-    def __init__(self, purse): self.p = purse; self.film = getattr(purse, "film", None); self.ep = getattr(purse, "ep", ""); self.answered = self.cut = False
+    def __init__(self, purse, order=None):
+        """order = how a shot ask of Claude's may go by the half-price road (comicfilm.flow_order); None = directly, as ever."""
+        self.p = purse; self.film = getattr(purse, "film", None); self.ep = getattr(purse, "ep", ""); self.answered = self.cut = False
+        self.order, self.n, self.direct, self.road = order, 0, False, None      # n = the ask; direct = one of its asks went at the full price, so the next does too; road = the order of the one ask that is out now
+    def door(self, ask):
+        """`ask`, or the order _call made of this one ask in its place."""
+        return lambda *a, **k: self.road(ask, *a, **k) if self.road else ask(*a, **k)
+    def slot(self, role, n): return f"{self.order['slot']}|{role}|{n}"
+    def spoiled(self, role):
+        """Both answers came and neither could be read: their orders are not read a second time."""
+        from whatifs import models as M
+        for n in range(self.n if self.order else 0): M.later_dead(self.slot(role, n))
+    def _half(self, role):
+        """(the slot of this ask's order or "", is that order out or answered). Only Claude's asks; one already paid at the full price, or whose order brought nothing, goes directly."""
+        if not self.order or CW.answers(role)[0] != "c": return "", ""
+        from whatifs import models as M
+        slot = self.slot(role, self.n); self.n += 1; state = M.later_state(slot)
+        if state in M.LATER_LIVE: return slot, state
+        if self.order["may"] and not self.direct and state != "dead": return slot, ""
+        self.direct = True; return "", ""
     def call(self, ask, step, system, prompt, role=None):
         """M15: answered = the service gave a reply. A reply cut at the token limit is a reply that cannot be read: it is asked once more, shorter."""
         if self.cut: prompt += "\nYour last answer was cut off: answer shorter, only the JSON, no remarks."
@@ -953,7 +972,8 @@ class _PaintPurse:
         from whatifs import tellkind as TK
         system = TK.for_step(system, step, self.film, prompt)      # the one viewer with his age, before the price is reckoned
         whole = float(getattr(p, "all_usual", 0.0) or 0.0)      # everything still to come at its usual price, this ask included, stands under the stop too
-        if whole:
+        slot, out = self._half(role) if step == SHOTS_STEP else ("", "")      # an order that is out stands on the books already: reading it asks for no room
+        if whole and not out:
             paid = float(p.spent(p.ep) or 0); top = float(getattr(p, "stop", float("inf")) or float("inf"))
             if paid + whole > top: raise CW.Held(f"money: Rs {paid:.0f} spent + Rs {whole:.0f} still to come at usual is over Rs {top:.0f} ({step})")
         if step == SHEETS_STEP and CW.LATER is not None and getattr(p, "at", None):      # L357: the sheets may be ordered at half price (the shots run in parts, each after the one before: asked direct)
@@ -961,20 +981,43 @@ class _PaintPurse:
             else: p.n += 1
             return p.call(ask, step, system, prompt, role)
         amount = SHEETS_INR if step == SHEETS_STEP else SHOTS_INR
-        mt = CW.sized(PAINT_ROLE, amount, system, prompt); need = CW.most(role, system, prompt, mt)      # the answer's room is the same whoever is asked (scenedirector); the dearer mind's price is in `need`
+        mt = CW.sized(PAINT_ROLE, amount, system, prompt); share = CW.batch_disc() if slot else 1.0; need = CW.most(role, system, prompt, mt) * share      # the answer's room is the same whoever is asked (scenedirector); the dearer mind's price is in `need`
         spent = getattr(p, "spent", None); had = float(spent(p.ep) or 0) if callable(spent) else 0.0
         keep, stop = float(getattr(p, "keep", 0.0) or 0), float(getattr(p, "stop", float("inf")) or float("inf"))
         usual = getattr(p, "usual_gate", None); gate = min(need, float(usual(step))) if usual else need      # a film told twice: its painted sheets and shots are gated at their usual price, never refused for their worst (comicfilm.second_telling)
-        if had + gate + keep > stop:
+        if had + gate + keep > stop and not out:
             small = _room_tokens(role, system, prompt, mt, stop - had - keep) if role == PAINT_ROLE else None      # the strong director is never cut small: the second reader takes over
             if small is None: raise CW.Held(f"money: Rs {had:.0f} spent + Rs {need:.0f} at most for {step} + Rs {keep:.0f} kept is over Rs {stop:.0f}")
-            mt = small; need = CW.most(role, system, prompt, mt)
-        try: p.usual += CW.price(role, (CW._in(system, prompt), mt)); p.top += need
+            mt = small; need = CW.most(role, system, prompt, mt) * share
+        try: p.usual += CW.price(role, (CW._in(system, prompt), mt)) * share; p.top += need
         except Exception: pass
         from whatifs import models as M
         was = M.ROOM_GATE; M.ROOM_GATE = lambda out: had + need + CW.price(role, (CW._in(system, prompt), int(out))) + keep <= stop      # a cut answer gets more room only inside the film's stop
+        if slot: self.road = self._order(slot, out, spent, keep, stop, float(usual(step)) if usual else None)
         try: return ask(role, prompt, system=system, max_tokens=mt, episode=self.ep, step=step)
-        finally: M.ROOM_GATE = was
+        finally: M.ROOM_GATE = was; self.road = None
+
+    def _order(self, slot, out, spent, keep, stop, usual):
+        """One ask of Claude's as an order at half price (models.ask_batch later=True): the same words, mind, thinking and room; its answer is read at a later visit. Not answered by the seller, or somebody waits: directly, and the film's stop is asked again at the full price."""
+        from whatifs import models as M
+        o = self.order
+        def road(ask, role, prompt, system="", max_tokens=0, **k):
+            need, had = CW.most(role, system, prompt, max_tokens), lambda: float(spent(self.ep) or 0) if callable(spent) else 0.0; price = lambda n: CW.price(role, (CW._in(system, prompt), int(n)))
+            def full():
+                self.direct = True; paid = had()
+                if paid + (min(need, usual) if usual else need) + keep > stop: raise CW.Held(f"money: Rs {paid:.0f} spent + Rs {need:.0f} at most for its scenes + Rs {keep:.0f} kept is over Rs {stop:.0f}")
+                was, M.ROOM_GATE = M.ROOM_GATE, lambda n: paid + need + price(n) + keep <= stop
+                try: return ask(role, prompt, system=system, max_tokens=max_tokens, **k)
+                finally: M.ROOM_GATE = was
+            was, M.ROOM_GATE = M.ROOM_GATE, lambda n: had() + price(n) * CW.batch_disc() + keep <= stop
+            try: got = M.ask_batch(role, system, prompt, want_json=True, max_tokens=max_tokens, episode=self.ep, temperature=1.0 if role == "story_writer" else 0.2, later=True, may_order=o["may"], fake_key=f"comic_{SHOTS_STEP}", slot=slot, full=full, urgent=not o["may"], max_wait_min=o["wait"]())
+            except M.BatchLater as x:
+                if not x.gone: raise
+                M.later_dead(slot); return full()      # the seller keeps its answer no more: without one there is no film
+            finally: M.ROOM_GATE = was
+            if out == "done": M.forget_call()      # read a second time: what it cost is counted already (scenedirector.counting)
+            return got
+        return road
 
 
 def _purse(purse):
@@ -2446,12 +2489,13 @@ class Kept:
     """The shot answers of one film, one for each part and ask: what was received is never asked again; an ask that was out when two jobs died is not sent a third time."""
     def __init__(self, store, save, tag=""): self.store, self.save, self.tag = store, save, tag
 
-    def ask(self, key, rows, sight):
+    def ask(self, key, rows, sight, out=False):
+        """out = an order of this very ask is out: reading it is no asking."""
         k = f"{self.tag}{key}|{hashlib.md5(json.dumps(rows, sort_keys=True).encode()).hexdigest()[:10]}"
         was = self.store.get(k) or {}
         if "shots" in was: return copy.deepcopy(was["shots"])
         sent = int(was.get("sent") or 0)
-        if sent >= 2: raise CW.Held("two jobs died while this was asked: it is not asked a third time")
+        if sent >= 2 and not out: raise CW.Held("two jobs died while this was asked: it is not asked a third time")
         self.store[k] = {"sent": sent + 1}; self.save()      # written down before it leaves
         try: got = sight()
         except Exception:

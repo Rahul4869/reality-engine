@@ -520,10 +520,11 @@ def _answered(keep):
 def _cut_of(scenes): return [(s["n"], s["t0"], s["t1"]) for s in scenes]
 
 
-def direct(rows, times, clock, money, ask, notes="", keep=None, power=False, long=0, turn=0, cast=(), scenes=None, had=()):
+def direct(rows, times, clock, money, ask, notes="", keep=None, power=False, long=0, turn=0, cast=(), scenes=None, had=(), order=None):
     """Every scene of the film: {"people", "scenes"}, asked in parts, each told who and what came before. What cannot be read twice raises (comicwrite.Held): the film waits (begin). scenes = the cut kept
-    with the film: each part's answer is kept under it, so nothing that changes between two jobs asks a paid part again. had = the people of part 1, who stand from the first scene on."""
-    from whatifs import comicwrite as CW, paintplan as PP, scenedirector as SD
+    with the film: each part's answer is kept under it, so nothing that changes between two jobs asks a paid part again. had = the people of part 1, who stand from the first scene on.
+    order = a film directed ahead of its turn: Claude's answers are ordered at half price and read at a later visit (comicfilm.flow_order; models.BatchLater passes up)."""
+    from whatifs import comicwrite as CW, models as M, paintplan as PP, scenedirector as SD
     scenes = copy.deepcopy(scenes) if scenes else cut(rows, times, clock, long); people, done, look = [copy.deepcopy(x) for x in had], [], None; they = lambda: f"PEOPLE (they stand; name only somebody new)\n{json.dumps([{k: x[k] for k in x if k != 'full'} for x in people])}\n"
     if not scenes: raise ValueError("the voice has no seconds")
     system = DIRECTOR + "\n\n" + of_order(asked(power).replace(VIEW, FAVOURED % SIDES[turn % 6]), notes) + (f"\n{notes}" if notes else "") + "\nSOUNDS: " + ", ".join(PP.hit_names())
@@ -536,9 +537,10 @@ def direct(rows, times, clock, money, ask, notes="", keep=None, power=False, lon
         if hasattr(money, "keep_for"): money.keep_for(max(0, math.ceil((len(scenes) - a) / PART) - 1))
         first_of = f"{keep.tag}first|{part[0]['n']}" if keep is not None else ""      # the first answer as it would be settled: it is paid, and it stands when nobody brings better
         nothing = f"{keep.tag}strong|{part[0]['n']}" if keep is not None else ""      # the strong director was paid for this part and brought nothing readable: it is not paid for it again
-        stands = []
+        stands = []; mine = {**order, "slot": f"{order['slot']}|{part[0]['n']}-{part[-1]['n']}"} if order else None
+        out = lambda who, asks=(0, 1): bool(mine) and any(M.later_state(f"{mine['slot']}|{who}|{k}") in M.LATER_LIVE for k in asks)      # is an order of this part out or answered?
         def attempt(who):      # one director's two asks
-            purse = PP._PaintPurse(money); asks, first = [], []; asker = SD.counting(money, len(part), ask) if who else ask
+            purse = PP._PaintPurse(money, mine); asks, first = [], []; door = purse.door(ask); asker = SD.counting(money, len(part), door) if who else door
             counted = lambda *a, **k: (asks.append(1), asker(*a, **k))[1]
             def take(d):
                 later = len(asks) >= 2      # the second answer: a he or she is mended by code, a scene or two may be told from the neighbour
@@ -552,20 +554,25 @@ def direct(rows, times, clock, money, ask, notes="", keep=None, power=False, lon
                         if first_of and not stands: keep.store[first_of] = {"first": list(first[0]), "cut": _cut_of(part)}; keep.save()      # a job killed in the second ask finds it here
                     raise
             try: return list(CW.ask_read(purse, counted, PP.SHOTS_STEP, system, prompt, take, **({"role": who} if who else {})))
+            except CW.Held:
+                if len(asks) >= 2: purse.spoiled(who or PP.PAINT_ROLE)
+                raise
             finally: stands.extend(first[:1])
         def gave_up():
             if nothing: keep.store[nothing] = {"cut": _cut_of(part)}; keep.save()
         def go():
             was = keep.store.get(first_of) if keep is not None else None
-            if was and [tuple(x) for x in was.get("cut") or []] == _cut_of(part): return was["first"]
+            strong_out = out(SD.STRONG); reader_out = not strong_out and out(PP.PAINT_ROLE)
+            if was and [tuple(x) for x in was.get("cut") or []] == _cut_of(part) and not out(SD.STRONG if strong_out else PP.PAINT_ROLE, (1,)): return was["first"]      # a second answer that is ordered is waited for and read
             no = keep.store.get(nothing) if keep is not None else None
             strong_here = i < strong and not (no and [tuple(x) for x in no.get("cut") or []] == _cut_of(part))
-            try: return SD.directed(money, len(part), attempt, gave_up, lambda: bool(stands)) if strong_here else attempt(None)
+            try: return SD.directed(money, len(part), attempt, gave_up, lambda: bool(stands), strong_out) if strong_out or strong_here and not reader_out else attempt(None)
+            except M.BatchLater: raise
             except Exception as e:
                 if stands and not isinstance(e, GoogleSignInDead): return list(stands[0])      # nobody brought better: the first answer that was paid and can be read stands
                 raise
         had_ = next((v for v in _answered(keep) if _cut_of(v[1]) == _cut_of(part)), None)      # paid already, under an older key too
-        people, got, look = had_ or (keep.ask(f"flow{part[0]['n']}-{part[-1]['n']}", part, go) if keep is not None else go()); done += got
+        people, got, look = had_ or (keep.ask(f"flow{part[0]['n']}-{part[-1]['n']}", part, go, out(SD.STRONG) or out(PP.PAINT_ROLE)) if keep is not None else go()); done += got
         if "KIND: TIME." in notes:
             for s in got: s.pop("now", None)
     if power and not any(s.get("power") for s in done): log("a film with a power shows it in no scene: its look goes into the orders all the same", "WARN")
@@ -770,12 +777,12 @@ def refs(ep, wd, sheet, sheets, get=None):
 
 
 # ------------------------------------------------------------------ into the painted road
-def usual_inr(sec=None):
-    """The usual rupees of one flowing film with its Short: its writing, voice, director, paintings (one sheet in five made again), looks, covers and bought scenes at what they are held at. The machine's dollars are counted apart."""
-    from whatifs import comicfilm as CF, costguard as CG, eyemend as EYE, paintalive as PA, paintbuy as PB, paintfilm as PF, paintplan as PP, storyrun as STR, supervisor as SUP
-    sec = float(sec or CF.ORDER_S[1]); half = bool(CF.half_picture_on({"ahead": True, "step": "ready"})); by = {x["key"]: float(x["usual_inr"]) for x in CG.paid_steps("long", seconds=sec, half=half)}; n = math.ceil(sec / BEST_S)
+def usual_inr(sec=None, ahead=False):
+    """The usual rupees of one flowing film with its Short (ahead = written and directed ahead of its turn, Claude's answers at half price): its writing, voice, director, paintings (one sheet in five made again), looks, covers and bought scenes at what they are held at. The machine's dollars are counted apart."""
+    from whatifs import comicfilm as CF, costguard as CG, eyemend as EYE, paintalive as PA, paintbuy as PB, paintfilm as PF, paintplan as PP, scenedirector as SD, storyrun as STR, supervisor as SUP
+    sec = float(sec or CF.ORDER_S[1]); half = bool(CF.half_picture_on({"ahead": True, "step": "ready"})); by = {x["key"]: float(x["ahead_usual_inr" if ahead else "usual_inr"]) for x in CG.paid_steps("long", seconds=sec, half=half)}; n = math.ceil(sec / BEST_S)
     sheets = min(int(1.5 * PP._max()), math.ceil(n / 4) + 1); k = PA.great_most(); long = min(3, k); own = ("writing_shots", "writing_moments", "painted_sheets", "paint_sheets", "paint_shots", "pictures")
-    return round(sum(v for x, v in by.items() if x not in own) + math.ceil(n / PART) * PF.ask_usual(PP.SHOTS_STEP) + SUP.usual_inr() + 1.2 * sheets * (PB.sheet_inr() * (.5 if half else 1) + float(STR.look_inr())) + PA.looks_inr(math.ceil(n / PA.LOT), True)
+    return round(sum(v for x, v in by.items() if x not in own) + math.ceil(n / PART) * PF.ask_usual(PP.SHOTS_STEP) * (SD.ahead_share() if ahead else 1.0) + SUP.usual_inr() + 1.2 * sheets * (PB.sheet_inr() * (.5 if half else 1) + float(STR.look_inr())) + PA.looks_inr(math.ceil(n / PA.LOT), True)
                  + short_inr() + long * PA.great_inr(PA.sold(LONG_BEST)) + (k - long) * PA.great_inr(PA.sold(BEST_S)) + EYE.usual_inr({}, sec), 2)      # K38e: and the stranger who watches the finished film
 
 
@@ -846,7 +853,8 @@ def begin(p, script, v, wd, paper, ask=None):
         if clock is None or not scenes:      # what can never come right
             painted["flow_no"] = "its voice has no lines or no times"; p.pop("aside", None); PF._dump(p, script, wd)
             log(f"comic film {p['id']}: it cannot flow: {painted['flow_no']}", "WARN", p["id"]); return False
-        n = len(scenes); room = lambda k, c, first=0.0: min(max(1, int(1.5 * PP._max())), sheets_room(p, c + math.ceil(k / 4), first)); ahead = lambda: math.ceil(n / PART) * PF.ask_usual(PP.SHOTS_STEP) - SD.back_inr(p) + SUP.usual_inr()
+        order, paid = CF.flow_order(p), PF.shots_ordered_inr(p["id"])
+        n = len(scenes); room = lambda k, c, first=0.0: min(max(1, int(1.5 * PP._max())), sheets_room(p, c + math.ceil(k / 4), first)); ahead = lambda: max(0.0, math.ceil(n / PART) * PF.ask_usual(PP.SHOTS_STEP) - SD.back_inr(p) - paid) + SUP.usual_inr()
         if SD.usual_more_inr(p) > 0 and not carries(p, n, ahead()):      # before any wait for money: the stronger director gives way first, then the made music (bought last, out of what is left), never a moving scene
             p["director_back"] = True; CF._keep(p)
             log(f"comic film {p['id']}: its stop does not carry the whole film with the stronger director: the second reader directs", "INFO", p["id"])
@@ -869,7 +877,7 @@ def begin(p, script, v, wd, paper, ask=None):
         part1 = part1_pages(p, script, wd)
         try:
             with PP.carried(PF.sheets_carried(p)): purse = PF._sheet_purse(p)      # gated on the sheets its money carries, not on all the cell allows: has and most below fit them
-            with PF._booked_as(PP.SHOTS_STEP): made = direct(paper, T, clock, purse, ask or CW._door, told(script), PF._answers(p, script, wd, "flow|"), CW.is_power(script.get("paper")) is True, turn=turn_of(p["id"]), cast=cast_of, scenes=scenes, **({"had": part1["people"]} if part1 else {}))
+            with PF._booked_as(PP.SHOTS_STEP): made = direct(paper, T, clock, purse, ask or CW._door, told(script), PF._answers(p, script, wd, "flow|"), CW.is_power(script.get("paper")) is True, turn=turn_of(p["id"]), cast=cast_of, scenes=scenes, order=order, **({"had": part1["people"]} if part1 else {}))
         finally: CF._back_in(p)
         made = SUP.supervise(p, script, wd, made, paper, clock, ask or CW._door, turn_of(p["id"]))      # K52: all scenes read one after the other, before any sheet is ordered
         cast, buys = cast_with(felt(made["people"], paper, cast_of, script.get("paper")), made["scenes"], part1); most = room(len(made["scenes"]), buys); own = painted_ones(made["scenes"], 4 * (most - buys))
