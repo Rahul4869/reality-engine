@@ -141,7 +141,7 @@ def _q5(w, F, out):
 
 def _q6(w, F, out):
     for t, k, v in public(w):
-        vs = [r for r in verdicts(w, v["film"]) if t_of(r.get("ts")) <= t]; ok = vs and vs[-1].get("status") == "pass"; dig = js(vs[-1].get("evidence")).get("digest") if vs else ""
+        vs = [r for r in verdicts(w, v["film"]) if t_of(r.get("ts")) <= t]; ok = vs and vs[-1].get("status") in ("pass", "covered"); dig = js(vs[-1].get("evidence")).get("digest") if vs else ""
         out.append(f"{k} {v['film']} public {clock(t)}: {'yes, ' + clock(t_of(vs[-1].get('ts'))) if ok else 'NO YES before it'}{'' if not ok else ', on this very file' if dig == v['sha'] else ', on ANOTHER file'}")
         if not ok or dig != v["sha"]: out.append(f"FAULT: {k} ({v['film'] or v['snippet']['title'][:40]}) is public without a judge's yes on that very file")
 

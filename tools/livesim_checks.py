@@ -61,7 +61,7 @@ def day(life, d, pr):
     # 2. never public without the judge's yes on this very film
     for t, k, v in pub:
         f = v["film"]; vs = [r for r in led if r.get("episode_id") == f and r.get("stage") == "public_door" and r.get("feature") == "film_verdict" and str(r.get("ts", "")) <= L.iso(t)]
-        if not vs or vs[-1].get("status") != "pass": life.brk("judge", f"public without a judge's yes ({f or v['snippet']['title'][:40]}): newest verdict {vs[-1].get('status') if vs else 'none'}")
+        if not vs or vs[-1].get("status") not in ("pass", "covered"): life.brk("judge", f"public without a judge's yes ({f or v['snippet']['title'][:40]}): newest verdict {vs[-1].get('status') if vs else 'none'}")
         S_.setdefault("public", []).append((t, f))
     # 3. the month's money
     cap = num(pr.get("cap"))

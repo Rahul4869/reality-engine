@@ -145,8 +145,50 @@ def _closed(p, what, why):
     except Exception as x: log(f"a card was not closed: {scrub(x)[:120]}", "WARN", p["id"])
 
 
-def _whole(p, known, all_):
-    """Is this film made of moving scenes? One that is not is no finished film: it waits, its broken scenes are drawn anew at the next visit, and the dashboard says so for as long as it lasts."""
+def _still(known, names):
+    """Which of these views stand still: the barest telling, or no clip at all."""
+    have = (known or {}).get("views") or {}; return [n for n in names if n not in have or have[n].get("bare")]
+
+
+def _other_views(plans, shots, wd, still):
+    """{view name: a picture to draw it from anew}: another view of its own painting, else a painting of the same scene or of a scene before it in the same place."""
+    from whatifs import badsecond as BAD, paintalive as PA
+    V = list(PA.views(plans)); place = lambda i: str((shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}).get("place") or ""); out = {}
+    os.makedirs(os.path.join(wd, "fields"), exist_ok=True)
+    for i, _j, x in V:
+        n = PA.name_of(x)
+        if n not in still or n in out: continue
+        near = [y for k, _z, y in reversed(V) if PA.name_of(y) not in still and (k == i or k < i and place(i) and place(k) == place(i))]
+        for y in [x, *near]:
+            try:
+                whole = os.path.join(wd, "fields", f"was_{n}.png"); PA.picture(PA.bare(y), wd, whole)
+                out[n] = BAD.another_view(_painting(y, wd, whole), os.path.join(wd, "fields", f"other_{n}.png"), tall=(y.get("h") or 0) > (y.get("w") or 1)); break
+            except Exception as e: log(f"no other view of a still scene could be had ({type(e).__name__}: {scrub(e)[:80]})", "WARN")
+    return out
+
+
+def _lesson(p, n):
+    from whatifs.core import iso, store
+    try: store().append("Lessons", [{"ts": iso(), "lesson": f"{n} scene(s) stood still after they were drawn once more in another view: each is kept short and the film goes out", "evidence": str(p["id"])[:80], "applies_to": "drawer"}])
+    except Exception as e: log(f"the lesson of a still scene was not written ({type(e).__name__})", "WARN", p["id"])
+
+
+def _covered(p, script, wd, v, ask, known, how, without):
+    """The way out of a film with still scenes (cell COVER_OVER_ON): those alone are drawn once more, from another view, here and for nothing; what then still stands is kept short (known["brief"], paintalive.lay). Never waits."""
+    from whatifs import paintalive as PA
+    plans = PA.bared(script["painted"]["plans"]); names = [PA.name_of(x) for _i, _j, x in PA.views(plans)]; still = _still(known, names)
+    if not p.get("own_covered"):
+        p["own_covered"] = True; had = {**known, "views": {n: c for n, c in known["views"].items() if n not in still}}
+        try:
+            got = order(p, script, wd, v, ask, lambda _inr: False, had=had, here=True, other=_other_views(plans, script["painted"].get("shots") or [], wd, set(still)), without=without, **how)
+            known["views"].update(got["views"]); known["lacks"] = got["lacks"]
+        except Exception as e: log(f"the still scenes of {p['id']} were not drawn once more ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
+    known["brief"] = _still(known, names); _keep(p, wd, known)
+    if known["brief"]: _lesson(p, len(known["brief"])); log(f"comic film {p['id']}: {len(known['brief'])} scenes still stand: they are kept short and the film goes on", "WARN", p["id"])
+
+
+def _whole(p, known, all_, covered=None):
+    """Is this film made of moving scenes? One that is not gets its still scenes covered (covered, cell COVER_OVER_ON); with the cell off it is no finished film: it waits, its broken scenes are drawn anew at the next visit, and the dashboard says so for as long as it lasts."""
     from whatifs import comicfilm as CF, ownmove as OM
     from whatifs.core import iso, now_utc
     import datetime as dt
@@ -154,6 +196,11 @@ def _whole(p, known, all_):
         if p.pop("own_torn", None): _closed(p, "torn", "its scenes move now")
         p.pop("own_torn_since", None)
         p.pop("own_again", None); return
+    from whatifs import badsecond as BAD
+    if covered and BAD.on():
+        covered()
+        for k in ("own_torn", "own_torn_since", "own_again"): p.pop(k, None)
+        _closed(p, "torn", "its still scenes are kept short and the film goes on"); return
     bad = len(_bares(known)) + int(known.get("lacks") or 0); n = p["own_torn"] = int(p.get("own_torn") or 0) + 1; p.setdefault("own_torn_since", iso(now_utc())); again = p.setdefault("own_again", {})
     for x in _bares(known): again[x] = int(again.get(x) or 0) + 1
     p["after"] = iso(now_utc() + (dt.timedelta(minutes=OM.REST_MIN) if n < OM.VISITS else dt.timedelta(hours=TORN_REST_H))); CF._keep(p)
@@ -179,7 +226,7 @@ def _files(p, files=None, keep=None):
     _card(p, "files", f"The film '{p.get('title') or p['id']}' waited {FILES_H} hours for a file our drawing needs ({', '.join(gone)}) and is now drawn without it: {what} is missing, its scenes still move. The next film asks for the file again."); return gone
 
 
-def order(p, script, wd, v=None, ask=None, fits=None, up=False, had=None, here=False, start=None, draw=None, sleep=None, films=None, without=()):
+def order(p, script, wd, v=None, ask=None, fits=None, up=False, had=None, here=False, start=None, draw=None, sleep=None, films=None, without=(), other=None):
     """Every view of this film (up: of this Short, staged for the phone) that has no clip yet gets one of our own: {"views": {view: clip}, "pics": {}, "asked", "lacks": how many are not home yet}."""
     from whatifs import flowplan as FP, lookfirst as LF, ownmove as OM, paintalive as PA
     painted = {**script["painted"], "plans": PA.bared(script["painted"].get("plans"))}; out = {"pics": dict((had or {}).get("pics") or {}), "views": dict((had or {}).get("views") or {}), "asked": 0, "why": "", "lands": True, "own": True}
@@ -191,7 +238,8 @@ def order(p, script, wd, v=None, ask=None, fits=None, up=False, had=None, here=F
         key = "v" + hashlib.sha256(n.encode()).hexdigest()[:10]; still = f"fields/alive_{key}.png"; k = x["at"] if up and isinstance(x.get("at"), int) else i
         try:
             PA.picture(x, wd, os.path.join(wd, still)); first = _painting(x, wd, os.path.join(wd, still))
-            if up and first == os.path.join(wd, still) and k < len(wide): first = _painting(wide[k], wd, first) if wide[k] else first      # staged from the wide film's painting: the whole of it is read, never one standing cut
+            if (other or {}).get(n): first = other[n]; shutil.copyfile(first, os.path.join(wd, still))
+            elif up and first == os.path.join(wd, still) and k < len(wide): first = _painting(wide[k], wd, first) if wide[k] else first      # staged from the wide film's painting: the whole of it is read, never one standing cut
             jobs.append({"key": key, "first": first, "still": still, "secs": float(x.get("secs") or 0), "tall": bool(up), "scene": scene_of({**script, "painted": {"shots": [script["painted"]["shots"][k]] if k < len(script["painted"].get("shots") or []) else []}}, v, 0, x), **({"again": p["own_again"][n]} if (p.get("own_again") or {}).get(n) else {})}); of[key] = n
         except Exception as e: log(f"a view of {p['id']} could not be made one picture ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
     out["asked"] = len(jobs)
@@ -263,7 +311,7 @@ def step(p, script, v, wd, ask=None, files=None, **how):
         if known["lacks"] and old is None and visits < OM.VISITS:
             p["after"] = iso(now_utc() + dt.timedelta(minutes=OM.REST_MIN)); CF._keep(p); raise CF.Waits(f"{known['lacks']} of its {known['asked']} scenes are still being drawn by our own machines: the next visit brings them home")
         if known["lacks"]: log(f"comic film {p['id']}: {known['lacks']} scenes have no clip; the camera moves over their paintings", "WARN", p["id"])
-        p.pop("own_visits", None); known.pop("said", None); _keep(p, wd, known); _whole(p, known, all_)
+        p.pop("own_visits", None); known.pop("said", None); _keep(p, wd, known); _whole(p, known, all_, lambda: _covered(p, script, wd, v, ask, known, how, without))
         if old is not None: p["alive_mended"] = True
         elif not known["lacks"]:
             try:
@@ -298,5 +346,18 @@ def phone(p, ups, script, wd, keep, fits, v=None, ask=None, files=None, **how):
         known = order(one, {**script, "painted": {**painted, "plans": [[x] for x in ups]}}, wd, v, ask, fits, up=True, had=had, here=int(p.get("tries") or 1) >= 2, films=painted.get("plans"), without=without, **how)
         if known["asked"]: _keep(one, wd, known)
     except Exception as e: log(f"the phone version of {p['ep']} is drawn without clips of its own ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["ep"]); known = had
-    ones = {n: c for n, c in ((known or {}).get("views") or {}).items() if all(os.path.isfile(os.path.join(wd, c[k])) for k in ("pic", "still"))}
-    n = PA.lay(ups, {"pics": {}, "views": ones}, retime=False); log(f"phone version {p['ep']}: {n} of its {len(ups)} views move by our own program", "INFO", p["ep"]); bad = len(_bares({"views": ones})); moved = (n - bad) / max(1, len(ups)); return moved if not _torn({"views": ones}, len(ups)) else min(moved, PA.MOVING_LEAST - .01)      # a Short of still pictures waits like a film of them
+    from whatifs import badsecond as BAD
+    there = lambda got: {n: c for n, c in ((got or {}).get("views") or {}).items() if all(os.path.isfile(os.path.join(wd, c[k])) for k in ("pic", "still"))}
+    ones = there(known); names = [PA.name_of(x) for x in ups]; still = _still({"views": ones}, names)
+    drawn = bool(_bares({"views": ones})) or int(p.get("tries") or 1) >= 2      # scenes not home at the first try are no still scenes yet
+    cover = BAD.on() and drawn and _torn({"views": ones, "lacks": sum(x not in ones for x in still)}, len(ups))
+    if cover and not p.get("own_covered"):      # only the still ones, once more, from another view: drawn here, for nothing
+        p["own_covered"] = True; keep()
+        try:
+            had = {**(known or {}), "views": {n: c for n, c in ones.items() if n not in still}}
+            got = order(one, {**script, "painted": {**painted, "plans": [[x] for x in ups]}}, wd, v, ask, fits, up=True, had=had, here=True, other=_other_views([[x] for x in ups], [{}] * len(ups), wd, set(still)), without=without, **how)
+            ones.update(there(got)); _keep(one, wd, {**got, "views": {**ones, **got["views"]}})
+        except Exception as e: log(f"the still scenes of {p['ep']} were not drawn once more ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["ep"])
+        still = _still({"views": ones}, names)
+    if cover and still: PA.brief([ups], set(still)); _lesson(one, len(still))
+    n = PA.lay(ups, {"pics": {}, "views": ones}, retime=False); log(f"phone version {p['ep']}: {n} of its {len(ups)} views move by our own program", "INFO", p["ep"]); bad = len(_bares({"views": ones})); moved = (n - bad) / max(1, len(ups)); return max(moved, PA.MOVING_LEAST) if cover else moved if not _torn({"views": ones}, len(ups)) else min(moved, PA.MOVING_LEAST - .01)      # a covered Short goes out; else a Short of still pictures waits like a film of them

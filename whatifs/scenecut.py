@@ -2532,7 +2532,8 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
             if got and eyes and (top := stand_top(box, eyes)) != STAND_TOP: got, box = stand_overlay(q, os.path.join(wd, "stand.png"), top)
             if got: stand_png = os.path.join(wd, "stand.png"); stood = [(HOOK_S + t / 2, box) for t in range(int(max(0.0, told - HOOK_S) * 2) + 1)]; break
     ass = captions(said, os.path.join(wd, "captions.ass"), small=film_line or small_writing(script, ep, str(long_.get("title") or ""), silent, total, MEND.last_words(script, p, long_.get("title")), standing=bool(stand_png)), hero=hero_names(script), hook=p.get("hook") or "", eyes=eyes and eyes + stood, hook_box=hook_box)
-    out = join(silent, mix, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png, back=not p.get("loops"), stand_png=stand_png, stand_to=film_line[0][0] if film_line else None)
+    joins = lambda: join(silent, mix, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png, back=not p.get("loops"), stand_png=stand_png, stand_to=film_line[0][0] if film_line else None)
+    out = joins()
     if joined:
         text = "\n".join(u["text"] for u in said); lost = CF.missed(out, voices, said)
         return out, said, text, sorted({*lost, *(chk["bad_lines"] if chk and chk["fail"] else ())}), STR.seen({"path": out}, text, ep)[0]
@@ -2553,6 +2554,14 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     lost = CF.missed(out, voices, said)
     if chk and chk["fail"]: lost = sorted(set(lost) | set(chk["bad_lines"]))
     size = _shape(out); wrong = bad or ("" if size == f"{SIZE[0]},{SIZE[1]}" else f"its picture is {size or 'not read'}, not upright")
+    from whatifs import badsecond as BAD, remake as RE
+    if BAD.on() and (lost or BAD.SHORT_WRONG.search(wrong)):      # one more go at what is wrong, for nothing, before it is held (cell COVER_OVER_ON)
+        if lost: BAD.louder(mix, voices, said, lost); RE.note(ep, "its unheard lines mixed once more")
+        if BAD.SHORT_WRONG.search(wrong):
+            BAD.redraw({"id": ep}, wd, silent, total, wrong); RE.note(ep, "drawn once more by our own movement"); SF._store({"id": ep}, "silent", wd, [n for n in sorted(os.listdir(wd)) if n.startswith("silent.mp4") and os.path.isfile(os.path.join(wd, n))])      # with where its faces stand
+        out = joins(); bad, found = STR.seen({"path": out}, text, ep); size = _shape(out)
+        wrong = bad or ("" if size == f"{SIZE[0]},{SIZE[1]}" else f"its picture is {size or 'not read'}, not upright")
+        chk = VH.check_file(out, voices, said); lost = sorted(set(CF.missed(out, voices, said)) | set(chk["bad_lines"] if chk and chk["fail"] else ()))
     gf = STR.gate(ep, "short_file", [("story_film", wrong, found, "an upright film of a story's length that moves and does not end in the dark"),
                                       ("story_sound", f"lines {lost} are not heard in the file ({chk['line']})" if lost and chk else f"lines {lost} are not heard in the file" if lost else "", "every line is heard", "every spoken line is heard")])
     DOOR.record_stills(ep, "void", {"why": "NOT CHECKED: drawn by our stage, no model looked at these stills", "judge_looks": True, "long": lid})      # nobody looked, so no pass is written: the door's paid judge looks at the figures too
@@ -2569,4 +2578,9 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
         reviewed = sum(1 for r in SH._rows() if not SH._unmade(r) and not SH._kept(r))
         rec.update(SH._hand_over(rec, {"title": title, "beats": [{"line": u["text"]} for u in said]}, out, cov, reviewed, now, gates=(g, gf)))
     done = {"id": ep, "path": out, "status": rec.get("status"), "seconds": rec["sec"]}
-    return _closed(lid, st, p, now, {"ok": False, "why": "its finished file did not pass: held for him, not posted", **done} if held else {"ok": True, **done}, failed=held, wd=wd)      # a held scene is no success of the day and never counts among the film's made scenes
+    said_ = _closed(lid, st, p, now, {"ok": False, "why": "its finished file did not pass: held for him, not posted", **done} if held else {"ok": True, **done}, failed=held, wd=wd)      # a held scene is no success of the day and never counts among the film's made scenes
+    if held and BAD.on() and sum(1 for x in _state(lid)["made"] if x.get("failed") and str(x.get("at"))[:10] == iso(now)[:10]) < SCENES_TRIED:      # its place goes the same day to the next best scene of the film
+        try:
+            if (nxt := _run(lid, now + dt.timedelta(seconds=1))).get("ok"): return nxt      # a second later: a Short is named after its second
+        except Exception as x: log(f"scene of {lid}: no other scene took the held one's place today ({type(x).__name__}: {scrub(x)[:100]})", "WARN", lid)
+    return said_

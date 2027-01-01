@@ -981,6 +981,22 @@ def _second_look(path, t, still, what, fid, d, k, again, painted=False):
     except Exception as e: log(f"comic check: {fid}: a second look was not made ({scrub(str(e))[:100]})", "WARN", fid)
     return None
 
+COVERED_Q = ("These are stretches of one drawn comic film, one after another, with their sound, {s} s in all. Looks said of them before they were covered: '{what}'. Is any of that still there, or anything else broken? "
+             'Name ONLY what is broken, and at which second of THIS file. Answer ONLY with this JSON: {{"broken": [{{"second": 0, "what": "<a few words>"}}]}}; an empty list when nothing is.')
+
+def covered_look(path, what, fid, seconds, again=None, painted=False):
+    """The one small look at the covered stretches of a film, joined (badsecond): the seconds of what is still broken, [] = nothing; None = nobody could look."""
+    from whatifs import governor as G
+    try:
+        need = watch_inr(seconds)
+        if not (float(G.production_room_inr()) >= need and (SURE_ROOM is None or SURE_ROOM(need))): return None
+        road = again or (lambda s, prompt, ep: _watch(s, prompt, seconds, ep))
+        for _try in range(2):
+            broken = read_look(road(path, _named(COVERED_Q, painted).format(s=f"{seconds:.0f}", what=what), fid), "second", seconds + 1)
+            if broken is not None: return [t for t, _w in broken]
+    except Exception as e: log(f"comic check: {fid}: its covered stretches were not looked at ({scrub(str(e))[:100]})", "WARN", fid)
+    return None
+
 def sure(path, found, fid, seconds, again=None, painted=False):
     """The faults of the looks that may hold the film: a grave one, unless a closer second look says it is not there (31 Dec 2026). Unreadable = asked once more; where no answer came, the other reader is asked once;
     where nobody could look again it HOLDS (orders 766 and 768). A lesser one seen twice holds nothing and goes into the lesson book; where a grave one holds, the lesser ones seen twice go along to the mend.

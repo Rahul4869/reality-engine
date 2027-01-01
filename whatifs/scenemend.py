@@ -202,7 +202,7 @@ def tidy(now=None):
             st = SC._state(str(r.get("id"))); went = False
             for x in st["made"]:
                 if not isinstance(x.get("kept"), dict): continue
-                spoken = any(v.get("status") in ("pass", "fail") for v in DOOR._rows(x["ep"], DOOR.VERDICT)); at = parse_iso(x.get("at"))
+                spoken = any(v.get("status") in ("pass", "fail", DOOR.COVERED) for v in DOOR._rows(x["ep"], DOOR.VERDICT)); at = parse_iso(x.get("at"))
                 if spoken or at and (now - at).days >= KEPT_D: SF.clean(x["ep"]); x.pop("kept"); gone += 1; went = True
             if went: SC._keep(str(r.get("id")), st, now)
         except Exception as x: log(f"scene Shorts: a kept picture was not cleared away ({type(x).__name__}: {scrub(x)[:100]})", "WARN")
