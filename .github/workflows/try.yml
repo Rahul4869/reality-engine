@@ -1,0 +1,37 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p out fonts; export WI_FAKE=1 PYTHONUTF8=1; echo aW1wb3J0IGRhdGV0aW1lIGFzIGR0CmZyb20gd2hhdGlmcyBpbXBvcnQgY29taWNmaWxtIGFzIENGLCBjb3JlLCBmbG93cGxhbiBhcyBGUCwgZ292ZXJub3IgYXMgRywgcGFpbnRhbGl2ZSBhcyBQQSwgc2NlbmVjdXQgYXMgU0MsIHNob3J0czIgYXMgU0gKZnJvbSB0ZXN0cy50ZXN0X293bm1vbmV5XzJqYW4gaW1wb3J0IG93bgpmcm9tIHRlc3RzLnRlc3RfZmlsbXNmaXJzdF8xamFuIGltcG9ydCBqYW4sIG1vbnRoCmZyb20gdGVzdHMudGVzdF9mYWN0cyBpbXBvcnQgcGF5LCBwYXBlcgpVID0gZHQudGltZXpvbmUudXRjCmRlZiB0ZXN0X3oob3duLCBzZXR0aW5nLCBtb25rZXlwYXRjaCk6CiAgICBmb3IgaywgdiBpbiAoKCJDT01JQ19GSUxNU19NT05USCIsICIyNSIpLCAoIkNPTUlDX1dFRUtfRklSU1QiLCAiNiIpLCAoIkNPTUlDX1dFRUtfVEhFTiIsICI3IiksICgiQ09NSUNfS0VFUF9JTlIiLCAiIiksICgiQ09NSUNfRklMTV9NQVhfSU5SIiwgIjE1MDAiKSk6IHNldHRpbmcoaywgdikKICAgIG91dCA9IG9wZW4oIm91dC9tb25leS50eHQiLCAidyIpCiAgICBkZWYgc2F5KG5vdywgdGFnLCBvd2VkKToKICAgICAgICBtb25rZXlwYXRjaC5zZXRhdHRyKFNDLCAiX2ZpcnN0X293ZWQiLCBsYW1iZGEgbjogb3dlZCkKICAgICAgICBvd25bMF0gPSBub3c7IGNvcmUuX2Jhc2VbInYiXSA9IE5vbmU7IG4sIGZpcnN0cywgX20sIF9pLCBvdmVyID0gU0MuX2FmdGVyX2ZpcnN0cyhub3cpOyByZXMgPSBHLnJlc2VydmVfbGVmdF9pbnIobm93KQogICAgICAgIG91dC53cml0ZShmIntub3c6JWQgJWJ9IHt0YWd9IG93ZWQge293ZWR9OiBmaWxtcyB7bn0gKG5vIHBhY2Uge0cubG9uZ19rZXB0KG5vdywgcGFjZT1GYWxzZSl9KSBwcmljZSB7Ry5sb25nX3ByaWNlKCk6LjBmfSBrZWVwIHtHLmxvbmdfa2VlcF9pbnIobik6LjBmfSByb29tIHtHLmZpbG1fcm9vbV9pbnIobm93PW5vdyk6LjBmfSByZXNlcnZlIHtyZXM6LjBmfSBvdmVyIHtvdmVyOi4wZn0gc2hvcnQge0ZQLnNob3J0X2lucigpOi4wZn0gYXNrcyB7Ry5maWxtX3Nob3J0X2lucigpOi4wZn0gLT4gc2Vjb25kIFNob3J0IHtvdmVyICsgRlAuc2hvcnRfaW5yKCkgPj0gMH07IGRvb3Ige1NILl9idWRnZXRfb2soNiwgbm93LCBmcmVlPVRydWUpfVxuIik7IG91dC5mbHVzaCgpCiAgICBmb3IgY29zdCBpbiAoNDgwLjAsIDU2MC4wKToKICAgICAgICBjb3JlLnN0b3JlKCkucm93cygiQ29zdF9Mb2ciKS5jbGVhcigpIGlmIGlzaW5zdGFuY2UoY29yZS5zdG9yZSgpLnJvd3MoIkNvc3RfTG9nIiksIGxpc3QpIGVsc2UgTm9uZQogICAgICAgIG1hZGUgPSAwOyBwYXkoIiIsIDE0MDAuMCwgZHQuZGF0ZXRpbWUoMjAyNywgMSwgMiwgdHppbmZvPVUpKSBpZiBjb3N0ID09IDQ4MC4wIGVsc2UgTm9uZQogICAgICAgIGZvciBkYXkgaW4gcmFuZ2UoMiwgMzIpOgogICAgICAgICAgICBub3cgPSBkdC5kYXRldGltZSgyMDI3LCAxLCBkYXksIDEyLCB0emluZm89VSk7IG93blswXSA9IG5vdwogICAgICAgICAgICBpZiBHLmxvbmdfa2VwdChub3cpID4gMCBhbmQgbWFkZSA8IDI1OiBtYWRlICs9IDE7IGZpZCA9IGYiRntpbnQoY29zdCl9e2RheTowMmR9IjsgcGF5KGZpZCwgY29zdCwgbm93KTsgcGFwZXIoZmlkLCBub3cpCiAgICAgICAgICAgIHBheShmIlNIe2RheX0iLCA2LjAsIG5vdykKICAgICAgICAgICAgZm9yIG93ZWQgaW4gKCgwLCAyKSBpZiBkYXkgJSAzID09IDAgZWxzZSAoMCwpKTogc2F5KG5vdywgZiJjb3N0IHtjb3N0Oi4wZn0gbWFkZSB7bWFkZX0iLCBvd2VkKQogICAgICAgIGJyZWFrCg== | base64 -d > tests/test_zz_money.py; python -m pytest -q --tb=short tests/test_zz_money.py > out/t.txt 2>&1; tail -30 out/t.txt'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
