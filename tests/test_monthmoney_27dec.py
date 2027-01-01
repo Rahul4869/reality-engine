@@ -207,7 +207,7 @@ def test_the_table_in_docs_is_made_by_the_code(setting, monkeypatch):
     assert os.path.exists(path)
     text = open(path, encoding="utf-8").read()
     assert text == GEN.render_month_money()                                                         # stale by one rupee in code = red here
-    for must in ("14,750", "8 long films", "Shorts, each staged anew", "painted", "WhatsApp"):      # K38d: the page counts the plan that runs
+    for must in ("14,750", "9 long films", "Shorts, each staged anew", "painted", "WhatsApp"):      # K38d: the page counts the plan that runs
         assert must in text, must
 
 
@@ -257,7 +257,7 @@ def test_the_page_counts_the_shorts_that_really_run_on_the_start_day():
     text = GEN.render_month_money()
     assert "with the cells of the start day" in text
     assert "a Short that is a scene of a long film drawn again" in text
-    assert "At the top the plan stands with 8 long films and 8 Shorts" in text and "| left under the top | | -" not in text      # K38d: the planner's own count, never over the top
+    assert "At the top the plan stands with 9 long films and 0 Shorts" in text and "| left under the top | | -" not in text      # K38d: the planner's own count, never over the top; a ninth long film comes before the Shorts since a page holds six pictures (1 Jan 2027)
 
 
 def test_no_line_of_a_three_d_short_is_on_the_page_then(setting):
