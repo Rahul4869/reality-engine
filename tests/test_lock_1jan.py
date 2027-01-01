@@ -88,3 +88,22 @@ def test_the_speech_reader_hears_two_seconds_of_speech():
     from whatifs import voiceheard as VH
     words = [VH._norm(w) for _a, _b, w in VH._whisper_words(SPOKEN) or []]; want = [VH._norm(w) for w in L.SAID.split()]
     assert sum(w in words for w in want) >= len(want) - 2, f"heard {words}"
+
+
+# JOB 114 item 1: every job of every workflow installs what its own Python imports, at the version of the list
+def test_every_job_installs_what_its_python_imports():
+    """Read from the workflows and the code: the files a job runs (imports inside functions too), the top imports of every module of ours they load (the late ones too where
+    the job installs the whole film's list). 1 Jan 2027: the reader job had faster-whisper and no pillow or cv2, and tests/conftest.py loads every module of ours."""
+    assert len(L.jobs()) > 45 and L.unmet() == []
+
+
+def test_what_a_job_needs_is_read_from_the_code(tmp_path):
+    """The reading itself, on invented files: an import inside a function of the file a job runs counts, one inside a function of a module it loads does not (unless the
+    job installs the whole list), one inside a try does not (a machine without it is quiet), the rented machines' side of a file does not."""
+    job = {"steps": [{"run": 'pip install -q "numpy>=1.26,<2.1" pytest --constraint=constraints.txt\npython -m whatifs.cli tick\npython tools/lock.py hear x.wav\npython -m pytest -q tests/test_lock_1jan.py'}]}
+    assert L.gives(job) >= {"numpy", "pytest", "packaging"} and "cv2" not in L.gives(job)
+    e = L.entries(job); assert ("cli", "tick") in e and "tools/lock.py" in e and "tests/conftest.py" in e and "tests/test_lock_1jan.py" in e
+    src = "import os\nimport cv2\ndef f():\n    import torch\ntry:\n    import kokoro\nexcept ImportError: pass\nif __package__: modal = None\nelse: import modal\n"
+    got = {n: (late, g) for n, late, g, _l in L._imports(src, "whatifs/x.py")}; assert got["cv2"] == (False, False) and got["torch"] == (True, False) and got["kokoro"][1] and "modal" not in got
+    assert "faster_whisper" not in L.needs(["whatifs/voiceheard.py"], deep=True)      # its one import stands in a try: no reader is no fault
+    assert {"PIL", "cv2"} <= set(L.needs(["tests/conftest.py"]))      # conftest loads every module of ours, one by one
