@@ -1,10 +1,10 @@
-"""Weekly YouTube autocomplete suggestions for what-if wishes, kept on tab Stories. See docs/CURRENT/SYSTEM.md."""
+"""Daily YouTube autocomplete suggestions for what-if wishes, kept on tab Stories. See docs/CURRENT/SYSTEM.md."""
 import datetime as dt, json, re, time
 import requests
 from whatifs import core
 
 KIND, ROW, URL = "typedwords", "TW", "https://suggestqueries.google.com/complete/search"
-WEEK_D, KEEP_D, MAX, TIMEOUT_S, WAIT_S = 7, 21, 60, 8, 2
+WEEK_D, KEEP_D, MAX, TIMEOUT_S, WAIT_S = 1, 21, 60, 8, 2
 STARTS = ("what if you could", "what if you had", "what if you were", "what if you became", "what if you woke up",
           "what if you never", "what if your", "what if everyone", "what if nobody", "what if time", "what if animals", "what if one")
 _WORD = re.compile(r"^[a-z]+(?: [a-z]+){3,13}$")

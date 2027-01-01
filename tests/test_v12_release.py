@@ -105,11 +105,12 @@ def test_a_file_fits_a_platform_or_the_reason_is_named():
     assert all(REL.fit(p, ok, small=False) == [] for p in REL.PLATFORMS) and all(REL.fit(p, dict(ok, sec=3.0), small=False) == [] for p in REL.PLATFORMS)
     assert REL.fit("youtube", dict(ok, sec=180.0), small=False) == [] and "over the 180 s" in REL.fit("youtube", dict(ok, sec=181.0), small=False)[0]
     assert "long video" in REL.fit("youtube", dict(ok, w=1920, h=1080), small=False)[0] and REL.fit("youtube", dict(ok, w=1080, h=1080), small=False) == []      # square is a Short too
-    assert REL.fit("facebook", dict(ok, sec=90.0), small=False) == [] and "3 to 90 s" in REL.fit("facebook", dict(ok, sec=90.5), small=False)[0] and REL.fit("facebook", dict(ok, sec=2.9), small=False)
+    assert REL.fit("facebook", dict(ok, sec=90.0), small=False) == [] and REL.fit("facebook", dict(ok, sec=90.5), small=False) == [] and REL.fit("facebook", dict(ok, sec=2.9), small=False)      # K65: over 90 s fits too (a page video)
+    assert REL.fit("facebook", dict(ok, sec=float(REL.FB_VIDEO_MAX_S)), small=False) == [] and f"3 s to {REL.FB_VIDEO_MAX_S // 60} min" in REL.fit("facebook", dict(ok, sec=REL.FB_VIDEO_MAX_S + 1.0), small=False)[0]
     assert "under Facebook's 540 x 960" in REL.fit("facebook", dict(ok, w=539, h=958), small=False)[0] and "not upright" in REL.fit("facebook", dict(ok, w=1080, h=1080), small=False)[0]
     assert REL.fit("facebook", dict(ok, fps=23.0), small=False) and REL.fit("facebook", dict(ok, fps=24.0), small=False) == []
     assert REL.fit("instagram", dict(ok, sec=2.0), small=False) and REL.fit("instagram", dict(ok, w=1921), small=False) and REL.fit("instagram", dict(ok, fps=22.0), small=False)
-    assert REL.fit("instagram", dict(ok, sec=95.0), small=False) == []                                   # 95 s goes to Instagram and YouTube - and not to Facebook
+    assert REL.fit("instagram", dict(ok, sec=95.0), small=False) == []                                   # 95 s goes to Instagram, YouTube and Facebook (as a page video)
     small = {"w": 360, "h": 640, "sec": 22.0, "fps": 30.0}
     assert REL.fit("facebook", small, small=True) == [] and REL.fit("facebook", small, small=False)      # the rehearsal's third-size file meets the same limits as a full-size one
     assert REL.fit("youtube", {"w": 0, "h": 0, "sec": 0, "fps": 0}) == ["the file could not be measured"] and REL.fit("tiktok", ok)
@@ -352,12 +353,14 @@ def test_a_reel_that_instagram_refuses_with_its_cover_image_goes_up_on_the_promi
     assert json.loads(s["trial_params"])["graduation_strategy"] == "SS_PERFORMANCE" and s["audio_name"] == core.channel_name()      # everything else of the Reel is as it was
 
 # ------------------------------------------------------------------ 12. a file that does not fit a platform, a platform that is not connected, the switches
-def test_a_file_over_90_seconds_is_not_sent_to_facebook_and_never_cut_and_a_missing_meta_connection_is_no_fault(monkeypatch, setting):
-    n = _count(monkeypatch); real = REL.probe; monkeypatch.setattr(REL, "probe", lambda p: dict(real(p), sec=95.0))
+def test_a_file_over_what_facebook_takes_is_not_sent_to_facebook_and_never_cut_and_a_missing_meta_connection_is_no_fault(monkeypatch, setting):
+    """K65: over 90 s Facebook takes the file as a page video; only a file over FB_VIDEO_MAX_S is refused. The ceiling is lowered to 60 s here (the
+    others' limits still hold the 95 s file), so the refusal is reached without a file of four hours that YouTube and Instagram would refuse too."""
+    n = _count(monkeypatch); real = REL.probe; monkeypatch.setattr(REL, "probe", lambda p: dict(real(p), sec=95.0)); monkeypatch.setattr(REL, "FB_VIDEO_MAX_S", 60)
     _short(monkeypatch, setting, "SHREL20"); rec = _recs("SHREL20")
-    assert rec["facebook"]["state"] == REL.SKIPPED and "3 to 90 s" in rec["facebook"]["note"] and n == {"youtube": 1, "instagram": 1, "facebook": 0} and not _row("SHREL20")["fb"]
-    ev = _led("SHREL20")[0]; assert ev["status"] == "PASS" and "Facebook Reels: not sent (95 s is outside the 3 to 90 s" in ev["evidence"]
-    monkeypatch.setattr(REL, "probe", real); setting("META_ON", "FALSE"); _bench("What if rain fell upward?")
+    assert rec["facebook"]["state"] == REL.SKIPPED and "3 s to 1 min" in rec["facebook"]["note"] and n == {"youtube": 1, "instagram": 1, "facebook": 0} and not _row("SHREL20")["fb"]
+    ev = _led("SHREL20")[0]; assert ev["status"] == "PASS" and "Facebook Reels: not sent (95 s is outside the 3 s to 1 min Facebook takes" in ev["evidence"]
+    monkeypatch.setattr(REL, "probe", real); monkeypatch.setattr(REL, "FB_VIDEO_MAX_S", 14400); setting("META_ON", "FALSE"); _bench("What if rain fell upward?")
     r = SH.run(force=True, now=NOW + 48 * H, episode_id="SHREL21"); rec = _recs("SHREL21")
     assert r["status"] == "POSTED" and rec["instagram"]["state"] == REL.OFF and rec["facebook"]["state"] == REL.OFF and n == {"youtube": 2, "instagram": 1, "facebook": 0}
     ev = _led("SHREL21")[0]; assert ev["status"] == "PASS" and ev["evidence"].count("not connected") == 2

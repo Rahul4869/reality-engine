@@ -243,12 +243,15 @@ def test_c3_a_long_film_makes_no_cutdown_reels_so_no_flood_can_come_from_it():
 def test_c5_a_short_is_never_only_an_advert_and_its_description_links_the_long_film_once(monkeypatch):
     from whatifs import scenecut as SC
     monkeypatch.setattr(SC, "long_of", lambda r: "VIDLONG1"); monkeypatch.setattr(SEO, "long_named", lambda v, *a, **k: SEO.named_line("Mina and the Harbour") if v == "VIDLONG1" else "")
+    monkeypatch.setattr(SC, "scene_of", lambda r: "LONG1")
+    core.store().append("Specials", [{"ts": core.iso(core.now_utc()), "id": "LONG1", "kind": "setfilm", "title": "Mina and the tide", "yt_id": "VIDLONG1", "status": "POSTED"}])
     story = {"id": "SHSC1", "kind": "short", "slate": "story:X1", "title": "Mina and the tide",
              "script": "Mina counted the tide.\nThe harbour bell rang twice.\nWould you wait?"}
     t = REL.texts(story)
     assert t["youtube"]["description"].count("Full film on this channel: Mina and the Harbour") == 1 and "youtu.be" not in t["youtube"]["description"]      # 1 Jan 2027: an address is dead under a Short
     assert "youtu.be" not in t["instagram"]["caption"] and REL.text_issues("instagram", t["instagram"]["caption"]) == []
-    assert t["facebook"]["description"].count("Full story: https://youtu.be/VIDLONG1") == 1
+    assert "youtu.be" not in t["facebook"]["description"] and t["facebook"]["description"].count("The full film is on YouTube: Mina and the tide") == 1      # K65: no YouTube link in any Facebook text
+    assert REL.text_issues("facebook", t["facebook"]["description"]) == []
     assert REL.text_issues("youtube", t["youtube"]["description"]) == []    # the one full-story line is ours; no ask, no other link
     science = {"id": "SHSCI1", "kind": "short", "title": "The Day the Moon Left", "format": "S1",
                "script": "The Moon just left. You felt it in your knees.\nThe sea goes quiet."}

@@ -116,6 +116,18 @@ def terms_for(row, title=None, hook=None, words=None, n=TERMS_MAX):
     except Exception as e:
         log(f"the search terms were not read: {scrub(e)[:100]}", "WARN"); return []
 
+def film_line(row):
+    """K65: the one line of a scene Short's Facebook text that leads to its long film, never a YouTube link: 'Full film: <permalink>' when the film stands on our page (its release record), else 'The full film is on YouTube: <title>'; None for a Short without a long film. Links to Facebook are not counted by Meta (help page 1929252614431792: 8 outside links a month)."""
+    from whatifs import release as REL, scenecut as SC
+    lid = SC.scene_of(row)
+    if not lid or not SC.long_of(row): return None
+    for r in REL.records(lid):
+        if r.get("kind") == "film" and r.get("platform") == "facebook" and r.get("state") == REL.DONE:
+            link = str((REL._js(r.get("sent"), {}) or {}).get("permalink") or "").strip()
+            if re.fullmatch(r"https://\S+", link): return f"Full film: {link}"
+    t = next((" ".join(str(x.get("title") or "").split()) for x in store().rows("Specials") if str(x.get("id")) == lid), "")
+    return f"The full film is on YouTube: {t}" if t else None
+
 def texts(row, title, hook, two):
     """release.texts for a story: no science word, no line about a law of nature, category 24, the typed twin once."""
     from whatifs import release as REL
@@ -131,8 +143,8 @@ def texts(row, title, hook, two):
     said = said or None; yt = " ".join(marks(REL.LIMITS["youtube"]))
     tags = ([typed] if typed else []) + [t.lstrip("#") for t in marks(8)] + ["what if"] + REL.search_phrases({"title": title, "subject": (words or [""])[0]}) + words
     from whatifs import scenecut as SC
-    vid = SC.long_of(row); full = f"Full story: https://youtu.be/{vid}" if vid else None      # a scene of a long film leads to it, never to another; on Facebook by its address
-    named = (long_named(vid) or None) if vid else None      # on YouTube by its name: an address in a Short's description is dead there
+    vid = SC.long_of(row); named = (long_named(vid) or None) if vid else None      # a scene of a long film leads to it, never to another; on YouTube by its name: an address in a Short's description is dead there
+    fb_full = film_line(row)      # K65: Facebook never carries a YouTube link
     ig_line = None
     try: ig_line = SC.ig_search_line(row) or None      # 28 Dec 2026: Instagram has no link in a caption, so one scene in two names the long film to search for, only while search really finds it
     except Exception as e: log(f"the Instagram search line was not read ({scrub(e)[:100]}): no line", "WARN"); ig_line = None
@@ -149,7 +161,7 @@ def texts(row, title, hook, two):
     again = None if _plain(title) == _plain(hook) else title      # with no hook of its own the hook IS the title: said once
     return {"youtube": {"title": core.whole_words(title, 100), "description": desc, "tags": yt_tags, "category": CATEGORY},
             "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, ig_line, "", again, how, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
-            "facebook": {"description": under(row, "\n".join(x for x in (title, hook if again else None, full, how, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
+            "facebook": {"description": under(row, "\n".join(x for x in (title, hook if again else None, fb_full, how, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
 
 def line_verdict(rows, now=None):
     """The Instagram search line's verdict (scenecut.line_verdict): True = it stops."""

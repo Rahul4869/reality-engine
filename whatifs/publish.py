@@ -1443,6 +1443,7 @@ def reel_out(platform, box):
     def ask(what, **q):
         j = requests.get(gv() + what, headers=MH(), params=q, timeout=30).json(); MK.check_reply(j); return j      # a refused key waits for a new one, the container stays on record
     if platform == "instagram" and box.get("waiting"): return _reel_waiting(box, at, ask)
+    if FAKE and platform == "facebook" and _fake_get("facebook", cid).get("page_video"): return cid if (_fake_get("facebook", cid).get("sent") or {}).get("video_state") == "PUBLISHED" else ""      # K65: the offline page
     try:
         if platform == "instagram":
             said = ask(cid, fields="status_code").get("status_code"); no = said in ("ERROR", "EXPIRED") or (said == "FINISHED" and late)
@@ -1577,10 +1578,10 @@ def ig_reel_params(caption, cover_url=None, thumb_offset_ms=None, audio_name="",
     return base
 
 IG_GRADUATION = ("MANUAL", "SS_PERFORMANCE")      # JOB 24 part C: the two graduation strategies of a Trial Reel Instagram takes (PLATFORM_FACTS, IG User Media reference)
-META_FILE = {"facebook": {"sec": (3, 90), "fps": (24, 60), "min": (540, 960), "upright": True},      # JOB 24 part C: the file limits Meta publishes
+META_FILE = {"facebook": {"sec": (3, 14400), "reel_sec": (3, 90), "fps": (24, 60), "min": (540, 960), "upright": True},      # JOB 24 part C: the file limits Meta publishes
              "instagram": {"sec": (3, 900), "fps": (23, 60), "max_w": 1920}}                         # (PLATFORM_FACTS; Facebook Reels guide, Instagram media reference)
 
-def _meta_refusal(platform, params=None, video_path=None):
+def _meta_refusal(platform, params=None, video_path=None, reel=True):
     """JOB 24 part C: THE OFFLINE STAND-IN REFUSES AS META DOES - the reason Instagram or Facebook would give for these parameters or this file ("" =
     taken): a graduation strategy Instagram does not take, a file outside the limits Meta publishes (measured on the file; the rehearsal's third-size
     render counts three times, as release.fit counts it). It never asks release.fit: it reads what is sent."""
@@ -1595,7 +1596,8 @@ def _meta_refusal(platform, params=None, video_path=None):
         lim, p = META_FILE[platform], probe(str(video_path)); k = 3 if SMALL else 1
         w, h, sec, fps = int(p.get("w") or 0) * k, int(p.get("h") or 0) * k, float(p.get("sec") or 0), float(p.get("fps") or 0)
         if w <= 0 or h <= 0 or sec <= 0: return ""                                                    # nothing measured, nothing judged: no recorded limit is about an unreadable file
-        if not lim["sec"][0] <= sec <= lim["sec"][1]: return f"the video is {sec:g} s, outside {lim['sec'][0]} to {lim['sec'][1]} s"
+        rs = lim["reel_sec"] if reel and "reel_sec" in lim else lim["sec"]      # K65: a Reel is 3 to 90 s; a page video (fb_video) is longer
+        if not rs[0] <= sec <= rs[1]: return f"the video is {sec:g} s, outside {rs[0]} to {rs[1]} s"
         if not lim["fps"][0] <= fps <= lim["fps"][1]: return f"the video is {fps:g} frames a second, outside {lim['fps'][0]} to {lim['fps'][1]}"
         if lim.get("upright") and h <= w: return f"the video is {w} x {h}: a Reel is upright"
         if lim.get("min") and (w < lim["min"][0] or h < lim["min"][1]): return f"the video is {w} x {h}, under {lim['min'][0]} x {lim['min'][1]}"
@@ -1742,6 +1744,7 @@ def fb_read(vid):
         p = _fake_get("facebook", vid).get("sent") or {}
         if not p: return {}
         out = {"description": p.get("description"), "published": p.get("video_state") == "PUBLISHED"}
+        if _fake_get("facebook", vid).get("page_video"): out["permalink"] = "https://example.invalid/page/videos/" + str(vid)
         out.update(_fault("facebook", "drift") or {}); return out
     try:
         r = requests.get(gv() + str(vid), headers=MH(), params={"fields": "status,description,length,permalink_url"}, timeout=30).json()
@@ -1789,6 +1792,118 @@ def fb_reel(video_url, description, video_path=None, url_fn=None, ref=None, befo
     if not ok and not reel_out("facebook", box): raise RuntimeError(f"FB finish: {f}")
     _fb_wait(vid)
     return vid
+
+FB_CHUNK_TRIES = 3      # K65: how often one piece of a page video is sent again before the upload is given up
+
+def fb_video_finish(title, description, vsession, ai=None):
+    """K65: the parameters of the call that finishes and publishes a Facebook page video, built WITHOUT a network call (ai as in fb_reel_finish)."""
+    return {**({"is_ai_generated": "true"} if (S("META_AI_LABEL_ON", bool) if ai is None else ai) else {}), "upload_phase": "finish", "upload_session_id": vsession,
+            "title": whole_words(title, 100), "description": whole_text(description, 2000)}
+
+def fb_video(path, title, description, cover=None, ref=None, before=None):
+    """K65: a whole film (or an upright video over 90 s) as an ordinary Facebook PAGE VIDEO, in pieces: POST /{page}/videos on graph-video.facebook.com with
+    upload_phase=start (file_size), transfer (the piece at start_offset, until Facebook says there is none left) and finish (title, description, thumb, AI label).
+    Returns the video's id. before(box) puts the video on record right before the finish call (reel_out then asks Facebook whether it is out); a finish that
+    does not answer is asked about, never sent twice. ref = what this video is: offline, the stand-in page keeps it under that id.
+    SOURCE: Meta's Graph API reference "Page Videos" (developers.facebook.com/docs/graph-api/reference/page/videos/) and its resumable upload
+    guide. Both answered 403 to a program on 1 Jan 2027 and could not be read here: the host, the three phases, the field names and the AI label on the finish call
+    are written from the Graph API as known and stand in docs/CURRENT/PLATFORM_FACTS.md as CONFIRM facts; a refusal is told in Meta's own words, never guessed around."""
+    from whatifs import meta_keys as MK
+    if FAKE:
+        if _fault("facebook", "make_fail"): raise RuntimeError("FB video start: offline fault")
+        why = _meta_refusal("facebook", None, path, reel=False)                                            # refused as Facebook refuses it
+        if why: raise RuntimeError(f"FB video: {{'error': {{'message': '{why}'}}}} (offline stand-in)")
+        vid = "FAKE_FB" + (f"_{ref}" if ref else "_" + _digest(path))
+        if before: before({"container": vid, "at": iso(now_utc())})
+        sent = fb_video_finish(title, description, "FAKE_SESSION")
+        if "is_ai_generated" in sent and _fault("facebook", "ai_refused"):
+            said = "(#100) Invalid parameter: is_ai_generated is not available for this Page"
+            log(f"FB video: Meta refused the AI label: {said} - sent once more without it", "WARN"); del sent["is_ai_generated"]
+        _fake_put("facebook", vid, sent={"description": sent["description"], "title": sent["title"], "video_state": "PUBLISHED", **({"is_ai_generated": "true"} if "is_ai_generated" in sent else {})},
+                  page_video=True, title=sent["title"], cover=os.path.basename(str(cover)) if cover else "")
+        if _fault("facebook", "fail"): raise RuntimeError("FB video finish: offline fault (the video may be on the page)")
+        return vid
+    page = S("FB_PAGE_ID"); url = f"https://graph-video.facebook.com/{graph_version()}/{page}/videos"; size = os.path.getsize(path)
+    s = requests.post(url, headers=MH(), data={"upload_phase": "start", "file_size": size}, timeout=60).json()
+    MK.check_reply(s)
+    sess, vid = s.get("upload_session_id"), s.get("video_id")
+    if not sess or not vid: raise RuntimeError(f"FB video start: {scrub(s)[:200]}")
+    a, b = int(s.get("start_offset") or 0), int(s.get("end_offset") or 0)
+    with open(path, "rb") as f:
+        while a < b:
+            f.seek(a); piece = f.read(b - a)
+            for t in range(FB_CHUNK_TRIES):
+                try:
+                    r = requests.post(url, headers=MH(), data={"upload_phase": "transfer", "upload_session_id": sess, "start_offset": a},
+                                      files={"video_file_chunk": ("chunk", piece, "application/octet-stream")}, timeout=600).json(); MK.check_reply(r)
+                    if "start_offset" not in r: raise RuntimeError(f"FB video transfer: {scrub(r)[:200]}")
+                    break
+                except MK.Rejected: raise
+                except Exception as e:
+                    if t == FB_CHUNK_TRIES - 1: raise
+                    log(f"FB video piece at {a} not taken ({type(e).__name__}): sent again", "WARN"); time.sleep(5)
+            a, b = int(r["start_offset"]), int(r.get("end_offset") or 0)
+    box = {"container": str(vid), "at": iso(now_utc())}
+    if before: before(box)                                       # ONEPOST: as Facebook's Reel (fb_reel)
+    fin = fb_video_finish(title, description, sess)
+    def finish(fin):
+        try:
+            if cover and os.path.exists(str(cover)):
+                with open(cover, "rb") as cf: f = requests.post(url, headers=MH(), data=fin, files={"thumb": cf}, timeout=120).json()
+            else: f = requests.post(url, headers=MH(), data=fin, timeout=120).json()
+            return f, f.get("success")
+        except Exception as e: return type(e).__name__, False
+    f, ok = finish(fin)
+    said = str(((f or {}).get("error") or {}).get("message") or "") if isinstance(f, dict) else ""
+    if "is_ai_generated" in fin and "is_ai_generated" in said:                       # K65B: Meta refuses the AI label field: once more without it, never again
+        log(f"FB video: Meta refused the AI label: {scrub(said)[:200]} - sent once more without it", "WARN")
+        f, ok = finish({k: v for k, v in fin.items() if k != "is_ai_generated"})
+    MK.check_reply(f)
+    if not ok and not reel_out("facebook", box): raise RuntimeError(f"FB video finish: {scrub(f)[:300]}")
+    return str(vid)
+
+def fb_page_videos():
+    """K65: the videos on our Page as Facebook lists them: [{id, title, permalink}], newest first (GET /{page}/videos, fields id,title,permalink_url). A list that
+    cannot be read RAISES: the caller must not send a film because it could not look."""
+    if FAKE:
+        if _fault("facebook", "list"): raise RuntimeError("offline fault")
+        d = os.path.join(WORK, "_platform"); ids = [f[len("facebook_"):-len(".json")] for f in (sorted(os.listdir(d)) if os.path.isdir(d) else []) if f.startswith("facebook_") and f.endswith(".json")]
+        return [{"id": i, "title": r.get("title") or "", "permalink": "https://example.invalid/page/videos/" + i} for i in ids for r in [_fake_get("facebook", i)] if r.get("page_video")]
+    from whatifs import meta_keys as MK
+    j = requests.get(gv() + f"{S('FB_PAGE_ID')}/videos", headers=MH(), params={"fields": "id,title,permalink_url", "limit": 100, "type": "uploaded"}, timeout=30).json()
+    MK.check_reply(j)
+    if "data" not in j: raise RuntimeError(f"Facebook did not list the page's videos: {scrub(j)[:160]}")
+    return [{"id": str(v.get("id")), "title": v.get("title") or "", "permalink": ("https://www.facebook.com" + v["permalink_url"]) if str(v.get("permalink_url") or "").startswith("/") else v.get("permalink_url") or ""} for v in j["data"]]
+
+def fb_video_numbers(vid):
+    """K65: (views, seconds watched, "") of one page video of ours by the Video's insights (total_video_views, total_video_view_total_time in ms), or (None, None, why): never 0 for a number that could not be read.
+    Offline the fault facebook.numbers = (views, seconds) stands in; none = not counted yet."""
+    if FAKE or not vid:
+        n = _fault("facebook", "numbers"); return (n[0], n[1], "") if n else (None, None, NOT_YET)
+    try: r = requests.get(gv() + f"{vid}/video_insights", headers=MH(), params={"metric": "total_video_views,total_video_view_total_time"}, timeout=30).json()
+    except Exception as e: return None, None, f"Facebook did not answer: {scrub(e)[:120]}"
+    if r.get("error"): return None, None, f"Facebook refused it (code {r['error'].get('code')}): {scrub(r['error'].get('message'))[:160]}"
+    def one(name):
+        try: return int(next(x for x in r.get("data") or [] if x.get("name") == name)["values"][0]["value"])
+        except (StopIteration, KeyError, IndexError, TypeError, ValueError): return None
+    v, t = one("total_video_views"), one("total_video_view_total_time")
+    return (v, round(t / 1000) if t is not None else None, "") if v is not None or t is not None else (None, None, NOT_YET)
+
+FB_CAPTIONS_LOCALE = "en_US"
+def fb_captions(vid, srt_path):
+    """K74: our caption file under one page video of ours: POST /{video_id}/captions, captions_file named film.en_US.srt, default_locale en_US -> (True, "") or (False, why). Never raises.
+    A refusal is about the captions alone: it is not read as a refusal of the page's key (no meta_keys call). CONFIRM: Meta's page "Video Captions" contradicts itself about creating."""
+    name = f"film.{FB_CAPTIONS_LOCALE}.srt"
+    if FAKE:
+        said = _fault("facebook", "captions")
+        if said: return False, str(said)
+        _fake_put("facebook", vid, captions=name, captions_locale=FB_CAPTIONS_LOCALE)
+        return True, ""
+    try:
+        with open(srt_path, "rb") as f:
+            r = requests.post(gv() + f"{vid}/captions", headers=MH(), data={"default_locale": FB_CAPTIONS_LOCALE}, files={"captions_file": (name, f, "application/x-subrip")}, timeout=120).json()
+        return (True, "") if r.get("success") else (False, scrub((r.get("error") or {}).get("message") or r)[:160])
+    except Exception as e: return False, f"{type(e).__name__}: {scrub(e)[:120]}"
 
 def _fb_wait(vid, tries=60):
     """Wait until Facebook has fetched and processed the file, so the Drive link can be made private safely."""

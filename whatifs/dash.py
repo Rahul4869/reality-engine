@@ -403,6 +403,11 @@ def _health():
         ref = [r for r in store().rows("WA_Outbox") if r.get("status") == "refused_send" and str(r.get("ts") or "") >= since]
         if ref: out["wa_refused"] = " ".join(x for x in (out["wa_refused"], f"WhatsApp: Meta refused {len(ref)} message{'s' if len(ref) != 1 else ''} in 48 hours, the last at {_his_time(ref[-1].get('ts'))}. The e-mail and this dashboard carry every alarm.") if x)
     except Exception as e: log(f"dashboard health: the WhatsApp outbox could not be read ({type(e).__name__})", "WARN")
+    out["fb_wait"] = ""                                                   # K74: why the whole film waits for our Facebook page (release._fb_wait_note), said here and never by mail
+    try:
+        held = json.loads(S("FB_FILM_WAIT") or "{}")
+        if S("FB_FILM_ON", bool) and held.get("why"): out["fb_wait"] = f"The whole film waits for our Facebook page since {_his_time(held.get('since'))}: {held['why']}. YouTube goes on as before."
+    except Exception as e: log(f"dashboard health: the Facebook wait could not be read ({type(e).__name__})", "WARN")
     return out
 
 def _lab():

@@ -344,6 +344,8 @@ def reels(now):
         if LAD.order_followup(key, own[key], float(n or 0), mid, max(1, int(age)), now, line=line, where=f" on {REEL_NAMES[p]}", said=said): out.append(key); had.add(key)
     try: hand_reels(now)
     except Exception as e: log(f"the Reels posted by hand were not read: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
+    try: from whatifs import release as REL65; REL65.fb_film_numbers(now)      # K65: the views and watch time of our page videos, kept on their release row, never in YouTube's learning numbers
+    except Exception as e: log(f"the Facebook film numbers were not read: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     try: from whatifs import scenecut as SC; SC.ig_line_watch(now)      # 28 Dec 2026: the Instagram search line's verdict, read here once a week at most, where Instagram's plays are read anyway
     except Exception as e: log(f"the Instagram search line was not judged: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     return out

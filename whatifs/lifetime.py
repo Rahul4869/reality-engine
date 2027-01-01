@@ -57,6 +57,24 @@ def _sources(yt_id, t, now):
     for day, src, views, engaged in a.get("rows") or []: out.setdefault(str(src), []).append([(dt.date.fromisoformat(str(day)[:10]) - day0).days, int(views), int(engaged)])
     return out
 
+def next_door(yt_id, t, now, kind, get=None):
+    """K66, the wave board: ONE call: who sent viewers to our film since it went public, by one traffic source - kind "RELATED_VIDEO" gives {the video id of the film beside
+    which ours was suggested: views}, "YT_SEARCH" gives {the search words: views}. Our own channel's figures only; None = no answer."""
+    from whatifs import brain as BR
+    if core.FAKE and get is None:
+        from whatifs import fakes
+        return fakes.next_door(yt_id, kind)
+    from whatifs.publish import gheaders
+    if get is None:
+        import requests
+        get = requests.get
+    p = {"ids": "channel==MINE", "startDate": BR.pacific_date(t).isoformat(), "endDate": now.strftime("%Y-%m-%d"), "filters": f"video=={yt_id};insightTrafficSourceType=={kind}",
+         "dimensions": "insightTrafficSourceDetail", "metrics": "views", "sort": "-views", "maxResults": 25}
+    try: a = get("https://youtubeanalytics.googleapis.com/v2/reports", headers=gheaders(), params=p, timeout=30).json()
+    except Exception as e: log(f"lifetime: next door of {yt_id} was not read: {scrub(e)[:120]}", "WARN"); return None
+    if not isinstance(a, dict) or a.get("error"): return None
+    return {str(r[0]): int(_n(r[1])) for r in a.get("rows") or [] if isinstance(r, list) and len(r) > 1 and str(r[0])}
+
 def _points(yt_id, t, sec, turn, now, tease=0.0):
     """Row 26: ONE call: of 100 who began a Short, how many were there at its seconds 1, 3 and 5, at the story's turn (turn = its second, 0 = none known) and at its end, from YouTube's own watching curve (each point
     against its first, for who sees it twice counts twice): {"1", "3", "5": share, "turn": [second, share], "end": share}. {} = no answer; a point the film does not reach is not there."""

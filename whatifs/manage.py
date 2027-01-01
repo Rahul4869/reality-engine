@@ -802,6 +802,13 @@ def tick():
     try:                                                        # FOREVER 1 and row 24: running and nothing public for SILENCE_DAYS days = one urgent card with the reason, and a red job with what the steps above swallowed (so it stands after them)
         from whatifs import silence as SIL; SIL.tick()
     except Exception as x: log(f"the silence alarm skipped: {scrub(x)}", "WARN")
+    # K74: Facebook comes after every YouTube step of the tick: a post there that fails or hangs can neither stop one nor make one run again
+    try:                                                    # K65: the whole long film once on our Facebook page (22 hours after it went public), behind the public door; nothing in a pause
+        from whatifs import release as REL65; REL65.fb_film(now_utc())
+    except Exception as x: log(f"the Facebook film tick was skipped: {scrub(x)}", "WARN")
+    try:                                                    # K74: its caption file, once Facebook has taken the film
+        from whatifs import release as REL74; REL74.fb_film_captions(now_utc())
+    except Exception as x: log(f"the Facebook film captions were skipped: {scrub(x)}", "WARN")
     money_screen_fresh()
     try:                                                        # v9.4b: the dashboard snapshot (no-op until Cloudflare is set up)
         from whatifs import dash as DS
@@ -1258,6 +1265,12 @@ def learn():
     try:                                                         # UPDATE 1 U2: the small channels' watch - daily, paused or not, Rs 0 (about 2 YouTube quota units a channel)
         from whatifs import smallwatch as SWT; SWT.run()
     except Exception as x: log(f"the small channels' watch skipped: {scrub(x)}", "WARN")
+    try:                                                         # K74: may our Page key post? Asked of Meta once a day here, the one daily job that holds the app's key; the tick only reads the answer
+        from whatifs import release as REL74; REL74.fb_right_look()
+    except Exception as x: log(f"the right to post on Facebook was not asked: {type(x).__name__}", "INFO")
+    try:                                                         # K66: the wave board - daily, never in a pause; five searches, at most one small call, at most one idea a week
+        from whatifs import wave as WAVE; WAVE.run()
+    except Exception as x: log(f"the wave board skipped: {scrub(x)}", "WARN")
     try:                                                         # UPDATE 1 U5: cold start told once (at most once in 7 days); its row leaves when a Short passes the line
         from whatifs import coldstart as COLD; COLD.cold_tell()
     except Exception as x: log(f"cold start was not told: {scrub(x)}", "WARN")

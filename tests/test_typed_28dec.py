@@ -72,7 +72,7 @@ def test_week_keeps_clean_lowercase_lines_tagged_by_beginning(setting, monkeypat
     assert st["lines"] and all(set(x) == {"q", "line"} for x in st["lines"])
 
 
-def test_a_refused_reply_keeps_the_old_lines_for_seven_days(setting, monkeypatch):
+def test_a_refused_reply_keeps_the_old_lines_for_a_day(setting, monkeypatch):
     from whatifs import typed as T
     old = seed(setting, monkeypatch)
     calls, logs = [], []
@@ -82,9 +82,9 @@ def test_a_refused_reply_keeps_the_old_lines_for_seven_days(setting, monkeypatch
     week2 = NOW + dt.timedelta(days=8)
     T.week(week2, get=bad)
     assert T.lines() == old and len(calls) == 1 and len([x for x in logs if x[0] == "WARN"]) == 1
-    T.week(week2 + dt.timedelta(days=2), get=good_get(calls))
+    T.week(week2 + dt.timedelta(hours=23), get=good_get(calls))
     assert len(calls) == 1
-    T.week(week2 + dt.timedelta(days=7), get=good_get(calls))
+    T.week(week2 + dt.timedelta(days=1), get=good_get(calls))      # K66: WEEK_D is 1 - asked again the next day
     assert len(calls) == 13
 
 
@@ -103,16 +103,16 @@ def test_unreadable_or_dead_reply_keeps_the_old_lines(setting, monkeypatch, bad)
     assert T.lines() == old and len([x for x in logs if x[0] == "WARN"]) == 1
 
 
-def test_two_calls_in_one_week_ask_only_once(setting, monkeypatch):
+def test_two_calls_in_one_day_ask_only_once(setting, monkeypatch):
     from whatifs import typed as T
     calls = []
     setting("TYPED_WORDS_ON", "TRUE")
     monkeypatch.setattr(T.time, "sleep", lambda s: None)
     T.week(NOW, get=good_get(calls))
-    T.week(NOW + dt.timedelta(days=1), get=good_get(calls))
-    T.week(NOW + dt.timedelta(days=6), get=good_get(calls))
+    T.week(NOW + dt.timedelta(hours=6), get=good_get(calls))
+    T.week(NOW + dt.timedelta(hours=23, minutes=59), get=good_get(calls))
     assert len(calls) == 12
-    T.week(NOW + dt.timedelta(days=7), get=good_get(calls))
+    T.week(NOW + dt.timedelta(days=1), get=good_get(calls))      # K66: WEEK_D 7 -> 1
     assert len(calls) == 24
 
 

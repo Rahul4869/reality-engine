@@ -725,6 +725,33 @@ TYPED_WORDS = (
     "what if one door in your house led anywhere",
 )
 
+WAVE_TITLES = ("What If You Could Stop Time For One Hour", "What If You Had One Extra Day Every Week", "What If You Were Invisible For A Day",
+               "What If Your Reflection Stopped Copying You", "What If Everyone Could Hear Your Thoughts")
+
+def wave_api(path, params, now):
+    """K66: the wave board's offline YouTube: each search finds three long films of three channels, all far over the line; nothing is for children."""
+    import datetime as dt
+    p = dict(params or {})
+    if path == "search":
+        starts = ("what if you", "what if you had", "what if you were", "what if your", "what if everyone"); k = starts.index(p["q"]) if p.get("q") in starts else 0
+        return {"items": [{"id": {"videoId": f"fkwave{k}{n}xx"}, "snippet": {"channelId": f"UCfakewave{n:012d}", "title": WAVE_TITLES[k]}} for n in range(3)]}
+    if path == "videos":
+        ids = [i for i in str(p.get("id") or "").split(",") if i]
+        return {"items": [{"id": i, "snippet": {"channelId": f"UCfakewave{int(i[7]):012d}", "title": WAVE_TITLES[int(i[6])], "publishedAt": (now - dt.timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")},
+                           "statistics": {"viewCount": str(120_000 + 1000 * int(i[7]))}, "contentDetails": {"duration": "PT9M30S"}, "status": {"madeForKids": False}} for i in ids]}
+    if path == "channels":
+        return {"items": [{"id": c, "status": {"madeForKids": False}} for c in str(p.get("id") or "").split(",") if c]}
+    return {}
+
+def next_door(yt_id, kind):
+    """K66: our film's offline neighbours: one film of the board sent it 25 viewers, search 12."""
+    return {"fkwave00xx": 25, "fkwave41xx": 3} if kind == "RELATED_VIDEO" else {"what if you could stop time": 12}
+
+def _fake_wave(prompt):
+    """K66: the offline look puts every title under one wish of our own and gives one title of ours that tells none of them again."""
+    n = len(re.findall(r"(?m)^\d+\. ", prompt))
+    return json.dumps({"groups": [{"wish": "to have one more quiet day", "title": "What If You Kept One Morning Forever", "n": list(range(1, n + 1))}]} if n else {"groups": []})
+
 def _fake_comic_ideas(prompt):
     """JOB 75: MAKE ideas of the closed words allowed now, each answering one of the wishes given, a different batch for another brief."""
     from whatifs import comicidea as CI
@@ -815,6 +842,7 @@ def fake_reply(key, prompt):
     if key == "comic_openings_pick": return json.dumps({"stay": 1, "why": "it happens at once"})
     if key == "comic_ourkinds": return json.dumps({"best": ["only_you"], "worst": ["plain_love"]})
     if key == "comic_wish": return _fake_comic_wish(prompt)
+    if key == "comic_wave": return _fake_wave(prompt)
     if key == "comic_hookwords": return _fake_hookwords(prompt)
     if key == "comic_piecemarks": return _fake_piecemarks(prompt)
     if key == "sceneshort_stranger": return _fake_stranger(prompt)

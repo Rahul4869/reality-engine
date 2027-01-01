@@ -3909,16 +3909,22 @@ def publish_slot(now, but=""):
 
 OWED, OWED_AFTER_H = "comicowed", (2.0, 6.0, 24.0, 24.0, 48.0, 48.0)      # what YouTube refused of a film that is up, on tab Stories; asked again so many hours after each no, then one card
 
-def _captions(fid, vid, wd):
-    """Its own captions, from the clock of its voice (as a set's long film gets them); a handed-in film's are the ones handed in. True, or what YouTube answered."""
+def _srt(fid, wd):
+    """The film's caption file on this disk, from the clock of its voice; a handed-in film's is the one handed in, "" when none was. The one source for YouTube and our Facebook page."""
     from whatifs import publish as PUB
     if hf := _handfile(fid):
-        if not hf.get("srt"): return True
-        srt_path = os.path.join(wd, "handed.srt"); PUB.drive_download(str(hf["srt"]).removeprefix("drive:"), srt_path); return PUB.yt_captions(vid, srt_path)
+        if not hf.get("srt"): return ""
+        srt_path = os.path.join(wd, "handed.srt"); PUB.drive_download(str(hf["srt"]).removeprefix("drive:"), srt_path); return srt_path
     from whatifs import render as RN
     SF._back({"id": fid}, wd, "rec")
     with open(os.path.join(wd, "comic.json"), encoding="utf-8") as f: rec = json.load(f)
-    return PUB.yt_captions(vid, RN.srt({"units": line_units(rec["lines"], rec["clock"])}, os.path.join(wd, "words.srt")))
+    return RN.srt({"units": line_units(rec["lines"], rec["clock"])}, os.path.join(wd, "words.srt"))
+
+def _captions(fid, vid, wd):
+    """Its own captions (_srt), as a set's long film gets them. True, or what YouTube answered."""
+    from whatifs import publish as PUB
+    path = _srt(fid, wd)
+    return PUB.yt_captions(vid, path) if path else True
 
 def owed_tick(now=None):
     """30 Dec 2026 (from every tick): the thumbnail and the captions YouTube refused at the upload are asked again, OWED_AFTER_H hours apart; one card when that is used up. -> [(film, what is done)]."""

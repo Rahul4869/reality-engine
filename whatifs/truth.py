@@ -491,7 +491,7 @@ def caller_issues(root=None):
 # run: each is OFF unless the owner switches it on, and each says what is true today. The list may only shrink - a door is taken off it by sending
 # its upload through whatifs/release.py or by removing the track; a NEW door fails Plan Guard, the tests and check docs_current.
 DOOR_HOME = ("whatifs/release.py", "whatifs/publish.py")          # Publishing's run, and the platform calls it is built from
-DOOR_CALLS = ("ig_reel", "fb_reel")                                # a Reel on Instagram / on Facebook; and yt_upload(..., short=True): a YouTube Short
+DOOR_CALLS = ("ig_reel", "fb_reel", "fb_video")                                # a Reel on Instagram / on Facebook; and yt_upload(..., short=True): a YouTube Short
 OLD_DOORS = {}                     # v12 B10 (issues 136, 137, 160): three doors are deleted and a special is made and HELD - none is left
 OLD_DOORS_MAX = 0          # ratchet: lower it with every door that is rebuilt on whatifs/release.py or removed, never raise it
 
@@ -531,7 +531,7 @@ def door_issues(root=None):
 
 # ---------------- ONE door to the public (job 26 T11): every call that can make a film public asks whatifs/publicdoor.py first, in the same function.
 PUBLIC_HOME = ("whatifs/publish.py", "whatifs/publicdoor.py")     # the platform calls themselves, and the door
-PUBLIC_CALLS = ("yt_upload", "yt_schedule", "yt_set_privacy", "ig_reel", "fb_reel", "fb_reel_finish", "_ig_finish", "drive_upload")
+PUBLIC_CALLS = ("yt_upload", "yt_schedule", "yt_set_privacy", "ig_reel", "fb_reel", "fb_video", "fb_reel_finish", "_ig_finish", "drive_upload")
 PUBLIC_ASKS = ("may_go_public", "ask")                             # publicdoor's two questions
 PUBLIC_EXEMPT = {                                                  # may only shrink; each says why it is not a film going public
     "whatifs/voice_lab.py:main": "a public Drive link of a voice sample for his ear, not a film",
@@ -543,7 +543,7 @@ PUBLIC_EXEMPT_MAX = 4
 
 def _public_call(n):
     """True when a call of the set can make something public: yt_upload with no privacy and no publish_at, or either one not a constant;
-    yt_schedule always; yt_set_privacy and drive_upload unless their privacy is a constant that is not public; ig_reel, fb_reel, fb_reel_finish, _ig_finish always."""
+    yt_schedule always; yt_set_privacy and drive_upload unless their privacy is a constant that is not public; ig_reel, fb_reel, fb_video, fb_reel_finish, _ig_finish always."""
     name = n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", "")
     if name not in PUBLIC_CALLS: return False
     kw = {k.arg: k.value for k in n.keywords if k.arg}

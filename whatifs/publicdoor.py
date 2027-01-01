@@ -14,7 +14,8 @@ HIS_WORD = "HELD (his word"
 NO_VERDICT = "HELD (no film verdict)"    # a long video taken off its clock, or a film held at the door, for want of a pass
 LEGACY = False                           # tests/conftest.py sets it for the test files of LEGACY_DOOR_FILES only: a film with NO door row passes there
 ROADS = {"R1": "YouTube Short", "R2": "Instagram Reel", "R3": "Facebook Reel", "R4": "the HD gate", "R5": "the long video's upload", "R6": "his Approve",
-         "R7": "the re-schedule after a pause", "R8": "the HD gate's new time", "R9": "the compilation's upload", "R11": "the Instagram carousel", "R12": "the bait clip"}
+         "R7": "the re-schedule after a pause", "R8": "the HD gate's new time", "R9": "the compilation's upload", "R11": "the Instagram carousel", "R12": "the bait clip",
+         "R13": "the whole film on the Facebook page"}
 
 
 class Refused(RuntimeError):
@@ -323,7 +324,7 @@ def may_go_public(film_id, road, path=None, kind="short", now=None, vid=""):
     try: have = REL.sha(path) if path else sent_digest(fid, vid)
     except Exception as e: return False, f"{where}: the cut could not be read ({scrub(e)[:80]})"
     if not digest or have != digest: return False, f"{where}: the pass is for another cut"
-    full = month_full(kind, fid, now)
+    full = "" if kind == "fbfilm" else month_full(kind, fid, now)      # K65: a film already public on YouTube takes no place of the month's count on Facebook
     if full: return False, f"{where}: {full}"
     return True, "pass"
 

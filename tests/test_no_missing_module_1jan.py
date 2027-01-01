@@ -4,8 +4,7 @@ import ast, glob, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # {a module of ours that is not there: why nothing breaks without it}. An entry whose file is there by now, or that nobody asks for any more, is red too.
-MISSING = {"whatifs.wave": "the wave board comes with another job; besidehit says so in the log and looks at other hits",
-           "whatifs.filmtools": "an old agent's own look; freemotion falls back to the pipeline's picture eye"}
+MISSING = {"whatifs.filmtools": "an old agent's own look; freemotion falls back to the pipeline's picture eye"}
 # What is not ours and is installed (here, or in a machine's image; infer = the picture model's own program). A bare name that is not here, not Python's own and not a file of ours is red.
 OUTSIDE = set("PIL cryptography cv2 diffusers dill faster_whisper huggingface_hub imageio infer kokoro modal numpy onnx onnxruntime requests skia soundfile time_machine torch transformers yaml".split())
 LAYS = ("_beside", "add_local_python_source")      # the calls that lay a file of ours beside a machine's program, by its bare name
