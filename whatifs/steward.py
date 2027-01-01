@@ -42,13 +42,14 @@ _MONEY_WORDS = ("credit balance", "exhausted balance", "insufficient balance", "
 _KEY_WORDS = ("invalid api key", "invalid x-api-key", "api key not valid", "authentication_error", "unauthorized", "permission_denied")
 def _sold():
     """{seller: what it sells for the films we make now}, read from the live settings and the sellers' price kinds."""
-    from whatifs import eleven as EL, loudcover as LC, looks as LK, paintalive as PA, samplekinds as SK, storyshort as STY
+    from whatifs import eleven as EL, loudcover as LC, looks as LK, paintalive as PA, paintpage as PG, samplekinds as SK, storyshort as STY
     seller = lambda kind: str((SK.KINDS.get(kind) or {}).get("provider") or "google")
     painted = bool(S("PAINTED_ON", bool)); out = {"fal": [], "google": [], "modal": []}
     def add(who, what):
         if what not in out.setdefault(who, []): out[who].append(what)
     if painted:
         add(seller(str(S("PAINT_SHEET_KIND")).strip()), "painted pages")
+        if PG.mixed(): add("fal", "painted pages")
         add("fal" if (LK.VOICE_KINDS.get(LK.voice_pick()[0]) or ("",))[0] == "eleven" else "google", "voice")
         if PA.great_most(): add(seller(PA.sold(5.0)), "moving scenes")
         if PA.on(): add("modal", "moving scenes")

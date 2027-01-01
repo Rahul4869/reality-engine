@@ -66,14 +66,12 @@ def test_the_description_holds_no_list_of_search_terms():
     finally: DOOR.LEGACY = was
 
 
-# ------------------------------------------------------------------ 8: whose story and characters they are, in the channel's own name from its cell
-def test_the_text_beside_a_story_says_whose_it_is(setting):
+# ------------------------------------------------------------------ 8: no fixed line stands under every upload (2 Jan 2027: YouTube's page on content "made with a template"); whose stories they are stands once, on the channel's own page
+def test_the_text_beside_a_story_is_the_storys_own(setting):
     from whatifs import release as REL
     for name in (None, "A Name For This Test"):
         if name: setting("CHANNEL_NAME", name)
-        from whatifs.core import channel_name
-        line = f"Original story and characters by {channel_name()}."; assert name is None or name in line
-        tx = REL.texts(FILM); all3 = (tx["youtube"]["description"], tx["instagram"]["caption"], tx["facebook"]["description"]); assert all(t.split("\n").count(line) == 1 and REL.HOW not in t for t in all3)
+        tx = REL.texts(FILM); all3 = (tx["youtube"]["description"], tx["instagram"]["caption"], tx["facebook"]["description"]); assert all("Original story" not in t and REL.HOW not in t and (name or "no name") not in t for t in all3), all3
     science = REL.texts({"id": "SHSCI", "kind": "short", "title": "The Day the Moon Left", "format": "S1", "script": "The Moon just left. You felt it in your knees."}); assert "Original story" not in str(science)
 
 

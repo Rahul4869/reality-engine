@@ -1,0 +1,43 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p out fonts; pip install -q -c constraints.txt numpy opencv-python-headless; pip install -q pytest-xdist; export WI_FAKE=1 PYTHONUTF8=1; echo aW1wb3J0IGpzb24sIHB5dGVzdApmcm9tIHRlc3RzIGltcG9ydCB0ZXN0X2FoZWFkXzYwZGF5c18xamFuIGFzIFQwCmZyb20gd2hhdGlmcyBpbXBvcnQgY29yZSwgZ292ZXJub3IgYXMgRwpTUkMgPSBvcGVuKFQwLl9fZmlsZV9fLCBlbmNvZGluZz0idXRmLTgiKS5yZWFkKCk7IE9MRCA9ICdzZWxmLnJlc3QocCwgInBhaW50ZWQgc2hlZXQgb3JkZXJzIG91dCIsIDMpJwpST1dTID0gWygibWl4ZWQiLCA3MjEuMCwgMyksICgiZ29vZ2xlIiwgNjc1LjAsIDMpLCAoImZvdXIiLCA5MDcuMCwgMyksICgiZ29vZ2xlIiwgNzUyLjAsIDMpXQpMSVZFID0geyJQT1NUX0JZX0hBTkRfT04iOiAiVFJVRSIsICJQT1NUX0JZX0hBTkRfSCI6ICIxMiIsICJDT01JQ19GSUxNU19NT05USCI6ICIyNSIsICJDT01JQ19XRUVLX0ZJUlNUIjogIjciLCAiQ09NSUNfV0VFS19USEVOIjogIjciLCAiQ09NSUNfT1BFTl9NT1NUIjogIjMiLCAiU0NFTkVfU0hPUlRTX01PTlRIIjogIjc1IiwgIlNIT1JUU19CRVNJREVfTE9ORyI6ICI3NSIsICJTQ0VORV9TSE9SVFMiOiAiMyIsICJTQ0VORV9BRlRFUl9EIjogIjEsMiw0IiwgIlBVQkxJQ19HQVBfSCI6ICI1IiwgIkxPTkdfU0hPUlRfR0FQX0giOiAiMyIsICJTSE9SVF9EQVlfSCI6ICI1IiwgIlNIT1JUU19EQVlfTU9TVCI6ICIzIn0KCmNsYXNzIE93bihkaWN0KToKICAgIGRlZiBnZXQoc2VsZiwgaywgZD1Ob25lKTogcmV0dXJuIDAuMCAgICAgICMgb3VyIG93biBtb3ZlbWVudDogbm8gZG9sbGFycyBvZiBhIHJlbnRlZCBtYWNoaW5lCgpAcHl0ZXN0Lm1hcmsucGFyYW1ldHJpemUoIm5hbWUsIGZpbG0sIHdhaXQiLCBST1dTKQpkZWYgdGVzdF96KG5hbWUsIGZpbG0sIHdhaXQsIG1vbmtleXBhdGNoLCBzZXR0aW5nKToKICAgIGFzc2VydCBTUkMuY291bnQoT0xEKSA9PSAxOyBBID0gdHlwZShUMCkoIndhbGtfIiArIG5hbWUpOyBBLl9fZmlsZV9fID0gVDAuX19maWxlX187IGV4ZWMoY29tcGlsZShTUkMucmVwbGFjZShPTEQsIE9MRC5yZXBsYWNlKCIsIDMpIiwgZiIsIHt3YWl0fSkiKSksIFQwLl9fZmlsZV9fLCAiZXhlYyIpLCBBLl9fZGljdF9fKQogICAgQS5MT09LUywgQS5CSUxMLCBBLk1PVkUgPSBmaWxtLCB7IlAwMCI6IGZpbG0gKyAzMDAuMCwgIlAwMSI6IGZpbG0gKyAxMDAuMH0sIE93bigpCiAgICBmb3IgaywgdiBpbiB7KipMSVZFLCAiUEFJTlRfU0hFRVRfS0lORCI6ICJwaWNfZ3B0X3dpZGUiIGlmIG5hbWUgaW4gKCJmb3VyIiwgInNpeCIpIGVsc2UgInBpY19nb29nbGVfd2lkZTJrIiwgIk1PVkVSUyI6ICJvd24ifS5pdGVtcygpOiBzZXR0aW5nKGssIHYpCiAgICBtb25rZXlwYXRjaC5zZXRhdHRyKEcsICJfdXN1YWxfZmxvd19pbnIiLCBsYW1iZGE6IGZpbG0gKyAzMC4wKTsgcmVhbCA9IHNldHRpbmcKICAgIHAgPSBBLlBsYXkobW9ua2V5cGF0Y2gsIGxhbWJkYSBrLCB2OiByZWFsKGssIExJVkUuZ2V0KGssIHYpKSwgbG9zdD0oIlAwNiIsKSwgZmVicnVhcnk9ZmlsbSk7IGtlZXAgPSBHLl91c3VhbF9mbG93X2lucigpCiAgICBwLnJ1bigpOyB0ID0gcC50b2xkKCk7IG8gPSBvcGVuKGYib3V0L3dfe25hbWV9X3t3YWl0fS50eHQiLCAidyIpCiAgICBvLndyaXRlKGYiUk9XIHtuYW1lfSBmaWxtIHtmaWxtfSB3YWl0IHt3YWl0fWggcmVja29uZWQge2tlZXA6LjBmfS97Ry5sb25nX3ByaWNlKCk6LjBmfTogSmFuIHt0WzFdWzBdfSBmaWxtcyB7dFsxXVsxXX0gU2hvcnRzIFJzIHt0WzFdWzJdfSB8IEZlYiB7dFsyXVswXX0gZmlsbXMge3RbMl1bMV19IFNob3J0cyBScyB7dFsyXVsyXX1cbiAgSmFuIGRheXMge3RbMV1bM119XG4gIEZlYiBkYXlzIHt0WzJdWzNdfVxuICB3aHkge2RpY3Qoc29ydGVkKHRbJ3doeSBubyBTaG9ydCddLml0ZW1zKCksIGtleT1sYW1iZGEgeDogLXhbMV0pWzo0XSl9XG4iKTsgby5jbG9zZSgpCg== | base64 -d > tests/test_zz_walk8.py; python -m pytest -q -n 4 --tb=short -p no:cacheprovider tests/test_zz_walk8.py > out/own.txt 2>&1; tail -3 out/own.txt; cat out/w_*.txt; grep -E \"^E  \" out/own.txt | head -20 | cut -c1-400'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
