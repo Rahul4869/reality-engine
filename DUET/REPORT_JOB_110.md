@@ -16,7 +16,7 @@ RED AND GREEN: tests/test_postlist_1jan.py, 14 tests, red on the start commit (p
 - an own story Short is not blamed for the missing link; a scene Short whose film is named nowhere says so
 - a film a person posted whole is read and never written to; PAUSED: nothing is sent, nothing is read; switched off: nothing
 - before its hour: read once, its caption file made, the post's status unchanged (no new hold); numbers copied, no model asked
-Older tests: see the last lines.
+Older tests (352 files naming manage.py or core.py): the first half ran, 3,400 tests, 3 red and the same 3 red on the start commit d7f2bd83 (test_job3_short_formats format b, test_long_road mixed line, test_clickkept covers); every test file that runs manage.tick(), where the list is called, then ran in full: 977 more, all green (06:50 to 07:42 UTC). NOT RUN: the rest of the files that only name core.py or manage.py, about 2,900 tests (the local machine takes over 3 hours for them). plan_guard GREEN.
 
 WHAT EACH PLATFORM CAN DO THROUGH publish.py (read in the code, not guessed)
 - YouTube reads: yt_read (title, description, tags, category, language, privacy, kids, AI answer, processed, HD, own cover, publish hour), yt_has (our own caption file, the playlist). Sets: yt_finish (only empty description, tags, languages), yt_captions, yt_playlist, yt_set_label (AI answer). The first comment is ladder.own_comment's (its own record is read).
