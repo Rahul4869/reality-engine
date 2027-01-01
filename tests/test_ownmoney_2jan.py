@@ -157,7 +157,7 @@ def test_what_the_film_in_the_making_has_paid_is_not_asked_of_a_short_again(own,
 def test_a_short_that_is_carried_never_takes_a_film_from_the_month(own, setting):
     from tests.test_facts import paper, pay
     setting("SCENE_ON", "TRUE"); paper("FILMX", NOW - dt.timedelta(hours=5), ""); pay("FILMX", 400.0, NOW - dt.timedelta(hours=4)); seen = set()
-    for _ in range(70):
+    for _ in range(110):      # Rs 190 a step, past the end of the month's money
         core._base["v"] = None; n = G.long_kept(NOW); yes = SC.carried(LID, NOW); seen.add(yes)
         if yes and n: pay("TRY", 6.0, NOW); core._base["v"] = None; assert G.long_kept(NOW) == n; pay("TRY", -6.0, NOW)
         pay("", 190.0, NOW)
