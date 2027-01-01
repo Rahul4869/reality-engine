@@ -99,7 +99,7 @@ DOOR_MAP = {
     ("stagewrite", "call"): "writing_rooms", ("stagewrite", "tells_rewrite"): "writing_reshoot",
     ("storyrun", "_run"): "voice", ("storyrun", "judged"): "stranger",
     ("storyshort", "_draft"): "writing", ("storyshort", "dull"): "story_idea", ("storyshort", "judge"): "story_judge",
-    ("storyshort", "retell"): "story_retell",
+    ("storyshort", "retell"): "story_retell", ("storyshort", "sent_read"): "story_retell",
     ("storyview", "anew"): "story_draw", ("storyview", "missed"): "story_view", ("storyview", "same_odd"): "story_view",
     ("storyview", "seen"): "stranger", ("storyview", "where"): "story_view",
     ("stranger", "_ask"): "stranger", ("stranger", "first"): "first_same", ("stranger", "first_clip"): "first_clip",
