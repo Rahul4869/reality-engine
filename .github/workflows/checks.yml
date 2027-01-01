@@ -244,6 +244,8 @@ jobs:
         with:
           path: ~/.cache/huggingface
           key: reader-small-en-1
+      - name: The reader fetches its model and hears them once (a test of ours may not use the net)
+        run: python tools/lock.py hear tests/data/spoken_2s.flac
       - name: The speech reader hears two seconds of speech
         env:
           READER_MUST: "1"
