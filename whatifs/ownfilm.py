@@ -14,7 +14,24 @@ def _said(script, v, t0, secs):
     return out
 
 
-def scene_of(script, v, i, x):
+def _wave(wd, v):
+    """The film's spoken voice on this machine as (samples, rate); None where there is none, or where it is not loud under its own words: then it is another film's clock, and mouths go by beats."""
+    try:
+        import numpy as np, soundfile as sf
+        x, rate = sf.read(os.path.join(wd, "voice.wav"), dtype="float32"); x = np.abs(x if x.ndim == 1 else x.mean(1)); on = np.zeros(len(x), bool)
+        for u in (v or {}).get("units") or []:
+            for w in u.get("words") or []: on[int(float(w["s"]) * rate):int(float(w["e"]) * rate)] = True
+        return (x, rate) if on.any() and not on.all() and x[on].mean() > 1.5 * x[~on].mean() else None
+    except Exception: return None
+
+
+def _from(speaks, t, secs):
+    """The reader's times of who speaks, on the clock of a piece that begins at t."""
+    cut = lambda L: [[round(max(0.0, a - t), 3), round(min(secs, b - t), 3)] for a, b in L or [] if b - t > .05 and a - t < secs]
+    return {k: c for k, L in speaks.items() if (c := cut(L))} if isinstance(speaks, dict) else [{**q, "at": c} for q in speaks or [] if isinstance(q, dict) and (c := cut(q.get("at")))]
+
+
+def scene_of(script, v, i, x, wave=None):
     """What is told in this view, for the reader and for the code that plans its shots."""
     from whatifs import flowplan as FP
     shots = (script.get("painted") or {}).get("shots") or []; shot = shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}; f = shot.get("flow") or {}; secs = float(x.get("secs") or 0); skip = float((x.get("trim") or {}).get("skip") or 0); t0 = float(shot.get("t0") or 0) + skip
@@ -23,7 +40,9 @@ def scene_of(script, v, i, x):
         L = script.get("lines") or []; text = " ".join(str(L[n - 1].get("say") or "") for n in shot.get("lines") or [] if isinstance(n, int) and 0 < n <= len(L) and isinstance(L[n - 1], dict))
     else: text = " ".join(w["w"] for w in said)
     hits = [{"t": round(float(h.get("told", h["t"])) - t0, 2), "what": str(h.get("what") or "")} for h in shot.get("hits") or [] if isinstance(h, dict) and isinstance(h.get("t"), (int, float)) and 0 <= float(h.get("told", h["t"])) - t0 < secs]
-    return {"said": " ".join(text.split())[:400], "words": said, "does": FP.steps(shot, skip, secs) if f.get("goes") else [], "who": [{"name": str(w.get("name")), "looks": str(w.get("called") or "")} for w in f.get("who") or [] if isinstance(w, dict)],
+    from whatifs import ownmove as OM
+    voice = OM.loud(*wave, t0, secs) if wave and said else ""
+    return {**({"voice": voice} if voice else {}), "said": " ".join(text.split())[:400], "words": said, "does": FP.steps(shot, skip, secs) if f.get("goes") else [], "who": [{"name": str(w.get("name")), "looks": str(w.get("called") or "")} for w in f.get("who") or [] if isinstance(w, dict)],
             "hits": hits, "painted": str(f.get("first") or "")[:300], **({"mid": f["upright"]["mid"]} if isinstance(f.get("upright"), dict) and f["upright"].get("mid") else {})}
 
 
@@ -85,14 +104,73 @@ def _looks(j, eye, wd):
         if isinstance(eye, dict):
             seen = {**eye, "heads": [{**q, "at": [X(q["at"][0]), q["at"][1]], "r": round(q["r"] / ww, 4), "mouth": [X(q["mouth"][0]), q["mouth"][1], round(q["mouth"][2] / ww, 4)] if q.get("mouth") else None} for q in eye.get("heads") or [] if inside(q["at"][0])]}
             for k in ("hands", "hangs", "lights", "floats"): seen[k] = [[X(q[0]), q[1], round(q[2] / ww, 4), *q[3:]] for q in eye.get(k) or [] if isinstance(q, (list, tuple)) and len(q) > 2 and inside(q[0])]
+            if eye.get("leftover"): q = eye["leftover"]; seen.pop("leftover"); seen.update({"leftover": [X(q[0]), q[1], round(q[2] / ww, 4)]} if x0 - q[2] < q[0] < x0 + ww + q[2] else {})
             seen["water"] = []
             for q in eye.get("water") or []:
                 l, r = max(x0, q[0] - q[2]), min(x0 + ww, q[0] + q[2])
                 if r - l > ww * .08: seen["water"].append([X((l + r) / 2), q[1], round((r - l) / 2 / ww, 4), *q[3:]])
             seen["does"] = [{**d, "hand": [X(d["hand"][0]), d["hand"][1], round(d["hand"][2] / ww, 4)] if d.get("hand") and inside(d["hand"][0]) else None, "joint": [X(d["joint"][0]), d["joint"][1]] if d.get("joint") and d.get("hand") and inside(d["hand"][0]) else None} for d in eye.get("does") or [] if any(d.get("who") == q.get("who") for q in seen["heads"])]
         words = [{**q, "t": round(q["t"] - t, 2), "e": round(q["e"] - t, 2)} for q in j["scene"].get("words") or [] if t - .05 <= q["t"] < t + secs]; hits = [{**q, "t": round(q["t"] - t, 2)} for q in j["scene"].get("hits") or [] if t <= q["t"] < t + secs]
-        out.append({**j, "key": j["key"] + "abc"[n], "first": os.path.join(wd, pic), "secs": round(secs, 4), "from": round(t, 4), "cut": True, "eye": seen, "scene": {**j["scene"], "words": words, "hits": hits, "said": " ".join(q["w"] for q in words) or j["scene"].get("said", "")}}); t += secs
+        out.append({**j, "key": j["key"] + "abc"[n], "first": os.path.join(wd, pic), "secs": round(secs, 4), "from": round(t, 4), "cut": True, "eye": {**seen, "speaks": _from(seen.get("speaks"), t, secs)} if isinstance(seen, dict) else seen, "scene": {**j["scene"], **({"voice": j["scene"]["voice"][round(t * 24):round((t + secs) * 24) + 2]} if j["scene"].get("voice") else {}), "words": words, "hits": hits, "said": " ".join(q["w"] for q in words) or j["scene"].get("said", "")}}); t += secs
     return out
+
+
+POSE_S = 1.0      # no pose is seen shorter
+
+
+def _poses(j, eye, then, eye2):
+    """A scene with a second painting of the same view, its people after the deed: two jobs that meet at the beat of the deed (the word it lands on, else the first blow, else the middle)."""
+    words = j["scene"].get("words") or []; said = str((eye or {}).get("land") or "").strip().casefold(); at = next((w["t"] for w in words if said and str(w.get("w")).strip(" .,!?;:").casefold() == said), next((h["t"] for h in j["scene"].get("hits") or []), j["secs"] / 2))
+    if j["secs"] < 2 * POSE_S: return [{**j, "eye": eye}]
+    from whatifs import ownmove as OM
+    at = round(min(j["secs"] - POSE_S, max(POSE_S, at)) * OM.FPS) / OM.FPS; out = []
+    for n, (t, secs, first, seen) in enumerate(((0.0, at, j["first"], eye), (at, j["secs"] - at, then, eye2))):
+        cut = lambda q: {**q, "t": round(q["t"] - t, 3), **({"e": round(q["e"] - t, 3)} if "e" in q else {})}
+        scene = {**j["scene"], "words": [cut(q) for q in words if t - .05 <= q["t"] < t + secs - .05], "hits": [cut(q) for q in j["scene"].get("hits") or [] if t <= q["t"] < t + secs], **({"voice": j["scene"]["voice"][round(t * 24):round((t + secs) * 24) + 2]} if j["scene"].get("voice") else {}), **({"lands": .05} if n else {})}
+        out.append({**j, "key": j["key"] + "ab"[n], "first": first, "secs": round(secs, 4), "from": round(t, 4), "cut": True, "eye": {**seen, "speaks": _from(seen.get("speaks"), t, secs)} if isinstance(seen, dict) else seen, "scene": scene, **({"after": j["key"] + "a"} if n else {})})
+    return out
+
+
+def _seconds(jobs, of, painted, wd):
+    """{scene key: a job of its own} where a scene's second pose was painted on the page (flowplan.THEN) and the scene is moved from its own first painting."""
+    from whatifs import flowplan as FP
+    out, fields = {}, painted.get("fields") or {}; home = {os.path.normpath(os.path.join(wd, str(f["pic"]))): n for n, f in fields.items() if isinstance(f, dict) and f.get("pic")}
+    for j in jobs:
+        n = home.get(os.path.normpath(j["first"])); then = fields.get(n + FP.THEN) if n else None; path = os.path.join(wd, str(then["pic"])) if isinstance(then, dict) and then.get("pic") else ""
+        if path and os.path.isfile(path) and j["secs"] >= 2 * POSE_S: out[j["key"]] = {**j, "key": j["key"] + "t", "first": path, "scene": {**j["scene"], "after": True}}
+    return out
+
+
+def _paired(jobs, seconds, lot):
+    """The paintings in the order they are looked at: a second pose right behind its first, and no question parts them."""
+    two = [(j, seconds[j["key"]]) for j in jobs if j["key"] in seconds]; one = [j for j in jobs if j["key"] not in seconds]; out = []
+    while two or one:
+        room = lot - len(out) % lot
+        if two and room >= 2: out += two.pop(0)
+        elif one: out.append(one.pop(0))
+        else: return out      # nothing is left to fill the gap: these scenes are told from one painting
+    return out
+
+
+def _fits(a, b):
+    """May the second pose follow the first? The reader says it is the same picture one beat later, and everybody stands about where they stood, as large."""
+    if not (isinstance(a, dict) and isinstance(b, dict) and a.get("ok") and b.get("ok") and b.get("same") is True): return False
+    there = {h["who"]: h for h in b.get("heads") or []}
+    return bool(a.get("heads")) and all(h["who"] in there and .65 < there[h["who"]]["r"] / h["r"] < 1.5 and abs(there[h["who"]]["at"][0] - h["at"][0]) < .22 for h in a["heads"])
+
+
+def _cleaned(j, wd):
+    """A painting in which the reader saw the ghost of a painted-out thing gets that piece from another painting of the same place, where one is clean there; else its place stays in the answer and the camera keeps off it."""
+    import cv2, glob
+    from whatifs import leftover as LO, ownmove as OM
+    spot = (j.get("eye") or {}).get("leftover")
+    if not spot: return
+    try:
+        others = [f for f in sorted(glob.glob(os.path.join(wd, "fields", "*.*"))) if f.lower().endswith((".png", ".jpg")) and not os.path.basename(f).startswith(("alive_", "look_", "clean_"))]; got = LO.clean(j["first"], others, spot)
+        if not got: log("the ghost of a painted-out thing stays in one painting: the camera keeps off it", "INFO"); return
+        j["first"] = LO.laid(j["first"], got, spot, os.path.join(wd, f"fields/clean_{j['key']}.png"), j["eye"].get("heads") or []); im = cv2.imread(j["first"]); j["eye"] = {k: z for k, z in j["eye"].items() if k != "leftover"}
+        if im.shape[1] > im.shape[0] and not j["tall"]: cv2.imwrite(os.path.join(wd, j["still"]), cv2.resize(im, (OM.W, OM.H), interpolation=cv2.INTER_AREA))
+    except Exception as e: log(f"a leftover in a painting could not be mended ({type(e).__name__}: {scrub(e)[:60]})", "WARN")
 
 
 def _later(z, t):
@@ -175,6 +253,7 @@ def order(p, script, wd, v=None, ask=None, fits=None, up=False, had=None, here=F
     painted = {**script["painted"], "plans": PA.bared(script["painted"].get("plans"))}; out = {"pics": dict((had or {}).get("pics") or {}), "views": dict((had or {}).get("views") or {}), "asked": 0, "why": "", "lands": True, "own": True}
     rows = {r[1]: r for r in (PA.wanted_up(painted["plans"]) if up else PA.wanted(painted)) if r[0] == "view" and r[1] not in out["views"]}; jobs, of = [], {}; os.makedirs(os.path.join(wd, "fields"), exist_ok=True)
     wide = [q if isinstance(q, dict) else q[0] if isinstance(q, list) and len(q) == 1 else None for q in PA.bared(films or [])] if up else []
+    wave = _wave(wd, v)
     for i, _j, x in PA.views(painted["plans"]):      # in the film's order: neighbours are told differently
         n = PA.name_of(x)
         if n not in rows or n in of.values(): continue
@@ -182,13 +261,14 @@ def order(p, script, wd, v=None, ask=None, fits=None, up=False, had=None, here=F
         try:
             PA.picture(x, wd, os.path.join(wd, still)); first = _painting(x, wd, os.path.join(wd, still))
             if up and first == os.path.join(wd, still) and k < len(wide): first = _painting(wide[k], wd, first) if wide[k] else first      # staged from the wide film's painting: the whole of it is read, never one standing cut
-            jobs.append({"key": key, "first": first, "still": still, "secs": float(x.get("secs") or 0), "tall": bool(up), "scene": scene_of({**script, "painted": {"shots": [script["painted"]["shots"][k]] if k < len(script["painted"].get("shots") or []) else []}}, v, 0, x), **({"again": p["own_again"][n]} if (p.get("own_again") or {}).get(n) else {})}); of[key] = n
+            jobs.append({"key": key, "first": first, "still": still, "secs": float(x.get("secs") or 0), "tall": bool(up), "scene": scene_of({**script, "painted": {"shots": [script["painted"]["shots"][k]] if k < len(script["painted"].get("shots") or []) else []}}, v, 0, x, wave), **({"again": p["own_again"][n]} if (p.get("own_again") or {}).get(n) else {})}); of[key] = n
         except Exception as e: log(f"a view of {p['id']} could not be made one picture ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
     out["asked"] = len(jobs)
     if not jobs: return out
-    seen = OM.known(p, jobs); eyes = LF.places(p, [j for j in jobs if j["key"] not in seen], wd, fits, ask, up)
-    for j in jobs: j["eye"] = eyes.get(j["key"])
-    views, looks = jobs, {}
+    seen = OM.known(p, jobs); then = {} if up else _seconds([j for j in jobs if j["key"] not in seen], of, painted, wd); eyes = LF.places(p, _paired([j for j in jobs if j["key"] not in seen], then, LF.OWN_LOT), wd, fits, ask, up)
+    for j in jobs: j["eye"] = eyes.get(j["key"]); _cleaned(j, wd)
+    views, looks = jobs, {}; then = {k: q for k, q in then.items() if _fits(eyes.get(k), eyes.get(k + "t"))}
+    if then: looks = {j["key"]: _poses(j, j["eye"], then[j["key"]]["first"], eyes[j["key"] + "t"]) if j["key"] in then else [j] for j in jobs}; jobs = [q for j in views for q in looks[j["key"]]]; log(f"{len(then)} scenes of {p['id']} have a second pose, and the body changes at the beat of its deed", "INFO", p["id"])
     if up: looks = {j["key"]: _looks(j, j["eye"], wd) for j in jobs}; jobs = [q for j in views for q in looks[j["key"]]]
     more = {k: z for k, z in {"start": start, "draw": draw, "sleep": sleep, "without": without}.items() if z}; got = OM.make(jobs, p, wd, here=here, **more)
     if got and len(got) == len(jobs) and not up and not had and len(jobs) > 12 and not p.get("own_glanced"):      # the one look at the whole film, once: what is broken in it is told plainly
@@ -197,7 +277,7 @@ def order(p, script, wd, v=None, ask=None, fits=None, up=False, had=None, here=F
             log(f"{len(bad)} of {len(jobs)} scenes of {p['id']} are told plainly after the look at the whole film", "INFO", p["id"])
             for j in jobs: j["plainly"] = j["key"] in bad
             again = OM.make(jobs, p, wd, here=True, **more); got.update(again)
-    if up:      # one scene, one clip: its looks are joined, and what was marked in them keeps its second
+    if looks:      # one scene, one clip: its looks are joined, and what was marked in them keeps its second
         for g in ("own_marks", "own_faces"):
             if isinstance(p.get(g), dict): p[g] = {j["key"]: [_later(z, q.get("from") or 0.0) for q in looks[j["key"]] for z in p[g].get(q["key"]) or []] for j in views}
         if isinstance(p.get("own_bare"), dict): p["own_bare"] = {j["key"]: any(p["own_bare"].get(q["key"]) for q in looks[j["key"]]) for j in views}
