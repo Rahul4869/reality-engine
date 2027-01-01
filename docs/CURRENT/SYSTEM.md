@@ -786,9 +786,10 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/voiceq.py | Designed character voices (by voice ID) and voice loudness. |
 | whatifs/wa.py | The WhatsApp control room: interactive buttons inside the 24-hour window, the approved template outside it, and inbound owner messages. |
 | whatifs/wayout.py | THE WAY OUT OF EVERY WAIT (cell WAY_OUT_ON): a painted film whose scenes are refused helps itself, in a fixed number of visits, and nobody has to. |
+| whatifs/wholedraw.py | THE PROGRAM THAT DRAWS OUR OWN MOVEMENT: one finished painting, its depth, a hard camera, parts of it that act, light and weather. Called by wholemove.draw. |
 | whatifs/wholefilm.py | A film that is up already is finished without a hand, and counts as whole only when YouTube shows every part of it (his items 1195, 1200). |
 | whatifs/wholelook.py | THE WHOLE LOOK: every film counted in all its parts at once, what it never uses, and the floors that hold it. |
-| whatifs/wholemove.py | The engine that draws one scene of our own movement from its plan (ownmove.one). |
+| whatifs/wholemove.py | One scene of our own movement out of its plan (ownmove.one): the program itself is wholedraw.py. |
 | whatifs/whowatches.py | WHO WATCHES, AND WHICH WISH A FILM TOUCHED (job 102). |
 | whatifs/wordcheck.py | One free word check of a form D Short before its voice: words that hurt us, and a title we studied. |
 | whatifs/wordplace.py | WHERE A LOUD WORD OF OURS STANDS: where the picture is empty, never on a face, in a colour that is not the one behind it. |
