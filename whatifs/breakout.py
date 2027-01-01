@@ -18,11 +18,11 @@ def _frames(path, fps=2, width=320, old_grey=False):
                         capture_output=True, text=True, timeout=60)
     w0, h0 = [int(x) for x in pr.stdout.strip().split(",")[:2]]
     h = int(round(h0 * width / w0 / 2) * 2)
-    if old_grey:
-        import cv2
-        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf", f"fps={fps},format=rgb24,scale={width}:{h}", "-f", "rawvideo", "-"], capture_output=True, timeout=1800).stdout      # the colours first, then small: the other way round the colour of an edge runs into the grey beside it, and every camera move looked alive
-        n = len(raw) // (width * h * 3); pics = np.frombuffer(raw[:n * width * h * 3], np.uint8).reshape(n, h, width, 3)
-        return np.stack([np.rint(cv2.cvtColor(x, cv2.COLOR_RGB2GRAY) * (219.0 / 255.0) + 16.0).astype(np.uint8) for x in pics]) if n else np.zeros((0, h, width), np.uint8)
+    from whatifs import truecolour as TC
+    if old_grey and not TC.old(path):      # a BT.709 file: its grey is moved to the older weights by its two colour planes, without a way through RGB, which cuts the brightest colours and with them the floating dust
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf", f"fps={fps},scale={width}:{h},format=yuv444p", "-f", "rawvideo", "-"], capture_output=True, timeout=1800).stdout
+        n = len(raw) // (width * h * 3); y, u, v = (np.frombuffer(raw[:n * width * h * 3], np.uint8).reshape(n, 3, h, width)[:, k].astype(np.float32) for k in range(3))
+        return np.clip(np.rint(y + 0.0993 * (u - 128.0) + 0.1917 * (v - 128.0)), 0, 255).astype(np.uint8)
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf", f"fps={fps},scale={width}:{h},format=gray", "-f", "rawvideo", "-"],
                          capture_output=True, timeout=1800).stdout
     n = len(raw) // (width * h)
