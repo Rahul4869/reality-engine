@@ -721,6 +721,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/show.py | Reality on Trial as code: the Show Plan contract with its validator, the character bible, the script-tag contract and the IP-similarity guard. |
 | whatifs/showfx.py | The trial's signature devices drawn by code at render time (reconstruction stack, HUD, jury meter, exhibit pins, teacup, letterbox). |
 | whatifs/shown.py | Shown to nobody, found the same day: two hours after a film went public one ordered list is asked of YouTube's own answer, and the first films of a new channel wait for each other. |
+| whatifs/sidebyside.py | LOOKS SIDE BY SIDE (2 Jan 2027). A page's look waits one to four minutes for its half-price answer; asked one after the other, two dozen of them eat the job's clock and the last ones are asked at the normal price. |
 | whatifs/silence.py | The alarm of silence: the pipeline runs and nothing goes public - one urgent card with the last true reason. |
 | whatifs/similarity.py | Script similarity guard: a MinHash fingerprint of every final script, compared with the last 10. |
 | whatifs/skins.py | PAINTED SKINS FOR OUR STAGE: each place and light of a stage film gets painted front, far and floor skins, bought once, kept in Drive for ever and copied into every film that uses the place. |

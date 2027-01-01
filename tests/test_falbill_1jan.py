@@ -57,7 +57,8 @@ def test_off_or_without_a_key_nobody_is_asked(books, setting, monkeypatch):
     setting("FAL_TRUE_BILL_ON", "TRUE"); monkeypatch.delenv("FAL_KEY"); assert FB.settle(NOW) == 0 and not books.asked
 
 
-def test_the_plan_goes_by_the_bills_of_three_films_and_the_money_doors_never_do(books, monkeypatch):
+def test_the_plan_goes_by_the_bills_of_three_films_and_the_money_doors_never_do(books, monkeypatch, setting):
+    setting("PAINT_SHEET_KIND", "pic_gpt_wide")      # 2 Jan 2027: what fal billed is a share of the pages fal paints, never of Google's (paintbuy.part)
     monkeypatch.setattr(RP, "_now", lambda: NOW); most, door = FP.pages_inr(100, 1.0, True), FP.pages_inr(100)
     assert most == door
     for i, film in enumerate(("F1", "F2", "F3")):

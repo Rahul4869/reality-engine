@@ -129,7 +129,7 @@ def film_line(row):
     return f"The full film is on YouTube: {t}" if t else None
 
 def texts(row, title, hook, two):
-    """release.texts for a story: no science word, no line about a law of nature, category 24, the typed twin once."""
+    """release.texts for a story: no science word, no line about a law of nature, category 24, the typed twin once. Nothing stands under every upload alike: whose stories these are stands once, on the channel's own page (2 Jan 2027)."""
     from whatifs import release as REL
     words = story_words(row); typed, said = twin(row)
     def marks(n):
@@ -139,7 +139,6 @@ def texts(row, title, hook, two):
             if (h := "#" + re.sub(r"[^a-z0-9]", "", w)) not in [x.lower() for x in have]: have.append(h)      # a hashtag has no space: #stoptime
         return have
     if typed and typed in _plain(" ".join((title, hook, two))): said = ""      # it stands there already: never twice
-    how = f"Original story and characters by {channel_name()}."      # row L109: the line about AI tools stands once, on the channel's own page
     said = said or None; yt = " ".join(marks(REL.LIMITS["youtube"]))
     tags = ([typed] if typed else []) + [t.lstrip("#") for t in marks(8)] + ["what if"] + REL.search_phrases({"title": title, "subject": (words or [""])[0]}) + words
     from whatifs import scenecut as SC
@@ -148,7 +147,7 @@ def texts(row, title, hook, two):
     ig_line = None
     try: ig_line = SC.ig_search_line(row) or None      # 28 Dec 2026: Instagram has no link in a caption, so one scene in two names the long film to search for, only while search really finds it
     except Exception as e: log(f"the Instagram search line was not read ({scrub(e)[:100]}): no line", "WARN"); ig_line = None
-    desc = "\n".join(x for x in (hook, said, two or None, named, "", how, yt) if x is not None).strip()
+    desc = "\n".join(x for x in (hook, said, two or None, named, "", yt) if x is not None).strip()
     yt_tags = list(dict.fromkeys(t for t in tags if len(t) <= REL.TAG_MAX))
     terms = terms_for(row, title, hook, words)
     if terms:      # in the tags alone: a list of them in the description is spam by YouTube's own page; the twin above is its one sentence
@@ -160,8 +159,8 @@ def texts(row, title, hook, two):
                 yt_tags.append(t); seen.add(t.lower()); cost += add
     again = None if _plain(title) == _plain(hook) else title      # with no hook of its own the hook IS the title: said once
     return {"youtube": {"title": core.whole_words(title, 100), "description": desc, "tags": yt_tags, "category": CATEGORY},
-            "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, ig_line, "", again, how, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
-            "facebook": {"description": under(row, "\n".join(x for x in (title, hook if again else None, fb_full, how, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
+            "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, ig_line, "", again, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
+            "facebook": {"description": under(row, "\n".join(x for x in (title, hook if again else None, fb_full, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
 
 def line_verdict(rows, now=None):
     """The Instagram search line's verdict (scenecut.line_verdict): True = it stops."""
