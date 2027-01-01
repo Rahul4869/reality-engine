@@ -440,7 +440,9 @@ def test_no_money_is_asked_where_there_is_no_stranger_to_ask(road, setting, monk
     booked = []
     real = CF._pays
     monkeypatch.setattr(CF, "_pays", lambda p, what, need, after: (booked.append(what), real(p, what, need, after))[1])
-    _film_walk(road, setting, monkeypatch, sec, mended=mended, watcher=False)
+    live = lambda k, v: setting(k, "1500" if k == "COMIC_FILM_MAX_INR" else v)      # 1 Jan 2027: under the live stop (tests/test_january_1jan.py: LIVE); the old one of Rs 450 is nobody's any more, and a film without its stranger came Rs 9 over it
+    ended = _film_walk(road, live, monkeypatch, sec, mended=mended, watcher=False, paid=[])      # paid = the walk gives back how it ended, before its own line of Rs 450
+    assert ended == "film done", ended
     assert "the stranger's look" not in booked, booked
 
 
