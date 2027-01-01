@@ -128,6 +128,10 @@ def test_a_joint_outside_the_outline_is_a_no(room):
     rep = _again(d, n, m, "One of them raises a hand.", e); assert rep["act"] == "" and "arm" in rep["why"]
 
 
+def test_only_a_deed_that_knocks_has_a_second_for_a_thud():
+    _a, F = OM._engine(); assert F.blow("lower_hand", "He slams his palm on the table.") and not any(F.blow(k, w) for k, w in (("lower_hand", "He lowers his hand."), ("draw_close", "She draws them closer."), ("look", "He looks up as the door slams."), ("sink", "He sinks down softly.")))
+
+
 def test_every_piece_begins_and_ends_with_its_own_picture():
     OM._engine(); import clock
     for a, b in ((0, 2.48), (2.48, 5.3), (5.3, 9.17), (1 / 3, 2 / 3)):
