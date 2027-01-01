@@ -14,6 +14,7 @@ def test_the_four_cells_ship_off_and_no_money_cell_changes():
 # ------------------------------------------------------------------ the stand-ins of the other jobs' parts and of the paid makers
 import datetime as dt, json, os, subprocess, sys, types
 import numpy as np, pytest, soundfile as sf
+import time_machine
 from whatifs import comicwrite as CW, comicshots as CS, publish as PUB, sellers as SL, setfilm as SF, shorts2 as SH, spinoff as SPO, storyvoice as SV
 
 NOW = dt.datetime(2026, 12, 26, 9, 0, tzinfo=dt.timezone.utc)
@@ -167,11 +168,13 @@ def test_at_todays_prices_a_film_of_600_seconds_starts_with_no_cut(monkeypatch):
 # NO DEAD SECOND (27 Dec 2026): the same three price factors under both states of the cell. Off = the order of cuts as it was first proved. On (as shipped) = the bored mend is
 # kept and priced, so at the same factor the cuts go further, and at the highest the ladder ends and the film is held. (28 Dec: looks ahead take the usual answer, so the same cuts start at higher factors.)
 @pytest.mark.parametrize("k, flags", [(1.09, {"no8": True}), (1.105, {"no8": True}), (1.165, {"no8": True, "pictures": 11})])
+@time_machine.travel(dt.datetime(2026, 12, 31, 12, tzinfo=dt.timezone.utc), tick=True)      # the factors stand on December's prices under Rs 450: at Google's doubled ones of January 2027 one picture more falls
 def test_the_cuts_come_one_at_a_time_in_their_order(monkeypatch, setting, k, flags):
     setting("NO_DEAD_SECOND_ON", "FALSE")
     CF, p = _plan(monkeypatch, k); CF._pays(p, "the script", 0.0, ""); assert p["flags"] == flags, (k, p["flags"], CF.plan_inr())
 
 @pytest.mark.parametrize("k, flags", [(1.085, {"no8": True, "pictures": 13}), (1.105, {"no8": True, "pictures": 12}), (1.175, None)])
+@time_machine.travel(dt.datetime(2026, 12, 31, 12, tzinfo=dt.timezone.utc), tick=True)      # the factors stand on December's prices under Rs 450: at Google's doubled ones of January 2027 one picture more falls
 def test_with_the_mend_kept_the_cuts_at_the_same_factors_go_further(monkeypatch, k, flags):
     CF, p = _plan(monkeypatch, k)
     if flags is None:

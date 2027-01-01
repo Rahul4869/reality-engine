@@ -124,7 +124,7 @@ def test_the_second_look_is_in_the_one_question_the_money_door_is_asked_and_is_b
     ep = "SB1BMONEY"; _ev, pl, _l, asked = _stills(tmp_path, monkeypatch, setting, ep, look=_turns(NO, OK))
     assert marks == [(SH.PICTURE_MEND, ep)] * 2 and len(asked) == 1, (marks, asked)                           # both looks marked and booked alike; the door asked ONCE, before the first
     from whatifs import media as MD
-    n, u = len(_own(pl)), SH.S("USD_INR", float); per_in, per_out = SH.S("PRICE_GEM_FLASH_IN", float), SH.S("PRICE_GEM_FLASH_OUT", float)
+    n, u = len(_own(pl)), SH.S("USD_INR", float); per_in, per_out = M._flash_cells()      # the price of the day, as the code counts it (Google's doubled from 1 January 2027)
     one, eye, pic = (n * per_in + per_out) * 4000 / 1e6 * u, (per_in + per_out) * 4000 / 1e6 * u, MD.still_usd(*SH._still_size()) * u
     before = n * ((2 + SH.PICTURE_FIX_TRIES) * eye + (1 + SH.PICTURE_FIX_TRIES) * pic) + one + SH.STILLS_LOOK_MOST * (pic + eye)      # what main asked the door for: every picture's own looks, ONE look over all of them, its re-makes
     assert abs(asked[0] - (before + one)) < 1e-6, (asked, before, one)                                       # and now the second look with them, at the same price
