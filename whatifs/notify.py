@@ -65,6 +65,8 @@ KINDS = {
     **_kinds(INFORM, "posted", "scheduled", "live", "audio_drop", "below_bar", "slot_skipped", "floor_kit", "hd_late", "look_run", "ledger_miss", "ab_ready", "comment_reply", "short_why"),      # JOB 4 (c): his optional one-taps (the A/B test kept ready; a ready reply), never waiting for him; RUL-U1d D: an upload whose ledger row was not written - told, nothing to tap (RUL-U1c C3)
     **_kinds(INFORM, "decided", "repair_back"),      # 23 Dec 2026: a repair that broke the tests was taken back by the pipeline itself (takeback.py): told, nothing to do
     **_kinds(INFORM, "plan", "plan_turn"),    # row 29: the numbers turned the plan (turns.daily) - told once
+    **_kinds(INFORM, "decided", "repair_film"),      # job 99: a small repair of a film job goes in by itself after its hours; his No is there if he wants it, nothing waits for him
+    **_kinds(INFORM, "plan", "own_proof"),      # job 92: the two test clips of the Shorts with a story of their own were refused, so these stay off - told once
     **_kinds(INFORM, "plan", "who_watches"),      # job 102: two long films in a row reached too few of 18 to 34 - the next idea leans; nothing to do
     **_kinds(CARD, "money", "half_year"),     # row 29: the first of July, one card, his tap (turns._half)
     **_kinds(INFORM, "plan", "channel_text"),      # X_SEO item 8: a channel description typed by hand is left as it is - told once
@@ -223,7 +225,7 @@ OWN_BY = {      # CARDS 3: "own" is never a shrug - the function that really doe
     # the month's money and machine time, inside his limits
     "budget_guard": "whatifs.governor:extras_allowed", "split": "whatifs.shorts2:cadence", "voice_month": "whatifs.eleven:door", "cost_overrun": "whatifs.costguard:ladder_mail", "cost_check": "whatifs.costguard:weekly_deviation_mail",
     "headroom": "whatifs.governor:kling4_proposal", "wa_cap": "whatifs.wa:send_open", "credit_window": "whatifs.org.finance:boost", "machine_time": "whatifs.machine_time:held", "part_quiet": "whatifs.org.earn:month_round",
-    "repair_back": "whatifs.takeback:look",
+    "repair_back": "whatifs.takeback:look", "repair_film": "whatifs.builds:_film_look", "own_proof": "whatifs.ownshort:prove",
     "push_on": "whatifs.push:daily", "strategy": "whatifs.org.strategy:decide", "who_watches": "whatifs.whowatches:idea_line",
     # what is made and when it goes out
     "breakout": "whatifs.ladder:order_followup", "ladder": "whatifs.ladder:promote", "occasion": "whatifs.occasions:slot_for", "occasion_dates": "whatifs.occasions:refresh_lunar_dates", "replan": "whatifs.org.strategy:next_move",
