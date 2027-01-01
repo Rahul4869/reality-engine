@@ -12,6 +12,7 @@ AT = lambda n: f"https://queue.fal.run/some/painter/requests/{n}/status"
 def books(monkeypatch, setting):
     """Two answered orders, one still out, one of another seller; fal's bill is what `bill.say` answers."""
     import requests
+    assert str(S("FAL_TRUE_BILL_ON", str)) == "FALSE"; setting("FAL_TRUE_BILL_ON", "TRUE")      # as the code stands the key may not read the bill
     monkeypatch.setenv("FAL_KEY", "not-a-key"); st = core.store()
     for t in (OB.TAB, "Cost_Log"): st.replace(t, []) if hasattr(st, "replace") else None
     def order(cid, n, state="back", prov="fal", hours=2, film="F1", inr=13.0, item="image", ep=None):
