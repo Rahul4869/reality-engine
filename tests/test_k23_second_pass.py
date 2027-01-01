@@ -132,5 +132,6 @@ def test_a_second_short_takes_the_months_machine_on_its_day_without_waiting_for_
     used = FM.used_usd(); setting("FREE_MOTION_LIMIT_USD", "44"); assert SC.room(now) == 1 and SC.due(now) == ""      # four days public and nobody watches: its dollars are the next film's
     setting("FREE_MOTION_LIMIT_USD", "200"); assert used == FM.used_usd() and SC.room(now) == 2 and SC.due(now) == lid      # 1 Jan 2027: left over once every film still owed and its own first Short have theirs (scenecut.carried)
     monkeypatch.setattr(SC, "carried", lambda *a: False); assert SC.room(now) == 2 and SC.due(now) == ""
-    core.store().update("Specials", "id", lid, {"views_7d": "1600"}); assert SC.due(now) == lid
+    core.store().update("Specials", "id", lid, {"views_7d": "1600"}); assert not SC.carried(lid, now) and SC.due(now) == ""      # 1 Jan 2027: and while the month's next long film is not paid for, no views buy one either
+    with monkeypatch.context() as m: m.setattr(SC, "carried", lambda lid, now=None: True); assert SC.due(now) == lid
     setting("PAINTED_ON", "FALSE"); core.store().update("Specials", "id", lid, {"views_7d": "40"}); assert SC.due(now) == lid      # no shared machine: the second Short after three days, as before

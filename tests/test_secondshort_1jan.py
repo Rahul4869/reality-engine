@@ -1,4 +1,4 @@
-"""A film's second Short is made three days after the film wherever it is paid for without touching a long film still owed (scenecut.carried); where it is not, the rule of before holds. Everybody here is invented; no key, no network."""
+"""A film's second Short is made three days after the film wherever it is paid for without touching a long film still owed (scenecut.carried); where it is not, there is none. Everybody here is invented; no key, no network."""
 import datetime as dt
 import pytest
 from whatifs import comicfilm as CF, core, freemotion as FM, governor as G, outbook as OB, paintalive as PA, scenecut as SC
@@ -35,7 +35,7 @@ def test_the_month_s_count_and_the_switches_still_hold_it(late, setting, monkeyp
     monkeypatch.setattr(CF, "week_most", lambda n: 3); monkeypatch.setattr(MON, "second_ok", lambda: False); assert SC.due(now) == ""
 
 
-def test_the_machine_named_alone_is_the_rule_of_before(late):
+def test_with_the_machine_named_alone_there_is_none(late):
     now = late.now[0]; late.beside["on"] = False
     for views in ("40", "1600"): core.store().update("Specials", "id", LID, {"views_7d": views}); assert SC.room(now, LID) == 1 and SC.due(now) == "" and not SC.carried(LID, now)
 
@@ -76,7 +76,7 @@ def test_a_hit_s_next_scene_is_carried_the_same_way(late, monkeypatch):
     late.beside["on"] = False; assert SC.follow_due(now) == ""
 
 
-def test_what_cannot_be_read_is_the_rule_of_before(late, monkeypatch):
+def test_what_cannot_be_read_is_a_no(late, monkeypatch):
     monkeypatch.setattr(G, "film_room_inr", lambda *a, **k: (_ for _ in ()).throw(OSError("away"))); assert not SC.carried(LID, late.now[0]) and SC.due(late.now[0]) == ""
 
 
