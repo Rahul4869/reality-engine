@@ -1,0 +1,39 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash -c 'mkdir -p fonts out; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; pip install -q \"opencv-python-headless>=4.13.0.92,<=4.13.0.92\"; pip install -q --only-binary :all: \"skia-python>=144,<145\"; H=$(pwd); mkdir -p /tmp/old /tmp/a /tmp/b; git fetch -q --depth 1 origin try/alone2-01112059 && git archive FETCH_HEAD | tar -x -C /tmp/old; cp tools/livesim.py /tmp/old/tools/livesim.py; cp -r fonts /tmp/old/; (cd /tmp/old && LIVESIM_WHOLE=1 timeout 2400 python -u tools/alone60.py short /tmp/a 3 > $H/out/old.txt 2>&1); tail -3 out/old.txt; timeout 3000 python -u tools/alone60.py goon /tmp/b 5 /tmp/a 3 > out/goon.txt 2>&1; rc=$?; cp /tmp/b/goon.json /tmp/b/alone.json out/; tail -30 out/goon.txt | cut -c1-400; for f in $(ls -t $(find /tmp/b -name \"*.log\") | head -8); do echo \"== $f\"; tail -n 30 $f | cut -c1-260; done > out/last.txt; (cd /tmp/b && tar czf $H/out/logs.tgz logs life.log); exit $rc'"
+          - "bash -c 'mkdir -p fonts out; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; pip install -q \"opencv-python-headless>=4.13.0.92,<=4.13.0.92\"; pip install -q --only-binary :all: \"skia-python>=144,<145\"; H=$(pwd); mkdir -p /tmp/c; timeout 2400 python -u tools/alone60.py short /tmp/c 9 > out/mine.txt 2>&1; rc=$?; cp /tmp/c/alone.json out/; tail -30 out/mine.txt | cut -c1-300; (cd /tmp/c && tar czf $H/out/logs.tgz logs life.log); exit $rc'"
+          - "bash -c 'mkdir -p fonts out; for k in \"anton/Anton-Regular.ttf Anton-Regular.ttf\" \"inter/Inter%5Bopsz,wght%5D.ttf Inter-Bold.ttf\"; do set -- $k; curl -sfL --retry 4 -o fonts/$2 \"https://github.com/google/fonts/raw/main/ofl/$1\"; done; python tools/plan_guard.py > out/guard.txt 2>&1; tail -3 out/guard.txt; export WI_FAKE=1 PYTHONUTF8=1; pip install -q pytest-xdist; python -m pytest -n 4 --dist loadfile -q --tb=short tests/test_k85.py tests/test_filmteaser_116.py tests/test_filmteaser_1jan.py tests/test_holes_covers_1jan.py tests/test_shortsound_real_2jan.py tests/test_samestory_1jan.py tests/test_job117_lessons.py tests/test_cover_over_k82.py tests/test_job91_firstwait.py tests/test_job104_mends_b.py tests/test_scenemend*.py tests/test_join88_1jan.py tests/test_redspot_2jan.py tests/test_tornrow_2jan.py tests/test_fbwait_1jan.py tests/test_earprice_2jan.py tests/test_decided_28dec.py tests/test_worlds_27dec.py tests/test_k34d_31dec.py tests/test_docs_current.py > out/part.txt 2>&1; tail -40 out/part.txt'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
