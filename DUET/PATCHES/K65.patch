@@ -1,0 +1,843 @@
+diff --git a/DUET/REPORT_K65.md b/DUET/REPORT_K65.md
+new file mode 100644
+index 00000000..1acc3dfb
+--- /dev/null
++++ b/DUET/REPORT_K65.md
+@@ -0,0 +1,37 @@
++# REPORT K65: the whole long film on the Facebook page
++
++## What changed (file:line, branch kiro/k65-facebook-film)
++- whatifs/publish.py:1695 fb_video (chunked page video), :1690 fb_video_finish,
++  :1748 fb_page_videos, :1761 fb_video_numbers, :1513 META_FILE, :1528 limits
++- whatifs/release.py:96,113 fit (long upright file), :866-890 _facebook,
++  :925-1030 fb_film and helpers, fb_film_numbers at :1019
++- whatifs/publicdoor.py:18 ROADS R13 "the whole film on the Facebook page", :327
++- whatifs/core.py:1855 FB_FILM_ON (ships TRUE), :1856 FB_FILM_AFTER_H (22)
++- whatifs/manage.py:685 tick calls fb_film; whatifs/breakout.py:237 numbers
++- whatifs/seo.py:119 film_line, :147 and :164 texts (no YouTube link on Facebook)
++- whatifs/truth.py:494 DOOR_CALLS, :534 PUBLIC_CALLS, :546 (fb_video listed)
++- docs/CURRENT/PLATFORM_FACTS.md:22-23; docs/CURRENT/ENFORCEMENT_MATRIX.md:608
++
++## Tests
++- Red: tests/test_fbroad_1jan.py 20 failed, 1 passed (/projects/sandbox/red65.txt)
++- Green: 21 passed after
++- Host has no ffmpeg: 49 baseline failures in the six named files, identical on
++  origin/main (/projects/sandbox/base_fail.txt)
++- test_seo_words: 3 failed, 19 passed (the same 3 ffmpeg ones)
++- test_twice_roads_24dec: passed
++- test_m9_public_door, test_partb_d_release, test_fm1_one_sender, test_v12_release:
++  only failures that also fail on origin/main (ffmpeg), plus one new failure in
++  test_v12_release (the 90 s refusal test), which was updated
++- Updated because the order changes the behaviour:
++  - test_outside_27dec c5 (test_c5_a_short_is_never_only_an_advert..., :245,:251)
++  - test_v12_release test_a_file_fits_a_platform_or_the_reason_is_named (:108,:112)
++  - test_v12_release 90 s refusal test, renamed test_a_file_over_what_facebook_takes...
++- Plan guard: GREEN
++- Free rehearsal could NOT run (needs ffmpeg, not installed)
++- Whole suite not run, by order
++
++## Open facts
++- Meta's docs could not be read (no network, 403): field names are CONFIRM facts
++- Only a real page can prove: real upload chunks, AI label field, permalink,
++  views and watch time readability, the 22 h timing, page list titles
++- FB_FILM_ON ships TRUE, FB_FILM_AFTER_H 22
+diff --git a/docs/CURRENT/ENFORCEMENT_MATRIX.md b/docs/CURRENT/ENFORCEMENT_MATRIX.md
+index 9b200691..2c5be3f3 100644
+--- a/docs/CURRENT/ENFORCEMENT_MATRIX.md
++++ b/docs/CURRENT/ENFORCEMENT_MATRIX.md
+@@ -605,3 +605,4 @@ This file lives in docs/CURRENT (the only docs to follow); the list of retired c
+ | WHAT VIEWERS HAD TO ASK WAS NOT SHOWN (31 Dec 2026, his order; cell NOT_SHOWN_ON): a question about a thing, a person or a reason that two or more viewers asked under one long film reaches the next film's writer as one line | `fn:whatifs.community.not_shown` `fn:whatifs.longlearn._not_shown` | brief + tests (`tests/test_k42b_31dec.py`) |
+ | THE TELLER SEES HOW GOOD A STORY CAN BE (31 Dec 2026): a story the pipeline tells itself gets one finished telling of ours whole, never of its own kind, never one of the last two shown (the id stands on the paper), the one whose film kept its viewers best once our numbers may be read; eight words in a row, a name or its title's thing taken from it = that place told anew once, and no film stops for it. A telling that came with its idea gets none and stands word for word | `fn:whatifs.tellexample.pick`, `fn:whatifs.tellexample.taken` (`tests/test_k41c_example.py`) | automatic step |
+ | ALL SCENES OF A FILM ARE READ ONE AFTER THE OTHER BEFORE THEY ARE PAINTED (31 Dec 2026, his order; cell SCRIPT_SUPERVISOR_ON): a book a scene, five faults mended by the director's own reader, one request of at most Rs 14 | `fn:whatifs.supervisor.supervise` `fn:whatifs.supervisor.mend` `fn:whatifs.flowplan.as_it_is` | code + tests (`tests/test_k52_31dec.py`) |
++| THE WHOLE LONG FILM IS ALSO ON OUR FACEBOOK PAGE, ONCE (1 Jan 2027; cells FB_FILM_ON, FB_FILM_AFTER_H): one public long film without a Facebook record goes to the page 22 hours after it went public (at once when its first 48 hours showed it to fewer than 100 people), after the page's own video list was asked (same title = recorded, never sent twice), behind the public door (road R13), three tries then one log line, nothing in a pause; its page numbers are kept on its release row, never in YouTube's learning numbers | `fn:whatifs.release.fb_film` `fn:whatifs.release.fb_film_numbers` `fn:whatifs.publish.fb_video` `fn:whatifs.publish.fb_page_videos` | code + tests (`tests/test_fbroad_1jan.py`) |
+diff --git a/docs/CURRENT/PLATFORM_FACTS.md b/docs/CURRENT/PLATFORM_FACTS.md
+index 54bbf58b..44931fcf 100644
+--- a/docs/CURRENT/PLATFORM_FACTS.md
++++ b/docs/CURRENT/PLATFORM_FACTS.md
+@@ -19,6 +19,8 @@ Each fact: what, since when, source, last checked. When a fact changes, the Guar
+ | An upload with a square or vertical aspect ratio of at most three minutes is filed as a Short; no API field says whether a video is a Short and no hashtag decides it (so it is proven on our own file: `release.fit`) | Yes | 2024-10-15 | YouTube Help 15424877; YouTube Data API videos resource | 2026-11-12 |
+ | An Instagram Reel container takes `trial_params` {graduation_strategy: MANUAL or SS_PERFORMANCE} (a Trial Reel is shown to non-followers only), `audio_name` (the audio can be named once), `cover_url` or `thumb_offset`, `is_ai_generated`; Instagram shows NO field to read a Trial Reel or the audio name back | Yes | - | Instagram Platform: IG User Media reference, content publishing guide, IG Media reference | 2026-11-12 |
+ | A Facebook Reel is 3 to 90 seconds, upright, at least 540 x 960, 24 to 60 frames a second; `is_ai_generated` is a parameter of the publishing call; 30 API posts a day (Instagram: 100) | Yes | - | Meta, Facebook Reels publishing guide | 2026-11-12 |
++| A Facebook Page video (not a Reel) is sent in pieces to `graph-video.facebook.com/<version>/<page>/videos`: `upload_phase` start (with `file_size`; the reply has `upload_session_id`, `video_id`, `start_offset`, `end_offset`), transfer (`video_file_chunk` at `start_offset`, until the offsets meet) and finish (`title`, `description`, `thumb`; the AI label `is_ai_generated` is a CONFIRM fact on this call); the longest file is 240 minutes (CONFIRM) | CONFIRM fact: Meta's pages "Graph API Page Videos" and its resumable upload guide answered 403 to a program and were not read; `publish.fb_video` is built from the Graph API as known, tells a refusal in Meta's own words, and the first live send confirms it | 2027-01-01 | Meta, Graph API reference "Page Videos" (developers.facebook.com/docs/graph-api/reference/page/videos/), not read | 2027-01-01 |
++| Facebook counts posts that link outside Facebook: 8 a month before reach falls; links to Facebook itself are not counted (so no Facebook text of ours carries a YouTube link; the whole film on our page is linked by its Facebook address) | CONFIRM fact: read from the help page by the owner's order, not by a program | 2027-01-01 | Facebook Help page 1929252614431792 | 2027-01-01 |
+ | The hero clip model on fal takes a start picture, an optional end picture, the prompt and a length of 3 to 15 seconds; NO field sets the shape or the pixel size of a clip - it follows the start picture (so a Short's clips are upright, every clip is measured on the file, and the long video shows them through a window: `whatifs/opening.py`) | Yes | - | fal model page and API schema of the hero clip model | 2026-11-12 |
+ | The link from a Short to another video of the channel ("related video") needs advanced feature access, a public or unlisted target on the same channel, and is set per Short in YouTube Studio; no API field sets it (so it is the owner's row of the release sheet: `whatifs/release.py`) | Yes | - | YouTube Help 14075157; YouTube Official Blog, 14 Jul 2026 ("the most effective tool") | 2026-11-12 |
+ | The price a program can read from fal's listing (the price list page and `GET /v1/models/pricing`) is a BASE price per billing unit, with "proportional adjustments for resolution/length": on 13 Nov 2026 it was wrong for our setting in four of five models compared (the model then in use: 0.14 listed, 0.084 a second on its own page; two others by a factor of ten). The price of our setting is on each model's own page only; the estimate endpoint takes a number of units and no size or length (so the price per second is a dated row of the table `CLIP_MODELS`, the listing's figure is only watched: `whatifs/clips.py`) | Yes | - | fal price list; fal platform API reference (models, pricing, pricing/estimate); the model pages | 2026-11-13 |
+diff --git a/tests/test_fbroad_1jan.py b/tests/test_fbroad_1jan.py
+new file mode 100644
+index 00000000..dd75782b
+--- /dev/null
++++ b/tests/test_fbroad_1jan.py
+@@ -0,0 +1,224 @@
++"""K65 (1 Jan 2027): the whole long film and every upright video over 90 s go to the Facebook page by the page video road (publish.fb_video), once, behind the public door."""
++import datetime as dt, json, os
++
++import pytest
++from whatifs import core, publish as PUB, release as REL, publicdoor as DOOR, scenecut as SC, setfilm as SF
++
++NOW = dt.datetime(2027, 1, 2, 12, 0, tzinfo=dt.timezone.utc)
++PAGE = "https://www.facebook.com/examplepage/videos/"
++TITLE = "What if your kettle could fly?"
++ROAD_NAME = "the whole film on the Facebook page"
++UP120 = {"w": 1080, "h": 1920, "sec": 120.0, "fps": 30.0}
++UP60 = {"w": 1080, "h": 1920, "sec": 60.0, "fps": 30.0}
++H = lambda n: dt.timedelta(hours=n)
++
++
++def _road():
++    return next(k for k, v in DOOR.ROADS.items() if v == ROAD_NAME)
++
++
++def _file(tmp_path, name="film.mp4"):
++    p = tmp_path / name; p.write_bytes(b"not a real video, never decoded"); return str(p)
++
++
++def _film(fid="LF1", hours=23, path="", title=TITLE, status="POSTED", kind=None, vid=None):
++    core.store().append("Specials", [{"ts": core.iso(NOW - H(hours)), "id": fid, "kind": kind or SF.KIND, "format": "comic", "title": title,
++                                      "yt_id": vid or "vid" + fid, "status": status, "file": path}])
++    return fid
++
++
++def _recs(fid="LF1"): return [r for r in REL.records(fid) if r.get("kind") == "film" and r.get("platform") == "facebook"]
++
++
++@pytest.fixture
++def road(monkeypatch):
++    """The door open (and asked), no page videos yet, one stand-in for fb_video that keeps its calls; nothing real is called."""
++    box = {"video": [], "asked": [], "events": [], "page": [], "logs": [], "fail": False}
++    def video(path, title, description, cover=None, ref=None, before=None):
++        box["events"].append("send"); box["video"].append({"path": path, "title": title, "description": description, "cover": cover, "ref": ref})
++        if before: before({"container": "FBV_" + str(ref), "at": core.iso(NOW)})
++        if box["fail"]: raise RuntimeError(box["fail"] if isinstance(box["fail"], str) else "FB finish: offline fault")
++        return "FBV_" + str(ref)
++    def may(fid, road_, path=None, kind="short", now=None):
++        box["asked"].append((fid, road_)); box["events"].append("ask")
++        return (True, "pass")
++    monkeypatch.setattr(PUB, "fb_video", video, raising=False)
++    monkeypatch.setattr(PUB, "fb_page_videos", lambda: list(box["page"]), raising=False)
++    monkeypatch.setattr(PUB, "fb_read", lambda vid: {"description": "d", "published": True, "permalink": PAGE + str(vid)})
++    monkeypatch.setattr(DOOR, "may_go_public", may)
++    monkeypatch.setattr(REL, "log", lambda *a, **k: box["logs"].append(str(a[0]) if a else ""))
++    box["may"] = may
++    return box
++
++
++# ------------------------------------------------------------------ the roads and the cells
++def test_the_door_has_a_road_for_the_whole_film_and_the_cells_ship_on_at_22_hours():
++    assert ROAD_NAME in DOOR.ROADS.values()
++    assert core.S("FB_FILM_ON", bool) is True and core.S("FB_FILM_AFTER_H", int) == 22
++    assert core.DEFAULTS["FB_FILM_ON"][0] == "TRUE" and core.DEFAULTS["FB_FILM_AFTER_H"][0] == "22"
++
++
++def test_release_fit_no_longer_refuses_a_long_upright_file_for_facebook_but_still_refuses_a_clip_of_two_seconds():
++    assert REL.fit("facebook", UP120, small=False) == []
++    assert REL.fit("facebook", dict(UP120, sec=600.0), small=False) == []
++    assert REL.fit("facebook", dict(UP120, sec=2.0), small=False) != []
++
++
++# ------------------------------------------------------------------ publish.fb_video (offline stand-in)
++def test_fb_video_offline_records_before_it_finishes_reads_back_and_is_listed_on_the_page(tmp_path):
++    seen = []
++    vid = PUB.fb_video(_file(tmp_path), TITLE, "the description", None, "LFX", lambda box: seen.append(dict(box)))
++    assert str(vid).startswith("FAKE_FB") and seen and seen[0].get("container")
++    assert PUB.fb_read(vid).get("description") == "the description"
++    assert any(v.get("title") == TITLE and v.get("id") == vid for v in PUB.fb_page_videos())
++
++
++def test_fb_video_offline_fault_raises_so_the_caller_can_look_for_the_post_again(tmp_path, monkeypatch):
++    monkeypatch.setattr(PUB, "FAKE_FAULTS", {"facebook": {"fail": True}})
++    with pytest.raises(RuntimeError): PUB.fb_video(_file(tmp_path), TITLE, "d", None, "LFY", None)
++
++
++# ------------------------------------------------------------------ release._facebook: 3 to 90 s upright = Reel, longer = page video
++def _facebook(monkeypatch, tmp_path, probe, calls):
++    monkeypatch.setattr(REL, "probe", lambda p: dict(probe))
++    monkeypatch.setattr(DOOR, "ask", lambda *a, **k: "pass")
++    monkeypatch.setattr(PUB, "fb_reel", lambda *a, **k: calls.append("fb_reel") or "FBR1")
++    monkeypatch.setattr(PUB, "fb_video", lambda *a, **k: calls.append("fb_video") or "FBV1", raising=False)
++    monkeypatch.setattr(PUB, "fb_read", lambda vid: {})
++    p = _file(tmp_path, "up.mp4")
++    return REL._facebook({"id": "SH1", "title": "T"}, p, "a" * 64, None, {"facebook": {"description": "d"}}, None, NOW)
++
++
++def test_an_upright_story_of_120_seconds_goes_by_the_page_video_road(monkeypatch, tmp_path):
++    calls = []; _facebook(monkeypatch, tmp_path, UP120, calls)
++    assert calls == ["fb_video"]
++
++
++def test_an_upright_story_of_60_seconds_goes_by_the_reel_road_as_before(monkeypatch, tmp_path):
++    calls = []; _facebook(monkeypatch, tmp_path, UP60, calls)
++    assert calls == ["fb_reel"]
++
++
++# ------------------------------------------------------------------ release.fb_film(now)
++def test_a_public_film_22_hours_old_is_sent_once_with_the_door_asked_first_and_recorded(road, tmp_path):
++    fid = _film(path=_file(tmp_path), hours=23)
++    REL.fb_film(NOW)
++    assert len(road["video"]) == 1 and road["video"][0]["ref"] == fid and road["video"][0]["title"] == TITLE
++    assert road["events"][:2] == ["ask", "send"] and (fid, _road()) in road["asked"]
++    r = _recs(fid); assert len(r) == 1 and r[0]["state"] == REL.DONE and r[0]["native_id"] == "FBV_" + fid
++    REL.fb_film(NOW + H(1)); REL.fb_film(NOW + H(30))
++    assert len(road["video"]) == 1                                                  # sent once
++
++
++def test_a_film_is_not_sent_before_hour_22(road, tmp_path):
++    _film(path=_file(tmp_path), hours=21)
++    REL.fb_film(NOW)
++    assert road["video"] == [] and _recs() == []
++
++
++def test_a_film_that_is_private_held_or_joined_out_of_others_is_never_sent(road, tmp_path):
++    p = _file(tmp_path)
++    _film("LFH", path=p, status="HELD (no film verdict)"); _film("LFP", path=p, status="PRIVATE"); _film("LFC", path=p, kind="compilation")
++    REL.fb_film(NOW)
++    assert road["video"] == []
++
++
++def test_a_closed_door_sends_nothing_and_is_asked_again_by_the_next_pass(road, monkeypatch, tmp_path):
++    _film(path=_file(tmp_path))
++    monkeypatch.setattr(DOOR, "may_go_public", lambda *a, **k: road["asked"].append(a[:2]) or (False, "the film judge said fail"))
++    REL.fb_film(NOW)
++    assert road["video"] == [] and road["asked"] and not [r for r in _recs() if r.get("state") == REL.DONE]
++
++
++def test_a_pause_sends_nothing(road, tmp_path):
++    _film(path=_file(tmp_path)); core.set_setting("PAUSED", "TRUE")
++    REL.fb_film(NOW)
++    assert road["video"] == [] and road["asked"] == []
++
++
++def test_switch_off_is_today_nothing_asked_nothing_sent_nothing_recorded(road, tmp_path):
++    _film(path=_file(tmp_path)); core.set_setting("FB_FILM_ON", "FALSE")
++    REL.fb_film(NOW)
++    assert road["video"] == [] and road["asked"] == [] and _recs() == []
++
++
++def test_the_same_title_on_the_page_is_recorded_as_put_up_by_hand_and_not_sent(road, tmp_path):
++    fid = _film(path=_file(tmp_path))
++    road["page"].append({"id": "HAND9", "title": TITLE, "permalink": PAGE + "HAND9"})
++    REL.fb_film(NOW); REL.fb_film(NOW + H(2))
++    assert road["video"] == []
++    r = _recs(fid); assert len(r) == 1 and r[0]["native_id"] == "HAND9" and r[0]["state"] == REL.DONE
++
++
++def test_a_film_whose_file_is_gone_is_recorded_and_never_rendered_or_sent(road, monkeypatch, tmp_path):
++    fid = _film(path=str(tmp_path / "gone.mp4"))
++    monkeypatch.setattr(PUB, "drive_download", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("gone")), raising=False)
++    REL.fb_film(NOW); n = len(REL.records(fid)); REL.fb_film(NOW + H(2))
++    assert road["video"] == [] and len(_recs(fid)) == 1 and len(REL.records(fid)) == n
++
++
++def test_a_failed_finish_is_found_again_on_the_page_and_the_film_is_not_sent_twice(road, tmp_path):
++    fid = _film(path=_file(tmp_path)); road["fail"] = True
++    REL.fb_film(NOW)
++    assert len(road["video"]) == 1 and not [r for r in _recs(fid) if r.get("state") == REL.DONE]
++    road["fail"] = False; road["page"].append({"id": "FBV_" + fid, "title": TITLE, "permalink": PAGE + "FBV_" + fid})
++    REL.fb_film(NOW + H(2)); REL.fb_film(NOW + H(4))
++    assert len(road["video"]) == 1
++    r = _recs(fid); assert len(r) == 1 and r[0]["native_id"] == "FBV_" + fid and r[0]["state"] == REL.DONE
++
++
++def test_a_refusal_is_tried_three_times_then_told_once_in_one_plain_line_and_never_loops(road, tmp_path):
++    fid = _film(path=_file(tmp_path)); road["fail"] = "(#100) Invalid parameter"
++    for k in range(3): REL.fb_film(NOW + H(2 * k))
++    assert len(road["video"]) == 3
++    told = len([m for m in road["logs"] if fid in m])
++    for k in range(3, 9): REL.fb_film(NOW + H(2 * k))
++    assert len(road["video"]) == 3 and len([m for m in road["logs"] if fid in m]) == told and told >= 1
++    assert len([m for m in road["logs"] if fid in m and "\n" not in m]) == told
++
++
++def test_one_film_a_pass_only(road, tmp_path):
++    p = _file(tmp_path); _film("LFA", path=p, hours=30); _film("LFB", path=p, hours=25)
++    REL.fb_film(NOW)
++    assert len(road["video"]) == 1
++
++
++def test_the_early_road_sends_a_film_nobody_was_shown_before_the_hour_and_not_one_that_was_shown(road, tmp_path):
++    core.set_setting("FB_FILM_AFTER_H", "72"); p = _file(tmp_path)
++    _film("LFN", path=p, hours=50, vid="vidNOBODY"); _film("LFS", path=p, hours=50, vid="vidSHOWN")
++    core.store().append("Monitor48", [{"yt_id": "vidNOBODY", "v24": "20", "v48": "40"}, {"yt_id": "vidSHOWN", "v24": "900", "v48": "5000"}])
++    REL.fb_film(NOW)
++    assert [v["ref"] for v in road["video"]] == ["LFN"]
++
++
++def test_the_text_of_the_film_has_no_youtube_link_its_question_first_and_the_film_cover(road, tmp_path):
++    fid = _film(path=_file(tmp_path))
++    REL.fb_film(NOW)
++    d = road["video"][0]["description"]
++    assert "youtu.be" not in d and "youtube.com" not in d.lower() and d.splitlines()[0].strip() == TITLE
++
++
++# ------------------------------------------------------------------ seo.texts: no YouTube link in any Facebook text
++def _story(monkeypatch):
++    monkeypatch.setattr(SC, "scene_of", lambda r: "LONG1"); monkeypatch.setattr(SC, "long_of", lambda r: "VIDLONG1")
++    core.store().append("Specials", [{"ts": core.iso(NOW - H(30)), "id": "LONG1", "kind": SF.KIND, "format": "comic", "title": "Mina and the tide",
++                                      "yt_id": "VIDLONG1", "status": "POSTED", "file": ""}])
++    return {"id": "SHSC1", "kind": "short", "slate": "story:X1", "title": "Mina and the tide",
++            "script": "Mina counted the tide.\nThe harbour bell rang twice.\nWould you wait?"}
++
++
++def test_no_facebook_text_carries_a_youtube_link_and_says_the_film_is_on_youtube_by_its_title(monkeypatch):
++    t = REL.texts(_story(monkeypatch))
++    fb = t["facebook"]["description"]
++    assert "youtu.be" not in fb and "youtube.com" not in fb.lower() and "The full film is on YouTube: Mina and the tide" in fb
++    assert "Full story: https://youtu.be/" in t["youtube"]["description"]          # YouTube's own text is as it was
++    assert REL.text_issues("facebook", fb) == []
++
++
++def test_when_the_film_stands_on_the_page_the_facebook_text_links_its_permalink(monkeypatch):
++    row = _story(monkeypatch); link = PAGE + "FBV_LONG1"
++    REL._save("LONG1", "facebook", NOW, kind="film", native_id="FBV_LONG1", state=REL.DONE, sent={"permalink": link})
++    fb = REL.texts(row)["facebook"]["description"]
++    assert f"Full film: {link}" in fb and "youtu.be" not in fb and "The full film is on YouTube" not in fb
++    assert REL.text_issues("facebook", fb) == []                                    # our one line to our own page is not 'a link' to flag
++    assert "youtu.be" not in REL.texts(row)["instagram"]["caption"]
+diff --git a/tests/test_outside_27dec.py b/tests/test_outside_27dec.py
+index cb1b5151..39da6b11 100644
+--- a/tests/test_outside_27dec.py
++++ b/tests/test_outside_27dec.py
+@@ -242,13 +242,15 @@ def test_c3_a_long_film_makes_no_cutdown_reels_so_no_flood_can_come_from_it():
+ # ------------------------------------------------------------------ C5: never only an advert; the description links the long film once
+ def test_c5_a_short_is_never_only_an_advert_and_its_description_links_the_long_film_once(monkeypatch):
+     from whatifs import scenecut as SC
+-    monkeypatch.setattr(SC, "long_of", lambda r: "VIDLONG1")
++    monkeypatch.setattr(SC, "long_of", lambda r: "VIDLONG1"); monkeypatch.setattr(SC, "scene_of", lambda r: "LONG1")
++    core.store().append("Specials", [{"ts": core.iso(core.now_utc()), "id": "LONG1", "kind": "setfilm", "title": "Mina and the tide", "yt_id": "VIDLONG1", "status": "POSTED"}])
+     story = {"id": "SHSC1", "kind": "short", "slate": "story:X1", "title": "Mina and the tide",
+              "script": "Mina counted the tide.\nThe harbour bell rang twice.\nWould you wait?"}
+     t = REL.texts(story)
+     assert t["youtube"]["description"].count("Full story: https://youtu.be/VIDLONG1") == 1
+     assert "youtu.be" not in t["instagram"]["caption"] and REL.text_issues("instagram", t["instagram"]["caption"]) == []
+-    assert t["facebook"]["description"].count("Full story: https://youtu.be/VIDLONG1") == 1
++    assert "youtu.be" not in t["facebook"]["description"] and t["facebook"]["description"].count("The full film is on YouTube: Mina and the tide") == 1      # K65: no YouTube link in any Facebook text
++    assert REL.text_issues("facebook", t["facebook"]["description"]) == []
+     assert REL.text_issues("youtube", t["youtube"]["description"]) == []    # the one full-story line is ours; no ask, no other link
+     science = {"id": "SHSCI1", "kind": "short", "title": "The Day the Moon Left", "format": "S1",
+                "script": "The Moon just left. You felt it in your knees.\nThe sea goes quiet."}
+diff --git a/tests/test_v12_release.py b/tests/test_v12_release.py
+index dda4b913..3e5a07d7 100644
+--- a/tests/test_v12_release.py
++++ b/tests/test_v12_release.py
+@@ -105,11 +105,12 @@ def test_a_file_fits_a_platform_or_the_reason_is_named():
+     assert all(REL.fit(p, ok, small=False) == [] for p in REL.PLATFORMS) and all(REL.fit(p, dict(ok, sec=3.0), small=False) == [] for p in REL.PLATFORMS)
+     assert REL.fit("youtube", dict(ok, sec=180.0), small=False) == [] and "over the 180 s" in REL.fit("youtube", dict(ok, sec=181.0), small=False)[0]
+     assert "long video" in REL.fit("youtube", dict(ok, w=1920, h=1080), small=False)[0] and REL.fit("youtube", dict(ok, w=1080, h=1080), small=False) == []      # square is a Short too
+-    assert REL.fit("facebook", dict(ok, sec=90.0), small=False) == [] and "3 to 90 s" in REL.fit("facebook", dict(ok, sec=90.5), small=False)[0] and REL.fit("facebook", dict(ok, sec=2.9), small=False)
++    assert REL.fit("facebook", dict(ok, sec=90.0), small=False) == [] and REL.fit("facebook", dict(ok, sec=90.5), small=False) == [] and REL.fit("facebook", dict(ok, sec=2.9), small=False)      # K65: over 90 s fits too (a page video)
++    assert REL.fit("facebook", dict(ok, sec=float(REL.FB_VIDEO_MAX_S)), small=False) == [] and f"3 s to {REL.FB_VIDEO_MAX_S // 60} min" in REL.fit("facebook", dict(ok, sec=REL.FB_VIDEO_MAX_S + 1.0), small=False)[0]
+     assert "under Facebook's 540 x 960" in REL.fit("facebook", dict(ok, w=539, h=958), small=False)[0] and "not upright" in REL.fit("facebook", dict(ok, w=1080, h=1080), small=False)[0]
+     assert REL.fit("facebook", dict(ok, fps=23.0), small=False) and REL.fit("facebook", dict(ok, fps=24.0), small=False) == []
+     assert REL.fit("instagram", dict(ok, sec=2.0), small=False) and REL.fit("instagram", dict(ok, w=1921), small=False) and REL.fit("instagram", dict(ok, fps=22.0), small=False)
+-    assert REL.fit("instagram", dict(ok, sec=95.0), small=False) == []                                   # 95 s goes to Instagram and YouTube - and not to Facebook
++    assert REL.fit("instagram", dict(ok, sec=95.0), small=False) == []                                   # 95 s goes to Instagram, YouTube and Facebook (as a page video)
+     small = {"w": 360, "h": 640, "sec": 22.0, "fps": 30.0}
+     assert REL.fit("facebook", small, small=True) == [] and REL.fit("facebook", small, small=False)      # the rehearsal's third-size file meets the same limits as a full-size one
+     assert REL.fit("youtube", {"w": 0, "h": 0, "sec": 0, "fps": 0}) == ["the file could not be measured"] and REL.fit("tiktok", ok)
+@@ -352,12 +353,14 @@ def test_a_reel_that_instagram_refuses_with_its_cover_image_goes_up_on_the_promi
+     assert json.loads(s["trial_params"])["graduation_strategy"] == "SS_PERFORMANCE" and s["audio_name"] == core.channel_name()      # everything else of the Reel is as it was
+ 
+ # ------------------------------------------------------------------ 12. a file that does not fit a platform, a platform that is not connected, the switches
+-def test_a_file_over_90_seconds_is_not_sent_to_facebook_and_never_cut_and_a_missing_meta_connection_is_no_fault(monkeypatch, setting):
+-    n = _count(monkeypatch); real = REL.probe; monkeypatch.setattr(REL, "probe", lambda p: dict(real(p), sec=95.0))
++def test_a_file_over_what_facebook_takes_is_not_sent_to_facebook_and_never_cut_and_a_missing_meta_connection_is_no_fault(monkeypatch, setting):
++    """K65: over 90 s Facebook takes the file as a page video; only a file over FB_VIDEO_MAX_S is refused. The ceiling is lowered to 60 s here (the
++    others' limits still hold the 95 s file), so the refusal is reached without a file of four hours that YouTube and Instagram would refuse too."""
++    n = _count(monkeypatch); real = REL.probe; monkeypatch.setattr(REL, "probe", lambda p: dict(real(p), sec=95.0)); monkeypatch.setattr(REL, "FB_VIDEO_MAX_S", 60)
+     _short(monkeypatch, setting, "SHREL20"); rec = _recs("SHREL20")
+-    assert rec["facebook"]["state"] == REL.SKIPPED and "3 to 90 s" in rec["facebook"]["note"] and n == {"youtube": 1, "instagram": 1, "facebook": 0} and not _row("SHREL20")["fb"]
+-    ev = _led("SHREL20")[0]; assert ev["status"] == "PASS" and "Facebook Reels: not sent (95 s is outside the 3 to 90 s" in ev["evidence"]
+-    monkeypatch.setattr(REL, "probe", real); setting("META_ON", "FALSE"); _bench("What if rain fell upward?")
++    assert rec["facebook"]["state"] == REL.SKIPPED and "3 s to 1 min" in rec["facebook"]["note"] and n == {"youtube": 1, "instagram": 1, "facebook": 0} and not _row("SHREL20")["fb"]
++    ev = _led("SHREL20")[0]; assert ev["status"] == "PASS" and "Facebook Reels: not sent (95 s is outside the 3 s to 1 min Facebook takes" in ev["evidence"]
++    monkeypatch.setattr(REL, "probe", real); monkeypatch.setattr(REL, "FB_VIDEO_MAX_S", 14400); setting("META_ON", "FALSE"); _bench("What if rain fell upward?")
+     r = SH.run(force=True, now=NOW + 48 * H, episode_id="SHREL21"); rec = _recs("SHREL21")
+     assert r["status"] == "POSTED" and rec["instagram"]["state"] == REL.OFF and rec["facebook"]["state"] == REL.OFF and n == {"youtube": 2, "instagram": 1, "facebook": 0}
+     ev = _led("SHREL21")[0]; assert ev["status"] == "PASS" and ev["evidence"].count("not connected") == 2
+diff --git a/whatifs/breakout.py b/whatifs/breakout.py
+index 9eecfca5..936aee36 100644
+--- a/whatifs/breakout.py
++++ b/whatifs/breakout.py
+@@ -234,6 +234,8 @@ def reels(now):
+         mark = {} if age < 24 else {"24": n} if age < 48 and "24" not in was else {"48": n} if 48 <= age <= S("BREAKOUT_WINDOW_H", float) + 26 and "48" not in was else {}
+         st.update_where("Release_Sheet", {"id": key, "platform": "instagram"}, {"plays": json.dumps({k: v for k, v in was.items() if k != "why"} | mark | {"now": n, "at": iso(now)})})
+         if 0 < line <= n and key in own and key not in had and LAD.order_followup(key, own[key], float(n), None, max(1, int(age)), now, line=line, where=" on Instagram"): out.append(key)
++    try: from whatifs import release as REL65; REL65.fb_film_numbers(now)      # K65: the views and watch time of our page videos, kept on their release row, never in YouTube's learning numbers
++    except Exception as e: log(f"the Facebook film numbers were not read: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
+     try: from whatifs import scenecut as SC; SC.ig_line_watch(now)      # 28 Dec 2026: the Instagram search line's verdict, read here once a week at most, where Instagram's plays are read anyway
+     except Exception as e: log(f"the Instagram search line was not judged: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
+     return out
+diff --git a/whatifs/core.py b/whatifs/core.py
+index 5046ef4a..96e35765 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -1852,6 +1852,8 @@ DEFAULTS = {
+   "FILM_MUSIC_MADE_ON": ("TRUE", "Music made for this film (whatifs/musicmade.py, 31 Dec 2026): TRUE = a long film gets three or four instrumental pieces of its own, one a great moment, from Google's Lyria (paid from Google's balance), ordered from a composer's paper that one reader writes from the told story (at most Rs 4), heard once by the free speech reader and cut to its moments; a piece that is too loud, has a voice or is cut off is made once again, then the library serves; FALSE, no Google key or no money = the library and the tones made by code as before"),
+   "FILM_MUSIC_MAX_USD": ("0.40", "Music made for this film: the most US dollars one film's pieces may cost, second tries included (a piece is USD 0.10, Google's price page read 31 Dec 2026); it stands in the film's price and stop"),
+  "BAIT_CLIP_ON": ("FALSE", "Bait clips: TRUE = one 14 to 22 s upright clip is cut from each finished public long film, carries its claim or title and goes once to Instagram and Facebook through the reel road at an ET slot, only when no reel is on that India day; FALSE = nothing is cut or posted"),
++ "FB_FILM_ON": ("TRUE", "TRUE = a public long film also goes once to our Facebook page as a page video, FB_FILM_AFTER_H hours after it went public on YouTube (at once when YouTube showed it to fewer than 100 people in its first 48 hours), only when the film judge passed it and the public door is open; FALSE = no film is sent to Facebook"),
++ "FB_FILM_AFTER_H": ("22", "Hours after a long film went public on YouTube before the same film goes to our Facebook page (only read while FB_FILM_ON is TRUE)"),
+  "NAMES_IN_FILM_ON": ("FALSE", "Best answer last time: TRUE = seven days after a public long film its dare answers are read once, a comment judge picks the best answer, a clean commenter name is kept as next_name for the next long film's description and first comment, and viewers' own what-if comments become up to five waiting film wishes; FALSE = no comment is read and nothing is used"),
+   "MOVE_LAW_ON": ("TRUE", "Tells (27 Dec 2026): TRUE = every row is written in deeds (what does he want, do, what changes; a viewer without sound must tell it; still_why at most one row in six) and the rows over 1.2 s whose people only stand, sit, talk or listen go back to the rows writer once before drawing (whatifs/stagewrite.py: one call at the reshoot step price, asked of the film purse; no room and they stay); code never invents a deed - it only stills a camera-only row and brings an acting room shot one size nearer unless the row shows the place; after drawing the silent film is measured for motion by itself (whatifs/moves.py: the share only finds the still places) and the viewer without words sends back the rows that tell nothing; a Short is cut only from rows that tell. FALSE = none of it, as before"),
+   "MOVE_MIN": ("2.5", "The move law: the median share of the picture that moves by itself in a finished silent film, at least this per cent (a hit film measured 4.87, ours 0.09 on 27 Dec 2026)"),
+diff --git a/whatifs/manage.py b/whatifs/manage.py
+index a6c9e742..65d17e69 100644
+--- a/whatifs/manage.py
++++ b/whatifs/manage.py
+@@ -681,6 +681,9 @@ def tick():
+         try:                                                    # the bait clip of a finished long film, once, at an ET slot
+             from whatifs import baitclip as BC28; BC28.tick()
+         except Exception as x: log(f"the bait clip tick was skipped: {scrub(x)}", "WARN")
++        try:                                                    # K65: the whole long film once on our Facebook page (22 hours after it went public), behind the public door; nothing in a pause
++            from whatifs import release as REL65; REL65.fb_film(now_utc())
++        except Exception as x: log(f"the Facebook film tick was skipped: {scrub(x)}", "WARN")
+         try:                                                    # 29 Dec 2026: dare answers 7 days on and viewer what-if comments
+             from whatifs import names as NM29; NM29.tick()
+         except Exception as x: log(f"the names tick was skipped: {scrub(x)}", "WARN")
+diff --git a/whatifs/publicdoor.py b/whatifs/publicdoor.py
+index 7bafc62d..44f85553 100644
+--- a/whatifs/publicdoor.py
++++ b/whatifs/publicdoor.py
+@@ -14,7 +14,8 @@ HIS_WORD = "HELD (his word"
+ NO_VERDICT = "HELD (no film verdict)"    # a long video taken off its clock, or a film held at the door, for want of a pass
+ LEGACY = False                           # tests/conftest.py sets it for the test files of LEGACY_DOOR_FILES only: a film with NO door row passes there
+ ROADS = {"R1": "YouTube Short", "R2": "Instagram Reel", "R3": "Facebook Reel", "R4": "the HD gate", "R5": "the long video's upload", "R6": "his Approve",
+-         "R7": "the re-schedule after a pause", "R8": "the HD gate's new time", "R9": "the compilation's upload", "R11": "the Instagram carousel", "R12": "the bait clip"}
++         "R7": "the re-schedule after a pause", "R8": "the HD gate's new time", "R9": "the compilation's upload", "R11": "the Instagram carousel", "R12": "the bait clip",
++         "R13": "the whole film on the Facebook page"}
+ 
+ 
+ class Refused(RuntimeError):
+@@ -323,7 +324,7 @@ def may_go_public(film_id, road, path=None, kind="short", now=None, vid=""):
+     try: have = REL.sha(path) if path else sent_digest(fid, vid)
+     except Exception as e: return False, f"{where}: the cut could not be read ({scrub(e)[:80]})"
+     if not digest or have != digest: return False, f"{where}: the pass is for another cut"
+-    full = month_full(kind, fid, now)
++    full = "" if kind == "fbfilm" else month_full(kind, fid, now)      # K65: a film already public on YouTube takes no place of the month's count on Facebook
+     if full: return False, f"{where}: {full}"
+     return True, "pass"
+ 
+diff --git a/whatifs/publish.py b/whatifs/publish.py
+index c0091e42..b79c965f 100644
+--- a/whatifs/publish.py
++++ b/whatifs/publish.py
+@@ -1403,6 +1403,7 @@ def reel_out(platform, box):
+     def ask(what, **q):
+         j = requests.get(gv() + what, headers=MH(), params=q, timeout=30).json(); MK.check_reply(j); return j      # a refused key waits for a new one, the container stays on record
+     if platform == "instagram" and box.get("waiting"): return _reel_waiting(box, at, ask)
++    if FAKE and platform == "facebook" and _fake_get("facebook", cid).get("page_video"): return cid if (_fake_get("facebook", cid).get("sent") or {}).get("video_state") == "PUBLISHED" else ""      # K65: the offline page
+     try:
+         if platform == "instagram":
+             said = ask(cid, fields="status_code").get("status_code"); no = said in ("ERROR", "EXPIRED") or (said == "FINISHED" and late)
+@@ -1506,10 +1507,10 @@ def ig_reel_params(caption, cover_url=None, thumb_offset_ms=None, audio_name="",
+     return base
+ 
+ IG_GRADUATION = ("MANUAL", "SS_PERFORMANCE")      # JOB 24 part C: the two graduation strategies of a Trial Reel Instagram takes (PLATFORM_FACTS, IG User Media reference)
+-META_FILE = {"facebook": {"sec": (3, 90), "fps": (24, 60), "min": (540, 960), "upright": True},      # JOB 24 part C: the file limits Meta publishes
++META_FILE = {"facebook": {"sec": (3, 14400), "reel_sec": (3, 90), "fps": (24, 60), "min": (540, 960), "upright": True},      # JOB 24 part C: the file limits Meta publishes
+              "instagram": {"sec": (3, 900), "fps": (23, 60), "max_w": 1920}}                         # (PLATFORM_FACTS; Facebook Reels guide, Instagram media reference)
+ 
+-def _meta_refusal(platform, params=None, video_path=None):
++def _meta_refusal(platform, params=None, video_path=None, reel=True):
+     """JOB 24 part C: THE OFFLINE STAND-IN REFUSES AS META DOES - the reason Instagram or Facebook would give for these parameters or this file ("" =
+     taken): a graduation strategy Instagram does not take, a file outside the limits Meta publishes (measured on the file; the rehearsal's third-size
+     render counts three times, as release.fit counts it). It never asks release.fit: it reads what is sent."""
+@@ -1524,7 +1525,8 @@ def _meta_refusal(platform, params=None, video_path=None):
+         lim, p = META_FILE[platform], probe(str(video_path)); k = 3 if SMALL else 1
+         w, h, sec, fps = int(p.get("w") or 0) * k, int(p.get("h") or 0) * k, float(p.get("sec") or 0), float(p.get("fps") or 0)
+         if w <= 0 or h <= 0 or sec <= 0: return ""                                                    # nothing measured, nothing judged: no recorded limit is about an unreadable file
+-        if not lim["sec"][0] <= sec <= lim["sec"][1]: return f"the video is {sec:g} s, outside {lim['sec'][0]} to {lim['sec'][1]} s"
++        rs = lim["reel_sec"] if reel and "reel_sec" in lim else lim["sec"]      # K65: a Reel is 3 to 90 s; a page video (fb_video) is longer
++        if not rs[0] <= sec <= rs[1]: return f"the video is {sec:g} s, outside {rs[0]} to {rs[1]} s"
+         if not lim["fps"][0] <= fps <= lim["fps"][1]: return f"the video is {fps:g} frames a second, outside {lim['fps'][0]} to {lim['fps'][1]}"
+         if lim.get("upright") and h <= w: return f"the video is {w} x {h}: a Reel is upright"
+         if lim.get("min") and (w < lim["min"][0] or h < lim["min"][1]): return f"the video is {w} x {h}, under {lim['min'][0]} x {lim['min'][1]}"
+@@ -1634,6 +1636,7 @@ def fb_read(vid):
+         p = _fake_get("facebook", vid).get("sent") or {}
+         if not p: return {}
+         out = {"description": p.get("description"), "published": p.get("video_state") == "PUBLISHED"}
++        if _fake_get("facebook", vid).get("page_video"): out["permalink"] = "https://example.invalid/page/videos/" + str(vid)
+         out.update(_fault("facebook", "drift") or {}); return out
+     try:
+         r = requests.get(gv() + str(vid), headers=MH(), params={"fields": "status,description,length,permalink_url"}, timeout=30).json()
+@@ -1682,6 +1685,93 @@ def fb_reel(video_url, description, video_path=None, url_fn=None, ref=None, befo
+     _fb_wait(vid)
+     return vid
+ 
++FB_CHUNK_TRIES = 3      # K65: how often one piece of a page video is sent again before the upload is given up
++
++def fb_video_finish(title, description, vsession, ai=None):
++    """K65: the parameters of the call that finishes and publishes a Facebook page video, built WITHOUT a network call (ai as in fb_reel_finish)."""
++    return {**({"is_ai_generated": "true"} if (S("META_AI_LABEL_ON", bool) if ai is None else ai) else {}), "upload_phase": "finish", "upload_session_id": vsession,
++            "title": whole_words(title, 100), "description": whole_text(description, 2000)}
++
++def fb_video(path, title, description, cover=None, ref=None, before=None):
++    """K65: a whole film (or an upright video over 90 s) as an ordinary Facebook PAGE VIDEO, in pieces: POST /{page}/videos on graph-video.facebook.com with
++    upload_phase=start (file_size), transfer (the piece at start_offset, until Facebook says there is none left) and finish (title, description, thumb, AI label).
++    Returns the video's id. before(box) puts the video on record right before the finish call (reel_out then asks Facebook whether it is out); a finish that
++    does not answer is asked about, never sent twice. ref = what this video is: offline, the stand-in page keeps it under that id.
++    SOURCE: Meta's Graph API reference "Page Videos" (developers.facebook.com/docs/graph-api/reference/page/videos/) and its resumable upload
++    guide. Both answered 403 to a program on 1 Jan 2027 and could not be read here: the host, the three phases, the field names and the AI label on the finish call
++    are written from the Graph API as known and stand in docs/CURRENT/PLATFORM_FACTS.md as CONFIRM facts; a refusal is told in Meta's own words, never guessed around."""
++    from whatifs import meta_keys as MK
++    if FAKE:
++        if _fault("facebook", "make_fail"): raise RuntimeError("FB video start: offline fault")
++        why = _meta_refusal("facebook", None, path, reel=False)                                            # refused as Facebook refuses it
++        if why: raise RuntimeError(f"FB video: {{'error': {{'message': '{why}'}}}} (offline stand-in)")
++        vid = "FAKE_FB" + (f"_{ref}" if ref else "_" + _digest(path))
++        if before: before({"container": vid, "at": iso(now_utc())})
++        sent = fb_video_finish(title, description, "FAKE_SESSION")
++        _fake_put("facebook", vid, sent={"description": sent["description"], "title": sent["title"], "video_state": "PUBLISHED", **({"is_ai_generated": "true"} if "is_ai_generated" in sent else {})},
++                  page_video=True, title=sent["title"], cover=os.path.basename(str(cover)) if cover else "")
++        if _fault("facebook", "fail"): raise RuntimeError("FB video finish: offline fault (the video may be on the page)")
++        return vid
++    page = S("FB_PAGE_ID"); url = f"https://graph-video.facebook.com/{graph_version()}/{page}/videos"; size = os.path.getsize(path)
++    s = requests.post(url, headers=MH(), data={"upload_phase": "start", "file_size": size}, timeout=60).json()
++    MK.check_reply(s)
++    sess, vid = s.get("upload_session_id"), s.get("video_id")
++    if not sess or not vid: raise RuntimeError(f"FB video start: {scrub(s)[:200]}")
++    a, b = int(s.get("start_offset") or 0), int(s.get("end_offset") or 0)
++    with open(path, "rb") as f:
++        while a < b:
++            f.seek(a); piece = f.read(b - a)
++            for t in range(FB_CHUNK_TRIES):
++                try:
++                    r = requests.post(url, headers=MH(), data={"upload_phase": "transfer", "upload_session_id": sess, "start_offset": a},
++                                      files={"video_file_chunk": ("chunk", piece, "application/octet-stream")}, timeout=600).json(); MK.check_reply(r)
++                    if "start_offset" not in r: raise RuntimeError(f"FB video transfer: {scrub(r)[:200]}")
++                    break
++                except MK.Rejected: raise
++                except Exception as e:
++                    if t == FB_CHUNK_TRIES - 1: raise
++                    log(f"FB video piece at {a} not taken ({type(e).__name__}): sent again", "WARN"); time.sleep(5)
++            a, b = int(r["start_offset"]), int(r.get("end_offset") or 0)
++    box = {"container": str(vid), "at": iso(now_utc())}
++    if before: before(box)                                       # ONEPOST: as Facebook's Reel (fb_reel)
++    fin = fb_video_finish(title, description, sess)
++    try:
++        if cover and os.path.exists(str(cover)):
++            with open(cover, "rb") as cf: f = requests.post(url, headers=MH(), data=fin, files={"thumb": cf}, timeout=120).json()
++        else: f = requests.post(url, headers=MH(), data=fin, timeout=120).json()
++        ok = f.get("success")
++    except Exception as e: f, ok = type(e).__name__, False
++    MK.check_reply(f)
++    if not ok and not reel_out("facebook", box): raise RuntimeError(f"FB video finish: {scrub(f)[:300]}")
++    return str(vid)
++
++def fb_page_videos():
++    """K65: the videos on our Page as Facebook lists them: [{id, title, permalink}], newest first (GET /{page}/videos, fields id,title,permalink_url). A list that
++    cannot be read RAISES: the caller must not send a film because it could not look."""
++    if FAKE:
++        if _fault("facebook", "list"): raise RuntimeError("offline fault")
++        d = os.path.join(WORK, "_platform"); ids = [f[len("facebook_"):-len(".json")] for f in (sorted(os.listdir(d)) if os.path.isdir(d) else []) if f.startswith("facebook_") and f.endswith(".json")]
++        return [{"id": i, "title": r.get("title") or "", "permalink": "https://example.invalid/page/videos/" + i} for i in ids for r in [_fake_get("facebook", i)] if r.get("page_video")]
++    from whatifs import meta_keys as MK
++    j = requests.get(gv() + f"{S('FB_PAGE_ID')}/videos", headers=MH(), params={"fields": "id,title,permalink_url", "limit": 100, "type": "uploaded"}, timeout=30).json()
++    MK.check_reply(j)
++    if "data" not in j: raise RuntimeError(f"Facebook did not list the page's videos: {scrub(j)[:160]}")
++    return [{"id": str(v.get("id")), "title": v.get("title") or "", "permalink": ("https://www.facebook.com" + v["permalink_url"]) if str(v.get("permalink_url") or "").startswith("/") else v.get("permalink_url") or ""} for v in j["data"]]
++
++def fb_video_numbers(vid):
++    """K65: (views, seconds watched, "") of one page video of ours by the Video's insights (total_video_views, total_video_view_total_time in ms), or (None, None, why): never 0 for a number that could not be read.
++    Offline the fault facebook.numbers = (views, seconds) stands in; none = not counted yet."""
++    if FAKE or not vid:
++        n = _fault("facebook", "numbers"); return (n[0], n[1], "") if n else (None, None, NOT_YET)
++    try: r = requests.get(gv() + f"{vid}/video_insights", headers=MH(), params={"metric": "total_video_views,total_video_view_total_time"}, timeout=30).json()
++    except Exception as e: return None, None, f"Facebook did not answer: {scrub(e)[:120]}"
++    if r.get("error"): return None, None, f"Facebook refused it (code {r['error'].get('code')}): {scrub(r['error'].get('message'))[:160]}"
++    def one(name):
++        try: return int(next(x for x in r.get("data") or [] if x.get("name") == name)["values"][0]["value"])
++        except (StopIteration, KeyError, IndexError, TypeError, ValueError): return None
++    v, t = one("total_video_views"), one("total_video_view_total_time")
++    return (v, round(t / 1000) if t is not None else None, "") if v is not None or t is not None else (None, None, NOT_YET)
++
+ def _fb_wait(vid, tries=60):
+     """Wait until Facebook has fetched and processed the file, so the Drive link can be made private safely."""
+     for _ in range(tries):
+diff --git a/whatifs/release.py b/whatifs/release.py
+index a83e9377..fe58dcca 100644
+--- a/whatifs/release.py
++++ b/whatifs/release.py
+@@ -2,7 +2,7 @@
+ from __future__ import annotations
+ import datetime as dt, hashlib, json, os, re, time, uuid
+ from whatifs import meta_keys as MK, reachhelps as REACH
+-from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, SMALL, scrub, channel_text, WAIT_D, whole_words
++from whatifs.core import S, log, store, iso, now_utc, channel_name, parse_iso, FAKE, WORK, SMALL, scrub, channel_text, WAIT_D, whole_words
+ 
+ TAB = "Release_Sheet"
+ PLATFORMS = ("youtube", "instagram", "facebook")
+@@ -60,7 +60,7 @@ SHEET = (
+     ("instagram", "audio", "code", "sent", "the audio named after the series (IG_AUDIO_NAME); a story: after its question"),
+     ("instagram", "trial", "code", "sent", "a Trial Reel: non-followers first, shared with everybody when it performs (IG_TRIAL_REELS_ON)"),
+     ("facebook", "file", "code", "file", "the master file, byte for byte"),
+-    ("facebook", "fit", "code", "file", "3 to 90 seconds, upright, at least 540 x 960, 24 to 60 frames a second"),
++    ("facebook", "fit", "code", "file", "upright, at least 540 x 960, 24 to 60 frames a second; 3 to 90 seconds goes as a Reel, longer as a page video"),
+     ("facebook", "description", "code", "read", "the title, the hook, at most 3 hashtags; no ask, no courtroom word, no link"),
+     ("facebook", "ai", "code", "sent", "Meta's AI label (META_AI_LABEL_ON)"),
+     ("facebook", "published", "code", "read", "published, not a draft"),
+@@ -92,6 +92,7 @@ def probe(path):
+     w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0); cap.release()
+     return {"w": w, "h": h, "sec": round(n / fps, 2) if fps > 0 else 0.0, "fps": round(fps, 2)}
+ 
++FB_VIDEO_MAX_S = 14400      # K65: the longest page video taken (240 minutes, Meta's Page Videos reference: a CONFIRM fact in PLATFORM_FACTS); a Reel stays 3 to 90 s
+ def fit(platform, p, small=None):
+     """Why this file can NOT go to `platform` as a short video ([] = it fits). Pure: the platforms' own published limits (YouTube Help 15424877;
+     Instagram's media reference; Facebook's Reels publishing guide - 12 Nov 2026). small = the rehearsal's third-size render (its pixels count three
+@@ -109,7 +110,7 @@ def fit(platform, p, small=None):
+         if not 23 <= fps <= 60: out.append(f"{fps:g} frames a second is outside Instagram's 23 to 60")
+         if w > 1920: out.append(f"{w} pixels wide is over Instagram's 1,920")
+     elif platform == "facebook":
+-        if not 3 <= sec <= 90: out.append(f"{sec:.0f} s is outside the 3 to 90 s of a Facebook Reel")
++        if not 3 <= sec <= FB_VIDEO_MAX_S: out.append(f"{sec:.0f} s is outside the 3 s to {FB_VIDEO_MAX_S // 60} min Facebook takes (3 to 90 s as a Reel, longer as a page video)")
+         if h <= w: out.append(f"{w} x {h} is not upright")
+         if w < 540 or h < 960: out.append(f"{w} x {h} is under Facebook's 540 x 960")
+         if not 24 <= fps <= 60: out.append(f"{fps:g} frames a second is outside Facebook's 24 to 60")
+@@ -211,6 +212,7 @@ def _texts(row):
+             "facebook": {"description": "\n".join(x for x in (title, hook, HOW, tags("facebook")) if x is not None).strip()}}
+ 
+ FULL_LINE = re.compile("^Full story: " + re.escape("https://youtu.be/") + r"[\w-]{6,15}$", re.M)
++FB_FILM_LINE = re.compile(r"^Full film: https://\S+$", re.M)      # K65: the one line of ours that leads a scene's Facebook text to the whole film on our own page (seo.film_line)
+ IG_LINE = re.compile(r"^Whole story on YouTube, search: .+$", re.M)      # 28 Dec 2026: the one line of ours that names a scene's long film on Instagram (seo.texts, scenecut.ig_search_line)
+ def text_issues(platform, text):
+     """What is recognisably wrong with a text next to a Short ([] = nothing): an ask (the Short's own rule), a courtroom word (a Short is never a
+@@ -218,6 +220,7 @@ def text_issues(platform, text):
+     from whatifs import formats as FMT
+     from whatifs.org import shortseat as SEAT
+     t = FULL_LINE.sub("", str(text or ""), count=1); out = []      # 27 Dec 2026: the one line of ours that leads a scene to its long film (seo.texts) is meant
++    if platform == "facebook": t = FB_FILM_LINE.sub("", t, count=1)
+     found = IG_LINE.search(t)
+     if found and "://" not in found.group(0) and "www." not in found.group(0).lower(): t = t[:found.start()] + t[found.end():]      # 28 Dec 2026: the one search line, as FULL_LINE; a line carrying a link is not it, and a second one stays found
+     m = SEAT.ASK_RX.search(t)
+@@ -421,14 +424,14 @@ def way_up_tell(now=None):
+ def _recs(rs, sid=None):
+     out = []; seen = set()
+     for r in rs:
+-        k = (r.get("id"), r.get("platform"))
++        k = (r.get("id"), r.get("platform")) + ((r.get("kind"),) if r.get("kind") in ("film", "bait") else ())      # K65: a film's page video and its bait clip are two records of one film id on Facebook
+         if k in seen or (sid is not None and r.get("id") != sid): continue      # two runs may each have appended a first row: the FIRST is the record, the one `_save` writes
+         seen.add(k); r = dict(r); r["receipts"] = _js(r.get("receipts"), {}); out.append(r)
+     return out
+ 
+ def _save(sid, platform, now, **kw):
+     st = store(); kw = {k: (json.dumps(v, ensure_ascii=False, default=str) if isinstance(v, (dict, list)) else v) for k, v in kw.items()}
+-    if not st.update_where(TAB, {"id": sid, "platform": platform}, kw):
++    if not st.update_where(TAB, dict({"id": sid, "platform": platform}, **({"kind": kw["kind"]} if kw.get("kind") in ("film", "bait") else {})), kw):
+         st.append(TAB, [dict({"ts": iso(now), "id": sid, "platform": platform, "kind": "short", "native_id": "", "state": "", "sha": "", "sent": "{}", "got": "{}",
+                               "receipts": "{}", "tries": 0, "checked": "", "note": ""}, **kw)])
+ 
+@@ -860,11 +863,13 @@ def _instagram(row, path, digest, cov, tx, rec, now):
+ def _facebook(row, path, digest, cov, tx, rec, now):
+     from whatifs import publish as PUB
+     opened = []; link = _linker(opened, row["id"], path); desc = tx["facebook"]["description"]; fid = str((rec or {}).get("native_id") or "")
++    long_up = float(probe(path).get("sec") or 0) > 90          # K65: an upright file over 90 s is no Reel
+     if fid: desc = REACH.as_sent(_js((rec or {}).get("sent"), {}).get("description"), desc)
+     if not fid:                                                                     # (it is up already: a later pass only reads it back)
+         from whatifs import publicdoor as DOOR; DOOR.ask(row["id"], "R3", path, "short", now)      # T11 of job 26: the door, first
+         try:
+-            fid = PUB.fb_reel(None, desc, video_path=path, url_fn=lambda: link(path), ref=row["id"], before=_mark(row["id"], "facebook", now, rec))
++            if long_up: fid = PUB.fb_video(path, str(row.get("title") or ""), desc, cov if (cov and S("SHORT_THUMB_ON", bool)) else None, ref=row["id"], before=_mark(row["id"], "facebook", now, rec))      # K65: over 90 s = a page video
++            else: fid = PUB.fb_reel(None, desc, video_path=path, url_fn=lambda: link(path), ref=row["id"], before=_mark(row["id"], "facebook", now, rec))
+             _save(row["id"], "facebook", now, native_id=fid, state=OPEN, sha=digest)                # on record at once (see the YouTube sender)
+             DOOR.record_sent(row["id"], digest, fid)                                 # T11 of job 26
+         finally:
+@@ -882,7 +887,7 @@ def _facebook(row, path, digest, cov, tx, rec, now):
+     rc["ai"] = [SENT, "sent (Facebook shows no field to read it back)"] if "is_ai_generated" in sent else [OFF, "META_AI_LABEL_ON is FALSE"]
+     had = ((rec or {}).get("receipts") or {}).get("cover") or []                     # row 42: the Short's own cover, sent once
+     rc["cover"] = had if had[:1] == [SENT] else [OFF, "no cover of its own to give: Facebook picks a frame"] if not (cov and S("SHORT_THUMB_ON", bool)) else [SENT, "the Short's own cover"] if PUB.fb_reel_cover(fid, cov) else [OFF, "Facebook did not take the cover: it shows a frame"]
+-    rc["file"] = [KEPT, f"sha256 {digest[:12]}: the master"]; rc["fit"] = [KEPT, "3 to 90 s, upright"]
++    rc["file"] = [KEPT, f"sha256 {digest[:12]}: the master"]; rc["fit"] = [KEPT, "over 90 s, upright: a page video" if long_up else "3 to 90 s, upright"]
+     return fid, sent, got, rc
+ 
+ def _audio_name(): return channel_text(str(S("IG_AUDIO_NAME") or "")).strip()      # the one reader of the cell
+@@ -912,6 +917,119 @@ def post_bait(fid, path, caption, now=None):
+     out["facebook"] = fb
+     return out
+ 
++# ------------------------------------------------------------------ K65: the whole long film on our Facebook page, once, behind the public door
++FB_FILM_TRIES, FB_FILM_RETRY_H, FB_FILM_EARLY_SHOWN = 3, 2, 100      # tries in all; hours between two tries; YouTube's first 48 hours that showed it to fewer people than this send the film early
++_TS_LINE = re.compile(r"^\s*\d{1,2}:\d{2}(:\d{2})?\b")
++def _plain_title(t): return " ".join(str(t or "").lower().split())
++
++def _fb_film_text(row):
++    """The film's words for the page: its question first, then its own description without the chapters, the Shorts block and any link, last line the channel's name from its cell."""
++    from whatifs import publish as PUB
++    title = " ".join(str(row.get("title") or "").split()); ask = " ".join(str(row.get("premise") or row.get("ask") or "").split()) or title
++    try: body = str((PUB.yt_read(str(row.get("yt_id") or "")) or {}).get("description") or "")
++    except Exception: body = ""
++    keep = []
++    for ln in body.splitlines():
++        t = ln.strip()
++        if not t or _TS_LINE.match(t) or re.search(r"https?://|\bwww\.|youtu\.?be|youtube\.com", t, re.I) or t.lower().startswith("the shorts about"): continue
++        if _plain_title(t) not in (_plain_title(ask), _plain_title(title)) and not t.startswith("#"): keep.append(t)
++    return "\n".join([ask, *([""] + keep if keep else []), "", "More films on YouTube: " + channel_name()]).strip()
++
++def _fb_film_file(row, wd):
++    """(path, "") of the film's kept master, or ("", why) - why "gone" when it is no longer kept anywhere (never rendered again)."""
++    from whatifs import publish as PUB
++    f = str(row.get("file") or "").strip()
++    if f.startswith("drive:"):
++        dst = os.path.join(wd, "film.mp4")
++        if os.path.exists(dst): return dst, ""
++        try: return PUB.drive_download(f[6:], dst), ""
++        except PUB.DriveGone: return "", "gone"
++    return (f, "") if f and os.path.exists(f) else ("", "gone")
++
++def _fb_film_cover(row, wd):
++    from whatifs import publish as PUB
++    c = str(row.get("cover") or "")
++    try:
++        if c.startswith("drive:"): return PUB.drive_download(c[6:], os.path.join(wd, "cover.jpg"))
++        return c if c and os.path.exists(c) else None
++    except Exception: return None
++
++def _fb_film_early(row):
++    """True when YouTube's first 48 hours showed this film to fewer than FB_FILM_EARLY_SHOWN people (tab Monitor48, v48)."""
++    y = str(row.get("yt_id") or "")
++    for m in store().rows("Monitor48"):
++        if str(m.get("yt_id") or "") == y and str(m.get("v48") if m.get("v48") is not None else "").strip():
++            try: return float(m["v48"]) < FB_FILM_EARLY_SHOWN
++            except (TypeError, ValueError): return False
++    return False
++
++def _fb_film_found(fid, now, listed, rec, title):
++    """The film's page video from the page's own list (same title = one we sent or one put up by hand) as a DONE record; {} when it is not there."""
++    want = {_plain_title(title)}
++    from whatifs.core import whole_words
++    want.add(_plain_title(whole_words(title, 100)))
++    mine = str((rec or {}).get("native_id") or ""); box = _js((rec or {}).get("sent"), {}); box = box if isinstance(box, dict) else {}
++    hit = next((v for v in listed if _plain_title(v.get("title")) in want or (str(v.get("id")) == mine and mine) or (str(v.get("id")) == str(box.get("container") or "x"))), None)
++    if not hit: return {}
++    sent = {"permalink": hit.get("permalink") or ""}
++    _save(fid, "facebook", now, kind="film", native_id=str(hit["id"]), state=DONE, sent=sent, note="found on the page: not sent again")
++    return {"ok": True, "id": fid, "found": str(hit["id"])}
++
++def fb_film(now=None):
++    """K65: ONE public long film (kind setfilm, POSTED) without a record on our Facebook page goes to the page as a page video FB_FILM_AFTER_H hours after it went public (at once when its first 48 hours showed it to fewer than 100 people),
++    after the page's own video list was asked (same title = recorded as put up by hand, never sent twice), behind the public door (road R13), three tries two hours apart and then one plain line in the log. Nothing in a pause. Never touches YouTube or Instagram."""
++    from whatifs import publish as PUB, publicdoor as DOOR, shown as SHOWN, core
++    now = now or now_utc()
++    if not S("FB_FILM_ON", bool): return {"ok": False, "skipped": "off"}
++    if core.pause_state()[0]: return {"ok": False, "skipped": "paused"}
++    road = next(k for k, v in DOOR.ROADS.items() if v == "the whole film on the Facebook page"); hours = float(S("FB_FILM_AFTER_H", float))
++    for row, public in sorted(SHOWN.long_films(now), key=lambda x: x[1]):
++        fid = str(row.get("id") or ""); title = " ".join(str(row.get("title") or "").split())
++        rec = next((r for r in records(fid) if r.get("kind") == "film" and r.get("platform") == "facebook"), None)
++        if rec and (rec.get("state") == DONE or str(rec.get("note") or "").startswith("file") or int(rec.get("tries") or 0) >= FB_FILM_TRIES): continue
++        if (now - public).total_seconds() < hours * 3600 and not _fb_film_early(row): continue
++        last = parse_iso(rec.get("checked")) if rec else None
++        if last and (now - last).total_seconds() < FB_FILM_RETRY_H * 3600: continue
++        try: listed = PUB.fb_page_videos()
++        except Exception as e: log(f"the Facebook page's video list could not be read ({scrub(e)[:120]}): no film is sent this pass", "WARN"); return {"ok": False, "skipped": "list"}
++        got = _fb_film_found(fid, now, listed, rec, title)
++        if got: return got
++        wd = os.path.join(WORK, f"{fid}_fbfilm"); os.makedirs(wd, exist_ok=True)
++        try: path, why = _fb_film_file(row, wd)
++        except Exception as e: path, why = "", f"the file could not be fetched ({type(e).__name__}: {scrub(e)[:80]})"
++        if why == "gone":
++            _save(fid, "facebook", now, kind="film", state=FAILED, note="file gone: the film is not kept any more, never rendered again", tries=FB_FILM_TRIES, checked=iso(now))
++            log(f"film {fid}: not sent to Facebook, its file is no longer kept", "INFO", fid); return {"ok": False, "id": fid, "why": "file gone"}
++        ok, said = DOOR.may_go_public(fid, road, path or None, "fbfilm", now)
++        if not ok: return {"ok": False, "id": fid, "waiting": said}
++        n = int((rec or {}).get("tries") or 0) + 1; digest = sha(path) if path else ""
++        _save(fid, "facebook", now, kind="film", state=SENDING, tries=n, checked=iso(now), sha=digest)
++        def before(box): _save(fid, "facebook", now, kind="film", state=SENDING, sent=box, sha=digest, note="fb_film")
++        try:
++            vid = PUB.fb_video(path, title, _fb_film_text(row), _fb_film_cover(row, wd), ref=fid, before=before)
++            link = (PUB.fb_read(vid) or {}).get("permalink") or ""
++            _save(fid, "facebook", now, kind="film", native_id=str(vid), state=DONE, sha=digest, sent={"permalink": link}, note="fb_film")
++            return {"ok": True, "id": fid, "video": str(vid)}
++        except Exception as e:
++            _save(fid, "facebook", now, kind="film", state=RETRY if n < FB_FILM_TRIES else FAILED, note=f"try {n}: {scrub(e)[:160]}")
++            if n >= FB_FILM_TRIES: log(f"film {fid}: not on the Facebook page after {n} tries: {scrub(e)[:160]}", "WARN", fid)
++            return {"ok": False, "id": fid, "why": scrub(e)[:160]}
++    return {"ok": False, "skipped": "nothing due"}
++
++def fb_film_numbers(now=None):
++    """K65: the views and the watch time of our page videos, read with the other Meta numbers (breakout.reels) once a day for 30 days and kept on the film's release row (column plays: views, watch_s, or why they are not known). Never into YouTube's learning numbers."""
++    from whatifs import publish as PUB
++    now = now or now_utc(); out = []
++    for r in records():
++        if r.get("kind") != "film" or r.get("platform") != "facebook" or r.get("state") != DONE or not r.get("native_id") or not parse_iso(r.get("ts")): continue
++        was = _js(r.get("plays"), {}); was = was if isinstance(was, dict) else {}
++        if (now - parse_iso(r["ts"])).total_seconds() > 30 * 86400 or str(was.get("at") or "")[:10] == iso(now)[:10]: continue
++        v, t, why = PUB.fb_video_numbers(r["native_id"])
++        got = {"views": v if v is not None else "not known", "watch_s": t if t is not None else "not known", "at": iso(now)}
++        if v is None and t is None and why: got["why"] = why
++        _save(r["id"], "facebook", now, kind="film", plays=got); out.append(r["id"])
++    return out
++
+ # ------------------------------------------------------------------ helps for reach (whatifs/reachhelps.py makes the file and keeps the record): the one door first, here as for every upright video
+ def story(platform, row, master_path, cut, before):
+     """A story of a Short whose Reel is live. before(box) puts the post on record right before the call that publishes it."""
+diff --git a/whatifs/seo.py b/whatifs/seo.py
+index e276dd22..13a44c02 100644
+--- a/whatifs/seo.py
++++ b/whatifs/seo.py
+@@ -116,6 +116,18 @@ def terms_for(row, title=None, hook=None, words=None, n=TERMS_MAX):
+     except Exception as e:
+         log(f"the search terms were not read: {scrub(e)[:100]}", "WARN"); return []
+ 
++def film_line(row):
++    """K65: the one line of a scene Short's Facebook text that leads to its long film, never a YouTube link: 'Full film: <permalink>' when the film stands on our page (its release record), else 'The full film is on YouTube: <title>'; None for a Short without a long film. Links to Facebook are not counted by Meta (help page 1929252614431792: 8 outside links a month)."""
++    from whatifs import release as REL, scenecut as SC
++    lid = SC.scene_of(row)
++    if not lid or not SC.long_of(row): return None
++    for r in REL.records(lid):
++        if r.get("kind") == "film" and r.get("platform") == "facebook" and r.get("state") == REL.DONE:
++            link = str((REL._js(r.get("sent"), {}) or {}).get("permalink") or "").strip()
++            if re.fullmatch(r"https://\S+", link): return f"Full film: {link}"
++    t = next((" ".join(str(x.get("title") or "").split()) for x in store().rows("Specials") if str(x.get("id")) == lid), "")
++    return f"The full film is on YouTube: {t}" if t else None
++
+ def texts(row, title, hook, two):
+     """release.texts for a story: no science word, no line about a law of nature, category 24, the typed twin once."""
+     from whatifs import release as REL
+@@ -132,6 +144,7 @@ def texts(row, title, hook, two):
+     tags = ([typed] if typed else []) + [t.lstrip("#") for t in marks(8)] + ["what if"] + REL.search_phrases({"title": title, "subject": (words or [""])[0]}) + words
+     from whatifs import scenecut as SC
+     full = SC.long_of(row); full = f"Full story: https://youtu.be/{full}" if full else None      # a scene of a long film leads to it, never to another
++    fb_full = film_line(row)      # K65: Facebook never carries a YouTube link
+     ig_line = None
+     try: ig_line = SC.ig_search_line(row) or None      # 28 Dec 2026: Instagram has no link in a caption, so one scene in two names the long film to search for, only while search really finds it
+     except Exception as e: log(f"the Instagram search line was not read ({scrub(e)[:100]}): no line", "WARN"); ig_line = None
+@@ -148,7 +161,7 @@ def texts(row, title, hook, two):
+     again = None if _plain(title) == _plain(hook) else title      # with no hook of its own the hook IS the title: said once
+     return {"youtube": {"title": core.whole_words(title, 100), "description": desc, "tags": yt_tags, "category": CATEGORY},
+             "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, ig_line, "", again, how, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
+-            "facebook": {"description": under(row, "\n".join(x for x in (title, hook if again else None, full, how, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
++            "facebook": {"description": under(row, "\n".join(x for x in (title, hook if again else None, fb_full, how, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
+ 
+ def line_verdict(rows, now=None):
+     """The Instagram search line's verdict (scenecut.line_verdict): True = it stops."""
+diff --git a/whatifs/truth.py b/whatifs/truth.py
+index 6c287c8e..a7cdca70 100644
+--- a/whatifs/truth.py
++++ b/whatifs/truth.py
+@@ -491,7 +491,7 @@ def caller_issues(root=None):
+ # run: each is OFF unless the owner switches it on, and each says what is true today. The list may only shrink - a door is taken off it by sending
+ # its upload through whatifs/release.py or by removing the track; a NEW door fails Plan Guard, the tests and check docs_current.
+ DOOR_HOME = ("whatifs/release.py", "whatifs/publish.py")          # Publishing's run, and the platform calls it is built from
+-DOOR_CALLS = ("ig_reel", "fb_reel")                                # a Reel on Instagram / on Facebook; and yt_upload(..., short=True): a YouTube Short
++DOOR_CALLS = ("ig_reel", "fb_reel", "fb_video")                                # a Reel on Instagram / on Facebook; and yt_upload(..., short=True): a YouTube Short
+ OLD_DOORS = {}                     # v12 B10 (issues 136, 137, 160): three doors are deleted and a special is made and HELD - none is left
+ OLD_DOORS_MAX = 0          # ratchet: lower it with every door that is rebuilt on whatifs/release.py or removed, never raise it
+ 
+@@ -531,7 +531,7 @@ def door_issues(root=None):
+ 
+ # ---------------- ONE door to the public (job 26 T11): every call that can make a film public asks whatifs/publicdoor.py first, in the same function.
+ PUBLIC_HOME = ("whatifs/publish.py", "whatifs/publicdoor.py")     # the platform calls themselves, and the door
+-PUBLIC_CALLS = ("yt_upload", "yt_schedule", "yt_set_privacy", "ig_reel", "fb_reel", "fb_reel_finish", "_ig_finish", "drive_upload")
++PUBLIC_CALLS = ("yt_upload", "yt_schedule", "yt_set_privacy", "ig_reel", "fb_reel", "fb_video", "fb_reel_finish", "_ig_finish", "drive_upload")
+ PUBLIC_ASKS = ("may_go_public", "ask")                             # publicdoor's two questions
+ PUBLIC_EXEMPT = {                                                  # may only shrink; each says why it is not a film going public
+     "whatifs/voice_lab.py:main": "a public Drive link of a voice sample for his ear, not a film",
+@@ -543,7 +543,7 @@ PUBLIC_EXEMPT_MAX = 4
+ 
+ def _public_call(n):
+     """True when a call of the set can make something public: yt_upload with no privacy and no publish_at, or either one not a constant;
+-    yt_schedule always; yt_set_privacy and drive_upload unless their privacy is a constant that is not public; ig_reel, fb_reel, fb_reel_finish, _ig_finish always."""
++    yt_schedule always; yt_set_privacy and drive_upload unless their privacy is a constant that is not public; ig_reel, fb_reel, fb_video, fb_reel_finish, _ig_finish always."""
+     name = n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", "")
+     if name not in PUBLIC_CALLS: return False
+     kw = {k.arg: k.value for k in n.keywords if k.arg}

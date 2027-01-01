@@ -1,0 +1,231 @@
+From cf1ce3e7eae5cbfb4d836711cb12193d8bac322c Mon Sep 17 00:00:00 2001
+From: Kiro Agent <244629292+kiro-agent@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 23:27:40 +0000
+Subject: [PATCH] K66B: wave.rows(now) for the shelf of desk/all-1jan; an
+ unsorted title asked once more, the look also on a day without a search and
+ once a day, the board's state pruned; tests
+
+---
+ tests/test_wave_2jan.py | 106 ++++++++++++++++++++++++++++++++++++++++
+ whatifs/wave.py         |  52 +++++++++++++++++---
+ 2 files changed, 152 insertions(+), 6 deletions(-)
+
+diff --git a/tests/test_wave_2jan.py b/tests/test_wave_2jan.py
+index b4c8f87..af4de50 100644
+--- a/tests/test_wave_2jan.py
++++ b/tests/test_wave_2jan.py
+@@ -249,3 +249,109 @@ def test_the_fake_road_reads_a_wave_and_files_no_idea_for_a_taken_title():
+     from whatifs import wave as WV
+     got = WV.run(NOW, spent=lambda ep: 0.0)
+     assert got["filed"] == 15 and WV.waves() and wave_ideas() == []      # the offline search finds every title taken
++
++
++# ------------------------------------------------------------------ K66B (31 Dec 2026): rows() for the shelf of desk/all-1jan, and the hostile look
++def _shelf_waves(rows, now):
++    """besidehit.waves of origin/desk/all-1jan (whatifs/besidehit.py, its wave_rows and waves, with _age), copied word for word but fed `rows` instead of wave.rows: the test pins what that branch counts."""
++    from whatifs.core import parse_iso
++    WAVE_FILMS, WAVE_CHANNELS, WAVE_D = 3, 3, 8
++    def _when(v):
++        raw = str(v or "").strip()
++        if not raw: return ""
++        if parse_iso(raw): return raw
++        if len(raw) >= 10: return raw[:10] + "T00:00:00Z"
++        return ""
++    def _age(published, now):
++        t = parse_iso(_when(published)); return (now - t).total_seconds() / 86400.0 if t else None
++    rows = [r for r in rows or [] if isinstance(r, dict) and str(r.get("video_id") or "").strip()]
++    by = {}
++    for r in rows:
++        wish, age = " ".join(str(r.get("wish") or "").split()), _age(r.get("published"), now)
++        if wish and age is not None and 0 <= age <= WAVE_D: by.setdefault(wish.lower(), (wish, {}))[1][str(r["video_id"])] = r
++    return [(wish, list(got.values())) for wish, got in by.values()
++            if len(got) >= WAVE_FILMS and len({str(r.get("channel_id") or r.get("channel") or r["video_id"]).strip().lower() for r in got.values()}) >= WAVE_CHANNELS]
++
++
++def test_rows_give_the_sorted_films_newest_first_once_never_ours_and_nothing_when_off_or_paused(setting):
++    from whatifs import wave as WV
++    run(THREE)
++    got = WV.rows(NOW)
++    assert {r["video_id"] for r in got} == {"vidA000001", "vidB000001", "vidC000001"}
++    assert all(set(r) == {"video_id", "title", "channel", "published", "wish", "views", "q"} and r["wish"] == "to have one more quiet day" for r in got)
++    st = core.store()
++    st.append(WV.TAB, [{"id": "WVx1", "ts": core.iso(NOW), "channel_id": "UCzzzzzzzzzzzzzzzzzzzz", "video_id": "vidU000001", "title": "t", "views": 90000, "wish": "-"},
++                       {"id": "WVx2", "ts": core.iso(NOW), "channel_id": "UCzzzzzzzzzzzzzzzzzzzz", "video_id": "vidU000002", "title": "t", "views": 90000, "wish": "-?"},
++                       {"id": "WVx3", "ts": core.iso(NOW), "channel_id": "UCours0000000000000000", "video_id": "vidU000003", "title": "t", "views": 90000, "wish": "to fly"},
++                       {"id": "WVx4", "ts": core.iso(NOW - dt.timedelta(days=21)), "channel_id": "UCyyyyyyyyyyyyyyyyyyyy", "video_id": "vidU000004", "title": "t", "views": 90000, "wish": "to fly"},
++                       {"id": "WVx5", "ts": core.iso(NOW + dt.timedelta(hours=1)), "channel_id": "UCaaaaaaaaaaaaaaaaaaaa", "video_id": "vidA000001", "title": "t", "views": 90000, "wish": "to fly"}])
++    got = WV.rows(NOW + dt.timedelta(hours=2))
++    assert [r["video_id"] for r in got][0] == "vidA000001" and [r["video_id"] for r in got].count("vidA000001") == 1 and len(got) == 3
++    setting("PAUSED", "TRUE"); assert WV.rows(NOW) == []
++    setting("PAUSED", "FALSE"); setting("WAVE_ON", "FALSE"); assert WV.rows(NOW) == []
++
++
++def test_rows_never_raise(monkeypatch):
++    from whatifs import wave as WV
++    monkeypatch.setattr(core, "store", lambda: (_ for _ in ()).throw(OSError("sheet down")))
++    assert WV.rows(NOW) == []
++
++
++def test_the_shelf_of_desk_all_1jan_counts_the_same_wave_from_rows():
++    from whatifs import wave as WV
++    run(THREE)
++    shelf = _shelf_waves(WV.rows(NOW), NOW)
++    assert [(w, sorted(r["video_id"] for r in fs)) for w, fs in shelf] == [("to have one more quiet day", ["vidA000001", "vidB000001", "vidC000001"])]
++    assert [(w["wish"], w["films"]) for w in WV.waves()] == [(w, len(fs)) for w, fs in shelf]
++    one = [dict(r, channel="UCaaaaaaaaaaaaaaaaaaaa") for r in WV.rows(NOW)]
++    assert _shelf_waves(one, NOW) == [] and WV.waves([dict(r, channel_id=r["channel"]) for r in one], {}) == []
++    # where the two rules part: the shelf counts a film by its own public day (8 days), the board by its row's day (21 days)
++    later = NOW + dt.timedelta(days=7)      # the films went public 2 days before NOW: 9 days old now, their rows 7 days old
++    assert WV.waves() and _shelf_waves(WV.rows(later), later) == []
++
++
++def test_a_title_the_look_could_not_sort_is_asked_once_more_and_then_left():
++    from whatifs import wave as WV
++    blind = lambda *a, **k: json.dumps({"groups": []})
++    run(THREE, ask=blind)
++    assert {r["wish"] for r in rows()} == {"-?"}
++    ask = Ask()
++    run([], now=NOW + dt.timedelta(days=1), ask=ask)
++    assert len(ask.calls) == 1 and {r["wish"] for r in rows()} == {"to have one more quiet day"}
++    run(THREE[:1], now=NOW + dt.timedelta(days=2), ask=blind)      # nothing new to sort and nothing asked once: no call
++    core.store().update_where(WV.TAB, {"video_id": "vidA000001"}, {"wish": "-?"})
++    run([], now=NOW + dt.timedelta(days=3), ask=blind)
++    assert next(r for r in rows() if r["video_id"] == "vidA000001")["wish"] == "-"
++    ask2 = Ask(); run([], now=NOW + dt.timedelta(days=4), ask=ask2)
++    assert ask2.calls == []      # '-' is never asked again
++
++
++def test_a_day_without_a_search_still_sorts_what_was_left_and_reads_tomorrow(monkeypatch):
++    from whatifs import drift as DR, wave as WV
++    run(THREE, ask=lambda *a, **k: (_ for _ in ()).throw(RuntimeError("model down")))
++    assert {r["wish"] for r in rows()} == {""}
++    monkeypatch.setattr(DR, "yt_allowed", lambda what, now=None: what != "search")
++    ask = Ask(); got = run(THREE, now=NOW + dt.timedelta(days=1), ask=ask)
++    assert got["read"] == 0 and len(ask.calls) == 1 and WV.waves() and WV.load()["read"] == "2027-01-02"
++
++
++def test_two_runs_on_one_day_look_once_and_file_one_idea():
++    other = [film(f"vidX00000{k}", f"UC{'xyz'[k] * 20}", f"What If You Owned The Moon {k}") for k in range(3)]
++    ask = Ask()
++    run(THREE, ask=ask); run(THREE + other, ask=ask, now=NOW + dt.timedelta(hours=3))
++    assert len(ask.calls) == 1 and len(wave_ideas()) == 1
++
++
++def test_the_state_does_not_grow_without_end():
++    from whatifs import lifetime as LIFE, wave as WV
++    core.store().append(LIFE.TAB, [{"yt_id": "ourfilm001", "video_key": "S1", "kind": "long", "published": core.iso(NOW - dt.timedelta(days=3, hours=2))}])
++    an = lambda url, headers=None, params=None, timeout=None: Reply({"rows": [["vidB000001", 30]]} if "RELATED" in params["filters"] else {"rows": [["q", 4]]})
++    run(THREE, analytics=an)
++    s = WV.load(); assert s["looked"] and s["search"] and s["sent"] and s["titles"]
++    WV.purge(now=NOW + dt.timedelta(days=40))
++    s = WV.load()
++    assert s["looked"] == {} and s["search"] == {} and s["sent"] == {} and set(s["titles"]) <= {"to have one more quiet day"}      # the wave idea still waits on its wish
++    from whatifs import comicidea as CI, setplan as SPL
++    for r, d in CI.newest(CI.IDEA): SPL._row(CI.IDEA, r["id"], NOW, json=json.dumps(dict(d, state="taken")))
++    WV.purge(now=NOW + dt.timedelta(days=41))
++    assert WV.load()["titles"] == {}
+diff --git a/whatifs/wave.py b/whatifs/wave.py
+index 071146d..1cb833a 100644
+--- a/whatifs/wave.py
++++ b/whatifs/wave.py
+@@ -31,6 +31,7 @@ IDEA_GAP_D = 7                                   # at most one wave idea in so m
+ UNTIL_D = 10                                     # a wave idea stands first so many days
+ AHEAD_D = 10                                     # a fixed day's idea is put first so many days before it
+ TITLES_MOST = 40                                 # titles in one look
++UNSORTED = ("-?", "-")                           # K66B: the look could not sort a title: '-?' after the first look (asked once more the next day), '-' after the second
+ LOOK_INR, LOOK_TOKENS = 3.0, 900                 # the look's own money stop and its answer's room
+ PITCH = "own hero, own place, own ending, nothing of the films seen"
+ LOOK_SYSTEM = ("You sort the titles of films that many people watched this week by the WISH behind them: what the people who watched wish for in their own life, in plain words of your own. "
+@@ -185,11 +186,48 @@ def purge(st=None, now=None):
+     s = load()
+     if s:
+         sent = {k: v for k, v in (s.get("sent") or {}).items() if isinstance(v, list) and len(v) > 1 and young(v[1])}
+-        if sent != (s.get("sent") or {}): s["sent"] = sent; _save(s, now)
++        def recent(v):      # a mark of ours looked at next door is kept while our film can still be due (day 14 and a week more)
++            t = parse_iso(f"{str(v)[:10]}T00:00:00Z"); return bool(t) and now - t < dt.timedelta(days=MARKS[-1] + 14)
++        looked = {k: v for k, v in (s.get("looked") or {}).items() if recent(v)}
++        search = {k: v for k, v in (s.get("search") or {}).items() if isinstance(v, list) and len(v) > 1 and young(v[1])}
++        live = {" ".join(str(r.get("wish") or "").split()) for r in rows if young(r.get("ts"))} | {str(d.get("wave") or "") for d in _wave_ideas_waiting()}
++        titles = {k: v for k, v in (s.get("titles") or {}).items() if k in live}
++        fixed_ = {k: v for k, v in (s.get("fixed") or {}).items() if str(k)[:4].isdigit() and int(str(k)[:4]) >= now.year - 1}
++        new = dict(s, sent=sent, looked=looked, search=search, titles=titles, fixed=fixed_)
++        if new != s: _save(new, now)
+     return len(rows) - len(kept)
+ 
+ 
++def rows(now=None):
++    """K66B: the board's sorted films for other readers (besidehit's shelf): [{video_id, title, channel, published, wish, views, q}], newest first, each film once; only rows
++    whose wish is known (neither empty nor UNSORTED), VIEWS views or more, younger than KEEP_D, never ours. [] while WAVE_ON is off, the pipeline is paused or anything
++    cannot be read; never an error. No request, no model call."""
++    try:
++        if not on():
++            return []
++        from whatifs import manage as MG
++        if MG.paused():
++            return []
++        now = now or now_utc(); own, mine = _ours(); out, seen = [], set()
++        for r in sorted(store().rows(TAB), key=lambda r: str(r.get("ts") or ""), reverse=True):
++            vid, w, t = str(r.get("video_id") or "").strip(), " ".join(str(r.get("wish") or "").split()), parse_iso(str(r.get("ts") or ""))
++            if not vid or vid in seen or not w or w in UNSORTED or not t or now - t >= dt.timedelta(days=KEEP_D) or _n(r.get("views")) < VIEWS: continue
++            if str(r.get("channel_id") or "") in own or vid in mine: continue
++            seen.add(vid); out.append({"video_id": vid, "title": str(r.get("title") or ""), "channel": str(r.get("channel_id") or ""), "published": str(r.get("published") or ""),
++                                       "wish": w, "views": int(_n(r.get("views"))), "q": str(r.get("q") or "")})
++        return out
++    except Exception as e:
++        log(f"wave board: its rows were not read ({scrub(e)[:100]})", "WARN"); return []
++
++
+ # ------------------------------------------------------------------ (c) THE LOOK
++def _wave_ideas_waiting():
++    try:
++        from whatifs import comicidea as CI
++        return [d for _r, d in CI.newest(CI.IDEA) if d.get("state") == "waiting" and d.get("wave")]
++    except Exception: return []
++
++
+ def _look_answer(got, titles, wishes):
+     """[(wish, our title, [title numbers])] of the look's answer; a wish that is too long, says a title again or is unsafe, or a title of ours that does not begin
+     'What If You', tells a film again or is not grown-up, is left out."""
+@@ -212,7 +250,9 @@ def look(now, ask=None, spent=None):
+     """The one cheap look of the day: the board's titles that have no wish yet, sorted by the wish behind them. No such title = no call. Writes the wishes on the rows
+     ('-' = looked at, no wish) and our own title for each wish into the state. Returns the number of titles looked at."""
+     from whatifs import comicidea as CI, comicwrite as CW, governor as G
+-    rows = [r for r in safe_rows(TAB) if not str(r.get("wish") or "").strip()][:TITLES_MOST]
++    s = load()
++    if s.get("looked_on") == f"{now:%Y-%m-%d}": return 0      # K66B: one look a day, however often the day's run comes
++    rows = sorted([r for r in safe_rows(TAB) if str(r.get("wish") or "").strip() in ("", "-?")], key=lambda r: str(r.get("wish") or ""))[:TITLES_MOST]      # the new titles first, then those asked once
+     if not rows: return 0
+     ok, why = G.extras_allowed(LOOK_INR, kind="extra")
+     if not ok: log(f"wave board: no look today ({scrub(why)[:100]})"); return 0
+@@ -228,8 +268,8 @@ def look(now, ask=None, spent=None):
+         for n in ns: by.setdefault(n, w)
+         if own and not ours.get(w): ours[w] = own
+     st = store()
+-    for k, r in enumerate(rows, 1): st.update_where(TAB, {"id": r["id"]}, {"wish": by.get(k, "-")})
+-    s = load(); s["titles"] = ours; _save(s, now)
++    for k, r in enumerate(rows, 1): st.update_where(TAB, {"id": r["id"]}, {"wish": by.get(k, "-" if str(r.get("wish") or "") == "-?" else "-?")})
++    s = load(); s["titles"] = ours; s["looked_on"] = f"{now:%Y-%m-%d}"; _save(s, now)
+     return len(rows)
+ 
+ 
+@@ -262,7 +302,7 @@ def waves(rows=None, sent=None):
+     rows = safe_rows(TAB) if rows is None else rows; sent = (load().get("sent") or {}) if sent is None else sent; by = {}
+     for r in rows:
+         w = str(r.get("wish") or "").strip()
+-        if not w or w == "-" or _n(r.get("views")) < VIEWS: continue
++        if not w or w in UNSORTED or _n(r.get("views")) < VIEWS: continue
+         by.setdefault(w, {})[str(r.get("video_id"))] = str(r.get("channel_id") or "")
+     out = []
+     for w, films in by.items():
+@@ -383,7 +423,7 @@ def run(now=None, ask=None, get=None, views=None, analytics=None, spent=None):
+         if searches:
+             out["read"] = len(films); out["filed"] = len(file(films, now))
+             s = load(); s["read"] = f"{now:%Y-%m-%d}"; _save(s, now)
+-            out["looked"] = look(now, ask, spent)
++    out["looked"] = look(now, ask, spent)      # K66B: also on a day without a search: titles left unsorted are still sorted
+     ws = waves()
+     if ws:
+         s = load(); s["week"] = dict(ws[0], at=iso(now)); _save(s, now)
+-- 
+2.50.1
+

@@ -1,0 +1,124 @@
+diff --git a/tests/test_fbroad_1jan.py b/tests/test_fbroad_1jan.py
+index dd75782b..fcba5226 100644
+--- a/tests/test_fbroad_1jan.py
++++ b/tests/test_fbroad_1jan.py
+@@ -222,3 +222,43 @@ def test_when_the_film_stands_on_the_page_the_facebook_text_links_its_permalink(
+     assert f"Full film: {link}" in fb and "youtu.be" not in fb and "The full film is on YouTube" not in fb
+     assert REL.text_issues("facebook", fb) == []                                    # our one line to our own page is not 'a link' to flag
+     assert "youtu.be" not in REL.texts(row)["instagram"]["caption"]
++
++
++def test_the_weekly_line_names_a_film_whose_facebook_send_is_unconfirmed():
++    fid = _film("LFU", hours=60)
++    REL._save(fid, "facebook", NOW, kind="film", state=REL.SENDING, sent={"container": "X", "at": core.iso(NOW - dt.timedelta(days=2))})
++    line = REL.unanswered(NOW)
++    assert TITLE in line and '""' not in line and "Facebook" in line
++
++
++def test_a_refused_ai_label_sends_the_film_once_more_without_it_and_tells_metas_words(monkeypatch, tmp_path):
++    monkeypatch.setattr(PUB, "FAKE", False); monkeypatch.setattr(PUB, "MH", lambda: {}); monkeypatch.setattr(PUB, "graph_version", lambda: "v1")
++    monkeypatch.setattr(PUB, "S", lambda k, *a: True if k == "META_AI_LABEL_ON" else "PAGE")
++    logs, posts = [], []
++    monkeypatch.setattr(PUB, "log", lambda m, *a, **k: logs.append(m))
++    class R:
++        def __init__(s, d): s.d = d
++        def json(s): return s.d
++    def post(url, data=None, **kw):
++        posts.append(dict(data)); ph = data["upload_phase"]
++        if ph == "start": return R({"upload_session_id": "S", "video_id": "V1", "start_offset": "0", "end_offset": "0"})
++        if "is_ai_generated" in data: return R({"error": {"message": "(#100) Param is_ai_generated is not allowed for this Page", "code": 100}})
++        return R({"success": True})
++    monkeypatch.setattr(PUB.requests, "post", post)
++    assert PUB.fb_video(_file(tmp_path), TITLE, "d") == "V1"
++    fins = [p for p in posts if p["upload_phase"] == "finish"]
++    assert len(fins) == 2 and "is_ai_generated" in fins[0] and "is_ai_generated" not in fins[1]
++    assert len([m for m in logs if "is_ai_generated is not allowed" in m]) == 1
++
++
++def test_offline_stand_in_with_the_ai_label_refused_goes_out_once_without_it(monkeypatch, tmp_path):
++    monkeypatch.setitem(PUB.FAKE_FAULTS, "facebook", {"ai_refused": True})
++    monkeypatch.setattr(PUB, "S", lambda k, *a: True if k == "META_AI_LABEL_ON" else "x")
++    vid = PUB.fb_video(_file(tmp_path), TITLE, "d", None, "LAI")
++    assert "is_ai_generated" not in PUB._fake_get("facebook", vid).get("sent", {}) and PUB.fb_read(vid)
++
++
++def test_a_cover_too_large_for_the_thumb_field_is_left_off_and_the_film_still_goes(tmp_path):
++    big = tmp_path / "big.jpg"; big.write_bytes(b"x" * (REL.FB_THUMB_MAX + 1)); ok = tmp_path / "ok.jpg"; ok.write_bytes(b"x" * 10)
++    assert REL._fb_film_cover({"cover": str(big)}, str(tmp_path)) is None
++    assert REL._fb_film_cover({"cover": str(ok)}, str(tmp_path)) == str(ok)
+diff --git a/whatifs/publish.py b/whatifs/publish.py
+index b79c965f..49dc5ba2 100644
+--- a/whatifs/publish.py
++++ b/whatifs/publish.py
+@@ -1708,6 +1708,9 @@ def fb_video(path, title, description, cover=None, ref=None, before=None):
+         vid = "FAKE_FB" + (f"_{ref}" if ref else "_" + _digest(path))
+         if before: before({"container": vid, "at": iso(now_utc())})
+         sent = fb_video_finish(title, description, "FAKE_SESSION")
++        if "is_ai_generated" in sent and _fault("facebook", "ai_refused"):
++            said = "(#100) Invalid parameter: is_ai_generated is not available for this Page"
++            log(f"FB video: Meta refused the AI label: {said} - sent once more without it", "WARN"); del sent["is_ai_generated"]
+         _fake_put("facebook", vid, sent={"description": sent["description"], "title": sent["title"], "video_state": "PUBLISHED", **({"is_ai_generated": "true"} if "is_ai_generated" in sent else {})},
+                   page_video=True, title=sent["title"], cover=os.path.basename(str(cover)) if cover else "")
+         if _fault("facebook", "fail"): raise RuntimeError("FB video finish: offline fault (the video may be on the page)")
+@@ -1735,12 +1738,18 @@ def fb_video(path, title, description, cover=None, ref=None, before=None):
+     box = {"container": str(vid), "at": iso(now_utc())}
+     if before: before(box)                                       # ONEPOST: as Facebook's Reel (fb_reel)
+     fin = fb_video_finish(title, description, sess)
+-    try:
+-        if cover and os.path.exists(str(cover)):
+-            with open(cover, "rb") as cf: f = requests.post(url, headers=MH(), data=fin, files={"thumb": cf}, timeout=120).json()
+-        else: f = requests.post(url, headers=MH(), data=fin, timeout=120).json()
+-        ok = f.get("success")
+-    except Exception as e: f, ok = type(e).__name__, False
++    def finish(fin):
++        try:
++            if cover and os.path.exists(str(cover)):
++                with open(cover, "rb") as cf: f = requests.post(url, headers=MH(), data=fin, files={"thumb": cf}, timeout=120).json()
++            else: f = requests.post(url, headers=MH(), data=fin, timeout=120).json()
++            return f, f.get("success")
++        except Exception as e: return type(e).__name__, False
++    f, ok = finish(fin)
++    said = str(((f or {}).get("error") or {}).get("message") or "") if isinstance(f, dict) else ""
++    if "is_ai_generated" in fin and "is_ai_generated" in said:                       # K65B: Meta refuses the AI label field: once more without it, never again
++        log(f"FB video: Meta refused the AI label: {scrub(said)[:200]} - sent once more without it", "WARN")
++        f, ok = finish({k: v for k, v in fin.items() if k != "is_ai_generated"})
+     MK.check_reply(f)
+     if not ok and not reel_out("facebook", box): raise RuntimeError(f"FB video finish: {scrub(f)[:300]}")
+     return str(vid)
+diff --git a/whatifs/release.py b/whatifs/release.py
+index fe58dcca..55c242d3 100644
+--- a/whatifs/release.py
++++ b/whatifs/release.py
+@@ -538,9 +538,14 @@ def unanswered(now=None):
+     except Exception: return ""
+     for r in rs:
+         at = parse_iso(_js(r.get("sent"), {}).get("at"))
+-        if at and not _out(r) and r.get("state") not in FINAL and 1 <= (now - at).total_seconds() / 86400 < S("LADDER_WINDOW_DAYS", int): ls.append(f"\"{_hook(_short_row(r.get('id')) or {})[:60]}\" ({NAMES[r['platform']]})")
++        if at and not _out(r) and r.get("state") not in FINAL and 1 <= (now - at).total_seconds() / 86400 < S("LADDER_WINDOW_DAYS", int): ls.append(f"\"{_unanswered_name(r)[:60]}\" ({NAMES[r['platform']]})")
+     return f"Sent, but not confirmed for over a day: {', '.join(ls)}. The platform is asked again by itself; nothing is posted twice." if ls else ""
+ 
++def _unanswered_name(r):
++    """K65B: a Short is named by its hook; a film (or anything with no hook) by its title in Specials, last by its id - never by an empty name."""
++    sid = r.get("id"); name = "" if r.get("kind") == "film" else _hook(_short_row(sid) or {})
++    return name or " ".join(str(next((x.get("title") for x in store().rows("Specials") if x.get("id") == sid and x.get("title")), "") or "").split()) or str(sid or "")
++
+ def _short_row(sid):
+     return next((r for r in store().rows("Specials") if r.get("id") == sid and r.get("kind") == "short"), None)
+ 
+@@ -946,12 +951,14 @@ def _fb_film_file(row, wd):
+         except PUB.DriveGone: return "", "gone"
+     return (f, "") if f and os.path.exists(f) else ("", "gone")
+ 
++FB_THUMB_MAX = 10 * 1024 * 1024      # K65B: Facebook's thumb field takes a picture up to 10 MB (CONFIRM, as the other K65 facts): a larger one is left off, the film goes without it
++
+ def _fb_film_cover(row, wd):
+     from whatifs import publish as PUB
+     c = str(row.get("cover") or "")
+     try:
+-        if c.startswith("drive:"): return PUB.drive_download(c[6:], os.path.join(wd, "cover.jpg"))
+-        return c if c and os.path.exists(c) else None
++        p = PUB.drive_download(c[6:], os.path.join(wd, "cover.jpg")) if c.startswith("drive:") else c
++        return p if p and os.path.exists(p) and os.path.getsize(p) <= FB_THUMB_MAX else None
+     except Exception: return None
+ 
+ def _fb_film_early(row):
