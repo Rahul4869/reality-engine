@@ -28,7 +28,7 @@ def test_the_words_are_seen_on_the_piece_and_only_while_they_stand(tmp_path, mon
     f = str(tmp_path / "kscene000_a.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x406080:s=1920x1080:r=30", "-frames:v", "60", "-pix_fmt", "yuv420p", f], check=True)
     seg = {"from": 300, "to": 360, "frames": 60, "name": "kscene000_a.mp4"}; said = [("Subscribe, or the kettle tells him", PF.SUB_BOX, 11.0, 12.0), ("far away", PF.SUB_BOX, 20.0, 21.0)]; out = KT.written(f, seg, said)
     assert out != f and SJ._shape(out) == (1920, 1080, 60); c = cv2.VideoCapture(out); P = [c.read()[1] for _ in range(60)]; c.release(); x0, y0, x1, y1 = (int(a * b) for a, b in zip(PF.SUB_BOX, (1920, 1080, 1920, 1080)))
-    print("bare until", [round(float(np.std(p[y0:y1, x0:x1])), 1) for p in P])
+    P = [p[..., 1].astype(float) for p in P]      # one colour: the blue ground is flat in it
     inside = [float(np.std(p[y0:y1, x0:x1])) for p in P]; assert max(inside[:29]) < 5 and min(inside[32:]) > 20 and float(np.std(P[45][:y0 - 10])) < 5
     assert KT.written(f, dict(seg, **{"from": 0, "to": 60}), said) == f      # nothing stands there: the piece as it is
     monkeypatch.setattr(KT.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(OSError("no ffmpeg"))); assert KT.written(f, seg, said) == f      # never a stop
