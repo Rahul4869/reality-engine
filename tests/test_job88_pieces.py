@@ -27,13 +27,13 @@ def test_up_to_three_pieces_a_film_and_never_more(setting):
     assert core.DEFAULTS["SCENE_SHORTS"][0] == "3" and "0 to 3" in core.DEFAULTS["SCENE_SHORTS"][1]      # 1 Jan 2027 (92be4deb): up to three ship, each passing the one money door for a further Short
 
 
-def test_the_three_post_on_the_films_own_day_and_two_and_four_days_after_it(setting, monkeypatch):
+def test_the_three_post_one_three_and_five_days_after_the_film(setting, monkeypatch):
     setting("SCENE_ON", "TRUE"); setting("SCENE_SHORTS", "3")
     pub = NOW - dt.timedelta(days=6); _add_long(pub)
     rows = [_piece(1, pub), _piece(2, pub), _piece(3, pub, f";{SC.NO_YT}")]
     core.store().append("Specials", rows)
     monkeypatch.setattr(PUB, "yt_status", lambda *_: "public")
-    for row, h in zip(rows, (6, 48, 96)):      # the first: LONG_SHORT_GAP_H hours after its film
+    for row, h in zip(rows, (24, 72, 120)):      # days 1, 3 and 5 after its film
         assert SC.post_wait(row, pub + dt.timedelta(hours=h) - dt.timedelta(minutes=1)) != "", h
         assert SC.post_wait(row, pub + dt.timedelta(hours=h, minutes=1)) == "", h
 
@@ -44,9 +44,9 @@ def test_the_second_and_third_are_cut_on_their_day_without_waiting_for_views(set
     monkeypatch.setattr(PA, "by_machine", lambda: True); monkeypatch.setattr(G, "long_first", lambda: True)      # the month's machine is shared: before, a second waited for 1,500 views
     monkeypatch.setattr(PA, "spare_usd", lambda *a, **k: 1000.0); monkeypatch.setattr(SC, "views", lambda ep: 0); pays = [True]; monkeypatch.setattr(SC, "carried", lambda lid, now=None: pays[0])      # 1 Jan 2027: on its day where no film still owed loses by it
     SC._keep(LID, {"made": [{"ep": "SH1", "scene": 2, "at": core.iso(pub)}], "now": None, "no": ""}, NOW)
-    assert SC.due(pub + dt.timedelta(days=1)) == "" and SC.due(pub + dt.timedelta(days=2, minutes=1)) == LID
+    assert SC.due(pub + dt.timedelta(days=2)) == "" and SC.due(pub + dt.timedelta(days=3, minutes=1)) == LID
     SC._keep(LID, {"made": [{"ep": "SH1", "scene": 2, "at": core.iso(pub)}, {"ep": "SH2", "scene": 4, "at": core.iso(pub)}], "now": None, "no": ""}, NOW)
-    assert SC.due(pub + dt.timedelta(days=3)) == "" and SC.due(pub + dt.timedelta(days=4, minutes=1)) == LID
+    assert SC.due(pub + dt.timedelta(days=4)) == "" and SC.due(pub + dt.timedelta(days=5, minutes=1)) == LID
     pays[0] = False; assert SC.due(pub + dt.timedelta(days=6)) == ""; pays[0] = True
     setting("SCENE_SHORTS", "2"); assert SC.due(pub + dt.timedelta(days=6)) == ""      # the cell is the limit
 
