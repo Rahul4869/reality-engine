@@ -39,7 +39,7 @@ ORDER = """THE SCENES OF A FLOWING FILM. Each scene of the story is ONE painting
 PEOPLE. "people": all who are seen: {"name": as the lines call them, "called": how a stranger points them out (the tall woman in the blue coat), "look": age, build, skin tone, head, hair if any, what they carry, "clothes": of their first scene, neck to shoes, each with its colour, closed, "child": true or false, "creature": true for a non-human}. A stranger tells any two of them apart at a glance by colour and shape. Whoever does the same work in another place is another person: the captain of a second ship, the guard of the next gate has his own name, face and clothes. A god, king, monster, legend or machine of wonder is made of and dressed in what its name promises, at its greatest. Grown-ups look grown up, attractive, well dressed. A child is warmly dressed, long sleeves, long trousers.
 Each scene:
 "place": where, hour, weather, its one light and colour (warm while all is well, cold in danger); a place seen again keeps its words; each scene there puts in "now" its new light, what broke or was left. The greatest place these words can happen in, never a bare room where the story has a world.
-"who": all in it by name, near or far, at most four: whoever is small in a far window is the same person, painted from the same sheet.
+"who": all in it by name, at most four.
 "wears": only where somebody first looks different: {"name": all they wear and carry from now on}, same words later. What the story takes, gives or breaks stays changed.
 "changes": only where a thing is gone or changed for good: {"the moon": "gone from the sky"}.
 "under": what their feet stand on; "" only where all swim.
