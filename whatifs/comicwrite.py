@@ -913,13 +913,26 @@ LESSONS_A_MEND = 3
 SOFTENED = {"16. No machine phrase, no unsafe word in the voice or on a picture.": "16. No line over 14 words, no machine phrase, no unsafe word in the voice or on a picture."}      # T1: today's words -> the words before
 
 
+STORY_HEAD = "THE STORY SO FAR AND TO COME\n"
+SHARED_LEAST = 3      # so many asks with one opening pay for its mark: an hour's keeping costs its words twice, each reading a twentieth (one part thinks for longer than the five minutes the cheaper mark holds)
+
+
+def shared_most_inr(role, system, step):
+    """What an ask whose opening is marked may pay above its plain words: the writing of the mark. 0 = nothing is marked, or Google answers."""
+    from whatifs import models as M
+    part = getattr(cached_law(system, step), "episode", ""); who = answers(role)
+    return price(role, (M.est_tokens(part), 0)) * max(0.0, float(M.prices(who[1])["w1h"]) - 1) if part and step == "paint_shots" and who[0] == "c" and M.CACHE.on() else 0.0
+
+
 def cached_law(system, step):
     """The words step asks three times in a row with the same long opening (direction, viewer, room, law): that opening is marked for Claude's repeated-text price. The text is the same to the byte; only where it is cut
-    for the cache is said. Direct asks only (an order that waits may come after the cache has lapsed), and no other step (one ask would pay the write and read nothing back)."""
-    if step != "words": return system
+    for the cache is said. Direct asks only (an order that waits may come after the cache has lapsed), and no other step (one ask would pay the write and read nothing back).
+    The scene director's parts of one film say its rules and its story in the same opening where enough of them follow each other (flowplan.direct puts the story there then): all of it is marked."""
+    if step not in ("words", "paint_shots"): return system
     from whatifs import models as M, prompts as PR
     if M.PREPROD["on"]: return system
     text = str(system)
+    if step == "paint_shots": return PR.Packed("", text, "") if STORY_HEAD in text else system
     for body in (power_law().strip(), as_painted(law().strip())):
         if body and (i := text.find(body)) >= 0:
             cut = i + len(body); return PR.Packed("", text[:cut], text[cut:])
