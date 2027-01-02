@@ -1,0 +1,1 @@
+export const CAMS = { try_fly: { say: 'a test', make: (w, S, h) => { const A = h.on(0); return t => { const u = (t - S.a) / (S.b - S.a), l = A(t); return { p: [l.x + 25 - 21 * u, l.y + 12 - 10 * u, l.z], l, fov: 50 + 8 * u, focus: 4 }; }; } } };
