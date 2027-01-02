@@ -443,3 +443,14 @@ def test_no_sideways_scrolling_both_themes_and_every_button_48_px(tmp_path, widt
     got = _browse(tmp_path, long, ["document.documentElement.setAttribute('data-theme', 'dark');" + look, "document.documentElement.setAttribute('data-theme', 'light');" + look], width=width)
     assert got[0]["bg"] != got[1]["bg"]
     for g in got: assert g["low"] == [] and g["small"] == [] and g["sw"] <= g["cw"], (width, g)
+
+
+def test_ready_answers_are_shown_to_copy_at_most_three_and_only_of_videos_that_are_up(tmp_path):
+    say = lambda k: [{"who": "@a", "said": f"why {k}{i}?", "answer": f"Because {k}{i}."} for i in range(2)]
+    PP.keep("SHOLD", up="vOLD", up_at=core.iso(NOW - H(24 * 20)), answers=say("old")); PP.keep("SHWAITS", answers=say("wait")); assert _snap() is None
+    PP.keep("SH1", up="vONE", up_at=core.iso(NOW - H(50)), answers=say("one")); PP.keep("SH2", up="vTWO", up_at=core.iso(NOW - H(30)), answers=say("two"))
+    got = _snap()["answers"]; assert [a["answer"] for a in got] == ["Because two0.", "Because two1.", "Because one0."] and got[0]["link"].endswith("/vTWO") and got[0]["said"] == "why two0?"
+    s = _page_snap(); s["post"]["answers"] = got
+    text, n, ok = _browse(tmp_path, s, ["document.querySelector('#post [data-copy=\"answer:1\"]').click(); await new Promise(r => setTimeout(r, 300)); const p = document.querySelector('#post'); return [p.innerText, p.querySelectorAll('.post-answer').length, [...p.querySelectorAll('.post-answer')].map(x => x.innerText.includes('Copied'))]"])[0]
+    assert "why two0?" in text and "Because one0." in text and n == 3 and ok == [False, True, False]
+    assert _browse(tmp_path, _page_snap(), ["return document.querySelectorAll('#post .post-answer').length"]) == [0]      # none ready = no line
