@@ -199,7 +199,7 @@ def test_a_stranger_reads_only_the_pieces_words_and_a_piece_he_cannot_tell_is_me
     monkeypatch.setattr(CF, "_had", lambda lid: 1e9); assert SC.stranger_look(script, c, LID, ask=ask)[0] == "unasked"      # the film's stop holds: no look is paid
 
 
-def test_a_piece_the_stranger_cannot_tell_is_left_out_before_anything_is_drawn_and_the_next_goes_on(setting, monkeypatch, tmp_path):
+def test_a_piece_the_stranger_cannot_tell_is_noted_and_made_all_the_same(setting, monkeypatch, tmp_path):
     from whatifs import comicfilm as CF, publicdoor as DOOR, shorts2 as SH
     setting("SCENE_ON", "TRUE"); setting("SCENE_SHORTS", "3"); setting("PIECE_MARKS_ON", "TRUE"); setting("PIECE_LOOK_ON", "TRUE")
     script, voice = _rich_film(); script["lines"][2]["say"] = "He drops a red brick straight out of his pocket onto the table!"
@@ -216,7 +216,6 @@ def test_a_piece_the_stranger_cannot_tell_is_left_out_before_anything_is_drawn_a
     monkeypatch.setattr(CF, "_had", lambda lid: 0.0)
     drawn = []; monkeypatch.setattr(SC, "draw", lambda sheet, wd, out: drawn.append(sheet)); monkeypatch.setattr(SC, "_finish", lambda lid, st, p, *a: {"ok": True, "id": p["ep"], "i": p["i"]})
     monkeypatch.setattr(SC, "look_pick", lambda script, voice, cands, *a, **k: [dict(c, unjudged=True) for c in sorted(cands, key=lambda c: c["i"])])      # the look could not be had: code chose, so the stranger reads
-    first = SC._run(LID, NOW)
-    assert first["ok"] is False and SC.STRANGER_LOST in first["why"] and not drawn
-    st = SC._state(LID); assert st["made"][0]["failed"].startswith(SC.STRANGER_LOST) and [x["i"] for x in st["plan"]] == [10]
-    second = SC._run(LID, NOW + dt.timedelta(minutes=5)); assert second == {"ok": True, "id": second["id"], "i": 10} and len(drawn) == 1      # the next piece is not held up
+    first = SC._run(LID, NOW)      # STOPS_3D row 8 (2 Jan 2027): a note, and the Short is made; before, it was closed unmade
+    assert first == {"ok": True, "id": first["id"], "i": 2} and len(drawn) == 1
+    st = SC._state(LID); assert st["now"]["told"] == "lost" and [x["i"] for x in st["plan"]] == [10]
