@@ -946,6 +946,8 @@ def marks_of(script, voice, lid, long_title="", ask=None):
     on an unreadable reply, its fake); each refused mark is logged with its reason. [] = none stand, or the switch is off: the present search cuts. None = no answer (the film's stop refused
     the call, or it failed): the present search cuts this time and the film is asked again (Job 105, MARKS_TRIES)."""
     if not marks_on(): return []
+    from whatifs import storymix as MX
+    if planned := MX.marks(script, voice): return planned      # 2 Jan 2027: this film's turn to be cut from the reels its writer planned with the story; no call
     lines = script.get("lines") or []; at = times(voice)
     have = _paper_marks(script); by = "paper"
     if have is None:
@@ -1017,7 +1019,7 @@ LEARN_DIMS = ("opens", "length", "ends", "opener", "end_kind")      # Job 88: wh
 def piece_kinds(c):
     """Job 88: what a piece's row keeps for the learning: "piece" (a writer's little story, "mark", or the search's run), "opener" (the film's What-if line before it, or its own first line), "end_kind" (the mark's laugh, shock or reversal; "" = not marked)."""
     mk = c.get("mark") if isinstance(c.get("mark"), dict) else {}
-    return {"piece": "mark" if mk else "search", "opener": "whatif" if c.get("pre") else "own_line", "end_kind": str(mk.get("end_kind") or "")}
+    return {"piece": ("reel" if mk.get("by") == "reel" else "mark") if mk else "search", "opener": "whatif" if c.get("pre") else "own_line", "end_kind": str(mk.get("end_kind") or "")}
 
 def _dim(about, dim):
     if dim == "length": return str((about or {}).get("length") or ("short" if float((about or {}).get("seconds") or 0) <= TURN_MAX_S else "long"))

@@ -2612,7 +2612,8 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
     if not told and _S("PAINTED_ON", bool) and not book.has("act1"):      # NO OLD METHOD WHILE PAINTED: words already written stand (comicfilm drops them from a paper no film has begun)
         raise NotTold("telling: the reply could not be read twice (no story was told): while films are painted no paper is written line by line")
     if told:      # T1: the words are final; the paper divides them and nothing after rewrites them
-        spine = dict(spine, telling=told); lines, chapters = TL.paper(told, spine, purse, ask, book); lines = one_place(lines); said, found, yard = [], {}, None
+        from whatifs import storymix as MX
+        spine = dict(spine, telling=told, **MX.on_paper(book, told, ep)); lines, chapters = TL.paper(told, spine, purse, ask, book); lines = one_place(lines); said, found, yard = [], {}, None
         if not anew and (heard := TL.listened(book)) is not None: spine["listener"] = heard      # 1 Jan 2027: his score of the telling that was kept, 0 to 10, whole: which waiting story is filmed next; missing where nobody listened, never a 0
         if not anew and (said := TL.unjudged(book)): spine["unjudged"] = said      # no answer is never read as good: it is written on the film
     else:
