@@ -1134,13 +1134,19 @@ function postVideo(p) {
     + alt("post-titles", "Other titles", otherTitles && `<div class="post-btns">${otherTitles}</div>`)
     + postAfter(p);
 }
+function postAnswers(p) {     // answers to comments that stand ready: he copies one and gives it himself
+  const done = postState("answers").done || [];
+  return (p.answers || []).slice(0, 3).map((a, i) => `<div class="post-answer"><p class="post-quiet"><span data-own>${esc(a.who)}: ${esc(a.said)}</span></p><p><span data-own>${esc(a.answer)}</span></p><div class="post-btns">${postBtn(done.includes(a.answer) ? "Copied" : "Copy the answer", `data-copy="answer:${i}"`, done.includes(a.answer))}${postLink("Open the video", a.link, "answer", false)}</div></div>`).join("")
+    + (postShown && postShown.id === "answers" ? `<textarea readonly aria-label="Hold, then tap Copy">${esc(postShown.text)}</textarea>` : "");
+}
 function postPart() {         // on Home above everything else, only while a video waits (or was found within the last day)
-  const p = S.post; if (!p || typeof p !== "object" || !(p.video || p.up)) return "";
+  const p = S.post; if (!p || typeof p !== "object" || !(p.video || p.up || (p.answers || []).length)) return "";
   const up = p.up && /^https:\/\//.test(p.up.link || "") ? `<div class="post-up"><p><b>It is up. Nothing more to do.</b></p><div class="post-btns"><a class="btn ghost" href="${esc(p.up.link)}" target="_blank" rel="noopener">See it on YouTube</a></div></div>` : "";
-  return `<div class="blk b-post" id="post"><div class="sec-head"><h2>Post this</h2></div><div class="card post">${up}${p.video ? postVideo(p) : ""}</div></div>`;
+  return `<div class="blk b-post" id="post"><div class="sec-head"><h2>Post this</h2></div><div class="card post">${up}${p.video ? postVideo(p) : ""}${postAnswers(p)}</div></div>`;
 }
 async function postCopy(kind) {      // one tap copies; where the phone gives no clipboard the text is shown marked
-  const v = S.post.video, pick = postPick(v), text = kind === "title" ? pick.t : kind === "desc" ? v.desc : v.comment;
+  const n = /^answer:/.test(kind) ? Number(kind.slice(7)) : -1, v = n < 0 ? S.post.video : { id: "answers" };
+  const text = n >= 0 ? S.post.answers[n].answer : kind === "title" ? postPick(v).t : kind === "desc" ? v.desc : v.comment;
   let ok = false; postShown = null;
   try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
   if (!ok) {
@@ -1149,7 +1155,7 @@ async function postCopy(kind) {      // one tap copies; where the phone gives no
     if (box) { box.focus(); box.select(); try { ok = document.execCommand("copy"); } catch (e) {} }
   }
   if (!ok) return toast("Hold the marked text, then tap Copy.", 5000);
-  postShown = null; postKeep(v.id, kind === "title" ? { title: text } : { [kind]: 1 }); render();
+  postShown = null; postKeep(v.id, n >= 0 ? { done: [...(postState(v.id).done || []).filter(x => S.post.answers.some(a => a.answer === x)), text] } : kind === "title" ? { title: text } : { [kind]: 1 }); render();
 }
 async function postPut(card) {       // "I put it up": the card's own "Done", so the same answer as on WhatsApp
   const id = S.post.video.id; postKeep(id, { put: Date.now() }); render();

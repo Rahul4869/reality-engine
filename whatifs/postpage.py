@@ -10,6 +10,7 @@ KIND = "postpage"
 SEP = "----------"                          # the thin line of his message: above it the page's link, below it what he needs when the page does not open
 BELOW = "If the page does not open:"
 UP_H = 24                                   # "It is up" stands so long
+ANSWERS_MOST, ANSWERS_D = 3, 14      # ready answers to comments on the page, of videos that came up in so many days
 NEXT_MOST = 3
 DRIVE = "https://drive.google.com/uc?export=download&id="
 
@@ -219,10 +220,25 @@ def _up(now):
         if d.get("up") and (t := parse_iso(d.get("up_at"))) and dt.timedelta(0) <= now - t < dt.timedelta(hours=UP_H): got.append((t, d["up"]))
     return {"link": f"https://youtu.be/{max(got)[1]}"} if got else None
 
+def _answers(now):
+    """Answers to comments that stand ready and that no program sends (community keeps them on the video's row: key answers, [{who, said, answer}]): the newest videos' first, ANSWERS_MOST in all, of videos found on the channel in the last ANSWERS_D days."""
+    from whatifs import storyshort as ST
+    got = []
+    for r in ST.rows(KIND):
+        try: d = json.loads(r.get("json") or "{}")
+        except ValueError: continue
+        t = parse_iso(d.get("up_at"))
+        if not d.get("up") or not t or not dt.timedelta(0) <= now - t < dt.timedelta(days=ANSWERS_D): continue
+        got += [(t, {"who": _clean(str(a.get("who") or "")), "said": _clean(str(a.get("said") or "")), "answer": _clean(str(a["answer"])), "link": f"https://youtu.be/{d['up']}"}) for a in d.get("answers") or [] if isinstance(a, dict) and a.get("answer")]
+    return [a for _t, a in sorted(got, key=lambda x: x[0], reverse=True)[:ANSWERS_MOST]]
+
 def snapshot(now=None):
-    """The snapshot's key `post`: {video, next, left, cards, up}; None = nothing waits and nothing was found in the last day."""
+    """The snapshot's key `post`: {video, next, left, cards, up, answers}; None = nothing waits, nothing was found in the last day and no answer stands ready."""
     now = now or now_utc(); out = {}
     if up := _up(now): out["up"] = up
+    try:
+        if said := _answers(now): out["answers"] = said
+    except Exception as x: log(f"the page's 'answers' line was left out: {scrub(x)[:120]}", "WARN")
     if films := waiting(now):
         out["video"] = _video(films[0], now)
         out["cards"] = [str(x["card"]["id"]) for x in films if x["card"].get("id")]
