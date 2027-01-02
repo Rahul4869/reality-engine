@@ -1,0 +1,6 @@
+{"form":"thing","name":"crown","wear":"head","hold":"two_hands","grip":[0,0.06,0],
+"parts":[
+{"shape":"lathe","at":[0,0,0],"profile":[[0.1,0],[0.105,0.02],[0.1,0.05],[0.112,0.07]],"wall":0.006,"paint":"gold"},
+{"shape":"extrude","at":[0,0.068,0],"outline":[[-0.03,0],[0.03,0],[0.012,0.035],[0,0.075],[-0.012,0.035]],"depth":0.008,"ring":{"n":6,"r":0.106},"paint":"gold"},
+{"shape":"ball","at":[0,0.132,0],"size":[0.018,0.018,0.018],"ring":{"n":6,"r":0.106},"paint":"gold"},
+{"shape":"ball","at":[0,0.025,0],"size":[0.022,0.026,0.014],"ring":{"n":6,"r":0.105},"paint":"glass","tint":"#b0202e"}]}
