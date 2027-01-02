@@ -11,7 +11,7 @@ def episode_minutes(flag):
     import whatifs.voice as V
     V.KokoroBackend = lambda blend: ToneVoice()
     core._store = core.LocalStore(tempfile.mkdtemp() + "/s.json"); core._store.ensure_tabs(); core._settings_cache = None; MG.setup(); core.set_setting("VOICE", "C")
-    core.set_setting("ATMOSPHERE_ON", flag)
+    core.set_setting("ATMOSPHERE_ON", flag); core.set_setting("PROGRAM_UPLOADS_ON", "TRUE")      # the older road uploads by program (2 Jan 2027)
     core.set_setting("LADDER_ON", "FALSE"); core.set_setting("CREATIVE_REVIEW_FIRST_N", "0")      # PATCH2 E6 (v): this tool times ONE render - its long video is made straight from the bench (no Short is climbed first) and scheduled directly
     fz = dt.datetime(2026, 11, 4, 3, 15, 7, tzinfo=dt.timezone.utc); EP.now_utc = lambda: fz
     from whatifs.org import craftbook as CARDS; CARDS.seed(core.store())     # FX-RS (as FX-G2 in tools/demo.py): the craft cards' seed the production job's daily pass lays; this tool goes to EP.produce directly, on a fresh Sheet
