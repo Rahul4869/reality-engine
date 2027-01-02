@@ -1699,7 +1699,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None, room=None):
     if lead: waves.insert(0, np.zeros(int(round(lead * (rate or 48000))), np.float32))
     wave = np.concatenate(waves) if waves else np.zeros(1, np.float32)
     units = heard(units, wave, rate or 48000); wave = _level_join(wave, units, lines, rate or 48000)      # the words as heard, then one level a speaker: both before the clock (and the captions from it) is made
-    alone, great = [], set()
+    alone, great, still = [], set(), []
     if BR.on() and S("LAST_MENDS_ON", bool):
         try: was = len(wave); wave, units = BR.shorter(wave, units, lines, rate or 48000, swag); at += (len(wave) - was) / (rate or 48000)      # where the telling is slower than that of films that win, a pause gives way
         except Exception as e: log(f"comic film {p['id']}: its slow stretches keep their pauses ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
@@ -1707,7 +1707,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None, room=None):
         try:
             wave = BR.one_voice(wave, units, lines, rate or 48000); wave = BR.other_voices(wave, units, lines, rate or 48000) if BR.new_sound() else wave; wave = BR.deep_voices(wave, units, lines, rate or 48000); was = len(wave)
             wave = BR.no_voice_under(wave, units, lines, rate or 48000)      # raise-only, on the joined voice
-            wave, units, alone = BR.room_for_the_blow(wave, units, lines, rate or 48000); at += (len(wave) - was) / (rate or 48000)
+            wave, units, alone = BR.room_for_the_blow(wave, units, lines, rate or 48000); wave, units, alone, still = BR.greatest_quiet(wave, units, lines, rate or 48000, alone); at += (len(wave) - was) / (rate or 48000)
             great = _orders_of({"lines": lines, "paper": told}, clock_of(units)) if BR.new_sound() else set(); wave = BR.great_words(wave, units, great, rate or 48000)
         except Exception as e: log(f"comic film {p['id']}: its narrator's voice stays as it was joined ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
     wave, units, cut = trim_first(wave, units, rate or 48000)      # counted on 23 films, 27 Dec 2026: the first word starts within FIRST_WORD_MAX_S at its full level; the silence before it is cut and the clock moves with it
@@ -1723,6 +1723,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None, room=None):
     if S("ONE_VOICE_ON", bool): _name_far_voices(wave, units, lines, rate or 48000, p["id"])
     if great: clock["great_words"] = sorted(great)      # what the mix may trust: a voice made before 1 Jan 2027 has no louder word
     if alone: clock["alone"] = [[i, round(a - cut, 3), round(b - cut, 3)] for i, a, b in alone]
+    if still: clock["still"] = [[round(a - cut, 3), round(b - cut, 3)] for a, b in still]      # the quiet round the greatest line (breath.greatest_quiet)
     return {"seconds": round(at - cut, 3), "units": units, "clock": clock}
 
 def _name_far_voices(wave, units, lines, rate, fid):
@@ -1927,7 +1928,7 @@ def _gap_gain(clock, blows, n, rate):
         if b - a < GAP_LEAST_S: continue
         i, j = int(a * 100), int(b * 100) + 1; x = t[i:j]; g[i:j] = np.minimum(1.0 if a <= 0 else np.clip((x - a) / GAP_IN_S, 0, 1), 1.0 if b >= end else np.clip((b - x) / GAP_OUT_S, 0, 1))
     for h in (float(b["t"]) for b in blows or () if b.get("great") or b.get("deep") or b.get("alone")): g *= np.interp(t, [h - GAP_BLOW_S - .3, h - GAP_BLOW_S, h, h + .4], [1.0, 0.0, 0.0, 1.0])
-    for _i, a, b in (clock or {}).get("alone") or []: g *= np.interp(t, [float(a) - .1, float(a), float(b), float(b) + .3], [1.0, 0.0, 0.0, 1.0])
+    for a, b in [x[1:] for x in (clock or {}).get("alone") or []] + list((clock or {}).get("still") or []): g *= np.interp(t, [float(a) - .1, float(a), float(b), float(b) + .3], [1.0, 0.0, 0.0, 1.0])
     return np.interp(np.arange(n) / rate, t, 10 ** (GAP_UP_DB * g / 20))
 
 def _duck_bed(path, voice_path, clock=None, blows=()):
@@ -2051,7 +2052,7 @@ def bed(script, clock, total, fid, path, rate):
         except Exception as e:
             log(f"comic film {fid}: its rooms were not laid ({scrub(e)[:100]})", "WARN", fid); room_wave = np.zeros(n); SO.SILENT_PLACES.clear(); SOUNDS_LACKED.setdefault(fid, set()).add("the places' own sound")
         if SO.SILENT_PLACES: SOUNDS_LACKED.setdefault(fid, set()).update(f"the place: {w[:40]}" for w in SO.SILENT_PLACES); SO.SILENT_PLACES.clear()
-        holds = PF2.breaths(script, {"clock": clock, "seconds": total})      # where the picture holds, taken before the paper is mended below
+        holds = [*PF2.breaths(script, {"clock": clock, "seconds": total}), *(clock.get("still") or [])]      # where the picture holds, and the quiet round the greatest line; taken before the paper is mended below
         heard = EYE.effects(script, [{"t": float(t), "name": name, "gain": 1.0} for t, name in PF2.hits(script, {"clock": clock, "seconds": total})])      # the stranger's sound mends
         for h in heard:      # a sound we have no recording of is played by the nearest of its family: no strong deed is silent
             if (near := SO.nearest(h["name"])) and near != h["name"]: SOUNDS_LACKED.setdefault(fid, set()).add(f"{str(h['name'])[:40]} (played by {near})"); h["name"] = near
@@ -3500,8 +3501,8 @@ def _quicker(p, v, wd, over):
     """A voice over the film's length loses of its own silences (the pauses between its words, the silent lines down to QUIET_S) so much as is over, or all they have; the clock moves with the sound. No word is cut."""
     import numpy as np, soundfile as sf
     words = v["clock"]["words"]; edges = [0.0] + [x for w in words for x in (w["t0"], w["t1"])] + [v["seconds"]]
-    blows = v["clock"].get("alone") or []      # K43d: the silence a great blow is heard in is not taken
-    gaps = [(a, b, BETWEEN_S) for a, b in zip(edges[::2], edges[1::2]) if not any(a < y and x < b for _i, x, y in blows)] + [(w["t0"], w["t1"], QUIET_S[0]) for w in words if not w["w"]]
+    blows = v["clock"].get("alone") or []; still = v["clock"].get("still") or []      # K43d: the silence a great blow is heard in is not taken, nor the quiet round the greatest line
+    gaps = [(a, b, BETWEEN_S) for a, b in zip(edges[::2], edges[1::2]) if not any(a < y and x < b for x, y in [q[1:] for q in blows] + still)] + [(w["t0"], w["t1"], QUIET_S[0]) for w in words if not w["w"]]
     spare = [(a, b - a - keep) for a, b, keep in gaps if b - a > keep + 1e-3]; total = sum(n for _a, n in spare)
     if total <= 0: return v
     share = min(1.0, over / total); cuts = sorted((a + BETWEEN_S / 2, n * share) for a, n in spare)
@@ -3516,6 +3517,7 @@ def _quicker(p, v, wd, over):
         for w in u["words"]: w.update(s=at(w["s"]), e=at(w["e"]))
     for w in words: w.update(t0=at(w["t0"]), t1=at(w["t1"]))
     if blows: v["clock"]["alone"] = [[i, at(a), at(b)] for i, a, b in blows]
+    if still: v["clock"]["still"] = [[at(a), at(b)] for a, b in still]
     log(f"comic film {p['id']}: {sum(n for _a, n in cuts):.1f} s of its silences are left out, its voice was over the length", "INFO", p["id"])
     return dict(v, seconds=at(v["seconds"]))
 

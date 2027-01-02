@@ -508,6 +508,35 @@ def _same_room(y, sr, words, at, mean):
     return np.fft.irfft(np.fft.rfft(x, 2 * n) * 10 ** (np.interp(np.log(f), np.log(c), g) / 20))[pad:pad + len(y)]
 
 
+GREAT_STILL_S = 0.5      # 2 Jan 2027: real quiet just before and just after the greatest line, once a film
+
+
+def greatest_quiet(wave, units, lines, sr, alone=()):
+    """GREAT_STILL_S of quiet before and after the film's greatest line (the weightiest mark of paintfilm.HEIGHTS, the last such). Silence is laid only between takes or where the voice itself paused: no word is
+    touched. (wave, units, alone, the quiet stretches [[from, to]] where music and room tone dip) with every time moved along."""
+    from whatifs import paintfilm as PF
+    units = [dict(u, words=[dict(w) for w in u.get("words") or []]) for u in units]; spoken = [u for u in units if _said(u)]; alone = [list(a) for a in alone]
+    of = lambda u: lines[u["line"]] if isinstance(u.get("line"), int) and 0 <= u["line"] < len(lines) else {}
+    weight = [sum(v for m, v in PF.HEIGHTS.items() if of(u).get(m)) for u in spoken]
+    if not new_sound() or not any(weight): return wave, units, alone, []
+    k = max(range(len(spoken)), key=lambda i: (weight[i], i)); wave = np.asarray(wave); sides = [(i, i + 1) for i in (k - 1, k) if 0 <= i < len(spoken) - 1]; done = []
+    for i, j in sides:
+        a, b = spoken[i], spoken[j]; end, nxt = _said(a)[-1]["e"], _said(b)[0]["s"]
+        apart = not a.get("take") or a.get("take") != b.get("take") or a.get("who") != b.get("who")
+        if not apart and not (nxt - end >= PAUSED_S and str(_said(a)[-1]["w"]).rstrip("\"')\u201d\u2019").endswith((".", "!", "?", "\u2026"))): continue
+        secs = round(GREAT_STILL_S - (nxt - end), 3); done.append((i, j))
+        if secs <= 0: continue
+        at = round((end + nxt) / 2 if apart else _stillest(wave, sr, end, nxt), 3); n = int(round(secs * sr)); c = int(round(at * sr))
+        head, tail = wave[:c].copy(), wave[c:].copy(); m = min(int(.005 * sr), len(head), len(tail))
+        if m: ramp = np.linspace(1, 0, m, dtype=wave.dtype); head[-m:] *= ramp; tail[:m] *= ramp[::-1]      # no click
+        wave = np.concatenate([head, np.zeros(n, wave.dtype), tail]); move = lambda t: round(t + secs, 3) if t >= at - 1e-6 else t
+        for u in units:
+            u["start"], u["end"] = move(u["start"]), move(u["end"])
+            for w in u["words"]: w["s"], w["e"] = move(w["s"]), move(w["e"])
+        for x in alone: x[1], x[2] = move(x[1]), move(x[2])
+    return wave, units, alone, [[round(_said(spoken[i])[-1]["e"], 3), round(_said(spoken[j])[0]["s"], 3)] for i, j in done]
+
+
 def room_for_the_blow(wave, units, lines, sr):
     """After a great deed (a line marked climax, strike, moment, big or send: ALONE_MOST a part) the narrator's next take waits ALONE_S, so that its blow is heard alone. Silence is laid between takes; inside one only after a
     line of a strike or the climax, where the voice itself ended its sentence and paused (1 Jan 2027: a told film is spoken in long takes, and nearly every deed lay inside one): the pause he made grows, at its quietest place,
