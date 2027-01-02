@@ -1,0 +1,14 @@
+{"form":"thing","name":"old_telephone","wear":null,"hold":"one_hand","grip":[0,0.185,0],
+"parts":[
+{"shape":"box","at":[0,0,0],"size":[0.25,0.025,0.2],"paint":"plastic","tint":"#1f1d1f","bevel":0.008},
+{"shape":"extrude","at":[0,0.025,0],"outline":[[-0.115,0],[0.115,0],[0.075,0.1],[-0.075,0.1]],"depth":0.17,"paint":"plastic","tint":"#1f1d1f","bevel":0.012},
+{"shape":"lathe","at":[0,0.055,0.086],"profile":[[0.052,0],[0.052,0.008],[0,0.01]],"turn":[0,68,0],"paint":"metal","tint":"#c9c2a8"},
+{"shape":"group","at":[0,0.065,0.096],"turn":[0,-22,0],"parts":[
+ {"shape":"ball","at":[0,0,0],"size":[0.015,0.015,0.008],"paint":"plastic","tint":"#1f1d1f","ring":{"n":10,"r":0.032}}]},
+{"shape":"box","at":[0.062,0.125,0],"size":[0.016,0.045,0.04],"paint":"metal","tint":"#b08a3a","mirror":true},
+{"shape":"group","at":[0,0.165,0],"id":"handset","parts":[
+ {"shape":"tube","at":[0,0,0],"path":[[-0.1,0.005,0],[-0.06,0.035,0],[0.06,0.035,0],[0.1,0.005,0]],"thick":0.03,"paint":"plastic","tint":"#1f1d1f"},
+ {"shape":"lathe","at":[0.105,-0.025,0],"profile":[[0.038,0],[0.03,0.02],[0.018,0.035]],"paint":"plastic","tint":"#1f1d1f","mirror":true}]},
+{"shape":"tube","at":[0,0,0],"path":[[-0.11,0.14,0],[-0.17,0.06,0.02],[-0.15,0.008,0.07],[-0.1,0.012,0.02],[-0.11,0.02,-0.06]],"thick":0.01,"paint":"rubber","tint":"#222022"},
+{"shape":"box","at":[0,0.01,0.102],"size":[0.07,0.016,0.004],"paint":"gold"}],
+"moves":{"open":{"id":"handset","pivot":[0,0.165,0],"slide":[0,0.14,0],"seconds":0.6}}}
