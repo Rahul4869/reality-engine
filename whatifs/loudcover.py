@@ -925,6 +925,8 @@ def make(p, script, wd, ref=None):
     if not ideas_list: return []
     if k := TK.of(script.get("paper")): p["tell_kind"] = k      # whose film it is (tellkind.one)
     if kind_of(script) == "LOVE": ideas_list = [dict(x, lovers=True) for x in ideas_list]
+    from whatifs import kit3d as KT
+    if KT.is_kit(script) and S("KIT_COVER_ON", bool): return _kit_made(p, script, wd, ideas_list)      # a 3D film: its covers come out of its own picture, no painter is paid
     ref = _ref(p, script, wd, ref)
     from whatifs import paintfilm as PF
     if not ref and PF.on(): log(f"loud covers for {p.get('id')}: no picture of our own people to attach, so none is bought: a stranger's hand would paint them", "WARN", p.get("id")); return []
@@ -1051,6 +1053,24 @@ def make(p, script, wd, ref=None):
         p["loud_look_waited"] = True
         for c in candidates: c["wait"] = True
     return candidates
+
+
+KIT_STOPS = ("read", "look", "words", "writing", "indecent", "gore", "politics", "child")      # of a cover drawn from the 3D film only these keep it back: what the look says about a painter's hand cannot be repainted
+def _kit_made(p, script, wd, ideas_list):
+    """Every idea as a cover of the film's own figures (kit3d.cover): its moment, its word. Measured and looked at like a bought one; the rest of the look's words are notes, and its grade still chooses."""
+    from whatifs import kit3d as KT
+    with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f: v = json.load(f)
+    W, lines = v["clock"].get("words") or [], v["clock"].get("lines") or []; spare = KT.strong(script, v, len(ideas_list)); out = []
+    for n, idea in enumerate(ideas_list, 1):
+        i, at = idea.get("from_line"), idea.get("at_s")
+        t = float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) else float(W[int(lines[i]["first"])]["t0"]) + 0.4 if isinstance(i, int) and 0 <= i < len(lines) else spare[(n - 1) % len(spare)]
+        path = os.path.join(wd, f"loud{n}.jpg")
+        try: KT.cover(script, v, min(t, float(v["seconds"]) - 0.1), str(idea.get("word") or idea.get("bubble") or idea.get("sign") or ""), path)
+        except Exception as e: log(f"loud cover {n} for {p.get('id')}: not drawn from the 3D film ({scrub(e)[:140]})", "WARN", p.get("id")); continue
+        faults, facts = measure(path, idea=idea); out.append({"n": n, "idea": idea, "path": path, "part": f"loudcover{n}", "faults": faults, "facts": facts})
+    _vision(out, wd, p, "loud_sheet.jpg", script)
+    for c in out: c["notes"] = list(c["faults"]); c["faults"] = [x for x in c["faults"] if x[0] in KIT_STOPS]
+    return out
 
 
 def _differ(a, b):
@@ -1271,6 +1291,7 @@ def _take_quiet(wd, covers, quiet, got):
 
 def _again_once(p, script, wd, numbers):
     """The cover step told once what the shelf showed: one second try of the first of these ideas that had none, inside RETRY_MOST and the film's own money, bought at once (no film waits for it). Its candidate when it passes its look, else None."""
+    if isinstance((script or {}).get("kit3d"), dict) and S("KIT_COVER_ON", bool): return None      # a 3D film buys no painted cover, also not for the shelf
     from whatifs import comicfilm as CF, paintfilm as PF, storyrun as STR, tellkind as TK
     ideas_list = p.get("loud_ideas") or []; paid, lost = list(p.get("loud_paid") or []), list(p.get("loud_lost") or [])
     part = str(p.get("shelf_again") or ""); bought = bool(part)      # a job that died after this buy finds its picture
