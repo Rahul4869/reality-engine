@@ -397,7 +397,14 @@ def line_most(now):
     from whatifs.org import finance as FIN
     n = max(0, S("COMIC_LINE", int)); return max(n, S("COMIC_LINE_CREDIT", int)) if n and FIN.wide_open(now, "story") else n
 
-def _line_goal(): return "painted" if S("COMIC_PAINT_AHEAD_ON", bool) else "directed"
+def _line_goal(p=None, L=None):
+    """How far a film of the line is taken: directed; with COMIC_PAINT_AHEAD_ON the next COMIC_LINE films of this month are painted too (p = this one; None = the next one), so that a long line never has its pictures bought all at once."""
+    if not S("COMIC_PAINT_AHEAD_ON", bool): return "directed"
+    return "painted" if p is None or p.get("id") in [d["id"] for d in (_line() if L is None else L) if not next_month(d)][:max(0, S("COMIC_LINE", int))] else "directed"
+
+def in_line(fid):
+    """Is a part of this film made ahead of its turn in this very job? Then nobody waits for it, and its looks have time for the half price."""
+    return str(fid or "").split("|")[0] in _LINED
 
 NEXT_STOP_H = 9.5      # so many hours before the free credit's last day begins nothing more is begun for the next month (9 January 2027, 20:00 in India)
 
@@ -410,7 +417,7 @@ def _line_of_next(now, mine, theirs, most, goal):
     Only a paper that is finished and written to everything our films have taught so far, the strongest first."""
     from whatifs import comicwrite as CW, governor as G
     from whatifs.org import finance as FIN
-    n, there = max(0, S("COMIC_LINE_NEXT", int)), lambda d: d["step"] == goal or bool(d.get("line_no"))
+    n, there = max(0, S("COMIC_LINE_NEXT", int)), lambda d: LINE_STEPS.index(d["step"]) >= LINE_STEPS.index(goal(d)) or bool(d.get("line_no"))
     if not n or len(mine) < most or not all(there(d) for d in mine[:max(0, most)]) or not FIN.wide_open(now, "story"): return None
     until = parse_iso(str(FIN.credit(now).get("until") or "")[:10] + "T00:00:00Z"); purse = G.purse_films(now)
     if not until or now >= until - dt.timedelta(hours=NEXT_STOP_H) or purse is not None and purse <= G.long_kept(now): return None
@@ -429,10 +436,10 @@ def _line_next(now):
     from whatifs import comicwrite as CW, facts as FCT, flowplan as FP, governor as G, manage as MG
     if not (S("COMIC_ON", bool) and S("PAINTED_ON", bool) and FP.on()) or not (most := line_most(now)) or MG.paused() or S("CHANNEL_SHUT_AT") or method_off(): return None
     if _owed() or _voice_rest(now) or _budget_blocked(now) or _brake_row(None, now) or _torn_row() or FCT.held(now) or not G.long_first(): return None
-    L, goal = _line(), _line_goal(); theirs = [d for d in L if next_month(d, now)]; L = [d for d in L if not next_month(d, now)]; month = G.films_now(now) - len(open_films()); most = min(most, month)
+    L = _line(); theirs = [d for d in L if next_month(d, now)]; L = [d for d in L if not next_month(d, now)]; month = G.films_now(now) - len(open_films()); most = min(most, month); goal = lambda d, mine=tuple(L): _line_goal(d, mine)
     for d in L[:max(0, most)]:
         after = parse_iso(d.get("after"))
-        if LINE_STEPS.index(d["step"]) < LINE_STEPS.index(goal) and not d.get("line_no") and not (after and now < after): return d
+        if LINE_STEPS.index(d["step"]) < LINE_STEPS.index(goal(d)) and not d.get("line_no") and not (after and now < after): return d
     if len(L) >= most: return _line_of_next(now, L, theirs, month, goal)
     due = _due_soon(now) and not L      # its own film would begin first: it is taken as it lies
     ahead, had = _worlds_before(); near = [w for w in (ahead + had)[:1] if w]
@@ -459,13 +466,18 @@ def _turn_far(p, now):
     week = sum(1 for r, d in papers() if _alive(r) and (t := parse_iso(d.get("begun") or r.get("ts"))) and then - t < dt.timedelta(days=7))
     return not room(then) or week + k >= week_most(then)
 
+def _credit_ends(now):
+    """Is the open free credit in its last ORDER_H hours (counted as NEXT_STOP_H counts them)? An end that cannot be read counts as near."""
+    from whatifs.org import finance as FIN
+    until = parse_iso(str(FIN.credit(now).get("until") or "")[:10] + "T00:00:00Z"); return not until or now >= until - dt.timedelta(hours=ORDER_H)
+
 def flow_order(p):
-    """How Claude's answers to the scene director of this film are asked (flowplan.direct): None = directly, as ever. A film of the line directed on the month's money, its turn more than a day away: ordered at half price under
-    the writer's own switch (STORY_HALF_PRICE_ON), each read by this visit's one wait or a later visit. Its turn is near, the credit pays or the switch is off while an order of it is out: that one is read, or stopped and read, and the rest asked directly."""
+    """How Claude's answers to the scene director of this film are asked (flowplan.direct): None = directly, as ever. A film of the line, its turn more than a day away: ordered at half price under
+    the writer's own switch (STORY_HALF_PRICE_ON), each read by this visit's one wait or a later visit. On a free credit too: half the price directs twice the films; only in its last day directly, for an order read later would be billed after it. Its turn is near or the switch is off while an order of it is out: that one is read, or stopped and read, and the rest asked directly."""
     from whatifs import comicwrite as CW, models as M, shorts2 as SH
     from whatifs.org import finance as FIN
     s = _LINED.get(p.get("id")); now = s[2] if s and len(s) > 2 else now_utc()
-    may = bool(s) and CW.half_on() and not _credit_ep(p) and not FIN.wide_open(now, "story") and _turn_far(p, now); mark = f"{p['id']}|flow"
+    may = bool(s) and CW.half_on() and not (FIN.wide_open(now, "story") and _credit_ends(now)) and _turn_far(p, now); mark = f"{p['id']}|flow"
     if not may and not any(str(r.get("key")).startswith(f"{M.LATER}{mark}|") and r.get("state") in M.LATER_LIVE for r in store().rows("Text_Batches")): return None
     had = M.WAITED["s"]
     def wait():
@@ -493,12 +505,12 @@ def _line_part(now=None):
         if not PRE.drive_room(now) or (why := not current() and _unsound(now)): return {"ok": False, "skipped": "a check before it failed"}
         fid = p["id"]
         if p["step"] == "ready": p.update(step="lined", lined=iso(now)); _keep(p, now); log(f"comic film {fid}: it stands in the line ahead", "INFO", fid)
-        p.pop("after", None); _LINED[fid] = [p["step"], _line_goal(), now]; over = None
+        p.pop("after", None); goal = _line_goal(p); _LINED[fid] = [p["step"], goal, now]; over = None
         try:
             if not G.film_holds(fid, rest_inr(p, "voice" if p.get("seconds") else "script")): raise Waits("money: another job holds the last of this month's money")
             make(p, os.path.join(WORK, fid), now)
         except Enough:
-            if _LINED[fid][0] != _line_goal(): p["line_no"] = "its own road is not the painted one"
+            if _LINED[fid][0] != goal: p["line_no"] = "its own road is not the painted one"
         except (Waits, M.BatchLater) as x:
             log(f"comic film {fid}: the line ahead waits: {scrub(x)[:200]}", "INFO", fid)
             if not parse_iso(p.get("after")) and not str(x).endswith("goes on from here"): p["after"] = iso(now + dt.timedelta(hours=REST_H if str(x).startswith("money") else ORDER_REST_H))
@@ -513,7 +525,7 @@ def _line_part(now=None):
         finally: G.film_over(); reached = _LINED.pop(fid)[0]; p["step"] = reached
         if over: over(); return {"ok": False, "why": "it was given up before its turn", "id": fid}
         _keep(p, now); log(f"comic film {fid}: ahead of its turn it is {reached}, Rs {_spent(fid):.0f} on its own books", "INFO", fid)
-        return {"ok": reached == _line_goal(), "did": "line", "id": fid, "step": reached}
+        return {"ok": reached == goal, "did": "line", "id": fid, "step": reached}
     except GoogleSignInDead: raise
     except Exception as x: _swallowed(our_fault(x)); log(f"comic films: the line ahead broke: {type(x).__name__}: {scrub(x)[:200]}", "WARN"); return {"ok": False, "why": scrub(x)[:200]}
 
@@ -2997,7 +3009,7 @@ def _no_paper(now):
     if _refused_row(now): return "the last three papers were refused at the same step: one try a day until one holds"
     return "" if _unwritten() else "no idea waits"
 
-def _full(now): return len(_line()) + len(_ready()) + len(_ordered()) >= stock_most(now)
+def _full(now): return len(_line()) + sum(not old_paper(d) for d in _ready() + _ordered()) >= stock_most(now)      # a paper of an older telling is given back at its turn: it holds no place
 
 HOT_D = 10      # job 113: so many days after it went public a hit's follow-up may be written over a full stock; later, or once its Part 2 is made, it waits for a place like any paper
 

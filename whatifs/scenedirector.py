@@ -11,7 +11,8 @@ STRONG = "story_writer"
 EFFORT = "high"
 MORE_MOST_INR = 90.0               # the most a film's direction may cost above the second reader's
 IN_TOKENS, SCENE_OUT, PEOPLE_OUT = 7000, 230, 700      # a part: what it is told (law, story, people, 30 scenes); the answer's tokens a scene and for its people
-THINK_USUAL = {True: 8000, False: 1500}      # thinking tokens a part: the strong director at high effort (a guess, not yet measured), the second reader (comicfilm._REAL_WRITE_TOKENS paint_shots)
+THINK_USUAL = {True: 22400, False: 30400}      # thinking tokens a part, measured on 1 Jan 2027: the strong director at high effort (five answers), the second reader (its one whole answer)
+THINK_AT = 32      # ... on parts of so many scenes
 
 
 def role():
@@ -21,9 +22,9 @@ def role():
 
 
 def part_inr(strong, scenes):
-    """One part of `scenes` scenes at its usual price."""
+    """One part of `scenes` scenes at its usual price; its thought was measured on parts of THINK_AT scenes, a smaller part is reckoned to think by its share."""
     from whatifs import comicwrite as CW, paintplan as PP
-    return CW.price(role() if strong else PP.PAINT_ROLE, (IN_TOKENS, PEOPLE_OUT + SCENE_OUT * scenes + THINK_USUAL[bool(strong)]))
+    return CW.price(role() if strong else PP.PAINT_ROLE, (IN_TOKENS, PEOPLE_OUT + SCENE_OUT * scenes + round(THINK_USUAL[bool(strong)] * min(1.0, scenes / THINK_AT))))
 
 
 def prices(film=None):

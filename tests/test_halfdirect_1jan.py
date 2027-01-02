@@ -77,9 +77,16 @@ def test_its_turn_comes_while_the_order_is_out_it_goes_on_at_once_and_one_answer
     PF.prepare(p, script, v, real.wd); assert FP.of(script)["scenes"] and real.bought and halved.cancels == halved.posts == ["msgbatch_1"]
     assert sum(halved.billed.values()) == 1 and len(halved.direct) == (0 if begun else 1) and inr(bill()) == pytest.approx(whole() * (.5 if begun else 1), abs=.02) and halved.naps - naps < 300
 
-def test_while_a_free_credit_is_open_it_is_asked_directly(halved, real, month, monkeypatch):
+def test_an_open_free_credit_directs_at_half_price_too_but_not_in_its_last_day(halved, real, month, monkeypatch):
+    """2 Jan 2027 (price list, 1): until then the credit was always asked at the full price; at half it directs twice the films. An order read after its end would be billed to him."""
     from whatifs.org import finance as FIN
-    monkeypatch.setattr(FIN, "wide_open", lambda *a: True); assert ahead(month)["ok"] and not halved.posts and len(halved.direct) == 1
+    monkeypatch.setattr(FIN, "wide_open", lambda *a: True); until = [(NOW + 1.5 * D).strftime("%Y-%m-%d")]; monkeypatch.setattr(FIN, "credit", lambda now=None: {"until": until[0], "left_inr": 9000.0})
+    near = CF._credit_ends(NOW); until[0] = (NOW + 9 * D).strftime("%Y-%m-%d"); assert near and not CF._credit_ends(NOW)
+    p = dict(rows()["FLOWFILM"][1], ep="CRD-1"); CF._LINED["FLOWFILM"] = ["voiced", "directed", NOW]
+    try:
+        assert CF.flow_order(p)["may"]; until[0] = NOW.strftime("%Y-%m-%d"); assert CF.flow_order(p) is None
+    finally: CF._LINED.clear()
+    until[0] = (NOW + 9 * D).strftime("%Y-%m-%d"); assert not ahead(month)["ok"] and len(halved.posts) == 1 and not halved.direct
 
 @pytest.mark.parametrize("cell", ["STORY_HALF_PRICE_ON", "BATCH_ON"])
 def test_the_switch_off_is_the_road_of_today(halved, real, month, setting, cell):

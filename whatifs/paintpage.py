@@ -39,6 +39,8 @@ def per():
     n = want(); return n if n == 4 or said(n) else 4
 
 
+MEND_PAGES = 3      # 2 Jan 2027: 49 of 96 pictures of a film lacked something and four were mended; the first page holds what matters most, so that a stop that ends the buying leaves the least behind
+
 def mends(sheet):
     """Do this page's wrong pictures go to the film's mending page, in place of a second painting of the whole page? The scenes' wide pages, no other."""
     return isinstance(sheet, dict) and sheet.get("flow") == "wide" and str(sheet.get("id") or "").startswith("flow_") and bool(S("PAINT_MEND_PAGE", bool))
@@ -51,10 +53,10 @@ def sizes(n, each):
 
 
 def inr(n, half=1.0, usual=False):
-    """The usual rupees of n scenes' pages with one look each (usual = for the month's plan alone: a page at what the seller's own bills say, falbill.share): the first two at the finer level, and the one mending page (without it: one page in five again)."""
+    """The usual rupees of n scenes' pages with one look each (usual = for the month's plan alone: a page at what the seller's own bills say, falbill.share): the first two at the finer level, and the mending page (the plan counts all MEND_PAGES of them, a stop only holds the first; without it: one page in five again)."""
     from whatifs import falbill as FB, paintbuy as PB, storyrun as STR
     half *= FB.share() if usual else 1.0; look = float(STR.look_usual() if usual else STR.look_inr()); page = lambda k, x=False: PB.sheet_inr({"layout": SIZES[k], **({"level": level()} if x else {})}) * half + look; P = sizes(n, per())
-    all_ = sum(page(k, i < FINE_PAGES) for i, k in enumerate(P)); return all_ + page(per()) if S("PAINT_MEND_PAGE", bool) else 1.2 * all_
+    all_ = sum(page(k, i < FINE_PAGES) for i, k in enumerate(P)); return all_ + page(per()) * (MEND_PAGES if usual else 1) if S("PAINT_MEND_PAGE", bool) else 1.2 * all_
 
 
 def level():
@@ -155,7 +157,7 @@ def settle(p, script):
 
 
 def mend(p, script, great=()):
-    """Every page of the scenes is home or lost: what came out wrong is painted once more, together, on one page, each with what was wrong said beside it. What opens the film first, then its great scenes (great =
+    """Every page of the scenes is home or lost: what came out wrong is painted once more, together, on one page (on up to MEND_PAGES while two or more wait), each with what was wrong said beside it. What opens the film first, then its great scenes (great =
     their pages' ids), then a picture that is gone before one that only lacks its deed. True = that page stands in the list."""
     from whatifs import flowplan as FP, scenerules as SR
     from whatifs.core import set_setting
@@ -180,14 +182,19 @@ def mend(p, script, great=()):
     painted["mended"] = len(rows)
     if not rows: return False
     opens = lambda m: float(by[m["name"]].get("t0") or 0) < 60.0
-    pick = sorted(rows.values(), key=lambda m: (not opens(m), not m["great"], not m["lost"], by[m["name"]]["n"]))[:per()]; why = {m["name"]: m for m in pick}
-    page, = FP.scene_sheets(sorted((by[m["name"]] for m in pick), key=lambda s: s["n"]), painted["flow"]["people"], pre="mend_", power=painted["flow"].get("power_look"), pages=sizes(len(pick), per()), field_pre="flow_")
-    if any(opens(m) for m in pick) and level() == "xhigh": page["level"] = "xhigh"
+    pick = sorted(rows.values(), key=lambda m: (not opens(m), not m["great"], not m["lost"], by[m["name"]]["n"])); lots = [lot for k in range(MEND_PAGES) if (lot := pick[k * per():(k + 1) * per()]) and (not k or len(lot) > 1)]; why = {m["name"]: m for m in pick}
     hidden = {f["name"]: f["hidden"] for s in sheets for f in s.get("fields") or () if f.get("hidden")}
+    for k, lot in enumerate(lots):
+        page, = FP.scene_sheets(sorted((by[m["name"]] for m in lot), key=lambda s: s["n"]), painted["flow"]["people"], pre="mend_", power=painted["flow"].get("power_look"), pages=sizes(len(lot), per()), after=k, field_pre="flow_")
+        if any(opens(m) for m in lot) and level() == "xhigh": page["level"] = "xhigh"
+        _told(page, why, hidden); page["mends"] = True; SR.apart([page], painted["flow"]); FP.of_kind([page], script.get("paper")); sheets.append(page)
+    log(f"comic film {p['id']}: {len(rows)} of its pictures came out wrong: {sum(map(len, lots))} are painted once more on {len(lots)} page(s)", "INFO", p["id"]); return True
+
+
+def _told(page, why, hidden):
+    """Each picture of a mending page is told what was wrong with it."""
     for f in page["fields"]:
         m = why.get(f["name"]) or why.get(f["name"][:-2]) or {}
         f["again"] = f" In the last painting this was wrong and must be right now: {str(m.get('why') or 'it did not show what it says')[:200].rstrip('. ')}."
         if not m.get("lost"): f["stands"] = True      # its first picture can be used: only a better one takes its place
         if f["name"] in hidden: f["hidden"] = hidden[f["name"]]
-    page["mends"] = True; SR.apart([page], painted["flow"]); FP.of_kind([page], script.get("paper")); sheets.append(page)
-    log(f"comic film {p['id']}: {len(rows)} of its pictures came out wrong: {len(pick)} are painted once more on one page", "INFO", p["id"]); return True

@@ -107,8 +107,8 @@ def test_a_mended_picture_that_misses_its_deed_again_leaves_the_first_one(made):
 
 def test_more_wrong_pictures_than_a_page_holds_mend_the_first_minute_and_what_is_gone_first(made):
     bad = {(f"flow_{k:02d}", j): "wrong" if j else "deed" for k in range(1, 5) for j in range(2)}; _p, painted, bought, _eye = made(bad, said="6 yes SC1 2027-01-05", lines=LINES * 3)
-    mend, = [s for s in painted["sheets"] if s.get("mends")]; assert len(mend["fields"]) == 6 and mend["layout"] == "page6" and painted["mended"] >= 7
-    first = {f["name"] for s in pages(painted)[:2] for f in s["fields"]}; assert len([b for b in bought if "mend" in b["file"]]) == 1 and first
+    mend, *more = [s for s in painted["sheets"] if s.get("mends")]; assert len(mend["fields"]) == 6 and mend["layout"] == "page6" and painted["mended"] >= 7 and len(more) == (painted["mended"] >= 8)      # 2 Jan 2027: two or more that are left over get a page of their own
+    first = {f["name"] for s in pages(painted)[:2] for f in s["fields"]}; assert len([b for b in bought if "mend" in b["file"]]) == 1 + len(more) and first
 
 
 def test_a_film_without_a_wrong_picture_has_no_mending_page(made): assert not [b for b in made(said="6 yes SC1 2027-01-05")[2] if "mend" in b["file"]]

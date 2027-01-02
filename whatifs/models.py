@@ -818,7 +818,19 @@ FLEX_DISCOUNT = 0.5              # Google Gemini Flex pricing: 50% of standard r
 FLEX_TAKES = 0.8                 # so many of the looks that may wait are reckoned to be answered at half price; the others are asked once more at the normal price (reckoned, until bills say it)
 def look_share():
     """What a look usually costs as a share of its full price: for plans alone, never for a gate (a look may still be asked at the normal price)."""
-    return 1.0 - (1.0 - FLEX_DISCOUNT) * FLEX_TAKES if S("FLEX_LOOKS_ON", bool) else 1.0
+    return 1.0 - (1.0 - FLEX_DISCOUNT) * flex_takes() if S("FLEX_LOOKS_ON", bool) else 1.0
+
+FLEX_COUNTED = "paint_look"      # the looks at the painted pages book themselves under this name (paintbuy._ask): nearly all a film asks
+
+def flex_takes():
+    """So many of a film's looks at its painted pages were answered at half price: by the bills of the last three films, FLEX_TAKES until three have some."""
+    try:
+        from whatifs import realprice as RP
+        films = {}
+        for r in sorted(RP._tab_rows(), key=lambda r: str(r.get("ts") or "")):
+            if r.get("provider") == "google" and FLEX_COUNTED in str(r.get("role") or "").split(":") and r.get("basis") in ("measured", "measured_flex"): films.setdefault(str(r.get("episode_id") or "").split("|")[0], []).append(r["basis"] == "measured_flex")
+        last = [x for f in list(films)[-3:] for x in films[f]]; return sum(last) / len(last) if len(films) >= 3 else FLEX_TAKES
+    except Exception as e: log(f"flex: how many looks were answered at half price was not read ({type(e).__name__})", "WARN"); return FLEX_TAKES
 FLEX_SLOT_MIN_H = 2.0            # ask flex only when the film's posting slot is more than 2 hours away (or unset)
 FLEX_TASKS = frozenset(("critic", "jury", "jury_flash", "obs_watch"))
 EXAM_MARKS = ("advisor:film_judge", "advisor:topic_gate")
@@ -862,8 +874,15 @@ def _slot_h(episode):
         log(f"flex: the hour of {ep} could not be read ({type(e).__name__}) - normal request", "WARN", ep); return 0.0
     return None if not t else (t - now_utc()).total_seconds() / 3600
 
-FLEX_FILM_S = 15 * 60            # JOB 68 part 4 (b): the waits of one film together never take more of its job than this
+FLEX_FILM_S = 15 * 60            # JOB 68 part 4 (b): the waits of one film together never take more of its job than this (a film made ahead of its turn: as long as its job has time, _ahead)
 FLEX_WAIT_MIN_S = 60             # a wait shorter than this asks at the normal price (Google's usual flex wait is 1 to 15 minutes)
+
+def _ahead(episode):
+    """Is this film made ahead of its turn (comicfilm.in_line)? Nobody waits for it: 2 Jan 2027, four of 36 looks had come at half price, for the film's minutes were used up."""
+    try:
+        from whatifs import comicfilm as CF
+        return CF.in_line(_film(episode))
+    except Exception as e: log(f"flex: whether {episode} is made ahead was not read ({type(e).__name__})", "WARN", episode); return False
 
 def _flex_wait(episode):
     """JOB 68 part 4 (b, c): the seconds this look may wait for a half-price answer, 0 = it asks at the normal price. The smaller of FLEX_WAIT_S, what the
@@ -878,8 +897,9 @@ def _flex_wait(episode):
     except Exception as e: log(f"flex: the job's clock could not be read ({type(e).__name__}) - normal request", "WARN", ep); return 0.0
     h = _slot_h(ep)
     if h is not None: room = min(room, (h - FLEX_SLOT_MIN_H) * 3600)
+    ahead = _ahead(ep)
     with _FLEX_LOCK:
-        used = _REFUSED.get(("flex_film", ep), 0.0); room = min(room, FLEX_FILM_S - used)
+        used = _REFUSED.get(("flex_film", ep), 0.0); room = room if ahead else min(room, FLEX_FILM_S - used)
         if room < FLEX_WAIT_MIN_S: return 0.0
         _REFUSED[("flex_film", ep)] = used + room
     return room
@@ -892,6 +912,11 @@ class normal_looks:
     where half price would only mean "too slow" and a paid look nobody reads."""
     def __enter__(self): self.was = getattr(_CALL, "normal", False); _CALL.normal = True; return self
     def __exit__(self, *exc): _CALL.normal = self.was; return False
+
+class half_only:
+    """Inside this block a request of this thread leaves at half price or not at all: for a caller whose highest price holds its question only so. refused = it did not leave, or Google said no: nothing was billed."""
+    def __enter__(self): self.was = getattr(_CALL, "half", None); self.refused = False; _CALL.half = self; return self
+    def __exit__(self, *exc): _CALL.half = self.was; return False
 
 def _use_flex(search, images, video, parts, episode):
     if not S("FLEX_LOOKS_ON", bool) or str(episode or "") == "drift" or _flex_exam(episode) or getattr(_CALL, "normal", False): return False
@@ -922,7 +947,7 @@ class FlexRefused(RuntimeError):
 class FlexWaited(RuntimeError):
     """JOB 68 part 2: the half-price request was given its wait and did not answer in it; it is still out (part 3 books it). One of the look's tries, as above."""
 
-FLEX_OFF_S = 30 * 60             # JOB 68 part 2: after two refusals in a row the whole job asks at the normal price for this long
+FLEX_OFF_S, FLEX_OFF_AHEAD_S = 30 * 60, 5 * 60      # JOB 68 part 2: after two refusals in a row the whole job asks at the normal price for this long; while it makes a film ahead of its turn, only so long
 _FLEX_LOCK = threading.Lock()    # the half-price memory of this job lives in _REFUSED (one job's, and each test's own): ("flex", "row"), ("flex", "off"), ("flex", <look>)
 def _flex_now(): return time.monotonic()
 
@@ -951,12 +976,13 @@ def _one_look(fn):
 def _flex_normal(key, refused, episode=None):
     """The look `key` asks at the normal price from now on (its further tries); a refusal counts toward two in a row (FLEX_OFF_S for the whole job)."""
     if getattr(_CALL, "flex_off", None) is not None: _CALL.flex_off = True
+    off = FLEX_OFF_AHEAD_S if refused and _ahead(episode) else FLEX_OFF_S
     with _FLEX_LOCK:
         _REFUSED[key] = True
         if not refused: return
         _REFUSED[("flex", "row")] = n = _REFUSED.get(("flex", "row"), 0) + 1
-        if n >= 2: _REFUSED[("flex", "off")] = _flex_now() + FLEX_OFF_S; _REFUSED[("flex", "row")] = 0
-    if n >= 2: log(f"flex: two refusals in a row - every look of this job asks at the normal price for {FLEX_OFF_S // 60} minutes", "WARN", episode)
+        if n >= 2: _REFUSED[("flex", "off")] = _flex_now() + off; _REFUSED[("flex", "row")] = 0
+    if n >= 2: log(f"flex: two refusals in a row - every look of this job asks at the normal price for {off // 60} minutes", "WARN", episode)
 
 def _flex_answered():
     with _FLEX_LOCK: _REFUSED[("flex", "row")] = 0
@@ -987,6 +1013,7 @@ def _flex_post(url, hdrs, body, dear, episode, mid, est, item, answered, key, wa
             _flex_normal(key, False, episode); raise out
         if _flex_refused(out):                                             # JOB 68 part 2: no second request here - the look's next try asks at the normal price
             _flex_normal(key, True, episode); log(f"flex refused for {mid} ({out.status_code}) - the look's next try asks at the normal price", "WARN", episode)
+            if getattr(_CALL, "half", None) is not None: _CALL.half.refused = True
             raise FlexRefused(f"Gemini {out.status_code} (flex refused: the half-price queue said no; nothing was billed)")
         if out.status_code == 200: _flex_answered()
         return out
@@ -1037,7 +1064,8 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
     url = GEM + f"models/{mid}:generateContent"; hdrs = {"x-goog-api-key": env("GEMINI_KEY")}
     use_flex = _use_flex(search, images, video, parts, episode)
     key = _flex_key(body, episode) if use_flex else None; use_flex = bool(use_flex and _flex_open(key)); wait = _flex_wait(episode) if use_flex else 0.0; use_flex = wait > 0
-    _t0 = time.time(); item = "gemini_" + ("pro" if pro else "flash")
+    _t0 = time.time(); item = "gemini_" + ("pro" if pro else "flash"); half = getattr(_CALL, "half", None)
+    if half is not None and not use_flex: half.refused = True; raise FlexRefused("asked at half price or not at all, and half price is not to be had now: nothing was sent")
     try:
         if not use_flex:
             with G.holding_usd(dear): r = requests.post(url, headers=hdrs, json=body, timeout=600)
@@ -1252,6 +1280,7 @@ def room_within(prov, r, system, prompt, most_inr, letters=2):
     """The most output tokens one request to this model may be given so that it can never cost more than most_inr: the input counted at a token every `letters` letters (two unless a caller knows its text), FRAME_TOK more for the request around them, all at the dearest cache write."""
     if prov == "c": p = prices(r); pin, pout = float(p["in"]) * max(1.0, float(p["w5"]), float(p["w1h"])), float(p["out"])
     else: pin, pout = (float(x) for x in _gem_prices(r, model(r))[:2])
+    if prov == "g" and getattr(_CALL, "half", None) is not None: pin, pout = pin * FLEX_DISCOUNT, pout * FLEX_DISCOUNT      # half_only: at half price or not at all
     spent = ((len(str(system)) + len(str(prompt))) / letters + FRAME_TOK) * pin
     return max(0, min(OUT_CEILING, int((float(most_inr) / S("USD_INR", float) * 1e6 - spent) / pout))) if pout > 0 else 0
 
