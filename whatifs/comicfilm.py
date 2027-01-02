@@ -4645,6 +4645,7 @@ def send(row, private, now=None):
                 log(f"comic film {fid}: no free hour for it, it waits", "INFO", fid); _try(fid, dict(old, after=later_at, noslot=later_at), now); return {"status": was}
     title = (old.get("title") if was == SENDING else None) or row["title"]
     if was != SENDING and not hf and (free := _free_title(row)) != title: title = free; desc, tags = _words(dict(row, title=title), dict(rec, title=title))
+    if was != SENDING and not private and (there := _there_already(row, title, old, now)) is not None: return there
     sec = (old.get("sec") if was == SENDING else None) or row.get("sec")
     _try(fid, {"n": n, "after": later_at, "first": first, "title": title, "sec": sec, "sha": _sha, "private": private, **({"first_only": True} if private and only_first else {}), **({"at": at} if at else {}), **{k: old[k] for k in ("again", "yt_no", "struck") if old.get(k)}}, now)
     store().update("Specials", "id", fid, {"status": SENDING, **({"title": title} if title != row["title"] else {})}); row = dict(row, title=title)
@@ -4675,6 +4676,23 @@ def send(row, private, now=None):
     try: _take_up(now)
     except Exception as x: log(f"comic films: a held one was not taken up again: {scrub(x)[:160]}", "WARN")
     return out
+
+
+def _there_already(row, title, old, now):
+    """2 Jan 2027: before the program's FIRST upload of a public long film the channel is asked for its title, as for a Short (release._look_for): a person may have put it up by hand. None = it is not there: the upload goes on. There and public: the
+    row takes it, nothing is sent. There and not public: a person is at it: the film waits, WAIT_D days, then one card. A channel that cannot be read sends nothing: the next job asks again."""
+    from whatifs import notify as NT, publish as PUB
+    fid = row["id"]
+    try: vid = PUB.on_channel(title); public = bool(vid) and PUB.yt_status(vid) == "public"
+    except GoogleSignInDead: raise
+    except Exception as x: log(f"comic film {fid}: the channel was not asked whether the film is there, nothing is sent: {scrub(x)[:160]}", "WARN", fid); return {"status": row["status"]}
+    if not vid: return None
+    if public:
+        store().update("Specials", "id", fid, {"yt_id": vid, "status": "POSTED"}); NT.close_key(f"special|{fid}", "the film is on the channel")
+        from whatifs import postpage as PP; PP.found(fid, vid); log(f"comic film {fid}: it is on the channel already: nothing is sent", "INFO", fid); return {"yt_id": vid, "status": "POSTED"}
+    seen = old.get("beside") or iso(now); _try(fid, dict(old, beside=seen), now); log(f"comic film {fid}: a video with its title lies on the channel and is not public: nothing is sent", "WARN", fid)
+    if now - parse_iso(seen) >= dt.timedelta(days=WAIT_D): return _held_up(row, "a video with its title lies on the channel and is not public")
+    return {"status": row["status"]}
 
 
 HELD_BY_YOUTUBE = ("HELD (its upload broke", "HELD (YouTube took no request", "HELD (our list of uploads")
