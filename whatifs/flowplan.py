@@ -918,8 +918,7 @@ def strongest(scenes):
 
 # 2 Jan 2027: our own movement cuts hard from one painted pose to the next on a sound, and that reads as drawn animation: some second poses are painted on purpose
 EARLY_S = 30.0      # two of them lie in the film's first so many seconds, where its scenes can take one
-FACE = "".join(rf"(?<!\b{x} )" for x in ("face", "smile", "grin", "frown", "jaw", "tears", "eyes"))      # a smile that falls carries nobody elsewhere: a changed face is a deed for a second pose
-ELSEWHERE = re.compile(FACE + r"\b(?:runs?|running|sprints?|dashes|races|rushes|charges|flees|marches|walks|strides|leaps|jumps|dives|flies|soars|swoops|climbs|crawls|tumbles|stumbles|falls|collapses|staggers|vanishes|disappears|"
+ELSEWHERE = re.compile(r"\b(?:runs?|running|sprints?|dashes|races|rushes|charges|flees|marches|walks|strides|leaps|jumps|dives|flies|soars|swoops|climbs|crawls|tumbles|stumbles|falls|collapses|staggers|vanishes|disappears|"
                        r"backs? away|steps? (?:back|away|aside|out)|turns? (?:away|around|round)|leaves (?:the|them|him|her)|goes (?:off|away|out)|(?:is|are|gets) (?:thrown|flung|hurled|knocked|carried))\b", re.I)      # a deed that carries somebody elsewhere
 
 

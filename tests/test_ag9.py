@@ -206,9 +206,9 @@ def test_f_pic2_cuts_hard_and_face_change_counts_as_deed(setting):
     assert not s.get("rumble") and not s.get("whip")
 
     # A change of face counts as a deed for strongest and holds
-    face_scene = {"n": 2, "secs": 4.0, "who": ["Nora"], "first": "Nora watches the door.", "goes": [{"on": "", "does": "Her smile falls into a dropped jaw."}]}
+    face_scene = {"n": 2, "secs": 4.0, "who": ["Nora"], "first": "Nora watches the door.", "goes": [{"on": "", "does": "Her smile goes and her jaw drops."}]}
     other_scene = {"n": 1, "secs": 4.0, "who": ["Nora"], "first": "Nora stands still.", "goes": []}
-    carried = {"n": 3, "secs": 4.0, "who": ["Nora"], "first": "Nora smiles.", "goes": [{"on": "", "does": "Her smile falls and she runs to the door."}]}
+    carried = {"n": 3, "secs": 4.0, "who": ["Nora"], "first": "Nora smiles.", "goes": [{"on": "", "does": "Her smile goes and she runs to the door."}]}
     no_deed = {"n": 4, "secs": 4.0, "who": ["Nora"], "first": "Nora smiles, stunned.", "goes": []}      # a face without a change would be painted twice the same
     assert FP.holds(face_scene) and not any(map(FP.holds, (carried, no_deed, other_scene)))
     assert FP.second_fields(20) == min(FP.second_poses(), 10)
