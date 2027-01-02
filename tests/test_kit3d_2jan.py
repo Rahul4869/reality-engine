@@ -168,7 +168,7 @@ def test_no_shot_is_written_anew_and_no_paper_bought_when_its_starts_are_used_up
 def test_a_piece_of_the_wrong_length_is_never_joined(film, monkeypatch):
     [KT.part("SC1", k, NOW) for k in range(KT.MACHINES)]; monkeypatch.setattr(SJ, "_shape", lambda x: (1920, 1080, 7)); lost = []; monkeypatch.setattr(SF.SPL, "_row", lambda *a, **k: lost.append(a[1]))
     with pytest.raises(SF.Waits, match="wrong"): KT.scenes(film.p, _kitfilm(), V, film.wd("d"), NOW)
-    assert lost == ["SC1|kscene000"]
+    assert lost == ["SC1|kscene000", "SC1|kscene001", "SC1|kscene002"]      # all wrong pieces at once (2 Jan 2027, the cold reading): one a start used up the film's starts
 
 def test_paused_or_another_film_draws_nothing(film):
     film.off = True; assert KT.part("SC1", 0, NOW)["ok"] is False; film.off = False; assert KT.part("SC2", 0, NOW)["ok"] is False and film.drawn == []
