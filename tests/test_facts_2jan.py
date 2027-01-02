@@ -105,3 +105,24 @@ def test_the_first_picture_of_a_place_is_painted_first_and_goes_with_the_others(
 
 def test_without_our_acting_nothing_is_asked_or_said(told, monkeypatch):
     monkeypatch.setattr(AC, "on", lambda: False); s = [scene(k, {"at": {}}) for k in (1, 2)]; assert F.first_whole(s) == s and "anchor" not in s[1] and not FP.scene_sheets(s, [MAN], pages=[4])[0].get("places")
+
+
+# ------------------------------------------------------------------ the finished film
+def test_the_one_viewer_is_asked_it_and_what_he_names_is_shown_near_once_and_free(monkeypatch):
+    from whatifs import comiccheck as CC, eyemend as EYE, paintfilm as PF
+    monkeypatch.setattr(AC, "on", lambda: True); q = CC.viewer_question(who="A man of 30."); assert F.UNFIT_Q in q and '"unfit": [{"second"' in q
+    monkeypatch.setattr(CC, "viewer_inr", lambda s: 0.0); monkeypatch.setattr("whatifs.governor.production_room_inr", lambda *a: 99.0); monkeypatch.setattr("whatifs.setjudge.copy_of", lambda *a: "x")
+    said = CC.stranger("x", "F1", 20.0, watch=lambda *a: {"about": "a man", "unfit": [{"second": 7, "what": "he stood in the middle"}, {"second": 99, "what": "no"}, {"what": "no"}], "moments": []}); assert said["unfit"] == [{"second": 7.0, "what": "he stood in the middle"}]
+    plan = lambda k: {"w": 64, "h": 36, "layers": [{"pic": f"fields/{k}.png", "flow": f"old{k}"}]}; shot = lambda k: {"n": k + 1, "lines": [k + 1], "layers": [{"place": f"f{k}"}], "flow": {"goes": [], "who": []}}
+    script = {"lines": [{}, {}], "painted": {"flow": {"scenes": []}, "shots": [shot(0), shot(1)], "plans": [plan(0), plan(1)]}}; faults = EYE._faults(said, True); assert [m["wrong"] for m in faults] == [EYE.UNFIT] and not EYE._faults(said, False)
+    for n, x in {"is_painted": lambda s: True, "shot_times": lambda *a: [(0, 5), (5, 20)], "replan": lambda *a, **k: pytest.fail("nothing is asked")}.items(): monkeypatch.setattr(PF, n, x)
+    monkeypatch.setattr("whatifs.comicfilm._keep", lambda p: None); monkeypatch.setattr(CC, "note_misfits", lambda *a: None); p = {"id": "F1", "eye": {"state": "kept"}}; before = copy.deepcopy(script["painted"]["plans"])
+    EYE._pictures(p, script, {}, "", faults); now = script["painted"]; assert now["shots"][1]["flow"]["nearer"] and "nearer" not in now["shots"][0]["flow"] and now["plans"][0] == before[0] and now["plans"][1]["layers"][0]["flow"] != before[1]["layers"][0]["flow"] and p["eye"]["near"] == [7.0]
+    assert F.near_in(p, script, [1]) == []      # never a second time
+    monkeypatch.setattr(AC, "on", lambda: False); assert "unfit" not in CC.viewer_question(who="A man of 30.")
+
+
+def test_near_is_near_the_head_and_never_outside_the_picture():
+    from whatifs import ownmove as OM
+    plan = {"heads": [{"who": "a", "at": [.2, .3], "r": .05}, {"who": "b", "at": [.8, .3], "r": .09}], "shots": [{"cam": [[0, .5, .5, 1.0], [4, .5, .5, 1.1]]}]}; OM.nearer(plan)
+    for c in plan["shots"][0]["cam"]: e = .5 / c[3]; assert c[3] >= 1.8 and e <= c[1] <= 1 - e and e <= c[2] <= 1 - e and abs(c[1] - .8) < .1 and abs(c[2] - .3) < e

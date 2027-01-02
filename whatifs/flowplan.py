@@ -1397,7 +1397,7 @@ def shots(flow, fields):
 def marked(plan, shot):
     """The plan of a scene carries the name of its order: a scene told anew is a new clip, its painting stays."""
     if isinstance(plan, dict) and isinstance((shot or {}).get("flow"), dict) and plan.get("layers"):
-        plan.pop("letters", None); plan["layers"][0]["flow"] = hashlib.sha256(json.dumps([shot["flow"].get("goes"), shot["flow"].get("who"), shot.get("n"), *([shot["flow"]["worn"]] if shot["flow"].get("worn") else []), *([shot["flow"]["stage"]] if shot["flow"].get("stage") else [])], sort_keys=True).encode()).hexdigest()[:12]
+        plan.pop("letters", None); plan["layers"][0]["flow"] = hashlib.sha256(json.dumps([shot["flow"].get("goes"), shot["flow"].get("who"), shot.get("n"), *([shot["flow"]["worn"]] if shot["flow"].get("worn") else []), *([shot["flow"]["stage"]] if shot["flow"].get("stage") else []), *(["near"] if shot["flow"].get("nearer") else [])], sort_keys=True).encode()).hexdigest()[:12]
         if shot["flow"].get("closer"): plan["layers"][0]["closer"] = shot["flow"]["closer"]
     return plan
 

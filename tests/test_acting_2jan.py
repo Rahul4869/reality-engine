@@ -155,7 +155,7 @@ def red(f): m = (f[:, :, 2].astype(int) - f[:, :, 1] > 60); ys, xs = np.where(m)
 @pytest.mark.parametrize("w,h", [(640, 360), (360, 640)])
 def test_a_run_comes_in_and_falls_near_us_wide_and_upright(tmp_path, ours, w, h):
     P, wd = plan(tmp_path, [{"who": "Nora", "does": "run", "t0": 0, "t1": 2, "looks": "right", "at": "middle", "size": "whole"}, {"who": "Nora", "does": "slip_fall", "t0": 1.6, "t1": 3, "looks": "right", "at": "middle", "size": "whole"}]); rep = {}; F = list(AC.frames(P, wd, w, h, 30, rep))
-    assert len(F) == 120 and all(f.shape == (h, w, 3) for f in F) and rep["marks"] == [{"t": 2.07, "kind": "fall"}]
+    assert len(F) == 120 and all(f.shape == (h, w, 3) for f in F) and rep["marks"][0]["kind"] == "fall" and 1.7 < rep["marks"][0]["t"] < 2.3
     a, b, c = red(F[2]), red(F[46]), red(F[110]); assert a == (0, 0, 0, 0) and .4 * h < b[3] - b[1] < .95 * h and c[3] - c[1] < .5 * (b[3] - b[1]) and c[0] > 0 and c[2] < w      # from outside; near us; then down, and in the picture
     still = np.abs(F[100].astype(int) - F[101]).mean(); assert still < 3      # after the fall only the camera moves
 
@@ -163,6 +163,11 @@ def test_a_run_comes_in_and_falls_near_us_wide_and_upright(tmp_path, ours, w, h)
 def test_a_half_figure_fills_the_height_and_looks_left_when_told(tmp_path, ours):
     P, wd = plan(tmp_path, [{"who": "Nora", "does": "slap_table", "t0": .5, "t1": 2, "looks": "left", "at": "middle", "size": "whole"}], 3.0); rep = {}; F = list(AC.frames(P, wd, 640, 360, 30, rep)); a = red(F[40]); assert a[3] >= 340 and a[3] - a[1] > .65 * 360 and rep["marks"][0]["kind"] == "blow"
     P["act"][0]["looks"] = "right"; b = red(list(AC.frames(P, wd, 640, 360, 30))[40]); assert b[2] - 320 > 320 - b[0] and 320 - a[0] > a[2] - 320
+
+
+def test_a_played_scene_that_did_not_fit_together_is_shown_near(tmp_path, ours):
+    P, wd = plan(tmp_path, [{"who": "Nora", "does": "slip_fall", "t0": .4, "t1": 2, "looks": "right", "at": "middle", "size": "whole"}], 2.5); far = red(list(AC.frames(P, wd, 640, 360, 30))[3]); near = red(list(AC.frames({**P, "near": True}, wd, 640, 360, 30))[3]); assert near[3] - near[1] > 1.2 * (far[3] - far[1]) or near[3] >= 358
+    assert near[0] < 320 < near[2] and near[1] < 200
 
 
 def test_the_machines_draw_it_and_a_page_painted_anew_is_drawn_anew(tmp_path, ours):

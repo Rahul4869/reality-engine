@@ -62,12 +62,22 @@ def _pic(path, folder):
 def sign(j):
     """The painting, its seconds and its telling as one mark: painted or told anew, it is drawn anew; else what lies at home stays, whatever our program has become since."""
     with open(j["first"], "rb") as f: h = hashlib.sha256(f.read())
-    h.update(json.dumps([round(float(j["secs"]), 3), bool(j.get("tall")), {k: v for k, v in (j.get("scene") or {}).items() if k not in ("n", "view")} or j.get("scene"), bool(j.get("plainly")), *([j["again"]] if j.get("again") else []), *([_acts(j)] if j.get("act") else [])], sort_keys=True, default=str).encode()); return h.hexdigest()[:14]
+    h.update(json.dumps([round(float(j["secs"]), 3), bool(j.get("tall")), {k: v for k, v in (j.get("scene") or {}).items() if k not in ("n", "view")} or j.get("scene"), bool(j.get("plainly")), *([j["again"]] if j.get("again") else []), *([_acts(j)] if j.get("act") else []), *(["near"] if j.get("near") else [])], sort_keys=True, default=str).encode()); return h.hexdigest()[:14]
 
 
 def _acts(j):
     from whatifs import acting as AC
     return AC.sign(j["act"])
+
+
+def nearer(plan):
+    """A scene in which something did not fit together is told near: the whole time at the one person's head and shoulders, where neither the place nor the sides are seen (facts.near_in)."""
+    h = max(plan.get("heads") or [], key=lambda q: q.get("r") or 0, default=None)
+    for s in plan.get("shots") or []:
+        for c in s["cam"]:
+            c[3] = max(float(c[3]), min(2.6, max(1.8, .17 / max(.03, float(h["r"]))) if h else 1.8)); e = .5 / c[3]
+            if h: c[1], c[2] = h["at"][0], h["at"][1] + .8 * h["r"]
+            c[1], c[2] = min(1 - e, max(e, c[1])), min(1 - e, max(e, c[2]))
 
 
 def found_heads(path):
@@ -113,12 +123,13 @@ def planned(jobs, folder, fid=""):
     for j in jobs:
         try:
             if j.get("act"):      # 2 Jan 2027: its people act (acting.draw): the empty place and the pages of their drawings
-                out[j["key"]] = {"pic": _pic(j["first"], folder), "act": [{**a, "page": _pic(a["page"], folder)} for a in j["act"]], "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall")), "scene": j["key"], "recipe": "act", "shots": [], **({"plainly": True} if j.get("plainly") else {})}; continue
+                out[j["key"]] = {"pic": _pic(j["first"], folder), "act": [{**a, "page": _pic(a["page"], folder)} for a in j["act"]], "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall")), "scene": j["key"], "recipe": "act", "shots": [], **({"near": True} if j.get("near") else {}), **({"plainly": True} if j.get("plainly") else {})}; continue
             pic = _pic(j["first"], folder); sc = {**(j.get("scene") or {}), "scene": j["key"], "pic": pic, "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall")), **({"after_great": True} if great not in (None, _scene_key(j)) else {})}; wide = _wide(os.path.join(folder, pic)); sc.update(pic_w=SHARPER * wide, image=os.path.join(folder, pic), dull=FT.dull(FT.scene_kind(sc), fid))
             if not (j.get("eye") or {}).get("heads") and not sc.get("heads"): sc["heads"] = found_heads(sc["image"])
             try: plan = R.plan(sc, None if j.get("plainly") else j.get("eye"), last, ways, row)
             except Exception as e: log(f"a scene's telling could not be planned ({type(e).__name__}: {scrub(e)[:80]}): it gets the plain one", "WARN"); plan = R.plan(sc, None, last, ways, row)
-            plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"], **({"cut": True} if j.get("cut") else {})); unlit(plan, (j.get("eye") or {}).get("lights")); (j.get("eye") or {}).get("leftover") and kept_off(plan, j["eye"]["leftover"]); mended(plan, wide); _L = lines(os.path.join(folder, pic)); steady(plan, _L); from whatifs import moverules as MR; MR.apply_all(plan, j.get("eye"), _L); R.calls_seen(plan)      # the mends above move the camera too
+            if j.get("near"): nearer(plan)
+            plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"], **({"cut": True} if j.get("cut") else {})); unlit(plan, (j.get("eye") or {}).get("lights")); (j.get("eye") or {}).get("leftover") and kept_off(plan, j["eye"]["leftover"]); mended(plan, wide); _L = lines(os.path.join(folder, pic)); steady(plan, _L); from whatifs import moverules as MR; MR.apply_all(plan, j.get("eye"), _L)
             if j.get("after") in out: plan["same_view"] = _same_view(out[j["after"]], plan)
             row = [*row, *(R.shot_look(s, plan.get("heads") or [], H / W if plan["tall"] else W / H, sc.get("view")) for s in plan["shots"])][-4:]; ways = [R.cam_direction(s["cam"]) for s in plan["shots"]][-2:]; last = (last + [plan.get("recipe") or ""])[-2:]
             great = _scene_key(j) if sc.get("power") == "great" else None if great != _scene_key(j) else great      # right after the greatest moment one picture stands
