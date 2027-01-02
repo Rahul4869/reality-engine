@@ -885,7 +885,6 @@ def read_misfit(a, key, most, marks=None):
     return None if malformed and not out else out[:5]
 
 
-read_misfits = read_misfit
 
 
 def _still_prompt(rec, seconds):

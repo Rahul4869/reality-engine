@@ -26,7 +26,6 @@ MADE_UP = {"you", "thank", "thanks", "bye", "music", "the", "oh", "ah", "mm", "h
 KIND_WORDS = {"POWER": "a story about a great power", "WISH": "a wish come true, a comedy", "DANGER": "survival against great danger", "LOVE": "a love story", "MYSTERY": "a mystery",
               "NATURE": "the wonder and force of nature", "ESCAPE": "an escape", "DETECTIVE": "a detective case", "TIME": "a story about time", "MIND": "a game of minds",
               "THRONE": "a struggle for a throne", "RISE": "somebody small rising", "UNCANNY": "something uncanny"}
-MOOD_WORDS = {"EPIC": "driving and epic", "MYSTERY": "tense and mysterious", "TENDER": "tender and warm", "PLAYFUL": "light and playful"}
 LAID = {}                        # film id -> its made music at storysound's rate, for the mix that is being made now (score.wave, comicfilm.music)
 
 

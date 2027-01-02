@@ -26,7 +26,6 @@ FORCE_BODY = "a long band of the same matter from the left border to the right b
 FORCE_CLOSE = "the same matter so near that it fills the whole field to every border, no ground to be seen: folds, light and torn pieces rushing from the upper right to the lower left"
 FORCE_WORD = "the letters {word} and nothing else, huge, leaning, made of the same matter with a clean bright outline, readable at once"
 FORCE_PIECES = "six torn pieces of the same matter, well apart"
-FORCE_ROLES = ("front", "body", "close", "word")
 FORCE_EXAMPLE = {"force": "<force sheet id>", "path": [[.12, .5, .18], [.5, .32, .26], [.88, .5, .40]], "go": [0.2, 2.0], "end": "hit", "say": False}
 MOVE_STAGES = ("begins", "a third", "two thirds", "just before the end", "the end", "after")
 FEELS = ("dread", "fear", "shock", "rage", "awe", "triumph", "calm power", "wonder", "tender", "playful", "grief", "mockery")
@@ -215,9 +214,7 @@ BEHIND = re.compile(r"(from behind|seen from behind|walking away|walks away|walk
 FRONT_BAD = re.compile(r"\b(from behind|back view|seen from behind)\b", re.I)
 # NO CATALOGUE POSES (28 Dec 2026): the first sheet this plan ordered alone came back as four men standing about; what made the difference was a deed at its peak in every field and a named camera
 POSE_RESTS = re.compile(r"\b(stand(?:s|ing)? (?:still|tall|upright|quietly|there)|at rest|neutral|idle|relaxed|motionless|unmoving|waiting|arms? at (?:his|her|its|the) sides?)\b", re.I)
-SOFT_FAULT = re.compile(r"no catalogue poses|says where the camera stands")
 CAUSE_NOTE = "(cause)"      # a shot fault of this law is asked about once and is then a note: it never makes the deed a safe shot (R-K8)
-CAUSE_FAULT = re.compile(r"expects|power_look")      # what the cause-is-seen law asks: asked once more, then a note (R-K8)
 FIELD_CAMERA = re.compile(r"\b(from (?:low|far |high )?(?:below|down|above|up|the side|the front)|seen from (?:low|below|above|the side|the front)|low angle|high angle|side view|three-quarter|straight at us|into the lens|toward us|close to us)\b", re.I)
 _hits_cache = None
 
@@ -2399,7 +2396,6 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
     return F
 
 
-shot_clock_faults = clock_shot_faults
 
 
 def _clock_system(sheets_list, notes=None):
@@ -2685,7 +2681,6 @@ def prices(n_lines=150, paper=None, sheets_list=None):
             "shots_usual": round(sh_usual, 2), "shots_most": round(sh_most, 2)}
 
 
-ask_prices = prices
 
 
 def _from_acting(shots_list, notes):
