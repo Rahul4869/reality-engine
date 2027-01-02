@@ -74,7 +74,7 @@ def _lived(play, days):
     if "1" not in (os.environ.get("LIVESIM_SHORT"), os.environ.get("WI_NO_SKIPS")): pytest.skip("the seven days alone take about forty minutes: LIVESIM_SHORT=1 runs them; the strict run always does")
     if not hasattr(os, "fork"): pytest.skip("each job of the play is a process of its own (os.fork): Linux only")
     if not shutil.which("ffmpeg"): pytest.skip("the play's films and voices need ffmpeg")
-    d = pathlib.Path(tempfile.mkdtemp(prefix="alone60_test_")); env = {k: v for k, v in os.environ.items() if not k.startswith(("WI_", "GH_", "GITHUB_"))}
+    d = pathlib.Path(tempfile.mkdtemp(prefix="alone60_test_")); env = {k: v for k, v in os.environ.items() if not k.startswith(("WI_", "GH_", "GITHUB_"))}; env.setdefault("ALONE_CELLS", "PROGRAM_UPLOADS_ON=TRUE")      # 2 Jan 2027: as it ships a person puts every film up (tests/test_minimum_2jan.py); this play asks what the program does alone once it may upload
     r = subprocess.run([sys.executable, os.path.join("tools", "alone60.py"), play, str(d), str(days)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=5400)
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
     out = json.loads((d / "alone.json").read_text(encoding="ascii"))
