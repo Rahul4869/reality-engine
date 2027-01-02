@@ -2770,7 +2770,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     title = own_title(title_of(long_["title"], p), lid, ep); shot = os.path.join(wd, "cover.png")
     if not _painted(script): sheet = paper(script, voice, p); k = next((k for k, r in enumerate(sheet["shots"]) if r["row"] == p["s"]), 0); mid = (sheet["shots"][k]["from"] + sheet["shots"][k]["to"]) / 2 / FPS      # the middle of the strongest shot
     else: mid = cover_second(silent, total, wd)      # the painted file is not timed by the stage paper
-    mid, _dark = cover_frame(silent, told, wd, mid, shot, lambda t: child_seen(script, said, t))      # JOB 119 (2): a dark, empty or unreadable frame gives way to the next strong one, never one of the teaser
+    kid = lambda t: child_seen(script, said, t); mid, _dark = cover_frame(silent, told, wd, mid, shot, **({"child": kid} if any(kid(u["start"]) for u in said) else {}))      # JOB 119 (2): a dark, empty or unreadable frame gives way to the next strong one, never one of the teaser
     names = [str(q.get("name")) for q in ((script.get("paper") or {}).get("people") or []) if isinstance(q, dict) and q.get("name")]
     cover_eyes = [b for t, b in (eyes or ()) if abs(t - mid) <= 0.6]
     cov = cover(shot, p.get("hook") or long_["title"], os.path.join(wd, "cover.jpg"), said=said, hero=hero_names(script), names=names, eyes=cover_eyes, at=mid)
