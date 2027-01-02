@@ -335,8 +335,8 @@ READY, READY_MOST = "READY", 3      # an answer written and never sent by a prog
 
 def _keep_ready(sid, new):
     """QUIET1: the answers a person may give himself, on the film's row of the page (postpage.keep): [{who, said, answer, likes}], the READY_MOST whose comments most people liked; of two alike the newer one."""
-    from whatifs import postpage as PP
-    try: PP.keep(sid, answers=sorted([{"who": _handle(c.get("author")), "said": c["text"][:300], "answer": text, "likes": int(c.get("likes") or 0)} for c, text in new] + list(PP.kept(sid).get("answers") or []), key=lambda a: -int(a.get("likes") or 0))[:READY_MOST])
+    from whatifs import names as NM, postpage as PP      # _handle takes every "@name" of YouTube for an address: nobody would know whose comment it is
+    try: PP.keep(sid, answers=sorted([{"who": NM.clean_name(c.get("author")).lstrip("@"), "said": c["text"][:300], "answer": text, "likes": int(c.get("likes") or 0)} for c, text in new] + list(PP.kept(sid).get("answers") or []), key=lambda a: -int(a.get("likes") or 0))[:READY_MOST])
     except Exception as e: log(f"answers under film {sid}: not kept for the page ({scrub(e)[:100]}); they stand on tab Comment_Queue", "WARN")
 
 def answer_viewers(now=None):

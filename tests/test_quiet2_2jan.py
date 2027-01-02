@@ -115,9 +115,9 @@ def test_a_persons_own_video_is_left_alone_by_all_three(setting, monkeypatch, ho
 
 def test_a_kill_youtube_refused_is_tried_once_and_told_and_ends_when_he_hid_it_himself(setting, monkeypatch):
     setting("TWO_SCREENS_ON", "TRUE"); vid = opened(setting); core.store().update("Episodes", "episode_id", "EP8", {"kill": "KILL"}); monkeypatch.setitem(PUB.FAKE_FAULTS, "youtube", {"refuse": ("privacy",)})
-    MG.kill_check(); (alarm,) = told("uploads_private"); assert "tried once" in alarm["text"] and STUDIO.format(vid) in alarm["text"]
+    MG.kill_check(); (alarm,) = told("uploads_private"); assert "tried once" in alarm["text"] and STUDIO.format(vid) in alarm["text"]; again = []; real = NT.send; monkeypatch.setattr(NT, "send", lambda kind, *a, **k: again.append(kind) or real(kind, *a, **k))
     monkeypatch.setitem(PUB.FAKE_FAULTS, "youtube", {}); MG.kill_check(); MG.release("EP8"); row = core.store().rows("Episodes")[-1]
-    assert privacy(vid) == "public" and row["kill"].startswith("KILL tried") and row["status"] == "SCHEDULED" and int(told("uploads_private")[0]["count"]) == 1      # YouTube would take it now: no run asks by itself
+    assert privacy(vid) == "public" and row["kill"].startswith("KILL tried") and row["status"] == "SCHEDULED" and core.count_in(told("uploads_private")[0].get("count"), 1) == 1 and "uploads_private" not in again      # YouTube would take it now: no run asks by itself
     core.store().update("Episodes", "episode_id", "EP8", {"kill": "KILL"}); MG.kill_check(); assert privacy(vid) == "private" and core.store().rows("Episodes")[-1]["status"] == "KILLED"      # typed anew
     put("vHAND", "private"); film("vHAND", "EP9", kill="KILL tried 2027-01-02T00:00:00Z"); MG.kill_check(); assert core.store().rows("Episodes")[-1]["status"] == "KILLED"
 
@@ -139,7 +139,7 @@ def test_nothing_but_the_three_taps_calls_that_door_and_it_knows_no_other_visibi
                 for fn in tree.body:
                     for n in ast.walk(fn):
                         if isinstance(n, ast.Name) and n.id == "take_down" or isinstance(n, ast.Attribute) and n.attr == "take_down": calls.setdefault(f"{name}:{getattr(fn, 'name', '')}", [])
-                        if isinstance(n, ast.Call) and ast.unparse(n.func).split(".")[-1] == "take_down": calls[f"{name}:{getattr(fn, 'name', '')}"].append(n.args[1].value)
+                        if isinstance(n, ast.Call) and ast.unparse(n.func).split(".")[-1] == "take_down": calls.setdefault(f"{name}:{getattr(fn, 'name', '')}", []).append(n.args[1].value)
                         if isinstance(n, ast.Call) and ast.unparse(n.func).split(".")[-1] == "_kill_sent": kills.add(f"{name}:{getattr(fn, 'name', '')}")
                     if name == "publish.py" and getattr(fn, "name", "") == "take_down": door = fn
     assert calls == {"contract.py:unpost": ["Take it down"], "manage.py:_kill_sent": ["KILL"], "factafter.py:_answer": ["Take it down, wrong fact"]} and kills == {"manage.py:kill_check", "manage.py:release"}, (calls, kills)

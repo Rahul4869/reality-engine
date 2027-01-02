@@ -78,6 +78,20 @@ def test_a_film_a_person_posts_public_after_its_card_ran_out_still_gets_its_reel
     for h in (0, 1): REL.settle(WEEK + TR.H(h))
     r = row(sid); assert counts(sent) == ONCE and (r["status"], r["yt_id"]) == ("POSTED", VID) and r["ig"] and r["fb"]
 
+def test_a_sheet_put_back_to_the_hour_an_address_was_typed_posts_no_second_reel(ready):
+    """The same by the other way a person's video gets on record: its address typed into the row of a film that stood in the queue."""
+    sid, channel, sent = ready; SH.posted_by_hand(WEEK); put_up(channel, "VID 1"); core.store().update("Specials", "id", sid, {"yt_id": VID}); old = {t: core.store().rows(t) for t in ("Specials", REL.TAB, "Ladder", "HD_Wait", PUB.LEDGER, "Feature_Ledger")}
+    REL.settle(WEEK); assert counts(sent) == ONCE
+    for t, rs in old.items(): core.store().replace(t, rs)
+    for h in (30, 60, 90): SH.posted_by_hand(WEEK + TR.H(h)); REL.settle(WEEK + TR.H(h))
+    assert counts(sent) == ONCE and row(sid)["yt_id"] == VID and row(sid)["status"] == "POSTED"
+
+def test_a_film_he_put_up_waits_for_a_platform_that_does_not_say_and_goes_out_once_it_does(ready, monkeypatch):
+    sid, channel, sent = ready; put_up(channel, title(sid)); SH.posted_by_hand(LATER); monkeypatch.setitem(PUB.FAKE_FAULTS, "instagram", {"list": True}); REL.settle(LATER); assert counts(sent) == dict(ONCE, ig_reel=0)
+    monkeypatch.setitem(PUB.FAKE_FAULTS, "instagram", {})
+    for h in (1, 2, 30): REL.settle(LATER + TR.H(h))
+    assert counts(sent) == ONCE and row(sid)["ig"] and row(sid)["fb"]
+
 @pytest.mark.parametrize("answers", [True, False], ids=["it answers later", "it never answers"])
 def test_a_platform_that_does_not_say_whether_the_reel_is_there_is_asked_for_a_day(ready, monkeypatch, answers):
     """No answer sends nothing; the question ends after a day, for a second Reel is worse than a missing one. Facebook, which answers, has its Reel at once."""
