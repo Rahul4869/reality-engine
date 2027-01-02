@@ -28,6 +28,42 @@ def grown(im):
     except Exception: return []
 
 
+_EYES = []      # OpenCV's own finder of eyes, opened once
+
+
+def _iris(s, x, y, w):
+    """The dark iris of the eye in this box of the enlarged face, with white beside it: (x, y), or None."""
+    x0, y0 = x + int(.15 * w), y + int(.3 * w); q = s[y0:y + int(.85 * w), x0:x + int(.85 * w)]
+    n, lab, st, mid = cv2.connectedComponentsWithStats((q.max(2) < 75).astype(np.uint8))
+    got = [k for k in range(1, n) if .008 * w * w <= st[k, 4] <= .16 * w * w and .4 < st[k, 2] / st[k, 3] < 2.5]
+    if not got: return None
+    k = max(got, key=lambda k: st[k, 4]); cx, cy = int(x0 + mid[k][0]), int(y0 + mid[k][1])
+    z = cv2.cvtColor(s[max(0, cy - int(.07 * w)):cy + int(.08 * w), max(0, cx - int(.24 * w)):cx + int(.24 * w)], cv2.COLOR_BGR2HSV)
+    return (cx, cy) if z.size and ((z[..., 1] < 70) & (z[..., 2] > 110)).mean() >= .03 else None
+
+
+def natural(im):
+    """Both small natural eyes of the largest grown-up face whose two are surely found: [(x, y, rx, ry)] in the painting's own points, [] = none (so nothing is ever drawn where we are not sure)."""
+    try:
+        if not _EYES: _EYES.append(cv2.CascadeClassifier(os.path.join(cv2.data.haarcascades, "haarcascade_eye.xml")))
+        H, W = im.shape[:2]
+        for fx, fy, r in sorted(grown(im), key=lambda q: -q[2]):
+            a = r * W / .62; x0, y0 = int(fx * W - a / 2), int(fy * H - .47 * a); q = np.clip(im, 0, 255).astype(np.uint8)[max(0, y0):y0 + int(.7 * a), max(0, x0):x0 + int(a)]
+            if min(q.shape[:2], default=0) < 12 or x0 < 0 or y0 < 0: continue
+            S = 300 / q.shape[1]; s = cv2.resize(q, None, fx=S, fy=S, interpolation=cv2.INTER_CUBIC)
+            E = [tuple(map(int, e)) for e in _EYES[0].detectMultiScale(cv2.cvtColor(s, cv2.COLOR_BGR2GRAY), 1.05, 3, minSize=(45, 45), maxSize=(135, 135))]
+            E = [(x, y, w, h) for x, y, w, h in E if .24 < (y + h / 2) / 300 < .56]
+            pairs = [(p, q2) for p in E for q2 in E if p[0] + p[2] / 2 < 150 < q2[0] + q2[2] / 2 and abs(p[1] + p[3] / 2 - q2[1] - q2[3] / 2) < 30 and .7 < p[2] / q2[2] < 1.4 and 75 < q2[0] + q2[2] / 2 - p[0] - p[2] / 2 < 180]
+            if len(pairs) != 1: continue
+            out = []
+            for x, y, w, _h in pairs[0]:
+                at = _iris(s, x, y, w)
+                if at: out.append(((at[0] + x + w / 2) / 2 / S + x0, at[1] / S + y0, .33 * w / S, .2 * w / S))
+            if len(out) == 2: return out
+        return []
+    except Exception: return []
+
+
 def rounds(im, most=140):
     """Our own people's heads, drawn grown-up or round: [(x, y, r)], x and r parts of the picture's width, y of its height."""
     own = _round(im, most); hw = im.shape[0] / im.shape[1]; return own + [q for q in grown(im) if q[2] >= LEAST_R * .6 and not any(np.hypot(q[0] - o[0], (q[1] - o[1]) * hw) < max(q[2], o[2]) for o in own)]

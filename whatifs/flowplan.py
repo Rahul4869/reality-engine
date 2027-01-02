@@ -19,6 +19,8 @@ CAST, CASTS_MOST = "flow_cast_", 2      # the people of the film whole, four a s
 TOLD_DAYS = 2             # a film that waits this long for its flowing scenes is told him, once
 from whatifs.tellkind import LOOK, LOOK_LOVE      # the one look of every kind; lovers' lids for a love film alone
 NONE = "No text, no letters, no frame, no logo, no drawn movement lines."      # white shake lines painted round a tray moved on as lines in the air (1 Jan 2027)
+SIGNED = "No lettering but the words in quotes, on their own thing; no frame, no logo, no drawn movement lines."      # 2 Jan 2027: a rule of the story stands on a thing of its world
+SIGN = re.compile(r"(?<![A-Za-z])'[A-Z0-9]+[!?]?(?: [A-Z0-9]+[!?]?){0,2}'(?![A-Za-z])")      # ... one to three words in capitals, as the director writes them
 NONE_KEY = "No text, no letters, no frame, no logo."      # job 120: NONE as a sheet's order key counts it (paintbuy.order_key): a sheet painted or ordered before its last words is still the same sheet
 DEED = ("THE DEED COMES FIRST: what the field says somebody does, hangs from, falls to, throws or holds is seen at one look, whole and unmistakable, even without a word; if somebody hangs, his feet are over nothing "
         "and what carries him is seen holding him. Then the danger: how high, how deep, how close it is.")      # part N, every scene sheet
@@ -34,7 +36,7 @@ CLOSED = "all of it thick, closed and long, with long sleeves and long trousers"
 
 DIRECTOR = "You are the director of the most watched animated films. You see a story as a few great unbroken pictures in which every body tells it. Answer with JSON only."
 ORDER = """THE SCENES OF A FLOWING FILM. Each scene of the story is ONE painting that comes alive as ONE unbroken shot.
-PEOPLE. "people": all who are seen: {"name": as the lines call them, "called": how a stranger points them out (the tall woman in the blue coat), "look": age, build, skin tone, head, hair if any, what they carry, "clothes": of their first scene, neck to shoes, each with its colour, closed, "child": true or false, "creature": true for an animal or being that is no human}. A stranger tells any two of them apart at a glance by colour and shape. Whoever does the same work in another place is another person: the captain of a second ship, the guard of the next gate has his own name, face and clothes. A god, king, monster, legend or machine of wonder is made of and dressed in what its name promises, at its greatest: a storm king is cloud and lightning. Grown-ups look grown up, attractive, well dressed; in a love story one wants to look at both. A child is warmly dressed, long sleeves, long trousers.
+PEOPLE. "people": all who are seen: {"name": as the lines call them, "called": how a stranger points them out (the tall woman in the blue coat), "look": age, build, skin tone, head, hair if any, what they carry, "clothes": of their first scene, neck to shoes, each with its colour, closed, "child": true or false, "creature": true for a non-human}. A stranger tells any two of them apart at a glance by colour and shape. Whoever does the same work in another place is another person: the captain of a second ship, the guard of the next gate has his own name, face and clothes. A god, king, monster, legend or machine of wonder is made of and dressed in what its name promises, at its greatest. Grown-ups look grown up, attractive, well dressed. A child is warmly dressed, long sleeves, long trousers.
 Each scene:
 "place": where, hour, weather, its one light and colour (warm while all is well, cold in danger), and what is near and far; a place seen again keeps its words; each scene there puts in "now" its new light, what broke or was left. The greatest place these words can happen in, never a bare room where the story has a world.
 "who": all in it by name, at most four; a crowd belongs to the place.
@@ -42,13 +44,13 @@ Each scene:
 "changes": only where a thing is gone or changed for good: {"the moon": "gone from the sky"}.
 "under": what their feet stand on ("wet planks"); "" only where all swim.
 Whatever falls or flies through a picture is a thing known at one look.
-"view": how near, which side; nearer or farther than the scene before; in one place, a new side too. Faces are seen: nobody from behind; before a turn, half turned; whoever looks at what is behind them: the face from the side, brow and eye clear. Close when an eye or a hand decides; wide when the size is the news, with a person or a door beside it; the mighty from below.
-"first": the painting, in 3 or 4 sentences: where each stands, how large and which way turned, what each face shows and looks at, and each body just BEFORE the deed: arm drawn back, foot lifted, rock already tilting. But in Scene 1, where a stranger stays or leaves, and in a great moment (marked "height"), the first picture stands IN the deed as it breaks loose; a great moment's quiet run-up is the scene before. Nothing is held over a head. An ending where it began repaints the first picture, visibly changed. Paint its first line: no later gift or turn. Who sat or lay still does.
-"goes": ONE deed: one step, or a second: what the first does to others (a scene marked "long": up to three). Each step {"on": the word it falls on, as spoken, "does": 1 or 2 sentences}; the first has "on": "" and starts from "first". It tells the words with the sound off: a whole body does something large and clear, with weight: who moves which part which way, how a face changes when the feeling does, and that feeling by its name, how whoever it happens to takes it in his own way, others keep standing, and what hair and cloth (a moment late), things and the ground do in answer. First a short pull the other way, the deed, a little too far, settled; what is heavy starts slowly and cannot stop; what is struck gives way at once. Yet the strongest is the quietest: one finger, a set jaw, the fear is in the others; a mighty foe, losing, loses that face step by step: smile, doubt, rage, fear, begging. And many never move as one: one sees it first, it runs through the rest; eyes lead, head follows, hands last. Light changes on the deed: a shadow over them, a blow lights every face. Name only what is seen: what you name is painted, even after "no", "not" or "like". Name people here as in "called", never by name. Clothes stay on and closed.
-"close": true where two touch, hand or take something; only if the story needs it.
+"view": how near, which side; nearer or farther than the scene before; in one place, a new side too. Faces are seen: nobody from behind; before a turn, half turned. Close when an eye or a hand decides; wide when the size is the news, with a person or a door beside it; the mighty from below. Told distances look the same everywhere.
+"first": the painting, in 3 or 4 sentences: where each stands, how large and which way turned, what each face shows and looks at, and each body just BEFORE the deed: arm drawn back, foot lifted, rock already tilting. But in Scene 1, where a stranger stays or leaves, and in a great moment (marked "height"), the first picture stands IN the deed as it breaks loose; a great moment's quiet run-up is the scene before. Nothing is held over a head, or painted stopped in mid-air, thrown or hanging. An ending where it began repaints the first picture, visibly changed. Paint its first line: no later gift or turn. Who sat or lay still does.
+"goes": ONE deed: one step, or a second: what the first does to others (a scene marked "long": up to three). Each step {"on": the word it falls on, as spoken, "does": 1 or 2 sentences}; the first has "on": "" and starts from "first". It tells the words with the sound off, the named seen on their word: a whole body does something large and clear, with weight: who moves which part which way, how a face changes when the feeling does, and that feeling by its name, how whoever it happens to takes it in his own way, others keep standing, and what hair and cloth (a moment late), things and the ground do in answer. First a short pull the other way, the deed, a little too far, settled; what is heavy starts slowly and cannot stop; what is struck gives way at once. Yet the strongest is the quietest: one finger, a set jaw, the fear is in the others; a mighty foe, losing, loses that face step by step: smile, doubt, rage, fear, begging. And many never move as one: one sees it first, it runs through the rest; eyes lead, head follows, hands last. Light changes on the deed. Name only what is seen: what you name is painted, even after "no", "not" or "like". Name people here as in "called", never by name. Clothes stay on and closed.
+"close": true where two touch, hand or take something.
 An ordinary scene counts as much: in it too a body fights, struggles or gives in.
 "hits": 1 to 3 loudest sounds, each {"on": the word it is heard on, "what": one of SOUNDS}.
-Show thought, feeling, rule in deeds; where words hide one, the body betrays it. Scenes join mid-movement, same way and speed till something seen turns it, each on his own side. A seen hand, door or fall opens new places. No lettering.
+Show thought, feeling, rule in deeds; where words hide one, the body betrays it. A wonder: it happens, the empty place, the impossible. Explaining never stays on one face. Scenes join mid-movement, same way and speed till something seen turns it, each on his own side. A seen hand, door or fall opens new places. No lettering but one rule of the story, once, on a thing there (sign, note, clock): three words at most, 'IN CAPITALS'.
 %sAnswer: {"people": [...], "scenes": [{"n": 1, "place": "...", "now": "", "who": ["..."], "wears": {}, "changes": {}, "under": "", "view": "...", "first": "...", "goes": [{"on": "", "does": "..."}], "close": false, "hits": [{"on": "...", "what": "..."}]}]}, every scene below, in order."""
 
 OPENING = "the film's first picture: who sees it stays or swipes away"      # marked "height": painted inside its deed, not before it
@@ -909,21 +911,22 @@ def strongest(scenes):
 
 # 2 Jan 2027: our own movement cuts hard from one painted pose to the next on a sound, and that reads as drawn animation: some second poses are painted on purpose
 EARLY_S = 30.0      # two of them lie in the film's first so many seconds, where its scenes can take one
+MINUTE_S, MINUTE_POSES, LONGER_S = 60.0, 4, 540.0      # four in the first minute; a film over nine minutes has 12 where another has 8 (2 Jan 2027)
 ELSEWHERE = re.compile(r"\b(?:runs?|running|sprints?|dashes|races|rushes|charges|flees|marches|walks|strides|leaps|jumps|dives|flies|soars|swoops|climbs|crawls|tumbles|stumbles|falls|collapses|staggers|vanishes|disappears|"
                        r"backs? away|steps? (?:back|away|aside|out)|turns? (?:away|around|round)|leaves (?:the|them|him|her)|goes (?:off|away|out)|(?:is|are|gets) (?:thrown|flung|hurled|knocked|carried))\b", re.I)      # a deed that carries somebody elsewhere
 
 
-def second_poses():
-    """How many second poses a long film reserves (cell SECOND_POSES_FILM); 0 where our own movement does not move the films: nothing else shows a second pose."""
+def second_poses(sec=0.0):
+    """How many second poses a long film of sec seconds reserves (cell SECOND_POSES_FILM, half as many again over LONGER_S: 8 and 12); 0 where our own movement does not move the films: nothing else shows a second pose."""
     from whatifs import paintalive as PA
     try: n = int(S("SECOND_POSES_FILM", int))
     except Exception: return 0
-    return max(0, n) if PA.own_only() else 0
+    return max(0, n * 3 // 2 if sec > LONGER_S else n) if PA.own_only() else 0
 
 
 def second_fields(n):
     """The fields they add to the pages of a film of n scenes, as its money is counted: never two scenes side by side, so half of them at most."""
-    return min(second_poses(), (n + 1) // 2)
+    return min(second_poses((n - 1) * best_s()), (n + 1) // 2)      # n scenes are a film of about so many seconds (scenes_n)
 
 
 def holds(s):
@@ -938,15 +941,18 @@ def _apart(n, taken): return not {n - 1, n, n + 1} & taken
 
 
 def reserved(scenes, most):
-    """The numbers of the scenes that get a second pose on purpose, `most` at most and never two side by side: two in the first 30 seconds where scenes there can take one, then the strongest deed (strongest) of each
-    stretch of the rest of the film, then the strongest that are left."""
+    """The numbers of the scenes that get a second pose on purpose, `most` at most and never two side by side: two in the first 30 seconds and four in the first minute where scenes there can take one, then the
+    strongest deed (strongest) of each stretch of the rest of the film, then the strongest that are left."""
     can = [s for s in strongest(scenes) if holds(s)]
     if most <= 0 or not can: return set()
     at = lambda s: float(s.get("t0") or 0); early = [s for s in can if at(s) < EARLY_S]
     pair = next(([a, b] for j, b in enumerate(early) for a in early[:j] if _apart(a["n"], {b["n"]})), None)      # the two best that are not neighbours
-    got = {s["n"] for s in (pair or early[:1])[:most]}; left = most - len(got); step = (max(map(at, scenes)) + 1e-6 - EARLY_S) / left if left > 0 else 0.0
+    got = {s["n"] for s in (pair or early[:1])[:most]}
+    for s in can:
+        if len(got) < min(MINUTE_POSES, most) and at(s) < MINUTE_S and _apart(s["n"], got): got.add(s["n"])
+    left = most - len(got); step = (max(map(at, scenes)) + 1e-6 - MINUTE_S) / left if left > 0 else 0.0
     for k in range(left if step > 0 else 0):
-        a = EARLY_S + k * step; s = next((s for s in can if a <= at(s) < a + step and _apart(s["n"], got)), None)
+        a = MINUTE_S + k * step; s = next((s for s in can if a <= at(s) < a + step and _apart(s["n"], got)), None)
         if s: got.add(s["n"])
     for s in can:
         if len(got) < most and _apart(s["n"], got): got.add(s["n"])
@@ -1090,11 +1096,12 @@ def order(sheet, cast=()):
     first = lambda f: f"{f['count']} " if f.get("count") else ""
     after = lambda f: (f" Changed earlier and still so: {f['state']}." if f.get("state") else "") + (f" {f['under']}" if f.get("under") else "")
     L += [f"field {k + 1} ({spots[k]}): {first(f)}{_t(f['text'], max(120, room - len(first(f)) - len(after(f)) - len(f.get('in') or '') - len(f.get('worn') or '') - len(hidden(f)) - len(f.get('again') or '') - 2))} {f.get('in') or ''}".rstrip() + after(f) + (f" {f['worn']}" if f.get("worn") else "") + hidden(f) + (f.get("again") or "") for k, f in enumerate(fields)]      # the names and what has changed are never what is shortened
+    end = SIGNED if sheet.get("flow") != "cast" and any(SIGN.search(f"{f.get('text') or ''} {f.get('deed') or ''}") for f in fields) else NONE
     if said := FT.taught("sheets"):      # K83: what came back to the painter before; after the fields, so that no field's words are shortened for it
         see = f"{FT.SEE} {said}"
-        while len("\n".join(L)) + len(see) + len(NONE) + 2 > ORDER_MOST and ". " in see: see = see.rsplit(". ", 1)[0] + "."      # a long order takes fewer sentences, or none: the painter cuts what is over off the longest field
-        if len("\n".join(L)) + len(see) + len(NONE) + 2 <= ORDER_MOST: L.append(see)
-    return "\n".join(L) + "\n" + NONE
+        while len("\n".join(L)) + len(see) + len(end) + 2 > ORDER_MOST and ". " in see: see = see.rsplit(". ", 1)[0] + "."      # a long order takes fewer sentences, or none: the painter cuts what is over off the longest field
+        if len("\n".join(L)) + len(see) + len(end) + 2 <= ORDER_MOST: L.append(see)
+    return "\n".join(L) + "\n" + end
 
 
 def refs(ep, wd, sheet, sheets, get=None):
@@ -1249,11 +1256,12 @@ def begin(p, script, v, wd, paper, ask=None):
         if len(own) < PAINTED_LEAST * len(made["scenes"]): raise CF.Held(f"money: {most} painter sheets, room for the first pictures of {len(own)} of its {len(made['scenes'])} scenes")
         if len(own) < len(made["scenes"]): log(f"comic film {p['id']}: {most} painter sheets at most: {len(made['scenes']) - len(own)} of its {len(made['scenes'])} scenes begin from the painting of a neighbour", "WARN", p["id"])
         if len(made["people"]) > 4 * CASTS_MOST: log(f"comic film {p['id']}: {len(made['people'])} people: {4 * CASTS_MOST} have a picture of their own, the others are painted from their words", "INFO", p["id"])
-        two = reserved(own, min(second_poses(), each * (most - buys) - len(own))) if second_poses() else None      # never in place of a scene's own first picture
+        poses = second_poses(max((float(s.get("t0") or 0) + float(s.get("secs") or 0) for s in made["scenes"]), default=0.0))
+        two = reserved(own, min(poses, each * (most - buys) - len(own))) if poses else None      # never in place of a scene's own first picture
         painted.pop("second", None)
         if two is not None:
             painted["second"] = sorted(two); early = sum(1 for s in own if s["n"] in two and float(s.get("t0") or 0) < EARLY_S)
-            log(f"comic film {p['id']}: {len(two)} second poses are reserved on purpose, {early} of them in its first 30 seconds (cell SECOND_POSES_FILM {second_poses()})", "INFO", p["id"])
+            log(f"comic film {p['id']}: {len(two)} second poses are reserved on purpose, {early} of them in its first 30 seconds (cell SECOND_POSES_FILM: {poses} for this film's length)", "INFO", p["id"])
         sheets = cast + PG.lay(own, made["people"], made.get("power_look"), two)
         SR.apart(sheets, made); of_kind(sheets, script.get("paper"))
         painted.pop("find_in", None)
