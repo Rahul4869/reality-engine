@@ -1,7 +1,7 @@
 """2 Jan 2027: A 3D FILM IS COUNTED AT ITS OWN PRICE. With the cell KIT3D_ON the month's sums hold its paper in the place of the painted pages, the action pages and their director, for the film and for its Shorts; a film's own gates keep the painted price, for one that fails is painted."""
 import json
 import pytest
-from whatifs import comicfilm as CF, core, costguard as CG, flowplan as FP, governor as G, kit3d as KT, paintbuy as PB, scenecut as SC
+from whatifs import comicfilm as CF, core, costguard as CG, flowplan as FP, governor as G, kit3d as KT, paintbuy as PB, scenecut as SC, setplan as SPL
 from tests.test_ahead_1jan import NOW as TUE, month as line_month, real, step      # fixtures
 from tests.test_filmsfirst_1jan import FEB1, JAN1, jan, month      # fixtures
 from tests.test_k23_month_money import pay
@@ -28,7 +28,7 @@ def test_its_paper_stands_for_the_pages_and_nothing_else_of_the_film_is_forgotte
     was, price = keys(), G.long_price(); setting("KIT3D_ON", "TRUE"); now = keys(kit=True)
     assert set(was) - set(now) == PAGES and set(now) - set(was) == {"kit_paper"} and now["kit_paper"] == KT.ASK_INR + KT.MEND_INR <= KT.most_inr()
     assert {k: v for k, v in now.items() if k != "kit_paper" and v != was[k]}.keys() <= {"writing_master_acting", "writing_master_light"}
-    assert price - G.long_price() > 300 and G.long_price() == FP.usual_inr(ahead=True) > sum(now[k] for k in ("voices", "kit_paper", "loud_covers", "looks"))
+    assert price - G.long_price() > 300 and G.long_price() == FP.usual_inr(ahead=True) > sum(now[k] for k in ("voices", "kit_paper", "looks"))      # (the loud covers are off in the tests' world)
 
 
 def test_the_films_own_gates_keep_the_painted_price(own, setting):
@@ -53,7 +53,7 @@ def test_what_painted_films_cost_is_no_price_of_a_3d_one(own, setting):
     for i in range(3): film(f"SC{i}", 800.0, JAN1)
     own[0] = JAN1; G.keeps_write(); assert float(core.S("COMIC_KEEP_INR")) == 880
     setting("KIT3D_ON", "TRUE"); G.keeps_write(); assert core.S("COMIC_KEEP_INR") == "" and G.long_price() == FP.usual_inr(ahead=True)
-    for r in core.store().rows("Specials"): core.store().update("Specials", "id", r["id"], {"json": json.dumps({"drawer": "kit3d"})})
+    for r in core.store().rows("Specials"): SPL._row(CF.REC, r["id"], JAN1, json=json.dumps({"drawer": "kit3d"}))      # as comicfilm.finish writes it
     assert len(G.of_this_drawer(core.store().rows("Specials"))) == 3 and not [setting("KIT3D_ON", "FALSE")][0] and G.of_this_drawer(core.store().rows("Specials")) == []
 
 

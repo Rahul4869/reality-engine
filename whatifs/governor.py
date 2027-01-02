@@ -901,7 +901,9 @@ def first_paint_inr():
 def of_this_drawer(rows):
     """Of these film rows those the drawer of today made (our own 3D kit, or the painter): what a painted film cost says nothing about a 3D one."""
     from whatifs import comicfilm as CF, kit3d as KT
-    kit = KT.on(); return [r for r in rows if (CF._drawn_by(r) == KT.DRAWER) == kit]
+    kit, by = KT.on(), {}
+    for r in CF.ST.rows(CF.REC): by[str(r.get("id"))] = by.get(str(r.get("id"))) or CF._drawn_by(r)      # who drew it stands in the film's record, not in its row of Specials
+    return [r for r in rows if (by.get(str(r.get("id"))) == KT.DRAWER) == kit]
 
 def firsts_owed_inr(now):
     """What the films made already still pay for their first Short, with our own movement: it always goes, so it stands inside the count of films. A film's price holds it only until the film is made (1 Jan 2027)."""
