@@ -271,7 +271,8 @@ def _salvaged_titles(text):
 def new_title(now=None):
     """The tick, ships OFF, never in a pause: ONE story Short that nobody was shown (feed: "never"), NEW_TITLE_H hours or more after it went public, gets one other title, once in its life, from the lines the story
     already has: no paid call. Its public count is asked again just before: a film with views is never touched. What stood there, what was sent and what stands now are written down, the first two BEFORE it is sent."""
-    if not S("STORY_NEW_TITLE_ON", bool): return ""
+    from whatifs import handback as HB
+    if not S("STORY_NEW_TITLE_ON", bool) or HB.hands_off(): return ""      # QUIET1: its one chance is not used up either
     from whatifs import publish as PUB
     from whatifs.manage import paused
     from whatifs import ypp as YPP

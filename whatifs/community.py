@@ -104,7 +104,8 @@ def post_jury_comment(ep_row, plan):
     if any(r.get("episode_id") == ep_row["episode_id"] and r.get("kind") == "jury_comment" for r in st.rows("Comment_Queue")): return False
     from whatifs import publish as PUB
     from whatifs.manage import paused
-    if paused(): return False                                      # 24 Dec 2026: nothing is written on YouTube in a pause; no row, so it is still owed after it
+    from whatifs import handback as HB
+    if paused() or HB.hands_off(): return False          # 24 Dec 2026: nothing is written on YouTube in a pause (no row, so it is still owed after it), nor under a posted video (QUIET1)
     txt = jury_comment_text(plan); ok = PUB.yt_comment(ep_row["yt_id"], txt)
     st.append("Comment_Queue", [{"ts": iso(), "episode_id": ep_row["episode_id"], "comment_id": "", "author": "channel", "kind": "jury_comment", "text": txt[:500],
                                  "draft": "", "status": "POSTED" if ok else "FAILED", "replied_at": ""}])
@@ -360,7 +361,8 @@ def answer_viewers(now=None):
             except Exception as e: log(f"the distress card for a comment under film {sid} was not sent ({scrub(e)[:100]})", "WARN")
         if distress: st.append("Comment_Queue", [row(c) for c in distress])
         cs = sorted((c for c in cand if _may_answer(c["text"]) and not PII.search(c["text"])), key=lambda c: -int(c.get("likes") or 0))[:15]
-        if not cs or not DR.yt_allowed("comment"): continue
+        from whatifs import handback as HB
+        if not cs or not DR.yt_allowed("comment") or HB.hands_off(): continue      # QUIET1: a card of distress goes out all the same; no answer is paid for
         est = answer_inr(); ok, why = G.extras_allowed(est)
         if not ok: log(f"answers under film {sid}: no call, the money says no ({why})"); return sent
         st.append("Comment_Queue", [row({"id": "", "text": ""}, status="ASKED")])      # the pass itself, before it is paid: a model that fails, or a job that dies in it, is not paid again at the next tick
@@ -512,6 +514,8 @@ def _reply_answer(row, choice):
     if not r or not r.get("draft"): return "that comment is not on record"
     if r.get("status") != "QUEUED": return f"already {str(r.get('status')).lower()}"
     from whatifs import publish as PUB
+    from whatifs import handback as HB
+    if HB.hands_off(): return "not posted: the program writes nothing under a posted video; please reply there yourself in YouTube Studio"
     if not PUB.yt_reply(p[1], r["draft"]): return "the reply could not be posted: try again later"
     st.update("Comment_Queue", "comment_id", p[1], {"status": "REPLIED", "replied_at": iso()}); return "your reply is posted"
 

@@ -226,6 +226,8 @@ def long_list(now=None):
     at most. Kept on tab Feature_Ledger. Returns the film added, "" = none."""
     from whatifs import shown as SHOWN, publish as PUB, drift as DR, longlearn as LL
     from whatifs.manage import paused
+    from whatifs import handback as HB
+    if HB.hands_off(): return ""
     now = now or now_utc(); films = [(r, t) for r, t in SHOWN.long_films(now) if LL._mine(r.get("format"))]      # a film joined of others in the list would play the same stories twice
     if not films or paused() or not DR.yt_allowed("playlist"): return ""
     kept = [x for x in store().rows("Feature_Ledger") if x.get("stage") == LONG_STAGE]; part2 = LL.second_parts()
@@ -353,6 +355,8 @@ def link_next(now=None):
     st, n = _next_state(), 0
     by = {f["id"]: f for f in films}; part2 = {a: by[b] for a, b in LL.second_parts().items() if a in by and b in by and by[b]["when"] > by[a]["when"]}      # 1 Jan 2027: part 1 leads to its Part 2 for good: one change, and no later film takes the line
     targets = [by[a] for a, b in part2.items() if (st.get(by[a]["yt"]) or {}).get("to") != b["yt"] or not (st.get(by[a]["yt"]) or {}).get("ok", True)] + [f for f in targets if f["id"] not in part2]
+    from whatifs import handback as HB
+    if HB.hands_off(): targets = []      # QUIET1: no line is written to a posted film: nothing is read for it either
     for t in PUB.owed_first(targets, lambda t: t["yt"]):
         best = part2.get(t["id"]) or (sib if hit and t["id"] == hit else best_next(t, [f for f in films if f["when"] > t["when"]]))
         if not best or PUB.resting(t["yt"], best["yt"]) or PUB.look_later(t["yt"]): continue
@@ -432,7 +436,7 @@ def channel_film(now=None):
     if FAKE or not S("CHANNEL_PAGE_ON", bool): return False
     from whatifs import lifetime as LIFE, publish as PUB
     from whatifs.manage import paused
-    if paused() or not PUB.ours(): return False
+    if paused() or not PUB.ours() or not PUB.may_send("", "the channel page"): return False      # QUIET1: asked before a film is written down as tried
     try: have = json.loads(S("CHANNEL_PAGE_FILMS") or "{}")
     except ValueError: have = {}
     day = iso(now or now_utc())[:10]; ours = {str(r.get("yt_id")): LIFE.counted(r) for r in store().rows(LIFE.TAB) if LIFE.judged(LIFE.counted(r), r.get("published")) != "old"}
@@ -458,7 +462,7 @@ def channel_words():
     empty description, the known old one or ours is written over; any other text is the owner's own: nothing is written and he is told once."""
     if not S("CHANNEL_WORDS_ON", bool): return False
     from whatifs import publish as PUB
-    if not PUB.ours(): return False
+    if not PUB.ours() or not PUB.may_send("", "the channel's words"): return False
     it = requests.get(PUB.YT + "channels?part=brandingSettings&mine=true", headers=PUB.gheaders(), timeout=30).json()["items"][0]
     bs = it["brandingSettings"]; ch = bs.get("channel") or {}
     cur = _norm(ch.get("description"))

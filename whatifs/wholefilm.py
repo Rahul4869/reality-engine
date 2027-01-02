@@ -52,6 +52,8 @@ def hand_films():
 def hand(now=None):
     """Every tick that is not paused (manage): each film of that list is found on the channel by its exact title and finished, once. One that stays unfinished is tried once a day, TRIES days, and its
     row says what is missing. Returns how many were asked."""
+    from whatifs import handback as HB
+    if HB.hands_off(): return 0      # QUIET1: a film a person put up is not finished by a program
     now = now or now_utc(); rows = [r for r in store().rows("Feature_Ledger") if r.get("stage") == STAGE]; n = 0
     for f in hand_films():
         mine = [r for r in rows if r.get("episode_id") == f["title"]]

@@ -100,6 +100,7 @@ OLD_LOOK_FIRST = {"LOOK_FIRST_ON": "FALSE"}      # 31 Dec 2026: the older tests 
 OLD_SUPERVISOR["BUILDUP_ON"] = "FALSE"      # JOB 93 (31 Dec 2026): the older tests hear a painted film's bed as it was; the build's own tests are tests/test_job93_buildup.py and switch it on
 OLD_SUPERVISOR["DEEP_VOICE_ON"] = OLD_SUPERVISOR["PHONE_BLOW_ON"] = "FALSE"      # K91: the older tests hear a film as it was; its own tests: tests/test_k91.py
 OLD_SUPERVISOR["PROGRAM_UPLOADS_ON"] = OLD_SUPERVISOR["EFFECTS_ON"] = OLD_SUPERVISOR["SHORT_EXTRAS_ON"] = "TRUE"      # 2 Jan 2027: the older tests upload by program, draw over the paintings and write on Shorts as they were written; what ships has its own tests: tests/test_minimum_2jan.py
+OLD_SUPERVISOR["POSTED_HANDS_OFF_ON"] = "FALSE"      # QUIET1 (2 January 2027): the older tests change a film that is public already; what ships has its own tests: tests/test_quiet1_2jan.py
 OLD_SUPERVISOR["SCENE_QUESTION_ON"] = "FALSE"      # Job 96 (1 Jan 2027): the older tests see a scene Short without its standing question; its own tests are tests/test_job96_question.py
 OLD_SUPERVISOR["PIECE_MARKS_ON"] = OLD_SUPERVISOR["PIECE_LOOK_ON"] = "FALSE"      # JOB 88 (31 Dec 2026): the older tests cut a film's upright scenes by the present search; the little stories' own tests are tests/test_job88_pieces.py and switch it on
 OLD_SUPERVISOR["MIX_ON"] = "FALSE"      # 2 Jan 2027: the older tests pin the teller's order and everybody's after it as they were; the mix has its own tests (tests/test_mix_2jan.py), which switch it on
