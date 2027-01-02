@@ -136,7 +136,7 @@ def test_a_cut_out_is_there_in_under_half_a_second_goes_past_its_place_and_back(
 GOOD = {"length_s": 40.0, "words_per_s": 2.4, "cuts": 12, "median_shot_s": 2.6, "longest_shot_s": 4.0, "third_rate_per_10s": [3, 3, 3], "frame0_light": 120.0, "frame0_sat": 90.0, "fade": False}
 def test_a_film_of_standing_pictures_is_refused_and_a_still_one_too(monkeypatch):
     say = lambda still, own, calm=(): (monkeypatch.setattr(FJ, "measures", lambda p, script="": dict(GOOD)), monkeypatch.setattr(FJ, "still_time", lambda p, o=(): still), monkeypatch.setattr(CAM, "stands", lambda p, o=(): own), STR.seen({"path": "x", "still": list(calm)}, "a b", "SHM2"))[3]
-    assert say(8.0, 20.0)[0] == "" and "row of standing pictures" in say(18.0, 96.0)[0] and "nothing moves in 40" in say(40.0, 45.0)[0] and say(21.7, 24.9)[0] == ""
+    assert say(8.0, 20.0)[0] == "" and say(18.0, 96.0)[0] == "" and say(40.0, 45.0)[0] == "" and say(21.7, 24.9)[0] == ""      # STOPS 2 Jan row 7: standing still is a note and holds nothing
     monkeypatch.setattr(CAM, "stands", lambda p, o=(): 1 / 0); assert "NOT CHECKED" in STR.seen({"path": "x"}, "a b", "SHM2")[1]
 
 def test_only_a_shot_that_holds_still_in_its_scene_is_left_out_of_the_count(tmp_path):

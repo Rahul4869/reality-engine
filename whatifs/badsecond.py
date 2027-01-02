@@ -51,6 +51,12 @@ def sort(faults):
     return "", timed, noted
 
 
+def _kit_covers(f):
+    """A fault of a 3D film that is still covered: dangerous, never to be posted (comiccheck's grave words), or a black picture."""
+    from whatifs import comiccheck as CC
+    return bool(DANGER.search(f) or CC.GRAVE.search(f) or any(w in f.lower() for w in CC.GRAVE_WRONG) or re.search(r"\bblack:", f))
+
+
 # ------------------------------------------------------------------ the file itself, for no money
 SHORT_BY_S = 1.0      # a film may end so much before its voice: the frames of its last picture
 
@@ -292,6 +298,8 @@ def cover(p, script, v, wd, ev, looked=True):
     held, timed, noted = sort(faults_of(ev))
     if held: log(f"comic film {p['id']}: not covered, held: {scrub(held)[:160]}", "WARN", p["id"], public=f"comic film {p['id']}: a fault that cannot be covered"); return None
     loud = any("loudness:" in f for f in noted); noted = _levelled(film, noted)
+    if timed and script.get("drawer") == "kit3d":      # a 3D shot is never laid over with a 2D crop of its own frame for a small thing: its mends in 3D came before this
+        small = [f for _t, f in timed if not _kit_covers(f)]; timed = [(t, f) for t, f in timed if _kit_covers(f)]; noted += small
     if not timed:
         if loud: _keep(p, wd, [])
         _lesson(p, [], noted); return []

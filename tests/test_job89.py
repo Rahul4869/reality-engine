@@ -164,13 +164,13 @@ def test_h_no_paper_without_the_credit_while_the_road_is_off_or_past_the_stock(r
     setting("COMIC_ON", "FALSE"); _lane(monkeypatch, "no room"); assert CF.write_ahead(NOW)["written"] == 0 and paper() == [] and road.calls == []
     _lane(monkeypatch); setting("COMIC_STOCK", "1"); assert CF.write_ahead(NOW)["written"] == 1 and CF.write_ahead(NOW)["written"] == 0 and len(paper()) == 1
 
-def test_h_a_paper_refused_by_its_own_faults_is_closed_with_its_reason(road, monkeypatch, setting):
+def test_h_a_paper_refused_by_its_own_faults_is_closed_with_its_reason(road, monkeypatch, setting):      # STOPS 2 Jan row 16: its reason stays, the idea waits once more
     _three_five(setting)
     from whatifs import comicwrite as CW
     _lane(monkeypatch)
     def no(*a, **k): raise CW.Held("the strangers do not agree")
     monkeypatch.setattr(CW, "run", no); assert CF.write_ahead(NOW)["written"] == 0
-    (pr, pd), = paper(); assert pr["short_id"].startswith("refused: ") and "strangers" in pr["short_id"] and CF.week_most(NOW) == 3 and CF.current() is None
+    (pr, pd), = paper(); assert pr["short_id"].startswith("broken: ") and "strangers" in pr["short_id"] and CF.week_most(NOW) == 3 and CF.current() is None
 
 def test_h_the_hourly_job_of_the_papers_asks_for_one(monkeypatch):
     from whatifs import preprod as PP, manage as MG

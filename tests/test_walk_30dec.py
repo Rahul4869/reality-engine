@@ -159,7 +159,7 @@ def _tell(tmp_path, first, second):
 def test_8_a_telling_that_stays_too_short_is_held_before_any_voice(tmp_path, setting):
     setting("TELLING_ON", "TRUE"); log, tell = _tell(tmp_path, 900, 1000)
     with pytest.raises(CW.Held, match="before any voice"): tell()
-    assert log == ["telling", "telling"], "told once more, longer, and held before its listener and its voice"
+    assert log == ["telling"] * 3, "told longer, then one ask that only adds (STOPS 2 Jan row 13), and held before its listener and its voice"
 
 def test_8_a_telling_made_longer_goes_on(tmp_path, setting):
     setting("TELLING_ON", "TRUE"); log, tell = _tell(tmp_path, 900, TL.least_words() + 30); assert tell() and TL.least_words() < TL.shortest_words()

@@ -116,8 +116,8 @@ def test_a_telling_under_480_s_after_one_retelling_is_told_longer_once_more_and_
 def test_a_telling_still_too_short_for_a_film_is_told_longer_once_and_then_held_before_any_voice(tmp_path, setting):
     asks = []
     with pytest.raises(CW.Held, match="held before any voice is bought"):      # K83: one longer telling is asked; still under telling.least_words, the film waits before a voice is paid
-        told_into(asks, tmp_path, setting, 900, 1200, 1500)
-    assert len(asks) == 2
+        told_into(asks, tmp_path, setting, 900, 1200, 1200)
+    assert len(asks) == 3      # STOPS 2 Jan row 13: one more ask that only adds, before the hold
 
 
 def told_into(asks, tmp_path, setting, *lengths):

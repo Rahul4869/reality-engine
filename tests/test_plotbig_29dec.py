@@ -88,7 +88,8 @@ def _alone(d): d["people"] = d["people"][:1]
 def _four_scenes(d): d["scenes"] = d["scenes"][:4]
 
 
-@pytest.mark.parametrize("spoil", [_nothing_happens, _no_rule, _alone, _four_scenes], ids=lambda f: f.__name__)
+# 2 Jan 2027 (STOPS row 24): one named person is a note, no new ask (tests/test_stops_2jan.py)
+@pytest.mark.parametrize("spoil", [_nothing_happens, _no_rule, _four_scenes], ids=lambda f: f.__name__)
 def test_what_cannot_be_told_is_still_asked_anew(setting, spoil):
     cells(setting, True); d = make_spine(); spoil(d)
     with pytest.raises(ValueError): CW.read_plot(d)
