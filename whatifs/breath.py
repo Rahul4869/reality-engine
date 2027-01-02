@@ -60,6 +60,8 @@ HEAVY = {"stunned", "awed", "with dread", "afraid", "troubled"}      # feelings 
 AGAIN = ((LIGHT, "plain and easy"), ("quick light", "plain"), (SLOWER, "plain"), (LANDED, "plain and dry"), ("quiet dry", "plain dry"))      # no mark stands twice running, across two speakers and two pieces too: three takes in a row with one mark sounded performed alike
 
 def uneven(): return S("NARRATOR_UNEVEN_ON", bool)
+PLAIN_STABILITY = 1.0      # the plain reading: the voice's own steadiness, no acting asked
+def plain(): return S("NARRATOR_PLAIN_ON", bool)      # 2 Jan 2027: no mark at the narrator's head and none inside; heard blind beside the marked reading of the same passage, the plain one was believed
 
 def fresh(mark, before):
     """`mark` in other words when the passage before this one began or ended with the very same (before = its marks)."""
