@@ -518,7 +518,7 @@ def greatest_quiet(wave, units, lines, sr, alone=()):
     units = [dict(u, words=[dict(w) for w in u.get("words") or []]) for u in units]; spoken = [u for u in units if _said(u)]; alone = [list(a) for a in alone]
     of = lambda u: lines[u["line"]] if isinstance(u.get("line"), int) and 0 <= u["line"] < len(lines) else {}
     weight = [sum(v for m, v in PF.HEIGHTS.items() if of(u).get(m)) for u in spoken]
-    if not new_sound() or not any(weight): return wave, units, alone, []
+    if not any(weight): return wave, units, alone, []      # with the new mix (SOUND_NEW_ON) or without it
     k = max(range(len(spoken)), key=lambda i: (weight[i], i)); wave = np.asarray(wave); sides = [(i, i + 1) for i in (k - 1, k) if 0 <= i < len(spoken) - 1]; done = []
     for i, j in sides:
         a, b = spoken[i], spoken[j]; end, nxt = _said(a)[-1]["e"], _said(b)[0]["s"]
