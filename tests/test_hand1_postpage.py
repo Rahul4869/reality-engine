@@ -156,6 +156,7 @@ def test_a_short_draft_as_the_program_really_leaves_it_waits_on_the_page_until_i
 
 
 def test_a_drafts_daily_reminder_does_not_swallow_the_one_for_a_film_to_put_up(setting, monkeypatch):
+    setting("PROGRAM_UPLOADS_ON", "EARNED")      # as it ships: with TRUE the program takes the film after a day and reminds nobody
     sid = _plant_short(setting, monkeypatch); c, = cards(); out = []; monkeypatch.setattr(NT, "_deliver_now", lambda r: out.append(r["dedupe_key"]) or True)
     core.store().update("Owner_Actions", "id", c["id"], {"created": core.iso(NOW), "last_at": core.iso(NOW)})
     core.store().append("Owner_Actions", [{"id": "D1", "kind": "post_film", "status": "OPEN", "dedupe_key": "draft|SH9", "created": core.iso(NOW), "last_at": core.iso(NOW + H(24))}])
@@ -370,7 +371,7 @@ def _page_snap(**video):
     v = {"id": "SC20261221100000", "short": False, "title": NASTY, "at": _iso(now + H(24)), "pic": "api/thumb/DRAFT90000000000001/A", "card": "A1", "said": False,
          "film": drive("FILM"), "cover": drive("COVERA"), "desc": NASTY_DESC, "titles": ["Second 'title'", "Third \"title\""],
          "covers": [{"key": "B", "pic": "api/thumb/DRAFT90000000000001/B", "cover": drive("COVERB")}, {"key": "C", "pic": "api/thumb/DRAFT90000000000001/C", "cover": drive("COVERC")}],
-         "chips": ["Channel: What If One Day", "Not for kids", "AI: no", "Schedule 21:45"]}
+         "chips": ["Channel: The Kettle Hour", "Not for kids", "AI: no", "Schedule 21:45"]}
     v.update(video)
     return {"generated_at": _iso(now), "engine": {"status": "running"}, "needs": [{"id": "A1", "kind": "post_film", "title": "A video to put on YouTube", "tap": "everything is ready under Post this", "cost": "nothing", "leave": "it waits", "rank": 5, "due": "", "created": "", "verbs": {"Done": "ACT|A1|0"}, "links": [], "text": ""}],
             "post": {"video": v, "next": [{"what": "a Short from this film", "at": _iso(now + H(24))}], "left": {"hand": {"shorts": [3, 10], "films": [1, 4]}}, "cards": ["A1"]}}
@@ -383,7 +384,7 @@ def test_the_page_shows_the_video_from_cover_to_the_line_of_his_part(tmp_path):
     a = got[0]
     assert a["first"] == "post" and a["title"] == NASTY and "Tomorrow at " in a["text"] and a["size"] >= 24      # the title in large letters
     assert a["big"] == ["Save the film", "Save the cover", "Copy the title", "Copy the description", "Open YouTube"]
-    assert a["chips"] == ["Channel: What If One Day", "Not for kids", "AI: no", "Schedule 21:45"]
+    assert a["chips"] == ["Channel: The Kettle Hour", "Not for kids", "AI: no", "Schedule 21:45"]
     assert "Next: a Short from this film, tomorrow " in a["text"] and "3 of 10 Shorts, 1 of 4 films. After that the program brings private drafts and you only press Publish." in a["text"]
     assert "Go to it" in got[1]["row"]
     s = _page_snap(); s["post"]["left"] = {"draft": {"shorts": [1, 3]}}

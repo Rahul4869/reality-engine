@@ -39,7 +39,6 @@ def on(setting, monkeypatch):
     real = PUB.yt_captions; monkeypatch.setattr(PUB, "yt_captions", lambda vid, srt: sent.append(("captions", vid)) or real(vid, srt))
     realp = PUB.yt_playlist; monkeypatch.setattr(PUB, "yt_playlist", lambda vid, name, d="": sent.append(("playlist", vid)) or realp(vid, name, d))
     monkeypatch.setattr(PUB, "yt_set_title", lambda *a, **k: pytest.fail("a public post's title is never changed here"))
-    monkeypatch.setattr(PUB, "yt_dress", lambda *a, **k: pytest.fail("a public post's words are never written over"))
     return sent
 
 

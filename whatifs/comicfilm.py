@@ -4626,7 +4626,7 @@ def send(row, private, now=None):
     _try(fid, {"n": n, "after": later_at, "first": first, "title": title, "sec": sec, "sha": _sha, "private": private, **({"first_only": True} if private and only_first else {}), **({"at": at} if at else {}), **{k: old[k] for k in ("again", "yt_no", "struck") if old.get(k)}}, now)
     store().update("Specials", "id", fid, {"status": SENDING, **({"title": title} if title != row["title"] else {})}); row = dict(row, title=title)
     try:
-        if private: got = {"yt_id": PUB.yt_upload(path, title, desc, tags, privacy="private", made_for_kids=False, ai_label=REL.ai_answer({"kind": KIND}), category="24", hd_gate=False), "status": "PRIVATE (draft waiting for you to publish)" if draft else "PRIVATE (the desk looks at it and opens it)"}
+        if private: got = {"yt_id": PUB.yt_upload(path, title, desc, tags, privacy="private", made_for_kids=False, ai_label=REL.ai_answer({"kind": KIND}), category="24"), "status": "PRIVATE (draft waiting for you to publish)" if draft else "PRIVATE (the desk looks at it and opens it)"}
         elif hf: got = {"yt_id": PUB.yt_upload(path, title, desc, tags, publish_at=at, privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24"), "status": "POSTED"}      # its hour, and no door of our own films: it was handed in finished
         else: got = SPO._publish_long(path, title, desc, fid, kind=KIND, tags=tags, publish_at=at)
     except GoogleSignInDead: _try(fid, dict(old, first=first), now); store().update("Specials", "id", fid, {"status": was}); raise

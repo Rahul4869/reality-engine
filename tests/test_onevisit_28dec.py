@@ -56,7 +56,7 @@ def test_a_public_film_with_both_covers_gets_one_optional_studio_card(film, sett
     t = c["text"]
     assert "Optional" in t and "about two minutes" in t and f"https://studio.youtube.com/video/{VID}/edit" in t
     assert "1. Add an end screen" in t and all(x in t for x in ("best for viewer", SEO.LONG_LIST[0], "Subscribe")) and "next film" not in t      # 1 Jan 2027: three choices that keep themselves up to date, never one fixed film
-    assert "2. " in t and "A/B Testing" in t and "the two thumbnails: https://drive.google.com/file/d/" in t and t.count("/view") == 2 and "cover" not in t.lower() and "picture" not in t.lower()
+    assert "2. " in t and "A/B Testing" in t and "add these thumbnails: https://drive.google.com/file/d/" in t and t.count("/view") == 2 and "cover" not in t.lower() and "picture" not in t.lower()
     assert "if A/B Testing is not shown there yet, leave it out" in t
     assert "3. Pin the channel's own comment if there is one." in t
     assert "All done" in t and "Only the end screen" in t and "Doing nothing is fine" in t
