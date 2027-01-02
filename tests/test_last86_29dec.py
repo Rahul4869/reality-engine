@@ -218,7 +218,7 @@ def test_the_pinned_comment_of_the_hand_card_leads_to_the_long_film():
 
 def test_a_title_with_pin_inside_keeps_the_comment_line():
     rec = {"id": "SHH2", "kind": "short", "title": "The spinning pink kettle", "premise": "What if kettles spun?", "file": "drive:F"}
-    assert "First comment:" in SH.hand_text(rec)
+    assert "First comment, then pin it:" in SH.hand_text(rec).split("\n")
 
 
 # ------------------------------------------------------------------ Meta

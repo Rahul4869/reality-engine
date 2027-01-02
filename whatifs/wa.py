@@ -406,7 +406,10 @@ def _push_alarm(row, now):
     if in_window(now):
         btns = json.loads(row.get("buttons") or "[]")
         pairs = [(str(lbl), f"ACT|{row['id']}|{i}") for i, (lbl, _v) in enumerate(btns)]
-        return send_buttons(text, pairs, kind="alarm", now=now) if pairs else send_text(text, kind="alarm", now=now)
+        out = send_buttons(text, pairs, kind="alarm", now=now) if pairs else send_text(text, kind="alarm", now=now)
+        from whatifs import postpage as PP
+        if out and (d := PP.chat_extra(row)): send_text(d, kind="alarm", now=now)      # HAND1: the description to copy, a message of its own
+        return out
     from whatifs import notify as NT                                     # FINISHED BY FABLE (CA-7b, R1-55): cut whole here, or send_open would get half an address
     label = "alarm" if not NT.few_on() or NT.klass(row.get("kind")) == NT.ALARM else "hit" if row.get("kind") in NT.TOLD_ONCE else "needs"      # 1 Jan 2027: a hit or a card is no ALARM
     return send_open(OPEN_LABELS[label], text, f"OPEN|alarm|{row['id']}", kind="alarm", now=now)      # TOOLS PART B W13: send_open fits it in whole sentences
@@ -522,6 +525,8 @@ def send_card(aid):
     elif pairs: send_buttons(text, pairs)
     elif btns and row.get("status") not in ("OPEN", "QUEUED"): text = NT.settled(row); send_text(text)      # TOOLS JOIN list R (job 16 T4; Duet's 4bb2f7a, on REVIEW1 A11's words): a settled question is never asked again - he reads what happened to it
     else: send_text(text + ("" if row.get("status") in ("OPEN", "QUEUED") else f"\n({str(row.get('status')).lower()})"))
+    from whatifs import postpage as PP
+    if row.get("status") in ("OPEN", "QUEUED") and (d := PP.chat_extra(row)): send_text(d)      # HAND1: the description to copy, a message of its own
     return text
 
 def send_menu_groups(text="What do you want to see?"):

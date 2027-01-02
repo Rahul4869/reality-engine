@@ -105,9 +105,9 @@ def test_words_that_lead_back_into_the_start_are_counted():
 def test_the_cards_song_has_the_scenes_own_mood_and_the_short_needs_none():
     fight = [{"face": "angry"}, {"face": "angry"}, {"face": "happy"}, {}]
     assert SC.song_words(fight, 0, 3) == "intense action drums" and SC.song_words([{"face": "sad"}, {"face": "happy"}], 0, 1) == "sad piano" and SC.song_words([{}], 0, 0) == "cinematic tension"
-    card = SH.hand_taps({"id": "SC1", "sec": 30, "steps": json.dumps({"song": "intense action drums"})}, "Put it up.")
-    assert "search for intense action drums," in card and "complete without one" in card and "very low" in card and "calm, warm" not in card
-    assert "search for cinematic tension," in SH.hand_taps({"id": "SC2", "sec": 30}, "Put it up.")
+    song = lambda r: [c for c in SH.chips(r) if c.startswith("Song")]
+    assert song({"id": "SC1", "sec": 30, "steps": json.dumps({"song": "intense action drums"})}) == ["Song if you like: intense action drums, very low"]
+    assert song({"id": "SC2", "sec": 30}) == ["Song if you like: cinematic tension, very low"]
     assert all(2 <= len(w.split()) <= 3 and "," not in w for w in [*SH._MOOD_WORDS.values(), *SC.SONG_BY_FACE.values()])
 
 
