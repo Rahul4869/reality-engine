@@ -2,19 +2,23 @@
 # CHECK: reads a paper before anything is drawn and says in plain words what the writer must mend.
 #   python check.py PAPER.json WORDS.json          refusals (exit 1) and notes        python check.py --names PLACE     the lists for the director's order
 # From code: check(paper, words, lists) -> (refusals, notes). The same clock as player.js: words of the voice, "+0.3" after the cut.
-import difflib, json, math, os, re, sys
+import difflib, json, math, os, re, shutil, subprocess, sys, tempfile
 MAXSHOT, IDLE, SAME, WISH = 4.6, 2.0, (3, 10), 250          # seconds, seconds, (how often, within how many shots), characters
 RUN, SLIDE = 5.7, 5.2                                        # metres a second; metres he slides after he is hit
 DEFAULT = {'walk': 1.3, 'walk_open_hands': 0.9, 'crawl': 0.55, 'scramble': 2.6, 'run': RUN, 'push_boat': 1.8}
-TOP = {'title', 'old', 'place', 'cast', 'groups', 'things', 'shots'}; SHOT = {'n', 'from', 'to', 'who', 'cam', 'leap', 'things', 'light', 'in'}; WHO = {'at', 'as', 'do', 'look', 'face'}; CAM = {'move', 'on', 'size', 'side', 'high', 'tally'}; THING = {'is', 'of', 'on', 'at', 'since', 'until', 'n', 'yaw', 'lying'}
+TOP = {'title', 'old', 'place', 'cast', 'groups', 'things', 'shots', 'grown', 'climate'}; SHOT = {'n', 'from', 'to', 'who', 'cam', 'leap', 'things', 'light', 'in', 'via'}; AIR = ('float', 'hang', 'swim', 'fall'); BUILT = ('is', 'age', 'build', 'hair', 'beard', 'skin', 'wear', 'eyes', 'lips', 'brow', 'glasses', 'tall', 'head', 'face', 'hide', 'wrinkles', 'stoop', 'worn'); WHO = {'at', 'as', 'do', 'look', 'face', 'scale', 'lift', 'says'}; CAM = {'move', 'on', 'size', 'side', 'high', 'tally', 'at', 'rise', 'carry'}; THING = {'is', 'of', 'on', 'at', 'since', 'until', 'n', 'yaw', 'lying', 'scale', 'lift'}
 norm = lambda s: re.sub(r'[^a-z0-9]', '', str(s).lower()); ls = lambda v: v if isinstance(v, list) else [v]; num = lambda v, k: v[min(k, len(v) - 1)] if isinstance(v, list) else v
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from soften import soften  # noqa: E402
+
 class NoWord(Exception): pass
 
 def check(P, WORDS, L):
-    E, N = [], []; WT = [(w[0], norm(w[1])) for w in WORDS]
+    great_at = []
+    E, N = [], []; WT = [(w[0], x) for w in WORDS for x in map(norm, re.split(r'[\s-]+', str(w[1]))) if x]
     near = lambda n, pool: (lambda c: ' Do you mean "%s"?' % c[0] if c else ' There is: %s.' % ', '.join(list(pool)[:14]))(difflib.get_close_matches(str(n), list(pool), 1, 0.6))
     def when(x, base, frm):
-        m = re.match(r'^(.*?)\s*([+-]\d*\.?\d+)?$', str(x).strip()); ph = [q for q in map(norm, m[1].split()) if q]; d = float(m[2] or 0)
+        m = re.match(r'^(.*?)\s*([+-]\d*\.?\d+)?$', str(x).strip()); ph = [q for q in map(norm, re.split(r'[\s-]+', m[1])) if q]; d = float(m[2] or 0)
         if not ph: return base + d
         for i in range(len(WT) - len(ph) + 1):
             if WT[i][0] + d > frm and all(WT[i + j][1] == q for j, q in enumerate(ph)): return WT[i][0] + d
@@ -28,8 +32,10 @@ def check(P, WORDS, L):
     if P.get('place') not in places: E.append('the head: there is no place "%s".%s' % (P.get('place'), near(P.get('place'), places))); return E, N
     groups, things, cast = P.get('groups', {}), P.get('things', {}), P.get('cast', {}); mem = lambda n: groups.get(n, [n]); DE = L['deeds']
     for c, v in cast.items():
-        for k in v.get('look', {}):
-            if k not in L['looks']: E.append('cast %s: "%s" is not a look.%s' % (c, k, near(k, L['looks'])))
+        lk = v.get('look', {}); ok = [*L['looks'], *BUILT] if 'is' in lk else L['looks']      # "is" = a person made from words (people.js)
+        if 'is' in lk and lk['is'] not in ('man', 'woman', 'boy', 'girl'): E.append('cast %s: "is" is man, woman, boy or girl.' % c)
+        for k in lk:
+            if k not in ok: E.append('cast %s: "%s" is not a look.%s' % (c, k, near(k, ok)))
     for n, t in things.items():
         keys(t, THING, 'thing ' + n); name('thing', t.get('is'), L['things'], 'thing ' + n)
         for k in ('since', 'until'):
@@ -84,13 +90,18 @@ def check(P, WORDS, L):
             for m in mem(k):
                 w1 = '%s, %s' % (nm, m)
                 if 'face' in w and m == mem(k)[0]: name('face', w['face'], L['faces'], w1)
+                for line in ls(w.get('says', [])) if m == mem(k)[0] else []:
+                    if line is True: s['act'].append((a, b))      # somebody who talks is doing something
+                    if isinstance(line, str):
+                        try: s['act'].append((when(line, a, a - 0.35), when(line, a, a - 0.35) + 0.4 * len(line.split())))
+                        except NoWord as e: E.append('%s: "says" is the line he says, word for word from the story: %s' % (w1, e))
                 if 'at' in w:
                     thg = w['at'].split('.')[0] if '.' in str(w['at']) else None; sp = spots(pl).get(w['at'])
                     if thg and thg in things: new = dict(at=target(thg, pl, a) or [0, 0, 0], stance=w.get('as', 'in_boat'), pl=pl, frame=thg)
                     elif not sp: name('spot', w['at'], spots(pl), w1); new = None
                     else:
                         st = w.get('as', sp['fits'][0]); new = dict(at=sp['at'], stance=st, pl=pl, spot=w['at'])
-                        if st not in sp['fits']: E.append('%s: the spot "%s" does not allow "%s", only: %s.' % (w1, w['at'], st, ', '.join(sp['fits'])))
+                        if st not in sp['fits'] and st not in AIR: E.append('%s: the spot "%s" does not allow "%s", only: %s.' % (w1, w['at'], st, ', '.join(sp['fits'])))
                     if m in now and new:
                         q = where(now[m], a); d = math.dist(q, new['at']) if q and not now[m].get('frame') else 0
                         if d > 0.7 or now[m]['pl'] != pl: E.append('%s: stands at "%s" without a leap, but his last deed left him %s. Let him go there by a deed, or write "leap":{"%s":"later"}.' % (w1, w['at'], 'in another place' if now[m]['pl'] != pl else '%.0f m away' % max(1, d), m))
@@ -177,22 +188,27 @@ def check(P, WORDS, L):
             for x in range(len(ks)):
                 for y in range(x + 1, len(ks)):
                     A, B = ks[x], ks[y]
-                    if (A, B) in hit or any(last.get(u, {}).get('d') in ('hold_sleeve', 'help_buckle', 'shield', 'pull_in', 'hand_over', 'receive') for u in (A, B)): continue
+                    if (A, B) in hit or any(last.get(u, {}).get('d') in ('hold_sleeve', 'help_buckle', 'shield', 'pull_in', 'hand_over', 'receive', 'embrace', 'embraced', 'kiss', 'kissed', 'take_hand', 'hold_close', 'lean_kiss', 'let_go') for u in (A, B)): continue
                     if math.dist(q[A], q[B]) < 0.45: hit.add((A, B)); E.append('%s: %s and %s are on the same spot%s. Give one of them another.' % (nm, A, B, ' "%s"' % now[A]['spot'] if now[A].get('spot') and now[A].get('spot') == now[B].get('spot') else ''))
         # ---- the camera
         c = o.get('cam', {}); keys(c, CAM, nm + ', cam'); name('camera move', c.get('move', 'still'), L['cam']['moves'], nm)
         for k, kind in (('size', 'sizes'), ('side', 'sides'), ('high', 'high')):
+            if isinstance(c.get(k), list) and len(c[k]) != 2: E.append('%s: "%s" is one name, or two (from, to): %s has %d.' % (nm, k, json.dumps(c[k]), len(c[k])))
             for v in ls(c.get(k, [])): name(k if k != 'high' else 'height', v, L['cam'][kind], nm)
         on = ls(c.get('on', seen[0] if seen else P['place']))
-        if c.get('move') == 'travel' and len(on) < 2: E.append('%s: "travel" needs two to go between: "on":["man","friend"].' % nm)
+        if c.get('move') in ('travel', 'whip', 'rack') and len(on) < 2: E.append('%s: "%s" needs two to go between: "on":["man","friend"].' % (nm, c.get('move')))
+        if c.get('move') in ('dive', 'crash', 'whip', 'round', 'loom', 'reveal', 'leave'):
+            great = [(x, m) for x, m in great_at if x > a - 60]
+            if len(great) >= 3 or great_at and (a - great_at[-1][0] < 10 or great_at[-1][1] == c['move']): N.append('%s: a great camera move (%s) too soon or twice in a row (three a minute, ten seconds apart, never the same one again): it is filmed calm.' % (nm, c['move']))
+            else: great_at.append((a, c['move']))
         for x in on:
             h, _, part = str(x).partition('.')
             if part and h in people: name('part of a body', part, L['cam']['parts'], nm)
-            if not anyone(h): E.append('%s: the camera looks at "%s", but there is nobody and nothing called "%s".%s' % (nm, h, h, near(h, known | set(places[pl].get('views', {})))))
+            if not anyone(h) and ('on' in c or seen): E.append('%s: the camera looks at "%s", but there is nobody and nothing called "%s".%s' % (nm, h, h, near(h, known | set(places[pl].get('views', {})))))
             elif (h in people or h in groups) and not set(mem(h)) & set(seen): E.append('%s: the camera looks at %s, who is not in the picture. Write "who":{"%s":{}}.' % (nm, h, h))
             elif h in things and things[h].get('of') and things[h]['of'] not in seen: E.append('%s: the camera looks at %s, but %s, who has it, is not in the picture.' % (nm, h, things[h]['of']))
         pic = (str(on[0]), num(c.get('size', 'waist'), 0), num(c.get('side', 'front_left'), 0), 'top' if num(c.get('high', 'eye'), 0) == 'top' else ''); pics.append(pic)
-        if c.get('move') != 'travel' and pics[-SAME[1]:].count(pic) >= SAME[0]: E.append('%s: the same picture (%s, %s, %s) for the %drd time within %d shots. Change the size or the side.' % (nm, *pic[:3], pics[-SAME[1]:].count(pic), SAME[1]))
+        if c.get('move') not in ('travel', 'whip') and pics[-SAME[1]:].count(pic) >= SAME[0]: E.append('%s: the same picture (%s, %s, %s) for the %drd time within %d shots. Change the size or the side.' % (nm, *pic[:3], pics[-SAME[1]:].count(pic), SAME[1]))
         # ---- is anybody doing something?
         t, gap = a, (0, a)
         for x, y in sorted(s['act']) + [(b, b)]:
@@ -206,15 +222,34 @@ def check(P, WORDS, L):
                 if not goes: E.append('%s, %s: "%s" needs %.1f s, the shot ends after %.1f s and the next one does not show him. Begin earlier or end the shot later.' % (nm, m, l['d'], l['need'], b - l['t']))
     return E, N
 
+def seen(paper_file, words_file):
+    """The camera walked in numbers before anything is drawn (seen.mjs): the shots whose named person stays hidden. No node, or no stage packages: nothing is said (the camera still steps aside while drawing)."""
+    here = os.path.dirname(os.path.abspath(__file__)); node = shutil.which('node')
+    if not node or not os.path.isfile(os.path.join(here, '..', 'stage', 'node_modules', 'three', 'build', 'three.module.js')): return [], []
+    try: r = subprocess.run([node, os.path.join(here, 'seen.mjs'), os.path.abspath(paper_file), os.path.abspath(words_file)], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=200)
+    except subprocess.TimeoutExpired: return [], ['the camera walk took too long and was left out']
+    bad = [x[5:].strip() for x in r.stdout.splitlines() if x.startswith('MEND ')]
+    return bad, [] if r.returncode in (0, 1) and (bad or '0 to mend' in r.stdout) else ['the camera walk did not run: ' + (r.stderr.strip().splitlines() or ['no output'])[-1][:120]]
+
 def names(L, place, todo=False):
     f = lambda n, d: '%s: from %s; %s%s%s; %s%s' % (n, ', '.join(d['from']), '%.1f s' % d['takes'] if d['takes'] else 'as long as the way is', ', at least %.1f' % d['least'] if d['least'] != d['takes'] and d['takes'] else '', '; target a %s%s' % (d['target'], ' within %.1f m' % d['reach'] if d.get('reach') and d['reach'] < 50 else '') if d.get('target') else '', d['say'], ' (TO COME)' if d.get('by') else ''); p = L['places'][place]
-    o = ['DEEDS'] + [f(n, d) for n, d in L['deeds'].items() if todo or not d.get('by')] + ['', 'SPOTS of ' + place + ' (who fits there)'] + ['%s: %s' % (n, ', '.join(s['fits'])) for n, s in p['spots'].items()] + ['', 'VIEWS: ' + ', '.join(p.get('views', {})), 'FACES: ' + ', '.join(L['faces']), 'THINGS: ' + ', '.join(n + (' (by itself: %s)' % ', '.join(t['do']) if t.get('do') else '') for n, t in L['things'].items() if todo or not t.get('by')), 'SPEEDS: ' + ', '.join(L['speeds'])]
+    o = ['DEEDS (from which stance, how long, and how near its target must stand; "camera" can be looked at and is never the target of a deed)'] + [f(n, d) for n, d in L['deeds'].items() if todo or not d.get('by')] + ['', 'SPOTS of ' + place + ' (x and z in metres: how far apart two are decides what reaches; who fits there)'] + ['%s: x %.1f, z %.1f; %s' % (n, s['at'][0], s['at'][2], ', '.join(s['fits'])) for n, s in p['spots'].items()] + ['', 'VIEWS: ' + ', '.join(p.get('views', {})), 'FACES: ' + ', '.join(L['faces']), 'THINGS: ' + ', '.join(n + (' (by itself: %s)' % ', '.join(t['do']) if t.get('do') else '') for n, t in L['things'].items() if todo or not t.get('by')), 'SPEEDS: ' + ', '.join(L['speeds'])]
     return '\n'.join(o + ['CAMERA moves: ' + '; '.join('%s = %s' % x for x in L['cam']['moves'].items()), 'sizes: ' + ', '.join(L['cam']['sizes']), 'sides: ' + ', '.join(L['cam']['sides']), 'heights: ' + ', '.join(L['cam']['high']), 'LIGHTS: ' + ', '.join(L['lights'])])
 
 if __name__ == '__main__':
     A = sys.argv[1:]; L = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lists.json')))
     if A and A[0] == '--names': print(names(L, A[1], '--all' in A)); sys.exit(0)
-    e, n = check(json.load(open(A[0], encoding='utf-8')), json.load(open(A[1], encoding='utf-8')), L)
+    P, told = soften(json.load(open(A[0], encoding='utf-8')), L)      # a name the kit does not know never stops a piece
+    for x in told: print(x)
+    e, n = check(P, json.load(open(A[1], encoding='utf-8')), L)
+    if not e:
+        with tempfile.TemporaryDirectory(prefix='kit_') as d:
+            f = os.path.join(d, 'paper.json'); json.dump(P, open(f, 'w', encoding='utf-8')); hid, why = seen(f, A[1]); e += hid; n += why
+    bad = {}
+    for x in e:
+        m = re.match(r'shot (\d+)', x)
+        if m: bad.setdefault(int(m[1]), []).append(x)
+    for k, v in sorted(bad.items()): print('KITSHOT ' + json.dumps({'shot': k, 'why': '; '.join(v)[:300]}))
     for x in e: print('MEND  ' + x)
     for x in n: print('note  ' + x)
     print('%d to mend, %d notes' % (len(e), len(n))); sys.exit(1 if e else 0)
