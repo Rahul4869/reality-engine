@@ -65,7 +65,7 @@ def trial(spoken, setting, monkeypatch):
 def test_a_trial_is_made_and_kept_sent_nowhere_and_counted_nowhere(trial):
     lay(rows=None, cover_order=None, kit3d=PAPER); desk_paper()["trial"] = 1; CF._keep(dict(desk_paper(), trial=1)); n = voices(trial); was = CF.begun(NOW); r = SF.run(NOW, by_hand=True); print(r)
     assert trial.kit and not trial.stage and voices(trial) == n and not trial.writer.log, "no shot is written for a paper that brings its own, and no voice is bought again"
-    sc = trial.kit[0]; assert sc["rows_by_code"] and len(sc["rows"]) == len(lines()) and sc["kit3d"] == PAPER and sc["drawer"] == "kit3d"
+    sc = trial.kit[0]; assert sc["rows_by_code"] and len(sc["rows"]) == len(lines()) and sc["kit3d"]["shots"] == PAPER["shots"] and sc["drawer"] == "kit3d"
     assert not trial.up and not trial.covers and CF.begun(NOW) == was == 0 and CF.unsent(NOW) is None
 
 

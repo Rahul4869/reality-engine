@@ -36,7 +36,9 @@ def test_switched_off_no_film_is_taken_and_its_script_is_not_touched():
     for s in (_script(None), _script(), {"painted": {"plans": [1]}, "drawer": "stage"}):
         was = copy.deepcopy(s); s2 = dict(s); s2.pop("kit3d", None); p = {"id": "SC1"}
         assert KT.take(p, s2, V, "nowhere") is False and p == {"id": "SC1"} and s2 == {k: x for k, x in was.items() if k != "kit3d"}
-    s = {"paper": {"kit3d": PAPER}, "drawer": "stage"}; assert KT.take({"id": "SC1", "desk": True}, s, V, "nowhere") is False and s["drawer"] == "stage"      # also not for a desk film that brings a paper
+    s = {"paper": {"kit3d": PAPER}, "drawer": "stage"}; p = {"id": "SC1", "desk": True}
+    with pytest.raises(SF.Waits, match="never painted"): KT.take(p, s, V, "nowhere")      # 2 Jan 2027 (P77): a desk film that brings its 3D paper waits for the cell; until then it went to the painters
+    assert s == {"paper": {"kit3d": PAPER}, "drawer": "stage"} and p == {"id": "SC1", "desk": True}
 
 def test_switched_off_a_film_of_the_stage_and_a_painted_one_never_enter_the_kit(world, monkeypatch):
     """Everything of the kit but its two questions ("is it one?", "may it be one?") breaks when it is called: both other roads go through without it, with the same start and the same names as before."""
