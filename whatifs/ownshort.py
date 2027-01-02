@@ -482,13 +482,13 @@ def _times(clock):
 
 def scenes_of(ep, script, v, wd, ask=None):
     """The flowing scenes of the voices, ordered by ONE short order of its own (K97: only what an upright Short needs, the cheap reader, a bounded call): {"people", "scenes"}."""
-    from whatifs import comicfilm as CF, comicwrite as CW, flowplan as FP, paintplan as PP
+    from whatifs import acting as AC, comicfilm as CF, comicwrite as CW, flowplan as FP, paintplan as PP
     clock = v["clock"]; rows = script["rows"]; T = _times(clock); scenes = cut(rows, T, clock)
     if not SCENES[0] <= len(scenes) <= SCENES[1]: raise CW.Held(f"its voices make {len(scenes)} scenes, {SCENES[0]} to {SCENES[1]}")
     cast = CF.paper_people(script.get("paper"), script.get("lines"), "")
     told = [{"n": s["n"], "secs": round(s["secs"], 2), "words": " ".join(w for w, _t0 in FP.said(s, rows, clock)), "seen": " ".join(rows[i - 1].get("seen") or "" for i in s["lines"] if i <= len(rows))[:160]} for s in scenes]
     prompt = "PEOPLE " + json.dumps([{k: c.get(k) for k in ("name", "sex", "child")} for c in cast])[:600] + "\nSCENES\n" + "\n".join(json.dumps(x) for x in told)
-    d = _asked(ep, ask, DIRECT_STEP, PICK_ROLE, DIRECT + "\nSOUNDS: " + ", ".join(PP.hit_names()), prompt, DIRECT_MOST)
+    d = _asked(ep, ask, DIRECT_STEP, PICK_ROLE, DIRECT + (f"\n{AC.say()}" if AC.on() else "") + "\nSOUNDS: " + ", ".join(PP.hit_names()), prompt, DIRECT_MOST)
     people, got = FP.read(d, scenes, rows, clock, cast=cast)
     return {"people": people, "scenes": FP.sides(got, FP.turn_of(ep))}
 
@@ -527,9 +527,9 @@ def _seen_keep(wd, painted, answers):
 
 def paint(ep, script, wd, st, keep, buy=None, look=None):
     """Its upright pages, each bought inside its own stop (paintbuy.buy_sheet: kept in the store, never bought twice), cut, and looked at once. A page is painted again only when it is broken or dangerous: {field: {"pic": its file}}."""
-    from whatifs import flowplan as FP, paintbuy as PB, sellers as SL
+    from whatifs import acting as AC, flowplan as FP, paintbuy as PB, sellers as SL
     flow = script["painted"]["flow"]; up = st.setdefault("flow_up", {"fields": {}, "tried": {}})
-    sheets = pages(flow, script.get("paper")); by_field = {f["name"]: s for sh in sheets for f in sh["fields"] for s in flow["scenes"] if f["name"] == FP.field(s["n"])}
+    sheets = pages(flow, script.get("paper")); acts = AC.for_short(ep, flow, sheets) if AC.on() else []; by_field = {f["name"]: s for sh in sheets for f in sh["fields"] for s in flow["scenes"] if f["name"] == FP.field(s["n"])}
     pay = buy or (lambda kind, text, _ep, path, refs=(): SL.buy(kind, text, ep, path, refs=refs))      # booked on its own id
     for sh in sheets:
         sid = sh["id"]; why = ""
@@ -548,8 +548,19 @@ def paint(ep, script, wd, st, keep, buy=None, look=None):
             _seen_keep(wd, [s["first"][:300] for _n, s in mine], answers)
             up.setdefault("ready", []).append(sid); up["fields"].update({n: os.path.relpath(x, wd).replace(os.sep, "/") for n, x in files.items()}); keep()
         if why and sid not in up.get("ready", []): raise Spoiled(f"its page {sid} was {why} twice")
-    script["painted"]["sheets"] = sheets
-    return {k: {"pic": v} for k, v in up["fields"].items()}
+        sh["ready"] = sid in up.get("ready", [])
+    for sh in acts:      # 2 Jan 2027: whoever acts, from the picture of that one on the page that is home now; a page that fails takes its scene's empty place with it, and the scene shows its neighbour's painting
+        pics = {k: {"pic": v} for k, v in up["fields"].items()}; two = AC.refs(sh, pics, wd); home = up["fields"].get(sh["id"])
+        if home and os.path.isfile(os.path.join(wd, home)): sh["ready"] = True; continue
+        room = two and (sh["id"] in up["tried"] or fits(ep, PB.sheet_inr(sh))); up["tried"][sh["id"]] = up["tried"].get(sh["id"], 0) + 1; keep()
+        try: got = AC.sheet_ready(ep, dict(sh, text=FP.order(sh), refs=two), wd, buy=pay, pays=lambda need: fits(ep, need), tally=(up, keep)) if room else {}
+        except Exception as e: log(f"own Short {ep}: the page of somebody who acts did not come ({type(e).__name__}: {scrub(e)[:80]})", "WARN", ep); got = {}
+        sh["ready"] = bool(got.get("ready"))
+        if sh["ready"]: up["fields"][sh["id"]] = os.path.relpath(got["fields"][0]["file"], wd).replace(os.sep, "/"); keep()
+    bad = {sh["id"] for sh in acts if not sh["ready"]}; gone = {f["name"] for sh in sheets for f in sh["fields"] if bad & set(f.get("plays") or [])}
+    script["painted"]["sheets"] = sheets + acts; fields = {k: {"pic": v} for k, v in up["fields"].items() if k not in gone}
+    AC.staged({"flow": flow, "sheets": script["painted"]["sheets"], "fields": fields})
+    return fields
 
 
 def plans(script, wd):
