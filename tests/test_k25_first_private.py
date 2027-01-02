@@ -41,6 +41,25 @@ def test_an_older_look_that_is_up_does_not_count_as_the_first_painted_film(roads
     assert roads == [("upload", "private", None)]
 
 
+def test_the_first_film_of_our_own_3d_kit_is_private_though_a_painted_one_is_public(roads):
+    """2 Jan 2027: a painted film that is public says nothing about the 3D kit's first one, nor a 3D one about the painters'."""
+    from whatifs import publicdoor as DOOR
+    def public(fid, drawer): _film(fid, drawer=drawer, yt_id="v" + fid); core.store().update("Specials", "id", fid, {"status": "POSTED"}); DOOR.record(fid, "pass", digest="sha-" + fid)
+    public("SC0", "painted"); got = CF.send(_film("SC1", drawer="kit3d"), False, NOW); assert roads == [("upload", "private", None)] and got["status"].startswith("PRIVATE")
+    _film("SC2", drawer="kit3d"); assert CF._first_painted("SC2")      # the first one is up, not yet public: the second waits for a look too
+    public("SC3", "kit3d"); assert not CF._first_painted("SC2")
+    for r in core.store().rows("Specials"): core.store().update("Specials", "id", r["id"], {"status": "PRIVATE"}) if r["id"] == "SC0" else None
+    _film("SC4"); assert CF._first_painted("SC4")
+
+
+def test_the_first_film_is_opened_by_itself_only_in_the_earned_step(roads, monkeypatch, setting):
+    from whatifs import handback as HB, publicdoor as DOOR
+    CF.send(_film("SC1", drawer="kit3d"), False, NOW); DOOR.record("SC1", "pass", digest=CF._tried("SC1")["sha"]); dated = []
+    monkeypatch.setattr(PUB, "yt_status_full", lambda vid: {"privacyStatus": "private"}); monkeypatch.setattr(PUB, "yt_schedule", lambda vid, at: dated.append(vid) or True); later = NOW + dt.timedelta(hours=49)
+    monkeypatch.setattr(HB, "program", lambda *a, **k: False); assert CF.first_wait(later) == 0 and dated == []      # the step fell back: a person opens it
+    monkeypatch.setattr(HB, "program", lambda *a, **k: True); assert CF.first_wait(later) == 1 and dated == ["vid1"]
+
+
 def test_the_second_painted_film_goes_the_public_road(roads):
     from whatifs import publicdoor as DOOR
     _film("SC0", yt_id="old"); core.store().update("Specials", "id", "SC0", {"status": "POSTED"}); DOOR.record("SC0", "pass", digest="d0")      # job 91 (2): the first one passed and went the ordinary road

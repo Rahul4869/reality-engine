@@ -121,6 +121,18 @@ def test_in_the_pause_everything_else_stands_still(one, monkeypatch, capsys):
     assert not json.loads(_cli(monkeypatch, capsys, "special", "--kind", "set", "--rehearse"))["ok"] and row() is None
     one("LONG_ALONE", "the-photo 3000"); one("PAUSED", "FALSE"); assert _cli(monkeypatch, capsys, "special", "--kind", "set", "--rehearse").startswith("refused: ") and row() is None
 
+def test_a_named_comic_film_is_started_by_hand_while_the_pipeline_runs_and_nothing_else_is(one, monkeypatch, capsys):
+    """2 Jan 2027 (desk 6): two films had to be made by the machine alone without pausing everything else."""
+    from whatifs import comicfilm as CF
+    ran = []; monkeypatch.setattr(CF, "run", lambda now=None, hand=False: ran.append(hand) or {"ok": True, "did": "film"}); one("PAUSED", "FALSE"); go = lambda *a: _cli(monkeypatch, capsys, "special", "--kind", *a, "--rehearse")
+    for cell in ("comic queen", "comic queen voices 90"): one("LONG_ALONE", cell); assert json.loads(go("set"))["ok"]
+    assert ran == [True, True]      # by hand = private, no card
+    for cell in ("", "comic", "comic queen file", "comic voices", "the-photo 3000"): one("LONG_ALONE", cell); assert go("set").startswith("refused: "), cell
+    one("LONG_ALONE", "comic queen")
+    for kind in ("short", "ownshort"): assert go(kind).startswith("refused: "), kind      # a trial Short and an own Short still need the pause
+    assert len(ran) == 2
+    import yaml; job = next(iter(yaml.safe_load(open(".github/workflows/special.yml", encoding="utf-8"))["jobs"].values())); assert "inputs.kind == 'set' && 'film'" in job["concurrency"]["group"]      # never beside the clock's own film job
+
 def test_a_pause_still_stops_the_film_of_a_job_that_started_before_it(one, monkeypatch):
     real = SF._clock; monkeypatch.setattr(SF, "_clock", lambda need: one("PAUSED", "TRUE") or real(need)); r = SF.run(NOW); assert "paused" in r["waits"] and row() is None
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 import copy, datetime as dt, hashlib, json, os, re, tempfile
 from collections import Counter
 
-from whatifs.core import S, log, now_utc, parse_iso, quiet, scrub, store
+from whatifs.core import S, iso, log, now_utc, parse_iso, quiet, scrub, store
 
 KIND = "papermend"      # tab Stories: id = the film's, json = {"lines": {"246": {"seen": "..."}}} (also "say", "who", "place", "tone", "felt", and "call": {"who": "Name", "say": "2 to 4 words"} on a line of the narrator, "" takes it off; beside "lines" also "people": {"Name": {"voice": "MAN2", "sex": "he"}}), the lines counted from 0 as in the paper; an empty note = not done yet. Also {"chapters": {"116": "New name"}} (alone: until the film is made) and {"sounds_off": ["name"]}
 SEEN_LETTERS = 200      # the director hears so many letters of an order (flowplan._facts): the rest would be lost without a word
@@ -324,8 +324,19 @@ def _apply(p, script, wd, now, may=lambda: True):
 def _voiced(have): return any(re.fullmatch(r"voice\d*", str(k)) for k in have or ())
 
 
+HOLD_H, HOLD_SAYS = 1, 3      # hours until a film whose mend could not be laid is tried again (the others go on meanwhile); from which try on its card names it
+def _hold(p, x, now):
+    """This film waits before its voices: its paid orders would be spoken from the old words. Always ends in Waits; a film that waits for days ends as every waiting film does (comicfilm._waited_out)."""
+    from whatifs import comicfilm as CF
+    n = int(p.get("mend_waits") or 0) + 1; p.update(mend_waits=n, after=iso(now + dt.timedelta(hours=HOLD_H)))
+    if n >= HOLD_SAYS: CF._away(p, "mend", f"The long film '{p.get('title') or p.get('id')}' waits before its voice: the mend of its story could not be laid, tried {n} times. Nothing is paid meanwhile, the other films go on, and it is tried again every hour.", now, at_once=True)
+    raise CF.Waits(f"the mend of its paper could not be laid ({type(x).__name__}: {scrub(x)[:120]}): its voices wait for it, try {n}")
+
+
 def at_film(p, script, wd, have, now=None):
-    """The script this film goes on with (comicfilm.make, right before its voices are ordered). Never raises: whatever goes wrong, the film goes on with the orders it has."""
+    """The script this film goes on with (comicfilm.make, right before its voices are ordered). A refused order holds nothing: it was answered. An order that could not be laid at all (the Drive or the Sheet
+    away, our own fault) HOLDS THIS FILM before its voices are paid (2 Jan 2027: the voice was bought on the old words, and the mend came too late for ever); once they are ordered, nothing stops it."""
+    from whatifs.core import GoogleSignInDead
     try:
         if not on(): return script
         now = now or now_utc()
@@ -333,8 +344,11 @@ def at_film(p, script, wd, have, now=None):
             for r in _rows(p["id"]):
                 if _open(r) and not _names_only(_read(r)): _late(r, now, "the voices of this film are ordered already")
             return _apply(p, script, wd, now) if any(_open(r) for r in _rows(p["id"])) else script
-        return _apply(p, script, wd, now) if _rows(p["id"]) else script
+        new = _apply(p, script, wd, now) if _rows(p["id"]) else script
+        p.pop("mend_waits", None); return new
+    except GoogleSignInDead: raise
     except Exception as x:
+        if not _voiced(have): _hold(p, x, now or now_utc())
         log(f"comic film {p.get('id')}: the mend of its paper was not done, it goes on as it is written ({type(x).__name__}: {scrub(x)[:120]})", "WARN", p.get("id")); return script
 
 

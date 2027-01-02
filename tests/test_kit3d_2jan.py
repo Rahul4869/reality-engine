@@ -147,6 +147,21 @@ def test_a_piece_that_failed_is_asked_again_and_after_three_starts_the_film_is_p
 def test_the_last_machine_asks_again_for_what_is_missing_at_once(film):
     film.p.update(kit_draws=1); assert KT.done("SC1", NOW) is False and film.sent == [("kit3d.yml", {"film": "SC1"})] and film.p["kit_draws"] == 2
 
+def test_a_film_asks_for_the_machines_eight_times_in_its_whole_life_whatever_is_written_anew(film, monkeypatch):
+    """2 Jan 2027: kit_draws begins again with every round, so a film sent back again and again drew without end. kit_ever is never set back."""
+    film.broken = {(465, 1050)}; t = NOW; starts = lambda: len([x for x in film.sent if x[0] == "kit3d.yml"])
+    for n in range(20):
+        film.p.update(rounds=n); s = _kitfilm(); s["pictures"] = []; os.makedirs(film.wd("e"), exist_ok=True); t += dt.timedelta(hours=3)      # a new round each time: its own counter stands at 0
+        with pytest.raises(SF.Waits): KT.scenes(film.p, s, V, film.wd("e"), t)
+        if s["kit3d"] is None: break
+    assert starts() == KT.EVER == 8 and film.p["kit_ever"] == 8 and "8 in its whole life" in film.p["kit3d_back"]      # then it is painted, never held
+    film.p.update(kit_draws=1); assert KT.done("SC1", t) is not True or starts() == 8; assert starts() == 8, "the last machine asks for no ninth either"
+
+def test_no_shot_is_written_anew_and_no_paper_bought_when_its_starts_are_used_up(film, setting, monkeypatch):
+    wd = film.wd("u"); os.makedirs(wd); _dump(__import__("pathlib").Path(wd), "voice.json", V); s = _kitfilm(); before = copy.deepcopy(s); film.p["kit_ever"] = KT.EVER - KT.STARTS + 1
+    monkeypatch.setattr("whatifs.comicwrite._door", lambda *a, **k: pytest.fail("a paid ask")); assert KT.mend(film.p, s, {"mend": [{"row": 5, "why": "nobody knows who runs"}]}, wd) == 0.0 and s == before      # the finished film stands
+    monkeypatch.setattr(KT, "on", lambda: True); assert KT.wanted(dict(film.p), _script(None)) is False and KT.wanted({"id": "SC1", "kit_ever": KT.EVER - KT.STARTS}, _script(None)) is True
+
 def test_a_piece_of_the_wrong_length_is_never_joined(film, monkeypatch):
     [KT.part("SC1", k, NOW) for k in range(KT.MACHINES)]; monkeypatch.setattr(SJ, "_shape", lambda x: (1920, 1080, 7)); lost = []; monkeypatch.setattr(SF.SPL, "_row", lambda *a, **k: lost.append(a[1]))
     with pytest.raises(SF.Waits, match="wrong"): KT.scenes(film.p, _kitfilm(), V, film.wd("d"), NOW)
