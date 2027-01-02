@@ -92,13 +92,13 @@ def test_a_zeros_never_move_a_step(setting):
     for i in range(6): _long(i, T0 + D(i), src_views=(0, 0, 0), extra={"YT_CHANNEL": [[0, 999, 0]], "EXT_URL": [[0, 999, 0]], "NO_LINK_OTHER": [[0, 999, 0]]})
     assert HB.daily(T0 + D(30)) == "" and HB.long_daily(T0 + D(30)) == ""
     assert HB.step("short") == 1 and HB.step("long") == 1 and not _told()
-    # Even a planted step-2 state with base=0 and v=0 can never pass to step 3
+    # A planted step-2 state with base=0 passes once its days are full (help desk 6, 2 Jan 2027: it cannot be worse than nothing; posting by hand may never last for ever)
     setting("POST_BY_HAND_STATE", json.dumps({"mode": "draft", "base": 0, "film": "SH50", "trials": ["SH50"], "draft_ok": 2}))
     _short(50, T0 + D(31), days=(0, 0, 0), program=True)
-    assert HB.daily(T0 + D(36)) != "yes" and HB.step("short") == 1
+    assert HB.daily(T0 + D(36)) == "yes" and HB.step("short") == 3
     setting("LONG_BY_HAND_STATE", json.dumps({"mode": "draft", "base": 0, "film": "LF50", "trials": ["LF50"], "draft_ok": 2}))
     _long(50, T0 + D(31), src_views=(0, 0, 0), by="program")
-    assert HB.long_daily(T0 + D(40)) != "yes" and HB.step("long") == 1
+    assert HB.long_daily(T0 + D(40)) == "yes" and HB.step("long") == 3
 
 
 # ------------------------------------------------------------------ (b) not enough or unseen newest

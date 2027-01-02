@@ -233,7 +233,7 @@ def _answers(now):
     return [a for _t, a in sorted(got, key=lambda x: x[0], reverse=True)[:ANSWERS_MOST]]
 
 def snapshot(now=None):
-    """The snapshot's key `post`: {video, next, left, cards, up, answers}; None = nothing waits, nothing was found in the last day and no answer stands ready."""
+    """The snapshot's key `post`: {video, next, left, until, cards, up, answers}; None = nothing waits, nothing was found in the last day and no answer stands ready."""
     now = now or now_utc(); out = {}
     if up := _up(now): out["up"] = up
     try:
@@ -242,11 +242,15 @@ def snapshot(now=None):
     if films := waiting(now):
         out["video"] = _video(films[0], now)
         out["cards"] = [str(x["card"]["id"]) for x in films if x["card"].get("id")]
-        for key, make in (("next", lambda: _next(films, now)), ("left", _left)):
+        for key, make in (("next", lambda: _next(films, now)), ("left", _left), ("until", lambda: _until(now))):
             try:
                 if v := make(): out[key] = v
             except Exception as x: log(f"the page's '{key}' line was left out: {scrub(x)[:120]}", "WARN")
     return out or None
+
+def _until(now):
+    from whatifs import handback as HB
+    return HB.until(now)
 
 def _left():
     from whatifs import handback as HB

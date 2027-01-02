@@ -1,6 +1,7 @@
-"""The way back to uploading by program, in three steps per kind (Shorts and long films apart), and back to a person when reach drops or YouTube strikes, refuses or removes a film. See docs/CURRENT/SYSTEM.md."""
+"""The way back to uploading by program, in three steps per kind (Shorts and long films apart), at the latest HAND_DAYS_MOST days after a person began to post by hand, and back to a person when reach drops or YouTube strikes, refuses or removes a film. See docs/CURRENT/SYSTEM.md."""
 # Reads YouTube's own report by source as tab Lifetime stores it. No new network call, no model call, no new tab; state lives in POST_BY_HAND_STATE and LONG_BY_HAND_STATE.
 # PROGRAM_UPLOADS_ON reads three words: FALSE = a person for ever; TRUE = the program now (as before); EARNED (default) = step 1 person -> step 2 private draft -> step 3 program watched for good.
+# Posting by hand never lasts for ever (the owner, 2 Jan 2027): HAND_DAYS_MOST days after step 1 began, step 2 opens without the floors below; never within AGAIN_DAYS of a strike, a refusal or a removal.
 # Step 1 counts only YouTube's own spreading (Shorts: SHORTS; long films: SUBSCRIBER, RELATED_VIDEO, YT_SEARCH). Old state values: mode "trial" -> step 2, "program" -> step 3, all else -> step 1.
 from __future__ import annotations
 import datetime as dt, json, statistics
@@ -34,6 +35,29 @@ def _save(cell, st): set_setting(cell, json.dumps(st, separators=(",", ":"), sor
 def state(): return _load("POST_BY_HAND_STATE")
 def _keep(st): _save(CELL, st)
 def long_state(): return _load("LONG_BY_HAND_STATE")
+
+def _bad_day():
+    """The newest day on which YouTube sent a strike, refused an upload or removed a film (not one the owner says is his own doing), or None."""
+    from whatifs import lastday as LD
+    day = str(S("YT_REFUSED_ON") or "").strip(); got = [parse_iso(f"{day}T00:00:00+05:30")] if day else []      # a day of India
+    got += [parse_iso(x.get("at")) for k, x in LD._matters().items() if str(k).startswith("strike|") and isinstance(x, dict)]
+    for r in store().rows("Owner_Actions"):
+        k = str(r.get("dedupe_key") or "")
+        if k.startswith("risk_lock|strike|") or k.startswith("risk_gone|") and not str(r.get("answer") or "").startswith(("RISK MINE", "I deleted")): got.append(parse_iso(r.get("created")))
+    return max((t for t in got if t), default=None)
+
+def _hand_until(st, now):
+    """When step 2 opens by time alone, whatever the figures say: HAND_DAYS_MOST days after step 1 began, AGAIN_DAYS after a fall back or after the newest strike, refusal or removal, the latest of them. None = never (0, or not EARNED)."""
+    most = S("HAND_DAYS_MOST", float)
+    if upload_mode() != "EARNED" or most <= 0: return None
+    bad = _bad_day(); return max(t for t in ((parse_iso(st.get("hand_from")) or now) + dt.timedelta(days=most), parse_iso(st.get("next")), bad and bad + dt.timedelta(days=AGAIN_DAYS)) if t)
+
+def until(now=None):
+    """{"shorts": day, "films": day}: until when at the latest each kind is put up by hand, only while its step 1 lasts."""
+    now = now or now_utc(); out = {}
+    for name, st in (("shorts", state()), ("films", long_state())):
+        if _mode(st) == "hand" and (t := _hand_until(st, now)): out[name] = iso(max(t, now))
+    return out
 
 def _mode(st):
     """Old and new state words: 'trial' or 'draft' -> 'draft' (step 2), 'program' -> 'program' (step 3), all else -> 'hand' (step 1)."""
@@ -286,7 +310,7 @@ def left():
 
 # ------------------------------------------------------------------ the shared three-step rule for Shorts and long films
 def _back_to_hand(cell, st, kind, now, word, seen):
-    st.update(mode="hand", back_at=iso(now), next=iso(now + dt.timedelta(days=AGAIN_DAYS)), film="", draft_ok=0, draft_fail_row=0, decided=iso(now))
+    st.update(mode="hand", back_at=iso(now), hand_from=iso(now), next=iso(now + dt.timedelta(days=AGAIN_DAYS)), film="", draft_ok=0, draft_fail_row=0, decided=iso(now))
     _save(cell, st); label = "Shorts" if kind == "short" else "long films"
     _tell(word, f"{seen}. So {label} go back to you to upload, and the pipeline may try again after {AGAIN_DAYS} days; press Upload on each card.", now)
 
@@ -295,27 +319,30 @@ def _step_road(kind, cell, rows, hand, is_prog, now):
     label = "Shorts" if kind == "short" else "long films"; prefix = "" if kind == "short" else "long_"
     st = _load(cell); mode = _mode(st)
     if mode == "hand":
-        nxt = parse_iso(st.get("next"))
-        if (nxt and now < nxt) or len(hand) < need: return ""
-        if not all(_spread(r, kind, days) > 0 for r in hand[-steady_n:]): return ""
-        base = statistics.median(_spread(r, kind, days) for r in hand[-med_n:])
-        if base < min_med or base <= 0: return ""
+        if not parse_iso(st.get("hand_from")): st["hand_from"] = iso(now); _save(cell, st)
+        nxt = parse_iso(st.get("next")); base = statistics.median(_spread(r, kind, days) for r in hand[-med_n:]) if hand else 0
+        earned = not (nxt and now < nxt) and len(hand) >= need and all(_spread(r, kind, days) > 0 for r in hand[-steady_n:]) and base >= min_med and base > 0
+        if not earned and not ((end := _hand_until(st, now)) and now >= end): return ""
         st.update(mode="draft", open=iso(now), film="", base=base, draft_ok=0, draft_fail_row=0); _save(cell, st)
-        _tell(f"{prefix}draft", f"The last {need} {label} you put up reached {base:,.0f} views in their first {days} days in the middle, so the next ones upload as private drafts; open each card link and press Publish at its hour.", now)
+        if not earned: _tell(f"{prefix}draft", f"You have put the {label} up by hand for {(now - parse_iso(st['hand_from'])).days} days, and that is the most it may last. So the next ones upload as private drafts, one at a time; open each card link and press Publish at its hour.", now)
+        else: _tell(f"{prefix}draft", f"The last {need} {label} you put up reached {base:,.0f} views in their first {days} days in the middle, so the next ones upload as private drafts; open each card link and press Publish at its hour.", now)
         return "draft"
     if mode == "draft":
         base = _n(st.get("base")); fid = str(st.get("film") or "")
         if fid and _dead(fid): st["film"] = fid = ""; _save(cell, st)
         if not fid: return "draft"
         r = next((x for x in rows if str(x.get("video_key")) == fid), None)
-        if not r or not _read(r, days): return "wait"
+        if not r or not (_read(r, days) or base <= 0 and _n(r.get("covered")) >= days): return "wait"
+        if base <= 0 and (bad := _bad_day()) and now - bad < dt.timedelta(days=AGAIN_DAYS): return "wait"      # nothing measures it, so time alone would pass it: not so soon after a strike, a refusal or a removal
         v = _spread(r, kind, days)
-        if _passes(v, base):
+        if base <= 0 or _passes(v, base):      # base 0: nothing to measure it against, and it cannot be worse than nothing
             ok = int(st.get("draft_ok") or 0) + 1; st.update(draft_ok=ok, draft_fail_row=0, film="")
             if ok < DRAFT_PASS_N: _save(cell, st); return "draft"
+            against = f"reached {v:,} views in their first {days} days against {base:,.0f} in the middle" if base > 0 else f"were public for {days} whole days each"
+            if base <= 0: st["base"] = statistics.median(_spread(x, kind, days) for x in [x for x in rows if str(x.get("video_key")) in (st.get("trials") or [])][-DRAFT_PASS_N:])      # step 3 is watched against the drafts themselves
             st.update(mode="program", program_from=iso(now), decided=iso(now)); st.pop("back_at", None); st.pop("next", None); _save(cell, st)
             if kind == "long": set_setting("LONG_BY_HAND", "")
-            _tell(f"{prefix}yes", f"Three private draft {label} reached {v:,} views in their first {days} days against {base:,.0f} in the middle, so the pipeline now uploads and publishes at its hour; you need to press nothing.", now)
+            _tell(f"{prefix}yes", f"Three private draft {label} {against}, so the pipeline now uploads and publishes at its hour; you need to press nothing.", now)
             return "yes"
         bad = int(st.get("draft_fail_row") or 0) + 1; st.update(draft_fail_row=bad, film="")
         if bad < DRAFT_FAIL_ROW and base > 0: _save(cell, st); return "draft"
@@ -329,7 +356,7 @@ def _step_road(kind, cell, rows, hand, is_prog, now):
     got = [r for r in rows if (not p or parse_iso(r["published"]) >= p) and str(r.get("video_key")) not in trials and is_prog(r) and _read(r, days)][-WATCH_N:]
     if len(got) < WATCH_N: return ""
     m = statistics.median(_spread(r, kind, days) for r in got); base = _n(st.get("base"))
-    if not _passes(m, base):
+    if base > 0 and not _passes(m, base):
         _back_to_hand(cell, st, kind, now, f"{prefix}back", f"The newest {WATCH_N} {label} had {m:,.0f} views in their first {days} days in the middle, under a third of {base:,.0f}")
         return "back"
     return "kept"
