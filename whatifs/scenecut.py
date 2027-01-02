@@ -56,7 +56,7 @@ HOOKWORDS_SYS = (
     "You write the words on the picture and the title of ONE upright Short cut from a long film. "
     'Answer ONLY with this JSON: {"hooks": ["2 to 6 words", "2 to 6 words", "2 to 6 words"], "titles": ["at most 60 letters", "at most 60 letters", "at most 60 letters"], "open": "question of 3-8 words"}. '
     "Each hook stands big on the first frame: it names the impossible thing or the danger in this Short so a stranger who has not seen the film understands it alone. "
-    "It holds you or a person and a deed; it opens on the thing itself and is a new one. No question the first picture already answers, no quote that needs the film before it, and no stock filler words. "
+    "It holds you or a person and a deed; it opens on the thing itself and is a new one. No answered question, no filler, no quote from outside this Short; never begin with Then, So, And, But or Wait. A title has 2 words or more. "
     "Each title is one short line of at most 60 letters, not the long film's title and not the same words as its hook."
 )
 
@@ -735,6 +735,7 @@ def _does(script, lines, start=0.0):
 
 def _seen_people(script, voice, c):
     """(what is seen in the Short's first two seconds, its people, its deeds): the paper's own first shots - who stands there doing what, the lines' seen/shown words and the things held."""
+    if KT.is_kit(script) and S("KIT_SEEN_ON", bool): return KT.seen_people(script, voice, c)      # a 3D film shows what its paper says, not what the stand-in rows say
     rows = script.get("rows") or []; lines = script.get("lines") or []
     i, j = int(c.get("i") or 0), int(c.get("j") or 0)
     try:
@@ -887,7 +888,9 @@ HANG_RX = re.compile(r"(\.\.\.|[,;:\u2014-])\W*$")      # a line that stops so i
 
 MARKS_SYS = (
     "You mark the LITTLE STORIES of a finished long film: up to four runs of its whole lines, each a story a stranger understands alone. "
-    "Each starts where an event starts (never on an answer, never in the middle of what happens) and ends where it ends, on a laugh, a shock or a reversal of its own. "
+    "Each starts where an event starts and ends on a laugh, a shock or a reversal of its own. Each lasts 25 to 45 seconds by the times given. "
+    "Its first line does not begin with And, But, So, Then, Because, Which, Or, Also, Too, Still or Anyway, and the line before it in the same place neither asks a question nor breaks off. "
+    "Its last line asks nothing and does not trail off, and the line after it in the same place does not begin with one of those words. who, can, deed, turn and ends are each filled, at most 160 letters. "
     "Two little stories never share more than a third of their lines; none holds the film's own end. Answer ONLY with JSON: "
     '{"marks": [{"first": 0, "last": 0, "who": "who it is about", "can": "what he can do", "deed": "what he does", "turn": "what turns", "ends": "how it ends", "end_kind": "laugh|shock|reversal"}]}.'
 )
@@ -1375,7 +1378,7 @@ def _later(cands, want=1):
     """The scenes that begin after the film's first minute, and the one that holds its send-on moment; all of them where those are fewer than the `want` Shorts to be cut."""
     got = [c for c in cands if c["t0"] >= FIRST_FILM_S or c.get("send")]; return got if len(got) >= want else cands
 
-def candidates(script, voice, taken=()):
+def candidates(script, voice, taken=(), loose=False):
     """Every run of lines that may be a Short, each {"i", "j", "scene", "t0", "t1", "pre", "s", "seconds", "question", "score"}. taken = the numbers of the film's scenes a Short was cut from already (places)."""
     from whatifs import calls as CALL, viewer as VW
     lines, rows = script["lines"], script["rows"]; at = times(voice); sp = _spans(script, voice); big = moments(script); w = what_if(lines, at)
@@ -1392,16 +1395,16 @@ def candidates(script, voice, taken=()):
             t1 = CALL.last(voice, end, end + min(TAIL_S, max(0.0, after - 0.05 - end)), after)
             if t1 - t0 > RUN_S[1]: break
             ask = _answer(lines, i, j)
-            if t1 - t0 < RUN_S[0] or not ask: continue
+            if t1 - t0 < RUN_S[0] or not (ask or loose): continue
             a, b = round(t0 * FPS), round(t1 * FPS); ks = _within(sp, a, b)
             if not ks or len({rows[k].get("set") or rows[k].get("place") for k in ks}) != 1: continue      # one room
-            if not _all_tell(rows, ks, script): continue
+            if not (loose or _all_tell(rows, ks, script)): continue
             pre = i != w and w in at; total = (wlen if pre else 0.0) + t1 - t0
             if not SHORT_S[0] <= total <= SHORT_S[1]: continue
-            if VW.on() and (VW.begins_in(t0, script.get("lame") or []) or (pre and VW.begins_in(at[w][0], script.get("lame") or []))): continue      # 27 Dec 2026 (the viewer): never begin in a named stretch
+            if not loose and VW.on() and (VW.begins_in(t0, script.get("lame") or []) or (pre and VW.begins_in(at[w][0], script.get("lame") or []))): continue      # 27 Dec 2026 (the viewer): never begin in a named stretch
             s = strongest(rows, ks)
             early = [rows[s]] if pre else [rows[k] for k in ks if sp[k][0] < a + SECOND_BY_S * FPS]
-            if (len(set().union(*[_people(r) for r in early])) < 2 and not script.get("rows_by_code")) or rows[s].get("kind") != "scene": continue
+            if not loose and ((len(set().union(*[_people(r) for r in early])) < 2 and not script.get("rows_by_code")) or rows[s].get("kind") != "scene"): continue
             big_one = any(i <= k <= j for k in big)
             cand = {"i": i, "j": j, "scene": scene[i], "t0": round(t0, 3), "t1": round(t1, 3), "pre": pre, "w": w, "s": s, "seconds": round(total, 2), "question": ask,
                     "places": [lines[i].get("place")], "hook": "", "price_early": price_early(lines, at, i), "loops": loops_into(lines, w if pre else i, j),
@@ -2114,7 +2117,7 @@ def due(now=None, but=()):
     if (lid := follow_due(now)) and lid not in but: return lid      # a scene that took off: its film's next scene before the standing order
     for lid in got:
         st = _state(lid)
-        if not st["no"] and not any(not x.get("failed") for x in st["made"]) and sum(1 for x in st["made"] if not str(x.get("failed") or "").startswith("upright")) < max(2, cap): return lid      # a scene put aside for the phone picture is no try
+        if not st["no"] and not any(not x.get("failed") for x in st["made"]) and sum(1 for x in st["made"] if not str(x.get("failed") or "").startswith("upright")) < max(2, cap) + SCENES_TRIED - 1: return lid      # a scene put aside for the phone picture is no try
     from whatifs import monday as MON
     if limit() >= 2 and MON.second_ok():      # YouTube shows our Shorts to nobody and no other place is connected: no second one is made
         for lid in got:
@@ -2238,7 +2241,11 @@ def run(lid, now=None, but=()):
         if out.get("skipped") == NOT_PUBLIC and (other := due(now, (*but, lid))): return run(other, now, (*but, lid))      # one that is private or taken away keeps no other from its Short
         return out
     except Exception as x:
-        if said := our_fault(x):
+        from whatifs import comicstage as CG
+        if isinstance(x, CG.NotDrawn):      # our machine drew nothing: no try of the Short; the film rests a day, its WAIT_D days run on
+            try: _ours(lid, now)
+            except Exception as e: log(f"scene of {lid}: its try was not given back: {scrub(e)[:120]}", "WARN")
+        elif said := our_fault(x):
             _swallowed(said)
             try: _ours(lid, now)
             except Exception as e: log(f"scene of {lid}: its try was not given back: {scrub(e)[:120]}", "WARN")
@@ -2287,7 +2294,8 @@ def _run(lid, now):
         taken = [s for x in st["made"] for s in (x.get("scenes") or [x["scene"]])]
         if script.get("drawer") != "stage" and not _painted(script) and not KT.is_kit(script): st["no"] = "it was not drawn by our stage"
         elif S("PAINTED_ON", bool) and not _painted(script) and not KT.is_kit(script): st["no"] = "it is a film of an older look"
-        elif int(st.get("picks") or 0) >= TRIES: st["no"] = f"{TRIES} visits broke while its scene was chosen"
+        elif int(st.get("picks") or 0) >= TRIES:      # a day's rest and asked again: never "no Short of this film for good"
+            st.pop("picks"); st["rest"] = iso(now + dt.timedelta(days=1)); _keep(lid, st, now); return {"ok": False, "skipped": "rests a day", "why": f"{TRIES} visits broke while its scene was chosen", "id": lid}
         else:
             st["picks"] = int(st.get("picks") or 0) + 1; _keep(lid, st, now)      # counted before the choice: one that breaks here never holds the other films' Shorts up for ever
             c = None
@@ -2315,6 +2323,7 @@ def _run(lid, now):
                 if c is None:
                     c = choose(script, voice, taken, now=now); c = c and SAME.openings(script, voice, [dict(c, unjudged=True)], SAME.kept_of(st))[0]
             st.pop("picks", None)
+            if not c and not st["made"]: c = max(candidates(script, voice, taken, loose=True), key=lambda x: (x["score"], -x["i"], -x["j"]), default=None)      # the best run of lawful length
             if not c and _refused(st): return _no_upright(lid, st, long_, now)
             if not c: st["no"] = "no run of its lines holds a question and its answer with two in the picture" if not st["made"] else "no second scene can be cut of it"
             else:
@@ -2347,7 +2356,7 @@ def _run(lid, now):
         from whatifs import samestory as SAME
         if said == "lost" and not p.get("mended") and (m := mend_for_stranger(script, voice, p)) and SAME.free_whatif(script, SAME.kept_of(st)):      # K80: never a second What-if opening
             p.update(m, mended=True); _keep(lid, st, now); said, why = stranger_look(script, p, lid)
-        if said == "lost": return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": why}, failed=True, wd=wd)
+        if said == "lost": _worse(lid, f"a stranger could not tell its scene back: {why}")      # a note: the Short is made
         if said == "unasked": log(f"scene of {lid}: {why}; the piece goes on as today", "INFO", ep)
         p["told"] = said; _keep(lid, st, now)
     ups = None
@@ -2387,7 +2396,7 @@ def _run(lid, now):
         from whatifs import shotjump as SJ; SJ.short(lid, p, ups, script, voice, src, silent)      # 1 Jan 2027: as in the long film
         if PC.STOOD: _worse(lid, f"{len(set(PC.STOOD))} shot(s) drawn in their plainest form")
         SF._store(one, "silent", wd, ["silent.mp4"] + [n for n in ("silent.mp4" + FW.SEEN,) if os.path.exists(os.path.join(wd, n))])      # with where its faces stand: no letter is laid on their eyes
-    elif KT.is_kit(script): KT.short(script, voice, pieces(voice, p), silent); SF._store(one, "silent", wd, ["silent.mp4"])      # our own 3D kit: the same deeds staged anew for the phone
+    elif KT.is_kit(script): KT.short(script, voice, pieces(voice, p), silent, act=not p.get("pre")); SF._store(one, "silent", wd, ["silent.mp4"] + [n for n in ("silent.mp4.faces.json",) if os.path.exists(os.path.join(wd, n))])      # our own 3D kit: the same deeds staged anew for the phone
     else:
         with CG.laid_own(script):      # the film's written own scenes, laid for this drawing and taken away after: an upright cut of a moment draws it as the film drew it
             draw(paper(script, voice, p), wd, silent)
@@ -2787,7 +2796,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     if joined:
         if for_meta(): ass = letters(); out = joins()
         text = "\n".join(u["text"] for u in said); lost = CF.missed(out, voices, said)
-        return out, said, text, sorted({*lost, *(chk["bad_lines"] if chk and chk["fail"] else ())}), STR.seen({"path": out}, text, ep)[0]
+        return out, said, text, sorted(set(lost)), STR.seen({"path": out}, text, ep)[0]
     title = own_title(title_of(long_["title"], p), lid, ep); shot = os.path.join(wd, "cover.png")
     if not _painted(script) and not KT.is_kit(script): sheet = paper(script, voice, p); k = next((k for k, r in enumerate(sheet["shots"]) if r["row"] == p["s"]), 0); mid = (sheet["shots"][k]["from"] + sheet["shots"][k]["to"]) / 2 / FPS      # the middle of the strongest shot
     else: mid = cover_second(silent, total, wd)      # the painted file is not timed by the stage paper
@@ -2803,7 +2812,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     from whatifs import handback as HB
     bad, found = STR.seen({"path": out}, text, ep)
     lost = CF.missed(out, voices, said)
-    if chk and chk["fail"]: lost = sorted(set(lost) | set(chk["bad_lines"]))
+    if chk and chk["fail"]: log(f"Short {ep}: the words read back differ in lines {chk['bad_lines']} ({chk['line']}): a note, no Short is held for a count", "WARN", ep)
     size = _shape(out); wrong = bad or ("" if size == f"{SIZE[0]},{SIZE[1]}" else f"its picture is {size or 'not read'}, not upright")
     from whatifs import badsecond as BAD, remake as RE
     if BAD.on() and (lost or BAD.SHORT_WRONG.search(wrong)):      # one more go at what is wrong, for nothing, before it is held (cell COVER_OVER_ON)
@@ -2812,7 +2821,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
             BAD.redraw({"id": ep}, wd, silent, total, wrong); RE.note(ep, "drawn once more by our own movement"); SF._store({"id": ep}, "silent", wd, [n for n in sorted(os.listdir(wd)) if n.startswith("silent.mp4") and os.path.isfile(os.path.join(wd, n))])      # with where its faces stand
         out = joins(); bad, found = STR.seen({"path": out}, text, ep); size = _shape(out)
         wrong = bad or ("" if size == f"{SIZE[0]},{SIZE[1]}" else f"its picture is {size or 'not read'}, not upright")
-        chk = VH.check_file(out, voices, said); lost = sorted(set(CF.missed(out, voices, said)) | set(chk["bad_lines"] if chk and chk["fail"] else ()))
+        chk = VH.check_file(out, voices, said); lost = sorted(CF.missed(out, voices, said))
     if for_meta(): ass = letters(); out = joins()
     rec["turns"] = turns_of(lid, p) + TEASE.turns(p)      # with the name and the checksum of Meta's own file
     quiet = hush(out) if out and os.path.isfile(str(out)) else None

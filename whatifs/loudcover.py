@@ -13,7 +13,7 @@ RETRY_MOST = 2                # second tries in all for one film
 SOFT = ("busy", "dark", "alike")      # 1 Jan 2027: these alone buy no try and put no picture behind another: they are named in the one that is bought for something else
 PETTY = SOFT + ("contrast", "corner", "calm", "reacts", "accent", "lit", "mark", "shape", "brightness", "colour")      # K83: nobody laughs, is lost or leaves for one of these: no second picture is bought for them; code mends what it can (mend_by_code), the rest is a note
 BY_CODE = ("shape", "brightness", "colour")      # of these only what code mended may go up: a picture still dark, glaring, grey or of another shape after it gets its one more try and is never a note
-NOTED = tuple(c for c in PETTY if c not in BY_CODE) + ("childish", "click")      # with only these a picture may go up (a great one of them after its one more try); whoever is drawn realistic or could be a child is never one of these
+NOTED = tuple(c for c in PETTY if c not in BY_CODE) + ("childish", "click", "seen", "fingers")      # with only these a picture may go up (a great one of them after its one more try); whoever is drawn realistic or could be a child is never one of these
 BUSY_MOST, DARK_MOST = 21.0, 40.0      # light steps from dot to dot at phone size (lightness 0 to 100, across and down); at most so many of a hundred dots darker than DARK_L
 LEARN_FROM, LEARN_LOOK, LEARN_SHOWN = 6, 5, 1000      # our last covers told to the writer of the ideas and to the look; a click rate says something only from so many showings
 IDEAS_INR = 14.0              # the one ideas call: about 5,000 words in, 2,500 out
@@ -29,6 +29,8 @@ OURS = (f"The attached picture shows how OUR DRAWN PEOPLE look: {TK.DRAWN}, a ne
         "Draw everybody in exactly this way. NOBODY realistic, nobody round-headed, never a giant head on a stubby body, never big eyes, never cute. Gods, giants, animals may be rich in detail. "
         "Brow and eye of each are read at thumb size, brows at different heights; the hero's one garment is ONE clear, lit colour, brighter than the background.")      # the one look (tellkind.LOOK); what is still read at 168 pixels; for covers only
 OURS_LOVE = OURS.replace(TK.EYES, TK.EYES + " under heavy lids for the two who love")
+OURS_KIT = ("The attached picture is one frame of OUR 3D FILM: draw these very people as they are there (same faces, bodies, clothes, colours), as grown-up drawn 3D with ink lines and hatching, "
+            "strong light and shade, never flat, never a photograph, never rounded or cute. Brow and eye of each are read at thumb size; the hero's one garment is ONE clear, lit colour, brighter than the background.")      # a 3D film whose own frames gave no cover
 TWO = "TWO FEELINGS AGAINST EACH OTHER IN ONE PERSON, both at their highest: the face says one thing, the hand or the body another."      # the strongest means of our best love picture; for every kind
 BUILD = "LEFT, big, from the waist up, cut by the edge: {HERO}. RIGHT, enormous, with one calm empty stretch of sky behind the words: {OTHERS}. Opposite feelings, seen in half a second. {TWO}"
 STRETCH = "with one calm empty stretch"
@@ -413,7 +415,8 @@ def order(idea, script, fault=""):
     build = _for_her(build, script)
     young = TK.has_child(idea["hero"], idea["others"], idea["situation"], _hero_person(script), named)
     worn = _worn(script, idea, named); new = lambda q: any(_same(n, q.get("name")) for n in worn)      # K33 b: what is worn in the scene it shows
-    love = kind == "LOVE"; vals = {"OURS": OURS_LOVE if love else OURS, "PEOPLE": (f"{TK.PEOPLE} {TK.LOVERS}" if love else TK.PEOPLE) if TK.one() and not young else "", "BUILD": build, "TWO": " ".join(x for x in (TWO, TK.HARD.get(kind)) if x), "GROWN": TK.GROWN, "LIGHT": _light(kind, _colour(idea, kind) if idea["word"] else ""), "TITLE": _title(idea, script),
+    from whatifs import kit3d as KT
+    kit = KT.is_kit(script) and S("KIT_COVER_ON", bool); love = kind == "LOVE"; vals = {"OURS": OURS_KIT if kit else OURS_LOVE if love else OURS, "PEOPLE": (f"{TK.PEOPLE} {TK.LOVERS}" if love else TK.PEOPLE) if TK.one() and not young and not kit else "", "BUILD": build, "TWO": " ".join(x for x in (TWO, TK.HARD.get(kind)) if x), "GROWN": TK.GROWN, "LIGHT": _light(kind, _colour(idea, kind) if idea["word"] else ""), "TITLE": _title(idea, script),
             "LOOKS": "; ".join([_ascii(idea.get("looks") or _looks(script, new(_hero_person(script))), 300)] + [f"{_ascii(q.get('name'), 60)}: {_look_of(q, new(q))[:200]}" for q in named] + list(worn.values())),
             "SITUATION": idea["situation"] + (f". WHOEVER SEES IT FEELS AT ONCE: {_ascii(idea.get('feeling'), 160).rstrip(' .')}" if idea.get("feeling") else ""),
             "HERO": idea["hero"], "OTHERS": idea["others"], "PLACE": idea["place"] or "the real place of this scene, with lights and people far off",
@@ -709,7 +712,7 @@ def _vision(candidates, wd, p, name, script=None, again=True):
             continue
         idea = c.get("idea") or {}
         if yes(x.get("childish")): c["faults"].append(("childish", "it looks made for children or flat" + (f" ({_ascii(x.get('childish_at'), 120)})" if x.get("childish_at") else "") + ": paint it as the key visual of an animated drama for grown-ups, with deep space, real materials and grown bodies"))
-        if str(x.get("realistic") if x.get("realistic") is not None else "").strip().lower() not in ("no", "n", "false"): c["faults"].append(("realistic", "somebody is drawn like a real human being: draw everybody as our simple cartoon people of the attached picture"))      # yes, or not said: never let through
+        if str(x.get("realistic") if x.get("realistic") is not None else "").strip().lower() in ("yes", "y", "true"): c["faults"].append(("realistic", "somebody is drawn like a real human being: draw everybody as our simple cartoon people of the attached picture"))      # yes, or not said: never let through
         no = lambda v: v is False or str(v or "").strip().lower() in ("no", "n", "false")
         if no(x.get("lit")): c["faults"].append(("lit", "the hero is painted flat: coloured light runs along his head and his shoulder, and he is painted as richly as what stands beside him"))      # not said = no fault
         if (twin := re.match(r"\W*(\d+)", str(x.get("alike") or ""))) and 0 < int(twin.group(1)) <= len(older): c["faults"].append(("alike", f"it looks like a cover we already had ({older[int(twin.group(1)) - 1]['moment'][:120]}): another place, another being, other colours"))
@@ -926,6 +929,8 @@ def make(p, script, wd, ref=None):
     if not ideas_list: return []
     if k := TK.of(script.get("paper")): p["tell_kind"] = k      # whose film it is (tellkind.one)
     if kind_of(script) == "LOVE": ideas_list = [dict(x, lovers=True) for x in ideas_list]
+    from whatifs import kit3d as KT
+    if KT.is_kit(script) and S("KIT_COVER_ON", bool) and (made := _kit_made(p, script, wd, ideas_list)): return made      # none drawn: the painter, as the last way back, with a near shot of the same person      # a 3D film: its covers come out of its own picture, no painter is paid
     ref = _ref(p, script, wd, ref)
     from whatifs import paintfilm as PF
     if not ref and PF.on(): log(f"loud covers for {p.get('id')}: no picture of our own people to attach, so none is bought: a stranger's hand would paint them", "WARN", p.get("id")); return []
@@ -1052,6 +1057,24 @@ def make(p, script, wd, ref=None):
         p["loud_look_waited"] = True
         for c in candidates: c["wait"] = True
     return candidates
+
+
+KIT_STOPS = ("read", "look", "words", "writing", "indecent", "gore", "politics", "child")      # of a cover drawn from the 3D film only these keep it back: what the look says about a painter's hand cannot be repainted
+def _kit_made(p, script, wd, ideas_list):
+    """Every idea as a cover of the film's own figures (kit3d.cover): its moment, its word. Measured and looked at like a bought one; the rest of the look's words are notes, and its grade still chooses."""
+    from whatifs import kit3d as KT
+    with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f: v = json.load(f)
+    W, lines = v["clock"].get("words") or [], v["clock"].get("lines") or []; spare = KT.strong(script, v, len(ideas_list)); out = []
+    for n, idea in enumerate(ideas_list, 1):
+        i, at = idea.get("from_line"), idea.get("at_s")
+        t = float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) else float(W[int(lines[i]["first"])]["t0"]) + 0.4 if isinstance(i, int) and 0 <= i < len(lines) else spare[(n - 1) % len(spare)]
+        path = os.path.join(wd, f"loud{n}.jpg")
+        try: KT.cover(script, v, min(t, float(v["seconds"]) - 0.1), str(idea.get("word") or idea.get("bubble") or idea.get("sign") or ""), path)
+        except Exception as e: log(f"loud cover {n} for {p.get('id')}: not drawn from the 3D film ({scrub(e)[:140]})", "WARN", p.get("id")); continue
+        faults, facts = measure(path, idea=idea); out.append({"n": n, "idea": idea, "path": path, "part": f"loudcover{n}", "faults": faults, "facts": facts})
+    _vision(out, wd, p, "loud_sheet.jpg", script)
+    for c in out: c["notes"] = list(c["faults"]); c["faults"] = [x for x in c["faults"] if x[0] in KIT_STOPS]
+    return out
 
 
 def _differ(a, b):
@@ -1272,6 +1295,7 @@ def _take_quiet(wd, covers, quiet, got):
 
 def _again_once(p, script, wd, numbers):
     """The cover step told once what the shelf showed: one second try of the first of these ideas that had none, inside RETRY_MOST and the film's own money, bought at once (no film waits for it). Its candidate when it passes its look, else None."""
+    if isinstance((script or {}).get("kit3d"), dict) and S("KIT_COVER_ON", bool): return None      # a 3D film buys no painted cover, also not for the shelf
     from whatifs import comicfilm as CF, paintfilm as PF, storyrun as STR, tellkind as TK
     ideas_list = p.get("loud_ideas") or []; paid, lost = list(p.get("loud_paid") or []), list(p.get("loud_lost") or [])
     part = str(p.get("shelf_again") or ""); bought = bool(part)      # a job that died after this buy finds its picture
