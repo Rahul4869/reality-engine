@@ -673,7 +673,7 @@ def verdict(row, path=None):
 def _hand_due(row, now):
     """2 Jan 2027: no program puts a film up (PROGRAM_UPLOADS_ON FALSE): is the made one still to be laid on a person's card, or (twice a day) to be looked for on the channel?"""
     from whatifs import comicfilm as CF, handback as HB
-    if HB.program() or not CF._home(): return False
+    if HB.program("long") or not CF._home(): return False
     at, seen = (parse_iso(_note(row).get(k)) for k in ("hand_at", "hand_look"))
     return not _film_today(now) if not at else not seen or now - seen >= dt.timedelta(hours=12)
 
@@ -757,7 +757,7 @@ def send(row, now):
     mid = row["id"]; note = _note(row)
     if str(row.get("yt_id") or "").strip(): return {"ok": True, "did": "send", "id": mid}
     from whatifs import handback as HB
-    if not HB.program(): return _by_hand(row, note, now)
+    if not HB.program("long"): return _by_hand(row, note, now)      # it goes up as a long video: its own step
     wd = os.path.join(WORK, mid); os.makedirs(wd, exist_ok=True)
     if row.get("status") == CF.SENDING:
         vid = PUB.unheld(row["title"], parse_iso(note.get("at")))[0]

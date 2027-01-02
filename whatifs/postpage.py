@@ -164,7 +164,7 @@ def waiting(now=None):
         yt = str(r.get("yt_id") or "").strip()
         draft = bool(yt) and not s.startswith(("HELD", "FILE_HELD")) and HB.is_draft(fid, "long" if kind == "setfilm" else "short")      # a private draft waits for his Publish (handback keeps which, for both kinds)
         if kind == MK.KIND:      # the making-of has its card and its own note, no record of a hand-over
-            if yt or s != MK.MADE or not MK._note(r).get("hand_at") or HB.program(): continue
+            if yt or s != MK.MADE or not MK._note(r).get("hand_at") or HB.program("long"): continue
             h = {"word": "public", "file": r.get("file"), "state": "wait"}
         elif not draft:
             if yt or s.startswith("HELD") or h.get("state") in ("program", "done", "found"): continue
