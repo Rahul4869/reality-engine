@@ -49,7 +49,7 @@ def test_l1_the_viewers_round_is_not_had_twice_when_the_next_job_comes_back(draw
 def test_l1_shots_that_cannot_be_drawn_give_the_film_back_as_it_was_never_a_painted_one(drawn, road):
     s, t = _kitfilm(), NOW
     with pytest.raises(SF.Waits): road(drawn.p, s, drawn.job)
-    drawn.broken = {(1050, 1260)}; told = []
+    drawn.broken = {(1050, 1260)}; told = []; os.makedirs(drawn.wd("x"))
     for _n in range(5):
         t += dt.timedelta(hours=3); [KT.part("SC1", k, t) for k in range(KT.MACHINES)]; s = json.loads(drawn.kept["script"][0]["script.json"])
         if "kit3d_was" not in s: break
