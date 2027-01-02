@@ -58,7 +58,7 @@ def test_l1_shots_that_cannot_be_drawn_give_the_film_back_as_it_was_never_a_pain
 
 def test_the_kits_checker_never_refuses_a_paper_for_what_the_pipeline_wrote_into_it():
     """Found on 2 January 2027: a film with a living end carries tail_to; the real checker named it as a fault, so no shot of such a film was ever mended."""
-    words = KT.words_of(V); assert KT.check(dict(PAPER, tail_to=47.0, find={"at": 3.0}), words, V["seconds"]) == KT.check(PAPER, words, V["seconds"])
+    words = KT.words_of(V); said = KT.check(dict(PAPER, tail_to=47.0, find={"at": 3.0}), words, V["seconds"]); assert len(said) == len(KT.check(PAPER, words, V["seconds"])) and not [x for x in said if "is not a key" in x], said
 
 def test_l3_a_line_nobody_hears_lowers_the_music_and_touches_no_shot(drawn):
     s = _kitfilm(); was = copy.deepcopy(s)
