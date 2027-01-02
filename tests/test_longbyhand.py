@@ -403,11 +403,12 @@ def test_four_films_by_hand_with_figures_open_one_trial(setting):
     assert HB.long_daily(NOW + H(24)) == "draft" and core.S("LONG_BY_HAND") == "public"
 
 
-def test_the_trial_film_goes_up_by_the_program_with_no_card(road, channel, setting):
+def test_the_trial_film_goes_up_as_a_private_draft_and_a_card_asks_a_person_to_publish_it(road, channel, setting):      # AG8 (2 Jan 2027): between by hand and by program stands the draft
     setting("LONG_BY_HAND", "public")
     for i in range(4): film(i, 100, ago=40 - i)
     HB.long_daily(NOW); r = CF.run(NOW); fid = r["id"]
-    assert [u[0] for u in road.up] == ["public"] and row(fid)["status"] == "POSTED" and cards() == [] and state()["film"] == fid
+    assert [u[0] for u in road.up] == ["private"] and row(fid)["status"].startswith("PRIVATE (draft") and state()["film"] == fid
+    assert len(cards()) == 1 and "set Visibility to Public" in cards()[0]["text"]
 
 
 def judged(views, setting, covered=7):
