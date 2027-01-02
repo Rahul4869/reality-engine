@@ -4,7 +4,7 @@
 from __future__ import annotations
 import contextlib
 import difflib, hashlib, json, os, re
-from whatifs import badrule as BR, comicwrite as CW, firsttry as FT, storymix as MX, tellkind as TK, wordcheck as WC
+from whatifs import badrule as BR, calls as CALL, comicwrite as CW, firsttry as FT, storymix as MX, tellkind as TK, wordcheck as WC
 from whatifs.core import S, log, scrub
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
@@ -48,7 +48,7 @@ The narrator was there and lives it again: the line where his feeling turns says
 The greatest deed of this act lands alone: the line that leads up to it has "hold": 0.7, the line it lands on "strike": true; two or three in an act, where the telling itself takes breath, never more.
 Every line has its place, and one stretch of 20 to 45 seconds stays in at most two places, opens strong and ends on a turn.
 A line that states a true fact of the real world (a number, a date, a law of nature), never what the story itself invents, has "fact": true and "source": where it is written.
-Answer ONLY with this JSON: {"lines": [lines in THE FORM OF A LINE, each also with "goes_on" where it is so], "chapters": [{"name": "a joke that never tells the end", "line": index of its first line in THIS act}, three or four]}
+""" + CALL.ASK + """Answer ONLY with this JSON: {"lines": [lines in THE FORM OF A LINE, each also with "goes_on" where it is so], "chapters": [{"name": "a joke that never tells the end", "line": index of its first line in THIS act}, three or four]}
 """
 
 def on(): return S("TELLING_ON", bool)

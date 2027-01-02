@@ -608,7 +608,8 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
                         most_unit=CF.voice_inr(sec - float(silent_s or 0), voice_cheap, most=True)))
     from whatifs import reelclose as RC, storymix as MX
     if MX.on(): L.append(_step_line("voice_reels", "the lines that close its planned reels, spoken after the film's last piece: four lines of 8 to 14 words, for every second film", 1, CF.voice_inr(RC.secs(), voice_cheap), "tts", "storyvoice.speak", most_unit=CF.voice_inr(RC.secs(most=True), voice_cheap, most=True)))
-    from whatifs import voiceear as EAR
+    from whatifs import calls as CALL, voiceear as EAR
+    L.append(_step_line("voice_calls", "who calls in the story, in words and in a voice of his own: one call of two to four words in a usual film, three at most, none where nobody calls", 1, CF.voice_inr(CALL.secs(), voice_cheap), "tts", "storyvoice.speak", most_unit=CF.voice_inr(CALL.secs(most=True), voice_cheap, most=True)))
     if EAR.on(): L.append(_step_line("voice_ear", "one ear hears the whole voice beside its lines before a picture is paid; at most three passages are spoken once more and both takes compared", 1, min(EAR.most_inr(), EAR.hearing_inr(sec, int(sec * EAR.LETTERS_S))),
                                      "ai_writing", "models.ask_video", most_unit=EAR.most_inr()))      # 1 Jan 2027: it was bought and stood in no estimate
     pic = CF.picture_inr()
