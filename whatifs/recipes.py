@@ -23,8 +23,9 @@ WIDE_ASP = WIDE_SIZE[0] / WIDE_SIZE[1]
 TALL_ASP = TALL_SIZE[0] / TALL_SIZE[1]
 
 SHOT_MIN_S = 0.7
-SHOT_MAX_S = 3.2
-QUIET_LAST_MAX_S = 4.0
+SHOT_MAX_S, BARE_MAX_S = 4.5, 3.2      # a shot may stand so long where the scene's deed falls in it or the picture is what is revealed; where nothing new is shown, no longer than before (2 Jan 2027: every shot over 2.5 s was told in two, and a quarter of a film's shots lasted 1.8 s)
+QUIET_LAST_MAX_S = 4.5
+TALL_MAX_S = 3.2      # on the phone no longer than before
 SIZE_DIFF_MIN = 1.35
 CENTER_DIFF_MIN = 0.25
 
@@ -452,7 +453,7 @@ def _act_breathe(h, s=0.025, f=0.28, phase=0.0):
     bx = round(x, 4)
     by = round(_clamp(y + r * 2.1, 0.05, 0.96), 4)
     br = round(_clamp(r * 1.4, 0.05, 0.22), 4)
-    return {"k": "size", "at": [bx, by], "r": br, "s": round(s, 4), "w": ["swing", round(f, 3), round(phase, 3)]}
+    return {"k": "size", "at": [bx, by], "r": br, "s": round(_clamp(s, 0.0, 0.025), 4), "w": ["swing", round(f, 3), round(phase, 3)]}
 
 
 def _act_pull(pt, r, dx, dy, w, core=0.55):
@@ -1121,95 +1122,64 @@ def _place_lights(places, col=COL_WARM, a=0.32, fl=0.35):
 CALM_MIN_S = 1.15      # a calm scene is not chopped: its shots stand so long at least
 
 
-def _timing_plan(secs, weights, lands, quiet=False, deed=None, fewest=2):
-    """Split secs into shot durations obeying Law 1 and aligning a cut/frame to lands (Law 7)."""
+BEAT_S = 1.0           # no cut of a second thing lies nearer to another cut than this
+ANSWER_S, ANSWERS = 5.0, 60      # of the scenes so long in which something happens, so many of 100 get one look more, at a pause: who sees it, or whom it comes to
+HOLD_S = (3.0, 4.0)    # so long one picture stands at a reveal and right after the greatest line
+
+
+def _starts(words):
+    """[(second a word begins, how good a cut before it is)]: a sentence's end, a comma and a silence are better than the middle of a phrase."""
+    num = lambda w, *names: next((float(w[k]) for k in names if _is_num(w.get(k))), None)
+    W = sorted((num(w, "s", "t", "start"), num(w, "e", "end"), str(w.get("w") or w.get("word") or "").rstrip("\"')")) for w in words or () if isinstance(w, dict) and num(w, "s", "t", "start") is not None)
+    return [(b[0], (1.2 if a[2].endswith((".", "!", "?")) else 0.7 if a[2].endswith((",", ";", ":")) else 0.0) + min(0.5, max(0.0, b[0] - a[1]) if a[1] is not None else 0.0)) for a, b in zip(W, W[1:])]
+
+
+def _beats(heads, lands, turns, named, starts, secs):
+    """The seconds at which the words have a second thing to show: the deed falls, another one speaks, they turn to somebody else, a thing is named. The deed comes first."""
+    out, who = [], None
+    for a, _b, w in sorted((float(a), float(b), h["who"]) for h in heads for a, b in h.get("speaks") or () if min(float(b), secs) - a > 0.15):
+        if w != who:
+            out.append(a)
+        who = w
+    near = lambda t: min((s for s, _g in starts if abs(s - t) <= 0.3), key=lambda s: abs(s - t), default=t)      # the reader's seconds are not as exact as the words'
+    return ([float(lands)] if lands is not None else []) + sorted(near(t) for t in [*out, *turns, *named] if t is not None)
+
+
+def _timing_plan(secs, beats=(), lands=None, starts=(), quiet=False, fewest=1, most=4, cap=SHOT_MAX_S, reveal=False, seed=""):
+    """(the seconds of each shot, which of them holds the landing). A cut falls one picture before the word that brings a second thing (_beats); a shot with one thing stays whole up to `cap`, and a longer one is parted unevenly where the voice pauses."""
     secs = max(0.1, float(secs))
-    if secs < 2.0 * SHOT_MIN_S:
-        return [round(secs, 4)], (0 if lands is not None else None)
-
-    last_max = QUIET_LAST_MAX_S if quiet else SHOT_MAX_S
-    n_min = 1
-    while (n_min - 1) * SHOT_MAX_S + last_max < secs - 1e-6:
-        n_min += 1
-    n_max = max(n_min, int(math.floor(secs / (CALM_MIN_S if quiet else SHOT_MIN_S) + 1e-6)))
-    want_n = max(fewest, min(4, len(weights)))
-    n = max(n_min, min(n_max, want_n))
-    if n < fewest and n_max >= fewest:
-        n = fewest
-
-    ws = list(weights[:n])
-    while len(ws) < n:
-        ws.append(ws[-1] if ws else 1.0)
-    wsum = sum(max(0.1, x) for x in ws)
-    durs = [secs * (max(0.1, x) / wsum) for x in ws]
-    caps = [SHOT_MAX_S] * (n - 1) + [last_max]
-
-    # Project onto [SHOT_MIN_S, caps[i]] preserving total sum
-    for _ in range(16):
-        fixed = [False] * n
-        changed = False
-        for i in range(n):
-            if durs[i] < SHOT_MIN_S:
-                durs[i] = SHOT_MIN_S
-                fixed[i] = True
-                changed = True
-            elif durs[i] > caps[i]:
-                durs[i] = caps[i]
-                fixed[i] = True
-                changed = True
-        rem = secs - sum(durs)
-        free = [i for i in range(n) if not fixed[i] and ((rem > 0 and durs[i] < caps[i] - 1e-6) or (rem < 0 and durs[i] > SHOT_MIN_S + 1e-6))]
-        if abs(rem) < 1e-5 or not free:
-            if abs(rem) >= 1e-5:
-                for i in range(n):
-                    room = (caps[i] - durs[i]) if rem > 0 else (durs[i] - SHOT_MIN_S)
-                    step = min(abs(rem), room) * (1 if rem > 0 else -1)
-                    durs[i] += step
-                    rem -= step
-            break
-        for i in free:
-            durs[i] += rem / len(free)
-        if not changed and abs(rem) < 1e-5:
-            break
-
-    # Align a shot start to at most 2 frames before lands when feasible
-    land_idx = None
-    if lands is not None:
-        t_land = _snap_t(_clamp(lands, 0.0, max(0.0, secs - 0.05)))
-        starts = [0.0]
-        for d in durs[:-1]:
-            starts.append(starts[-1] + d)
-        # Try placing cut i at t_land - 1 frame if it keeps neighbouring shots within Law 1
-        target_cut = max(0.0, t_land - 1.0 / FPS)
-        best_i = min(range(1, n), key=lambda i: abs(starts[i] - target_cut)) if n > 1 else None
-        if deed is not None and 0 < deed < n:      # the shot of the deed itself begins on its word, the others share what is left
-            before = [d * target_cut / max(1e-6, starts[deed]) for d in durs[:deed]]
-            after = [d * (secs - target_cut) / max(1e-6, secs - starts[deed]) for d in durs[deed:]]
-            if all(SHOT_MIN_S <= d <= c for d, c in zip(before + after, caps)):
-                durs = before + after
-                best_i = None
-        if best_i is not None and abs(starts[best_i] - target_cut) <= 1.1:
-            delta = target_cut - starts[best_i]
-            if (SHOT_MIN_S <= durs[best_i - 1] + delta <= caps[best_i - 1]) and (SHOT_MIN_S <= durs[best_i] - delta <= caps[best_i]):
-                durs[best_i - 1] += delta
-                durs[best_i] -= delta
-        # Snap cut points to frame boundaries (still keeping bounds)
-        starts = [0.0]
-        for d in durs[:-1]:
-            starts.append(_snap_t(starts[-1] + d))
-        durs = [starts[i + 1] - starts[i] for i in range(n - 1)] + [secs - starts[-1]]
-        for i in range(n):
-            if durs[i] < SHOT_MIN_S or durs[i] > caps[i]:
-                starts = [0.0]
-                for d in durs[:-1]:
-                    starts.append(starts[-1] + d)
+    least = CALM_MIN_S if quiet else BEAT_S
+    cuts = []
+    most_s = lambda a, b: cap if reveal or lands is not None and a - 1e-6 <= lands < b else min(cap, BARE_MAX_S)
+    before = lambda t: _snap_t(max(0.0, t - 1.0 / FPS))
+    if secs >= 2.0 * SHOT_MIN_S:
+        if reveal:      # the picture that is revealed stands: nothing cuts it but the word it comes on, and only where it then stands long enough
+            beats = [t for t in beats[:1] if t == lands and HOLD_S[0] <= secs - t <= cap]
+            if not beats and secs > cap:
+                beats = [_parted(0.0, secs, secs - sum(HOLD_S) / 2, secs - HOLD_S[1], secs - HOLD_S[0], starts)]
+        room = min(most - 1, 1 if secs <= cap + 1e-6 else 2 if secs <= 1.5 * cap else 3)
+        for t in map(before, beats):
+            if len(cuts) < room and all(abs(t - c) >= least - 1e-6 for c in (0.0, secs, *cuts)):
+                cuts = sorted([*cuts, t])
+        for _ in range(8):
+            ends = [0.0, *cuts, secs]
+            _, long, i = max((b - a - most_s(a, b), b - a, -n) for n, (a, b) in enumerate(zip(ends, ends[1:]))); over = _ > 1e-6
+            again = len(cuts) == 1 < most - 1 and beats and not reveal and not quiet and secs >= ANSWER_S and long >= 2.4 * least and _seed_int(f"{seed}answer") % 100 < ANSWERS
+            if not over and len(cuts) + 1 >= fewest and not again or long < 2.0 * SHOT_MIN_S:
                 break
-        # Find shot containing t_land
-        land_idx = 0
-        for i in range(n):
-            if starts[i] <= t_land + 1e-6:
-                land_idx = i
-    return [round(d, 4) for d in durs], land_idx
+            a, b = ends[-i], ends[-i + 1]; top = most_s(a, b)
+            share = 0.38 if _seed_int(f"{seed}{len(cuts)}") % 2 else 0.62      # never two equal halves
+            edge = min(least, long / 2.0 - 0.02)
+            cuts = sorted([*cuts, _parted(a, b, a + share * long, max(a + edge, b - top if long <= 2 * top else 0.0), min(b - edge, a + top), starts)])
+    ends = [0.0, *cuts, secs]
+    at = None if lands is None else max(i for i, c in enumerate(ends[:-1]) if c <= _snap_t(_clamp(lands, 0.0, max(0.0, secs - 0.05))) + 1e-6)
+    return [round(b - a, 4) for a, b in zip(ends, ends[1:])], at
+
+
+def _parted(a, b, want, lo, hi, starts):
+    """Where a stretch is parted: before the word nearest to `want` that follows a pause, else before any word, else just there."""
+    ok = [(abs(t - want) - good, t) for t, good in starts if lo - 1e-6 <= t - 1.0 / FPS <= hi + 1e-6]
+    return _snap_t(_clamp(min(ok)[1] - 1.0 / FPS if ok else want, lo, hi))
 
 
 # ------------------------------------------------------------------ 29 distilled recipes
@@ -1956,7 +1926,7 @@ def plain(places_or_none, secs, seed, tall=False):
         _shot(_near_cam(fp, 1.46, 1.74, -1.0 if r.random() < 0.5 else 1.0), acts, air + [_fx_glow(fp, 0.16, COL_GOLD, 0.32, fl=0.3)], hand=0.35, dir_hint="in"),
         _shot(_wide_cam(1.08, 1.0, alt_x, alt_y, 0.5, 0.5), acts, air + [_fx_shade(0.0, max(0.8, secs), 0.22)], hand=0.3, dir_hint="out"),
     ]
-    return _finalize_shots(raw, p, secs, None, seed, tall, quiet=True)
+    return _finalize_shots(raw, p, secs, None, seed, tall, quiet=True, fewest=min(len(raw), max(1, int(secs / CALM_MIN_S))))
 
 
 # ------------------------------------------------------------------ answer parsing & mending
@@ -2383,7 +2353,7 @@ def _body_acts(places, asp, t, dur, main, seed, z=1.7):
         at, r = _circle_of(h, asp)
         whole = {"head": [*h["at"], h["r"]], "core": 0.68}      # a whole body takes its head along
         if not main:
-            out.append(_act_breathe(h, s=0.045, f=0.4, phase=_seed_int(seed) % 3))      # it breathes; it does not bob
+            out.append(_act_breathe(h, s=0.02, f=0.4, phase=_seed_int(seed) % 3))      # calm breath, no rubber swell
         elif d["how"] == "hold":
             out.append({**_act_pull(at, r, 0.0, 0.34 * far * h["r"] * asp, ["go", t - 0.02, t + 0.16, "back"]), **whole})
             if d["hand"] and d["hand"][1] < h["at"][1]:      # the weight above him comes down with the blow
@@ -2406,7 +2376,7 @@ def _body_acts(places, asp, t, dur, main, seed, z=1.7):
         else:
             out.append(hand(["swing", 0.55, 0.0], 0.35))
     elif h:
-        b = _act_breathe(h, s=0.055 if main else 0.035, f=0.42)
+        b = _act_breathe(h, s=0.025 if main else 0.018, f=0.42)
         out.append(b)
     if main:      # cloth and hair come after it, and come back
         near = [q for q in places["hangs"] if h is None or math.hypot(q[0] - h["at"][0], (q[1] - h["at"][1]) / asp) < 6 * h["r"]]
@@ -2982,6 +2952,9 @@ def _vary(shots, heads, asp, keep_first=False, before=()):
             shots[best[0]]["cam"] = best[1]
 
 
+WAY_S = 2.0      # 2 Jan 2027: a shot that stands longer goes no farther than one of so many seconds: else it ends too near a big head, or on the view another shot of the scene has
+
+
 def _going(shots, secs, places, asp, z_max, quiet):
     """The camera is always on its way, never so slow that the picture stands and never so fast that nobody can read it. A way that would cut a head, or show the cut before or after it as the same view, is not taken."""
     heads, least = places["heads"], 0.6 if quiet else 1.0
@@ -2994,17 +2967,20 @@ def _going(shots, secs, places, asp, z_max, quiet):
         a, b = cam
         before, after = shots[i - 1]["cam"][-1] if i else None, shots[i + 1]["cam"][0] if i + 1 < len(shots) else None
         ok = lambda p, q: not any(_cut_heads_count(k, heads, asp) or _headless(k, heads, asp) for k in (p, q)) and whole(q) >= whole(b) and whole(p) >= whole(a) and (before is None or _differs(before, p)) and (after is None or _differs(q, after)) and max(_faceless(p, places.get("crowd")), _faceless(q, places.get("crowd"))) <= max(_faceless(a, places.get("crowd")), _faceless(b, places.get("crowd"))) and _stray([p, q], places, asp) <= _stray(cam, places, asp)
-        now = pace(a, b, n)
-        if now < least:
-            far = math.exp(0.13 * least * n)
-            side = 0.10 * least * n / a[3]
+        other = shots[0]["cam"] if i and i + 1 == len(shots) else shots[-1]["cam"] if i == 0 and len(shots) > 1 else None
+        again = lambda w: bool(other) and (_again(w, other) if i else _again(other, w))      # the last shot is never the first one again
+        now, m_s = pace(a, b, n), min(n, WAY_S)
+        if pace(a, b, m_s) < least:
+            now = pace(a, b, m_s)
+            far = math.exp(0.13 * least * m_s)
+            side = 0.10 * least * m_s / a[3]
             sign = 1 if b[3] >= a[3] else -1
             ways = [(a, [b[0], b[1], b[2], a[3] * far ** m, *b[4:]]) for m in (sign, -sign)] + [([a[0], a[1], a[2], b[3] / far ** sign, *a[4:]], b)] + [(a, [b[0], a[1] + d * side, a[2], *b[3:]]) for d in (1, -1)] + [(a, [b[0], a[1], a[2] + d * side, *b[3:]]) for d in (-1, 1)]
             z, h0, h1 = a[3] * far, 0.5 / a[3], 0.5 / (a[3] * far)
             ways += [(a, [b[0], a[1] + dx * (h0 - h1), a[2] + dy * (h0 - h1), z, *b[4:]]) for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0), (-1, -1), (1, -1), (-1, 1), (1, 1))]      # nearer along an edge, where somebody stands there
             ways = [[_clamp_cam_key(list(k), asp, z_max) for k in w] for w in ways]
-            best = max((w for w in ways if ok(*w)), key=lambda w: min(least, pace(*w, n)), default=None)
-            if best and pace(*best, n) > now + 0.1:
+            best = max((w for w in ways if ok(*w) and (again((a, b)) or not again(w))), key=lambda w: min(least, pace(*w, m_s)), default=None)
+            if best and pace(*best, m_s) > now + 0.1:
                 s["cam"] = best
         elif now > 2.6:
             f = 2.6 / now
@@ -3142,38 +3118,26 @@ RINGLESS = frozenset(("disbelief", "crowd_reacts", "fear_dark", "reveal_behind",
 FACE_GLOW = 0.5      # a light laid on a face has so much of its strength: more, and the face is washed out
 
 
-LONG_S, SHOTS_MOST = 2.5, 4      # a shot that stands longer is told in two, as film one does (1.76 s a shot)
+SHOTS_MOST = 4
+REVEAL_RECIPES = frozenset(("reveal_behind", "thing_found", "arrival", "towering", "last_look"))      # one picture stands at them
 
 
-def _split_long(pool, durs, heads, lands, land_idx):
-    """Every too long shot becomes two: the same, then somebody else from near (or the whole again where nobody else is)."""
-    i = 0
-    while i < len(durs) and len(durs) < SHOTS_MOST:
-        at = sum(durs[:i])
-        half = _snap_t(at + durs[i] * 0.52) - at
-        here = lands is not None and i == land_idx and lands - at > half - 0.1
-        if durs[i] <= LONG_S or min(half, durs[i] - half) < SHOT_MIN_S or here or pool[i].get("to"):
-            i += 1
-            continue
-        old = pool[i]
-        near = min(float(k[3]) for k in old["cam"]) >= 1.35
-        f = old.get("_focus_head")
-        others = [h for h in heads if f is None or h["who"] != f["who"]]
-        if near and f is None and heads and i == 0:
-            others = heads[1:]      # the first one is shown by the shot itself
-        new = copy.deepcopy(old)
-        if others:
-            h = others[0]
-            new["cam"], new["_focus_head"] = _near_cam(h["at"], 1.62, 1.46), h
-        elif near:
-            new["cam"], new["_focus_head"] = _wide_cam(1.08, 1.0), None
-        else:
-            new["cam"] = _opposite_cam(new["cam"])
-        new["hits"], new["rumble"], new["whip"], new["_mark_kind"] = [], [], 0, None
-        new["fx"] = [x for x in new["fx"] if x.get("k") not in ("flash", "ring", "burst", "lines", "bolt")]
-        pool.insert(i + 1, new)
-        durs[i:i + 1] = [round(half, 4), round(durs[i] - half, 4)]
-        i += 2
+def _another(old, heads, first):
+    """One shot more than the recipe has: the same picture, but somebody else from near (or the whole again where nobody else is), and nothing of the deed."""
+    near, f = min(float(k[3]) for k in old["cam"]) >= 1.35, old.get("_focus_head")
+    others = [h for h in heads if f is None or h["who"] != f["who"]]
+    if near and f is None and heads and first:
+        others = heads[1:]      # the first one is shown by the shot itself
+    new = copy.deepcopy(old)
+    if others:
+        new["cam"], new["_focus_head"] = _near_cam(others[0]["at"], 1.62, 1.46), others[0]
+    elif near:
+        new["cam"], new["_focus_head"] = _wide_cam(1.08, 1.0), None
+    else:
+        new["cam"] = _opposite_cam(new["cam"])
+    new["hits"], new["rumble"], new["whip"], new["_mark_kind"], new["to"] = [], [], 0, None, None
+    new["fx"] = [x for x in new["fx"] if x.get("k") not in ("flash", "ring", "burst", "lines", "bolt")]
+    return new
 
 
 EYE_GLOW = 0.3
@@ -3192,7 +3156,7 @@ def _small_glow(f, places, asp):
     return f
 
 
-def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=False, last_dirs=(), loud=False, even=None, fewest=2):
+def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=False, last_dirs=(), loud=False, even=None, fewest=2, most=SHOTS_MOST, reveal=False, beats=(), starts=()):
     """Apply all 10 laws to a recipe's draft shots and emit contract shots + marks."""
     asp = _asp(tall)
     z_max = _z_max(places, tall)
@@ -3200,25 +3164,16 @@ def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=Fals
     r = _rng(seed, "finalize")
 
     # Decide durations obeying Law 1 and Law 7
-    weights = []
-    for sh in raw_shots:
-        d = sh.get("_dur_w")
-        weights.append(float(d) if _is_num(d) else 1.0)
     marked = next((i for i, sh in enumerate(raw_shots) if sh.get("_mark_kind") in MARK_KINDS), None) if not quiet else None
-    durs, land_idx = _timing_plan(secs, weights, lands, quiet=quiet, deed=marked, fewest=fewest)
+    durs, land_idx = _timing_plan(secs, beats, lands, starts, quiet, fewest, most, TALL_MAX_S if tall else SHOT_MAX_S, reveal, seed)
 
     # Match shot list length to durs
     pool = [copy.deepcopy(x) for x in raw_shots] if raw_shots else [_shot(_wide_cam())]
     while len(pool) < len(durs):
-        src = copy.deepcopy(pool[-1])
-        src["cam"] = _opposite_cam(src["cam"])
-        pool.append(src)
-    if marked is not None and land_idx is not None and marked != land_idx and land_idx < len(durs):
+        pool.append(_another(pool[-1], heads, len(pool) == 1))
+    if marked is not None and land_idx is not None and marked != land_idx and marked < len(pool):
         pool[marked], pool[land_idx] = pool[land_idx], pool[marked]      # the word comes in another shot: the deed's shot goes there
     pool = pool[:len(durs)]
-    _split_long(pool, durs, heads, lands, land_idx)
-    if land_idx is not None and lands is not None:
-        land_idx = max(i for i in range(len(durs)) if sum(durs[:i]) <= _snap_t(lands) + 1e-6)
 
     starts = []
     acc = 0.0
@@ -3538,7 +3493,69 @@ def _bare_picture(shots, scene, air):
 
 
 # ------------------------------------------------------------------ public API: plan()
-def plan(scene, answer, last=(), last_dirs=()):
+SAME_SIZE = 4.0 / 3.0      # two sizes of a face nearer together than this are one size
+
+
+def shot_look(shot, heads, asp, view=""):
+    """(how large, on which side, which way the camera goes): the largest face in view, and where nobody is, the picture itself and the side its scene is seen from."""
+    k, cam = _mid(shot["cam"]), shot["cam"]
+    main = max((h for h in heads or () if _head_state(k[1], k[2], k[3], h, asp)[0] != "out"), key=lambda h: h["r"], default=None)
+    if main is None:
+        return round(k[3], 4), next((s for s in ("left", "right", "high", "low") if s in str(view or "").casefold()), "center"), cam_direction(cam)
+    x = (main["at"][0] - k[1]) * k[3] + 0.5
+    return round(main["r"] * k[3] * asp, 4), "left" if x < 0.44 else "right" if x > 0.56 else "center", cam_direction(cam)
+
+
+def alike(a, b):
+    """Are two neighbouring shots alike in all three: size of face, side, way of the camera?"""
+    return max(a[0], b[0]) <= min(a[0], b[0]) * SAME_SIZE + 1e-6 and a[1:] == b[1:]
+
+
+def flat(looks):
+    """Five shots in a row of which no two differ in size by more than a third."""
+    return len(looks) >= 5 and max(x[0] for x in looks[-5:]) <= min(x[0] for x in looks[-5:]) * SAME_SIZE + 1e-6
+
+
+def vary_row(shots, heads, asp, z_max, row=(), view="", hands=(), before=()):
+    """No two neighbouring shots of a film are alike, and of five in a row two differ in size by more than a third. row = the looks of the shots before these (shot_look). Only the camera changes, and only to a view that cuts
+    nobody, keeps whoever is looked at and the hand that acts, and still differs from the shots beside it; where there is none, the shot stays as it is."""
+    look = lambda c: shot_look({"cam": c}, heads, asp, view)
+    whole = lambda k: {h["who"] for h in heads if _head_state(k[1], k[2], k[3], h, asp)[0] == "whole"}
+    size = lambda c, m: [_clamp_cam_key([k[0], k[1], k[2], _clamp(k[3] * m, Z_MIN, z_max), *k[4:]], asp, z_max) for k in c]
+    row, far = list(row)[-4:], len(list(row)[-4:])
+
+    def bad(i, c):
+        L = [*row, *(look(c if n == i else q["cam"]) for n, q in enumerate(shots[:i + 2]))]
+        at = far + i
+        return 2 * sum(alike(a, b) for a, b in zip(L[max(0, at - 1):at], L[at:at + 1])) + flat(L[:at + 1]), 2 * sum(alike(a, b) for a, b in zip(L[at:at + 1], L[at + 1:at + 2])) + flat(L[:at + 2])
+
+    def mend(i, cost):
+        s = shots[i]; cam = s["cam"]
+        if not cost(cam) or s.get("whip") or any(f.get("k") == "gauge" for f in s.get("fx") or ()): return
+        last, after = shots[i - 1]["cam"][-1] if i else None, shots[i + 1]["cam"][0] if i + 1 < len(shots) else None
+        main = max((h for h in heads if all(h["who"] in whole(k) for k in (cam[0], cam[-1]))), key=lambda h: h["r"], default=None)
+        held = [q for q in hands if all(_in_view(k, q, 0.5 * q[2], asp) for k in (cam[0], cam[-1]))]
+        cuts = max(_cut_heads_count(k, heads, asp) for k in (cam[0], cam[-1]))
+        twice = lambda c: len(shots) > 1 and i in (0, len(shots) - 1) and _again(c if i else shots[-1]["cam"], shots[0]["cam"] if i else c)
+        was = twice(cam)
+        ways = lambda c: [*before][-2:] + [cam_direction(c if n == i else q["cam"]) for n, q in enumerate(shots)]
+        three = lambda c: any(len(set(w)) == 1 for w in zip(ways(c), ways(c)[1:], ways(c)[2:]))
+        ok = lambda c: (max(_cut_heads_count(k, heads, asp) for k in (c[0], c[-1])) <= cuts and not any(_headless(k, heads, asp) for k in (c[0], c[-1])) and (main is None or all(main["who"] in whole(k) for k in (c[0], c[-1])))
+                        and all(_in_view(k, q, 0.5 * q[2], asp) for q in held for k in (c[0], c[-1])) and (last is None or _differs(last, c[0])) and (after is None or _differs(c[-1], after)) and not three(c)
+                        and (was or not twice(c)))
+        turned = [_opposite_cam(cam), *(_shift_cam_dir(cam, d, asp, z_max) for d in ("out", "in", "left", "right", "up", "down") if d != cam_direction(cam)), [cam[0], [1.0, *cam[0][1:]]]]
+        aside = [[_clamp_cam_key([k[0], k[1] + d / k[3], *k[2:]], asp, z_max) for k in cam] for d in (-0.18, 0.18)]
+        sized = [size(c, m) for m in (1.42, 0.74, 0.7, 1.65, 0.58, 2.0, 0.5) for c in (cam, *turned[:-1], *aside)]
+        best = min((c for c in [*turned, *aside, *sized] if ok(c)), key=cost, default=cam)
+        if cost(best) < cost(cam): s["cam"] = best
+
+    for i in range(len(shots)):
+        mend(i, lambda c: bad(i, c)[0])
+        if i and bad(i, shots[i]["cam"])[0]: mend(i - 1, lambda c: sum(bad(i - 1, c)))      # this one cannot: the one before it
+    return [*row, *(look(s["cam"]) for s in shots)][-4:]
+
+
+def plan(scene, answer, last=(), last_dirs=(), row=()):
     """Build the OWN_MOVE contract JSON for one scene with all laws enforced."""
     sc = scene if isinstance(scene, dict) else {"scene": str(scene or "s001"), "secs": 4.0}
     sid = str(sc.get("scene") or sc.get("id") or "s001")
@@ -3603,19 +3620,19 @@ def plan(scene, answer, last=(), last_dirs=()):
         raw_shots = RECIPES[recipe_name](places, secs, lands, sid, tall, variant=variant)
         recipe_used = recipe_name
 
-    # If a second painting exists for a transition shot, attach it safely
-    if pic2 and len(raw_shots) >= 2 and raw_shots[1].get("to") is None:
-        raw_shots[1]["to"] = {"pic": pic2, "t": 0.1, "dur": 0.55, "how": "ring", "at": _focus_pt(places)}
-
     if recipe_used in RINGLESS:
         for s in raw_shots:
             s["fx"] = [f for f in s.get("fx") or [] if f.get("k") != "ring"]
 
     quiet = recipe_name in QUIET_RECIPES
     even = _even(sc.get("image"))
-    final = lambda raw: _finalize_shots(raw, places, secs, lands, sid, tall=tall, quiet=quiet, last_dirs=last_dirs, loud=recipe_used in LOUD, even=even, fewest=min(2, len(raw)))
+    starts = _starts(sc.get("words"))
+    named = [_resolve_land_sec({"words": sc.get("words")}, {"land": (ans.get(k) or {}).get("word")}, secs) for k in ("shows", "great", "runs") if (ans.get(k) or {}).get("word")]
+    beats = _beats(places["heads"], lands, [t for t, _who in turns], named, starts, secs)
+    reveal = recipe_used in REVEAL_RECIPES or bool(sc.get("after_great"))
+    final = lambda raw, most=SHOTS_MOST: _finalize_shots(raw, places, secs, lands, sid, tall=tall, quiet=quiet, last_dirs=last_dirs, loud=recipe_used in LOUD, even=even, fewest=1 if places["heads"] else min(2, len(raw), most), most=most, reveal=reveal, beats=beats, starts=starts)
     shots, marks = final(raw_shots)
-    while tall and len(shots) > 1 and secs <= SHOT_MAX_S * (len(shots) - 1):      # a narrow picture has few views: a cut that shows the same one again is no cut, the shot before it runs on
+    while tall and len(shots) > 1 and secs <= TALL_MAX_S * (len(shots) - 1):      # a narrow picture has few views: a cut that shows the same one again is no cut, the shot before it runs on
         twin = next((i for i in range(1, len(shots)) if not _differs(shots[i - 1]["cam"][-1], shots[i]["cam"][0])), None)
         if twin is None:
             break
@@ -3623,7 +3640,7 @@ def plan(scene, answer, last=(), last_dirs=()):
         raw_shots.pop(twin - 1 if twin < len(raw_shots) and raw_shots[twin].get("_mark_kind") in MARK_KINDS else min(twin, len(raw_shots) - 1))
         if not raw_shots:
             break
-        shots, marks = final(raw_shots)
+        shots, marks = final(raw_shots, len(shots) - 1)
     _great_deeds(shots, secs, places, ans, sc.get("words"), _asp(tall), min(NEAR_MAX, _z_max(places, tall)), sid)
     _going(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), quiet)
     _crowns(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)))
@@ -3631,6 +3648,7 @@ def plan(scene, answer, last=(), last_dirs=()):
     stands = _alive(shots, secs, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), HOLD_MOST_TALL if tall else HOLD_MOST, HAPPENS_TALL if tall else HAPPENS, ans.get("air") or "", sid)
     _close_face(shots, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), ans.get("recipe") or recipe_used)      # what is done, also where it is told as something else
     _vary(shots, places["heads"], _asp(tall), before=last_dirs or ())
+    vary_row(shots, places["heads"], _asp(tall), min(NEAR_MAX, _z_max(places, tall)), row, sc.get("view"), [d["hand"] for d in places["does"] if d.get("hand")], last_dirs or ())
     _dims(shots, secs, places, _asp(tall))
     _reasons(shots, secs, places["heads"], lands)
     _says(shots, secs, places["heads"])
@@ -3638,6 +3656,12 @@ def plan(scene, answer, last=(), last_dirs=()):
     _throws(shots, places, _asp(tall))
     _dressed(shots, secs, places, ans.get("air"), quiet, sid, _asp(tall))
     if not effects_on(): _bare_picture(shots, sc, ans.get("air"))
+
+    if pic2:      # the second painted pose comes in one picture on the deed: no ring, no wipe, no fade, no shake
+        t = _snap_t(_clamp(lands if lands is not None else secs / 2, 0.0, max(0.0, secs - 0.5)))
+        s = max((s for s in shots if s["at"] <= t + 1e-6), key=lambda s: s["at"])
+        s["to"] = {"pic": pic2, "t": round(t - s["at"], 4), "dur": 0.01, "how": "now"}
+        s["hits"], s["rumble"], s["whip"], s["fx"] = [], [], 0, [f for f in s["fx"] if f.get("k") != "ring"]
 
     heads_out = [
         {
@@ -3670,5 +3694,5 @@ __all__ = [
     "FOLD_MIN", "ACT_MIN_SHARE", "BLINK_HEAD_MIN_H", "BLINK_MIN_S", "BLINK_MAX_S",
     "CUT_BEFORE_LAND_FRAMES", "FLASH_MAX_PER_S", "MAX_ANSWER_TOKENS",
     "ORDER", "SCHEMA", "RECIPES", "RECIPE_VARIANTS", "MARK_KINDS", "EASE_WORDS",
-    "cam_direction", "read", "plain", "plan",
+    "cam_direction", "shot_look", "alike", "flat", "vary_row", "read", "plain", "plan",
 ]

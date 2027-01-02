@@ -62,7 +62,7 @@ def _pic(path, folder):
 def sign(j):
     """The painting, its seconds and its telling as one mark: painted or told anew, it is drawn anew; else what lies at home stays, whatever our program has become since."""
     with open(j["first"], "rb") as f: h = hashlib.sha256(f.read())
-    h.update(json.dumps([round(float(j["secs"]), 3), bool(j.get("tall")), j.get("scene"), bool(j.get("plainly")), *([j["again"]] if j.get("again") else [])], sort_keys=True, default=str).encode()); return h.hexdigest()[:14]
+    h.update(json.dumps([round(float(j["secs"]), 3), bool(j.get("tall")), {k: v for k, v in (j.get("scene") or {}).items() if k not in ("n", "view")} or j.get("scene"), bool(j.get("plainly")), *([j["again"]] if j.get("again") else [])], sort_keys=True, default=str).encode()); return h.hexdigest()[:14]
 
 
 def found_heads(path):
@@ -82,6 +82,7 @@ def loud(wave, rate, t0, secs):
 
 
 POSE_Z = 1.7      # a body that changes its pose is seen whole
+HARD_S = .3       # so long after the cut to a second pose nothing shakes
 
 
 def _same_view(a, b):
@@ -93,22 +94,27 @@ def _same_view(a, b):
     if k is None: return False
     n = a["secs"] - a["shots"][-1]["at"]; z = k[3] * math.exp(-.1 * n)
     c = next((c for q in (z, k[3] / 1.05, k[3]) for c in [R._clamp_cam_key([0.0, k[1], k[2], max(1.0, q), 0.0, "io"], asp, POSE_Z)] if ok(c)), [0.0, *k[1:5], "io"]); a["shots"][-1]["cam"] = [c, [1.0, *k[1:5], "lin"]]; b["shots"][0]["cam"][0] = [0.0, *k[1:5], "io"]; b["shots"][0]["whip"] = 0
-    if not any(h[0] < .1 for h in b["shots"][0]["hits"]): b["shots"][0]["hits"] = [[0.0, .34], *b["shots"][0]["hits"]]
+    s = b["shots"][0]; s["hits"], s["rumble"], s["fx"] = [h for h in s["hits"] if h[0] > HARD_S], [q for q in s.get("rumble") or [] if q[0] > HARD_S], [f for f in s.get("fx") or [] if f.get("k") != "ring"]      # 2 Jan 2027: a straight cut, no shake and no ring: the new pose itself is the blow
     return True
+
+
+def _scene_key(j): return j["key"][:-1] if j.get("cut") else j["key"]      # the looks and poses of one scene are one scene
 
 
 def planned(jobs, folder, fid=""):
     """{scene key: its plan} for these scenes in film order; each holds the painting's file in `folder`. A scene whose telling breaks gets the plain one; only a painting nobody can open gets none."""
     from whatifs import firsttry as FT, recipes as R
-    out, last, ways = {}, [], []
+    out, last, ways, row, great = {}, [], [], [], None
     for j in jobs:
         try:
-            pic = _pic(j["first"], folder); sc = {**(j.get("scene") or {}), "scene": j["key"], "pic": pic, "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall"))}; wide = _wide(os.path.join(folder, pic)); sc.update(pic_w=SHARPER * wide, image=os.path.join(folder, pic), dull=FT.dull(FT.scene_kind(sc), fid))
+            pic = _pic(j["first"], folder); sc = {**(j.get("scene") or {}), "scene": j["key"], "pic": pic, "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall")), **({"after_great": True} if great not in (None, _scene_key(j)) else {})}; wide = _wide(os.path.join(folder, pic)); sc.update(pic_w=SHARPER * wide, image=os.path.join(folder, pic), dull=FT.dull(FT.scene_kind(sc), fid))
             if not (j.get("eye") or {}).get("heads") and not sc.get("heads"): sc["heads"] = found_heads(sc["image"])
-            try: plan = R.plan(sc, None if j.get("plainly") else j.get("eye"), last, ways)
-            except Exception as e: log(f"a scene's telling could not be planned ({type(e).__name__}: {scrub(e)[:80]}): it gets the plain one", "WARN"); plan = R.plan(sc, None, last, ways)
-            plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"], **({"cut": True} if j.get("cut") else {})); unlit(plan, (j.get("eye") or {}).get("lights")); (j.get("eye") or {}).get("leftover") and kept_off(plan, j["eye"]["leftover"]); mended(plan, wide); _L = lines(os.path.join(folder, pic)); steady(plan, _L); from whatifs import moverules as MR; MR.apply_all(plan, j.get("eye"), _L); ways = [R.cam_direction(s["cam"]) for s in plan["shots"]][-2:]; last = (last + [plan.get("recipe") or ""])[-2:]
+            try: plan = R.plan(sc, None if j.get("plainly") else j.get("eye"), last, ways, row)
+            except Exception as e: log(f"a scene's telling could not be planned ({type(e).__name__}: {scrub(e)[:80]}): it gets the plain one", "WARN"); plan = R.plan(sc, None, last, ways, row)
+            plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"], **({"cut": True} if j.get("cut") else {})); unlit(plan, (j.get("eye") or {}).get("lights")); (j.get("eye") or {}).get("leftover") and kept_off(plan, j["eye"]["leftover"]); mended(plan, wide); _L = lines(os.path.join(folder, pic)); steady(plan, _L); from whatifs import moverules as MR; MR.apply_all(plan, j.get("eye"), _L)
             if j.get("after") in out: plan["same_view"] = _same_view(out[j["after"]], plan)
+            row = [*row, *(R.shot_look(s, plan.get("heads") or [], H / W if plan["tall"] else W / H, sc.get("view")) for s in plan["shots"])][-4:]; ways = [R.cam_direction(s["cam"]) for s in plan["shots"]][-2:]; last = (last + [plan.get("recipe") or ""])[-2:]
+            great = _scene_key(j) if sc.get("power") == "great" else None if great != _scene_key(j) else great      # right after the greatest moment one picture stands
             out[j["key"]] = plan
         except Exception as e: log(f"a painting could not be handed to our own movement ({type(e).__name__}: {scrub(e)[:80]})", "WARN")
     return out
