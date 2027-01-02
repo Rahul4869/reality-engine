@@ -140,6 +140,9 @@ GLUED = frozenset("a an the this that these those my your his her its our their 
 JOINS = {"and", "but", "or", "so", "then", "until", "while", "when", "because", "before", "after", "as", "where", "which"}      # words before which a voice may be parted
 
 
+NATURAL, EACH = .15, 2.0      # 2 Jan 2027, where code makes the shots: so much of the pull to the one best length is left for a scene that ends with its sentence, and so much one scene more costs: eight stories get as many paintings as before, or up to three fewer
+
+
 def lengths():
     """(least, best, most, the most of words without a stop): the seconds of one scene, which is one painting. A bought or machine's clip sets them; where code makes the shots out of the paintings (paintalive.own_only), the cell PAINT_SECONDS does."""
     from whatifs import paintalive as PA
@@ -189,7 +192,10 @@ def _pieces(a, b, words):
 def cut(rows, times, clock=None, long=0):
     """The film in scenes: [{"n", "lines": [1-based], "t0", "t1", "secs"}], without a gap. A scene ends at a line's end; inside a line (at a sentence, else a comma, else a joining word) only where
     the line is too long for one clip, or a scene under three seconds would be left. long = so many scenes at the
-    beginning may be long ones (they are bought). A great moment begins its own scene: its run-up belongs to the one before."""
+    beginning may be long ones (they are bought). A great moment begins its own scene: its run-up belongs to the one before.
+    A scene that ends where a sentence ends keeps its natural length: between the least and the most of one painting its length costs next to nothing (NATURAL), so that no two scenes need be alike."""
+    from whatifs import paintalive as PA
+    ours = PA.own_only()
     LEAST_S, BEST_S, MOST_S, WHOLE_S = lengths(); W = (clock or {}).get("words") or [] if isinstance(clock, dict) else []; L = (clock or {}).get("lines") or [] if isinstance(clock, dict) else []; atoms = []
     early = []      # lines too short to be heard, before the first that is: they go with it
     for i, (a, b) in enumerate(times):
@@ -202,9 +208,11 @@ def cut(rows, times, clock=None, long=0):
         if i < len(L):
             try: f, z = int(L[i].get("first")), int(L[i].get("last")); mine = [w for w in W[f:z + 1] if isinstance(w.get("t0"), (int, float))] if 0 <= f <= z else []
             except (TypeError, ValueError): mine = []
+        line_txt = str(mine[-1].get("w") or "") if mine else (str(rows[i].get("say") or "") if i < len(rows) and isinstance(rows[i], dict) else "")
+        line_sent = line_txt.rstrip(" \"')").endswith((".", "!", "?")) or not line_txt.strip()
         glued = {float(z["t0"]) for w, z in zip(mine, mine[1:]) if str(w.get("w") or "").casefold() in GLUED}; stops = {float(z["t0"]): str(w.get("w") or "").rstrip("\"')")[-1:] for w, z in zip(mine, mine[1:]) if a + .5 < float(z["t0"]) < b - .5}; joins = {float(z["t0"]) for z in mine if str(z.get("w") or "").casefold() in JOINS}; points = [a] + sorted(stops) + [b]
         parts = [p for x, y in zip(points, points[1:]) for p in _pieces(x, y, [w for w in mine if x - 1e-6 <= float(w["t0"]) < y])]
-        atoms += [{"line": i, "t0": round(x, 3), "t1": round(y, 3), "cost": 0 if k == len(parts) - 1 else (0 if stops.get(y, "?") in ".!?" else .3 if stops.get(y, "?") in ",;:" else 9 if y in glued else .6 if y in joins else 2)} for k, (x, y) in enumerate(parts)]
+        atoms += [{"line": i, "t0": round(x, 3), "t1": round(y, 3), "sent": line_sent if k == len(parts) - 1 else stops.get(y, "x") in ".!?", "cost": 0 if k == len(parts) - 1 else (0 if stops.get(y, "?") in ".!?" else .3 if stops.get(y, "?") in ",;:" else 9 if y in glued else .6 if y in joins else 2)} for k, (x, y) in enumerate(parts)]
     if not atoms: return []
     if early: atoms[0]["also"] = early + atoms[0].get("also", [])
     place = lambda i: _t(rows[i].get("place") if i < len(rows) and isinstance(rows[i], dict) else "").casefold()
@@ -217,7 +225,8 @@ def cut(rows, times, clock=None, long=0):
             if secs > max(LONG_MOST, MOST_S) + 1e-6 and j < k - 1: break
             least, good, most, dear = kind(atoms[j]["t0"])
             if secs > most + 1e-6 and j < k - 1: continue
-            part = atoms[j:k]; cost = best[j][0] + .4 + dear * (secs - good) ** 2 + (10 + 6 * (least - secs) if secs < least - 1e-6 else 0) + part[-1]["cost"]
+            part = atoms[j:k]
+            cost = best[j][0] + (EACH if ours else .4) + (NATURAL if ours and part[-1]["sent"] and least - 1e-6 <= secs <= most + 1e-6 else 1) * dear * (secs - good) ** 2 + (10 + 6 * (least - secs) if secs < least - 1e-6 else 0) + part[-1]["cost"]
             cost += 4 * any(great(y["line"]) and not great(x["line"]) for x, y in zip(part, part[1:])) + 3 * sum(place(x["line"]) != place(y["line"]) for x, y in zip(part, part[1:]))
             if got is None or cost < got[0]: got = (cost, j)
         best.append(got)

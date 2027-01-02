@@ -53,7 +53,7 @@ def scene_of(script, v, i, x, wave=None):
     voice = OM.loud(*wave, t0, secs) if wave and said else ""
     voice = "".join(d if any(w["t"] - .02 <= k / 24 <= w["e"] + .02 for w in said) else "0" for k, d in enumerate(voice))      # a painted mouth is shut between the words, by the voice's own word times
     from whatifs import eyelaws as EL
-    place = str(f.get("place") or ""); more = {**({"power": "great"} if i in powers(shots) else {}), **({"outside": True} if place and not EL._INDOOR.search(place) else {})}
+    place = str(f.get("place") or ""); more = {**({"power": "great"} if i in powers(shots) else {}), **({"outside": True} if place and not EL._INDOOR.search(place) else {}), **({"view": str(f.get("view") or "")} if f.get("view") else {}), **({"n": shot["n"]} if isinstance(shot.get("n"), int) else {})}
     return {**({"voice": voice} if voice else {}), **more, "said": " ".join(text.split())[:400], "words": said, "does": FP.steps(shot, skip, secs) if f.get("goes") else [], "who": [{"name": str(w.get("name")), "looks": str(w.get("called") or "")} for w in f.get("who") or [] if isinstance(w, dict)],
             "hits": hits, "painted": str(f.get("first") or "")[:300], **({"mid": f["upright"]["mid"]} if isinstance(f.get("upright"), dict) and f["upright"].get("mid") else {})}
 
@@ -99,11 +99,19 @@ def _cuts(eye, ww, secs, scene=None):
         looks.append(left(a, b, air))
     if not looks:      # nobody in it: where its light is, else its middle
         lights = sorted((q for q in eye.get("lights") or [] if isinstance(q, (list, tuple)) and len(q) > 2), key=lambda q: -q[2]); x = lights[0][0] if lights else .5; looks = [left(x, x)]
-    said = str(eye.get("land") or "").strip().casefold(); lands = next((w["t"] for w in (scene or {}).get("words") or [] if said and str(w.get("w")).strip(" .,!?;:").casefold() == said), next((h["t"] for h in (scene or {}).get("hits") or []), secs * .7))
-    if len(looks) > 1 and lands >= LOOK_S * (len(looks) - 1): looks = looks[1:] + looks[:1]      # the deed has the last look; where it lands early it has the first, and the others answer it
-    n = len(looks); each = secs / n; long = [each] * n
-    if n > 1 and lands >= LOOK_S * (n - 1): before = min(each, max(LOOK_S, (lands - .5) / (n - 1))); long = [before] * (n - 1) + [secs - before * (n - 1)]
-    return list(zip(looks, long))
+    scene = scene or {}; words = sorted((w for w in scene.get("words") or [] if isinstance(w, dict) and isinstance(w.get("t"), (int, float))), key=lambda w: w["t"]); said = str(eye.get("land") or "").strip().casefold()
+    lands = next((w["t"] for w in words if said and str(w.get("w")).strip(" .,!?;:").casefold() == said), next((h["t"] for h in scene.get("hits") or []), secs * .7)); n = len(looks)
+    if n == 1: return [(looks[0], secs)]
+    late = lands >= LOOK_S * (n - 1)
+    if late: looks = looks[1:] + looks[:1]      # the deed has the last look; where it lands early it has the first, and the others answer it
+    small = [[.35], [.25, .30]][n - 2][::-1 if int(scene.get("n") or 0) % 2 else 1]; shares = small + [1 - sum(small)] if late else [1 - sum(small)] + small      # the look of the deed is the long one
+    free = secs - LOOK_S * n; over = [max(0.0, secs * q - LOOK_S) for q in shares]; long = [LOOK_S + free * q / (sum(over) or 1) for q in over] if free > 0 and sum(over) else [secs / n] * n; starts = RC._starts(words); at = [0.0]
+    for k in range(n - 1):      # each cut falls before the word nearest to it that follows a pause
+        lo, hi = at[-1] + LOOK_S, secs - LOOK_S * (n - 1 - k)
+        if late and k == n - 2 and lo <= lands <= hi: hi = lands      # the deed is seen in its own look
+        elif not late and not k and lo <= lands + .3 <= hi: lo = lands + .3
+        at.append(RC._parted(0, 0, min(hi, max(lo, sum(long[:k + 1]))), lo, max(lo, hi), starts))
+    return list(zip(looks, (b - a for a, b in zip(at, [*at[1:], secs]))))
 
 
 def _looks(j, eye, wd):
