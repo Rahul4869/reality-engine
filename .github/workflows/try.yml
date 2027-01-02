@@ -1,0 +1,43 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash kit3d/try.sh 0,11,23,34,46,57,69,80,92,103,115,126,300,310,321,331,341,351,362,372,382,393,403,413,600,610,619,629,638,648,657,667,676,686,695,705,900,903,906,909,913,916,919,922,925,928,931,935,1200,1213,1226,1239,1252,1265,1278,1291,1304,1317,1330,1343,1500,1511,1523,1534,1546,1557,1569,1580,1592,1603,1615,1626,1800,1812,1823,1835,1846,1858,1869,1881,1892,1904,1915,1927,2100,2111,2121,2132,2142,2153,2163,2174,2184,2195,2205,2216,2400,2408,2415,2423,2430,2438,2445,2453,2460,2468,2475,2483,2700,2707,2713,2720,2727,2733,2740,2747,2753,2760,2767,2774,3000,3010,3019,3029,3039,3049,3058,3068,3078,3087,3097,3107,3300,3311,3322,3333,3344,3355,3365,3376,3387,3398,3409,3420"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
