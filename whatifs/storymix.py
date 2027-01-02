@@ -10,7 +10,7 @@ FIELDS = ("feeling", "truth", "used", "humour", "ends", "differs")
 LETTERS = {"feeling": 40, "humour": 4}; LONGEST = 120      # of one field
 HUMOUR, ENDS = ("none", "dry", "warm"), ("deed", "turn", "question")
 REELS_MOST, ANCHOR = 4, 5      # reels of a film; so many words in a row say where a stretch begins and ends
-REEL_S = (28, 42)              # asked inside scenecut.PIECE_S, so that the voice's own pace keeps it there
+REEL_S = (28, 38)              # asked inside scenecut.PIECE_S with room for its spoken closing line (reelclose), so that the voice's own pace keeps it there
 
 ASK = """
 BEFORE THE FIRST LINE choose this story's own mix: what THIS story needs, no template. It stands in "mix". "none" is a full answer: entertainment comes first; no lesson is wanted, and none is ever said.
