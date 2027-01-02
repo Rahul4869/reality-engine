@@ -126,3 +126,18 @@ def test_near_is_near_the_head_and_never_outside_the_picture():
     from whatifs import ownmove as OM
     plan = {"heads": [{"who": "a", "at": [.2, .3], "r": .05}, {"who": "b", "at": [.8, .3], "r": .09}], "shots": [{"cam": [[0, .5, .5, 1.0], [4, .5, .5, 1.1]]}]}; OM.nearer(plan)
     for c in plan["shots"][0]["cam"]: e = .5 / c[3]; assert c[3] >= 1.8 and e <= c[1] <= 1 - e and e <= c[2] <= 1 - e and abs(c[1] - .8) < .1 and abs(c[2] - .3) < e
+
+
+def test_the_words_of_a_picture_and_its_facts_give_a_body_one_posture():
+    people = [MAN, EDDIE, SNIPER]; two = [scene(1, {"facts": STREET, "at": {"Jack": at("middle", "lying")}, "first": "Jack lies still."}), scene(2, {"first": "Jack stands again."})]
+    got = F.findings({"people": people, "scenes": two}, [], {}); assert [(n, k) for n, k, _t in got] == [(2, "body")] and "standing" in got[0][2]
+    fine = [scene(1, {"facts": STREET, "at": {"Jack": at("middle", "kneeling")}, "first": "Jack kneels behind the wall, Eddie lies far off."}), scene(2, {"first": "Jack still kneels."})]
+    assert not F.findings({"people": people, "scenes": fine}, [], {})
+    made = F.settled({"people": people, "scenes": two}, [], {}); assert made["scenes"][1]["cam"] == "near"
+    said = F.shot_words(made["scenes"][1], people); assert "lying" not in said and "standing" not in said
+
+
+def test_whoever_is_struck_has_the_body_of_the_words_and_his_end_counts():
+    s = scene(3, {"who": ["Jack", "Sniper"], "at": {"Jack": at("middle", "running"), "Sniper": at("far left", "kneeling")}, "from": ["Sniper", "Jack"], "first": "Jack is thrown forward in pain, a dark red patch on his back.", "moves": {"Jack": ["near middle", "lying"]},
+                  "event": {"name": "Jack is shot", "shows": ["moment", "effect", "reaction"], "cause": "a rifle from the far end", "stays": "a dark red patch on his back"}})
+    assert "running" not in F.shot_words(s, [MAN, EDDIE, SNIPER]) and not [x for x in F.findings({"people": [MAN, EDDIE, SNIPER], "scenes": [s]}, [], {}) if x[1] == "force"]

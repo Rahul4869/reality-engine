@@ -26,7 +26,7 @@ FLOOR = re.compile(rf"\b({'|'.join(ORD)}) (floor|storey|window|door|row|seat|hou
 COLOURS = "black white red blue green yellow orange purple brown grey gray golden gold silver pink".split(); COLOUR = re.compile(rf"\b({'|'.join(COLOURS)})\b[ -](\w+)", re.I)
 HAIR = re.compile(r"\b(black|dark|brown|blond|blonde|fair|red|ginger|grey|gray|white|silver|golden|bald)\b(?:[ ,-]+\w+){0,2}?[ -]?(?:hair\w*|haired|head\b)|\bbald\b", re.I); DARK = {"black": "dark", "brown": "dark", "blonde": "fair", "blond": "fair", "golden": "fair", "gray": "white", "grey": "white", "silver": "white", "ginger": "red"}
 SIDE = re.compile(r"\b(?:on|to|from|at|into) (?:the|his|her|your|my|its|their) (?:far )?(left|right)\b(?! (?:man|woman|one|thing|time|moment|answer|word|place|to)\b)|\b(?:his|her|your|my|the) (left|right) (hand|arm|leg|foot|eye|knee|shoulder|side|door|window|pocket)\b|\bturn(?:s|ed)? (left|right)\b", re.I)
-FALLS = re.compile(r"\b(fall(?:s|ing)?|fell|drops? (?:dead|down|to)|collaps\w+|thrown back|goes down|is hit|struck)\b", re.I)
+FALLS = re.compile(r"\b(thrown (?:forward|down|off|aside|sideways|against|through)|(?:is|are) (?:flung|hurled|jerked)|jerks (?:back|away|forward)|fall(?:s|ing)?|fell|drops? (?:dead|down|to)|collaps\w+|thrown back|goes down|is hit|struck)\b", re.I)
 PARTS = ("cause", "moment", "effect", "reaction"); WONDER = {"happens": "it happens", "empty": "the empty place", "impossible": "the impossible thing, with the face of who cannot believe it"}
 VIOLENT = re.compile(r"\b(shot(?! (?:of|glass))|shoots|stabs|stabbed|struck|strikes|hits|is hit|was hit|killed|kills|dies|died|explod\w+|blew up|crash(?:es|ed)|brought (?:\w+ )?down|knocked (?:out|down)|slap(?:s|ped)|punch(?:es|ed)|run over|ran over|bites|bitten)\b", re.I)
 GUN = re.compile(r"\b(shot|shoots|bullet|rifle|gun\w*|sniper|stab\w*|knife|brought (?:\w+ )?down)\b", re.I); LIGHT = re.compile(r"\b(slap\w*|push\w*|shov\w*|stumbl\w*|trip\w*)\b", re.I)
@@ -198,6 +198,18 @@ _SMALL = set("a an the in on of his her its their both one each with and right l
 def _w(text): return [w for w in re.findall(r"[a-z]+", str(text).lower()) if w not in _SMALL and len(w) > 2]
 
 
+RESTS = ("lying", "sitting", "kneeling", "hanging")
+def posed(s, people):
+    """[(scene, kind, sentence)]: the words of the picture and its facts give one and the same body two postures."""
+    out = []
+    for p in people:
+        is_ = ((s.get("at") or {}).get(p["name"]) or {}).get("body"); who = "|".join(re.escape(x) for x in (p["name"], p.get("called")) if x)
+        for m in re.finditer(rf"\b(?:{who})(?: (?:still|now|slowly|also|is|just))* (\w+(?: \w+)?)", str(s.get("first") or ""), re.I) if is_ else ():
+            now = next((k for k, rx in BODIES.items() if re.match(rf"(?:{rx})\b", m[1], re.I)), "")
+            if now and now != is_ and (is_ in RESTS or now in RESTS): out.append((s["n"], "body", f"{p['name']} is {is_} by the facts and {now} in \"first\": one of them is wrong, or no picture shows the change")); break
+    return out
+
+
 def aimed(s, people):
     """[(scene, kind, sentence)]: whoever is hit falls away from where it came."""
     if not s.get("from"): return []
@@ -265,7 +277,7 @@ def events(scenes, words):
             elif any(all(q not in s["event"]["shows"] or float(s.get("t0") or 0) >= 30 for s in ss) for q in WONDER): out.append((ss[0]["n"], "wonder", "the opening does not show the wonder whole: its three pictures belong into the first thirty seconds"))
             continue
         if lack := [q for q in PARTS[1:] if q not in shows]: out.append((ss[0]["n"], "event", f"\"{name}\" is not seen whole: no picture shows its {' and no picture its '.join(lack)}"))
-        cause = f"{name} {' '.join(s['event'].get('cause', '') for s in ss)}"; hit = [s for s in ss if "effect" in s["event"]["shows"]]; text = " ".join(f"{_shown(s)} {s['event'].get('stays', '')}" for s in hit)
+        cause = f"{name} {' '.join(s['event'].get('cause', '') for s in ss)}"; hit = [s for s in ss if "effect" in s["event"]["shows"]]; text = " ".join(" ".join([_shown(s), s["event"].get("stays", ""), *(v["body"] for v in (s.get("moves") or {}).values())]) for s in hit)
         if hit and GUN.search(cause) and (lack := [w for rx, w in ((MARK, "no mark on the cloth"), (PAIN, "no jerk and no pain"), (DOWN, "nobody goes down and lies still")) if not rx.search(text)]): out.append((hit[0]["n"], "force", f"\"{name}\": {', '.join(lack)}: the force must fit its cause"))
         if hit and LIGHT.search(cause) and not GUN.search(cause) and GONE.search(text): out.append((hit[0]["n"], "force", f"\"{name}\" is too small a cause for somebody who lies still: the force must fit it"))
     if len(scenes) > 7 and not any("wonder" in n for n in all_): out.append((scenes[0]["n"], "wonder", "no scene is marked as the wonder of the film: it happens, the empty place, the impossible, within the first thirty seconds"))
@@ -298,7 +310,7 @@ def findings(made, rows, clock):
         k = here(s)
         if m := SAID_HOUR.search(words[s["n"]]): h = next(q for q, rx in HOURS.items() if _has(rx, m[1] or m[2])); hour[k] = h
         elif k not in hour and before[0] == k: hour[k] = before[1]
-        out += against(s, P.get(k) or {}, words[s["n"]], hour.get(k, ""), people, floor.get(k, "")) + aimed(s, people)
+        out += against(s, P.get(k) or {}, words[s["n"]], hour.get(k, ""), people, floor.get(k, "")) + posed(s, people) + aimed(s, people)
         if f := [m[0] for m in FLOOR.finditer(words[s["n"]])]: floor[k] = " ".join([floor.get(k, ""), *f])
         before = (k, hour.get(k, ""))
     out += events(scenes, words); marks(scenes)
@@ -362,7 +374,8 @@ def shot_words(s, people, away=()):
     for n, v in at.items():
         if n in away or n not in called: continue
         where = "" if cam == "near" else seen.get(screen(cam, v.get("spot")), ""); deep = "far off" if v.get("spot", "").startswith("far") and cam in ("", "from the front", "from above") else ""
-        parts.append(f"{called[n]['called']}: " + ", ".join(x for x in (where, deep, v.get("body"), f"with {v['hands']}" if v.get("hands") else "", f"facing {called[v['to']]['called'] if v.get('to') in called else v['to']}" if v.get("to") else "") if x))
+        hit = n == (s.get("from") or ["", ""])[1] and FALLS.search(_shown(s)); body_ = "" if s.get("taken_near") or hit and v.get("body") not in RESTS else v.get("body")      # near, neither body nor hands are in the picture; whoever is struck this moment has the body the words give
+        parts.append(f"{called[n]['called']}: " + ", ".join(x for x in (where, deep, body_, f"with {v['hands']}" if v.get("hands") and not s.get("taken_near") else "", f"facing {called[v['to']]['called'] if v.get('to') in called else v['to']}" if v.get("to") else "") if x))
         if deep and (h := HAIR.search(str(called[n].get("look") or ""))): parts[-1] += f", also so small with the same {h[0]} and clothes"
     for n in away:
         v = at.get(n) or {}
