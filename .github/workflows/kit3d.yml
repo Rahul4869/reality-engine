@@ -54,7 +54,7 @@ jobs:
         if: ${{ inputs.film != 'trial' || matrix.part == 0 }}      # the week's test drawing (kit3d.trial) takes one machine
         env:
           PART: ${{ matrix.part }}
-        run: python -m whatifs.cli kit3d "$FILM" "$PART"
+        run: python -m whatifs.cli kit3dpart "$FILM" "$PART"
       - name: The error, where the Repair Bot fetches it
         if: failure()
         uses: actions/upload-artifact@v6

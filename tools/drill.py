@@ -1,4 +1,4 @@
-"""Counts the letters of one word. Keep Alive runs it by hand to try the road of a failed job; no film, Sheet, money or message uses it. See docs/CURRENT/SYSTEM.md."""
+"""Counts the letters of one word. Keep Alive and the Films job (kind drill) run it by hand to try the road of a failed job; no film, Sheet, money or message uses it. See docs/CURRENT/SYSTEM.md."""
 import sys
 def letters(word):
     """How often each letter stands in the word."""
