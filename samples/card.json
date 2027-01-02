@@ -1,0 +1,16 @@
+{
+ "card_id": "voice-film-kiss-c1",
+ "step": "voices",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "t001",
+   "kind": "voice_el_v4",
+   "voice": "OZ0L6eISlOejga3XjDFt",
+   "stability": 0.4,
+   "chars": 477,
+   "fp": "5c65522b0c414489a4416b5a7f94a31509881bee33ea718a797c61aff4901e91"
+  }
+ ],
+ "locked": true
+}
