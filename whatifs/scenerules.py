@@ -163,9 +163,9 @@ def _tells(run, S_, f, at, great, say, seen):
         if f(s).get("seen") or k is None or n >= s["n"] or n in used or S_[k].get("like") or n in great or s["t0"] - seen[n] < BACK_S: s["own"] = s.get("own") or True; continue      # a great moment's picture is not worn out
         src = S_[k]; scale = s["secs"] / max(.1, src["secs"]); used.add(n); seen[n] = s["t1"]
         for q in ("place", "view", "first", "who"): s[q] = copy.deepcopy(src[q])
-        for q in ("also", "power", "close", "worn", "wears", "now", "book"):
+        for q in ("also", "power", "close", "worn", "wears", "now", "book", "acts", "empty"):
             s.pop(q, None)
-            if q in src and q != "wears": s[q] = copy.deepcopy(src[q])
+            if q in src and q not in ("wears", "acts", "empty"): s[q] = copy.deepcopy(src[q])
         s["goes"] = [{**{q: v for q, v in g.items() if q != "lands"}, "at": round(g["at"] * scale, 2)} for g in src["goes"]]; s["hits"] = []; s["like"] = n; say(s, f"the voice explains: the picture of scene {n}, where it happened, is seen again")
 
 
