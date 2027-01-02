@@ -198,7 +198,7 @@ def test_a_reel_begins_with_its_strongest_act_and_adds_nothing(monkeypatch):
 def test_one_movement_lies_on_its_word(ours):
     spoken = [("a", 0.0), ("low", .5), ("strikes", 2.6), ("down", 3.4), ("looks", 4.6)]
     a = read([beats({"words": "strikes"}, then={"to": "Her head comes up", "on": "looks"})], spoken=spoken)["acts"][0]; assert a["does"] == "own" and a["goes"] == "us" and a["from"] == FROM and [round(b["t"] - 10, 2) for b in a["beats"]] == [2.6, 4.6]
-    b = read([beats({"words": "low"}, how="near", back="down")], spoken=spoken)["acts"][0]; assert b["goes"] == "stays" and round(b["back"] - 10, 2) == 3.4 and "back" not in a
+    b = read([beats({"words": "low"}, how="near", back="down")], spoken=spoken)["acts"][0]; c = read([beats({"words": "low"}, how="strong", back="down")], spoken=spoken)["acts"][0]; assert b["goes"] == "stays" and "back" not in b and round(c["back"] - 10, 2) == 3.4 and "back" not in a      # the last face of a scene stays (11:02)
     assert read([{"who": "Nora", "how": "near", "from": FROM}]) == {} and read([beats({"words": "low"}, who="Tim")]) == {}
 
 
