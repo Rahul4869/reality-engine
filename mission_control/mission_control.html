@@ -1110,7 +1110,9 @@ function postAfter(p) {       // what comes after it, and how long his part stil
   };
   const left = p.left || {}, bar = line(left.hand, { shorts: "Shorts", films: "films" }, "After that the program brings private drafts and you only press Publish.")
     + line(left.draft, { shorts: "Short drafts", films: "film drafts" }, "After that the program posts by itself.");
-  return (next ? `<ul class="post-next">${next}</ul>` : "") + bar;
+  const u = p.until || {}, day = k => { const t = new Date(u[k] || "").getTime(); return isFinite(t) ? new Date(t + 5.5 * H).toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "UTC" }) : ""; }, s = day("shorts"), f = day("films");
+  const by = s && s === f ? `By hand until ${s} at the latest.` : [s && `Shorts by hand until ${s} at the latest.`, f && `Films by hand until ${f} at the latest.`].filter(Boolean).join(" ");
+  return (next ? `<ul class="post-next">${next}</ul>` : "") + bar + (by ? `<p class="post-left">${esc(by)}</p>` : "");
 }
 function postVideo(p) {
   const v = p.video, { st, c, t, covers, titles } = postPick(v), at = new Date(v.at || "").getTime(), past = isFinite(at) && at <= Date.now();
