@@ -13,8 +13,6 @@ TAIL_S = 0.55                             # the room that answers it rings so lo
 ECHOES = ((.085, .30, 2200), (.19, .20, 1700), (.34, .12, 1200))      # (seconds later, how loud, nothing above so many Hz): far off, as the sample had it; no band filter on the call itself, it made it thin
 UNDER_DB, QUIET_DB, LOUDER_DB = 3.0, 5.0, 3.0      # so far under the narrator's own level; wind and music step back so much under it; the one mix more where nobody hears its words
 SHUT = 0.12                               # a mouth at rest (paintfilm.mouth_factor)
-CALLED = re.compile(r"\b(?:shout|yell|scream|holler|bellow)(?:s|ed|ing)?\b|\bcall(?:s|ed|ing)? (?:out|for|to)\b|\bcr(?:y|ies|ied|ying) (?:out|for)\b", re.I)
-QUOTED = re.compile("[\"\u201c]([^\"\u201d]+)[\"\u201d]")
 ASK = "Where the narrator tells that somebody shouts to be heard and no quoted line says it, that line has \"call\": {\"who\": the name, \"say\": 2 to 4 words of it}; three in a film at most, mostly none.\n"      # into the order that divides the told story (telling.DIVIDE)
 
 
@@ -39,28 +37,31 @@ def read(v):
 
 
 def find(lines, paper, narrator=""):
-    """[{"line", "who", "say"}] of the film's calls, MOST at most: what the paper's line says ("call"), else the words in quotes of a narrator's line that tells of a shout and names one person. Never the one who tells (his voice is
-    the narrator's), never a beast, a crowd or somebody the paper does not know."""
+    """[{"line", "who", "say"}] of the film's calls, MOST at most, by the paper's own field "call" on a narrator's line. Never words the narrator says himself there, in the line before or in the next (they would be heard twice),
+    never the one who tells (his voice is the narrator's), a beast, a crowd or somebody the paper does not know."""
     from whatifs import comicfilm as CF, flowplan as FP
-    if not isinstance(paper, dict) or not any(isinstance(l, dict) and (l.get("call") or QUOTED.search(str(l.get("say") or ""))) for l in lines or ()): return []
+    if not isinstance(paper, dict) or not any(isinstance(l, dict) and l.get("call") for l in lines or ()): return []
     raw = [q for q in paper.get("people") or [] if isinstance(q, dict) and _t(q.get("name"))]; folk = {_low(c["name"]): c for c in CF.paper_people(paper, lines, narrator)}; out = []
     def no_voice(n):
         q = next((q for q in raw if _low(q["name"]) == n), {}); told = [n, _t(q.get("looks")), _t(q.get("called"))]
         return bool(folk[n]["i"] or FP.CROWD.search(n) or FP.OTHERS_VOICE.search(n.replace(" ", "_")) and not folk[n]["child"] or any(t and FP.creature(t) for t in told))
+    bare = lambda x: " " + " ".join(re.findall(r"[a-z0-9']+", _low(x).replace("\u2019", "'"))) + " "
     for i, l in enumerate(lines):
-        if not isinstance(l, dict) or _low(l.get("who")) not in ("", "narrator") or CF.silence(l) is not None: continue
-        got = read(l.get("call"))
-        if got: who = _low(raw[0]["name"]) if raw and _low(got["who"]) in ("hero", "the hero") else _low(got["who"])
-        else:
-            say = str(l.get("say") or ""); q = QUOTED.search(say); rest = QUOTED.sub(" ", say)
-            if not q or not CALLED.search(rest): continue
-            named = [n for n in folk if re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", rest, re.I)]
-            if len(named) != 1: continue
-            who, got = named[0], {"say": words(q.group(1))}
-        if not got["say"] or who not in folk or no_voice(who): continue
-        if any(_low(q.get("who")) == who for q in lines[i + 1:i + 2] if isinstance(q, dict)): continue      # he says it himself in the next line, in his own voice
+        if not isinstance(l, dict) or _low(l.get("who")) not in ("", "narrator") or CF.silence(l) is not None or not (got := read(l.get("call"))): continue
+        who = _low(raw[0]["name"]) if raw and _low(got["who"]) in ("hero", "the hero") else _low(got["who"]); near = bare(" ".join(str(q.get("say") or "") for q in lines[max(0, i - 1):i + 2] if isinstance(q, dict))); w = bare(got["say"]).split()
+        if who not in folk or no_voice(who) or bare(" ".join(w[:1] if len(set(w)) == 1 else w)) in near: continue
         out.append({"line": i, "who": folk[who]["name"], "say": got["say"]})
     return out[:MOST]
+
+
+def room(calls, have, most):
+    """The calls for which a voice of `have` seconds has room under `most`: each counted with its quiet, before it is ordered (lay counts it again by its real length)."""
+    out = []
+    for c in calls:
+        have += AT_S + AFTER_S + secs([c])
+        if have > most: break
+        out.append(c)
+    return out
 
 
 def secs(said=None, most=False):
@@ -140,9 +141,9 @@ def _own(c, x, r): return x[int(round(c["a"] * r)):int(round((c["a"] + c["secs"]
 
 
 # ------------------------------------------------------------------ its place
-def lay(wave, units, calls, x, r, lines, sr, alone=(), still=()):
+def lay(wave, units, calls, x, r, lines, sr, alone=(), still=(), most=None):
     """The narrator's gap for each call, after the sentence that tells of it: where it is too short silence is laid between two takes, or where the voice itself ended a sentence and paused (as breath.greatest_quiet lays it), and every time
-    moves along; no word is touched. (wave, units, alone, still, the placed calls for the clock). A call with no such gap, or whose gap belongs to a great blow, is left out."""
+    moves along; no word is touched. (wave, units, alone, still, the placed calls for the clock). A call with no such gap, whose gap belongs to a great blow, or that would make the voice longer than `most` seconds, is left out."""
     import numpy as np
     from whatifs import breath as BR, ownmove as OM
     units = [dict(u, words=[dict(w) for w in u.get("words") or []]) for u in units]; alone, still, placed = [list(a) for a in alone], [list(a) for a in still], []; wave = np.asarray(wave)
@@ -155,6 +156,7 @@ def lay(wave, units, calls, x, r, lines, sr, alone=(), still=()):
         a, b = spoken[k], spoken[k + 1] if nxt is not None else None; apart = b is None or not a.get("take") or a.get("take") != b.get("take") or a.get("who") != b.get("who")
         if not apart and not (nxt - end >= BR.PAUSED_S and str(BR._said(a)[-1]["w"]).rstrip("\"')\u201d\u2019").endswith((".", "!", "?", "\u2026"))): continue
         more = round(need - ((nxt if nxt is not None else len(wave) / sr) - end), 3)
+        if most is not None and len(wave) / sr + max(0.0, more) > most: continue
         if more > 0:
             at = round(min(end, nxt) / 2 + nxt / 2 if apart and nxt is not None else len(wave) / sr if nxt is None else BR._stillest(wave, sr, end, nxt), 3); i = int(round(at * sr)); n = int(round(more * sr)); head, tail = wave[:i].copy(), wave[i:].copy(); m = min(int(.005 * sr), len(head), len(tail))
             if m: ramp = np.linspace(1, 0, m, dtype=wave.dtype); head[-m:] *= ramp; tail[:m] *= ramp[::-1]      # no click
@@ -167,7 +169,7 @@ def lay(wave, units, calls, x, r, lines, sr, alone=(), still=()):
             for q in alone: q[1], q[2] = move(q[1]), move(q[2])
             for q in still: q[0], q[1] = move(q[0]), move(q[1])
             for q in placed: shift(q, lambda t: move(t))
-        t0 = round(end + AT_S, 3); placed.append({"line": c["line"], "who": c["who"], "say": c["say"], "a": c["a"], "t0": t0, "t1": round(t0 + c["secs"], 3), "words": [[w, round(t0 + s, 3), round(t0 + e, 3)] for w, s, e in c["words"]], "open": OM.loud(_own(c, x, r), r, 0.0, c["secs"])})
+        t0 = round(end + AT_S, 3); placed.append({"line": c["line"], "who": c["who"], "say": c["say"], "a": c["a"], "more": max(0.0, more), "t0": t0, "t1": round(t0 + c["secs"], 3), "words": [[w, round(t0 + s, 3), round(t0 + e, 3)] for w, s, e in c["words"]], "open": OM.loud(_own(c, x, r), r, 0.0, c["secs"])})
     return wave, units, alone, still, sorted(placed, key=lambda q: q["t0"])
 
 
@@ -322,6 +324,11 @@ def heads(eyes, jobs):
 def piece(eye, scene, cut):
     """The heads of a scene with a call that is shown in two pieces: who speaks, on the piece's own clock; cut = ownfilm._from there."""
     return {"heads": [{**h, "speaks": cut({"x": h.get("speaks")}).get("x", [])} for h in eye.get("heads") or []]} if scene.get("calls") else {}
+
+
+def added(v, a, b):
+    """The seconds of silence the calls between a and b brought into the film."""
+    return sum(float(c.get("more") or 0) for c in of(v) if a <= c["t0"] < b)
 
 
 def last(v, end, t1, after):

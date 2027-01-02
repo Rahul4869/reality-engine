@@ -26,22 +26,29 @@ def kept_call(wd, secs=1.0):
 
 
 # ------------------------------------------------------------------ which call
-def test_a_call_is_found_in_the_quoted_words_or_in_the_line_s_own_field_and_few_are_taken():
-    q = say('Odd shouted across the water, "Over here! Bring the long rope with you!"', "Nobody answered him.", {"say": "Mara heard it and cried out from the boat.", "call": {"who": "mara", "say": "I am coming"}})
-    assert CALL.find(q, PAPER) == [{"line": 0, "who": "Odd", "say": "Over here!"}, {"line": 2, "who": "Mara", "say": "I am coming!"}]
+HEARD = {"say": "Odd stood at the rail and called for a rope.", "call": {"who": "odd", "say": "over here"}}
+
+
+def test_a_call_is_taken_from_the_line_s_own_field_and_few_are_taken():
+    q = say(HEARD, "Nobody answered him.", {"say": "Mara heard it and cried out from the boat.", "call": {"who": "Mara", "say": "I am coming"}})
+    assert CALL.find(q, PAPER) == [{"line": 0, "who": "Odd", "say": "over here!"}, {"line": 2, "who": "Mara", "say": "I am coming!"}]
     assert len(CALL.find(q * 3, PAPER)) == 3
     assert [CALL.words(x) for x in ("Help!", "Hold on to the rope now", "...", "Wait! Wait for me, Odd!", "Hold on, Mara, or we are lost")] == ["Help! Help!", "", "", "Wait! Wait for me!", "Hold on, Mara!"]
 
 
-@pytest.mark.parametrize("line", [
-    "Odd walked home along the pier.", 'Odd called the boat "Old Sorrow" and loved it.', 'Somebody shouted, "Over here!"', 'Brisk shouted, "Over here!"', 'The Crowd yelled, "Jump now!"',
-    {"say": "He calls.", "call": {"who": "nobody we know", "say": "come back"}}, {"say": "He calls.", "call": "come back"}, {"say": "He calls.", "call": {"who": "Odd"}}, {"say": "Odd shouts \"Over here!\"", "who": "Odd"}])
-def test_no_caller_no_call(line): assert CALL.find(say(line), PAPER) == []
+@pytest.mark.parametrize("lines", [
+    ['Odd shouted across the water, "Over here!"'], ['"Over here!" Odd shouted.'],      # a paper written before the field: the narrator says the words himself
+    [dict(HEARD, say='He shouts, "Over here!"')], ["He shouts: over here!", HEARD], [HEARD, "Over here, he called, over here."], [dict(HEARD, say="He cried for help.", call={"who": "Odd", "say": "help"})]])
+def test_nobody_hears_the_same_words_twice(lines): assert CALL.find(say(*lines), PAPER) == []
+
+
+@pytest.mark.parametrize("call", [{"who": "nobody we know", "say": "come back"}, "come back", {"who": "Odd"}, {"who": "Brisk", "say": "over here"}, {"who": "The Crowd", "say": "jump now"}])
+def test_no_caller_no_call(call): assert CALL.find(say({"say": "Somebody calls.", "call": call}), PAPER) == [] == CALL.find(say({"say": "Odd calls.", "who": "Odd", "call": HEARD["call"]}), PAPER)
 
 
 def test_the_one_who_tells_and_one_who_says_it_himself_get_no_second_voice():
-    me = dict(PAPER, people=[dict(PEOPLE[1], i=True), PEOPLE[0]]); assert CALL.find(say('Odd shouted, "Over here!" and I, Odd, ran.'), me, "") == []
-    assert CALL.find(say({"say": "Odd shouted.", "call": {"who": "Odd", "say": "over here"}}, {"say": "Over here!", "who": "Odd"}), PAPER) == []
+    me = dict(PAPER, people=[dict(PEOPLE[1], i=True), PEOPLE[0]]); assert CALL.find(say(dict(HEARD, say="I stood at the rail and called, and I ran.")), me, "") == []
+    assert CALL.find(say(HEARD, {"say": "Here, over here!", "who": "Odd"}), PAPER) == []
 
 
 def test_the_small_field_goes_out_with_the_order_that_divides_the_story_and_a_broken_one_stops_nothing():
@@ -108,6 +115,25 @@ def test_a_pause_inside_one_breath_is_not_torn_open(tmp_path):
     kept_call(str(tmp_path)); calls, x, r = CALL.kept(str(tmp_path)); wave, units = film_voice(.02)
     for u in units: u["take"] = "0.1"
     assert CALL.lay(wave, units, calls, x, r, [{}, {}], R)[4] == []
+
+
+@pytest.mark.parametrize("most,there", [(9.0, True), (3.9, True), (3.3, False)])
+def test_a_call_never_takes_a_voice_over_its_length(tmp_path, most, there):
+    kept_call(str(tmp_path)); calls, x, r = CALL.kept(str(tmp_path)); wave, units = film_voice(.2); new, U, _a, _s, got = CALL.lay(wave, units, calls, x, r, [{}, {}], R, most=most)
+    assert bool(got) == there and len(new) / R <= max(most, 2.2 + .01) and (there or len(new) == len(wave)) and (not there or got[0]["more"] == pytest.approx(len(new) / R - 2.2, abs=.01))
+    two = [{"line": 0, "who": "Odd", "say": "Over here!"}] * 2; assert [len(CALL.room(two, 30.0, 30.0 + n)) for n in (.5, 2.0, 9.0)] == [0, 1, 2]
+
+
+def test_every_voice_s_own_limit_is_asked_and_no_later_gate_lies_under_it():
+    from whatifs import comiccheck as CC, filmteaser as TZ, formats as FMT, ownshort as OS, publish as PUB
+    assert CF._call_most({"step": "own"}) == OS.SECONDS[1] and CF._call_most({}) == CF.length_of({})[1] == CF._call_most({"step": "voice"})
+    assert OS.SECONDS[1] + TZ.LEAST_S <= TZ.TOTAL_MOST < min(FMT.PLATFORM_MAX_S, PUB.META_FILE["facebook"]["reel_sec"][1], PUB.META_FILE["instagram"]["sec"][1])      # the voice, then the way to our newest film
+    assert CF.length_of({})[1] < CF.LONG_MOST_S and CF.length_of({})[1] <= CC.LENGTH_S[1] * (1 + CF.LENGTH_OFF)
+
+
+def test_a_planned_reel_is_not_refused_for_the_seconds_a_call_added():
+    v = voice_of([("a", 0.0, 1.0), ("b", 45.0, 46.5)], 47.0, [one(1.05, more=1.9)]); script = {"lines": say("a b c.", "And that was all.", "The end.")}; m = {"first": 0, "last": 1, **{k: "x" for k in SC.MARK_KEYS}, "end_kind": sorted(SC.MARK_ENDS)[0]}; long_ = lambda voice: [w for w in SC.mark_faults(script, voice, m) if "it lasts" in w]
+    assert long_(voice_of([("a", 0.0, 1.0), ("b", 45.0, 46.5)], 47.0)) and not long_(v)
 
 
 # ------------------------------------------------------------------ the sound
@@ -208,6 +234,11 @@ def test_the_film_holds_the_call_in_its_clock_and_nowhere_in_the_narrator_s_word
     (c,) = w["clock"]["calls"]; words = lambda q: [z["w"] for z in q["clock"]["words"]]; assert c["who"] == "Odd" and c["say"] == "over here!" and words(w) == words(v) and w["seconds"] >= v["seconds"] and len(y) >= len(x)
     L = w["clock"]["lines"]; W = w["clock"]["words"]; assert W[L[3]["last"]]["t1"] <= c["t0"] and c["t1"] < W[L[4]["first"]]["t0"] and "voice_calls" in SF._rows({"id": b["id"]}) and not SF.THROWN.fullmatch("voice_calls")
     assert not np.abs(y[int((c["t0"] + .01) * T.RATE):int(c["t1"] * T.RATE)]).max() > .05
+
+
+def test_a_film_or_an_own_short_without_room_orders_no_call_and_keeps_its_length(road, monkeypatch):
+    with_call(monkeypatch); monkeypatch.setattr(CF, "_call_most", lambda p: 30.5); told = []; was = SV.speak; monkeypatch.setattr(SV, "speak", lambda st, ep, wd: told.append(wd) or was(st, ep, wd)); a = CF.run(NOW); assert a["ok"], a; _wd, _x, v = files(a["id"])
+    assert "calls" not in v["clock"] and v["seconds"] <= 30.5 and not [w for w in told if w.endswith("voice_calls")]
 
 
 def test_a_voice_that_loses_its_silences_keeps_the_call_s_gap(tmp_path, monkeypatch):
