@@ -51,6 +51,7 @@ def scene_of(script, v, i, x, wave=None):
     hits = [{"t": round(float(h.get("told", h["t"])) - t0, 2), "what": str(h.get("what") or "")} for h in shot.get("hits") or [] if isinstance(h, dict) and isinstance(h.get("t"), (int, float)) and 0 <= float(h.get("told", h["t"])) - t0 < secs]
     from whatifs import ownmove as OM
     voice = OM.loud(*wave, t0, secs) if wave and said else ""
+    voice = "".join(d if any(w["t"] - .02 <= k / 24 <= w["e"] + .02 for w in said) else "0" for k, d in enumerate(voice))      # a painted mouth is shut between the words, by the voice's own word times
     from whatifs import eyelaws as EL
     place = str(f.get("place") or ""); more = {**({"power": "great"} if i in powers(shots) else {}), **({"outside": True} if place and not EL._INDOOR.search(place) else {})}
     return {**({"voice": voice} if voice else {}), **more, "said": " ".join(text.split())[:400], "words": said, "does": FP.steps(shot, skip, secs) if f.get("goes") else [], "who": [{"name": str(w.get("name")), "looks": str(w.get("called") or "")} for w in f.get("who") or [] if isinstance(w, dict)],

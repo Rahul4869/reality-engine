@@ -4,7 +4,7 @@ import math, os, re, warnings
 
 from whatifs.core import log, scrub
 
-ASK = ' Also "letters": a list per picture of tight boxes [x0,y0,x1,y1] (parts of 1) round painted letters or writing, [] if none; never a fault.'
+ASK = ' Also "letters": a list per picture of tight boxes [x0,y0,x1,y1] (parts of 1) round painted letters or writing, [] if none; never a fault. Not clear words, three at most, on a sign, note or clock of the story.'
 RED_ASK = ' Also "red": a list per picture of [x,y,r] (middle and radius, parts of 1) of each small red spot, drop or smear on bare skin that could be taken for blood (not lips, cloth, hair or a red light), [] if none; never a fault.'
 ONE_MOST, MOST = 0.12, 0.25      # one box, and all boxes of a field together, cover at most this much of it: more is no line of letters
 BOXES_MOST = 8

@@ -49,6 +49,7 @@ BLINK_HEAD_MIN_H = 1.0 / 6.0
 BLINK_MIN_S = 2.5
 BLINK_MAX_S = 4.0
 BLINK_DUR_S = 0.14
+STANDS_S = 2.0
 BLINK_HIT_CLEAR_S = 0.6      # no eye shuts so near the great moment
 
 CUT_BEFORE_LAND_FRAMES = 2
@@ -3129,7 +3130,10 @@ def _schedule_blinks(shots, starts, durs, heads, asp, seed, marks=()):
                 if placed:
                     break
             t += r.uniform(BLINK_MIN_S, BLINK_MAX_S)
-    for sh in shots:
+    for sh, st, d in zip(shots, starts, durs):      # 2 Jan 2027: a close face that stands over STANDS_S blinks once in that shot, never on a hit
+        close = any(2.0 * h["r"] * max(float(k[3]) for k in sh["cam"]) * asp > BLINK_HEAD_MIN_H for h in heads)
+        if close and d > STANDS_S and not sh["blink"]:
+            sh["blink"] += [t for t in (_snap_t(d * q) for q in (0.55, 0.3, 0.8)) if not any(abs(st + t - q) < BLINK_HIT_CLEAR_S for q in great)][:1]
         sh["blink"].sort()
 
 
