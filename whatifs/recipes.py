@@ -1140,7 +1140,7 @@ def _beats(heads, lands, turns, named, starts, secs):
     return ([float(lands)] if lands is not None else []) + sorted(near(t) for t in [*out, *turns, *named] if t is not None)
 
 
-def _timing_plan(secs, beats=(), lands=None, starts=(), quiet=False, fewest=1, most=4, cap=SHOT_MAX_S, reveal=False, seed=""):
+def _timing_plan(secs, beats=(), lands=None, starts=(), quiet=False, fewest=1, most=4, cap=SHOT_MAX_S, reveal=False, seed="", calls=()):
     """(the seconds of each shot, which of them holds the landing). A cut falls one picture before the word that brings a second thing (_beats); a shot with one thing stays whole up to `cap`, and a longer one is parted unevenly where the voice pauses."""
     secs = max(0.1, float(secs))
     least = math.ceil(CALM_MIN_S * FPS) / FPS      # no cut of ours makes a shorter shot: where the word lies nearer, the shot stays whole
@@ -1152,10 +1152,10 @@ def _timing_plan(secs, beats=(), lands=None, starts=(), quiet=False, fewest=1, m
         if reveal:      # the picture that is revealed stands: nothing cuts it but the word it comes on, and only where it then stands long enough
             beats = [t for t in beats[:1] if t == lands and HOLD_S[0] <= secs - t <= cap]
             if not beats and secs > cap:
-                beats = [_parted(0.0, secs, secs - sum(HOLD_S) / 2, secs - HOLD_S[1], secs - HOLD_S[0], starts)]
+                beats = [t for t in [_parted(0.0, secs, secs - sum(HOLD_S) / 2, secs - HOLD_S[1], secs - HOLD_S[0], starts, calls)] if t is not None]
         room = min(most - 1, 1 if secs <= cap + 1e-6 else 2 if secs <= 1.5 * cap else 3)
         for t in map(before, beats):
-            if len(cuts) < room and all(abs(t - c) >= least - 1e-6 for c in (0.0, end, *cuts)) and t < end and need(sorted([*cuts, t])) <= most:
+            if len(cuts) < room and all(abs(t - c) >= least - 1e-6 for c in (0.0, end, *cuts)) and t < end and need(sorted([*cuts, t])) <= most and outside(t, calls) == t:
                 cuts = sorted([*cuts, t])
         for _ in range(8):
             ends = [0.0, *cuts, secs]
@@ -1164,16 +1164,31 @@ def _timing_plan(secs, beats=(), lands=None, starts=(), quiet=False, fewest=1, m
                 break
             a, b = ends[-i], ends[-i + 1]
             share = 0.38 if _seed_int(f"{seed}{len(cuts)}") % 2 else 0.62      # never two equal halves
-            cuts = sorted([*cuts, _parted(a, b, a + share * long, max(a + least, b - cap if long <= 2 * cap else 0.0), min(min(b, end) - least, a + cap), starts)])
+            for top in (cap, max(cap, SHOT_MAX_S), long):      # where somebody calls all that time the cut waits for the end of the call or comes before it: a shot on the phone then stands as long as a wide one may
+                t = _parted(a, b, a + share * long, max(a + least, b - top if long <= 2 * top else 0.0), min(min(b, end) - least, a + top), starts, calls)
+                if t is not None:
+                    break
+            if t is None or calls and len(cuts) + 1 >= most:
+                break
+            cuts = sorted([*cuts, t])
     ends = [0.0, *cuts, secs]
     at = None if lands is None else max(i for i, c in enumerate(ends[:-1]) if c <= _snap_t(_clamp(lands, 0.0, max(0.0, secs - 0.05))) + 1e-6)
     return [round(b - a, 4) for a, b in zip(ends, ends[1:])], at
 
 
-def _parted(a, b, want, lo, hi, starts):
+def outside(t, calls, lo=-math.inf, hi=math.inf):
+    """Second t, or where it lies inside a call the nearer end of that call between lo and hi; None = there is no such place. Nobody is cut off while he calls."""
+    inside = lambda x: any(p + 1e-3 < x < q - 1e-3 for p, q in calls)
+    if not inside(t):
+        return t
+    ends = [x for p, q in calls for x in (math.floor(p * FPS + 1e-3) / FPS, math.ceil(q * FPS - 1e-3) / FPS) if lo - 1e-6 <= x <= hi + 1e-6 and not inside(x)]
+    return min(ends, key=lambda x: abs(x - t), default=None)
+
+
+def _parted(a, b, want, lo, hi, starts, calls=()):
     """Where a stretch is parted: before the word nearest to `want` that follows a pause, else before any word, else just there."""
-    ok = [(abs(t - want) - good, t) for t, good in starts if lo - 1e-6 <= t - 1.0 / FPS <= hi + 1e-6]
-    return _snap_t(_clamp(min(ok)[1] - 1.0 / FPS if ok else want, lo, hi))
+    ok = [(abs(t - want) - good, t) for t, good in starts if lo - 1e-6 <= t - 1.0 / FPS <= hi + 1e-6 and outside(t - 1.0 / FPS, calls) == t - 1.0 / FPS]
+    return outside(_snap_t(_clamp(min(ok)[1] - 1.0 / FPS if ok else want, lo, hi)), calls, lo, hi)
 
 
 # ------------------------------------------------------------------ 29 distilled recipes
@@ -3150,7 +3165,7 @@ def _small_glow(f, places, asp):
     return f
 
 
-def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=False, last_dirs=(), loud=False, even=None, fewest=2, most=SHOTS_MOST, reveal=False, beats=(), starts=()):
+def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=False, last_dirs=(), loud=False, even=None, fewest=2, most=SHOTS_MOST, reveal=False, beats=(), starts=(), calls=()):
     """Apply all 10 laws to a recipe's draft shots and emit contract shots + marks."""
     asp = _asp(tall)
     z_max = _z_max(places, tall)
@@ -3160,7 +3175,7 @@ def _finalize_shots(raw_shots, places, secs, lands, seed, tall=False, quiet=Fals
     # Decide durations obeying Law 1 and Law 7. Never more shots than before 2 Jan 2027, when every shot of the draft was shown: a word may move a cut onto itself, it never adds one (the owner: pictures changing fast are a slideshow)
     most = min(most, max(math.ceil(secs / WAS_MAX_S - 1e-6), min(len(raw_shots) or 1, SHOTS_MOST, int(secs / (CALM_MIN_S if quiet else SHOT_MIN_S) + 1e-6)))); fewest = min(fewest, most)
     marked = next((i for i, sh in enumerate(raw_shots) if sh.get("_mark_kind") in MARK_KINDS), None) if not quiet else None
-    durs, land_idx = _timing_plan(secs, beats, lands, starts, quiet, fewest, most, TALL_MAX_S if tall else SHOT_MAX_S, reveal, seed)
+    durs, land_idx = _timing_plan(secs, beats, lands, starts, quiet, fewest, most, TALL_MAX_S if tall else SHOT_MAX_S, reveal, seed, calls)
 
     # Match shot list length to durs
     pool = [copy.deepcopy(x) for x in raw_shots] if raw_shots else [_shot(_wide_cam())]
@@ -3550,6 +3565,65 @@ def vary_row(shots, heads, asp, z_max, row=(), view="", hands=(), before=()):
     return [*row, *(look(s["cam"]) for s in shots)][-4:]
 
 
+CALL_ROOM, CALL_WIDE = 1.25, 1.1      # a head that calls has room for one so many times as large; a view no nearer than this is the wide one
+
+
+def caller(heads, name, people=()):
+    """The head of whoever calls, or None where its place is not surely known: the one of that name, else the only one where nobody else is in the picture."""
+    low = lambda x: " ".join(str(x or "").split()).casefold()
+    his = [h for h in heads or () if low(h.get("who")) == low(name)]
+    return his[0] if len(his) == 1 else heads[0] if not his and len(heads or ()) == 1 and len(people or ()) <= 1 else None
+
+
+def _calls(sc, heads):
+    """[[the head that calls, from, to]] of a scene (calls.told): "" = he is not in this picture; a name no head has = nobody knows where he stands."""
+    out = []
+    for c in sc.get("calls") or ():
+        if isinstance(c, (list, tuple)) and len(c) == 3 and _is_num(c[1]) and _is_num(c[2]) and c[2] > c[1]:
+            out.append([(caller(heads, c[0], sc.get("who")) or {}).get("who") or str(c[0]) if c[0] else "", float(c[1]), float(c[2])])
+    return out
+
+
+def caller_in(plan, i, k):
+    """Does view k of shot i show whoever calls in that shot: the whole head with its mouth and room round it? True where nobody calls. Where the head is not surely known, or the painting itself cuts it, only the wide look does."""
+    shots, asp = plan["shots"], _asp(plan.get("tall"))
+    i %= len(shots)
+    a, b = shots[i]["at"], shots[i + 1]["at"] if i + 1 < len(shots) else plan["secs"]
+    who = {c[0] for c in plan.get("calls") or () if c[0] and min(b, c[2]) - max(a, c[1]) > 0.04}
+    if not who:
+        return True
+    his = [[h for h in plan.get("heads") or () if h["who"] == w] for w in who]
+    sees = lambda k, m: all(_head_state(k[1], k[2], k[3], {**q[0], "r": q[0]["r"] * m}, asp)[0] == "whole" for q in his)
+    room = next((m for m in (CALL_ROOM, 1.0) if sees([0.0, 0.5, 0.5, 1.0], m)), None) if all(len(q) == 1 for q in his) else None
+    return k[3] <= CALL_WIDE + 1e-6 if room is None else sees(k, room)
+
+
+def calls_seen(plan, z_max=None, hands=()):
+    """While somebody calls, the shot shows him (caller_in). Only a shot that does not is changed, and only its camera: to a view that sits on him, as near as it was where that holds his head, else wider, else the whole painting."""
+    if not plan.get("calls"):
+        return
+    shots, heads, asp = plan["shots"], plan.get("heads") or [], _asp(plan.get("tall"))
+    z_max = z_max or max(k[3] for s in shots for k in s["cam"])
+    way = lambda c: [*c, *([0.0, *((a[j] + b[j]) / 2 for j in (1, 2, 3))] for a, b in zip(c, c[1:]))]
+    for i, s in enumerate(shots):
+        cam, seen = s["cam"], lambda c: all(caller_in(plan, i, k) for k in way(c))
+        if seen(cam):
+            continue
+        a, b = s["at"], shots[i + 1]["at"] if i + 1 < len(shots) else plan["secs"]
+        who = {c[0] for c in plan["calls"] if min(b, c[2]) - max(a, c[1]) > 0.04}
+        his = [h for h in heads if h["who"] in who] or [{"at": [0.5, 0.5]}]
+        x, y = (sum(h["at"][j] for h in his) / len(his) for j in (0, 1))
+        top, last, after = max(k[3] for k in cam), shots[i - 1]["cam"][-1] if i else None, shots[i + 1]["cam"][0] if i + 1 < len(shots) else None
+        views = [[0.0, 0.5, 0.5, 1.0, 0.0, "io"]] + [_clamp_cam_key([0.0, x + dx / z, y + dy / z, z, 0.0, "io"], asp, z_max) for z in sorted({round(_clamp(top * m, Z_MIN, z_max), 4) for m in (1.0, 0.86, 0.74, 0.62, 0.5)} | {min(q, z_max) for q in (1.2, 1.4, 1.65)}) for dx in (0.0, -0.14, 0.14, -0.26, 0.26) for dy in (0.06, 0.0, 0.16, -0.1)]
+        moves = [c for k in views for n in [_clamp_cam_key([1.0, *k[1:3], min(z_max, k[3] * 1.07), 0.0, "io"], asp, z_max)] for c in ([k, n], [[0.0, *n[1:]], [1.0, *k[1:]]], [k, [1.0, *k[1:]]])]
+        held = [p for p in [*(f["at"][:2] for f in s.get("fx") or () if f.get("k") == "gauge" and f.get("at")), *(h[:2] for h in hands)] if all(_in_view(k, p, 0.02, asp) for k in (cam[0], cam[-1]))]
+        ways = lambda c: [cam_direction(c if n == i else q["cam"]) for n, q in enumerate(shots)]
+        cost = lambda c: (not seen(c), max(_cut_heads_count(k, heads, asp) for k in c), max(_headless(k, heads, asp) for k in c), (last is not None and not _differs(last, c[0])) + (after is not None and not _differs(c[-1], after)),
+                          sum(not _in_view(k, p, 0.02, asp) for p in held for k in c), len(shots) > 1 and i in (0, len(shots) - 1) and _again(c if i else shots[-1]["cam"], shots[0]["cam"] if i else c),
+                          any(len(set(w)) == 1 for w in zip(ways(c), ways(c)[1:], ways(c)[2:])), round(abs(math.log(max(k[3] for k in c) / top)) + math.hypot(c[0][1] - cam[0][1], c[0][2] - cam[0][2]), 4))
+        s["cam"] = min(moves, key=cost)
+
+
 def plan(scene, answer, last=(), last_dirs=(), row=()):
     """Build the OWN_MOVE contract JSON for one scene with all laws enforced."""
     sc = scene if isinstance(scene, dict) else {"scene": str(scene or "s001"), "secs": 4.0}
@@ -3601,7 +3675,7 @@ def plan(scene, answer, last=(), last_dirs=(), row=()):
         for h in places["heads"]:
             if h["who"] == who:
                 h["told"] = [*(h.get("told") or []), [max(0.0, t - 0.2), turns[k + 1][0] - 0.2 if k + 1 < len(turns) else secs]]
-    lands = _resolve_land_sec(sc, ans, secs)
+    lands, calls = _resolve_land_sec(sc, ans, secs), _calls(sc, places["heads"])
     recipe_name = _choose_recipe(ans, sc, last=last, seed=sid)
     variant = _v(sid, sc.get("variant"))
 
@@ -3627,7 +3701,7 @@ def plan(scene, answer, last=(), last_dirs=(), row=()):
     if named[0] is not None and thing is not None and thing < named[0]: named[0] = thing      # the phone is seen on its own name, and is there when its number runs
     beats = _beats(places["heads"], lands, [t for t, _who in turns], named, starts, secs)
     reveal = recipe_used in REVEAL_RECIPES or bool(sc.get("after_great"))
-    final = lambda raw, most=SHOTS_MOST: _finalize_shots(raw, places, secs, lands, sid, tall=tall, quiet=quiet, last_dirs=last_dirs, loud=recipe_used in LOUD, even=even, fewest=1 if places["heads"] else min(2, len(raw), most), most=most, reveal=reveal, beats=beats, starts=starts)
+    final = lambda raw, most=SHOTS_MOST: _finalize_shots(raw, places, secs, lands, sid, tall=tall, quiet=quiet, last_dirs=last_dirs, loud=recipe_used in LOUD, even=even, fewest=1 if places["heads"] else min(2, len(raw), most), most=most, reveal=reveal, beats=beats, starts=starts, calls=[c[1:] for c in calls])
     shots, marks = final(raw_shots)
     while tall and len(shots) > 1 and secs <= TALL_MAX_S * (len(shots) - 1):      # a narrow picture has few views: a cut that shows the same one again is no cut, the shot before it runs on
         twin = next((i for i in range(1, len(shots)) if not _differs(shots[i - 1]["cam"][-1], shots[i]["cam"][0])), None)
@@ -3646,6 +3720,7 @@ def plan(scene, answer, last=(), last_dirs=(), row=()):
     _close_face(shots, places, _asp(tall), min(NEAR_MAX, _z_max(places, tall)), ans.get("recipe") or recipe_used)      # what is done, also where it is told as something else
     _vary(shots, places["heads"], _asp(tall), before=last_dirs or ())
     vary_row(shots, places["heads"], _asp(tall), min(NEAR_MAX, _z_max(places, tall)), row, sc.get("view"), [d["hand"] for d in places["does"] if d.get("hand")], last_dirs or ())
+    calls_seen({"shots": shots, "heads": places["heads"], "secs": secs, "tall": tall, "calls": calls}, min(NEAR_MAX, _z_max(places, tall)), [d["hand"] for d in places["does"] if d.get("hand")])
     _dims(shots, secs, places, _asp(tall))
     _reasons(shots, secs, places["heads"], lands)
     _says(shots, secs, places["heads"])
@@ -3682,6 +3757,7 @@ def plan(scene, answer, last=(), last_dirs=(), row=()):
         "recipe": recipe_used,
         "stands": stands,      # the longest time without anything new in it
         "variant": variant,
+        **({"calls": calls} if calls else {}),      # ownmove's own mends of a view look at it again
     }
 
 

@@ -88,7 +88,7 @@ HARD_S = .3       # so long after the cut to a second pose nothing shakes
 def _same_view(a, b):
     """The second painting of a view comes at the beat of the deed: the picture before it is seen from the very same place, so that only the people change and not the camera."""
     from whatifs import recipes as R
-    asp = H / W if b.get("tall") else W / H; near = lambda c: [c[0], c[1], c[2], min(c[3], POSE_Z), *c[4:]]; b["shots"][0]["cam"] = [R._clamp_cam_key(near(c), asp, POSE_Z) for c in b["shots"][0]["cam"]]; k = b["shots"][0]["cam"][0]; prev = a["shots"][-2]["cam"][-1] if len(a["shots"]) > 1 else None; ok = lambda c: not any(R._cut_heads_count(c, [*(p.get("heads") or [])], asp) for p in (a, b)) and (prev is None or R._differs(prev, c))
+    asp = H / W if b.get("tall") else W / H; near = lambda c: [c[0], c[1], c[2], min(c[3], POSE_Z), *c[4:]]; b["shots"][0]["cam"] = [R._clamp_cam_key(near(c), asp, POSE_Z) for c in b["shots"][0]["cam"]]; k = b["shots"][0]["cam"][0]; prev = a["shots"][-2]["cam"][-1] if len(a["shots"]) > 1 else None; ok = lambda c: not any(R._cut_heads_count(c, [*(p.get("heads") or [])], asp) for p in (a, b)) and (prev is None or R._differs(prev, c)) and R.caller_in(a, -1, c) and R.caller_in(b, 0, c)
     spots = [(k[1], k[2]), *((h["at"][0], min(.95, h["at"][1] + .1)) for h in sorted(b.get("heads") or [], key=lambda h: -h["r"])), (.5, .5)]
     k = next((c for m in (1.0, .9, .8, .7, .6, 1.15) for x, y in spots for dx in (0, -.05, .05, -.1, .1) for c in [R._clamp_cam_key([0, x + dx, y, max(1.0, k[3] * m), 0, "lin"], asp, POSE_Z)] if ok(c)), None)
     if k is None: return False
@@ -111,7 +111,7 @@ def planned(jobs, folder, fid=""):
             if not (j.get("eye") or {}).get("heads") and not sc.get("heads"): sc["heads"] = found_heads(sc["image"])
             try: plan = R.plan(sc, None if j.get("plainly") else j.get("eye"), last, ways, row)
             except Exception as e: log(f"a scene's telling could not be planned ({type(e).__name__}: {scrub(e)[:80]}): it gets the plain one", "WARN"); plan = R.plan(sc, None, last, ways, row)
-            plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"], **({"cut": True} if j.get("cut") else {})); unlit(plan, (j.get("eye") or {}).get("lights")); (j.get("eye") or {}).get("leftover") and kept_off(plan, j["eye"]["leftover"]); mended(plan, wide); _L = lines(os.path.join(folder, pic)); steady(plan, _L); from whatifs import moverules as MR; MR.apply_all(plan, j.get("eye"), _L)
+            plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"], **({"cut": True} if j.get("cut") else {})); unlit(plan, (j.get("eye") or {}).get("lights")); (j.get("eye") or {}).get("leftover") and kept_off(plan, j["eye"]["leftover"]); mended(plan, wide); _L = lines(os.path.join(folder, pic)); steady(plan, _L); from whatifs import moverules as MR; MR.apply_all(plan, j.get("eye"), _L); R.calls_seen(plan)      # the mends above move the camera too
             if j.get("after") in out: plan["same_view"] = _same_view(out[j["after"]], plan)
             row = [*row, *(R.shot_look(s, plan.get("heads") or [], H / W if plan["tall"] else W / H, sc.get("view")) for s in plan["shots"])][-4:]; ways = [R.cam_direction(s["cam"]) for s in plan["shots"]][-2:]; last = (last + [plan.get("recipe") or ""])[-2:]
             great = _scene_key(j) if sc.get("power") == "great" else None if great != _scene_key(j) else great      # right after the greatest moment one picture stands
@@ -384,7 +384,7 @@ def one(d, n, barest=False, draw=None):
     from whatifs import recipes as R
     t0 = time.time(); plan = json.load(open(os.path.join(d, n + ".json"), encoding="utf-8")); w, h = (H, W) if plan.get("tall") else (W, H); raw = os.path.join(d, n + ".raw.mp4"); rep, why = {}, "the barest telling"
     if draw is None and not barest: from whatifs import wholemove as WM; draw = WM.draw
-    for go in ((lambda: plan), (lambda: {**R.plan({"scene": plan["scene"], "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"], "heads": plan.get("heads") or [], "image": os.path.join(d, plan["pic"]), "pic_w": SHARPER * _wide(os.path.join(d, plan["pic"]))}, None, []), "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"]})) if not barest else ():
+    for go in ((lambda: plan), (lambda: {**R.plan({"scene": plan["scene"], "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"], "heads": plan.get("heads") or [], "image": os.path.join(d, plan["pic"]), "pic_w": SHARPER * _wide(os.path.join(d, plan["pic"])), **({"calls": plan["calls"]} if plan.get("calls") else {})}, None, []), "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"]})) if not barest else ():
         try: now = go(); got = draw(now, d, raw, w, h, FPS) or {}; no = check(raw, now, got)
         except Exception as e: no = f"{type(e).__name__}: {str(e)[:80]}"; got = {}
         if not no: rep = {**got, **({"plain": why} if now is not plan else {})}; why = ""; break
