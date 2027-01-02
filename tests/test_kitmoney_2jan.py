@@ -1,4 +1,4 @@
-"""2 Jan 2027: A 3D FILM IS COUNTED AT ITS OWN PRICE. With the cell KIT3D_ON the month's sums hold its paper in the place of the painted pages, the action pages and their director, for the film and for its Shorts; a film's own gates keep the painted price, for one that fails is painted."""
+"""2 Jan 2027: A 3D FILM IS COUNTED AT ITS OWN PRICE. With the cell KIT3D_ON the month's sums hold its paper in the place of the painted pages, the action pages and their director, for the film and for its Shorts; a film's own gates count it the same way, for one that fails is painted."""
 import json
 import pytest
 from whatifs import comicfilm as CF, core, costguard as CG, flowplan as FP, governor as G, kit3d as KT, paintbuy as PB, scenecut as SC, setplan as SPL
@@ -31,9 +31,16 @@ def test_its_paper_stands_for_the_pages_and_nothing_else_of_the_film_is_forgotte
     assert price - G.long_price() > 300 and G.long_price() == FP.usual_inr(ahead=True) > sum(now[k] for k in ("voices", "kit_paper", "looks"))      # (the loud covers are off in the tests' world)
 
 
-def test_the_films_own_gates_keep_the_painted_price(own, setting):
-    p = {"id": "", "ahead": True, "flags": {}}; rest, stop = CF.rest_inr(p, ""), CF.price_inr(p); setting("KIT3D_ON", "TRUE")
-    assert CF.rest_inr(p, "") == rest and CF.price_inr(p) == stop and PAGES <= set(keys())
+def test_the_films_own_gates_count_the_3d_paper_and_no_painted_page(own, setting):      # 2 Jan 2027, evening: until now they kept the painted price, for a 3D film that failed was painted; a film of the kit is never painted any more
+    p = {"id": "", "ahead": True, "flags": {}}; rest = {a: CF.rest_inr(p, a) for a in ("", "script", "voice", "pictures")}; after, cap = CF.after_writing_inr(p), CF.cap_inr(); setting("KIT3D_ON", "TRUE")
+    now = {a: CF.rest_inr(p, a) for a in rest}; print(rest, now, after, CF.after_writing_inr(p), CF.price_inr(p))
+    assert now[""] < rest[""] and now["voice"] == pytest.approx(rest["pictures"] + KT.asks_most_inr()) and now["pictures"] == rest["pictures"] and CF.after_writing_inr(p) < after
+    assert CF.cap_inr() == cap and CF.stop(p) <= cap and KT.usual_inr() <= KT.asks_most_inr() <= KT.most_inr() and not [c for c in CF._cuts(p, "") if c[0] == "sheets"]
+
+
+@pytest.mark.parametrize("p, ours", [({}, True), ({"kit3d_back": "why"}, False), ({"desk": "kettle"}, False), ({"desk": "kettle", "trial": 1}, True), ({"desk": "kettle", "plan": {"kit3d": {"shots": []}}}, True)])
+def test_a_painted_film_keeps_the_painted_price(own, setting, p, ours):
+    p = dict(p, id="", ahead=True, flags={}); was = CF.price_inr(p), CF.rest_inr(p, "voice"); setting("KIT3D_ON", "TRUE"); assert KT.counts(p) is ours and ((CF.price_inr(p), CF.rest_inr(p, "voice")) == was) is not ours
 
 
 @pytest.mark.parametrize("when", [JAN1, FEB1])

@@ -661,8 +661,9 @@ def writing_inr(no8=False, most=False, ahead=False):
     lines = CG.paid_steps("long", most=most, no8=no8, ahead=ahead)
     total = sum(x["inr"] for x in lines if x["key"].startswith("writing_") and x["key"] not in ("writing_plots", "writing_rooms", "writing_moments") and x["key"][8:] not in CW.MASTER_STEPS)      # a master is an addition on top: its own gate asks it
     if _painted_counting():
+        from whatifs import kit3d as KT
         by = {x["key"]: x for x in lines}
-        total = total - float(by.get("writing_shots", {}).get("inr") or 0) + _paint_add(lines, most)
+        total = total - float(by.get("writing_shots", {}).get("inr") or 0) + (0.0 if KT.counts() else _paint_add(lines, most))      # the 3D paper stands on its own line (rest_inr, price_inr)
     return round(total, 2)
 
 ORDER = ("script", "voice", "pictures", "check", "door")
@@ -759,7 +760,9 @@ def rest_inr(p, after):
     check_part = check_left * look_inr(sec) + door_left * door_inr(sec)
     half = half_picture_on(p)
     pics = n * picture_inr() if (plan or i == 1) else 0.0
-    if _painted_counting(p) and i < 2:
+    from whatifs import kit3d as KT
+    if KT.counts(p) and i < 2: pics = KT.usual_inr() if plan else KT.asks_most_inr()      # 2 Jan 2027: a film of our own 3D kit buys one paper and no painted page; until it is written the paper stands at its most, for no painter waits behind it
+    elif _painted_counting(p) and i < 2:
         from whatifs import costguard as CG
         pics = next((float(x["inr"]) for x in CG.paid_steps("long", pictures=n, half=half) if x["key"] == "painted_sheets"), 0.0)
         if f.get("sheets"): from whatifs import paintplan as PP; pics *= min(1.0, f["sheets"] / max(1, PP._max()))      # the sheets the money still reckons with
@@ -869,11 +872,12 @@ def plan_inr(sec=None, no8=False, pictures=None):
 
 def price_inr(p):
     """TODAY'S PRICE OF THE WHOLE FILM at its most, whatever is spent already, read from the one list (costguard.paid_steps): its writing and plots, its rooms, its voices, every picture it buys, its painted places and covers and every look of its check, each call at its own stop, at today's prices. While painted films stand: paintplan's two asks and the painted sheets, not the stage's shots, moments, skins or pictures; a film that took the way back keeps the stage's reckoning (its skins at their most in place of the sheets)."""
-    from whatifs import costguard as CG
+    from whatifs import costguard as CG, kit3d as KT
     f = p.get("flags") or {}; sec = float(p.get("seconds") or SECONDS[1]); n = int(p["pictures_all"] if "pictures_all" in p else pictures_most(p))
-    lines = CG.paid_steps("long", most=True, ahead=_ahead(p), two_plots=bool(p.get("two")), seconds=sec, pictures=n, no8=f.get("no8"), again=int(p.get("again") or 0), voice_cheap=bool(f.get("cheap")), silent_s=float(p.get("silent") or 0), half=half_picture_on(p))
+    lines = CG.paid_steps("long", most=True, ahead=_ahead(p), two_plots=bool(p.get("two")), seconds=sec, pictures=n, no8=f.get("no8"), kit=KT.counts(p), again=int(p.get("again") or 0), voice_cheap=bool(f.get("cheap")), silent_s=float(p.get("silent") or 0), half=half_picture_on(p))
     total = sum(x["inr"] for x in lines)
-    if _painted_counting(p):
+    if KT.counts(p): total -= sum(float(x["inr"]) for x in lines if x["key"] in ("writing_shots", "writing_moments"))      # its paper stands on its own line, and no painter is asked
+    elif _painted_counting(p):
         total += _paint_delta(lines, most=True)
     elif S("PAINTED_ON", bool):
         by = {x["key"]: x for x in lines}
@@ -944,7 +948,9 @@ def _cuts(p, after):
     if i < 0 and skins_most(p) > SKINS_LEAST: out += [("skins", n) for n in range(skins_most(p) - 1, SKINS_LEAST - 1, -1)]
     if i < 2 and "pictures_left" not in p:
         from whatifs import paintplan as PP
-        if _painted_counting(p): out += [("sheets", n) for n in range((f.get("sheets") or PP._max()) - 1, SHEETS_LEAST - 1, -1)]      # a painted film buys no pictures: its sheets fall in their place
+        from whatifs import kit3d as KT
+        if KT.counts(p): pass      # no page to leave out: its pictures cost no money
+        elif _painted_counting(p): out += [("sheets", n) for n in range((f.get("sheets") or PP._max()) - 1, SHEETS_LEAST - 1, -1)]      # a painted film buys no pictures: its sheets fall in their place
         else: out += [("pictures", n) for n in range(pictures_most(p) - 1, PICTURES_LEAST - 1, -1)]
     if (i < 0 or (i == 3 and p.get("verdict"))) and _loud_n(p) > LOUD_LEAST: out.append(("loud", LOUD_LEAST))
     return out
@@ -1020,6 +1026,8 @@ def door_least_inr(sec):
 def _painter_rest(p, sec, eye=True, gate=False):
     """From the sheet ask on, both loud thumbnails held: the larger of the two sums that ask must pass (everything at usual, and the ask at its most beside what may never fall)."""
     from whatifs import costguard as CG, paintfilm as PF, paintplan as PP
+    from whatifs import eyemend as EYE, kit3d as KT
+    if KT.counts(p): return max(KT.usual_inr() + drawn_later_inr(p, sec) - (0.0 if eye else EYE.usual_inr(p, sec)), KT.asks_most_inr() + PF._never_falls(p, sec) + door_least_inr(sec) - door_inr(sec))      # the 3D paper in the place of the painter's asks and pages
     wait = 0.5 if _masters_wait(p) else 1.0
     sheets = next((float(x["inr"]) for x in CG.paid_steps("long", seconds=sec, pictures=pictures_most(p), half=half_picture_on(p)) if x["key"] == "painted_sheets"), 0.0)
     from whatifs import scenedirector as SD, supervisor as SUP
