@@ -12,10 +12,14 @@ def _h(tok="", own=False):
     tok = tok or (not own and not _EXPIRED[0] and env("GH_MERGE_TOKEN")) or env("GH_ACTIONS_TOKEN") or env("GH_TOKEN")      # v11.1: the tick's own token (actions: write only)
     return {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
 
+def busy(r):
+    """2 Jan 2027: did GitHub refuse for no other reason than that too much was asked this hour (403 or 429, its rate limit)? No key is wrong then: it passes by itself, the next run asks again."""
+    return r.status_code in (403, 429) and (str((getattr(r, "headers", None) or {}).get("x-ratelimit-remaining")) == "0" or "rate limit" in str(getattr(r, "text", "") or "").lower())
+
 def either(call):
     """30 Dec 2026: one request of GitHub, call(headers). The merge key refused (401 / 403: it ran out, or lacks the right) = the same request once more with the job's own working token, before anything stops."""
     r = call(_h()); own = env("GH_ACTIONS_TOKEN") or env("GH_TOKEN")
-    if r.status_code in (401, 403) and env("GH_MERGE_TOKEN") and own and own != env("GH_MERGE_TOKEN"):
+    if r.status_code in (401, 403, 429) and env("GH_MERGE_TOKEN") and own and own != env("GH_MERGE_TOKEN"):
         log(f"GitHub refused the merge key ({r.status_code}): asked again with this job's own token", "WARN"); r = call(_h(own=True))
     return r
 
@@ -38,7 +42,7 @@ def dispatch(workflow, inputs, ref="main"):
         try: r = either(lambda h: requests.post(f"{API}/repos/{env('GH_REPO')}/actions/workflows/{workflow}/dispatches", headers=h, json={"ref": ref, "inputs": inputs}, timeout=30))
         except requests.RequestException as e: log(f"dispatch {workflow}: no answer ({type(e).__name__})", "WARN"); _unanswered(workflow); return False
         ok = r.status_code < 300
-        if not ok: log(f"dispatch {workflow} failed {r.status_code}: {r.text[:160]}", "WARN"); _refused(workflow, r.status_code)
+        if not ok: log(f"dispatch {workflow} failed {r.status_code}: {r.text[:160]}", "WARN"); _unanswered(workflow) if busy(r) else _refused(workflow, r.status_code)      # too many questions this hour is no fault of a key: told as an answer that did not come, from the second in a row
     if ok: _accepted(workflow)
     if ok and est is not None: _book(inputs, est)
     return ok
