@@ -4,7 +4,7 @@
 from __future__ import annotations
 import contextlib
 import difflib, hashlib, json, os, re
-from whatifs import badrule as BR, comicwrite as CW, firsttry as FT, tellkind as TK, wordcheck as WC
+from whatifs import badrule as BR, comicwrite as CW, firsttry as FT, storymix as MX, tellkind as TK, wordcheck as WC
 from whatifs.core import S, log, scrub
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
@@ -85,9 +85,11 @@ def _sentences(text):
         else: out.append(s)
     return [s.strip() for s in out if s.strip()]
 
-def _read_tell(d, kind=None):
+def _read_tell(d, kind=None, box=None):
     if kind is not None and TK.name(d.get("kind")): kind["kind"] = TK.name(d["kind"])
-    return CW._text(d["telling"], "the telling")
+    text = CW._text(d["telling"], "the telling")
+    if box is not None: box.update(MX.read(d))      # its mix and its planned reels; a fault in them is no fault of the story
+    return text
 STRETCH_S = 30      # his 1703: at the end of every stretch of about half a minute the listener has got something and wants the next thing more
 ASK_STRETCHES = ('The numbers in brackets count stretches of about half a minute; nobody says them aloud. For each: what did you get in it (a deed, a laugh, a shock, an answer), what do you want next, and did it give you anything new, more than every such film gives?\n')
 def _unmarked(t): return " ".join(re.sub(r"\[\d+\]", " ", str(t or "")).split())
@@ -534,24 +536,25 @@ def _orders(idea, spine):
     power = CW.power_law().strip() if not spine and CW.power_on() and (CW.is_power(idea) or str(idea.get("form") or "") == "power") and TK.takes_power_law(idea) else ""
     order = CW.as_painted(TELL % (shortest_words(), too_long_words())) + f"\nAim at about {(shortest_words() + too_long_words()) // 2} words."
     if guide and not TK.of(film): order = order.replace('{"telling"', "{" + TK.asked(idea) + '"telling"')
+    order = MX.asked(order)
     system = "\n\n".join(x for x in (head, law(), guide, TK.hook(film), "" if spine else CW.plot_law(bool(TK.own_plot(film))).strip(), power, order, TK.first(film)) if x)
     return film, kind, guide, power, system
 
-def anew(idea, told, line, purse, ask):
+def anew(idea, told, line, purse, ask, box=None):
     """K80: the story told once more in the teller's own order, with what it must do otherwise; "" = none that may stand (unread, a forbidden word, a wrong length)."""
     system = _orders(idea, {})[4]
-    text = _ask(purse, ask, "telling", system, "\n\n".join(x for x in (_brief(idea, {}), _cards(idea), f"{line}\n\nTHE STORY YOU TOLD\n{told}") if x), _read_tell)
+    text = _ask(purse, ask, "telling", system, "\n\n".join(x for x in (_brief(idea, {}), _cards(idea), MX.said(getattr(purse, "ep", ""), idea), f"{line}\n\nTHE STORY YOU TOLD\n{told}") if x), lambda d: _read_tell(d, None, box))
     return text if text and not _bad(text) and shortest_words() <= len(text.split()) <= too_long_words() else ""
 
 def tell(idea, spine, purse, ask, book, more="", second=None):
     """The story as prose, final. "" = no telling could be read: the paper is written as before. Each call is kept in the Book."""
     from whatifs import comicfilm as CF
     film, kind, guide, power, system = _orders(idea, spine)
-    brief = "\n\n".join(x for x in (_brief(idea, spine), _cards(idea), more, _before(getattr(purse, "ep", "")) if spine and not _happens(spine) else "", _our_ends(getattr(purse, "ep", ""))) if x)      # where a plot's deeds stand, no other place is asked for
+    brief = "\n\n".join(x for x in (_brief(idea, spine), _cards(idea), more, _before(getattr(purse, "ep", "")) if spine and not _happens(spine) else "", _our_ends(getattr(purse, "ep", "")), MX.said(getattr(purse, "ep", ""), idea)) if x)      # where a plot's deeds stand, no other place is asked for
     from whatifs import tellexample as EX
     eid = "" if book.has("telling") and not book.has("example") else book.get("example", purse, lambda: EX.pick(idea, spine, purse.ep))      # K41c: a story told before this gets none afterwards
     asked = "\n\n".join(x for x in (brief, EX.shown(eid)) if x)      # one telling of ours, after everything else; the telling call alone reads it
-    get = lambda key: book.get(key, purse, lambda: _ask(purse, ask, "telling", system, asked, lambda d: _read_tell(d, kind)))
+    get = lambda key: MX.keep(book, purse, key, lambda box: _ask(purse, ask, "telling", system, asked, lambda d: _read_tell(d, kind, box)))
     text = get("telling")
     if not text and spine and not book.has("told_act1"):      # the story told from its idea could not be read: once more with the plot in hand, else the film is written line by line
         try: text = get("telling_again")
@@ -561,7 +564,7 @@ def tell(idea, spine, purse, ask, book, more="", second=None):
     if TK.of(idea): purse.film = {"tell_kind": TK.of(idea)}
     if (n := len(text.split())) < least_words() and (book.has("telling_long") or not book.has("told_act1")):      # K83: short of the aim but long enough for a film is a note      # words already divided stay; the telling they were divided FROM is taken again too, else act 2 came out of another story (30 Dec 2026)
         why = f"too short: {n} words, and the film needs {shortest_words()} or more"; FT.refused("telling", why, purse.ep)
-        try: again = book.get("telling_long", purse, lambda: _ask(purse, ask, "telling", system, f"{brief}\n\nYOUR TELLING WAS TOO SHORT. Tell the whole story again in {shortest_words()} to {too_long_words()} words, with more of its deeds.\n\nTHE TELLING\n{text}", _read_tell))
+        try: again = MX.keep(book, purse, "telling_long", lambda box: _ask(purse, ask, "telling", system, f"{brief}\n\nYOUR TELLING WAS TOO SHORT. Tell the whole story again in {shortest_words()} to {too_long_words()} words, with more of its deeds.\n\nTHE TELLING\n{text}", lambda d: _read_tell(d, None, box)))
         except CW.Held as e: again, no_more = "", e; log(f"comic writing: no longer telling ({scrub(e)[:80]})", "WARN", purse.ep)
         else: no_more = None
         if len(again.split()) > n: text = again
@@ -572,7 +575,7 @@ def tell(idea, spine, purse, ask, book, more="", second=None):
     if least_words() <= (n := len(text.split())) < shortest_words(): log(f"comic writing: the telling is short of the aim ({n} words): a note, the film goes on", "WARN", purse.ep)
     if (n := len(text.split())) > ceiling() and (book.has("telling_short") or not book.has("told_act1")):      # RULES 47: one place told anew cannot make a whole story shorter: it is told again, with whole deeds left out
         FT.refused("telling", f"too long: {n} words, and the film's length holds {too_long_words()}", purse.ep)
-        try: again = book.get("telling_short", purse, lambda: _ask(purse, ask, "telling", system, f"{brief}\n\nYOUR TELLING BELOW IS GOOD AND TOO LONG. Tell the whole story again in {shortest_words()} to {too_long_words()} words. Keep its voice, its best moments and its last lines; leave out one or two whole deeds, and what only leads to them, instead of squeezing every sentence.\n\nTHE TELLING\n{text}", _read_tell))
+        try: again = MX.keep(book, purse, "telling_short", lambda box: _ask(purse, ask, "telling", system, f"{brief}\n\nYOUR TELLING BELOW IS GOOD AND TOO LONG. Tell the whole story again in {shortest_words()} to {too_long_words()} words. Keep its voice, its best moments and its last lines; leave out one or two whole deeds, and what only leads to them, instead of squeezing every sentence.\n\nTHE TELLING\n{text}", lambda d: _read_tell(d, None, box)))
         except CW.Held as e: again = ""; log(f"comic writing: no shorter telling ({scrub(e)[:80]}): the long one goes on", "WARN", purse.ep)      # this call is an extra: it stops no film
         if shortest_words() <= len(again.split()) < n: text = again
     bad, took = _bad(text), EX.taken(text, eid, idea, spine) if eid else []
@@ -867,7 +870,7 @@ def paper(telling, spine, purse, ask, book):
         except Exception: pass
         if kind := TK.note(spine) or TK.one(spine): step = CW._prompt(kind, step)
         before = CW._prompt("THE ACT BEFORE\n" + json.dumps([{k: l[k] for k in ("say", "who", "seen", "place") if k in l} for l in prev]), "PLANTED, NOT YET PAID: " + (", ".join(CW.open_plants(lines)) or "none")) if prev else ""
-        prompt = CW._prompt("THE SPINE\n" + json.dumps({k: v for k, v in spine.items() if k != "telling"}), before, "THE WORDS OF THIS ACT\n" + words, "Divide exactly these words.")
+        prompt = CW._prompt("THE SPINE\n" + json.dumps({k: v for k, v in spine.items() if k not in ("telling", "reels")}), before, "THE WORDS OF THIS ACT\n" + words, "Divide exactly these words.")
         got = book.get(f"told_act{a + 1}", purse, lambda: CW.ask_read(purse, ask, "words", CW._system(step, power=CW._power_film(spine)), prompt, _read_divided))
         for f in faults(words, got["lines"])[:3]: log(f"comic writing: act {a + 1}: {f[:80]}: code puts the telling's words back", "WARN", purse.ep)
         mine, was = _fit(words, got["lines"])

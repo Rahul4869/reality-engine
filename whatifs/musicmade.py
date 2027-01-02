@@ -303,10 +303,10 @@ def _ask(role, prompt, system, episode):
 
 def compose(p, script, clock, total, ask=None):
     """The film's composer's paper: asked at most twice, never over ASK_MOST_INR, inside the film's stop, every paid answer kept; code_paper where no readable one came."""
-    from whatifs import comicfilm as CF, comicwrite as CW, firsttry as FT, governor as G, models as M, tellkind as TK, worse as WS
+    from whatifs import comicfilm as CF, comicwrite as CW, firsttry as FT, governor as G, models as M, storymix as MX, tellkind as TK, worse as WS
     kept = p["music"]
     if kept.get("paper"): return kept["paper"]
-    prompt = (f"KIND: {KIND_WORDS.get(TK.of(script.get('paper')), 'a drama')}\nTHE FILM LASTS {total:.0f} SECONDS.\nTHE STORY AS IT IS TOLD (the second each line begins | the line):\n"
+    prompt = (f"KIND: {KIND_WORDS.get(TK.of(script.get('paper')), 'a drama')}\n{MX.music(script.get('paper'))}THE FILM LASTS {total:.0f} SECONDS.\nTHE STORY AS IT IS TOLD (the second each line begins | the line):\n"
               + "\n".join(f"{a:.0f}|{line}" for (a, _b), line in zip(_times(clock), _lines(script))))
     tokens = (len(COMPOSER) + len(prompt)) // 4; role = min(READERS, key=lambda r: CW.price(r, (tokens, ASK_OUT))); est = CW.price(role, (tokens, ASK_OUT))
     for k in range(2):

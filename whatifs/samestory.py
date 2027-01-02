@@ -209,11 +209,11 @@ def line(idea, spine, purse, book):
 def told_anew(idea, spine, told, purse, ask, book, lost=()):
     """A story told before its plot was read off it: told once more and its plot read again, both by the steps that book them ("telling", "spine"). (the story, its plot): the old pair where no new one
     can be had: no film is thrown away, nothing stops. A story that came told (its idea's "told") is its writer's and stands."""
-    from whatifs import comicwrite as CW, telling as TL
+    from whatifs import comicwrite as CW, storymix as MX, telling as TL
     order = "" if TL.ready(idea) else line(idea, spine, purse, book)
     if not order or book.has("same_no"): return told, spine      # same_no: the first pair went on at an earlier visit: it stands
     try:
-        new = book.get("same_telling", purse, lambda: TL.anew(idea, told, order, purse, ask))
+        new = MX.keep(book, purse, "same_telling", lambda box: TL.anew(idea, told, order, purse, ask, **({} if box is None else {"box": box})))
         if not new: return told, spine
         plot = CW.spine_step(dict(idea, told_now=new), purse, ask, book, lost, "anew", ())
         return new, plot

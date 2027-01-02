@@ -292,6 +292,8 @@ def ideas(p, script, wd=None):
     from whatifs import firsttry as FT
     if said := FT.taught("cover"): prompt = f"{prompt}\n{said}"
     if older := our_covers(LEARN_FROM, (p or {}).get("id")): prompt += f"\nOUR OWN LAST COVERS, newest first: a hint of what our viewers click, never a rule, and none of them is made again (a rate stands only where at least {LEARN_SHOWN} people were shown it):\n{_told(older)}"
+    from whatifs import storymix as MX
+    if mx := MX.front(script.get("paper")): prompt += f"\n{mx}"
     if who := TK.one(script.get("paper")): prompt = f"{who}\nHis thumb stops only for what he came for.\n" + prompt.replace("a stranger flicks past", "he flicks past", 1).replace("what the stranger feels", "what he feels", 1)      # the cover is for the film's own viewer
     system = DIR.for_kind(DIR.head(IDEAS_SYSTEM), TK.of(script.get("paper"))); was, M.ROOM_GATE = M.ROOM_GATE, _room_holds(p, system, prompt)
     try:

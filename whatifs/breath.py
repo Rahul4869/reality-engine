@@ -95,10 +95,10 @@ def weighed(items, turned):
         if i - 1 not in joined and a.endswith(".") and not a.endswith("..") and _ends(x) and _ends(y) and at not in (i, i + 1) and not out[i + 1] and a.split()[:2] == b.split()[:2] and max(len(a.split()), len(b.split())) <= JOIN_WORDS: joined.add(i)
     return out, joined
 
-def head(items, power=None, first=False):
+def head(items, power=None, first=False, humour=""):
     """The mark at the head of a passage under the weight: what it does, in the colour of the film's kind (tellkind.COLOURS). The film begins as one person who tells a friend."""
     from whatifs import tellkind as TK
-    said = felt(items[0].get("tone")) if items else ""; kind = TK.name(power) if isinstance(power, str) else ""; kind = kind or ("POWER" if swagger(power) else ""); light, turn = TK.COLOURS.get(kind, TK.COLOURS[""]); does = _does(items)
+    said = felt(items[0].get("tone")) if items else ""; kind = TK.name(power) if isinstance(power, str) else ""; kind = kind or ("POWER" if swagger(power) else ""); light, turn = TK.COLOURS.get(kind, TK.COLOURS[""]); light = humour or light; does = _does(items)
     if first: return brief("friendly, light") if few(x["say"] for x in items) else f"[{FRIEND}, {LIGHT}, {light}]"
     if few(x["say"] for x in items): return brief(LANDED.replace(" and", "") if does == "lands" else "slower, " + said.replace("with ", "") if does == "turns" else "quick, light")
     return f"[{LANDED}]" if does == "lands" else f"[{SLOWER}, {said or turn}]" if does == "turns" else "[" + ", ".join(dict.fromkeys(w for w in (LIGHT, light, said) if w)) + "]"

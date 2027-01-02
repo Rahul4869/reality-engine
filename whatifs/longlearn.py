@@ -408,6 +408,27 @@ def _ours(now):
     return out
 
 
+def mix_numbers():
+    """{a film's id: what viewers did, in words}, of our long films whose watching curve is read and had views enough; a film nobody can say it of is not in it (storymix.said). Only what is kept already."""
+    from whatifs import lifetime as LIFE
+    life = {str(r.get("video_key")): r for r in safe_rows(LIFE.TAB)}; out = {}
+    for fid, row in films().items():
+        c = curve_of(row)
+        if not _mine(row.get("format")) or "few" in c or not c.get("views") or _pushed_in(life.get(str(fid)) or {}): continue
+        out[str(fid)] = "; ".join([f"{c['views']:,} views"] + ([f"{c['ret30']:g} of 100 still there at 0:30"] if "ret30" in c else []) + ([f"most left at {mmss(c['s'])}"] if "s" in c else []) + ([f"{c['shares']} shares"] if "shares" in c else []))
+    return out
+
+
+def _mixes(now):
+    """2 Jan 2027: one line of the mix that held viewers best in our own films beside the one that held them least, from HINT_LEAST films with both on."""
+    from whatifs import comicfilm as CF, storymix as MX
+    if not MX.on(): return []
+    seen, mine = mix_numbers(), films()
+    got = sorted(((curve_of(mine[i])["ret30"], i, d["mix"]) for r, d in CF.papers() if (i := str(r.get("id"))) in seen and isinstance(d.get("mix"), dict) and "ret30" in curve_of(mine[i])), key=lambda x: (-x[0], x[1]))
+    if len(got) < HINT_LEAST or got[0][0] == got[-1][0]: return []
+    return [f"OF THE MIXES OF OUR OWN {len(got)} FILMS (first feeling | truth | true thing used | humour | ending) this one held most viewers to 0:30 ({got[0][0]:g} of 100): {MX.told(got[0][2])}; this one the fewest ({got[-1][0]:g}): {MX.told(got[-1][2])}." + (f" {HINT}" if len(got) < ENDS_LEAST else "")]
+
+
 def _not_shown(now):
     """One line for the writer: what at least two viewers of one of our long films asked because the film did not show it (community.not_shown); cell NOT_SHOWN_ON."""
     if not S("NOT_SHOWN_ON", bool): return []
@@ -557,7 +578,7 @@ def lines(n=8):
     def moved(now):
         from whatifs import whomoved as WM
         return WM.lines()      # K68: which kind of mover loses viewers, from three films with a curve on; a fact, never an order
-    for fn in (_ours, moved, _turn, _not_shown, two, _asked, _outside):      # JOB K21: where viewers left before the title-and-cover lessons, which filled the writer's places
+    for fn in (_ours, _mixes, moved, _turn, _not_shown, two, _asked, _outside):      # JOB K21: where viewers left before the title-and-cover lessons, which filled the writer's places
         try: out += fn(now)
         except Exception as e: log(f"long films: a line for the writer was not read ({fn.__name__.strip('_')}): {scrub(e)[:100]}", "WARN")
     return out[:max(0, n)]
