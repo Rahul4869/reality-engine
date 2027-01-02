@@ -22,6 +22,7 @@ SECONDS = (480.0, 660.0)        # its voices, all of them: else it is held befor
 OWN_LEAST_S = 400.0             # ... a paper of the desk may be shorter: its words are counted, and spoken at the pace of the films that win they need less time (27 Dec 2026)
 VOICE_LEAST_S = 440.0           # 30 Dec 2026: a voice that is there and paid makes the film from here on: some seconds under SECONDS throw nothing away (what is told is still ordered for SECONDS)
 def length_of(p): return (OWN_LEAST_S if p.get("desk") else min(SECONDS[0], VOICE_LEAST_S), SECONDS[1])
+DESK_LEAST_S = 360.0              # 2 Jan 2027: a desk film whose paid voice is at least this long is still made
 LENGTH_OFF = 0.05                 # JOB K17 C: a good film so much too short or too long is a film: the bounds refuse only what is further out
 LONG_MOST_S = 750.0               # 2 Jan 2027: a voice that is paid and still longer, its pauses taken, is a film up to here while its money reaches (_longer_fits); nothing is ordered for it
 def least_of(lo): return lo if lo == VOICE_LEAST_S else lo * (1 - LENGTH_OFF)      # the ruling: a paid voice counts from VOICE_LEAST_S, no share under it
@@ -3198,7 +3199,8 @@ def _go_on_with(p, now, credit, urgent, half, idea):
     if mend: return "mended"
     if why and UNREAD.search(why):      # RULES 41: a reply nobody could read is the model's fault, not the idea's: it waits again, once
         _dropped(p, f"broken: {scrub(why)[:120]}", now); log(f"comic film {p['id']}: its reply could not be read, its idea waits again: {scrub(why)[:200]}", "WARN", p["id"]); return why
-    if why: _close(p, f"refused: {scrub(why)[:160]}", now); log(f"comic film {p['id']}: its paper is refused: {scrub(why)[:200]}", "WARN", p["id"]); return why
+    if why and ("unsafe:" in why or CW._NO in why): _close(p, f"refused: {scrub(why)[:160]}", now); log(f"comic film {p['id']}: its paper is refused: {scrub(why)[:200]}", "WARN", p["id"]); return why
+    if why: _dropped(p, f"broken: {scrub(why)[:120]}", now); log(f"comic film {p['id']}: its paper was not written, its idea waits once more: {scrub(why)[:200]}", "WARN", p["id"]); return why
     p["step"] = "ready"; p.pop("out", None); _keep(p, now); log(f"comic film {p['id']}: its paper is written ahead", "INFO", p["id"]); return "ready"
 
 def write_ahead(now=None):
@@ -3631,7 +3633,14 @@ def _length(p, v, wd):
     FT.refused("telling", f"the voice ran {sec:.0f} s and the film must run {lo:.0f} to {hi:.0f}: tell it {'longer' if sec < lo else 'shorter'}", p["id"], "fallback")
     if low <= sec <= hi * (1 + LENGTH_OFF) or hi < sec <= LONG_MOST_S and _longer_fits(p, sec): return log(f"comic film {p['id']}: its voices make it {sec:.0f} s long, a little outside {lo:.0f} to {hi:.0f}: it goes on", "WARN", p["id"])
     why = f"its voices make it {sec:.0f} s long, and it must run {lo:.0f} to {hi:.0f}: held before any picture"
-    if p.get("desk"): p["far_off"] = 1; raise Waits(why)      # the desk's words are not told anew by us, and no later job takes them on
+    if p.get("desk"):      # the desk's words are not told anew by us, and no later job takes them on: one card, and then it goes on or is set aside, never a wait without an end
+        from whatifs import notify as NT
+        p["far_off"] = 1; on = DESK_LEAST_S <= sec < low
+        line = f"The desk film '{p.get('title') or p['id']}' is set aside: its voices make it {sec:.0f} s long, and it must run {lo:.0f} to {hi:.0f}. Its voices are kept."
+        if on: line = f"The voices of the desk film '{p.get('title') or p['id']}' make it {sec:.0f} s long, shorter than its {lo:.0f} s: it is made as it is."
+        NT.send("plan_turn" if on else "slot_skipped", line, episode=p["id"], dedupe_key=f"desk_length|{p['id']}")
+        if on: return log(f"comic film {p['id']}: its voices make it {sec:.0f} s long: it goes on", "WARN", p["id"])
+        raise DoorNo(why)
     if p.get("retold") or not _retell_fits(p): p["unfit"] = 1; raise GiveWay(why)
     p.update(retold=1, ahead=True, half_only=True, step="script"); p["plan"] = dict(p["plan"], length_note=f"Your last telling of this ran {sec:.0f} s spoken aloud and the film holds {lo:.0f} to {hi:.0f} s: tell it {'longer, with more of its deeds' if sec < lo else 'shorter, leaving out whole deeds'}.")
     for k in ("seconds", "stock", "reels_asked", "reels_due", "calls_asked", "calls_due", "calls_done"): p.pop(k, None)

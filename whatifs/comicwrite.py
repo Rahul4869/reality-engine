@@ -1042,9 +1042,9 @@ def _ask_read(purse, ask, step, system, prompt, read, role=None):
         try: return ask(*a, **k)
         except (Held, Away): raise
         except M.Declined as e: raise _Failed(str(e)) from e
-        except M.Truncated as e: raise Held(f"{step}: the reply was cut off at the token limit ({str(e)[:160]})") from e
+        except M.Truncated as e: raise _Failed(f"the reply was cut off at the token limit ({str(e)[:160]})") from e      # asked once more, as any reply nobody can read
         except RuntimeError as e:
-            if "reply was cut" in str(e).lower(): raise Held(f"{step}: the reply was cut off at the token limit ({str(e)[:160]})") from e
+            if "reply was cut" in str(e).lower(): raise _Failed(f"the reply was cut off at the token limit ({str(e)[:160]})") from e
             from whatifs import steward as STW
             if DR.away(e) or isinstance(e, M.LaneClosed) or STW.account_fault(e) in ("money", "key") or re.search(r"\b404\b|not[_ ]found|monthly budget cap|no opus today|balance or quota|refused earlier|\b(429|500|502|503|504|529)\b|overloaded|rate limit|timed out", str(e), re.I): raise Away(str(e)) from e
             raise _Failed(str(e)) from e
@@ -1317,13 +1317,14 @@ def read_plot(d, last="", title="", power=None):
     if len(sc) < STORY_LEAST[0]: raise ValueError(f"{len(sc)} scenes: give the whole story, {SCENES[0]} to {SCENES[1]} scenes")
     for i, s in enumerate(sc): _text(s.get("what"), f"scene {i + 1} (what happens)")
     pp = [p for p in d.get("people") or [] if isinstance(p, dict) and str(p.get("name") or "").strip()] if isinstance(d.get("people"), list) else []
-    if len(pp) < STORY_LEAST[1]: raise ValueError(f"{len(pp)} people with a name: name the hero first, then who is loved and who is against him")
+    if not pp: raise ValueError("0 people with a name: name the hero first, then who is loved and who is against him")      # with one the story is told: a note below
     d["scenes"], d["people"] = sc, pp; _said_aloud(pp)
     for k in ("want", "secret", "bill", "first", "last"): d[k] = str(d.get(k) or "")
     if "gives_up" in d and not isinstance(d["gives_up"], dict): d["gives_up"] = {"what": " ".join(str(d["gives_up"] or "").split())}      # RULES 51: the loss as a plain sentence is the loss
     if not isinstance(d.get("planted"), list): d["planted"] = []
     if not isinstance(d.get("reasons"), dict): d["reasons"] = {}
     form, story = [f for f in soft_faults(d) if f not in uses_faults(d)], (uses_faults(d) if "uses" in d else [])
+    if len(pp) < STORY_LEAST[1]: form.append(f"{len(pp)} people with a name, not {STORY_LEAST[1]}")
     for part in _spine_parts(d, last, title, power):
         try: part()
         except (ValueError, KeyError, TypeError, AttributeError, IndexError) as e: (story if "gives him back" in str(e) or "gives it up in scene" in str(e) else form).append(str(e) or type(e).__name__)

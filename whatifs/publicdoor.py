@@ -802,7 +802,12 @@ def sweep(now=None, paused=False, only=""):
                 if status == "pass" and kind == "short": _leave(fid, path, now)      # JOB 62 part 1: where would a bored stranger leave - one look a story film, a note
                 if status == "fail" and kind == SETFILM: _set_failed(fid)
                 out["judged"].append(fid); continue
-        if _add_wait(fid, gap, now) >= most and not (kind == "short" and _trial(next((r for r in store().rows("Specials") if str(r.get("id") or "") == fid), {}))): _lose(fid, kind, now); out["lost"].append(fid)
+        if _add_wait(fid, gap, now) >= most and not (kind == "short" and _trial(next((r for r in store().rows("Specials") if str(r.get("id") or "") == fid), {}))):
+            if kind == SETFILM:      # a finished long film is never thrown away for a judge that gave no answer: it stays private and waits
+                try: NT.send("slot_skipped", f"A long film has waited {days} days with no answer from the film judge. It stays private and keeps waiting; nothing is lost.", episode=fid, dedupe_key=f"doorwait|{fid}")
+                except Exception as x: log(f"the line about the long film that waits at the door was not sent: {scrub(x)[:120]}", "WARN")
+                continue
+            _lose(fid, kind, now); out["lost"].append(fid)
     if out["lost"]:
         try: NT.send("slot_skipped", f"{len(out['lost'])} made film(s) waited {days} days with a ready film judge and no verdict: they are not posted, "
                      "and their places are owed this month if the money holds.", dedupe_key="doorlost|" + ",".join(sorted(out["lost"])))

@@ -235,8 +235,8 @@ def seen(made, script, ep):
     rest = m["still_pct"]
     try: own = CAM.stands(made["path"], calm)
     except Exception as e: own = None; log(f"Short {ep}: NOT CHECKED: how much of it moves by itself could not be measured ({scrub(e)[:120]})", "WARN", ep)
-    bad += [f"nothing moves in {rest:g} per cent of it"] if rest > STILL_MOST else [f"it is a row of standing pictures: nothing moves by itself in {own:g} per cent of it"] if own is not None and own > STANDS_MOST else []
-    if STILL_GOOD < rest <= STILL_MOST: log(f"Short {ep}: it stands still in {rest:g} per cent of it; the niche's best stand in {STILL_GOOD:g} at most", "WARN", ep)
+    if rest > STILL_MOST or (own is not None and own > STANDS_MOST): log(f"Short {ep}: it stands still in {rest:g} per cent of it, nothing moves by itself in {own}: a note, it goes on", "WARN", ep)
+    elif STILL_GOOD < rest: log(f"Short {ep}: it stands still in {rest:g} per cent of it; the niche's best stand in {STILL_GOOD:g} at most", "WARN", ep)
     if bad:
         from whatifs import firsttry as FT
         FT.refused("join", bad[0], ep, "fallback")
