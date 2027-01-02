@@ -43,6 +43,7 @@ OLD_STRATEGY = {"STRATEGY_ON": "FALSE", "ORG_BUILDS_ON": "TRUE"}      # v12 V4: 
 OLD_DRAWN = {"DRAWN_ON": "FALSE"}
 OLD_RETELL["FIRST_GO_ON"] = "FALSE"      # Q1 (29 Dec 2026): the older tests see no lesson of a refusal in their questions; its own tests: tests/test_q1_29dec.py
 OLD_RETELL["VOICE_BREATH_ON"] = OLD_RETELL["TELLING_ON"] = "FALSE"      # T1 (29 Dec 2026): the older tests speak line by line and write without a telling; the job's own tests are tests/test_telling_29dec.py
+OLD_RETELL["KIT_ONLY_ON"] = "FALSE"      # order 2040: the older tests make painted long films with the kit off and pin its way back; the new rule: tests/test_kitonly_2jan.py
 OLD_RETELL["NARRATOR_PLAIN_ON"] = "FALSE"      # 2 Jan 2027: the older tests hear the marks they were written for; the plain reading: tests/test_plainreading_2jan.py
 OLD_RETELL["NARRATOR_UNEVEN_ON"] = "FALSE"      # 1 Jan 2027: the older tests hear the one manner of before; the uneven reading has its own tests: tests/test_uneven_1jan.py
 OLD_RETELL["SHOT_JUMPS_ON"] = "FALSE"      # 1 Jan 2027: the older tests join their made-up films unmeasured; the measure at the cuts has its own tests: tests/test_shotjump_1jan.py

@@ -184,6 +184,8 @@ def runnable(now, hours=None):
 def may_begin(now, hours=None):
     """May one more film be in the making beside those that are (room() asks the month, the week and the money)? Fewer than COMIC_OPEN_MOST, each of them gives way, and none rests for something of ours ("holds": money, a fault of
     our own, a full or silent Drive). And only one of the line whose directing is done: begun sooner it would be directed at the full price, and the month counts the half (governor.at_half)."""
+    from whatifs import kit3d as KT
+    if KT.shut(): log("comic films: no long film is begun: the 3D kit is off (KIT3D_ON) or not whole, and only 3D films are made (KIT_ONLY_ON)", "WARN"); return False
     P = open_films()
     return not P or len(P) < open_most() and all(_gives_way(p, now, hours) and not p.get("holds") for p in P) and _directed_next(now)
 
@@ -292,7 +294,9 @@ def begin(now, private=False):
     writes it on at the full price); else the oldest waiting idea is taken: its paper is written first, then the idea says "taken". None = neither waits.
     private = a job that may send nothing public begins it: the paper says so from its first write (JOB K30 D: a job killed here leaves no film a later one would send public)."""
     from whatifs import governor as G
-    mark = {**({"private": True} if private else {}), **({"above": True} if begun(now) >= G.comic_month(now) > 0 else {})}      # above the month's number (room): written with the first line of its paper
+    from whatifs import kit3d as KT
+    mark = {**({"kit_only": True} if KT.only() and KT.on() else {}), **({"private": True} if private else {}), **({"above": True} if begun(now) >= G.comic_month(now) > 0 else {})}      # above the month's number (room): written with the first line of its paper
+    if KT.shut(): return None
     if w := _owed() or _again_due(now):      # K53: a film laid aside, its turn come again: taken before anything new is bought
         p = _revive(w, now)
         if not _first(p, now): return None
@@ -501,6 +505,8 @@ def _line_part(now=None):
     what it costs stands on its own film. Whatever stops it stops only this: the film is begun at its turn from what is kept. Never raises."""
     from whatifs import governor as G, models as M, preflight as PRE, shorts2 as SH
     now = now or now_utc()
+    from whatifs import kit3d as KT
+    if KT.shut(): return {"ok": False, "skipped": "the 3D kit is off: nothing of the line is made"}
     try:
         left = SH.time_left_min(); p = _line_next(now) if left is None or left >= LINE_JOB_MIN else None
         if not p: return {"ok": False, "skipped": "nothing of the line is due"}
@@ -2239,7 +2245,7 @@ def sound(p, script, v, wd, under=0.0, reader=None):
         _still_bed(at("bed.wav"), [*(v["clock"].get("still") or []), *SO.LAST.get("still", [])]); CALL.step_back(at("bed.wav"), v)
         if orders: SO.word_rooms(spoken, v["units"], orders)
         for b in SO.LAST.get("blows") or (): b.update({"more": more[b["t"]]} if more.get(b["t"]) else {})
-        AB.mix(at("bed.wav"), spoken, at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under, spans=v["units"], extra_db=extra,
+        AB.mix(at("bed.wav"), spoken, at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under - float(p.get("kit_lift") or 0), spans=v["units"], extra_db=extra,
                hits=[float(t) for t, n in laid if not str(n).startswith("music:")])
         SS.loud(at("mix.wav"))
         from whatifs import kit3d as KT, paintfilm as PF
@@ -2411,7 +2417,9 @@ def mend(p, script, ev, wd):
     if loud := [m for m in ev.get("mend") or [] if isinstance(m, dict) and m.get("of") == "sound"]:      # mend 7: a wrong sound is mixed again and never buys a picture
         EYE.hear(script, loud); ev = dict(ev, mend=[m for m in ev["mend"] if not any(m is x for x in loud)])
     from whatifs import kit3d as KT
-    if KT.is_kit(script): return KT.mend(p, script, ev, wd)
+    if KT.is_kit(script):
+        from whatifs import kitgrow as KG
+        KG.named(p, script, ev); return KT.mend(p, script, ev, wd)      # a grown piece that a fault names is kept no longer
     if PF.is_painted(script):
         return PF.mend(p, script, ev, wd)
     under = 0.0; d = os.path.join(wd, "silent.mp4.scenes"); rows = script["rows"]; anew = False
@@ -4036,12 +4044,12 @@ def quiet_windows(script, clock):
 def record(p, script, v, made):
     """The full record, comic.json (the interface of jobs 73 to 75)."""
     pl = p["plan"]; more = {}
-    from whatifs import kit3d as KT, paintfilm as PF
+    from whatifs import kit3d as KT, kitfresh as KF, paintfilm as PF
     if PF.is_painted(script):      # a painted film: no stage notes, lacks or own faults stand on its record; the check looks at it as at any film (comiccheck, drawer "painted")
         painted = script.get("painted") or {}
         more = {"drawer": "painted", "painted": {"sheets": [str(s.get("id") or "") for s in painted.get("sheets") or () if isinstance(s, dict) and s.get("ready")],
                                                  "fields": len(painted.get("fields") or {}), "shots": len(painted.get("plans") or ()), "strongest": PF.strongest(script, v)}}
-    elif KT.is_kit(script): more = {"drawer": KT.DRAWER, "kit3d": {"shots": len(script["kit3d"].get("shots") or ()), "place": str(script["kit3d"].get("place") or script["kit3d"].get("scene") or ""), "kit": KT.kit_mark()}}
+    elif KT.is_kit(script): more = {"drawer": KT.DRAWER, "kit3d": {"shots": len(script["kit3d"].get("shots") or ()), "place": str(script["kit3d"].get("place") or script["kit3d"].get("scene") or ""), "kit": KT.kit_mark(), "shown": KF.shown(script["kit3d"], v)}}      # shown: second, size, camera, place, deeds of each shot, so a drop at a second can be tied to a shot
     elif staged(script):      # what the drawer noted of its shots (paper.js, "tell"): comiccheck asks it
         from whatifs import comicstage as CG
         N = CG.LAST["rows"]; more = {"drawer": "stage", **{k: {i: n[k] for i, n in N.items() if k in n} for k in ("life", "inside", "texts")}}
