@@ -1,7 +1,7 @@
 """2 January 2027, his 2001 to 2004: nothing in a film may contradict itself, and what happens is seen whole. The ten faults of the desk's own 31-second scene, each caught by code before a picture is paid, or impossible by the order."""
 import copy
 import pytest
-from whatifs import acting as AC, facts as F, flowplan as FP
+from whatifs import acting as AC, filmfacts as F, flowplan as FP
 
 MAN, EDDIE, SNIPER = ({"name": "Jack", "called": "the man in the dark coat", "look": "thirty, black hair", "clothes": "a dark coat", "sex": "he"},
                       {"name": "Eddie", "called": "the man in orange", "look": "forty, brown hair", "clothes": "an orange jacket", "sex": "he"},

@@ -272,7 +272,7 @@ CLOSE_FREE = "Somebody who is NOT painted here will stand close before us: the {
 
 def emptied(pages, scenes, people):
     """The fields of the scenes that are played: the place without whoever acts. What the field said before is kept in it ("whole"), for the day a page cannot be painted."""
-    from whatifs import facts as FA, flowplan as FP
+    from whatifs import filmfacts as FA, flowplan as FP
     by = {FP.field(s["n"]): s for s in scenes if s.get("plays")}; called = {x["name"]: x["called"] for x in people}; lib = library()
     for sh in pages:
         if not isinstance(sh, dict) or sh.get("flow") not in ("wide", "tall"): continue

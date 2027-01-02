@@ -68,7 +68,7 @@ def affords(p, sheets):
 
 def prompt_of(made, rows, clock, only=()):
     """The people, then every scene in order: number, the words spoken, place, who, wears, first, goes. only = the numbers still to be looked at: these, with the two before them and what everybody wears by then."""
-    from whatifs import facts as FA, flowplan as FP
+    from whatifs import filmfacts as FA, flowplan as FP
     out, was, scenes, wear, begin = [], None, made["scenes"], {x["name"]: x["clothes"] for x in made["people"]}, ""
     if only:
         k = next(i for i, s in enumerate(scenes) if s["n"] == only[0]); from_ = max(0, k - 2)
@@ -137,7 +137,7 @@ def mend(scene, change, people, rows, clock):
     if str(change.get("place")).strip().casefold().rstrip(".") in ("as before", "same", "unchanged"): change = {k: v for k, v in change.items() if k != "place"}
     for k, kind in (("who", list), ("wears", dict), ("place", str), ("first", str), ("goes", list)):
         if k in change and not isinstance(change[k], kind): raise ValueError(f'"{k}" is not written the director\'s way')
-    from whatifs import facts as FA
+    from whatifs import filmfacts as FA
     also = list(scene.get("also") or [])      # whoever stands beyond the four a clip holds: named in the scene's words only
     x = {"n": scene["n"], "place": scene["place"], "view": scene.get("view", ""), "first": scene["first"], "who": list(scene["who"]), "wears": dict(scene.get("wears") or {}), "goes": [{"on": "", "does": g["does"]} for g in scene["goes"]], **change}
     if "who" in change: x["who"] = [w for w in change["who"] if w not in also]
@@ -158,7 +158,7 @@ def mend(scene, change, people, rows, clock):
 
 def apply(made, answer, rows, clock, turn=0):
     """(made with his mends and each scene's line of the book, the scenes mended, the scenes whose mend was refused). No scene is added or dropped."""
-    from whatifs import facts as FA, flowplan as FP
+    from whatifs import filmfacts as FA, flowplan as FP
     scenes = copy.deepcopy(made["scenes"]); at = {s["n"]: k for k, s in enumerate(scenes)}; done, refused = [], []
     for m in answer["mends"]:
         n = str(m.get("n") or "").strip(); change = {k: m[k] for k in FIELDS + (FA.KEYS if FA.on() else ()) if k in m}
@@ -254,7 +254,7 @@ def supervise(p, script, wd, made, rows, clock, ask, turn=0, doubts=()):
     """The director's answer (flowplan.direct) read through once and mended. No answer, no money or an unreadable answer: it stands as it came, with one line in the log. No scene is asked for twice:
     that it was asked is written on the paper before the call leaves, and what was answered is kept there for a second job."""
     if not on(): return made
-    from whatifs import decided as DEC, facts as FA, flowplan as FP, paintfilm as PF
+    from whatifs import decided as DEC, filmfacts as FA, flowplan as FP, paintfilm as PF
     def say(text, level="WARN"): log(f"comic film {p['id']}: the script supervisor {text}", level, p["id"])
     try:
         painted = script["painted"]; kept = painted.get("supervisor"); told = _sign(made)

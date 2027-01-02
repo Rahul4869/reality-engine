@@ -124,13 +124,30 @@ def price_lines():
     from whatifs import comicfilm as CF, paintbuy as PB, storyrun as STR
     return [("the writer: a sixth of one call that writes six stories", round(_cap(WRITE_ROLE, WRITE_MOST) / SIX, 2)),
             ("the judge: a sixth of one call that orders the six", round(_cap(JUDGE_ROLE, PICK_MOST) / SIX, 2)),
-            ("the scenes' director: one short order", _cap(PICK_ROLE, DIRECT_MOST)),
+            ("the scenes' director: one short order", _cap(PICK_ROLE, _direct_most())),
             (f"the voices, {SECONDS[1]:g} s at most with their re-takes", round(CF.voice_inr(SECONDS[1], most=True), 2)),
             ("two upright pages (six pictures; four more only over six scenes)", round(PB.sheet_inr({"layout": "row6"}) + PB.sheet_inr({"layout": "row"}), 2)),
+            *_acting_lines(),
             ("one look a page, for its faults and for the movement", round(2 * _look_inr(), 2)),
             *_moving_lines(),
             ("the viewer's look and its one mend", round(2 * float(STR.look_inr()), 2)),
             ("the end: one look at the newest film's lines", END_INR)]
+
+
+def _direct_most():
+    """DIRECT_MOST with room for the facts of every picture and for what people do, both in the order and in the answer: without it the order alone would fill the letters and the scenes would be cut off."""
+    from whatifs import acting as AC
+    letters, answer, think = DIRECT_MOST; return (letters + len(_acting_say()), answer + 2400, think) if AC.on() else DIRECT_MOST
+
+
+def _acting_say():
+    from whatifs import acting as AC, filmfacts as FA
+    return f"\n{FA.say()}\n{AC.say()}" if AC.on() else ""
+
+
+def _acting_lines():
+    from whatifs import acting as AC, paintbuy as PB
+    return [(f"at most {AC.SHORT_PAGES} pages of people who act", round(AC.SHORT_PAGES * PB.sheet_inr({"flow": "act", "layout": "act"}), 2))] if AC.on() else []
 
 
 def _moving_lines():
@@ -482,13 +499,13 @@ def _times(clock):
 
 def scenes_of(ep, script, v, wd, ask=None):
     """The flowing scenes of the voices, ordered by ONE short order of its own (K97: only what an upright Short needs, the cheap reader, a bounded call): {"people", "scenes"}."""
-    from whatifs import acting as AC, comicfilm as CF, comicwrite as CW, facts as FA, flowplan as FP, paintplan as PP
+    from whatifs import acting as AC, comicfilm as CF, comicwrite as CW, filmfacts as FA, flowplan as FP, paintplan as PP
     clock = v["clock"]; rows = script["rows"]; T = _times(clock); scenes = cut(rows, T, clock)
     if not SCENES[0] <= len(scenes) <= SCENES[1]: raise CW.Held(f"its voices make {len(scenes)} scenes, {SCENES[0]} to {SCENES[1]}")
     cast = CF.paper_people(script.get("paper"), script.get("lines"), "")
     told = [{"n": s["n"], "secs": round(s["secs"], 2), "words": " ".join(w for w, _t0 in FP.said(s, rows, clock)), "seen": " ".join(rows[i - 1].get("seen") or "" for i in s["lines"] if i <= len(rows))[:160]} for s in scenes]
     prompt = "PEOPLE " + json.dumps([{k: c.get(k) for k in ("name", "sex", "child")} for c in cast])[:600] + "\nSCENES\n" + "\n".join(json.dumps(x) for x in told)
-    d = _asked(ep, ask, DIRECT_STEP, PICK_ROLE, DIRECT + (f"\n{FA.say()}\n{AC.say()}" if AC.on() else "") + "\nSOUNDS: " + ", ".join(PP.hit_names()), prompt, DIRECT_MOST)
+    d = _asked(ep, ask, DIRECT_STEP, PICK_ROLE, DIRECT + _acting_say() + "\nSOUNDS: " + ", ".join(PP.hit_names()), prompt, _direct_most())
     people, got = FP.read(d, scenes, rows, clock, cast=cast)
     flow = {"people": people, "scenes": FP.sides(got, FP.turn_of(ep))}
     return FA.settled(flow, rows, clock, lambda text, level: log(f"own Short {ep}: {text}", level, ep)) if AC.on() else flow      # one short order and no second: what does not fit together is settled by code
@@ -615,7 +632,7 @@ def viewer(ep, out, said, total, wd, ask=None):
         f = os.path.join(wd, f"look_{k}.jpg"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{total * (k + .5) / LOOK_PICS:.3f}", "-i", out, "-frames:v", "1", "-vf", "scale=360:640", f], timeout=120)
         if os.path.isfile(f): pics.append(f)
     try:
-        from whatifs import facts as FA
+        from whatifs import filmfacts as FA
         d = (ask or M.ask_vision)(LOOK if not FA.on() else LOOK.replace(' Answer ONLY', f" {FA.UNFIT_Q.replace('the second', 'the frame')} Answer ONLY", 1).replace('"broken": false', '"unfit": [{"frame": 1, "what": "a few words"}], "broken": false', 1), "THE WORDS: " + " / ".join(u["text"] for u in said), pics, episode=ep)
         d = M.parse_json(d) if isinstance(d, str) else d
         return d if isinstance(d, dict) else {}
@@ -699,7 +716,7 @@ def _make(st, p, now, ask, take, buy, look, vision):
     ass = SC.captions(said, os.path.join(wd, "captions.ass"), small=small)
     out = SC.join(picture, sound, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=png, back=True)
     eye = p.get("eye_said") or viewer(ep, out, said, total, wd, vision)
-    from whatifs import facts as FA
+    from whatifs import filmfacts as FA
     if how == "own" and FA.on() and "near" not in p and (unfit := FA.read_unfit([{**x, "second": x.get("frame")} for x in eye.get("unfit") or [] if isinstance(x, dict)], LOOK_PICS)):      # once, nothing bought and no second look: those scenes are drawn near by the next visit
         ends = [sum(float(s["secs"]) for s in script["painted"]["shots"][:k + 1]) for k in range(len(script["painted"]["shots"]))]
         p["near"] = sorted({next((k for k, e in enumerate(ends) if total * (x["second"] - .5) / LOOK_PICS < e), len(ends) - 1) for x in unfit}); p["eye_said"] = eye; p["tries"] = before - 1; keep()
