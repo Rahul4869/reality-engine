@@ -48,6 +48,7 @@ OLD_STANDARDS = {
     "STORY_CLIPS": ("20",),
     "STORY_NEW_TITLE_ON": ("FALSE",),
     "STORY_ON": ("FALSE",),
+    "TITLE_FORM_QUOTA_ON": ("FALSE",),      # 2 Jan 2027: the idea step takes all four forms, so they take turns
     "THINK_CAPS": ('{"writer": 14000, "rewrite": 14000, "premise_bank": 12000, "bench": 16000}',),
     "VIEWER_QUESTIONS_ON": ("TRUE",),
     "VOICE_TRIAL_ON": ("TRUE",),

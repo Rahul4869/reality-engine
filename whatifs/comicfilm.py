@@ -4467,7 +4467,7 @@ def _free_title(row):
         kept = CK.row(fid); more = list(kept.get("more_titles") or []); ours = [r.get("title") for r in store().rows("Specials")]; day = now_utc().date().isoformat()
         if kept.get("searched") == day: return title
         CK.note(fid, searched=day)
-        new = DM.day_title(fid, title, more, lambda t: not CK.title_faults(t, words=str(kept.get("cover_said") or ""), taken=ours))
+        new = DM.day_title(fid, title, more, lambda t: not CK.title_faults(t, words=str(kept.get("cover_said") or ""), taken=ours, recent=()))
         if new != title: CK.note(fid, more_titles=[x for x in more if x != new], title_was=title)
         return new
     except Exception as x: log(f"comic film {fid}: its title was not searched again ({scrub(x)[:100]}): it stays", "WARN", fid); return title

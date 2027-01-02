@@ -356,7 +356,7 @@ def _cover_text(cc):
 def _lawful(t, words=""):
     """The day-two title keeps the title rules (clickrules), as the first one had to."""
     from whatifs import clickrules as CKR
-    return not CKR.on() or not CKR.title_faults(t, words, taken=[r.get("title") for r in store().rows("Specials")])
+    return not CKR.on() or not CKR.title_faults(t, words, taken=[r.get("title") for r in store().rows("Specials")], recent=())      # the same film's title: the forms take turns from film to film
 
 
 def _second_title(row_s, cc, old_title, tried=()):

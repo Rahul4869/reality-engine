@@ -28,6 +28,7 @@ TITLE_ASK = """These titles of our story films break a rule, each for the reason
 # the forms a title may take, and how many of the last films may share one (the count is asked only while the cell TITLE_FORM_QUOTA_ON stands)
 FORM_SAID = {"what-if": "a what-if", "confession": "the teller's confession", "two beats": "two short beats", "number": "a number"}
 FILMS_COUNTED, SAME_FORM_MOST = 5, 2
+FORMS_SAID = ('"What If You ..."', 'the teller\'s confession "I ... You"', 'two short beats "X did this. Y answered."', "one with a number")      # as they are ordered (2 Jan 2027: the idea step too)
 MINE = frozenset("i i'm i've i'd i'll".split())
 TELLER = MINE | frozenset("me my mine we we're our us".split())
 NUMBERS = frozenset("two three four five six seven eight nine ten eleven twelve twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion".split())
@@ -55,6 +56,11 @@ def recent_forms(title=""):
             if form: out.append(form)
     except Exception as e: log(f"click rules: the last titles' forms could not be read ({scrub(e)[:100]})", "WARN"); return []
     return out[-(FILMS_COUNTED - 1):]
+
+
+def you_missing(title):
+    """Does nobody speak to YOU where a title of its form has to?"""
+    w = _words(title); return (title_form(title) not in ("two beats", "number") or bool(TELLER & set(w))) and not YOU & set(w)
 
 
 def _form_counted():
@@ -86,7 +92,7 @@ def title_faults(title, words="", taken=(), recent=None):
     """[why] of a long film's title ([] = it keeps the rules). words = the text on its covers; taken = the titles of films we made or posted; recent = the forms of the last films' titles (None = read from their rows)."""
     t = " ".join(str(title or "").split()); w = _words(t); F = []; form = title_form(t)
     if not form: F.append("it has none of the forms: 'What If You ...', the teller's 'I ... You', two short beats, or a number")
-    if (form not in ("two beats", "number") or TELLER & set(w)) and not YOU & set(w): F.append("it does not speak to YOU")
+    if you_missing(t): F.append("it does not speak to YOU")
     if form and _form_counted():
         last = (recent_forms(t) if recent is None else list(recent))[-(FILMS_COUNTED - 1):]
         if last.count(form) >= SAME_FORM_MOST: F.append(f"{last.count(form)} of the last {len(last)} films' titles are already {FORM_SAID[form]}: write it in another form")
