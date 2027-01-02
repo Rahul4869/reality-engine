@@ -106,7 +106,7 @@ def test_the_painter_the_acting_the_director_and_the_sound_read_it(setting):
 def test_the_narrators_light_passages_take_its_humour():
     items = [{"say": "He opened the door and nobody was there to see him do it", "tone": ""}] * 2
     assert MX.voice(PAPER) == {"humour": "dry"} and MX.voice({"mix": dict(MIX, humour="none")}) == {} and "dry" in BR.head(items, "LOVE", True, humour="dry") and "gently amused" in BR.head(items, "LOVE", True)
-    import inspect; assert 'st["humour"]' in inspect.getsource(SV._units) and inspect.getsource(CF.speak).count("**hum") == 3
+    import inspect; assert 'st["humour"]' in inspect.getsource(SV._units) and inspect.getsource(CF.speak).count("**hum") == 5      # three for the film, two for its reels' closing lines
 
 
 def test_the_composer_reads_it_in_his_one_question(monkeypatch):
