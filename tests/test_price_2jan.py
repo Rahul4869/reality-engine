@@ -12,6 +12,10 @@ D = dt.timedelta(days=1)
 
 
 # 2. a page none of whose pictures is wrong is never painted again whole
+@pytest.fixture(autouse=True)
+def _no_files(request, monkeypatch):
+    if "look" in request.node.name or "page_whose" in request.node.name: monkeypatch.setattr(PB, "_images", lambda files: [("image/png", "AA")] * len(files))
+
 def _look(**said):
     return lambda *a, **k: {"ok": False, "fault": "picture 2 lacks its deed", "faces": [], "eyes": [], "shape": [], **said}
 
