@@ -31,9 +31,9 @@ def _load(cell):
     return v if isinstance(v, dict) else {}
 
 def _save(cell, st): set_setting(cell, json.dumps(st, separators=(",", ":"), sort_keys=True))
-def state(): return _load(CELL)
+def state(): return _load("POST_BY_HAND_STATE")
 def _keep(st): _save(CELL, st)
-def long_state(): return _load(LONG_CELL)
+def long_state(): return _load("LONG_BY_HAND_STATE")
 
 def _mode(st):
     """Old and new state words: 'trial' or 'draft' -> 'draft' (step 2), 'program' -> 'program' (step 3), all else -> 'hand' (step 1)."""
