@@ -205,8 +205,8 @@ def test_p3_a_first_figure_looked_at_stays_when_nobody_can_say_whether_the_secon
 def test_8_a_love_sheet_asks_for_the_grown_up_eyes_alone_and_every_other_sheet_as_before():
     sheet = {"flow": "wide", "people": [{"name": "Anna", "called": "the tall woman", "look": "thirty", "clothes": "a red coat"}], "fields": [{"text": "they meet"}] * 4}
     love = FP.order(dict(sheet, grown=[])); other = FP.order(sheet)
-    assert "small, narrow, natural grown-up eyes with dark irises under heavy lids for the two who love" in love and "solid black" not in love, love
-    assert "small, narrow, natural grown-up eyes with dark irises" in other and "heavy lids" not in other      # the grown-up look of 2 Jan 2027
+    assert "yes of natural size with visible whites under heavy lids for the two who love" in love and "solid black" not in love, love
+    assert "yes of natural size with visible whites" in other and "heavy lids" not in other      # the grown-up look of 2 Jan 2027
 
 
 # 9 ------------------------------------------------------------- a scene told again

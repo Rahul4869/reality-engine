@@ -74,6 +74,7 @@ EVEN = "each drawing only a little further than the one before, so that they pla
 STEP = 2.5                           # pictures, at 30 a second, that each step stands: twelve drawings a second
 NEARER, FROM_FAR = .66, .5           # whoever comes at us begins so small, a run begins smaller, and the line on which he stands comes down with him, as a street is seen
 HORIZON = .42                        # its eye line, in parts of the picture's height
+ACROSS, FROM_ASIDE = .56, .62       # whoever runs to a side crosses so much of the picture in the whole scene, slantwise out of the depth (so small at first): his way lies in the depth and his feet do not slide
 ASIDE = .7                           # body heights a movement to a side goes
 # a page is ONCE (one movement, then it is held) or a LOOP: {name: (its eight even steps, drawings a second, body heights one round goes)}. One such page carries every run of that person in the film
 LOOPS = {"run": ("One full running stride in eight even steps, {way}, {even}: left foot lands, the body sinks, it pushes off, both feet in the air, right foot lands, the body sinks, it pushes off, both feet in the air; fists pumping against the legs, coat and hair always a little late", 14, 1.9),
@@ -554,14 +555,16 @@ def stage(plan, folder, w, h, fps):
                 from whatifs import inkpage as IP
                 T, B = IP.tallest(cut), IP.widest(cut); seen_, far_, hit = _own_track(a, good, n, fps)
                 if plain: seen_, far_, hit = [seen_[0]] * n, [0.0] * n, None
-                side_ = {"left": -1, "right": 1}.get(a.get("goes"), 0) if not plain else 0; dist = LOOPS[a["beats"][0]["do"]][2] * n * LOOPS[a["beats"][0]["do"]][1] / (8 * fps) if a.get("loop") else ASIDE; moved = np.array(far_) * dist * side_
+                side_ = {"left": -1, "right": 1}.get(a.get("goes"), 0) if not plain else 0; dist = LOOPS[a["beats"][0]["do"]][2] * n * LOOPS[a["beats"][0]["do"]][1] / (8 * fps) if a.get("loop") else ASIDE; dist = min(dist, ACROSS * w / (size * h)) if a.get("loop") else dist; moved = np.array(far_) * dist * side_ * to
             light = .45 + .55 * light if own else light; cut = [None if c is None else _lit(c, light, to < 0) for c in cut]
             begin, track, hit = (0, list(zip(seen_, moved)), hit) if own else (0, [(next(q for q in range(len(good)) if good[q]), 0.0)], None) if plain else _track(a["does"], e, good, a["t0"], a["t1"], n, fps, mine[j + 1]["t0"] if j + 1 < len(mine) else None)
             body = size * h / z0; px = HALF[tall] * h / (GUIDE_LINE * cell) * (1 if half else 0) or size * h / (float(e.get("tall") or BODY * 512) * cell / 512)      # a half figure fills the height up to its head, a whole one by its standing height
             if own: most_w = (1.15 if half else .98) * w; tall_h = min((.90 if not tall else .6) * h if half else min(.9, size * 1.25) * h if a.get("goes") == "us" else size * h, most_w * T / B); px = tall_h / (T * cell); body = size * h / z0
             at_us = a["does"].endswith("_at_us") and e.get("loop"); grow = [1.0] * len(track) if not at_us else [.55 + .6 * (q / max(1, len(track) - 1)) ** 1.6 for q in range(len(track))]      # whoever runs at us grows
             if own and a.get("goes") == "us" and not plain: low_ = FROM_FAR if a.get("loop") else NEARER; grow = [low_ + (1 - low_) * q for q in far_]
-            rows.append({"from": begin, "track": track, "cut": cut, "scale": px, "half": half, "way": to * body * track[-1][1], "body": to * body, "grow": grow, "deep": own and a.get("goes") == "us", "over": OVER[half] if own else 0.0, "top": [None if c is None else _top(c) for c in cut], "does": a["does"]})
+            slant = own and a.get("loop") and side_
+            if slant: grow = [FROM_ASIDE + (1 - FROM_ASIDE) * q for q in far_]
+            rows.append({"from": begin, "track": track, "cut": cut, "scale": px, "half": half, "way": to * body * track[-1][1], "body": to * body, "grow": grow, "deep": bool(own and a.get("goes") == "us" or slant), "over": OVER[half] if own else 0.0, "top": [None if c is None else _top(c) for c in cut], "does": a["does"]})
             if hit is not None and (own or a["does"] in JOLT): knocks.append(hit); marks += [{"t": round(hit / fps, 2), "kind": JOLT[a["does"]]}] if JOLT.get(a["does"]) else []
         from whatifs import inkpage as IP
         wide = max((IP.widest(r["cut"]) * next(c for c in r["cut"] if c is not None).shape[1] * r["scale"] for r in rows if not r["half"]), default=0.0)      # also lying down all of this one is in the picture, and as large as standing
@@ -570,7 +573,7 @@ def stage(plan, folder, w, h, fps):
                 if not r["half"]: f = .92 * w / wide; r["scale"] *= f; r["body"] *= f; r["way"] *= f
         stands = next((k for k, a in enumerate(mine) if not entry(a).get("loop")), None)      # where this one stands still is the place the director named; a run comes from outside to it, and a run alone leaves the picture
         if stands is None:
-            stands = len(rows); last = rows[-1]; out_ = W0 / 2 + math.copysign(w / (2 * z0) + .42 * abs(last["body"]), last["way"] or 1) if last["does"].startswith(("run", "walk")) and not last["does"].endswith("_at_us") and not plain else spot
+            stands = len(rows); last = rows[-1]; out_ = W0 / 2 + math.copysign(w / (2 * z0) + .42 * abs(last["body"]), last["way"] or 1) if last["does"].startswith(("run", "walk")) and not last["does"].endswith("_at_us") and not plain else W0 / 2 + last["way"] / 2 if last["deep"] and last["way"] else spot
         else: out_ = spot
         x = out_ - sum(r["way"] for r in rows[:stands])
         for r in rows: r["x0"] = x; x += r["way"]
@@ -590,7 +593,7 @@ def stage(plan, folder, w, h, fps):
     cy = np.full(n, np.nan); rest = max(next((f for f in range(n - 1, 0, -1) if a["seen"][f][:2] != a["seen"][f - 1][:2]), 0) for a in actors) + round(1.3 * fps)      # everything has happened and nobody moves any more: a hard cut nearer to the one who acted last, or nothing would be told until the scene ends
     if near:      # the whole scene at his head and shoulders, going with him (facts.near_in)
         a = actors[now]; z = np.full(n, z0 * 1.75); e = w / (2 * z); ys = []
-        for i, c, _x, g in a["seen"]: r = a["rows"][i]; ys.append(GROUND * place.shape[0] - (GUIDE_LINE * r["cut"][c].shape[0] - r["top"][c][0]) * r["scale"] * g / z0)
+        for i, c, _x, g in a["seen"]: r = a["rows"][i]; ys.append((HORIZON + (GROUND - HORIZON) * g if r["deep"] else GROUND) * place.shape[0] - (GUIDE_LINE * r["cut"][c].shape[0] - r["top"][c][0]) * r["scale"] * g / z0)
         cx = np.minimum(W0 - e, np.maximum(e, _smooth([q[2] for q in a["seen"]], max(1, int(.2 * fps))))); cy = np.array(_smooth(ys, max(1, int(.2 * fps)))) + .28 * h / z
         for q in actors:
             for r in q["rows"]: r["scale"] *= 1.75      # frames() measures the drawings by the zoom of the first picture

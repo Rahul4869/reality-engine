@@ -6,7 +6,7 @@ from whatifs import breath as B, comiccheck as CC, comicwrite as CW, core, flowp
 FORBIDDEN = re.compile(r"\b(tired|midnight|rotten|sleepy|bored stranger|in bed)\b", re.I)
 GROWTH = 1.12
 # the letters of each order as it was before the job, built by the helpers below from the same stand-in data; the cover's of 1 Jan 2027, with what is still read at 168 pixels (three sharp things, a coloured ground, the eyes); the look's with the small red spots our own program makes pale; the cast's with the grown-up look of 2 Jan 2027, 250 letters longer than the round heads'
-BEFORE = {"cover": 1970, "look": 2900, "ideas": 6400, "cast": 2110, "hook": 1725, "paper": 15474, "telling": 705, "stills": 2589, "music": 969}
+BEFORE = {"cover": 1970, "look": 2900, "ideas": 6400, "cast": 2220, "hook": 1725, "paper": 15474, "telling": 705, "stills": 2589, "music": 969}
 
 
 def small(name, order):
@@ -37,7 +37,7 @@ def cover_order(): return LC.order(dict(IDEA), film())
 
 def test_the_thumbnail_order_asks_for_the_look_of_the_films_own_painter():
     order = cover_order()
-    assert "flat colour" not in order and "clean dark ink line, painted colour and light" in order and "NOT flat" in order
+    assert TK.DRAWN in order and "clean dark ink line" not in order and "NOT flat" not in order      # 2 Jan 2027: the inked look of the film's own people
     small("cover", order)
 
 
