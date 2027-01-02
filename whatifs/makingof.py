@@ -37,11 +37,18 @@ SAY = {"idea": ["Every film of ours begins as one sentence.", "This one began wi
        "sound": ["Now watch it again, with all of them."],
        "honest": ["The story comes first.", "Then every scene is painted, moved and voiced with AI tools, and checked before it goes out."],
        "best": ["This is the moment the way we meant you to see it."]}
+# a film of our own 3D kit (item 1582): nothing of it is painted and nobody has a drawn sheet, so these parts say what is true of it; the others are the same
+SAY3 = dict(SAY, people=["Before anything moves, we build the people.", "Each person is built once as a 3D figure, so they stay themselves from the first picture to the last."],
+            plan=["Then we take one moment of the story.", "It starts as a rough plan: simple shapes that say who is there."],
+            paint=["Next the moment is built in 3D, with its place, its light and its colours, by our own drawing tools."],
+            honest=["The story comes first.", "The story, the staging and the voice use AI tools, and everything is checked before it goes out."])
 SPARE = [("people", "It is slow and careful work, and we enjoy it."), ("paint", "We look for the face, the hands and the one thing that matters."),
          ("move", "A small turn of the head can change how it feels."), ("best", "Thank you for watching it with us."), ("story", "A story has to work before a single picture is painted.")]
+SPARE3 = [(p, "A story has to work before anything is built." if p == "story" else s) for p, s in SPARE]
 OPTIONAL = [("best", 1), ("story", 0), ("plan", 0), ("idea", 0), ("people", 1)]      # left out first when the words run over
 LABEL = {"idea": "The idea", "story": "The story", "people": "The people", "plan": "The rough plan", "paint": "The painting", "move": "In motion",
          "quiet": "No sound", "sound": "With sound", "best": "At its best"}
+LABEL3 = dict(LABEL, paint="Built in 3D")
 
 
 class Missing(Exception):
@@ -58,23 +65,23 @@ def faults(text, ours=(), names=True):
         own = {w.lower() for n in ours for w in re.findall(r"[A-Za-z']+", str(n))}
         for m in re.finditer(r"[A-Z][A-Za-z'\u2019]*", text):
             before = text[:m.start()].rstrip(); word = re.split(r"['\u2019]", m.group())[0]
-            if before and before[-1] not in ".!?:;\"\u201c(\u2026-\u2014" and not text[m.start() - 1].isalpha() and word not in COMMON and word.lower() not in own:
+            if before and before[-1] not in ".!?:;\"\u201c(\u2026-\u2014" and not text[m.start() - 1].isalnum() and word not in COMMON and word.lower() not in own:
                 bad.append("a name"); break
     return bad
 
 
-def words_of(idea, ours=()):
+def words_of(idea, ours=(), three=False):
     """{part: [sentences]} as they will be spoken: the never-list applied sentence by sentence, then held inside WORDS."""
     idea = re.split(r"(?<=[.!?])\s+", " ".join(str(idea or "").split()))[0].rstrip(" ,;:")      # one sentence
     if idea and idea[-1] not in ".!?": idea += "."
     if idea: idea = "to " + idea[3:] if idea.startswith(("To ", "to ")) else idea[0].upper() + idea[1:]      # a wish ("to ...") takes no capital after the colon
     ok = lambda s: not faults(s, ours)
     said = {}
-    for part, lines in SAY.items():
+    for part, lines in (SAY3 if three else SAY).items():
         said[part] = [s.format(idea=idea) for s in lines if "{idea}" not in s or (idea and len(idea.split()) <= 40 and ok(idea))]
         said[part] = [s for s in said[part] if ok(s)]
     count = lambda: sum(len(s.split()) for v in said.values() for s in v)
-    for part, s in SPARE:
+    for part, s in SPARE3 if three else SPARE:
         if count() >= WORDS[0]: break
         if ok(s): said[part].append(s)
     for part, i in OPTIONAL:
@@ -186,6 +193,8 @@ def material(row, wd):
     SF._back({"id": fid}, wd, "rec")
     with open(os.path.join(wd, "comic.json"), encoding="utf-8") as f: rec = json.load(f)
     with open(os.path.join(wd, "script.json"), encoding="utf-8") as f: script = json.load(f)
+    from whatifs import kit3d as KT
+    if KT.is_kit(script): return _material3(row, wd, rec, script, have)
     painted = script.get("painted") or {}; flow = painted.get("flow") or {}
     shots, fields = painted.get("shots") or [], painted.get("fields") or {}
     if not shots or not flow.get("people"): raise Missing("it has no painted views with a plan")
@@ -197,14 +206,75 @@ def material(row, wd):
         if pic and sid and not (shot.get("flow") or {}).get("lent") and (painting := _sheet_file(fid, sid, pic, wd)): break
     else: raise Missing("its paintings are gone")
     sheet = _people(fid, painted, wd)
+    return _material(row, rec, script, shot, painting, sheet, _master(row, wd, have), flow["people"])
+
+
+def _master(row, wd, have):
+    """The finished film on this machine: its master, else the one its own job kept."""
+    from whatifs import release as REL, setfilm as SF
     try: film = REL.master(row)[0]
     except Exception as x:
         if "film" not in have: raise Missing(f"its film is gone ({scrub(x)[:80]})")
-        SF._back({"id": fid}, wd, "film"); film = os.path.join(wd, "film.mp4")
+        SF._back({"id": str(row["id"])}, wd, "film"); film = os.path.join(wd, "film.mp4")
     if not film or not os.path.exists(film): raise Missing("its film is gone")
-    ours = [str(q.get(k) or "") for q in [*flow["people"], *((script.get("paper") or {}).get("people") or [])] if isinstance(q, dict) for k in ("name", "called")]
+    return film
+
+
+def _material(row, rec, script, shot, painting, sheet, film, folk):
+    ours = [str(q.get(k) or "") for q in [*folk, *((script.get("paper") or {}).get("people") or [])] if isinstance(q, dict) for k in ("name", "called")]
     return {"rec": rec, "script": script, "shot": shot, "painting": painting, "sheet": sheet, "film": film, "ours": ours,
             "idea": str(row.get("premise") or rec.get("wish") or ""), "mood": str((script.get("plan") or {}).get("palette") or "")}
+
+
+NEAR3 = {"bust": 0, "face": 1, "waist": 2, "eyes": 3}      # the best near still of a person first: head and shoulders
+
+
+def _material3(row, wd, rec, script, have):
+    """The same for a film of our own 3D kit, all of it out of the finished film and its paper: nothing is painted, bought or drawn. The people = a sheet of near stills of up to four of them; the moment = one shot,
+    its finished still and that shot moving."""
+    from PIL import Image
+    from whatifs import kit3d as KT, setfilm as SF
+    fid, paper = str(row["id"]), script["kit3d"]
+    if paper.get("scene"): raise Missing("it is a scene typed by hand: it has no shots to take a moment from")
+    v = rec
+    if not KT.words_of(v):
+        if "voice" in have: SF._back({"id": fid}, wd, "voice")
+        try:
+            with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f: v = json.load(f)
+        except (OSError, ValueError): v = {}
+    if not KT.words_of(v): raise Missing("the times of its spoken words are gone")
+    film = _master(row, wd, have); reel = Reel(film)
+    shots = KT.timed(paper, KT.words_of(v), reel.seconds)[0]
+    if not shots: raise Missing("it has no shots that can be timed in its film")
+    groups = KT._groups(paper)
+    seen = lambda q: list(dict.fromkeys(n for k in (q["shot"].get("who") if isinstance(q["shot"].get("who"), dict) else {}) for n in groups.get(k, [k])))
+    in_film = [q for q in shots if q["a"] < reel.seconds - .2]
+    full = [q for q in in_film if seen(q)]
+    if not full: raise Missing("nobody is seen in any of its shots")
+    near = {}      # person: (how good, minus the shot's length, the second)
+    for q in full:
+        cam = q["shot"].get("cam") or {}; size = cam.get("size") or ""; size = str(size[-1] if isinstance(size, (list, tuple)) and size else size)
+        on, _, part = str(cam.get("on") or "").partition(".")
+        if size not in NEAR3 or part not in ("", "head", "chest"): continue
+        who = on if on in seen(q) else seen(q)[0] if not on and len(seen(q)) == 1 else ""
+        got = (NEAR3[size], q["a"] - q["b"], max(q["a"], min(q["b"], reel.seconds) - .3))      # at its end the camera has come as near as it comes
+        if who and (who not in near or got < near[who]): near[who] = got
+    if not near: raise Missing("no near still of its people can be taken from it")
+    folk = sorted(near, key=lambda n: (-sum(n in seen(q) for q in full), near[n]))[:4]
+    sheet = Image.new("RGB", (W, H - 190), (232, 232, 232)); wide = W // len(folk)      # one person: the whole still; more: a column each, the middle of the still, where a near shot has them
+    for k, n in enumerate(folk):
+        still = reel.at(near[n][2])
+        sheet.paste(Image.fromarray(_contain(still, W, H - 190, (232, 232, 232)) if len(folk) == 1 else _cover(still, wide - 4, H - 190)), (k * wide, 0))
+    sheet_path = os.path.join(wd, "people3d.png"); sheet.save(sheet_path)
+    good = KT.strong(script, dict(v, seconds=reel.seconds), 3)      # a near shot in which somebody does something, no end told
+    held = lambda q: min(q["b"], reel.seconds) - q["a"]
+    q = min(full, key=lambda q: (held(q) < 2.0, next((i for i, t in enumerate(good) if q["a"] <= t < q["b"]), len(good)), -len(seen(q)), q["a"]))
+    b = min(q["b"], reel.seconds)
+    at = next((t for t in good if q["a"] <= t < b), (q["a"] + b) / 2)
+    moment = os.path.join(wd, "moment3d.png"); Image.fromarray(reel.at(at)).save(moment)
+    shot = {"t0": q["a"], "t1": b, "hits": [{"t": at}], "flow": {"who": [{"name": n} for n in seen(q)][:4], "first": ""}}
+    people = [{"name": n} for n in paper.get("cast") or {}]
+    return dict(_material(row, rec, script, shot, moment, [sheet_path], film, people), three=True, left=sheet_path)
 
 
 def pick(got, wd):
@@ -532,6 +602,7 @@ def render(mat, sections, total, mid, wd):
     from whatifs import comicfilm as CF, shortab as AB, storysound as SS
     silent, track, out = (os.path.join(wd, n) for n in ("pictures.mp4", "track.wav", f"{mid}.mp4"))
     n_all = int(round(total * RATE)); mix = np.zeros(n_all + RATE, np.float32); bed = np.zeros(n_all + RATE, np.float32); start = 0.0; layers = {}
+    label = LABEL3 if mat.get("three") else LABEL
     def lay(at, x):      # x sounds from the second `at` of the film
         i = int(at * RATE); n = max(0, min(len(x), len(mix) - i)); mix[i:i + n] += x[:n]
     pipe = subprocess.Popen(coder(silent), stdin=subprocess.PIPE)
@@ -540,7 +611,7 @@ def render(mat, sections, total, mid, wd):
             for k in range(int(round(s["seconds"] * FPS))):
                 t = k / FPS; said = next((x for a, b, x in s["captions"] if a <= t < b + .15), "")
                 if s["part"] == "story" and s["film"] and t >= s["film"][0][0] or s["unsaid"] and s["unsaid"] in said: said = ""      # what stands large in the picture is not written twice
-                key = (LABEL.get(s["part"], ""), said)
+                key = (label.get(s["part"], ""), said)
                 if key not in layers: layers[key] = _lettering(*key)
                 pipe.stdin.write(_lay(s["picture"](t), layers[key]).tobytes())
             for at, x in s["voice"]: lay(start + at, x)
@@ -571,7 +642,7 @@ def thumbnail(mat, wd):
     shot = mat["shot"]; reel = Reel(mat["film"]); t = (float(shot.get("t0") or 0) + float(shot.get("t1") or reel.seconds)) / 2
     hits = [float(h["t"]) for h in shot.get("hits") or []]
     im = np.full((720, 1280, 3), 255, np.uint8)
-    im[:, :636] = _cover(_picture(mat["painting"]), 636, 720); im[:, 644:] = _cover(reel.at(hits[0] if hits else t), 636, 720)
+    im[:, :636] = _cover(_picture(mat.get("left") or mat["painting"]), 636, 720)      # a 3D film: its people beside the moment, not one still twice; im[:, 644:] = _cover(reel.at(hits[0] if hits else t), 636, 720)
     path = os.path.join(wd, "cover.jpg"); Image.fromarray(im).save(path, quality=92); return path
 
 
@@ -589,7 +660,7 @@ def description(said):
 def build(mid, got, wd, without=()):
     """The making-of as a file: the film is chosen, the words checked and spoken, the pictures laid. Returns {"path","cover","title","note","seconds"}. without = parts left out (the look)."""
     row, mat = pick(got, wd); ours = mat["ours"]
-    said = {k: v for k, v in words_of(mat["idea"], ours).items() if k not in without}
+    said = {k: v for k, v in words_of(mat["idea"], ours, bool(mat.get("three"))).items() if k not in without}; label = LABEL3 if mat.get("three") else LABEL
     paper = mat["script"].get("paper") or {}
     voice = narrate(mid, said, ({"plan": mat["script"].get("plan") or {}}, paper), wd)
     sections, total = timeline(mat, said, voice, without)
@@ -598,7 +669,7 @@ def build(mid, got, wd, without=()):
     for s in sections:
         captions += [(at + a, at + b, x) for a, b, x in s["captions"]]; at += s["seconds"]
     title = title_of(row.get("title"), ours)
-    shown = [x for v in said.values() for x in v] + [x for _a, _b, x in captions] + [LABEL[s["part"]] for s in sections if s["part"] in LABEL]
+    shown = [x for v in said.values() for x in v] + [x for _a, _b, x in captions] + [label[s["part"]] for s in sections if s["part"] in label]
     note = {"film": str(row["id"]), "ours": ours, "said": list(dict.fromkeys(shown)), "desc": description(said), "captions": [[round(a, 2), round(b, 2), x] for a, b, x in captions],
             "words": sum(len(x.split()) for v in said.values() for x in v), "parts": [[s["part"], round(s["seconds"], 2)] for s in sections]}
     note["inr_most"] = round(price_inr(note["words"]), 1)
@@ -642,7 +713,7 @@ def look(row, path, note):
     said = got.get("ok") if isinstance(got, dict) else None
     if said is True: return "pass", "", ""
     if said is not False: return "void", "", "the eye gave no answer"
-    part = str(got.get("part") or "").strip().lower(); part = next((k for k, v in LABEL.items() if v.lower() == part), part)      # the words on the screen name a part too
+    part = str(got.get("part") or "").strip().lower(); part = next((k for names in (LABEL, LABEL3) for k, v in names.items() if v.lower() == part), part)      # the words on the screen name a part too
     if part.isdigit() and 0 < int(part) <= len(shots): part = shots[int(part) - 1][0]      # and so does a picture's number
     return "fail", part if part in {n for n, _f in shots} else "", f"the eye says no{f' to {part}' if part else ''}: {scrub(str(got.get('why') or ''))[:100]}"
 
