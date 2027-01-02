@@ -73,3 +73,11 @@ def test_the_mouth_is_shut_between_the_words_and_the_music_dips_round_the_greate
     assert got[:12].strip("0") and set(got[15:22]) == {"0"} and got[26:34].strip("0")
     g = CF._gap_gain({"words": [{"w": "a", "t0": 0.0, "t1": 1.0}, {"w": "b", "t0": 2.0, "t1": 3.0}], "still": [[1.0, 2.0]]}, (), 3000, 1000)
     assert g[1500] == 1.0
+
+
+def test_the_drawing_blinks_once_and_only_in_a_view_over_two_seconds(tmp_path, monkeypatch):
+    cv2.imwrite(str(tmp_path / "p.jpg"), _style()); D = WD.Drawing(str(tmp_path), "p.jpg", [], 320, 180, 12, None); asked = []
+    monkeypatch.setattr(WD, "depth_of", lambda im, w: np.zeros((540, 960), np.float32)); monkeypatch.setattr(D, "sharp", lambda im: im); real = D.pic
+    monkeypatch.setattr(D, "pic", lambda k, shut_=False: asked.append(shut_) or real(k, shut_))
+    shot = {"at": 0, "cam": [[0, .5, .5, 1.1, 0, "io"]], "blink": [.5, 1.5]}
+    for n, N, shut in ((6, 36, True), (18, 36, False), (6, 20, False)): asked.clear(); D.frame(shot, n, N); assert asked[0] == shut, (n, N)

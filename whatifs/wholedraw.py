@@ -338,7 +338,8 @@ class Drawing:
     def frame(self,x,n,N):
         W,H,FP,A,pic,grid=self.W,self.H,self.FP,self.A,self.pic,self.grid
         """picture n of N of shot x"""
-        t=n/FP; k,cam,o=self.own,[tuple(c) for c in x["cam"]],x; to=o.get("to"); lid=N>2*FP and any(b<=t<b+.14 for b in o.get("blink",[])[:1])      # one quiet blink, in a view that stands over 2 s; L,d=pic(k,lid and not(to and t>=to["t"])); z=math.sqrt(min(c[3] for c in cam)*max(c[3] for c in cam)); im=next((i for i in reversed(L) if i.shape[1]>=W*z*.98),L[0]); keys=[list(c)+[0,"io"][len(c)-4:] for c in cam]
+        # one quiet blink, only in a view that stands over 2 s
+        t=n/FP; k,cam,o=self.own,[tuple(c) for c in x["cam"]],x; to=o.get("to"); lid=N>2*FP and any(b<=t<b+.14 for b in o.get("blink",[])[:1]); L,d=pic(k,lid and not(to and t>=to["t"])); z=math.sqrt(min(c[3] for c in cam)*max(c[3] for c in cam)); im=next((i for i in reversed(L) if i.shape[1]>=W*z*.98),L[0]); keys=[list(c)+[0,"io"][len(c)-4:] for c in cam]
         s=dict(cam=keys,hits=o.get("hits",[]),rumble=o.get("rumble",[]),par=o.get("par",.055),drift=o.get("drift",.12))
         def at(tt):
             u=min(1,max(0,tt*FP/max(1,N-1))); v=view(s,u,tt,n,W/H); e=o.get("hand",1)*.0022/v["z"]**.5; v["cx"]+=e*noise(tt*.9,3); v["cy"]+=e*noise(tt*.9,8); v["r"]+=.12*o.get("hand",1)*noise(tt*.7,5); return v
