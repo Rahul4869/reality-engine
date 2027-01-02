@@ -600,7 +600,8 @@ def _ref(p, script, wd, ref=None):
         for f in sorted(glob.glob(os.path.join(wd, pat))):
             if os.path.isfile(f): return f
     try:
-        from whatifs import comicfilm as CF
+        from whatifs import comicfilm as CF, kit3d as KT
+        if KT.is_kit(script) and (own := KT.face_still(script, wd, os.path.join(wd, "loud_ref.jpg"))): return own      # our own 3D kit: a near shot of the one the film is about; its rows say nothing about its pictures
         rows = (script or {}).get("rows") or []
         film, out = os.path.join(wd, "film.mp4"), os.path.join(wd, "loud_ref.jpg")
         picked = CF.cover_rows(rows) if rows else []

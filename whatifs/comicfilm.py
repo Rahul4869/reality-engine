@@ -2667,10 +2667,10 @@ def _cover_said(p, script, wd):
 
 def _more_titles(p, script, wd):
     """K40: two more titles for YouTube's own test, asked once a film when its covers stand and kept on its paper; [] = it goes on with its one title. An addition on top: it yields to the film's money and never holds or fails a film. No public title is ever set by it."""
-    from whatifs import paintfilm as PF
+    from whatifs import kit3d as KT, paintfilm as PF
     try:
         if "more_titles" in p: return list(p["more_titles"])
-        if not S("MORE_TITLES_ON", bool) or p.get("titles_asked") or not PF.is_painted(script): return []
+        if not S("MORE_TITLES_ON", bool) or p.get("titles_asked") or not (PF.is_painted(script) or KT.is_kit(script)): return []
         from whatifs import clickrules as CK, comicidea as CI, comicwrite as CW, decided as DEC, governor as G, storymix as MX
         most = CI.MORE_TITLES_CEILING_INR
         if not _optional(p, "two more titles", most, "check") or not G.extras_allowed(most, kind="film", ref=p["id"])[0]: return []

@@ -564,6 +564,22 @@ def strong(script, v, n=2):
         if len(out) == n: return out
     return (out + [round(end * (k + 1) / (n + 1), 2) for k in range(n)])[:n]
 
+def face_still(script, wd, out):
+    """A still of the finished film in which the one it is about (who stands in the most shots) is seen near and alone in the eye of the camera, for the cover's maker: `out`, or None."""
+    film, voice = os.path.join(wd, "film.mp4"), os.path.join(wd, "voice.json")
+    if os.path.isfile(out): return out
+    if script["kit3d"].get("scene") or not (os.path.isfile(film) and os.path.isfile(voice)): return None
+    with open(voice, encoding="utf-8") as f: v = json.load(f)
+    G = _groups(script["kit3d"]); Q = timed(script["kit3d"], words_of(v), float(v["seconds"]))[0]; seen = lambda q: {n for k in (q["shot"].get("who") or {}) for n in G.get(k, [k])}
+    count = {n: sum(n in seen(q) for q in Q) for n in script["kit3d"].get("cast") or {}}
+    if not count: return None
+    main = max(count, key=count.get); rank = {"face": 0, "eyes": 1, "bust": 2, "waist": 3}; best = []
+    for q in Q:
+        c = q["shot"].get("cam") or {}; z = c.get("size") or ""; z = str(z[-1] if isinstance(z, (list, tuple)) and z else z); on = str(c.get("on") or "").split(".")[0]
+        if z in rank and main in seen(q) and (on == main or not on and len(seen(q)) == 1): best.append((rank[z], q["a"] - q["b"], round(max(q["a"], q["b"] - .3), 2)))      # at its end the camera has come as near as it comes
+    if not best: return None
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{min(best)[2]:.3f}", "-i", film, "-frames:v", "1", out], check=True, timeout=300); return out if os.path.isfile(out) else None
+
 def covers(p, script, wd, n=2):
     """Stills of the finished film, without letters: only the way back behind the loud covers."""
     from PIL import Image
