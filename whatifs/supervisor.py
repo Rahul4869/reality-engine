@@ -68,7 +68,7 @@ def affords(p, sheets):
 
 def prompt_of(made, rows, clock, only=()):
     """The people, then every scene in order: number, the words spoken, place, who, wears, first, goes. only = the numbers still to be looked at: these, with the two before them and what everybody wears by then."""
-    from whatifs import flowplan as FP
+    from whatifs import facts as FA, flowplan as FP
     out, was, scenes, wear, begin = [], None, made["scenes"], {x["name"]: x["clothes"] for x in made["people"]}, ""
     if only:
         k = next(i for i, s in enumerate(scenes) if s["n"] == only[0]); from_ = max(0, k - 2)
@@ -77,12 +77,12 @@ def prompt_of(made, rows, clock, only=()):
         begin = f"\nYou have looked at the scenes before {only[0]} already" + ("; the last of them stand here again so that you know how the story comes in" if from_ < k else "") + f". Look only at scenes {only[0]} to {only[-1]}; your \"seen\" begins with {only[0]}."
     for s in scenes:
         row = {"n": s["n"], "words": " ".join(w for w, _t in FP.said(s, rows, clock)), "place": "as before" if s["place"] == was else s["place"], "who": s["who"] + list(s.get("also") or []),
-               **({"wears": s["wears"]} if s.get("wears") else {}), "first": s["first"], "goes": [g["does"] for g in s["goes"]], **({"power": s["power"]} if s.get("power") else {})}
+               **({"wears": s["wears"]} if s.get("wears") else {}), "first": s["first"], "goes": [g["does"] for g in s["goes"]], **({"power": s["power"]} if s.get("power") else {}), **(FA.rows_of(s) if FA.on() else {})}
         was = s["place"]; out.append(json.dumps(row))
     power = FP.power_seen(made.get("power_look"))
     return (ALIKE + "\n\nPEOPLE\n" + "\n".join(f"{x['name']}: {x['called']}. Wears at first: {wear[x['name']]}." for x in made["people"])
             + (f"\n{power} A scene marked \"power\" keeps it in its \"first\" and its \"goes\"." if power else "")
-            + "\n\"as before\" means the same place words as the scene above." + begin + "\nSCENES\n" + "\n".join(out))
+            + (FA.MEND if FA.on() else "") + "\n\"as before\" means the same place words as the scene above." + begin + "\nSCENES\n" + "\n".join(out))
 
 
 def _sign(made):
@@ -137,6 +137,7 @@ def mend(scene, change, people, rows, clock):
     if str(change.get("place")).strip().casefold().rstrip(".") in ("as before", "same", "unchanged"): change = {k: v for k, v in change.items() if k != "place"}
     for k, kind in (("who", list), ("wears", dict), ("place", str), ("first", str), ("goes", list)):
         if k in change and not isinstance(change[k], kind): raise ValueError(f'"{k}" is not written the director\'s way')
+    from whatifs import facts as FA
     also = list(scene.get("also") or [])      # whoever stands beyond the four a clip holds: named in the scene's words only
     x = {"n": scene["n"], "place": scene["place"], "view": scene.get("view", ""), "first": scene["first"], "who": list(scene["who"]), "wears": dict(scene.get("wears") or {}), "goes": [{"on": "", "does": g["does"]} for g in scene["goes"]], **change}
     if "who" in change: x["who"] = [w for w in change["who"] if w not in also]
@@ -152,15 +153,15 @@ def mend(scene, change, people, rows, clock):
         out.pop("wears", None)
         if new.get("wears"): out["wears"] = new["wears"]
         elif change["wears"]: raise ValueError('"wears" names nobody who is in the scene')
-    return out
+    return FA.take(out, change, people) if FA.on() else out
 
 
 def apply(made, answer, rows, clock, turn=0):
     """(made with his mends and each scene's line of the book, the scenes mended, the scenes whose mend was refused). No scene is added or dropped."""
-    from whatifs import flowplan as FP
+    from whatifs import facts as FA, flowplan as FP
     scenes = copy.deepcopy(made["scenes"]); at = {s["n"]: k for k, s in enumerate(scenes)}; done, refused = [], []
     for m in answer["mends"]:
-        n = str(m.get("n") or "").strip(); change = {k: m[k] for k in FIELDS if k in m}
+        n = str(m.get("n") or "").strip(); change = {k: m[k] for k in FIELDS + (FA.KEYS if FA.on() else ()) if k in m}
         if not n.isdigit() or int(n) not in at or not change: continue
         try: scenes[at[int(n)]] = mend(scenes[at[int(n)]], change, made["people"], rows, clock); done.append(int(n))
         except (ValueError, KeyError, TypeError, AttributeError): refused.append(int(n))
@@ -253,13 +254,13 @@ def supervise(p, script, wd, made, rows, clock, ask, turn=0, doubts=()):
     """The director's answer (flowplan.direct) read through once and mended. No answer, no money or an unreadable answer: it stands as it came, with one line in the log. No scene is asked for twice:
     that it was asked is written on the paper before the call leaves, and what was answered is kept there for a second job."""
     if not on(): return made
-    from whatifs import decided as DEC, flowplan as FP, paintfilm as PF
+    from whatifs import decided as DEC, facts as FA, flowplan as FP, paintfilm as PF
     def say(text, level="WARN"): log(f"comic film {p['id']}: the script supervisor {text}", level, p["id"])
     try:
         painted = script["painted"]; kept = painted.get("supervisor"); told = _sign(made)
         if not kept:
             prompt = prompt_of(made, rows, clock); n = len(made["scenes"])
-            if doubts: prompt += "\nSETTLE THESE TOO, each in its scene: " + "; ".join(f"scene {k}: {d}" for k, d in doubts)[:1200]      # K83: what code could not settle of clothes and things; no asking of its own
+            if doubts: prompt += "\nSETTLE THESE TOO, each in its scene: " + "; ".join(f"scene {k}: {d}" for k, d in doubts)[:1200 if not FA.on() else 7000]      # K83: what code could not settle of clothes and things; no asking of its own
             system = order(); room = answer_room(system, prompt, n)
             if not room or not affords(p, math.ceil(n / 4) + min(FP.CASTS_MOST, math.ceil(len(made["people"]) / 4))):
                 say("was not asked: no money for it inside its own sum and the film's stop: the director's scenes stand"); return made

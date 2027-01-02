@@ -335,7 +335,7 @@ def _files(p, files=None, keep=None):
 
 def order(p, script, wd, v=None, ask=None, fits=None, up=False, had=None, here=False, start=None, draw=None, sleep=None, films=None, without=(), other=None):
     """Every view of this film (up: of this Short, staged for the phone) that has no clip yet gets one of our own: {"views": {view: clip}, "pics": {}, "asked", "lacks": how many are not home yet}."""
-    from whatifs import flowplan as FP, lookfirst as LF, ownmove as OM, paintalive as PA, setfilm as SF
+    from whatifs import acting as AC, flowplan as FP, lookfirst as LF, ownmove as OM, paintalive as PA, setfilm as SF
     painted = {**script["painted"], "plans": PA.bared(script["painted"].get("plans"))}; out = {"pics": dict((had or {}).get("pics") or {}), "views": dict((had or {}).get("views") or {}), "asked": 0, "why": "", "lands": True, "own": True}
     rows = {r[1]: r for r in (PA.wanted_up(painted["plans"]) if up else PA.wanted(painted)) if r[0] == "view" and r[1] not in out["views"]}; jobs, of = [], {}; os.makedirs(os.path.join(wd, "fields"), exist_ok=True)
     wide = [q if isinstance(q, dict) else q[0] if isinstance(q, list) and len(q) == 1 else None for q in PA.bared(films or [])] if up else []
@@ -345,17 +345,18 @@ def order(p, script, wd, v=None, ask=None, fits=None, up=False, had=None, here=F
         if n not in rows or n in of.values(): continue
         key = "v" + hashlib.sha256(n.encode()).hexdigest()[:10]; still = f"fields/alive_{key}.png"; k = x["at"] if up and isinstance(x.get("at"), int) else i
         try:
-            PA.picture(x, wd, os.path.join(wd, still)); first = _painting(x, wd, os.path.join(wd, still))
+            act = None; PA.picture(x, wd, os.path.join(wd, still)); first = _painting(x, wd, os.path.join(wd, still))
             if (other or {}).get(n): first = other[n]; shutil.copyfile(first, os.path.join(wd, still))
+            elif act := AC.job(script["painted"]["shots"][k] if k < len(script["painted"].get("shots") or []) else None, x, wd, painted.get("fields")): first = act["first"]      # its people act: the empty place, and no look at it
             elif up and first == os.path.join(wd, still) and k < len(wide): first = _painting(wide[k], wd, first) if wide[k] else first      # staged from the wide film's painting: the whole of it is read, never one standing cut
-            jobs.append({"key": key, "first": first, "still": still, "secs": float(x.get("secs") or 0), "tall": bool(up), "scene": scene_of({**script, "painted": {"shots": [script["painted"]["shots"][k]] if k < len(script["painted"].get("shots") or []) else []}}, v, 0, x, wave), **({"again": p["own_again"][n]} if (p.get("own_again") or {}).get(n) else {})}); of[key] = n
+            jobs.append({**({"act": act["act"]} if act else {}), "key": key, "first": first, "still": still, "secs": float(x.get("secs") or 0), "tall": bool(up), "scene": scene_of({**script, "painted": {"shots": [script["painted"]["shots"][k]] if k < len(script["painted"].get("shots") or []) else []}}, v, 0, x, wave), **({"again": p["own_again"][n]} if (p.get("own_again") or {}).get(n) else {})}); of[key] = n
         except Exception as e: log(f"a view of {p['id']} could not be made one picture ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
     out["asked"] = len(jobs)
     if not jobs: out["lacks"] = len(rows); return out      # job 115 (2): none could be made a picture: they lack like any other scene without a clip
     _looks_back(p, wd); had_eyes = LF._known(wd)
     seen = OM.known(p, jobs); handed = OM._asked(p).get("of") or {}
     seen |= {j["key"] for j in jobs if j["key"] + "a" in handed}      # a split scene was handed over as its looks or poses: their names are its own with a letter
-    look = [j for j in jobs if j["key"] not in seen or "own|" + j["key"] in had_eyes]      # what is kept is read, never asked again; without it a split scene is not split alike
+    look = [j for j in jobs if not j.get("act") and (j["key"] not in seen or "own|" + j["key"] in had_eyes)]      # what is kept is read, never asked again; without it a split scene is not split alike
     then = {} if up else _seconds([j for j in look if j["key"] not in seen or "own|" + j["key"] + "t" in had_eyes], of, painted, wd); eyes = LF.places(p, _paired(look, then, LF.OWN_LOT), wd, fits, ask, up)
     if LF._known(wd) != had_eyes:
         try: SF._store(p, "looked", wd, [LF.FILE])      # paid: kept before anything is drawn or waited for
@@ -363,7 +364,7 @@ def order(p, script, wd, v=None, ask=None, fits=None, up=False, had=None, here=F
     for j in jobs: j["eye"] = eyes.get(j["key"]); _cleaned(j, wd)
     views, looks = jobs, {}; then = {k: q for k, q in then.items() if _fits(eyes.get(k), eyes.get(k + "t"), FP.falls(q["scene"].get("does")))}
     if then: looks = {j["key"]: _poses(j, j["eye"], then[j["key"]]["first"], eyes[j["key"] + "t"]) if j["key"] in then else [j] for j in jobs}; jobs = [q for j in views for q in looks[j["key"]]]; log(f"{len(then)} scenes of {p['id']} have a second pose, and the body changes at the beat of its deed", "INFO", p["id"])
-    if up: looks = {j["key"]: _looks(j, j["eye"], wd) for j in jobs}; jobs = [q for j in views for q in looks[j["key"]]]
+    if up: looks = {j["key"]: [j] if j.get("act") else _looks(j, j["eye"], wd) for j in jobs}; jobs = [q for j in views for q in looks[j["key"]]]
     for j in jobs:
         if j["key"] in (p.get("own_plain") or ()): j["plainly"] = True      # what the look over the film called broken stays plainly told at every visit
     more = {k: z for k, z in {"start": start, "draw": draw, "sleep": sleep, "without": without}.items() if z}; got = OM.make(jobs, p, wd, here=here, **more)

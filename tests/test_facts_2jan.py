@@ -1,0 +1,107 @@
+"""2 January 2027, his 2001 to 2004: nothing in a film may contradict itself, and what happens is seen whole. The ten faults of the desk's own 31-second scene, each caught by code before a picture is paid, or impossible by the order."""
+import copy
+import pytest
+from whatifs import acting as AC, facts as F, flowplan as FP
+
+MAN, EDDIE, SNIPER = ({"name": "Jack", "called": "the man in the dark coat", "look": "thirty, black hair", "clothes": "a dark coat", "sex": "he"},
+                      {"name": "Eddie", "called": "the man in orange", "look": "forty, brown hair", "clothes": "an orange jacket", "sex": "he"},
+                      {"name": "Sniper", "called": "the man with the rifle", "look": "old, white hair", "clothes": "a grey coat", "sex": "he"})
+STREET = {"is": "a very wide snowy square between two rows of houses", "size": "a hundred yards from kerb to kerb", "left": "the near kerb with a low wall", "right": "the far kerb with a low wall", "far": "a house of four floors", "hour": "morning", "weather": "snow"}
+
+
+@pytest.fixture
+def told(monkeypatch):
+    """-> find(scene, scene, ...): what does not fit together; "says" = the words spoken over a scene."""
+    monkeypatch.setattr(FP, "said", lambda s, rows, clock: [(w, k * .3) for k, w in enumerate(s.get("says", "").split())])
+    def find(*some, kinds=None, whole=False):
+        scenes = [scene(k, x) for k, x in enumerate(some, 1)]; made = {"people": [MAN, EDDIE, SNIPER], "scenes": scenes}; find.made = made
+        return [(n, k, t) for n, k, t in F.findings(made, [], {}) if not kinds or k in kinds]
+    return find
+
+
+def scene(n, x):
+    x = copy.deepcopy(x); names = {p["name"].casefold(): [p["name"]] for p in (MAN, EDDIE, SNIPER)}; who = x.get("who", ["Jack"])
+    return {"n": n, "t0": 5.0 * n - 5, "t1": 5.0 * n, "secs": 5.0, "lines": [n], "place": "the frozen square", "view": "whole bodies", "first": "He crouches there.", "goes": [{"at": 0.0, "does": "He breathes."}], "who": who,
+            **{k: v for k, v in x.items() if k not in F.KEYS}, **F.read(x, who, names)}
+
+
+def at(spot, body="standing", hands="", to=""): return [spot, body, hands, to]
+
+
+def test_1_that_morning_has_no_evening_windows(told):
+    a = {"facts": STREET, "says": "I brought him over ninety-nine times that morning", "first": "He stands before the houses, their windows lit in the evening.", "at": {"Jack": at("middle")}}
+    assert "evening" in told(a, kinds=["hour"])[0][2] and not told({**a, "first": "He stands before the houses in pale light."}, kinds=["hour"])
+    F.settled(told.made, [], {}); assert "no evening glow and no lit windows" in told.made["scenes"][0]["place_said"]
+
+
+def test_2_a_hundred_yards_are_no_narrow_street(told):
+    says = "A hundred yards from kerb to kerb and all of it ice"; assert told({"facts": {**STREET, "is": "a narrow street", "size": ""}, "says": says}, kinds=["size"]) and told({"facts": {**STREET, "size": "wide"}, "says": says}, kinds=["size"])
+    assert not told({"facts": STREET, "says": says}, kinds=["size"])
+
+
+def test_3_nobody_stands_somewhere_else_in_the_next_picture(told):
+    a, b = {"facts": STREET, "at": {"Jack": at("middle")}}, {"at": {"Jack": at("near left")}}
+    x, = told(a, b); assert x[0] == 2 and x[1] == "spot" and "middle when scene 1 ends and near left here" in x[2]
+    assert not told({**a, "moves": {"Jack": ["near left", "standing"]}}, b) and not told(a, {}) and told.made["scenes"][1]["at"]["Jack"]["spot"] == "middle"      # not said = where he was
+    told(a, b); made = F.settled(told.made, [], {}); s = made["scenes"][1]; assert s["cam"] == "near" and s["view"] == F.NEAR_VIEW and s["at"]["Jack"]["spot"] == "middle" and not F.neighbours(made["scenes"], made["people"], {})
+
+
+def test_4_what_he_sits_on_is_painted_in_the_place_never_round_him(told, monkeypatch):
+    told({"facts": STREET, "who": ["Eddie"], "at": {"Eddie": at("right", "leaning", "", "Jack")}}); s = told.made["scenes"][0]
+    assert "what carries that body there belongs to the place and is painted, empty" in F.shot_words(s, told.made["people"], ["Eddie"])
+    sheet = {"how": "strong", "goes": "stays", "beats": ["He leans", "He lifts his arm"], "wears": "an orange jacket", "person": EDDIE, "flow": "act"}
+    for short in (False, True): assert "no ground, no snow, no wall, no furniture under or behind" in AC._own_order(sheet, short)
+
+
+def test_5_whoever_is_hit_falls_away_from_the_shot(told):
+    a = {"facts": STREET, "who": ["Jack", "Sniper"], "at": {"Jack": at("middle", "running"), "Sniper": at("far middle")}, "from": ["Sniper", "Jack"], "first": "He is hit and falls.", "moves": {"Jack": ["far middle", "lying"]}}
+    assert "falls TOWARDS there" in told(a, kinds=["aim"])[0][2] and not told({**a, "moves": {"Jack": ["near middle", "lying"]}}, kinds=["aim"])
+    told({k: v for k, v in a.items() if k != "moves"}); assert "is hit and falls towards us" in F.shot_words(told.made["scenes"][0], told.made["people"])
+
+
+def test_6_third_floor_second_window_from_the_left(told):
+    a = {"facts": STREET, "says": "on the third floor in the second window from the left", "who": ["Sniper"], "first": "He waits at the top window on the left."}
+    got = told(a, {"who": ["Sniper"], "first": "He aims from the first window."}, kinds=["floor"]); assert {n for n, _k, _t in got} == {1, 2} and "second window" in got[0][2] + got[1][2]      # and also in every later picture of the place
+    assert not told({**a, "first": "On the third floor he waits in the second window from the left."}, kinds=["floor"])
+
+
+def test_7_far_away_he_has_the_same_hair(told):
+    assert "white hair" in told({"facts": STREET, "who": ["Sniper"], "first": "Far off a man with dark hair waits."}, kinds=["hair"])[0][2]
+    told({"facts": STREET, "who": ["Sniper"], "cam": "from the front", "at": {"Sniper": at("far left")}}); assert "also so small with the same white hair" in F.shot_words(told.made["scenes"][0], told.made["people"]) and "near or far" in FP.ORDER
+
+
+def test_8_six_men_are_six_and_nobody_is_there_twice(told):
+    a = {"facts": STREET, "says": "You were behind the kerb with six men"}; assert told(a, kinds=["count"]) and told({**a, "first": "He crouches beside five men."}, kinds=["count"]) and not told({**a, "first": "He crouches, beside him six men."}, kinds=["count"])
+    F.settled(told.made, [], {}); assert "six men are exactly six men, each another person, nobody painted twice" in F.shot_words(told.made["scenes"][0], told.made["people"])
+
+
+def test_9_whoever_is_shot_is_seen_to_be_shot(told):
+    hit = {"facts": STREET, "says": "and then he was shot", "first": "He kneels in the snow.", "event": {"name": "Jack is shot", "shows": ["moment", "effect"], "cause": "a rifle from the far end"}}
+    got = told(hit, kinds=["event", "force"]); assert any("reaction" in t for _n, _k, t in got) and any("no mark on the cloth, no jerk and no pain, nobody goes down" in t for _n, _k, t in got)
+    assert told({"says": "and then he was shot"}, kinds=["event"])      # told, and nowhere an event
+    good = {**hit, "first": "He is thrown forward, mouth open in pain, a dark red patch on the back of his coat.", "goes": [{"at": 0.0, "does": "He goes down and lies still."}], "event": {"name": "Jack is shot", "shows": ["moment", "effect", "reaction"], "cause": "a rifle from the far end", "stays": "a dark red patch on the back of his coat"}}
+    assert not told(good, {}, kinds=["event", "force"]); later = F.shot_words(told.made["scenes"][1], told.made["people"]); assert "the man in the dark coat still has: a dark red patch on the back of his coat" in later and F.BLOOD in later
+    assert told({"says": "he slapped him", "first": "He lies still, unconscious.", "event": {"name": "the slap", "shows": ["moment", "effect", "reaction"], "cause": "a slap"}}, kinds=["force"])
+
+
+def test_10_he_got_up_again_is_seen_dead_and_then_unhurt(told):
+    says = "and ninety-nine times you got up again"; got = told({"says": says, "first": "He gets to his feet."}, kinds=["wonder"]); assert "nobody lies there dead" in got[0][2] and "nobody is seen unhurt" in got[0][2]
+    assert not told({"first": "He lies dead in the snow."}, {"says": says, "first": "He stands there again, unhurt."}, kinds=["wonder"])
+    w = lambda *q: {"event": {"name": "wonder", "shows": list(q)}}; assert "the empty place" in told(w("happens"), w("impossible"), kinds=["wonder"])[0][2] and not told(w("happens"), w("empty"), w("impossible"), kinds=["wonder"])
+    late = [{}] * 6 + [w("happens"), w("empty"), w("impossible")]; assert "first thirty seconds" in told(*late, kinds=["wonder"])[0][2] and "no scene is marked as the wonder" in told(*[{}] * 8, kinds=["wonder"])[0][2]
+
+
+def test_the_rest_that_may_not_jump(told):
+    a = {"facts": STREET, "at": {"Jack": at("left", "sitting", "a bag in the left hand")}, "cam": "from the left side"}
+    kinds = [k for _n, k, _t in told(a, {"at": {"Jack": at("left", "standing", "a rope in both hands")}, "cam": "from the right side", "hour": "night", "weather": "rain"})]; assert {"body", "hands", "cam", "hour"} <= set(kinds)
+    assert not told(a, {"place": "a kitchen", "at": {"Jack": at("right")}}) and told({"says": "a red door", "first": "He stands before a green door."}, kinds=["colour"]) and told({"says": "he looked to the left"}, kinds=["side"]) and not told({"says": "only one man was left and he was right"}, kinds=["side"])
+
+
+def test_the_first_picture_of_a_place_is_painted_first_and_goes_with_the_others(told, monkeypatch):
+    monkeypatch.setattr(AC, "on", lambda: True); cells = [{"facts": STREET, "at": {"Jack": at("middle")}}] + [{}] * 5 + [{"place": "a kitchen"}]; told(*cells); made = F.settled(told.made, [], {}); S = F.first_whole(made["scenes"])
+    a, b = FP.scene_sheets(S, made["people"], pages=[4, 4]); assert a["whole"] == [1] and not a.get("seen_whole") and b["seen_whole"][0][0] == "flow_s001" and a["places"][0][1] == b["places"][0][1]
+    text = FP.order(b, [{"flow": "places", "at": [1, 2]}]); assert "THE WHOLE PLACE of field 1 and 2" in text and "a hundred yards from kerb to kerb" in text and "in the middle of the picture" in text and "shows it WHOLE" in FP.order(a)
+
+
+def test_without_our_acting_nothing_is_asked_or_said(told, monkeypatch):
+    monkeypatch.setattr(AC, "on", lambda: False); s = [scene(k, {"at": {}}) for k in (1, 2)]; assert F.first_whole(s) == s and "anchor" not in s[1] and not FP.scene_sheets(s, [MAN], pages=[4])[0].get("places")

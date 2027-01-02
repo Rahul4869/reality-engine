@@ -62,7 +62,12 @@ def _pic(path, folder):
 def sign(j):
     """The painting, its seconds and its telling as one mark: painted or told anew, it is drawn anew; else what lies at home stays, whatever our program has become since."""
     with open(j["first"], "rb") as f: h = hashlib.sha256(f.read())
-    h.update(json.dumps([round(float(j["secs"]), 3), bool(j.get("tall")), {k: v for k, v in (j.get("scene") or {}).items() if k not in ("n", "view")} or j.get("scene"), bool(j.get("plainly")), *([j["again"]] if j.get("again") else [])], sort_keys=True, default=str).encode()); return h.hexdigest()[:14]
+    h.update(json.dumps([round(float(j["secs"]), 3), bool(j.get("tall")), {k: v for k, v in (j.get("scene") or {}).items() if k not in ("n", "view")} or j.get("scene"), bool(j.get("plainly")), *([j["again"]] if j.get("again") else []), *([_acts(j)] if j.get("act") else [])], sort_keys=True, default=str).encode()); return h.hexdigest()[:14]
+
+
+def _acts(j):
+    from whatifs import acting as AC
+    return AC.sign(j["act"])
 
 
 def found_heads(path):
@@ -107,6 +112,8 @@ def planned(jobs, folder, fid=""):
     out, last, ways, row, great = {}, [], [], [], None
     for j in jobs:
         try:
+            if j.get("act"):      # 2 Jan 2027: its people act (acting.draw): the empty place and the pages of their drawings
+                out[j["key"]] = {"pic": _pic(j["first"], folder), "act": [{**a, "page": _pic(a["page"], folder)} for a in j["act"]], "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall")), "scene": j["key"], "recipe": "act", "shots": [], **({"plainly": True} if j.get("plainly") else {})}; continue
             pic = _pic(j["first"], folder); sc = {**(j.get("scene") or {}), "scene": j["key"], "pic": pic, "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall")), **({"after_great": True} if great not in (None, _scene_key(j)) else {})}; wide = _wide(os.path.join(folder, pic)); sc.update(pic_w=SHARPER * wide, image=os.path.join(folder, pic), dull=FT.dull(FT.scene_kind(sc), fid))
             if not (j.get("eye") or {}).get("heads") and not sc.get("heads"): sc["heads"] = found_heads(sc["image"])
             try: plan = R.plan(sc, None if j.get("plainly") else j.get("eye"), last, ways, row)
@@ -282,7 +289,7 @@ def make(jobs, p, wd, ask=None, start=None, sleep=time.sleep, clock=time.time, h
     names = {j["key"]: of[j["key"]][1] for j in jobs if (of.get(j["key"]) or [""])[0] == signs.get(j["key"], "-")}; rows = SF._rows(p); todo = sorted({n for n in names.values() if n not in rows})
     if todo and any(not os.path.isfile(os.path.join(d, n + ".json")) for n in todo): SF._back(p, wd, FILE)      # handed over by an earlier visit: its plans and paintings come down
     if todo:
-        pics = {json.load(open(os.path.join(d, n + ".json"), encoding="utf-8"))["pic"] for n in todo if os.path.isfile(os.path.join(d, n + ".json"))}
+        told = [json.load(open(os.path.join(d, n + ".json"), encoding="utf-8")) for n in todo if os.path.isfile(os.path.join(d, n + ".json"))]; pics = {q["pic"] for q in told} | {a["page"] for q in told for a in q.get("act") or []}
         try:
             SF._store(p, FILE, wd, [f"own/{n}" for n in [*(x + ".json" for x in todo), *sorted(pics)]], {"names": todo, "of": of, **({"without": list(without)} if without else {})})
             if not now and not (start or (lambda: BLD.dispatch("ownmove.yml", {"film": p["id"]})))(): raise RuntimeError("its machines did not start")
@@ -383,8 +390,10 @@ def one(d, n, barest=False, draw=None):
     """One scene whole: drawn, checked by code, told plainly where that says no, made small, with eight small pictures of it beside (glance)."""
     from whatifs import recipes as R
     t0 = time.time(); plan = json.load(open(os.path.join(d, n + ".json"), encoding="utf-8")); w, h = (H, W) if plan.get("tall") else (W, H); raw = os.path.join(d, n + ".raw.mp4"); rep, why = {}, "the barest telling"
+    acts = bool(plan.get("act"))
+    if acts and not barest: from whatifs import acting as AC; draw = AC.draw
     if draw is None and not barest: from whatifs import wholemove as WM; draw = WM.draw
-    for go in ((lambda: plan), (lambda: {**R.plan({"scene": plan["scene"], "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"], "heads": plan.get("heads") or [], "image": os.path.join(d, plan["pic"]), "pic_w": SHARPER * _wide(os.path.join(d, plan["pic"]))}, None, []), "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"]})) if not barest else ():
+    for go in ((lambda: plan), (lambda: {**plan, "plainly": True})) if acts and not barest else ((lambda: plan), (lambda: {**R.plan({"scene": plan["scene"], "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"], "heads": plan.get("heads") or [], "image": os.path.join(d, plan["pic"]), "pic_w": SHARPER * _wide(os.path.join(d, plan["pic"]))}, None, []), "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"]})) if not barest else ():
         try: now = go(); got = draw(now, d, raw, w, h, FPS) or {}; no = check(raw, now, got)
         except Exception as e: no = f"{type(e).__name__}: {str(e)[:80]}"; got = {}
         if not no: rep = {**got, **({"plain": why} if now is not plan else {})}; why = ""; break
@@ -394,7 +403,7 @@ def one(d, n, barest=False, draw=None):
     out = os.path.join(d, n + ".mp4"); r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", raw, "-an", "-c:v", "libx264", "-preset", "medium", "-crf", CRF, "-pix_fmt", "yuv420p", *TC.TAGS, out], capture_output=True, text=True, timeout=900)
     if r.returncode or not os.path.isfile(out): shutil.copyfile(raw, out)
     strip(out, os.path.join(d, n + ".jpg"), plan); os.remove(raw)
-    rep = {"marks": rep.get("marks") or [], "faces": faces(plan), "left_out": rep.get("left_out") or [], "smaller": rep.get("smaller") or [], "plain": rep.get("plain") or "", "bare": bool(rep.get("bare")), "without": rep.get("without") or [], "draw_s": round(time.time() - t0, 1)}
+    rep = {"marks": rep.get("marks") or [], "faces": rep.get("faces") or faces(plan), "left_out": rep.get("left_out") or [], "smaller": rep.get("smaller") or [], "plain": rep.get("plain") or "", "bare": bool(rep.get("bare")), "without": rep.get("without") or [], "draw_s": round(time.time() - t0, 1)}
     with open(os.path.join(d, n + ".report.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(rep, f)
     return rep
 
@@ -455,7 +464,7 @@ def check(path, plan, rep=None):
     if len(P) < max(2, (float(plan["secs"]) - .25) * rate): return "it is too short" if P else "nothing was drawn"
     if max(0, *_runs([p.mean() < BLACK and p.std() < BLACK for p in P])) > .35 * rate: return "it is black"
     step = [float(np.abs(b - a).mean()) for a, b in zip(P, P[1:])]; loud = _loud(plan, rate)
-    if any(x > JUMP and k + 1 not in loud and x > 1.6 * max(float(np.median(z)) if z else 0.0 for z in (step[max(0, k - 3):k], step[k + 1:k + 4])) for k, x in enumerate(step)): return "it jumps"      # a jump stands alone among its neighbours; a quick way of the camera does not
+    if not plan.get("act") and any(x > JUMP and k + 1 not in loud and x > 1.6 * max(float(np.median(z)) if z else 0.0 for z in (step[max(0, k - 3):k], step[k + 1:k + 4])) for k, x in enumerate(step)): return "it jumps"      # a jump stands alone among its neighbours; a quick way of the camera does not. Drawings that stand two and three pictures each are jumps by nature: a played scene is not asked
     n = round(STAND_MOST_S * rate); stood = lambda k: max(float(np.percentile(np.abs(P[k + i] - P[k]), 99)) for i in (n // 3, 2 * n // 3, n)) < STOOD
     return "it stands still" if any(stood(k) for k in range(0, len(P) - n, max(1, n // 4))) else ""
 

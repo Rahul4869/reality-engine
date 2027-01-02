@@ -251,6 +251,11 @@ def the_machine_road(monkeypatch):
     """2 January 2027: our own movement makes every film (MOVERS = own). The older tests are of the road of the film machine and the bought makers, whose code stays for a trial: they run it. As it ships: test_ownfilm_2jan.py, and any file with WI_ROAD=own in the environment"""
     if _test_file() not in OWN_MOVE_FILES and os.environ.get("WI_ROAD") != "own": monkeypatch.setitem(core.DEFAULTS, "MOVERS", ("modal", core.DEFAULTS["MOVERS"][1]))
 
+@pytest.fixture(autouse=True)
+def nobody_acts(monkeypatch):
+    """2 January 2027: the people of our films act (ACTING_ON), which makes scenes longer and adds pages. The older tests are of the film without it, whose road stays for every scene that has no action page; as it ships: test_acting_2jan.py."""
+    if _test_file() not in ("test_acting_2jan.py", "test_monthmoney_27dec.py"): monkeypatch.setitem(core.DEFAULTS, "ACTING_ON", ("FALSE", core.DEFAULTS["ACTING_ON"][1]))
+
 def _stand_in_drawing(d, names, env=None):
     """What ownmove.drawn gives back, at once: each scene a real clip of its own length, size and rate, its painting slid across the picture, and its report."""
     import json, subprocess

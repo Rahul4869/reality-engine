@@ -120,7 +120,7 @@ def _repaint(p, script, v, wd, painted, e, by, pre="early_"):
     for sh in todo:
         sid = sh["id"]; dest = os.path.join(wd, PB.sheet_name(p["id"], sid))
         if sid in (p.get("painted_lost") or ()) and not os.path.isfile(dest): continue      # paid by a job that was killed and not kept: not bought again
-        shown = FP.refs(p["id"], wd, sh, painted["sheets"]); trial = dict(sh, text=FP.order(sh, [c for c, _f in shown]), refs=[("", f) for _c, f in shown])
+        shown = FP.refs(p["id"], wd, sh, painted["sheets"], fields=painted.get("fields")); trial = dict(sh, text=FP.order(sh, [c for c, _f in shown]), refs=[("", f) for _c, f in shown])
         CF._sent(p, f"paint-{sid}")
         rec = PB.sheet_ready(p["id"], trial, wd, buy=lambda kind, text, ep, path, refs=(): SL.buy(kind, text, ep, path, refs=refs), pays=lambda need: CF._fits(p, need, "pictures"), paper=p)
         if rec.get("ready"):

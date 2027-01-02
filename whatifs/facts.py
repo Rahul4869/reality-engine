@@ -1,321 +1,407 @@
-"""The pipeline compares its plan with the facts once a day, one row a pair on tab Plan_Facts, and on the 1st the mix of long films and Shorts by the minutes watched for a rupee. See docs/CURRENT/SYSTEM.md."""
-# 26 Dec 2026. No model and no paid call. Work starts only through the doors that exist (setfilm.start, the ideas round, the writing ahead), and each asks the money again. A stop, a cap and a top are read,
-# never written: only the cells of MAY_WRITE are, and a value he typed there stays. Never in his pause. What cannot be read is "not read", never 0.
+"""THE FACTS OF A FILM (2 Jan 2027, his 2001 and 2002): nothing in a film may contradict itself. The director writes each place once, before its first shot, and in every shot where each one is; code compares
+neighbours, and the words with the pictures, before a picture is paid. What it finds goes into the ONE reading of all scenes that is paid anyway (supervisor); what is still wrong then is taken near, where the spot
+does not show, and the painter gets the facts in the same words in every picture of the place. Pure but for its marks on the scenes: no network, no money."""
 from __future__ import annotations
-import calendar, datetime as dt, json, statistics
-from whatifs import core
-from whatifs.core import DEFAULTS, S, log, now_utc, parse_iso, scrub, set_setting, store
-from whatifs import comicfilm as CF, comicidea as CI, governor as G, lifetime as LIFE, machine_time as MT
+import re
 
-TAB = "Plan_Facts"
-MAY_WRITE = ("FACTS_OVER", "FACTS_STATE", "MIX_LONG", "MIX_SHORT", "STAGE_ROAD")
-NOT_READ = "not read"
-OFF = ("", "the long films are off", "nothing")
-OVER = 1.15                                  # pair 6: so far above the day's line and no new film is begun until the line is met
-MODAL_NEAR = 2.0                             # pair 12: USD under Modal's stop that count as at it
-TELL_FILM, TELL_SHORT = 350.0, 60.0          # pairs 1 and 2: a keep above this is told
-MIX_DAYS, MIX_EACH, MIX_LEAST, MIX_HIT, MIX_LOOKS = 40, 5, 6, 20000, 3      # pair 15: the films of a month, so many of each kind, never under, a hit, the months it only writes
+CAMS = ("from the front", "from the left side", "from the right side", "from above", "near")
+SPOTS = ("far left", "far middle", "far right", "left", "middle", "right", "near left", "near middle", "near right")
+BODIES = {"standing": r"stand(?:s|ing)?|stood|upright|on (?:his|her|their) feet", "sitting": r"sit(?:s|ting)?|sat|seated", "kneeling": r"kneel(?:s|ing)?|knelt|on (?:his|her) knees|crouch\w*|squat\w*", "lying": r"l(?:ies|ying|ay)\b|flat on|on (?:his|her) back",
+          "leaning": r"leaning|leans|slumped", "hanging": r"hang(?:s|ing)?|dangl\w+", "running": r"run(?:s|ning)?|sprint\w*", "walking": r"walk(?:s|ing)?|strid\w+", "crawling": r"crawl\w*", "riding": r"rid(?:es|ing)|driv(?:es|ing)", "swimming": r"swim\w*|float\w*", "flying": r"fl(?:ies|ying)|falling"}
+MOVING = ("running", "walking", "crawling", "riding", "swimming", "flying")      # a body on its way: the next picture may show it further on, or arrived
+HOURS = {"dawn": r"dawn|sunrise|daybreak|first light", "morning": r"(?:early )?mornings?", "noon": r"noon|midday", "afternoon": r"afternoon", "dusk": r"dusk|sunset|evenings?|twilight|nightfall", "night": r"night(?:time)?|midnight|moonlight|moonlit"}
+LIT = {"dawn": "pale early light, a low cold sun, no lit windows", "morning": "pale clear morning light, a low sun, no evening glow and no lit windows", "noon": "full daylight from high above, short shadows", "afternoon": "warm full daylight, long shadows, no lit windows", "dusk": "low orange evening light, the first lit windows", "night": "dark, lit only by what the place itself has"}
+NEXT = {"dawn": ("morning",), "morning": ("dawn", "noon"), "noon": ("morning", "afternoon"), "afternoon": ("noon",), "dusk": ("night",), "night": ("dusk",)}      # seen alike: no fault of a picture
+SAID_HOUR = re.compile(r"\b(?:(?:that|this|one|the next|next|the same|the following|early|late in the|in the|on \w+day) (morning|afternoon|evening|night)|at (dawn|sunrise|noon|midday|dusk|sunset|night|midnight|nightfall))\b", re.I)
+WEATHER = {"snow": r"snow\w*|blizzard", "rain": r"rain\w*|downpour|storm", "fog": r"fog\w*|mist\w*", "sun": r"sunny|blue sky|sunlight|clear sky"}
+NUM = {w: k for k, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split())}
+NUM.update({"thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90, "hundred": 100, "thousand": 1000, "dozen": 12})
+ORD = "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth twentieth thirtieth top last".split()
+LENGTH = re.compile(r"\b((?:(?:a|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|\d[\d,]*)[ -])*(?:hundred|thousand|\w+|\d[\d,]*)) (yards?|metres?|meters?|feet|miles?|kilometres?|kilometers?|storeys?|stories)\b", re.I)
+METRES = {"yard": .91, "metre": 1, "meter": 1, "feet": .3, "mile": 1609, "kilometre": 1000, "kilometer": 1000, "storey": 3, "storie": 3}
+TIGHT = re.compile(r"\b(narrow|tight|small|little|tiny|cramped|alley\w*|lane|a few steps (?:wide|across))\b", re.I)
+FOLK = r"men|women|people|guards|soldiers|strangers|boys|girls|children|kids|friends|brothers|sisters|others|workers|officers|cops|policemen|hunters|players|prisoners|guests|riders|masked men|snipers|agents"
+HEADS = re.compile(rf"\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+) ((?:\w+ )?(?:{FOLK}))\b", re.I)
+FLOOR = re.compile(rf"\b({'|'.join(ORD)}) (floor|storey|window|door|row|seat|house|step|room|balcony|car)\b(?: (?:from|on) the (left|right|top|bottom))?", re.I)
+COLOURS = "black white red blue green yellow orange purple brown grey gray golden gold silver pink".split(); COLOUR = re.compile(rf"\b({'|'.join(COLOURS)})\b[ -](\w+)", re.I)
+HAIR = re.compile(r"\b(black|dark|brown|blond|blonde|fair|red|ginger|grey|gray|white|silver|golden|bald)\b(?:[ ,-]+\w+){0,2}?[ -]?(?:hair\w*|haired|head\b)|\bbald\b", re.I); DARK = {"black": "dark", "brown": "dark", "blonde": "fair", "blond": "fair", "golden": "fair", "gray": "white", "grey": "white", "silver": "white", "ginger": "red"}
+SIDE = re.compile(r"\b(?:on|to|from|at|into) (?:the|his|her|your|my|its|their) (?:far )?(left|right)\b(?! (?:man|woman|one|thing|time|moment|answer|word|place|to)\b)|\b(?:his|her|your|my|the) (left|right) (hand|arm|leg|foot|eye|knee|shoulder|side|door|window|pocket)\b|\bturn(?:s|ed)? (left|right)\b", re.I)
+FALLS = re.compile(r"\b(fall(?:s|ing)?|fell|drops? (?:dead|down|to)|collaps\w+|thrown back|goes down|is hit|struck)\b", re.I)
+PARTS = ("cause", "moment", "effect", "reaction"); WONDER = {"happens": "it happens", "empty": "the empty place", "impossible": "the impossible thing, with the face of who cannot believe it"}
+VIOLENT = re.compile(r"\b(shot(?! (?:of|glass))|shoots|stabs|stabbed|struck|strikes|hits|is hit|was hit|killed|kills|dies|died|explod\w+|blew up|crash(?:es|ed)|brought (?:\w+ )?down|knocked (?:out|down)|slap(?:s|ped)|punch(?:es|ed)|run over|ran over|bites|bitten)\b", re.I)
+GUN = re.compile(r"\b(shot|shoots|bullet|rifle|gun\w*|sniper|stab\w*|knife|brought (?:\w+ )?down)\b", re.I); LIGHT = re.compile(r"\b(slap\w*|push\w*|shov\w*|stumbl\w*|trip\w*)\b", re.I)
+MARK = re.compile(r"\b(blood\w*|red patch|dark patch|red stain|stain\w*|wound\w*|torn|hole|burn\w*|scorch\w*)\b", re.I); PAIN = re.compile(r"\b(pain\w*|agony|gasp\w*|scream\w*|teeth|jerk\w*|thrown|flung|eyes wide|mouth open\w*|crumpl\w*|grimac\w*|doubled up)\b", re.I)
+DOWN = re.compile(r"\b(lies|lying|flat on|lie still|still on|dead|lifeless|down on)\b", re.I); GONE = re.compile(r"\b(dead|lifeless|unconscious|does not move|motionless|lies still|lying still|eyes closed|eyes empty)\b", re.I); WHOLE = re.compile(r"\b(unhurt|unharmed|no wound|no blood|without a (?:mark|scratch|wound)|unmarked|clean coat|not a scratch|whole again)\b", re.I)
+BACK = re.compile(r"\b((?:got|get|gets|stood|stand|rose|rise|woke|wake) (?:back )?up again|(?:came|come|comes|brought \w+|bring \w+) back (?:to life|from the dead)|alive again|rose from the dead)\b", re.I)
+BLOOD = "Blood is a dark red patch on the cloth and a few drops on the ground, seen at once: no open wound, no spray"
+NEAR_VIEW = "near, the head and shoulders alone, the place behind soft"
+MOST = 40      # findings in one list
 
-def _put(cell, value):
-    """The one writer of this module."""
-    if cell not in MAY_WRITE: raise ValueError(f"{cell} is not this step's to write")
-    if str(S(cell) or "") != value: set_setting(cell, value)
+_t = lambda x, n=160: " ".join(str(x or "").encode("ascii", "ignore").decode().split())[:n].strip(" .;,")
+_has = lambda rx, text: re.search(rf"\b(?:{rx})\b", str(text or ""), re.I)
+here = lambda s: str(s.get("place") or "").partition(" Now: ")[0].strip().casefold()
 
-def _state():
-    try: v = json.loads(S("FACTS_STATE") or "{}")
-    except ValueError: v = {}
-    return v if isinstance(v, dict) else {}
 
-def _note(name, what): _put("FACTS_STATE", json.dumps(dict(_state(), **{name: what}), separators=(",", ":")))
+def on():
+    """With our acting alone: a film made the former way is asked for what it was asked before."""
+    from whatifs import acting as AC
+    return AC.on()
 
-def _mine(cell):
-    """Does the cell hold what was written here last (never written: its default)? Another value is his."""
-    return str(S(cell) or "").strip() == _state().get(cell, DEFAULTS[cell][0])
 
-def _move(cell, value):
-    if not _mine(cell): return False
-    _put(cell, value); _note(cell, value); return True
+def say():
+    """What the director is asked for beside each scene."""
+    return ("""FACTS. Nothing in the film may contradict itself: write the facts first, then the scenes from them.
+The FIRST scene in each place has "facts": {"is": what the place is, "size": how wide, long or high in the story's OWN words (a hundred yards is a very wide square, never a narrow street), "left", "right", "far", "near": what stands at each edge as seen from the front, "floor": which floor, window or door matters, in the story's words, "ground", "weather", "hour": dawn, morning, noon, afternoon, dusk or night, as the voice says it, "light": where it comes from}. They stand for the whole film; a later scene there never writes them again, and its "hour" or "weather" only where it is another one and the voice says so.
+EVERY scene has "cam": one of """ + ", ".join(f'"{c}"' for c in CAMS) + """, and "at": {name: [spot, body, hands, to]} of everybody in it as the picture BEGINS. spot = one of """ + ", ".join(SPOTS) + """, in the place as seen from the front, whatever the camera does; body = standing, sitting, lying, kneeling, leaning, hanging, running ...; hands = what they hold and in which hand, or ""; to = whom or what they face.
+"moves": {name: [spot, body]} only for whoever the picture SHOWS going there, where he ends. The next scene in that place begins exactly where this one left everybody: same spot, body, hands, hour, weather. Nobody changes place between two pictures.
+"from": [who, whom] where somebody shoots, throws, strikes, calls or looks across the place: the two face each other, and whoever is hit falls AWAY from there.
+What somebody sits, leans or lies on belongs to the place and is named in its facts. Counted people are counted: "six men and you" are seven, each another person. A floor, a number, a colour, a distance, left and right stand in "first" as the voice says them. Who is far and small has the same hair and clothes as near.
+EVENTS. Whatever happens to somebody or something, told or shown, is SEEN whole: "event" in each scene that shows a part of it: {"name": the same few words in all its scenes, "shows": [out of "cause", "moment", "effect", "reaction"], "cause": who or what and from which side, "stays": what is seen on the body or thing from then on}. Moment: the very instant, never skipped between two pictures. Effect: the jerk away from the cause, the knees give way, a dark red patch spreads on the cloth, the fall, he lies still; the glass breaks; the door stands open. Reaction: pain or horror in his own face, then in somebody else's. One scene may show two or three of them, but no event lacks moment, effect or reaction. The force fits the cause: a rifle shot is no stumble, a slap no knock-out; whoever is shot is thrown AWAY from the shot, goes down and lies still, and as an act that is "to": struck and thrown, "then": down, lying still. Blood is a dark red patch on cloth and a few drops, never an open wound, never a spray. What stays is seen in every later picture until a scene has "ends": [the event's name].
+THE WONDER of the film is the event named "wonder": its "shows" are "happens" (it happens), "empty" (the place without it, or the body lying dead) and "impossible" (it stands there, whole and unhurt, with the face of who cannot believe it): three pictures, and all three within the first thirty seconds.""")
 
-def _say(key, text):
-    from whatifs import unwatched as UNW
-    UNW._say_once(text, f"facts|{key}", "nothing changes by this message")
 
-def _month_days(now): return calendar.monthrange(now.year, now.month)[1]
+def spot(x):
+    w = _t(x, 40).lower().replace("-", " ").replace("centre", "middle").replace("center", "middle"); side = next((k for k in ("left", "right") if k in w.split()), "middle"); deep = "far " if re.search(r"\b(far|back|behind|end)\b", w) else "near " if re.search(r"\b(near|front|close)\b", w) else ""
+    return deep + side if re.search(r"left|right|middle|far|near|back|front|end|close|behind", w) else ""
 
-def _paid():
-    """{id: the rupees of its rows on Cost_Log}; raises while a cost cannot be read."""
-    if G.costs_unread(): raise ValueError(G.UNREAD)
-    out, unread = {}, set()
-    for r in store().rows("Cost_Log"):
-        if r.get("basis") == "summary": continue
-        key, inr = G._film_of(r), core.rupees(core.plain_money(r.get("inr")))
-        if inr is None: unread.add(key)
-        else: out[key] = out.get(key, 0.0) + inr
-    return {k: v for k, v in out.items() if k not in unread}      # one row that cannot be read: that film's cost is not known
 
-def _comics(): return [r for r in store().rows("Specials") if r.get("kind") == "setfilm" and r.get("format") == "comic"]
+def body(x): return next((k for k, rx in BODIES.items() if _has(rx, x)), "")
 
-# ------------------------------------------------------------------ pair 6 first: pairs 4, 5 and 7 and comicfilm.room go by what it says
-def _line(now):
-    """The money of the days so far and of two films ahead, never more than the month's: a film is paid days before its evening, and the voice and the directing of the next ones while one still moves (1 Jan 2027)."""
-    return min(G.cap_inr(), G.cap_inr() * now.day / _month_days(now) + (2 * G.long_price() if S("COMIC_ON", bool) else 0.0))
 
-def held(now):
-    """Is the money used ahead of the days, so that only begun films go on? Asked by comicfilm.room; it ends the moment the line is met.
-    Job 95 (3): while the month's cap still has room for one more film at its price, the day line stops no new film - the films' own date rule
-    (the month's count and the week's pace in comicfilm.room) decides; the month's cap itself is untouched and still stops the one too many."""
-    if not (str(S("FACTS_OVER") or "") == f"{now:%Y-%m}" and G.own_spend_inr(now) > _line(now)): return False
-    return G.remaining_inr() < G.long_price()
-
-def _money(now):
-    if G.costs_unread(): raise ValueError(G.UNREAD)
-    cap, used, line, month = G.cap_inr(), G.own_spend_inr(now), _line(now), f"{now:%Y-%m}"
-    over = used > line * OVER or (S("FACTS_OVER") == month and used > line)
-    stop = "only begun films go on until the line is met" if G.remaining_inr() < G.long_price() else "the month still has room, so new films go by their date"      # job 95 (3)
-    done = (f"over: {stop}" if over else "nothing") if _move("FACTS_OVER", month if over else "") else "FACTS_OVER is his: not touched"
-    if now.day in (15, 25): _say(f"money|{now:%Y-%m-%d}", f"Rs {max(0.0, cap - used):,.0f} of this month's Rs {cap:,.0f} are free.")
-    return f"Rs {line:.0f} by today (cap Rs {cap:.0f})", f"Rs {used:.0f} used", done
-
-# ------------------------------------------------------------------ pairs 1 to 5
-def _price(now, nr, what, cell, stop, rows, n, tell):
-    """Pairs 1 and 2 record and tell: governor.keeps_write is the keeps' one writer."""
-    paid = _paid(); got = [c for r in sorted(rows, key=lambda r: str(r.get("ts") or ""), reverse=True) if (c := paid.get(str(r.get("id")), 0.0)) > 0][:n]
-    kept = G._kept_inr(cell, stop)
-    if str(S(cell) or "") and kept > tell: _say(f"price{nr}|{now:%Y-%m}", f"A {what} is now kept at Rs {kept:.0f} (over Rs {tell:.0f}), by what the last ones cost.")
-    return f"kept Rs {kept:.0f}, never above Rs {stop:.0f}", "last: Rs " + ", ".join(f"{c:.0f}" for c in got) if got else f"no {what} yet", "kept by governor.keeps_write"
-
-def _film_price(now): return _price(now, 1, "long film", "COMIC_KEEP_INR", CF.cap_inr(), _comics(), 3, TELL_FILM) if G.long_first() else OFF
-
-def _short_price(now):
-    from whatifs import shorts2 as SH
-    return _price(now, 2, "redrawn Short", "SHORT_KEEP_INR", G._short_stop(), [r for r in G.redrawn_shorts() if SH._made(r)], 5, TELL_SHORT) if G.long_first() else OFF
-
-def _pace(now):
-    if not G.long_first(): return OFF
-    most, was = CF.week_most(now), _state().get("pace")
-    if was and was != most: _say(f"pace|{now:%Y-%m-%d}", f"The long films' pace is now {most} a week (it was {was}).")
-    _note("pace", most)
-    return f"{S('COMIC_WEEK_FIRST', int)} a week, {S('COMIC_WEEK_THEN', int)} after three passed at first try", f"{most} a week", "set by comicfilm.week_most"
-
-def _ask_door(now, what):
-    from whatifs import setfilm as SF
-    return f"asked to start {what}" if SF.start(now) else "no new film job was started (waiting for its normal gap, or nothing is due)"
-
-def _why_not(now):
-    """The one reason why no film is asked for, "" = none."""
-    p = CF.runnable(now) or (None if CF.may_begin(now) else CF.current())
-    if p: return f"a film is in the making or held: {p.get('title')}"
-    if held(now): return "the money used is ahead of the days"
-    if G.remaining_inr() < G.long_price(): return "the month's money has no room for one more"
-    if not (CF.ideas() or CF._line() or CF._ready()): return "no idea and no paper waits"
-    return "" if CF.room(now) else "the week's pace or the month's top is full"
-
-def _films(now):
-    if not G.long_first(): return OFF
-    top, pace = G.comic_month(now), CF.week_most(now); due, have = min(top, pace * now.day // 7), CF.begun(now); done = "nothing"
-    if now.day <= 7: have += sum(1 for r, d in CF.papers() if CF._alive(r) and (t := parse_iso(d.get("begun") or r.get("ts"))) and dt.timedelta(0) < now.replace(day=1, hour=0, minute=0, second=0, microsecond=0) - t <= dt.timedelta(days=7))      # 30 Dec 2026: films begun in the last week of the month before are this week's films; without them the first days of a month cried "behind"
-    dropped = sum(1 for r, d in CF.papers() if str(r.get("short_id") or "").startswith("none") and not d.get("alive_killed") and (t := parse_iso(d.get("begun") or r.get("ts"))) and (t.year, t.month) == (now.year, now.month))
-    if due - have > 1:
-        done = _why_not(now) or _ask_door(now, "the next film")
-        extra = f"; {dropped} started and dropped this month" if dropped else ""
-        _say(f"films|{now:%G-W%V}", f"Long films are {due - have} behind: {have} made or in progress of {due} planned this month{extra}. {done}.")
-    return f"{due} begun by today ({pace} a week, top {top})", f"{have} made or in the making", done
-
-def _shorts(now):
-    if not G.long_first(): return OFF
-    from whatifs import scenecut as SC, shorts2 as SH
-    top = G.shorts_plan(now); due, have = top * now.day // _month_days(now), SH.made_this_month(now); done = "nothing"
-    if due - have > 2:
-        done = "the money used is ahead of the days" if held(now) else _ask_door(now, "a scene of a film") if SC.due(now) else "no film has a scene to draw now" if S("SCENE_ON", bool) or S("STORY_3D_ON", bool) else "none can be made: your Sheet's cell SCENE_ON is FALSE"
-        if due - have >= 4: _say(f"shorts|{now:%Y-%m}", f"The Shorts are {due - have} behind: {have} of {due} made this month. {done}.")
-    return f"{due} made by today (top {top})", f"{have} made", done
-
-# ------------------------------------------------------------------ pairs 7 to 10
-def _stock(now):
-    if not G.long_first(): return OFF
-    need, ideas, papers = 2 * CF.week_most(now), len(CI.ideas("waiting")), len(CF._line() + CF._ready()); done = "nothing"
-    if not ideas + papers: _say(f"stock|{now:%Y-%m}", "No idea and no finished paper waits for a long film.")
-    if ideas + papers < need:
-        if held(now): done = "the money used is ahead of the days"
-        else:
-            from whatifs import quietday as QD      # the writing ahead runs in its own job (preprod.yml): this one has 60 minutes and another queue
-            did = ["ran the ideas round"] if CI.needed() and CI.weekly([], now) else []
-            if QD._preprod(now): did.append("started the writing ahead")
-            done = " and ".join(did) or "asked: the ideas round did not run and no writing ahead was started"
-    return f"{need} waiting (two weeks of the pace)", f"{ideas} ideas and {papers} papers wait", done
-
-def _credit(now):
-    from whatifs.org import finance as FIN
-    l = next((l for l in FIN.line_state(now) if l["open"]), None)
-    if not l: return "used up by its last day", "no free credit is open", "nothing"
-    days = (dt.date.fromisoformat(l["until"]) - now.date()).days
-    done = "the shelf of long papers is raised (unwatched.shelf_rises)" if S("COMIC_STOCK_WAS") else "nothing: unwatched.shelf_rises raises the shelf in the last days"
-    return f"used up by {l['until']}", f"Rs {l['left_inr']:.0f} of Rs {l['amount_inr']:.0f} left, {days} days left", done
-
-def _half_price(now): return "film writing at half price once the credit ended", "", "not built: no door writes a paper a day earlier"
-
-def _minutes(now):
-    est, got = MT._pairs("MACHINE_EST_USD")["stage"], MT._state(now)["avg"].get("stage") or []
-    plan = f"USD {est:.2f} a film"
-    if not got: return plan, "no Stage run read yet", "nothing"
-    avg = MT._mean(got)
-    if avg > 2 * est: _say(f"stage|{now:%Y-%m}", f"A long film's drawing costs USD {avg:.2f} of GitHub's machines, more than double the USD {est:.2f} planned.")
-    return plan, f"USD {avg:.2f} (last {len(got)} Stage runs)", "machine_time keeps the average and the room is asked with it"
-
-# ------------------------------------------------------------------ pairs 11 to 13: where the films are drawn. The cell that moves the drawing is STAGE_ROAD (stagejob.road); STAGE_WHERE would move cap cells (allin.follow)
-def _github(now):
-    """(has GitHub's month room for the drawings still to come, plan, fact)."""
-    if MT.repo_public() is True: return True, "GitHub's month", "the code is public: its machines cost nothing"
-    r = MT.reading(now)
-    if not r["fresh"]: raise ValueError("GitHub's machine time was not counted lately")
-    seen, films = MT.shown(now), G.long_kept(now)
-    each = MT._mean(MT._state(now)["avg"].get("stage")) or MT._pairs("MACHINE_EST_USD")["stage"]
-    most = min(MT.INCLUDED + S("GITHUB_MONTH_MOST_INR", float) / (S("USD_INR", float) or 117.0), r["limit"]); need = seen["used"] + seen["live"] + films * each
-    return need <= most, f"USD {most:.2f} this month", f"USD {need:.2f} with {films} films still to draw"
-
-def _modal():
-    """(has Modal's month room, counted, stop) by our own count, tab Free_Motion."""
-    from whatifs import freemotion as FM
-    used, stop = FM.used_usd(), FM.stop_usd()
-    return used < stop - MODAL_NEAR, used, stop
-
-def _road(value, done):
-    if str(S("STAGE_ROAD") or "") == value: return "nothing"
-    return done if _move("STAGE_ROAD", value) else "STAGE_ROAD is his: not touched"
-
-def _wait(now):
-    r = MT.reading(now); day = f" GitHub's room ends about {r['wall'].day} {r['wall']:%B}." if r["wall"] else ""
-    _say(f"wait|{now:%Y-%m}", "Neither GitHub's nor Modal's month has room to draw the long films still planned: they wait until the 1st." + day)
-    return "films wait for the 1st"
-
-def _github_month(now):
-    ok, plan, fact = _github(now)
-    if not ok: done = _road("modal", "the next drawings go to Modal") if _modal()[0] else _wait(now)
-    elif str(S("STAGE_ROAD") or "") != "auto" and _mine("STAGE_ROAD") and _modal()[0]: done = _road("auto", "both have room again: the drawing is back to auto")
-    else: done = "nothing"
-    return plan, fact, done
-
-def _modal_month(now):
-    ok, used, stop = _modal()
-    done = "nothing" if ok else _road("machines", "the drawing goes back to GitHub") if _github(now)[0] else _wait(now)
-    try:
-        from whatifs import flowplan as FP
-        films = G.long_kept(now); need = films * FP.usual_usd() if FP.on() and S("PAINTED_ON", bool) and films else 0.0
-        if need > stop - used: _say(f"machine|{now:%Y-%m}", f"The film machine's month has USD {stop - used:.0f} left and {films} films still to move need about USD {need:.0f}: the scenes it does not carry are bought instead, each film inside its own stop.")
-    except Exception as e: log(f"the film machine's month could not be looked ahead ({type(e).__name__})", "WARN")
-    return f"USD {stop:.0f} a month", f"USD {used:.2f} counted this month", done
-
-def _dead_run(now): return "a dead run is asked again after twice the usual length", "", "not built: no Stage run's length is kept and stagejob.WAIT_H is no cell"
-
-# ------------------------------------------------------------------ pair 14
-def _views(now):
-    films = {str(r.get("id")): r for r in _comics()}; read = []; newest = ""
-    for r in sorted((r for r in store().rows(LIFE.TAB) if str(r.get("video_key")) in films), key=lambda r: str(r.get("published"))):
-        newest = str(r.get("video_key")); t = parse_iso(r.get("published")); days = LIFE._js(r.get("days")); ok = isinstance(days, list)      # days that cannot be read are no 0 views
-        s = LIFE.step(LIFE._js(r.get("marks")), days if ok else [], int(LIFE._n(r.get("covered"))) if ok else 0, (now - t).total_seconds() / 86400 if t else 0)
-        if s["step"] != "": read.append(s["views"])
-    last, sec = read[-3:], LIFE._n(films.get(newest, {}).get("sec"))
-    if len(last) == 3 and max(last) < LIFE.STEP_TESTED: _say(f"views|{now:%Y-%m}", f"The last three long films each had under {LIFE.STEP_TESTED} views 48 hours after going public.")
-    fact = ("views at 48 h: " + ", ".join(f"{v:,}" for v in last) if last else "no film read at 48 h") + (f"; newest {sec:.0f} s" if sec else "; length not read")
-    return f"{LIFE.STEP_TESTED} / {LIFE.STEP_PASSED:,} views at 48 h; {CF.SECONDS[0]:.0f}-{CF.SECONDS[1]:.0f} s", fact, "nothing: turns.py acts"
-
-# ------------------------------------------------------------------ pair 15: the mix
-def _watched(now):
-    """({"long": [(minutes watched in its first 7 days for a rupee, public views)], "short": [...]}, a hit among them) of the films public in the last MIX_DAYS days. One with a figure missing is not counted."""
-    mine = {str(r.get("id")): r for r in store().rows("Specials") if r.get("kind") == "short" or (r.get("kind") == "setfilm" and r.get("format") == "comic")}
-    paid, got, hit = _paid(), {"long": [], "short": []}, False
-    for r in store().rows(LIFE.TAB):
-        key = str(r.get("video_key")); m, t = mine.get(key), parse_iso(r.get("published"))
-        if not m or not t or not 0 <= (now - t).days <= MIX_DAYS: continue
-        views = LIFE.counted(r); hit = hit or views > MIX_HIT
-        days, sec, inr = LIFE._js(r.get("days")), LIFE._n(m.get("sec")), paid.get(key, 0.0)
-        if (now - t).days < 7 or LIFE._n(r.get("covered")) < 7 or not isinstance(days, list) or sec <= 0 or inr <= 0: continue
-        got["short" if m.get("kind") == "short" else "long"].append((sum(LIFE._n(d[3]) for d in days if int(d[0]) < 7) * sec / 60 / inr, views))      # d[3]: views x share watched
-    return got, hit
-
-def _median(films): return statistics.median(x for x, _v in films)
-
-def _stronger(got):
-    """(the stronger kind, ""), or ("", why none is): at least a third more minutes a rupee, also with any one film taken out."""
-    win, lose = sorted(got, key=lambda k: _median(got[k]), reverse=True)
-    clear = lambda a, b: _median(a) > 0 and _median(a) * 3 >= _median(b) * 4
-    if not clear(got[win], got[lose]): return "", "the difference is under a third"
-    one_out = lambda xs: [xs[:i] + xs[i + 1:] for i in range(len(xs))]
-    if not all(clear(a, got[lose]) for a in one_out(got[win])) or not all(clear(got[win], b) for b in one_out(got[lose])): return "", "one film makes the difference"
-    return win, ""
-
-STAY = "nothing moves: the long films stay, more long films than Shorts are ordered"      # K46: whatever the Shorts earn, nothing is taken from the long films
-
-def _tell(now, line):
-    """K46: whenever the mix moves by itself he gets one line."""
-    from whatifs import notify as NT
-    NT.send("strategy", line, tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key=f"strategy|mix|{now:%Y-%m}")
-
-def _back(was):
-    """Last month's cells given back, but never one that would take from the long films -> did any move."""
-    lowers = lambda c, v: c == "MIX_LONG" and (not str(S(c) or "").isdigit() and str(v).isdigit() or str(S(c) or "").isdigit() and str(v).isdigit() and int(v) < int(S(c)))
-    return [c for c, v in was.items() if str(S(c) or "") != v and not lowers(c, v) and _move(c, v)]
-
-def _step(now, win):
-    """Two films a month from the Shorts to the long films -> (what was done, what to give back). Never from the long films."""
-    if win != "long": return STAY, None
-    lose = "short"; cell = {"long": "MIX_LONG", "short": "MIX_SHORT"}; top = {"long": "COMIC_FILMS_MONTH", "short": "SHORTS_BESIDE_LONG"}
-    plan = {"long": min(G.comic_month(now), round(CF.week_most(now) * 30.4 / 7)), "short": G.shorts_plan(now)}
-    if plan[lose] - 2 < MIX_LEAST: return f"nothing moves: never under {MIX_LEAST} of the {lose} kind", None
-    was = {c: str(S(c) or "") for c in cell.values()}
-    if not _move(cell[lose], str(plan[lose] - 2)): return f"nothing moves: {cell[lose]} is his", None
-    more = int(was[cell[win]]) + 2 if was[cell[win]].isdigit() else 0      # an empty cell stands at its top already
-    gain = f"the {win} kind stands at its top already" if not more else f"{cell[win]} raised again" if _move(cell[win], str(more) if more < S(top[win], int) else "") else f"{cell[win]} is his: not touched"
-    return f"two fewer of the {lose} kind a month ({cell[lose]} {plan[lose] - 2}); {gain}", was
-
-def _mix(now):
-    if not G.long_first(): return OFF
-    got, hit = _watched(now); plan = "more minutes watched for a rupee: at most two films a month"
-    if min(len(x) for x in got.values()) < MIX_EACH: return plan, f"{len(got['long'])} long films and {len(got['short'])} Shorts can be read", f"too few films (at least {MIX_EACH} of each): nothing moves"
-    fact = "; ".join(f"{name}: {_median(got[k]):.2f} minutes a rupee (median of {len(got[k])}), {sum(v >= LIFE.STEP_PASSED for _x, v in got[k]) / len(got[k]):.0%} passed {LIFE.STEP_PASSED:,} views"
-                     for k, name in (("long", "long films"), ("short", "Shorts")))
-    win, why = _stronger(got); was = _state().get("mix") or {}; looks = int(was.get("looks") or 0) + 1; last = was.get("last"); new = {"looks": looks}
-    if last and last.get("to") == "short":      # an earlier month took from the long films: given back, whatever this month reads
-        if _back(last["was"]): done = "what an earlier month took from the long films is given back"; _tell(now, f"The long films get back what an earlier month moved to the Shorts. Nothing to do.")
-        else: done = STAY
-    elif hit: done = f"nothing moves: a film of the month is a hit (over {MIX_HIT:,} views)"
-    elif not win: done = f"nothing moves: {why}"
-    elif last and last["to"] != win:
-        done = "last month's move is given back" if _back(last["was"]) else STAY if win == "short" else "nothing moves: the cells of last month's move are his"
-    elif looks <= MIX_LOOKS: done = f"only written (month {looks} of {MIX_LOOKS}): would move two from Shorts to long films" if win == "long" else STAY
-    else:
-        done, back = _step(now, win)
-        if back is not None: new["last"] = {"to": win, "was": back}
-    if done.startswith("two fewer"): _tell(now, "The plan of the month changed by itself: two fewer Shorts a month, because the long films earn more minutes of watching for a rupee. The long films keep their number. Nothing to do.")
-    elif done == "last month's move is given back": _tell(now, "The plan of the month changed by itself: last month's change is taken back, and no long film is taken away. Nothing to do.")
-    _note("mix", new)
-    return plan, fact, done
-
-# ------------------------------------------------------------------ the day
-def _decisions(now):
-    from whatifs import decided
-    return decided.weekly(now)
-
-PAIRS = {6: _money, 1: _film_price, 2: _short_price, 3: _pace, 4: _films, 5: _shorts, 7: _stock, 8: _credit, 9: _half_price, 10: _minutes, 11: _github_month, 12: _modal_month, 13: _dead_run, 14: _views, 15: _mix, 16: _decisions}
-
-def daily(now=None):
-    """The daily job (manage.learn), once a day, never in his pause. Each pair stands alone. Returns the rows it wrote."""
-    from whatifs.manage import paused
-    if paused(): return []
-    now = now or now_utc(); day = f"{now:%Y-%m-%d}"; rows = store().rows(TAB)
-    if any(str(r.get("day")) == day for r in rows): return []
-    got = {}
-    for nr, pair in PAIRS.items():
-        if nr == 15 and now.day != 1: continue
-        if nr == 16 and now.weekday() != 0: continue
-        try: got[nr] = pair(now)
-        except Exception as e:
-            log(f"plan and facts: pair {nr} was not read: {scrub(e)[:120]}", "WARN"); got[nr] = ("", NOT_READ, NOT_READ)
-            before = [r for r in rows if str(r.get("pair")) == str(nr)]; n = 0
-            while n < len(before) and before[-1 - n].get("done") == NOT_READ: n += 1
-            if n >= 2:
-                try: _say(f"unread|{nr}|{before[-n].get('day')}", f"Pair {nr} of the daily plan check (tab {TAB}) could not be read three days in a row. The other pairs run.")
-                except Exception as x: log(f"plan and facts: the line about pair {nr} was not sent: {scrub(x)[:120]}", "WARN")
-    out = [{"day": day, "pair": nr, "plan": p, "fact": f, "done": d} for nr, (p, f, d) in sorted(got.items())]
-    store().append(TAB, out)
+def read(x, who, names):
+    """The facts of one scene of the director's answer, {} where none are written."""
+    out = {}; whom = lambda w: next((n for n in names.get(_t(w, 120).casefold(), []) if n in who), None)
+    f = x.get("facts") if isinstance(x.get("facts"), dict) else {}
+    if got := {k: v for k in ("is", "size", "left", "right", "far", "near", "floor", "ground", "weather", "light") if (v := _t(f.get(k), 110))}: out["facts"] = got
+    for d in (f, x):
+        h = next((k for k, rx in HOURS.items() if _has(rx, d.get("hour"))), "")
+        if h: out.setdefault("facts", {})["hour"] = h; out["hour"] = h
+    if w := _t(x.get("weather"), 60): out["weather"] = w
+    if (c := _t(x.get("cam"), 40).lower()) and (c := next((k for k in CAMS if k.replace("from the ", "").replace("from ", "") in c), "")): out["cam"] = c
+    at, moves = {}, {}
+    for key, into in (("at", at), ("moves", moves)):
+        for w, v in (x.get(key) if isinstance(x.get(key), dict) else {}).items():
+            v = v if isinstance(v, (list, tuple)) else str(v).split(","); v = [_t(q, 80) for q in v] + [""] * 4; n = whom(w)
+            if n and (spot(v[0]) or body(v[1])): into[n] = {"spot": spot(v[0]), "body": body(v[1]) or body(v[0]), **({"hands": v[2], "to": v[3]} if key == "at" else {})}
+    if at: out["at"] = at
+    if moves: out["moves"] = moves
+    if isinstance(x.get("from"), (list, tuple)) and len(x["from"]) == 2 and whom(x["from"][1]): out["from"] = [whom(x["from"][0]) or _t(x["from"][0], 60), whom(x["from"][1])]
+    e = x.get("event") if isinstance(x.get("event"), dict) else {}; shows = [q for q in (e.get("shows") if isinstance(e.get("shows"), list) else [e.get("shows")]) if q in PARTS or q in WONDER]
+    if _t(e.get("name"), 50) and shows: out["event"] = {"name": _t(e["name"], 50).lower(), "shows": shows, **{k: v for k in ("cause", "stays") if (v := _t(e.get(k), 110))}, **({"who": w} if (w := [n for n in who if re.search(rf"\b{re.escape(n)}\b", _t(e.get("name"), 50) + " " + _t(e.get("stays"), 110), re.I)]) else {})}
+    if isinstance(x.get("ends"), list) and (g := [_t(q, 50).lower() for q in x["ends"] if _t(q, 50)]): out["ends"] = g
     return out
+
+
+KEYS = ("facts", "hour", "weather", "cam", "at", "moves", "from", "event", "ends")
+
+
+def take(scene, change, people):
+    """A scene with the facts of a mend put in."""
+    names = {k: [p["name"]] for p in people for k in (p["name"].casefold(), str(p.get("called")).casefold())}; got = read(change, scene["who"], names)
+    for k in KEYS:
+        if k in change and k in got: scene[k] = {**(scene.get(k) or {}), **got[k]} if isinstance(got[k], dict) and k not in ("moves", "event") else got[k]
+    if isinstance(change.get("moves"), dict) and not change["moves"]: scene.pop("moves", None)
+    return scene
+
+
+def plans(scenes):
+    """{place: its facts}, as first written."""
+    out = {}
+    for s in scenes:
+        if s.get("facts") and here(s): out[here(s)] = {**s["facts"], **{k: v for k, v in out.get(here(s), {}).items()}}
+    return out
+
+
+def told_of(done):
+    """For the next part of the same film: the places that stand, as its director reads them."""
+    return [{"place": s["place"].partition(" Now: ")[0], "facts": plans(done)[here(s)]} for s in {here(q): q for q in done[::-1] if q.get("facts")}.values()]
+
+
+def number(words):
+    w = [q for q in re.split(r"[\s-]+", str(words).lower().replace(",", "")) if q not in ("a", "and")]; total, now = 0, 0
+    for q in w or ["one"]:
+        v = int(q) if q.isdigit() else NUM.get(q)
+        if v is None: continue
+        if v in (100, 1000): now = (now or 1) * v; total += now if v == 1000 else 0; now = 0 if v == 1000 else now
+        else: now += v
+    return total + now
+
+
+def metres(text):
+    """[(as said, metres)]"""
+    return [(m[0], n * next(v for k, v in METRES.items() if m[2].lower().startswith(k))) for m in LENGTH.finditer(str(text or "")) if (n := number(m[1]))]
+
+
+def screen(cam, where):
+    """Where in the PICTURE a spot of the plan is seen: left, middle or right. From a side, near and far become the sides."""
+    if not where: return ""
+    side, deep = where.split()[-1], where.split()[0] if " " in where else ""
+    if cam == "from the left side": return {"near": "right", "far": "left"}.get(deep, "middle")
+    if cam == "from the right side": return {"near": "left", "far": "right"}.get(deep, "middle")
+    return side
+
+
+_DEEP = {"far": 2, "": 1, "near": 0}
+def _xy(where): w = where.split(); return ({"left": -1, "middle": 0, "right": 1}[w[-1]], _DEEP[w[0] if len(w) > 1 else ""])
+def _end(s, n):
+    """Where somebody is when this picture is over, as shown."""
+    a = dict((s.get("at") or {}).get(n) or {}); m = (s.get("moves") or {}).get(n) or {}
+    for act in s.get("acts") or []:      # an act that crosses the picture moves him too
+        if act.get("who") == n and not m and act.get("goes") in ("left", "right") and a.get("spot") and act.get("how") != "near": a["spot"] = " ".join([*a["spot"].split()[:-1], act["goes"]])
+    return {**a, **{k: v for k, v in m.items() if v}}
+
+
+def followed(scenes):
+    """What the director did not write is taken from the picture before, in that place; the acts stand where the plan says."""
+    last, hour = {}, {}
+    for s in scenes:
+        k = here(s); at = s.setdefault("at", {}) if s.get("who") else {}; was = last.setdefault(k, {})
+        for n in s.get("who") or []:
+            old = was.get(n) or {}; now = at.get(n) or {}
+            if old or now: at[n] = {**{q: old.get(q, "") for q in ("spot", "body", "hands", "to")}, **{q: v for q, v in now.items() if v}}
+        if not s.get("hour"): s["hour"] = hour.get(k) or (s.get("facts") or {}).get("hour") or ""
+        if s["hour"]: hour[k] = s["hour"]
+        else: s.pop("hour")
+        for a in s.get("acts") or []:
+            if side := screen(s.get("cam"), (at.get(a["who"]) or {}).get("spot")): a["at"] = side
+        for n in at: was[n] = _end(s, n)
+        if not at: s.pop("at", None)
+    return scenes
+
+
+def _shown(s): return " ".join([str(s.get("first") or ""), *(str(g.get("does") or "") for g in s.get("goes") or [])])
+
+
+def neighbours(scenes, people, words):
+    """[(scene, kind, sentence)]: two pictures in a row in one place that do not fit together. words = {scene: what is spoken over it}."""
+    out = []; called = {p["name"]: p.get("called") or p["name"] for p in people}
+    for a, b in zip(scenes, scenes[1:]):
+        if here(a) != here(b) or not here(a): continue
+        n_, said = b["n"], f"{words.get(a['n'], '')} {words.get(b['n'], '')}"
+        for n in b.get("at") or {}:
+            if n not in (a.get("at") or {}): continue
+            was, now = _end(a, n), b["at"][n]
+            if was.get("spot") and now.get("spot") and was["spot"] != now["spot"]: out.append((n_, "spot", f"{n} is {was['spot']} when scene {a['n']} ends and {now['spot']} here, and no picture shows the way: begin {was['spot']}, or show the going in \"moves\""))
+            if was.get("body") and now.get("body") and was["body"] != now["body"] and was["body"] not in MOVING and not (now["body"] in MOVING and was["body"] == "standing"): out.append((n_, "body", f"{n} is {was['body']} when scene {a['n']} ends and {now['body']} here, and no picture shows the change"))
+            if was.get("hands") and now.get("hands") and not (set(_w(was["hands"])) & set(_w(now["hands"]))) and not any(re.search(rf"\b{re.escape(w)}", f"{_shown(a)} {said}", re.I) for w in _w(now["hands"])): out.append((n_, "hands", f"{n} holds {was['hands']} in scene {a['n']} and {now['hands']} here, and nobody saw it change"))
+        if a.get("hour") and b.get("hour") and a["hour"] != b["hour"] and not SAID_HOUR.search(said): out.append((n_, "hour", f"it is {a['hour']} in scene {a['n']} and {b['hour']} here, and no word says that time has passed"))
+        wa, wb = (next((k for k, rx in WEATHER.items() if _has(rx, x.get("weather"))), "") for x in (a, b))
+        if wa and wb and wa != wb: out.append((n_, "weather", f"the weather is {a['weather']} in scene {a['n']} and {b['weather']} here"))
+        if {a.get("cam"), b.get("cam")} == {"from the left side", "from the right side"}: out.append((n_, "cam", f"scene {a['n']} is seen {a['cam']} and this one {b['cam']}: everybody would jump to the other side of the picture; stay on one side or go over the front"))
+        sides = {act["who"]: act["goes"] for act in a.get("acts") or [] if act.get("goes") in ("left", "right")}
+        for act in b.get("acts") or []:
+            if act.get("goes") in ("left", "right") and sides.get(act["who"], act["goes"]) != act["goes"] and not re.search(r"\b(turn|back|round|around)", f"{_shown(a)} {_shown(b)}", re.I): out.append((n_, "way", f"{act['who']} goes to the {sides[act['who']]} in scene {a['n']} and to the {act['goes']} here without turning"))
+    return out
+
+
+_SMALL = set("a an the in on of his her its their both one each with and right left hand hands arm arms nothing empty holds holding".split())
+def _w(text): return [w for w in re.findall(r"[a-z]+", str(text).lower()) if w not in _SMALL and len(w) > 2]
+
+
+def aimed(s, people):
+    """[(scene, kind, sentence)]: whoever is hit falls away from where it came."""
+    if not s.get("from"): return []
+    a, b = s["from"]; A, B = (s.get("at") or {}).get(a) or {}, (s.get("at") or {}).get(b) or {}
+    if not A.get("spot"): A = {"spot": spot(a)}
+    if not A["spot"] or not B.get("spot"): return []
+    if A["spot"] == B["spot"]: return [(s["n"], "aim", f"{a} and {b} stand on the same spot ({A['spot']}), and one acts at the other across the place: give them two")]
+    end = _end(s, b).get("spot") or B["spot"]; (ax, ay), (bx, by), (ex, ey) = _xy(A["spot"]), _xy(B["spot"]), _xy(end); act = next((q for q in s.get("acts") or [] if q.get("who") == b), {}); dx, dy = ex - bx, ey - by
+    if not (dx or dy): dx, dy = {"us": (0, -1), "left": (-1, 0), "right": (1, 0)}.get(act.get("goes"), (0, 0))
+    if (dx or dy) and FALLS.search(f"{_shown(s)} {act.get('like') or ''}") and dx * (bx - ax) + dy * (by - ay) < 0: return [(s["n"], "aim", f"it comes from {a} at the {A['spot']} and {b} falls TOWARDS there: whoever is hit falls away from it")]
+    return []
+
+
+def away_from(s):
+    """Which way whoever is hit falls, as the painter is told; "" = nobody, or no spots."""
+    if not s.get("from") or not FALLS.search(_shown(s)): return ""
+    a, b = s["from"]; A = ((s.get("at") or {}).get(a) or {}).get("spot") or spot(a); B = ((s.get("at") or {}).get(b) or {}).get("spot")
+    if not A or not B or A == B: return ""
+    (ax, ay), (bx, by) = _xy(A), _xy(B); return "towards us" if by < ay else "away from us, to the far end" if by > ay else "to the right" if bx > ax else "to the left"
+
+
+def against(s, place, said, hour, people, kept=""):
+    """[(scene, kind, sentence)]: what the voice says over this picture and the picture does not hold, or holds otherwise. place = the facts, hour = what the voice last said of the time there, kept = the numbers of floor and window said before."""
+    n = s["n"]; out = []; pic = f"{s.get('place')} {s.get('now') or ''} {_shown(s)} {' '.join(str(v) for v in place.values())}"; own = f"{s.get('place')} {_shown(s)}"; low = own.lower()
+    if hour:
+        drawn = s.get("hour") or place.get("hour") or ""; other = next((m[0] for k, rx in HOURS.items() if k != hour and k not in NEXT[hour] and (m := _has(rx, own))), "") or (next((m[0] for m in [re.search(r"\b(lit|glowing|lighted|warm-lit) windows?\b|\bwindows? (?:is|are )?(?:lit|glow\w*)\b", own, re.I)] if m), "") if hour in ("dawn", "morning", "noon", "afternoon") else "")
+        if drawn and drawn != hour and drawn not in NEXT[hour]: out.append((n, "hour", f"the voice says {hour}, the facts say {drawn}"))
+        elif other: out.append((n, "hour", f"the voice says {hour}, and the picture has \"{other}\": its light is {LIT[hour]}"))
+    for text, m in metres(said):
+        size = metres(f"{place.get('size') or ''} {own}")
+        if m >= 25 and (t := TIGHT.search(f"{place.get('is') or ''} {place.get('size') or ''} {own}")): out.append((n, "size", f"the voice says {text}, and the place is called {t[0]}: make it that wide, and say so in \"facts\" and in \"first\""))
+        elif not any(abs(m - q) < .1 * m for _x, q in size): out.append((n, "size", f"the voice says {text}: the place or the picture must say and show that very measure"))
+    for m in HEADS.finditer(said):
+        k = number(m[1]); noun = m[2].split()[-1].lower(); drawn = [number(x[1]) for x in HEADS.finditer(own) if x[2].split()[-1].lower() == noun]; there = len(s.get("who") or []) + len(s.get("also") or [])
+        if drawn and k not in drawn: out.append((n, "count", f"the voice says {m[0]}, the picture has {drawn[0]}"))
+        elif not drawn and there != k: out.append((n, "count", f"the voice says {m[0]}: \"first\" must have them, {m[0]}, each another person" + (f", and say whether {s['who'][0]} is one of them" if s.get("who") else "")))
+    marks = {(m[2].lower(), (m[3] or "").lower()): m[1].lower() for m in FLOOR.finditer(f"{kept} {said}")}; drawn = [(m[2].lower(), m[1].lower()) for m in FLOOR.finditer(own)]
+    for (thing, side), nth in marks.items():
+        now = re.search(rf"\b{nth} {thing}\b", said, re.I); have = [o for t, o in drawn if t == thing]
+        if have and nth not in have: out.append((n, "floor", f"the voice says the {nth} {thing}{f' from the {side}' if side else ''}, the picture has the {have[0]} {thing}"))
+        elif now and not have: out.append((n, "floor", f"the voice says the {nth} {thing}{f' from the {side}' if side else ''}: \"first\" must say that very {thing}"))
+    for m in COLOUR.finditer(said):
+        other = [c for c, w in ((x[1].lower(), x[2].lower()) for x in COLOUR.finditer(own)) if w == m[2].lower()]
+        if other and m[1].lower() not in other: out.append((n, "colour", f"the voice says {m[0]}, the picture has a {other[0]} {m[2].lower()}"))
+    for m in SIDE.finditer(said):
+        side = next(x for x in (m[1], m[2], m[4]) if x).lower()
+        if not re.search(rf"\b{side}\b", low): out.append((n, "side", f"the voice says \"{m[0]}\" and the picture does not say {side}"))
+    for p in people:
+        if p["name"] not in (s.get("who") or []) or not (mine := HAIR.search(str(p.get("look") or ""))): continue
+        tone = lambda m: (lambda c: DARK.get(c, c))((m[1] or "bald").lower()); others = [x for x in people if x["name"] in s["who"] and x is not p]
+        for m in HAIR.finditer(_shown(s)):
+            if tone(m) != tone(mine) and not any((q := HAIR.search(str(x.get("look") or ""))) and tone(q) == tone(m) for x in others) and len(s["who"]) + len(s.get("also") or []) <= 1 + len(others): out.append((n, "hair", f"{p['name']} has {mine[0]}, the picture says {m[0]}")); break
+    return out
+
+
+def events(scenes, words):
+    """[(scene, kind, sentence)]: what happens and is not seen whole: moment, effect with its mark and its pain, reaction; the wonder in its three pictures, within the first thirty seconds."""
+    out, all_ = [], {}; at = {s["n"]: k for k, s in enumerate(scenes)}
+    for s in scenes:
+        if s.get("event"): all_.setdefault(s["event"]["name"], []).append(s)
+    for name, ss in all_.items():
+        shows = {q for s in ss for q in s["event"]["shows"]}
+        if "wonder" in name:
+            if lack := [t for q, t in WONDER.items() if q not in shows]: out.append((ss[0]["n"], "wonder", f"the wonder of the film is not seen whole: {' and '.join(lack)} {'is' if len(lack) == 1 else 'are'} missing"))
+            elif any(all(q not in s["event"]["shows"] or float(s.get("t0") or 0) >= 30 for s in ss) for q in WONDER): out.append((ss[0]["n"], "wonder", "the opening does not show the wonder whole: its three pictures belong into the first thirty seconds"))
+            continue
+        if lack := [q for q in PARTS[1:] if q not in shows]: out.append((ss[0]["n"], "event", f"\"{name}\" is not seen whole: no picture shows its {' and no picture its '.join(lack)}"))
+        cause = f"{name} {' '.join(s['event'].get('cause', '') for s in ss)}"; hit = [s for s in ss if "effect" in s["event"]["shows"]]; text = " ".join(f"{_shown(s)} {s['event'].get('stays', '')}" for s in hit)
+        if hit and GUN.search(cause) and (lack := [w for rx, w in ((MARK, "no mark on the cloth"), (PAIN, "no jerk and no pain"), (DOWN, "nobody goes down and lies still")) if not rx.search(text)]): out.append((hit[0]["n"], "force", f"\"{name}\": {', '.join(lack)}: the force must fit its cause"))
+        if hit and LIGHT.search(cause) and not GUN.search(cause) and GONE.search(text): out.append((hit[0]["n"], "force", f"\"{name}\" is too small a cause for somebody who lies still: the force must fit it"))
+    if len(scenes) > 7 and not any("wonder" in n for n in all_): out.append((scenes[0]["n"], "wonder", "no scene is marked as the wonder of the film: it happens, the empty place, the impossible, within the first thirty seconds"))
+    for s in scenes:
+        said, k = words.get(s["n"], ""), at[s["n"]]; beside = scenes[max(0, k - 1):k + 2]
+        if BACK.search(said):
+            pic = " ".join(_shown(q) for q in beside)
+            if lack := [w for rx, w in ((GONE, "nobody lies there dead"), (re.compile(BODIES["standing"], re.I), "nobody stands there again"), (WHOLE, "nobody is seen unhurt")) if not rx.search(pic)]: out.append((s["n"], "wonder", f"the voice says \"{BACK.search(said)[0]}\" and {', '.join(lack)}"))
+        elif (m := VIOLENT.search(said)) and not any(q.get("event") for q in beside): out.append((s["n"], "event", f"the voice says \"{m[0]}\" and no scene has it as an event: its moment, its effect on the body and the reaction must be seen"))
+    return out
+
+
+def marks(scenes):
+    """What an event left on somebody is in every later picture of that one, until a scene ends it: s["marks"] = {name: what is seen on them}."""
+    on_ = {}
+    for s in scenes:
+        for g in s.get("ends") or []: on_.pop(g, None)
+        s.pop("marks", None); e = s.get("event") or {}
+        if "wonder" in e.get("name", "") and "impossible" in e.get("shows", []): on_ = {k: v for k, v in on_.items() if not set(v[0]) & set(s.get("who") or [])}      # whoever stands there again is whole
+        if e.get("stays") and "wonder" not in e["name"]: on_[e["name"]] = (e.get("who") or ([s["from"][1]] if s.get("from") else list(s.get("who") or [])[:1]), e["stays"])
+        if m := {n: "; ".join(t for w, t in on_.values() if n in w) for n in s.get("who") or [] if any(n in w for w, _x in on_.values())}: s["marks"] = m
+    return scenes
+
+
+def findings(made, rows, clock):
+    """All that does not fit together in the whole film, in one list: [(scene, kind, sentence)]."""
+    from whatifs import flowplan as FP
+    scenes, people = followed(made["scenes"]), made["people"]; words = {s["n"]: " ".join(w for w, _x in FP.said(s, rows, clock)) for s in scenes}; P = plans(scenes); out = neighbours(scenes, people, words); hour, floor = {}, {}; before = ("", "")
+    for s in scenes:
+        k = here(s)
+        if m := SAID_HOUR.search(words[s["n"]]): h = next(q for q, rx in HOURS.items() if _has(rx, m[1] or m[2])); hour[k] = h
+        elif k not in hour and before[0] == k: hour[k] = before[1]
+        out += against(s, P.get(k) or {}, words[s["n"]], hour.get(k, ""), people, floor.get(k, "")) + aimed(s, people)
+        if f := [m[0] for m in FLOOR.finditer(words[s["n"]])]: floor[k] = " ".join([floor.get(k, ""), *f])
+        before = (k, hour.get(k, ""))
+    out += events(scenes, words); marks(scenes)
+    seen = set(); return [x for x in sorted(out, key=lambda x: x[0]) if not (x in seen or seen.add(x))][:MOST]
+
+
+def doubts(made, rows, clock): return [(n, t) for n, _k, t in findings(made, rows, clock)]
+
+
+MEND = ("\nFACTS of each scene: \"cam\" the camera, \"at\" where everybody begins [spot, body, hands, to], \"moves\" where a shown movement ends. For what does not fit together you may also give \"cam\", \"at\", \"moves\", \"hour\", \"weather\", \"from\", \"event\", \"ends\" and, for the place, \"facts\" {\"size\", \"left\", \"right\", \"far\", \"near\", \"floor\", \"hour\", \"light\"}; "
+        "change \"first\" with them, so that words and facts say the same.")
+
+
+def rows_of(s): return {k: s[k] if k != "at" else {n: [v.get(q) or "" for q in ("spot", "body", "hands", "to")] for n, v in s["at"].items()} for k in ("facts", "cam", "at", "moves", "hour", "from", "event", "ends") if s.get(k)}
+
+
+def settled(made, rows, clock, log=None):
+    """After the one reading. What is still wrong with a spot, a body, a hand or a side is taken near, where it does not show; what is wrong with hour, size, number or colour is settled by the voice's own words in the order's facts."""
+    from whatifs import flowplan as FP
+    left = findings(made, rows, clock); by = {s["n"]: s for s in made["scenes"]}; near, P = [], plans(made["scenes"])
+    for n, kind, _text in left:
+        s = by[n]
+        if kind in ("spot", "body", "hands", "cam", "way", "aim") and n not in near:
+            near.append(n); s["cam"] = "near"; s["view"] = NEAR_VIEW; s["taken_near"] = True
+            if any(a.get("how") != "near" for a in s.get("acts") or []): s.pop("acts", None); s.pop("empty", None)
+            k = made["scenes"].index(s); was = made["scenes"][k - 1]
+            if kind in ("spot", "body", "hands"):
+                for who in s.get("at") or {}:
+                    if who in (was.get("at") or {}): s["at"][who] = {**s["at"][who], **{q: v for q, v in _end(was, who).items() if v}}
+    lacks = {}
+    for n, kind, text in left:
+        if kind == "force": lacks.setdefault(n, []).append("whoever is hit is thrown away from it, pain in the face, a dark red patch on the cloth where it struck")
+        if kind == "event" and "reaction" in text: lacks.setdefault(n, []).append("everybody in the picture reacts to it: eyes wide, drawn back, mouth open")
+    hour, before = {}, ("", "")
+    for s in made["scenes"]:
+        k = here(s); said = " ".join(w for w, _x in FP.said(s, rows, clock)); m = SAID_HOUR.search(said)
+        if m: hour[k] = next(q for q, rx in HOURS.items() if _has(rx, m[1] or m[2]))
+        elif k not in hour and before[0] == k: hour[k] = before[1]
+        before = (k, hour.get(k, "")); tell = [*lacks.get(s["n"], []), *(f"as wide or long as told: {t}" for t, m_ in metres(said) if m_ >= 25), *(f"{m_[0]} are exactly {m_[0]}, each another person, nobody painted twice" for m_ in HEADS.finditer(said)), *(f"it is the {m_[0]}, counted" for m_ in FLOOR.finditer(said)), *(f"{m_[0]}" for m_ in COLOUR.finditer(said) if re.search(rf"\b{re.escape(m_[2])}\b", _shown(s), re.I))]
+        if tell: s["as_told"] = list(dict.fromkeys(tell))[:5]
+        if hour.get(k): s["hour"] = hour[k]
+    marks(followed(made["scenes"]))
+    for s in made["scenes"]:
+        if s.get("cam") and s["cam"] != "near" and s.get("view"):      # one word for where the camera is: the side in the free words gives way to the plan's
+            s["view"] = ", ".join([*(q.strip() for q in s["view"].split(",") if q.strip() and not re.search(r"\bfrom (?:the (?:front|left|right|side|other|back)|his|her|their|above|high|behind)\b|\bside\b", q, re.I)), s["cam"]])
+        if f := P.get(here(s)): s["place_said"] = place_words({**f, **({"weather": s["weather"]} if s.get("weather") else {})}, s.get("hour") or "")
+    if left and log: log(f"{len(left)} things still do not fit together after the reading: " + "; ".join(f"scene {n}: {t}" for n, _k, t in left)[:400] + (f"; scenes {', '.join(map(str, near))} are taken near" if near else ""), "WARN")
+    return made
+
+
+# ------------------------------------------------------------------ what the painter gets
+def place_words(f, hour=""):
+    """The facts of a place in the same words in every order."""
+    hour = hour or f.get("hour") or ""; edge = "; ".join(f"{n}: {f[k]}" for k, n in (("left", "left edge"), ("right", "right edge"), ("far", "far end"), ("near", "nearest to us")) if f.get(k))
+    return ". ".join(x for x in (f.get("is"), f"Size: {f['size']}" if f.get("size") else "", f"As seen from the front: {edge}" if edge else "", f.get("floor"), f"Ground: {f['ground']}" if f.get("ground") else "", f"Weather: {f['weather']}" if f.get("weather") else "", f"Time: {hour}, {LIT[hour]}" if hour else "", f"Light from {f['light']}" if f.get("light") else "") if x) + "."
+
+
+def shot_words(s, people, away=()):
+    """Where the camera is and where everybody is, for one field. away = whoever is laid in by us and not painted."""
+    called = {p["name"]: p for p in people}; cam = s.get("cam") or ""; parts = [f"Seen {cam}" if cam and cam != "near" else ""]; at = s.get("at") or {}; seen = {"left": "in the left third of the picture", "middle": "in the middle of the picture", "right": "in the right third of the picture"}
+    for n, v in at.items():
+        if n in away or n not in called: continue
+        where = "" if cam == "near" else seen.get(screen(cam, v.get("spot")), ""); deep = "far off" if v.get("spot", "").startswith("far") and cam in ("", "from the front", "from above") else ""
+        parts.append(f"{called[n]['called']}: " + ", ".join(x for x in (where, deep, v.get("body"), f"with {v['hands']}" if v.get("hands") else "", f"facing {called[v['to']]['called'] if v.get('to') in called else v['to']}" if v.get("to") else "") if x))
+        if deep and (h := HAIR.search(str(called[n].get("look") or ""))): parts[-1] += f", also so small with the same {h[0]} and clothes"
+    for n in away:
+        v = at.get(n) or {}
+        if where := seen.get(screen(cam, v.get("spot")), "") if cam != "near" else "": parts.append(f"Free {where}: there {called[n]['called'] if n in called else n} will be laid in later" + (f", {v['body']}: what carries that body there belongs to the place and is painted, empty" if v.get("body") in ("sitting", "leaning", "lying", "kneeling", "hanging") else ""))
+    if (w := away_from(s)) and s["from"][1] not in away: parts.append(f"{called[s['from'][1]]['called'] if s['from'][1] in called else s['from'][1]} is hit and falls {w}")
+    parts += [f"{called[n]['called']} still has: {t}" for n, t in (s.get("marks") or {}).items() if n in called and n not in away] + list(s.get("as_told") or [])
+    if MARK.search(f"{_shown(s)} {' '.join((s.get('marks') or {}).values())} {' '.join(s.get('as_told') or [])}"): parts.append(BLOOD)
+    return "; ".join(x for x in parts if x)
+
+
+def anchors(scenes):
+    """The scenes whose painting shows a place whole and is ordered first: the first painted one of every place that is painted again."""
+    seen = {}
+    for s in scenes: seen.setdefault(here(s), []).append(s)
+    return [v[0]["n"] for k, v in seen.items() if k and len(v) > 1]
+
+
+def first_whole(scenes):
+    """The scenes in the order their pages are painted: the first picture of every place that is painted again before all others, which carry its name ("anchor")."""
+    if not on(): return scenes
+    first = {}; lead = set(anchors(scenes))
+    for s in scenes:
+        s.pop("anchor", None); k = here(s)
+        if s["n"] in lead: first[k] = s["n"]; s["anchor"] = s["n"]
+        elif k in first: s["anchor"] = first[k]
+    return [s for s in scenes if s["n"] in lead] + [s for s in scenes if s["n"] not in lead]
+
+
+def ended(s):
+    """The scene as it stands when its deed is done: everybody where he was shown to go."""
+    return {**s, "at": {n: {**v, **{k: x for k, x in _end(s, n).items() if x}} for n, v in s["at"].items()}} if s.get("at") else s
+
+
+def sheet_of(four, tall=False):
+    """What one page is told of its places: {"places": [[its fields, the facts]], "whole": [the fields that show a place for the first time], "seen_whole": [[the painting of the whole place, its fields]]}."""
+    from whatifs import flowplan as FP
+    said, seen, whole = {}, {}, []
+    for k, s in enumerate(four, 1):
+        if s.get("place_said"): said.setdefault(s["place_said"], []).append(k)
+        if s.get("anchor") == s["n"] and not tall: whole += [k] if s["n"] not in {q["n"] for q in four[:k - 1]} else []
+        elif s.get("anchor") and (tall or s["anchor"] not in {q["n"] for q in four}): seen.setdefault(FP.field(s["anchor"]), []).append(k)
+    return {k: v for k, v in (("places", [[a, t] for t, a in said.items()]), ("whole", whole), ("seen_whole", [[n, a] for n, a in seen.items()])) if v}
