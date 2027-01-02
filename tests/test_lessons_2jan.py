@@ -298,7 +298,7 @@ def test_r64_the_painter_is_told_what_shows_between_standing_legs(tmp_path):
 
 def test_r90_a_fall_a_blow_or_a_change_is_painted_while_it_happens(tmp_path):
     _kind, text = _b3_sent(_b3_sheet("Ana strikes the bell."), tmp_path)
-    assert "A fall, a blow or a change that a field tells is painted while it happens, mid-way." in text
+    assert "A blow or a change that a field tells is painted while it happens; a fall as it begins or lands." in text
 
 
 def test_r43_each_thing_is_its_owners_alone(tmp_path):
