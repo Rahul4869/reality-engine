@@ -183,6 +183,17 @@ def test_a_view_of_a_played_scene_carries_its_acts_wide_and_upright(tmp_path, mo
     ups = [{"at": k} for k in range(len(painted["shots"]))]; assert FP._played(ups, painted["shots"]) == {1}       # its Short paints nothing anew for it
 
 
+def test_a_reel_begins_with_its_strongest_act_and_adds_nothing(monkeypatch):
+    from whatifs import paintalive as PAL, paintcut as PC, scenecut as SC
+    monkeypatch.setattr(AC, "on", lambda: True); act_ = lambda t, **m: {"who": "Nora", "does": "own", "how": "strong", "goes": "us", "t0": t - 1, "t1": t + 2, "beats": [{"do": "x", "t": t}], **m}
+    shots = [{"n": k + 1, "t0": 6.0 * k, "t1": 6.0 * k + 6, "secs": 6.0, "flow": {"stage": s} if s else {}} for k, s in enumerate([[], [act_(9.0, how="near")], [act_(15.0)], [act_(21.0, turn=True)], [act_(40.0)]])]; plans = [{"layers": [{"flow": str(k)}], "secs": 6.0} for k in range(5)]
+    monkeypatch.setattr("whatifs.paintfilm.shot_times", lambda *a: [(s["t0"], s["t1"]) for s in shots]); monkeypatch.setattr(PC, "_entries", lambda p, k: [p[k]]); monkeypatch.setattr(PC, "upright", lambda p, s, f, a, b, folder=None: [{**p[a], "at": a}]); monkeypatch.setattr(PAL, "upright", lambda u, s: u); monkeypatch.setattr(SC, "pieces", lambda v, c: [(c["t0"], c["t1"], c["t1"] - c["t0"])])
+    script = {"painted": {"shots": shots, "plans": plans, "fields": {}}}; c = {"t0": 0.0, "t1": 24.0}; out = SC.painted_cut(script, {}, c); assert [x["at"] for x in out] == [3, 0, 1, 2, 3] and abs(sum(x["secs"] for x in out) - 24) < .05      # as long as its sound
+    assert abs(out[0]["trim"]["skip"] - 2.25) < .01 and out[0]["secs"] == 1.2 and "at" not in out[0]["trim"] and PAL.name_of(out[0]) != PAL.name_of(out[4]) and abs(out[1]["trim"]["skip"] - 1.2) < .05      # no mouth over other words; a clip of its own
+    assert [x["at"] for x in SC.painted_cut(script, {}, {"t0": 0.0, "t1": 11.9})] == [0, 1]      # nobody acts strongly in it: as it is cut; and never an act it does not tell
+    monkeypatch.setattr(AC, "on", lambda: False); assert [x["at"] for x in SC.painted_cut(script, {}, c)] == [0, 1, 2, 3]
+
+
 # ------------------------------------------------------------------ an act in the director's own words: one movement in eight even steps
 def test_one_movement_lies_on_its_word(ours):
     spoken = [("a", 0.0), ("low", .5), ("strikes", 2.6), ("down", 3.4), ("looks", 4.6)]
