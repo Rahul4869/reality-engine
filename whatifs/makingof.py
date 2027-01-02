@@ -140,7 +140,7 @@ def due(now=None):
     now = now or now_utc(); mine = rows()
     if any(r.get("status") == "POSTED" and not _note(r).get("told") and SHOWN.public_hour(r, now) for r in mine): return "tell"
     if not S("MAKING_OF_ON", bool) or MG.paused() or S("CHANNEL_SHUT_AT"): return ""
-    if any(r.get("status") in (MADE, CF.SENDING) for r in mine): return "send" if _may_send(now) else ""
+    if any(r.get("status") in (MADE, CF.SENDING) for r in mine): return "send" if _may_send(now) or any(_hand_due(r, now) for r in mine if r.get("status") in (MADE, CF.SENDING)) else ""
     got = films(now); m = milestone(len(got), max(1, S("MAKING_OF_AFTER", int)))
     if not m: return ""
     for r in mine:
@@ -670,6 +670,14 @@ def verdict(row, path=None):
 
 
 # ------------------------------------------------------------------ one job
+def _hand_due(row, now):
+    """2 Jan 2027: no program puts a film up (PROGRAM_UPLOADS_ON FALSE): is the made one still to be laid on a person's card, or (twice a day) to be looked for on the channel?"""
+    from whatifs import comicfilm as CF, handback as HB
+    if HB.program() or not CF._home(): return False
+    at, seen = (parse_iso(_note(row).get(k)) for k in ("hand_at", "hand_look"))
+    return not _film_today(now) if not at else not seen or now - seen >= dt.timedelta(hours=12)
+
+
 def _set(mid, **got): store().update("Specials", "id", mid, got)
 
 
@@ -725,11 +733,30 @@ def tell(row):
     _noted(row, told=True); return {"ok": True, "did": "tell", "id": row["id"]}
 
 
+def _by_hand(row, note, now):
+    """2 Jan 2027: a person puts it up: one card with its file and the steps, then the channel is looked at until it is there. Nothing is sent and none waits unseen."""
+    from whatifs import comicfilm as CF, notify as NT, publicdoor as DOOR, publish as PUB, release as REL
+    mid = row["id"]; since = parse_iso(note.get("hand_at") or note.get("at"))
+    if since:
+        vid = PUB.unheld(row["title"], since)[0]; note = _noted(row, hand_look=iso(now))
+        if vid: DOOR.record_hand(mid, vid); _set(mid, yt_id=vid, status="POSTED"); return {"ok": True, "did": "send", "id": mid, "yt_id": vid}
+        if note.get("hand_at"): return {"ok": False, "waits": "a person puts it up", "id": mid}
+    try: ok, why = DOOR.may_go_public(mid, "R9", REL.master(row)[0], KIND, now)
+    except Exception as x: ok, why = False, f"its file could not be had: {scrub(x)[:120]}"
+    if not ok:
+        _noted(row, after=len(films(now)), why=why[:200]); _set(mid, status=WAITS)
+        log(f"making-of {mid} not handed over: {why}", "WARN", mid); return {"ok": False, "waits": why, "id": mid}
+    NT.send("post_film", CF.card_words(row, {"word": "public", "file": row.get("file")}).replace("A long film is ready.", "A short film of how our best one was made is ready.", 1), [("Done", "OK")], tier="now", episode=mid, default="it waits until somebody puts it up", dedupe_key=f"special|{mid}")
+    _noted(row, hand_at=iso(now), hand_look=iso(now)); _set(mid, status=MADE); return {"ok": True, "did": "hand", "id": mid}
+
+
 def send(row, now):
     """Up it goes, once, through the public door, with the AI label. An upload whose answer was lost is looked for, never sent again."""
     from whatifs import comicfilm as CF, drift as DR, publicdoor as DOOR, publish as PUB, release as REL, shown as SHOWN
     mid = row["id"]; note = _note(row)
     if str(row.get("yt_id") or "").strip(): return {"ok": True, "did": "send", "id": mid}
+    from whatifs import handback as HB
+    if not HB.program(): return _by_hand(row, note, now)
     wd = os.path.join(WORK, mid); os.makedirs(wd, exist_ok=True)
     if row.get("status") == CF.SENDING:
         vid = PUB.unheld(row["title"], parse_iso(note.get("at")))[0]
