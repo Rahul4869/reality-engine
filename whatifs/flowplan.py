@@ -1063,17 +1063,21 @@ def find_seen(p, script, v, film):
     """One cheap look at the finished view, one question: is the hidden thing really there? Nothing painted, no room, no answer or anything but yes = False, and then nobody is asked to find it."""
     import base64, subprocess
     from whatifs import comicfilm as CF, paintalive as PA, paintfilm as PF, release as REL, viewer as VW
-    painted = (script or {}).get("painted") or {}; n = painted.get("find_in")
+    from whatifs import kit3d as KT
+    painted = (script or {}).get("painted") or {}; n = painted.get("find_in"); kit = KT.is_kit(script)
     k = next((k for k, s in enumerate(painted.get("shots") or []) if isinstance(s, dict) and s.get("n") == n), None)
     what = next((f["hidden"] for sh in painted.get("sheets") or [] for f in sh.get("fields") or [] if f.get("hidden")), "")
-    if n is None or k is None or not what: return False
+    at = KT.find_at(script, v) if kit else None
+    if kit: what = KT._hidden(script)[0]
+    if at is None if kit else n is None or k is None: return False
+    if not what: return False
     try:
         digest = REL.sha(film); was = p.get("find_look") or ["", False]
         if was[0] == digest: return was[1]
         need = VW.look_inr(1, len(FIND_Q) + len(what))
         if not CF._fits(p, need, "check"): return False
         CF._pays(p, "the look for its hidden thing", need, "check")
-        a, b = PF.shot_times(script, v)[k]
+        a, b = (at, at) if kit else PF.shot_times(script, v)[k]
         frame = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{(a + b) / 2:.3f}", "-i", film, "-frames:v", "1", "-f", "image2pipe", "-c:v", "mjpeg", "-"], capture_output=True, check=True, timeout=120).stdout
         got = PA._ask_one("You answer one question about one picture.", FIND_Q.format(what), [("image/jpeg", base64.b64encode(frame).decode())], p["id"])
         yes = isinstance(got, dict) and got.get("there") is True
