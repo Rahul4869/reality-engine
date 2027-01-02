@@ -153,7 +153,7 @@ def test_the_painted_words_are_the_kinds_style_filled_from_the_script():
     assert text.startswith("Make one 16:9 animated cover from the attached drawing for adults (18-34).")
     assert "ONE / SECOND" in text and "No yellow sticky note." in text
     assert "hero and grubb" in text and "the deed at gate 0 happens" in text and "kitchen" in text and "clock" in text
-    assert "clean dark ink lines, a muted painted world, one warm accent light" in text
+    assert "a muted world, one warm accent light" in text and "bold confident black outline" in text      # 2 Jan 2027: one inked look for film and cover
     assert text.isascii() and len(text) <= 2400 and "{" not in text
     again = CK.paint_words(good("b"), s, "16:9")
     assert "garden" in again and "NOT / HERE" in again and "the deed at gate 6 happens" in again
