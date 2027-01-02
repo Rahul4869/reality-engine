@@ -735,6 +735,7 @@ def _does(script, lines, start=0.0):
 
 def _seen_people(script, voice, c):
     """(what is seen in the Short's first two seconds, its people, its deeds): the paper's own first shots - who stands there doing what, the lines' seen/shown words and the things held."""
+    if KT.is_kit(script) and S("KIT_SEEN_ON", bool): return KT.seen_people(script, voice, c)      # a 3D film shows what its paper says, not what the stand-in rows say
     rows = script.get("rows") or []; lines = script.get("lines") or []
     i, j = int(c.get("i") or 0), int(c.get("j") or 0)
     try:
@@ -2387,7 +2388,7 @@ def _run(lid, now):
         from whatifs import shotjump as SJ; SJ.short(lid, p, ups, script, voice, src, silent)      # 1 Jan 2027: as in the long film
         if PC.STOOD: _worse(lid, f"{len(set(PC.STOOD))} shot(s) drawn in their plainest form")
         SF._store(one, "silent", wd, ["silent.mp4"] + [n for n in ("silent.mp4" + FW.SEEN,) if os.path.exists(os.path.join(wd, n))])      # with where its faces stand: no letter is laid on their eyes
-    elif KT.is_kit(script): KT.short(script, voice, pieces(voice, p), silent); SF._store(one, "silent", wd, ["silent.mp4"])      # our own 3D kit: the same deeds staged anew for the phone
+    elif KT.is_kit(script): KT.short(script, voice, pieces(voice, p), silent, act=not p.get("pre")); SF._store(one, "silent", wd, ["silent.mp4"] + [n for n in ("silent.mp4.faces.json",) if os.path.exists(os.path.join(wd, n))])      # our own 3D kit: the same deeds staged anew for the phone
     else:
         with CG.laid_own(script):      # the film's written own scenes, laid for this drawing and taken away after: an upright cut of a moment draws it as the film drew it
             draw(paper(script, voice, p), wd, silent)
