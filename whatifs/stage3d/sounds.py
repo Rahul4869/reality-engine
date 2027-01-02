@@ -3,10 +3,12 @@
 # SOUNDS = { deed: [(seconds after its start, sound, strength[, more])] }; more = {'each': 0.34} again and again until the deed ends, {'long': 1} as long as the deed.
 # PLACES = { place: what is always there (wind, room) and how the walls answer }.
 # film(cues, stretches, seconds) -> stereo sound;  lay(voice, sound) -> the finished mix and a report. mix_film.py is the command.
-# The voice is never touched. While it speaks everything else lies at least UNDER decibels below it; that is measured at the end, not hoped for.
+# While the voice speaks everything else lies at least UNDER decibels below it; that is measured at the end, not hoped for. Two things touch the voice: a
+# shot (it gives way for a quarter of a second) and a radio or a phone (a stretch with "via": it sounds as heard through one).
 import numpy as np
 
 SR, UNDER, GAP = 48000, 16.0, -3.0        # UNDER: below the voice while it speaks; GAP: how loud a shot may be in a pause, against the voice
+BED, GIVE, HOLD = -21.0, -10.0, .25        # the place, always, against the voice; how far and how long the voice gives way to a shot
 F4 = np.float32
 
 
@@ -494,7 +496,7 @@ def low(m, d, k):
 
 
 # name: (how, decibels against the voice at strength 1, how much the walls answer 0 to 1)
-MAKE = dict(crack=(crack, 2, 1.0), crack_far=(crack_far, 0, 1.0), hit=(hit, -6, .25), body=(body, -8, .3), body_soft=(body_soft, -13, .25), thud=(thud, -10, .3), slide=(slide, -22, .15), step=(step, -19, .25),
+MAKE = dict(crack=(crack, 4, 1.0), crack_far=(crack_far, 3, 1.0), hit=(hit, -6, .25), body=(body, -8, .3), body_soft=(body_soft, -13, .25), thud=(thud, -10, .3), slide=(slide, -22, .15), step=(step, -19, .25),
             step_slow=(step_slow, -19, .25), step_board=(step_board, -20, .3), snow=(snow, -22, .1), crawl=(crawl, -21, .15), cloth=(cloth, -27, .05), coat=(coat, -25, .05), pat=(pat, -23, .05), gasp=(gasp, -17, .15),
             breath=(breath, -25, .05), breath_in=(breath_in, -25, .05), shiver=(shiver, -25, .05), blow=(blow, -24, .05), bolt=(bolt, -15, .35), brass=(brass, -25, .3), jingle=(jingle, -24, .1), buckle=(buckle, -18, .15),
             buckle_miss=(buckle_miss, -22, .1), belt=(belt, -22, .1), helmet=(helmet, -19, .25), bag=(bag, -19, .15), lift=(lift, -22, .05), creak=(creak, -20, .1), rope_tight=(rope_tight, -14, .25), rope_pull=(rope_pull, -15, .25),
@@ -573,8 +575,11 @@ def far_away(x, dist):
 def expand(cues):
     """deeds with their seconds -> single sounds with their seconds. A cue: {t, deed or sound, len, place, pan, dist, strength, more:[...]}"""
     out, dumb = [], set()
+    fired = [c['t'] for c in cues if SAME.get(c.get('deed'), c.get('deed')) == 'fire']
     for c in cues:
         rows = list(c.get('more') or [])
+        if c.get('deed') in ('fall_shot', 'fall_standing') and not any(c['t'] - .6 <= f <= c['t'] + .15 for f in fired):
+            rows.append((0, 'crack', 1))                       # who is hit by a shot: it is heard, whether or not anybody is seen firing
         if c.get('sound'):
             rows.append((0, c['sound'], 1, {'for': c['len']} if c.get('len') else {}))
         d = c.get('deed')
@@ -582,13 +587,15 @@ def expand(cues):
             d = SAME.get(d, d)
             if d in SOUNDS:
                 rows += SOUNDS[d]
+            elif c.get('own'):                                 # a deed that was ordered as data says itself what is heard
+                rows += [(float(a), {'steel': 'steel_hit', 'knee': 'body_soft', 'strain': 'gasp'}.get(n, n), 1) for n, a in c['own'] if isinstance(a, (int, float))]
             else:
                 dumb.add(d)
         ln = c.get('len') or 0
         for r in rows:
             at, name, k, more = (list(r) + [{}])[:4] if len(r) > 2 else (r[0], r[1], 1, {})
             k *= c.get('strength', 1)
-            base = dict(name=name, k=k, place=c.get('place', 'street'), pan=c.get('pan', 0), dist=c.get('dist', 3))
+            base = dict(name=name, k=k, floor=c.get('floor'), place=c.get('place', 'street'), pan=c.get('pan', 0), dist=c.get('dist', 3))
             if 'each' in more:
                 e, q = more['each'] * c.get('pace', 1), at
                 while q < max(ln - .05, at + .01):
@@ -662,7 +669,7 @@ def film(cues, stretches, seconds, seed=5):
             name = 'crack_far'                                 # the ear is where the camera is
         if name == 'steel_slide' and where(c['t']) == 'boat':
             name = 'steel_slide_in'
-        if name == 'step' and c['place'] in ('window', 'scope'):
+        if name == 'step' and (c['place'] in ('window', 'scope') or (c.get('floor') or 'snow') != 'snow'):
             name = 'step_board'
         if name not in MAKE:
             dumb.append('sound ' + name)
@@ -689,6 +696,13 @@ def film(cues, stretches, seconds, seed=5):
             y[-k:] *= np.linspace(1, 0, k)[:, None]
         out[j:j + len(y)] += (y * g).astype(F4)
         log.append((round(c['t'], 2), name, round(g, 4)))
+    for s in stretches:
+        if s.get('via') in ('radio', 'phone'):             # the line stays open and hisses, with a click at each end; lay() shapes the voice
+            log.append((round(s['a'], 2), 'via', round(s['b'], 2)))
+            for j, x in ((s['a'], radio_key(Maker(seed + int(s['a'] * 100)), None, 1)), (s['b'], radio_off(Maker(seed + int(s['b'] * 100)), None, 1)), (s['a'], radio_air(Maker(seed + 5 + int(s['a'] * 100)), s['b'] - s['a'], 1))):
+                i = max(0, int(j * SR))
+                x = x[:max(0, N - i)] / max(1e-6, float(np.abs(x).max()))
+                out[i:i + len(x)] += (x * db(-30 if len(x) > SR else -20)).astype(F4)[:, None]
     return air_, out, log, sorted(set(dumb))
 
 
@@ -751,8 +765,20 @@ def turned(x, g):
     return x * np.interp(np.arange(len(x)), (np.arange(len(g)) + .5) * H, g).astype(F4)[:, None]
 
 
-def lay(voice, wind, deeds, under=UNDER):
-    """voice as it is + the rest under it. The wind stays even: only the deeds are pressed down by a word. Returns the mix and what was measured"""
+def through_a_phone(x):
+    """the voice as one small loudspeaker gives it: only the middle, a little driven, as loud as it was"""
+    k = int(2 ** np.ceil(np.log2(len(x) + 4800)))
+    f = np.fft.rfftfreq(k, 1 / SR)
+    h = (f / 380) ** 8 / (1 + (f / 380) ** 8) / (1 + (f / 3000) ** 10)
+    y = np.fft.irfft(np.fft.rfft(x, k) * h, k)[:len(x)]
+    top = max(1e-6, float(np.abs(y).max()))
+    y = np.tanh(y / top * 1.8) * top
+    return y * min(2.0, float(np.sqrt(np.mean(x ** 2) / max(1e-12, np.mean(y ** 2)))))
+
+
+def lay(voice, wind, deeds, under=UNDER, log=()):
+    """voice + the rest under it. The place sounds all the time at BED under the voice; the deeds are pressed down by a word, a shot is not: there the voice
+    gives way. `log` is film()'s list. Returns the mix and what was measured"""
     N = len(deeds)
     if voice.ndim == 1:
         voice = voice[:, None]
@@ -762,7 +788,27 @@ def lay(voice, wind, deeds, under=UNDER):
     if len(voice) < N:
         voice = np.vstack([voice, np.zeros((N - len(voice), 2), F4)])
     loud, on, v = talking(voice)
+    voice = voice.copy()
+    for a, name, b in log:
+        if name == 'via':
+            i, j = max(0, int(a * SR)), min(N, int(b * SR))
+            if j - i > SR // 10:
+                fade = np.minimum(1, np.minimum(np.arange(j - i), j - i - np.arange(j - i)) / 480)
+                for k in (0, 1):
+                    voice[i:j, k] += ((through_a_phone(voice[i:j, k].astype(float)) - voice[i:j, k]) * fade).astype(F4)
+    shots = [t for t, name, _g in log if str(name).startswith('crack')]
+    way, free = np.ones(len(on)), np.zeros(len(on))        # for each hundredth: how much of the voice is left; where a shot must not be pressed down
+    for t in shots:
+        i = int(t * 100)
+        way[max(0, i):max(0, i + int(HOLD * 100))] = db(GIVE)
+        free[max(0, i - 4):max(0, i + 35)] = 1
+    if shots:
+        way = np.convolve(np.pad(way, 2, mode='edge'), np.ones(5) / 5, 'valid')
+        free = np.convolve(np.pad(free, 2, mode='edge'), np.ones(5) / 5, 'valid')
+        voice = turned(voice, way).astype(F4)
     w, s = wind * loud, deeds * loud
+    w = turned(w, np.clip(loud * db(BED) / np.maximum(level(heard(w), 4.0), 1e-9), db(-12), db(36)))
+    kept = s.copy()
     cap = np.where(on, v * db(-under - .7), loud * db(GAP + 3))
     w = turned(w, ease(np.minimum(1, cap * .8 / np.maximum(level(heard(w)), 1e-7)), 30, 30, .02))
     for turn in range(5):
@@ -770,6 +816,8 @@ def lay(voice, wind, deeds, under=UNDER):
         if (need > .995).all():
             break
         s = turned(s, ease(need))
+    if shots:
+        s += turned(kept - s, free)                        # the shot at its own loudness
     s = s + w
     room = np.clip(.97 - np.abs(voice), .05, 1)
     q = s / room
@@ -777,7 +825,7 @@ def lay(voice, wind, deeds, under=UNDER):
     e = min(N, int(.12 * SR))
     s[-e:] *= np.linspace(1, 0, e)[:, None]
     l = level(heard(s))
-    dist = 20 * np.log10(np.maximum(v, 1e-7) / np.maximum(l, 1e-7))[on]
+    dist = 20 * np.log10(np.maximum(v, 1e-7) / np.maximum(l, 1e-7))[on & (free[:len(on)] < .01)]
     mix = (voice + s).astype(F4)
     gap = l[~on]
     return mix, dict(voice_loudness=round(loud, 4), speaks=round(float(on.mean()), 3), closest_under_voice_db=round(float(dist.min()), 1) if len(dist) else None, usual_under_voice_db=round(float(np.median(dist)), 1) if len(dist) else None,

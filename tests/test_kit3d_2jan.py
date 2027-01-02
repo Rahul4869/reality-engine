@@ -1,5 +1,5 @@
 """OUR OWN 3D KIT AS A FILM'S DRAWER (2 Jan 2027, whatifs/kit3d.py, cell KIT3D_ON, off as it ships). No key, no network, no browser; the story here is invented."""
-import copy, datetime as dt, importlib.util, inspect, json, os, re, shutil, types
+import copy, datetime as dt, importlib.util, inspect, json, os, re, shutil, subprocess, sys, types
 import pytest, yaml
 from tests.test_stagejob import NOW, _dump, world      # noqa: F401 (his Drive as a dictionary, the started workflows in .sent)
 from whatifs import comicfilm as CF, comicstage as CG, core, filefix as FIX, kit3d as KT, scenecut as SC, setfilm as SF, stagejob as SJ
@@ -26,7 +26,7 @@ def _script(paper=PAPER): return {"rows": [{"line": i, "word": 0, "kind": "scene
 @pytest.fixture
 def kit(monkeypatch, tmp_path, setting):
     """The kit with a player in it, and the cell on."""
-    d = tmp_path / "stage3d"; shutil.copytree(KT.HERE, d, ignore=shutil.ignore_patterns("check.py", "sounds.py", "player.js")); (d / "player.js").write_text("// plays a paper\n"); monkeypatch.setattr(KT, "HERE", str(d)); setting("KIT3D_ON", "TRUE"); return d
+    d = tmp_path / "stage3d"; shutil.copytree(KT.HERE, d, ignore=shutil.ignore_patterns("check.py", "sounds.py", "player.js")); (d / "player.js").write_text("// plays a paper\n"); monkeypatch.setattr(KT, "HERE", str(d)); setting("KIT3D_ON", "TRUE"); setting("KIT_GROW_ON", "FALSE"); return d      # the paper's road alone: growing has its own tests (test_kitgrow_2jan)
 
 
 # ------------------------------------------------------------------ the switch is off and nothing changes
@@ -63,11 +63,12 @@ def test_every_shot_and_deed_finds_its_second():
     assert [q["a"] for q in shots] == [0.0, 7.0, 15.5, 21.5, 24.5, 28.0, 35.0] and [q["b"] for q in shots] == [7.0, 15.5, 21.5, 24.5, 28.0, 35.0, 42.0]
     assert shots[1]["do"] == [[8.5, "ann", "run", "", "normal"]] and shots[3]["do"][0][0] == 21.1 and shots[0]["do"][0] == [0.2, "ann", "run", "wall1", "fast"]
 
-def test_a_paper_with_words_or_names_that_are_not_there_is_refused(kit):
+def test_words_that_are_not_there_are_refused_and_unknown_names_are_taken_by_the_table(kit):
     assert KT.check(PAPER, KT.words_of(V), V["seconds"]) == []
-    for change, said in ((lambda q: q["shots"][1].update({"from": "She sings"}), "not in the text"), (lambda q: q["shots"][0]["who"]["ann"]["do"][0].__setitem__(0, "fly"), "no deed fly"),
-                         (lambda q: q["shots"][2]["who"].update(carl={}), "carl is not in the cast"), (lambda q: q.update(place="moon"), "no place moon")):
-        q = copy.deepcopy(PAPER); change(q); assert any(said in x for x in KT.check(q, KT.words_of(V), V["seconds"])), said
+    q = copy.deepcopy(PAPER); q["shots"][1].update({"from": "She sings"}); assert any("not in the text" in x for x in KT.check(q, KT.words_of(V), V["seconds"]))
+    # 3D only since 2 January 14:24, no way back to painting: a name the kit does not know never stops a film (it was refused before)
+    for change in (lambda q: q["shots"][0]["who"]["ann"]["do"][0].__setitem__(0, "fly"), lambda q: q["shots"][2]["who"].update(carl={}), lambda q: q.update(place="moon")):
+        q = copy.deepcopy(PAPER); change(q); assert KT.check(q, KT.words_of(V), V["seconds"]) == [] and KT.soft(q) != q
 
 def test_the_kits_own_checker_has_the_last_word(kit):
     (kit / "check.py").write_text("import sys, json\njson.load(open(sys.argv[1])); json.load(open(sys.argv[2])); print('MEND  shot 2: he lies and runs'); print('note  x'); print('1 to mend, 1 notes'); sys.exit(1)\n"); assert KT.check(PAPER, KT.words_of(V), V["seconds"]) == ["shot 2: he lies and runs"]
@@ -76,24 +77,30 @@ def _desk(world, tmp_path, kept=None):
     wd = world.wd("film"); os.makedirs(wd, exist_ok=True); s = _script(kept or None); world.p["plan"] = {"title": "x"}; return wd, s
 
 def test_the_writer_writes_it_once_and_mends_it_once(kit, world, monkeypatch, tmp_path):
+    _python(monkeypatch)
     from whatifs import paintfilm as PF
     monkeypatch.setattr(PF, "_purse", lambda p, after="": types.SimpleNamespace(ep="SC1", spent=lambda e: 0.0, keep=0.0, stop=1000.0, usual=0.0, top=0.0))
     wd, s = _desk(world, tmp_path); wrong = copy.deepcopy(PAPER); wrong["shots"][1]["from"] = "She sings"; asked = []
+    _checker(kit, "if P['shots'][1]['from'] != 'She kneels': E.append('shot 2: a fault code has no hand for')")      # a wrong time alone is mended by code (2 Jan 2027), nobody asked
     def ask(role, prompt, system="", step="", **k):
         asked.append((step, prompt)); assert "ONLY with" in system and "scramble" in system
         return json.dumps(wrong if step == "kit_paper" else {"shots": {"2": PAPER["shots"][1]}})
-    assert KT.take(world.p, s, V, wd, ask=ask) is True and s["kit3d"] == PAPER and s["drawer"] == "kit3d" and not CF.staged(s) and [a[0] for a in asked] == ["kit_paper", "kit_paper_mend"]
+    assert KT.take(world.p, s, V, wd, ask=ask) is True and s["kit3d"] == dict(PAPER, mended=True) and s["drawer"] == "kit3d" and not CF.staged(s) and [a[0] for a in asked] == ["kit_paper", "kit_paper_mend"]
     assert "0.0 | A woman finds" in asked[0][1] and "shot 2" in asked[1][1]
     again = _script(None); os.remove(os.path.join(wd, "kitpaper.json")); assert KT.take(world.p, again, V, wd, ask=ask) and len(asked) == 2      # a killed job: what was paid is taken from the Drive
 
 def test_a_paper_that_cannot_stand_leaves_the_film_to_the_painters(kit, world, monkeypatch, tmp_path):
+    _python(monkeypatch)
     from whatifs import paintfilm as PF
     monkeypatch.setattr(PF, "_purse", lambda p, after="": types.SimpleNamespace(ep="SC1", spent=lambda e: 0.0, keep=0.0, stop=1000.0, usual=0.0, top=0.0))
     wd, s = _desk(world, tmp_path); wrong = copy.deepcopy(PAPER); wrong["shots"][1]["from"] = "She sings"
+    _checker(kit, "if P['shots'][1]['from'] == 'She sings': E.append('shot 2: a fault code has no hand for')")
     assert KT.take(world.p, s, V, wd, ask=lambda role, prompt, step="", **k: json.dumps(wrong if step == "kit_paper" else {"shots": {"2": wrong["shots"][1]}})) is False
     assert s["kit3d"] is None and s["drawer"] == "stage" and "faults" in world.p["kit3d_back"] and not KT.wanted(world.p, s)      # and it is not asked again
     poor = _script(None); monkeypatch.setattr(PF, "_purse", lambda p, after="": types.SimpleNamespace(ep="SC1", spent=lambda e: 999.0, keep=0.0, stop=1000.0, usual=0.0, top=0.0)); world.kept.pop("kitpaper"); os.remove(os.path.join(wd, "kitpaper.json"))
-    assert KT.take({"id": "SC1"}, poor, V, wd, ask=lambda *a, **k: pytest.fail("no room, and yet asked")) is False and poor["drawer"] == "stage"
+    p = {"id": "SC1"}
+    with pytest.raises(SF.Waits, match="money"): KT.take(p, poor, V, wd, ask=lambda *a, **k: pytest.fail("no room, and yet asked"))      # a money stop waits (2 Jan 2027): the film is not given away for it
+    assert poor["drawer"] == "stage" and "kit3d_back" not in p
 
 def test_a_desk_paper_is_taken_without_a_call(kit, world):
     s = dict(_script(None), paper={"kit3d": PAPER}); assert KT.take({"id": "SC1", "desk": True}, s, V, "x", ask=lambda *a, **k: pytest.fail("asked")) and s["kit3d"] == PAPER
@@ -176,7 +183,7 @@ def test_paused_or_another_film_draws_nothing(film):
 def test_the_drawer_is_told_everything_and_its_no_is_heard(monkeypatch, tmp_path):
     got = []; monkeypatch.setattr(CG, "ready", lambda: None); monkeypatch.setattr(KT, "_black", lambda *a: 0); said = {"pictures": 30, "missing": 0, "restarts": 0}
     monkeypatch.setattr(KT.subprocess, "run", lambda cmd, **k: got.append(cmd) or types.SimpleNamespace(stdout="PAGE 0 x\n" + json.dumps(said), stderr=""))
-    KT.run_draw(PAPER, KT.words_of(V), str(tmp_path / "o"), 30, 60); c = " ".join(got[0]); assert "draw.mjs" in c and " from=30 to=60 " in c and "scene=player" in c and "w=1920 h=1080" in c and json.load(open(tmp_path / "o" / "paper.json")) == PAPER
+    KT.run_draw(PAPER, KT.words_of(V), str(tmp_path / "o"), 30, 60); c = " ".join(got[0]); assert "draw.mjs" in c and " from=30 to=60 " in c and "scene=player" in c and "w=1920 h=1080" in c and json.load(open(tmp_path / "o" / "paper.json")) == KT.soft(PAPER)      # what is drawn is the softened paper: a deed with no target gets one
     KT.run_draw({"scene": "typed"}, [], str(tmp_path / "o"), 0, 1); assert "scene=scene_typed" in " ".join(got[1]); said["missing"] = 2
     with pytest.raises(CG.NotDrawn, match="2 pictures"): KT.run_draw(PAPER, [], str(tmp_path / "o"), 0, 1)
     js = open(os.path.join(ROOT, "whatifs", "stage3d", "draw.mjs"), encoding="utf-8").read(); assert "'/paper.json': a.paper" in js and "'..', 'stage', 'node_modules', 'three'" in js
@@ -223,7 +230,7 @@ def test_only_the_named_shot_is_written_and_drawn_anew(film, monkeypatch):
     monkeypatch.setattr(PF, "_purse", lambda p, after="": types.SimpleNamespace(ep="SC1", spent=lambda e: 0.0, keep=0.0, stop=1000.0, usual=0.0, top=0.0))
     wd = film.wd("m"); os.makedirs(wd); _dump(tmp := __import__("pathlib").Path(wd), "voice.json", V); s = _kitfilm(); was = [q["name"] for q in KT.pieces(s, V)]; new = dict(PAPER["shots"][6], cam={"move": "push", "size": "face"})
     ask = lambda role, prompt, **k: json.dumps({"shots": {"7": new}}) if "shot 7: nobody knows who runs" in prompt else pytest.fail(prompt[:200])
-    monkeypatch.setattr(KT, "_names", lambda: "DEEDS"); monkeypatch.setattr(KT, "check", lambda *a: []); monkeypatch.setattr("whatifs.comicwrite._door", ask); assert CF.mend(film.p, s, {"mend": [{"row": 5, "why": "nobody knows who runs"}]}, wd) == 0.0
+    monkeypatch.setattr(KT, "_names", lambda *a: "DEEDS"); monkeypatch.setattr(KT, "check", lambda *a: []); monkeypatch.setattr("whatifs.comicwrite._door", ask); assert CF.mend(film.p, s, {"mend": [{"row": 5, "why": "nobody knows who runs"}]}, wd) == 0.0
     assert s["kit3d"]["shots"][6] == new and [a == q["name"] for a, q in zip(was, KT.pieces(s, V))] == [True, True, False] and json.loads(film.kept["script"][0]["script.json"])["kit3d"]["shots"][6] == new
     monkeypatch.setattr("whatifs.comicwrite._door", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no answer"))); before = copy.deepcopy(s); CF.mend(film.p, s, {"mend": [{"row": 5, "why": "again"}]}, wd); assert s == before      # the film stands
 
@@ -280,3 +287,60 @@ def test_the_command_goes_to_the_machine_and_to_the_end(monkeypatch, capsys):
     from whatifs import cli
     got = []; monkeypatch.setattr(KT, "part", lambda f, k: got.append((f, k)) or {"ok": True}); monkeypatch.setattr(KT, "done", lambda f: got.append((f, "done")) or True)
     src = inspect.getsource(cli); assert 'cmd == "kit3d"' in src and "KT.part(sys.argv[2], int(what))" in src and "KT.done(sys.argv[2])" in src
+
+
+# ------------------------------------------------------------------ 2 Jan 2027: a taste fault, the head and a passing error never cost the film
+REAL_RUN = subprocess.run
+def _python(monkeypatch):
+    """The drawing world fakes subprocess.run for ffmpeg (an int comes back); the kit's checker is real python."""
+    fake = subprocess.run; monkeypatch.setattr(subprocess, "run", lambda cmd, *a, **k: REAL_RUN(cmd, *a, **k) if cmd and cmd[0] == sys.executable else fake(cmd, *a, **k))
+
+def _rich(monkeypatch):
+    from whatifs import paintfilm as PF
+    _python(monkeypatch)
+    monkeypatch.setattr(PF, "_purse", lambda p, after="": types.SimpleNamespace(ep="SC1", spent=lambda e: 0.0, keep=0.0, stop=1000.0, usual=0.0, top=0.0))
+
+def _checker(kit, body):
+    (kit / "check.py").write_text("import sys, json\nP = json.load(open(sys.argv[1])); E = []\n" + body + "\nfor x in E: print('MEND  ' + x)\nsys.exit(1 if E else 0)\n")
+
+def test_the_kits_checker_runs_also_when_a_time_is_wrong(kit):
+    _checker(kit, "E.append('shot 2: he lies and runs')")
+    q = copy.deepcopy(PAPER); q["shots"][1]["from"] = "She sings"; bad = KT.check(q, KT.words_of(V), V["seconds"])
+    assert any("not in the text" in x for x in bad) and "shot 2: he lies and runs" in bad
+
+def test_a_taste_fault_left_after_the_mend_never_costs_the_film(kit, world, monkeypatch, tmp_path):
+    _rich(monkeypatch); _checker(kit, "E += ['shot 2: lasts 6.0 s, longer than 4.6 s. Cut it in two.', 'shot 3: the same picture (ann) for the 3rd time within 10 shots.', 'shot 4: nobody does anything for 3.0 s (from second 0.0 of the shot).']")
+    wd, s = _desk(world, tmp_path); asked = []
+    def ask(role, prompt, system="", step="", **k):
+        asked.append((step, prompt)); return json.dumps(PAPER if step == "kit_paper" else {"shots": {"2": PAPER["shots"][1]}})
+    assert KT.take(world.p, s, V, wd, ask=ask) is True and s["drawer"] == "kit3d" and "kit3d_back" not in world.p and [a[0] for a in asked] == ["kit_paper", "kit_paper_mend"] and "longer than" in asked[1][1]
+
+def test_a_desk_paper_is_not_lost_to_taste(kit, world, monkeypatch):
+    _python(monkeypatch); _checker(kit, "E.append('shot 2: lasts 6.0 s, longer than 4.6 s.')"); s = dict(_script(None), paper={"kit3d": PAPER})
+    assert KT.take({"id": "SC1", "desk": True}, s, V, "x", ask=lambda *a, **k: pytest.fail("asked")) is True
+
+def test_an_unknown_look_is_dropped_by_code_and_nothing_is_asked_for_it(kit, world, monkeypatch, tmp_path):
+    _rich(monkeypatch); _checker(kit, "if 'wear' in P['cast']['ann'].get('look', {}): E.append('cast ann: \"wear\" is not a look.')")
+    wd, s = _desk(world, tmp_path); q = copy.deepcopy(PAPER); q["cast"]["ann"] = {"look": {"wear": "x", "hat": 1}}; asked = []
+    assert KT.take(world.p, s, V, wd, ask=lambda role, prompt, step="", **k: asked.append(step) or json.dumps(q)) is True and asked == ["kit_paper"] and (lk := KT.soft(s["kit3d"])["cast"]["ann"]["look"])["hat"] == 1 and "wear" not in lk
+
+def test_the_mend_may_write_the_head_anew(kit, world, monkeypatch, tmp_path):
+    _rich(monkeypatch); _checker(kit, "if not P['things']['bag'].get('big'): E.append('thing bag: a small bag is not what the story means.')")      # a fault code has no hand for (a wrong name it takes by itself)
+    wd, s = _desk(world, tmp_path); q = copy.deepcopy(PAPER); q["things"]["bag"] = {"is": "sack"}; asked = []
+    def ask(role, prompt, system="", step="", **k):
+        asked.append(step); assert step == "kit_paper" or ('"head"' in system and "THE HEAD" in prompt)
+        return json.dumps(q if step == "kit_paper" else {"head": {"things": {"bag": {"is": "bag", "big": 1}}}})
+    assert KT.take(world.p, s, V, wd, ask=ask) is True and s["kit3d"]["things"] == {"bag": {"is": "bag", "big": 1}} and asked == ["kit_paper", "kit_paper_mend"]
+
+def test_a_passing_error_waits_and_the_paper_that_was_paid_is_not_bought_twice(kit, world, monkeypatch, tmp_path):
+    _rich(monkeypatch); _checker(kit, "if P['shots'][1]['from'] == 'She sings': E.append('shot 2: wrong')")
+    wd, s = _desk(world, tmp_path); q = copy.deepcopy(PAPER); q["shots"][1]["from"] = "She sings"; asked = []
+    def ask(role, prompt, system="", step="", **k):
+        asked.append(step)
+        if step == "kit_paper": return json.dumps(q)
+        raise RuntimeError("503 overloaded")
+    p = world.p
+    for _ in range(2):
+        with pytest.raises(SF.Waits): KT.take(p, s, V, wd, ask=ask)
+    assert p.get("after") and "kit3d_back" not in p and asked.count("kit_paper") == 1
+    assert KT.take(p, s, V, wd, ask=ask) is False and "kit3d_back" in p and asked.count("kit_paper") == 1      # the third time in a row it is no passing one

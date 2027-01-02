@@ -19,6 +19,7 @@ export const rng = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ 
 // how fine bodies are cut: k times rougher, big pieces at least b, small ones at least s (crowds)
 export const QUAL = { k: 1, b: 0, s: 0, fast: 0 }; // fast: the surface is found with half the questions (people from words; the older figures keep the slow way, so they stay the same to the last number)
 export function mesh(f, bb, h, o = {}) {
+  if (QUAL.k !== 1 && o.thin) { const g = Math.max(h * QUAL.k, QUAL.s) * 0.42, f0 = f; f = (x, y, z) => f0(x, y, z) - g; } // a thin shell in a rough body is made thick enough to stay whole
   if (QUAL.k !== 1) { const big = h > .009; h = Math.max(h * QUAL.k, big ? QUAL.b : QUAL.s); bb = bb.map((v, i) => v + (i < 3 ? -h : h)); }
   const nx = Math.ceil((bb[3] - bb[0]) / h) + 1, ny = Math.ceil((bb[4] - bb[1]) / h) + 1, nz = Math.ceil((bb[5] - bb[2]) / h) + 1, S = 5, G = new Float32Array(nx * ny * nz).fill(1), id = (i, j, k) => i + nx * (j + ny * k), live = [];
   const R = S * h * 0.5 * 1.7321 * 1.5 + h;
