@@ -408,11 +408,11 @@ def run_draw(paper, words, out, a, b, size=SIZE, procs=BROWSERS, limit=5000, mor
     got["again"] = [x[8:200] for x in lines if x.startswith("browser ")][:5]; return got
 
 def _black(out, a, b):
-    """How many of the pictures are black from edge to edge (a browser that lost its card gives such ones): every tenth is read, all of them once one is."""
+    """How many of the pictures are black from edge to edge (a browser that lost its card gives such ones): every one is read, small (until 2 Jan 2027 every tenth: black ones between them passed)."""
     from PIL import Image
     def dark(n):
-        with Image.open(os.path.join(out, f"f{n:05d}.jpg")) as im: return im.convert("L").resize((16, 9)).getextrema()[1] < 6
-    return sum(dark(n) for n in range(a, b)) if any(dark(n) for n in range(a, b, 10)) else 0
+        with Image.open(os.path.join(out, f"f{n:05d}.jpg")) as im: im.draft("L", (240, 135)); return im.convert("L").resize((16, 9)).getextrema()[1] < 6
+    return sum(dark(n) for n in range(a, b))
 
 def draw(paper, words, a, b, path, size=SIZE):
     """Pictures a to b as one silent film in the one shape all film pieces have, written beside and then put in its place."""
@@ -475,9 +475,18 @@ def _ask(p, script, wd, left, now):
 def _give_up(p, script, wd, why):
     """The kit did not bring the film: it is painted by its next job, its story, voice and place in the queue untouched."""
     from whatifs import setfilm as SF, stagejob as SJ
+    if isinstance(script.get("kit3d_was"), dict): _as_it_was(p, script, wd)
     if only(p, script): p.update(kit_drawing=None); SJ._keep(p); raise SF.Waits(f"a film of the desk's that brings its 3D paper waits, it is never painted: its 3D pictures did not come ({why})")
     back(p, script, why); script.pop("pictures", None); p.update(kit_drawing=None, kit_draws=0)
     _dump(os.path.join(wd, "script.json"), script); SF._store(p, "script", wd, ["script.json"]); SJ._keep(p); raise SF.Waits(f"its 3D pictures did not come ({why}): it is painted from its next job on")
+
+def _as_it_was(p, script, wd):
+    """Only its mended shots could not be drawn (no start or no machine time is left): the film it had is taken back, never painted whole for a mend. The kept film is put down as this round's own: a piece of it may be gone by now, and nothing of it is drawn again."""
+    from whatifs import comicfilm as CF, setfilm as SF, stagejob as SJ
+    script["kit3d"] = script.pop("kit3d_was"); _dump(os.path.join(wd, "script.json"), script); SF._store(p, "script", wd, ["script.json"])
+    if "film" in SF._rows(p) and "film" in (had := SF._back(p, wd, "film")): SF._store(p, "film", wd, ["film.mp4", "comic.json"], dict(had["film"], of=CF._of(p)))
+    p.update(kit_drawing=None, kit_draws=0, filmed=int(p.get("rounds") or 0)); SJ._keep(p)
+    log(f"comic film {p['id']}: its mended 3D shots could not be drawn: it stands as it was before them", "WARN", p["id"]); raise SF.Waits("its mended 3D shots could not be drawn: the next job takes the film as it was")
 
 def scenes(p, script, v, wd, now=None):
     """The film without sound, joined from its pieces, or Waits while the machines draw them; asked again when WAIT_H brought no end; after STARTS the painted road takes it."""
@@ -487,18 +496,17 @@ def scenes(p, script, v, wd, now=None):
         if p.get("kit_round") != rnd: p.update(kit_round=rnd, kit_draws=0, kit_drawing=None)
         out, draws = parse_iso(p.get("kit_drawing")), int(p.get("kit_draws") or 0); last = draws >= STARTS or _ever(p) >= EVER
         if out and now - out < dt.timedelta(hours=LAST_H if last else WAIT_H): raise SF.Waits(f"its 3D pictures are being drawn: {len(left)} pieces are still to come")
-        if last and isinstance(was := script.pop("kit3d_was", None), dict):      # only its mended shots could not be drawn: the film it had is taken back, never painted whole for a mend
-            script["kit3d"] = was; p.update(kit_drawing=None, kit_draws=0, filmed=int(p.get("rounds") or 0)); _dump(os.path.join(wd, "script.json"), script); SF._store(p, "script", wd, ["script.json"]); SJ._keep(p)
-            log(f"comic film {p['id']}: its mended 3D shots could not be drawn: it stands as it was before them", "WARN", p["id"]); raise SF.Waits("its mended 3D shots could not be drawn: the next job takes the film as it was")
         if last: _give_up(p, script, wd, f"{draws} starts of the machines ({_ever(p)} in its whole life) left {len(left)} of {len(segs)} pieces missing")
         _ask(p, script, wd, left, now)
     os.makedirs(d, exist_ok=True)
     for i, s in enumerate(segs):
         if not os.path.isfile(os.path.join(d, s["name"])): SF._back(p, wd, WHAT.format(i))
     p.update(kit_drawing=None); paths = [os.path.join(d, s["name"]) for s in segs]; out = os.path.join(wd, "silent.mp4"); lst = out + ".list.txt"; said = writing(script, v)
+    wrong = []      # all of them are looked at before the machines are asked: one at a time, three wrong pieces used up three starts
     for s, x in zip(segs, paths):
         w, h, n = SJ._shape(x)
-        if n != s["frames"] or (w, h) != SIZE: SF.SPL._row(SF.MADE, f"{p['id']}|{s['name'][:9]}", json="{}"); os.remove(x); raise SF.Waits(f"a piece came home wrong ({n} pictures of {s['frames']}, {w} x {h}): it is drawn again")
+        if n != s["frames"] or (w, h) != SIZE: SF.SPL._row(SF.MADE, f"{p['id']}|{s['name'][:9]}", json="{}"); os.remove(x); wrong.append(f"{n} pictures of {s['frames']}, {w} x {h}")
+    if wrong: raise SF.Waits(f"{len(wrong)} pieces came home wrong ({wrong[0]}): drawn again")
     paths = [written(x, s, said) for s, x in zip(segs, paths)]
     with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write(CG.joined_list(paths))
     try: FIX.join(paths, out, lst)
@@ -585,7 +593,7 @@ def strikes(script, v=None): return []
 # ------------------------------------------------------------------ what the viewer or the check named
 def mend(p, script, ev, wd, ask=None):
     """The shots under what was named (scene, row, line or second) are written again by the director with the viewer's words; only their pieces are drawn anew. No room, no answer or a worse paper: the film stands. Returns how many dB further the bed lies."""
-    from whatifs import comicwrite as CW, setfilm as SF
+    from whatifs import comicwrite as CW, setfilm as SF, stagejob as SJ
     with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f: v = json.load(f)
     paper, rows, clock = script["kit3d"], script.get("rows") or [], v["clock"]; W = clock.get("words") or []; bad, under = [], 0.0
     shots = [] if paper.get("scene") else timed(paper, words_of(v), float(v["seconds"]))[0]
@@ -605,6 +613,7 @@ def mend(p, script, ev, wd, ask=None):
     try:
         new = _ask_mend(p, script, v, paper, bad, ask or CW._door)
         if worse := check(new, words_of(v), float(v["seconds"])): raise RuntimeError(f"the mended paper has faults: {_where(worse)}")
+        p["filmed"] = -1; SJ._keep(p)      # said before the new shots are kept: a job killed in between never leaves the film before the mend as the mended one
         script["kit3d_was"], script["kit3d"] = paper, new; _dump(os.path.join(wd, "script.json"), script); SF._store(p, "script", wd, ["script.json"]); log(f"comic film {p['id']}: {len(bad)} 3D shots are written and drawn again", "INFO", p["id"])
     except Exception as x:
         from whatifs import models as M
