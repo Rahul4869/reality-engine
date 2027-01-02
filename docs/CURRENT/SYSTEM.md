@@ -635,6 +635,8 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/overlay.py | The speaker tag: a small code-drawn chip with level bars shown while a recurring role speaks. |
 | whatifs/owner_brief.py | Owner Brief: the owner proposes a topic on WhatsApp, the Showrunner refines it with him, and 'lock' makes it the forced premise. |
 | whatifs/owner_view.py | The owner view: one evidence-labelled data layer for WhatsApp, the dashboard, the digests and the chat brain. |
+| whatifs/acting.py | PAINTED PEOPLE WHO ACT (cells ACTING_ON, ACT_PAGES_MOST): the director says what each one does with the body; one painted page holds eight drawings of one person in one action, and they are played over the painted, empty place. |
+| whatifs/actpage.py, whatifs/actions/ | THE LIBRARY OF ACTIONS: the grey guide pages with their times (actions.json), and the code that cuts a painted page into its drawings and says what is wrong with each. |
 | whatifs/ownfilm.py | A FILM OR A SHORT WHOSE PAINTINGS OUR OWN MOVEMENT ALONE MOVES (movers.whole: MOVERS = own, OWN_MOVE_ON): the three places where paintalive asked a film machine ask this file instead. |
 | whatifs/ownmove.py | OUR OWN MOVEMENT (cells OWN_MOVE_ON and MOVERS): every finished painting becomes two to four quick living shots by our own program, for no money, on GitHub's machines. |
 | whatifs/ownscene.py | Writes hand-typed-style own scenes for a stage film's great moments: pick, brief, guard, try in node, mend once, lay or leave plain. |
