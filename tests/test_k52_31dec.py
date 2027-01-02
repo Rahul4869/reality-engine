@@ -223,16 +223,16 @@ def test_at_most_rs_14_and_counted_like_the_directors_call(setting, monkeypatch)
     assert CF.price_inr(p) - off[0] == pytest.approx(SUP.most_inr()) == 19 and PF.paint_asks_inr(most=True) - off[2] == pytest.approx(19)      # his reading 14, and 5 for the reader who sees his changes before they are painted (mend 7, 1 Jan 2027)
     usual = SUP.usual_inr(); assert 0 < usual <= 19 and PF.paint_asks_inr() - off[1] == pytest.approx(usual, abs=.02) and FP.usual_inr() - off[3] == pytest.approx(usual, abs=.02)
     assert core.S("COMIC_FILM_MAX_INR") == stop
-    assert CI.BOUNDS[SUP.STEP] == {"most_inr": 14.0, "letters": 3}
+    assert CI.BOUNDS[SUP.STEP] == {"most_inr": 14.0, "letters": 4}
 
 
 @pytest.mark.parametrize("year", [2026, 2027])
 def test_the_one_request_cannot_cost_more_than_rs_14_and_a_long_film_fits(monkeypatch, year):
     """The second year's price of this class of reader is double (the price table's _2027 cells): the longest film's scenes still fit."""
     monkeypatch.setattr(core, "now_utc", lambda: dt.datetime(year, 12 if year == 2026 else 1, 31 if year == 2026 else 2, 12, tzinfo=dt.timezone.utc))
-    prompt = "x" * (112 * 1100); room = SUP.answer_room(SUP.ORDER, prompt, 112); total = M.room_within("g", "gem_flash", SUP.ORDER, prompt, SUP.MOST_INR, letters=3)
+    prompt = "x" * (112 * 1100); room = SUP.answer_room(SUP.ORDER, prompt, 112); total = M.room_within("g", "gem_flash", SUP.ORDER, prompt, SUP.MOST_INR, letters=4)
     assert 112 * 12 + 300 <= room < total and room <= 7000
-    pin, pout, _ = M._gem_prices("gem_flash", M.model("gem_flash")); tokens = (len(SUP.ORDER) + len(prompt)) / 3 + M.FRAME_TOK
+    pin, pout, _ = M._gem_prices("gem_flash", M.model("gem_flash")); tokens = (len(SUP.ORDER) + len(prompt)) / 4 + M.FRAME_TOK
     assert (tokens * pin + total * pout) / 1e6 * core.S("USD_INR", float) <= SUP.MOST_INR + .01
 
 
@@ -241,7 +241,7 @@ def test_the_door_sends_one_bounded_request_and_books_it_as_its_own_step(monkeyp
     monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: heard.append((role, k, getattr(M.COST_AS, "name", ""))) or {"mends": []})
     CW._door(SUP.ROLE, "p", system="s", max_tokens=5000, episode="E", step=SUP.STEP)
     role, k, step = heard[0]
-    assert role == SUP.ROLE and step == SUP.STEP and k["most_inr"] == 14.0 and k["letters"] == 3 and k["max_tokens"] == 5000
+    assert role == SUP.ROLE and step == SUP.STEP and k["most_inr"] == 14.0 and k["letters"] == 4 and k["max_tokens"] == 5000
     for asked, got in ((11.0, 11.0), (99.0, 14.0)):      # a share of the sum (the first asking holds some back), and never more than the sum
         CW._door(SUP.ROLE, "p", system="s", max_tokens=5000, episode="E", step=SUP.STEP, most_inr=asked); assert heard[-1][1]["most_inr"] == got
     assert M.ROUTES[SUP.ROLE] == ("flash", "judge") and M.CHAINS["flash"][0] == ("g", "gem_flash")

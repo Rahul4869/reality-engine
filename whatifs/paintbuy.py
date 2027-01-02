@@ -1313,7 +1313,7 @@ def _ask(look, system, prompt, images, episode):
         return None
     from whatifs import models as M
     try:
-        return M.ask_vision(system, prompt, images, episode=episode or None)
+        with M.cost_as(M.FLEX_COUNTED): return M.ask_vision(system, prompt, images, episode=episode or None)
     except Exception as e:
         log(f"the painted sheet points were not asked ({scrub(e)[:120]})", "WARN", str(episode or "")); return None
 
@@ -1598,6 +1598,10 @@ def _check_moment(field_files, sheet, look, episode):
     if bad and any(x is True for x in bad) and sum(x is not True for x in bad) >= 2 and sheet.get("flow") != "cast":      # RULES 66: the wrong pictures go, the right ones stay: no second sheet is bought for one being drawn wrong
         sheet["_wrong"] = [i for i, x in enumerate(bad) if x is True]; return True, str(ans.get("fault") or "").strip()
     if ans["ok"]:
+        return True, ""
+    from whatifs import paintpage as PG
+    if PG.mends(sheet) and isinstance(ans.get("wrong"), list) and len(ans["wrong"]) == n and not any(x is True for x in bad):      # 2 Jan 2027: every picture of it can be used: what it lacks goes to the mending page, the whole page is not bought again for it
+        if not sheet.get("_deed"): log(f"painted sheet {_sid(sheet)}: {str(ans.get('fault') or '')[:160]}: no picture of it is wrong, it is kept, a note", "WARN", episode or "")
         return True, ""
     why = str(ans.get("fault") or "").strip() or f"the named beings ({who}) were missing, or a face or hand was broken."
     return False, why
