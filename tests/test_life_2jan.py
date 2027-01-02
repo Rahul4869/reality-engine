@@ -65,7 +65,7 @@ def test_the_second_pose_meets_the_first_at_the_beat_and_from_the_same_place(tmp
     assert two[0]["eye"]["speaks"] and not two[1]["eye"]["speaks"]      # the line of the first half moves no mouth in the second
     for q in two: q["eye"]["id"] = q["key"]
     plans = OM.planned(two, str(tmp_path / "w")) if (tmp_path / "w").mkdir() is None else {}; end, start = plans["v1a"]["shots"][-1]["cam"][-1], plans["v1b"]["shots"][0]["cam"][0]
-    assert plans["v1b"]["same_view"] and end[1:4] == start[1:4] and plans["v1b"]["shots"][0]["hits"][0][0] < .1
+    assert plans["v1b"]["same_view"] and end[1:4] == start[1:4] and not any(h[0] <= OM.HARD_S for h in plans["v1b"]["shots"][0]["hits"])      # a straight cut: no shake
 
 
 def test_a_second_pose_that_does_not_fit_is_left_out():

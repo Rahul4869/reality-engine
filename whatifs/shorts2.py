@@ -417,6 +417,23 @@ def on_youtube(r):
     from whatifs import publicdoor as DOOR, release as REL
     return any(str(r.get(k) or "").strip() for k in ("yt_id", "ig", "fb")) or bool(DOOR.hand_vid(r["id"])) or any(str(x.get("id")) == str(r["id"]) and str(x.get("native_id") or "").strip() for x in store().rows(REL.TAB))
 
+def _film_of(r):
+    """The long film a Short belongs to (scenecut.scene_of), or '' for a Short of its own."""
+    from whatifs import scenecut as SC
+    return SC.scene_of(r)
+
+def _last_film(rows, now):
+    """The long film of the Short that goes out last as things stand: the one made last of those already in the queue, else the one that was seen last; "" where that is not known, and then nothing is changed."""
+    from whatifs import release as REL
+    try:
+        queue = [r for r in on_way(rows, now) if r.get("status") != HAND_WAITS]; by = {str(r["id"]): r for r in rows}
+        last = max(queue, key=lambda r: str(r.get("made")))["id"] if queue else max(REL.outs(long=False), key=lambda x: x[1], default=("", None))[0]; return _film_of(by.get(str(last)) or {})
+    except Exception as e: log(f"which film's Short went out last was not read ({type(e).__name__}): the oldest goes", "WARN"); return ""
+
+def _next(rows, last):
+    """The oldest of these Shorts, one of another long film than `last` first: two of one film do not follow one another where another film's is ready; where none is, nothing waits."""
+    return min(rows, key=lambda r: (bool(last) and _film_of(r) == last, str(r.get("made"))), default=None)
+
 def _too_late(clear, now):
     """The ONE film the pipeline puts up itself now, or None: the oldest that waits, once its card is POST_BY_HAND_H hours old, not in a pause and not while another film of ours is on its way: the others wait on, a person may still put them up.
     Job 67 part 6: from the second film in a row that nobody put up (nobody_row) it does not wait those hours again: its card stays open until its own hour (the release queue's, release._near and _same_day), a person may
@@ -425,10 +442,10 @@ def _too_late(clear, now):
     from whatifs.manage import paused
     if not HB.program(): return None
     h = HB.hours(); rows = _rows()
-    if not HB.asked():      # 1 Jan 2027: the cell says FALSE, so nobody is waited for: a film that still waited for a person goes to the queue at once, one a tick, the oldest first
-        return None if paused() else min((r for r in rows if r["id"] in clear and r.get("status") == HAND_WAITS and not _past(r, now) and DOOR.verdict(r["id"])[0] == "pass" and not SC.post_wait(r, now)), key=lambda r: str(r.get("made")), default=None)
+    if not HB.asked():      # 1 Jan 2027: the cell says FALSE, so nobody is waited for: a film that still waited for a person goes to the queue at once, one a tick, alternating films where another is ready
+        return None if paused() else _next((r for r in rows if r["id"] in clear and r.get("status") == HAND_WAITS and not _past(r, now) and DOOR.verdict(r["id"])[0] == "pass" and not SC.post_wait(r, now)), _last_film(rows, now))
     if h <= 0 or paused() or any(r.get("status") != HAND_WAITS for r in on_way(rows, now)): return None
-    r = min((r for r in rows if r["id"] in clear and r.get("status") == HAND_WAITS and not _past(r, now) and DOOR.verdict(r["id"])[0] == "pass"), key=lambda r: str(r.get("made")), default=None); t = parse_iso((_hand_card(r) or {}).get("created")) if r else None
+    r = _next((r for r in rows if r["id"] in clear and r.get("status") == HAND_WAITS and not _past(r, now) and DOOR.verdict(r["id"])[0] == "pass"), _last_film(rows, now)); t = parse_iso((_hand_card(r) or {}).get("created")) if r else None
     from whatifs import notify as NT
     if t and (nobody_row() >= NOBODY_ROW or NT.away(now)): return None if REL._near(r["id"], now) or REL._same_day(r["id"], now) else r      # job 107 (1): three days without an answer end the 24 hours too
     return r if t and (now - t).total_seconds() > h * 3600 else None
