@@ -130,6 +130,15 @@ def test_a_video_youtube_does_not_show_or_cannot_be_asked_about_gets_nothing(mon
     monkeypatch.setattr(PUB, "yt_read", lambda v: 1 / 0); assert not PUB.may_send("vGONE")
 
 
+@pytest.mark.parametrize("shown", [True, False])
+def test_a_pause_takes_the_date_off_a_film_youtube_shows_and_writes_a_letter_about_one_it_does_not(shown):
+    at = core.iso(core.now_utc() + H(20)); core.store().append("Episodes", [{"episode_id": "EPHELD", "slot_et": at, "status": "SCHEDULED", "yt_id": "vDATED", "title": "A dated film", "updated": core.iso()}])
+    if shown: PUB._fake_put("youtube", "vDATED", sent={"snippet": {"title": "A dated film"}, "status": {"privacyStatus": "private", "publishAt": at}})
+    was = PUB._fake_get("youtube", "vDATED"); MG.hold_scheduled(); MG.hold_scheduled(); e = next(r for r in core.store().rows("Episodes") if r["episode_id"] == "EPHELD"); told = [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == "uploads_private|pause|EPHELD"]
+    if shown: assert e["status"] == "HELD" and not PUB.yt_read("vDATED").get("publish_at") and not told
+    else: assert e["status"] == "SCHEDULED" and PUB._fake_get("youtube", "vDATED") == was and len(told) == 1 and "could NOT take its date off" in told[0]["text"] and "vDATED" in told[0]["text"]      # nothing was sent; one letter with what to tap
+
+
 def test_an_hour_that_has_passed_counts_as_posted(monkeypatch):
     for h, free in ((-1, False), (5, True)):
         monkeypatch.setattr(PUB, "yt_read", lambda v: {"privacy": "private", "publish_at": core.iso(core.now_utc() + H(h))}); assert PUB.may_send("vHOUR") is free
