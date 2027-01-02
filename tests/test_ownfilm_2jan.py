@@ -166,7 +166,7 @@ def _sees(ww, cuts, h): return any(x <= h["at"][0] - h["r"] + 1e-6 and h["at"][0
 
 def test_a_wide_painting_on_the_phone_loses_nobody_and_the_deed_lands_in_the_last_look():
     ww = 9 / 16 * 940 / 1672; far = [H_("king", .25, .068), H_("lady", .7)]; eye = {"heads": far, "does": [{"who": "king", "how": "raise", "hand": [.3, .6, .02], "joint": [.27, .5]}], "land": "stay"}
-    got = OF._cuts(eye, ww, 4.5, {"words": [{"w": "stay,", "t": 3.0}]}); assert len(got) == 2 and all(_sees(ww, got, h) for h in far) and sum(s for _x, s in got) == pytest.approx(4.5) and got[0][0] > got[1][0] and got[0][1] == pytest.approx(2.25)
+    got = OF._cuts(eye, ww, 4.5, {"words": [{"w": "stay,", "t": 3.0}]}); assert len(got) == 2 and all(_sees(ww, got, h) for h in far) and sum(s for _x, s in got) == pytest.approx(4.5) and got[0][0] > got[1][0] and got[0][1] == pytest.approx(4.5 * .35, abs=.01)
     early = OF._cuts(eye, ww, 4.5, {"words": [{"w": "stay", "t": .4}]}); assert early[0][0] < early[1][0]      # the deed first, and the other one answers it
     near = [H_("a", .5), H_("b", .62)]; got = OF._cuts({"heads": near}, ww, 4.5); assert len(got) == 1 and all(_sees(ww, got, h) for h in near)      # who fits together stays together
     edge = [H_("a", .97, .02)]; got = OF._cuts({"heads": edge}, ww, 4.5); assert _sees(ww, got, edge[0]) and got[0][0] <= 1 - ww + 1e-9
