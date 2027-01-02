@@ -136,7 +136,7 @@ def test_an_hour_that_has_passed_counts_as_posted(monkeypatch):
 
 
 def test_a_draft_of_step_two_gets_its_words_but_only_the_owner_opens_it(setting):
-    _earned(setting); setting("LONG_BY_HAND_STATE", json.dumps({"mode": "draft", "base": 100, "film": "LF7", "trials": ["LF7"]})); _long(7, T0)
+    _earned(setting); setting("LONG_BY_HAND_STATE", json.dumps({"mode": "draft", "base": 100, "film": "LF7", "trials": ["LF7"]})); _long(7, T0, by="program")
     vid = next(r["yt_id"] for r in core.store().rows("Specials") if r["id"] == "LF7"); put(vid, "private"); core.store().update("Specials", "id", "LF7", {"status": "PRIVATE (draft waiting for you to publish)"})
     assert HB.drafted("LF7", "long") and PUB.may_send(vid, "its cover") and not PUB.may_send(vid, "its opening", visibility=True) and PUB.yt_set_privacy(vid, "public") is False
 
@@ -232,9 +232,9 @@ def test_a_persons_file_found_right_before_or_after_our_upload_is_his(monkeypatc
 
 @pytest.mark.parametrize("mode", STEPS[:2])
 def test_in_steps_one_and_two_nothing_waits_for_a_late_upload(road, channel, waiting, passed, setting, tmp_path, mode):
-    all_steps(setting, mode); fid = waiting(); short_waits(tmp_path); SH.hand_cards(NOW)
-    for h in (25, 97, 200): SH.posted_by_hand(NOW + H(h)); SH.hand_cards(NOW + H(h)); CF.by_hand_tick(NOW + H(h))
-    assert short_row()["status"] == SH.HAND_WAITS and road.up == []
+    all_steps(setting, "hand"); fid = waiting(); short_waits(tmp_path); SH.hand_cards(NOW); assert len(cards()) == 2; all_steps(setting, mode)      # both cards ask him before the step is earned: a film finished in step 2 is its draft
+    for h in (25, 97, 200): SH.posted_by_hand(NOW + H(h)); SH.hand_cards(NOW + H(h)); CF.by_hand_tick(NOW + H(h)); assert (CF.unsent(NOW + H(h)) or {}).get("id") != fid
+    assert short_row()["status"] == row(fid)["status"] == SH.HAND_WAITS and road.up == []
     assert not [r for r in core.store().rows("Owner_Actions") if re.search(r"puts? it up itself|uploads it itself", str(r.get("text")) + str(r.get("default_action")))]
 
 
@@ -330,5 +330,8 @@ def test_every_writing_request_to_youtube_asks_the_door():
                 if not any(re.search(r"\b(PUB\.)?(YT|UP)\b|youtube/v3", u) for u in urls): continue
                 found.add(fn.name)
                 asks = any(isinstance(c, ast.Call) and ast.unparse(c.func).split(".")[-1] in ("may_send", "may_comment") for c in ast.walk(fn)) or any(ast.unparse(d).startswith("_hands_off(") for d in fn.decorator_list) or fn.name == "take_down"      # the owner's own tap (help desk 5's ruling, 2 Jan 2027): its own door, read in test_quiet2_2jan
+                if fn.name == "yt_upload":      # it makes a new video, so there is none to ask about: its door is the step (handback.program), and a no raises before anything is sent
+                    lines = [n.lineno for n in ast.walk(fn) if isinstance(n, ast.If) and "HB.program(" in ast.unparse(n.test) and any(isinstance(x, ast.Raise) and ast.unparse(x.exc).startswith("ByHand(") for x in n.body)]
+                    asks = bool(lines) and all(c.lineno > lines[0] for c in ast.walk(fn) if isinstance(c, ast.Call) and ast.unparse(c.func).startswith("requests."))
                 if not asks: open_.append(f"{name}:{fn.name}")
     assert not open_ and {"yt_upload", "yt_set_title", "yt_thumbnail", "yt_set_privacy", "yt_reply", "apply", "channel_film", "channel_words"} <= found, (open_, found)

@@ -110,7 +110,7 @@ def put_up(channel, name, vid=VID, size=0, file="", how="public", at=UP):
 @pytest.fixture
 def ready(film, monkeypatch, setting):
     """The film judged and its card out; every check of the platforms as it ships."""
-    LONG.clear(); setting("HD_GATE_ON", "TRUE"); setting("PAUSED", "FALSE"); monkeypatch.setattr(PUB, "story_waits", lambda: ""); monkeypatch.setattr(REL, "probe", lambda p: {"w": 360, "h": 640, "sec": 40.0, "fps": 30.0}); sid, channel, sent = film; PD.sweep(TR.NOW, only=sid); SH.hand_cards(TR.NOW); core.store().update("Owner_Actions", "id", cards(sid)[0]["id"], {"created": core.iso(TR.NOW)}); yield sid, channel, sent; LONG.clear()
+    LONG.clear(); setting("HD_GATE_ON", "TRUE"); setting("IG_TRIAL_REELS_ON", "FALSE"); setting("PAUSED", "FALSE"); monkeypatch.setattr(PUB, "story_waits", lambda: ""); monkeypatch.setattr(REL, "probe", lambda p: {"w": 360, "h": 640, "sec": 40.0, "fps": 30.0}); sid, channel, sent = film; PD.sweep(TR.NOW, only=sid); SH.hand_cards(TR.NOW); core.store().update("Owner_Actions", "id", cards(sid)[0]["id"], {"created": core.iso(TR.NOW)}); yield sid, channel, sent; LONG.clear()
 
 @pytest.mark.parametrize("how", ["private", "unlisted"])
 def test_one_that_is_not_public_is_left_as_it_is_and_he_is_told_once(ready, how):
@@ -135,7 +135,8 @@ def test_a_family_video_as_long_as_the_film_is_never_touched_and_the_film_goes_o
 
 def test_a_private_video_that_may_be_it_is_asked_about_on_its_card_once(sized):
     """A phone may send the file smaller and under another name: its title decides then."""
-    sid, channel, _s = sized; put_up(channel, "VID 1", size=OWN // 2, how="private"); first = cards(sid)[0]["text"]; SH.posted_by_hand(LATER); SH.posted_by_hand(LATER + TR.H(1)); c, = cards(sid); assert c["text"].startswith(first) and len(c["text"].splitlines()) == len(first.splitlines()) + 1 and VID in c["text"] and "title" in c["text"].splitlines()[-1]
+    sid, channel, _s = sized; put_up(channel, "VID 1", size=OWN // 2, how="private"); first = cards(sid)[0]["text"]; SH.posted_by_hand(LATER); SH.posted_by_hand(LATER + TR.H(1)); c, = cards(sid); old, new = first.splitlines(), c["text"].splitlines()
+    assert len(new) == len(old) + 1 and VID in new[-1] and "title" in new[-1] and [(a, re.sub(r"Schedule [\d:]+( [AP]M)?", "Public", a)) for a, b in zip(old, new) if a != b] == [(a, b) for a, b in zip(old, new) if a != b] and "Public" in c["text"]      # HAND1: its hour has passed, so what he picks is Public; nothing else changed
     PUB._fake_put("youtube", VID, sent={"snippet": {"title": title(sid)}, "status": {"privacyStatus": "public"}}); channel[:] = [(VID, title(sid), core.iso(UP))]; assert SH.posted_by_hand(LATER + TR.H(2)) == 1 and not rows_()
 
 @pytest.mark.parametrize("said", [{"size": OWN}, {"file": "THE NAME"}, {"file": "THE NAME (1)"}, {"file": "THE ID"}], ids=["its size to the byte", "the name we gave it", "a second download", "its number"])
@@ -289,16 +290,26 @@ def test_a_person_and_the_pipeline_put_it_up_in_the_same_minutes_and_one_opens(b
 def test_the_pipelines_own_late_upload_opens_whatever_the_hd_cell_says(ready, setting, gate):
     sid, _c, sent = ready; setting("HD_GATE_ON", gate); SH.posted_by_hand(WEEK); REL.settle(WEEK); assert sent.count("yt_upload") == 1 and row(sid)["status"] == "POSTED" and PUB.yt_read(row(sid)["yt_id"])["privacy"] == "public"
 
-@pytest.mark.parametrize("book", ["TRUE", "FALSE"])
+@pytest.mark.parametrize("died", ["after it", "in it"])
 @pytest.mark.parametrize("gate", ["TRUE", "FALSE"])
-def test_a_job_that_dies_right_after_its_late_upload_opens_that_one_and_sends_no_other(ready, monkeypatch, setting, gate, book):
+def test_a_job_that_dies_right_after_its_late_upload_opens_that_one_and_sends_no_other(ready, monkeypatch, setting, gate, died):
+    """in it: the ledger holds the session alone, for the job ended before the video's id was written down."""
     monkeypatch.setattr(REL, "now_utc", lambda: WEEK)      # "being sent since" is stamped by the real clock: on 30 Dec 2026 that caught up with the test's own hours, and it went red by the calendar
-    sid, channel, sent = ready; setting("HD_GATE_ON", gate); setting("ANTI_MYTH_ON", book); real = SH.one_of_two; monkeypatch.setattr(SH, "one_of_two", lambda *a: (_ for _ in ()).throw(KeyboardInterrupt())); SH.posted_by_hand(WEEK)
+    sid, channel, sent = ready; setting("HD_GATE_ON", gate); at = (SH, "one_of_two") if died == "after it" else (PUB, "_ledger_done"); real = getattr(*at); monkeypatch.setattr(*at, lambda *a: (_ for _ in ()).throw(KeyboardInterrupt())); SH.posted_by_hand(WEEK)
     with pytest.raises(KeyboardInterrupt): REL.settle(WEEK)
-    monkeypatch.setattr(SH, "one_of_two", real); own = "FAKE_" + sid + ".mp4"; channel.append((own, title(sid), core.iso(WEEK))); LONG[own] = float(row(sid)["sec"])
+    monkeypatch.setattr(*at, real); own = "FAKE_" + sid + ".mp4"; channel.append((own, title(sid), core.iso(WEEK))); LONG[own] = float(row(sid)["sec"])
     for h in (3, 5): REL.settle(WEEK + TR.H(h)); assert row(sid)["status"] != "POSTED" and sent.count("yt_upload") == 1      # it may still be at work: left alone
     for h in (1, 2, 3): REL.settle(WEEK + TR.H(REL.SENDING_H + h))
     assert sent.count("yt_upload") == 1 and row(sid)["status"] == "POSTED" and PUB.yt_read(row(sid)["yt_id"])["privacy"] == "public"
+
+@pytest.mark.parametrize("gate", ["TRUE", "FALSE"])
+def test_without_the_upload_ledger_nobody_knows_whose_private_file_it_is_so_he_is_told_and_nothing_opens_it(ready, monkeypatch, setting, gate):
+    """QUIET1 (before, it was opened): with ANTI_MYTH_ON off, which ships on, a dead job leaves no line that says the file is ours. It may be a person's: no program opens it, none goes up beside it, and his card says what to do."""
+    monkeypatch.setattr(REL, "now_utc", lambda: WEEK); sid, channel, sent = ready; setting("HD_GATE_ON", gate); setting("ANTI_MYTH_ON", "FALSE"); real = SH.one_of_two; monkeypatch.setattr(SH, "one_of_two", lambda *a: (_ for _ in ()).throw(KeyboardInterrupt())); SH.posted_by_hand(WEEK)
+    with pytest.raises(KeyboardInterrupt): REL.settle(WEEK)
+    monkeypatch.setattr(SH, "one_of_two", real); own = "FAKE_" + sid + ".mp4"; channel.append((own, title(sid), core.iso(WEEK))); LONG[own] = float(row(sid)["sec"])
+    for h in (1, 2, 30, 60): REL.settle(WEEK + TR.H(REL.SENDING_H + h)); SH.posted_by_hand(WEEK + TR.H(REL.SENDING_H + h))
+    told, = [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"film_changed|{sid}|private"]; assert sent == ["yt_upload"] and row(sid)["status"] == SH.HAND_WAITS and PUB.yt_read(own)["privacy"] == "private" and own in told["text"]
 
 def test_a_copy_put_up_after_the_film_is_out_is_told_once_and_never_taken_for_another_film(ready, setting):
     sid, channel, sent = ready; setting("POST_BY_HAND_H", "168"); more(sid, 1, h=1); core.store().update("Specials", "id", "SHX1", {"sec": row(sid)["sec"]}); put_up(channel, title(sid)); SH.posted_by_hand(LATER); REL.settle(LATER); assert row(sid)["status"] == "POSTED"
