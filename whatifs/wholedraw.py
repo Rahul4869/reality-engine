@@ -7,7 +7,7 @@ import math, os, random, subprocess
 import cv2, numpy as np
 
 from whatifs import truecolour as TC      # job 117 lesson 7: coded by BT.709 and said so; ownmove's last coding keeps these numbers
-from whatifs import greatdeeds as GD
+from whatifs import facewhole as FW, greatdeeds as GD
 from whatifs.paintmove import ease, view
 
 SHARP_FILE, DEPTH_FILE = "realesr-animevideov3.pth", "depth_anything_v2_small.onnx"      # ownmove.WEIGHTS brings them, checked; without them a scene is softer and flatter, and still acts
@@ -63,7 +63,7 @@ def _bare(im,e):
 
 
 def eyes(im, heads):
-    """The two solid black oval eyes of every older round head: [(x, y, rx, ry, lean)]. The small natural eyes of 2 January have a white and a lid round them: they are left open, a filled one would be a hole in the face."""
+    """The two solid black oval eyes of every older round head: [(x, y, rx, ry, lean)]. The small natural eyes of 2 January have a white and a lid round them: shut() closes those whole (facewhole.natural), a filled pupil would be a hole in the face."""
     h,w=im.shape[:2]; mx=im.max(2); E=[]
     for hx,hy,hr in heads:
         x,y,r=hx*w,hy*h,hr*w; x0,y0,x1,y1=[int(v) for v in(max(0,x-r*1.15),max(0,y-r*1.15),min(w,x+r*1.15),min(h,y+r*1.15))]; best=None
@@ -81,9 +81,9 @@ def eyes(im, heads):
 
 
 def shut(im, heads):
-    """The painting with its eyes shut: each eye filled with the skin round it, a short drawn lid line there. None where no eyes are found."""
+    """The painting with its eyes shut: each eye filled with the skin round it, a short drawn lid line there. Small natural eyes: both of the largest face they are surely found on. None where no eyes are found."""
     E=eyes(im,heads)
-    if not E: return None
+    if not E: return closed(im,FW.natural(im))
     o=im.copy(); h,w=im.shape[:2]
     for x,y,rx,ry,an in E:
         m=np.zeros((h,w),np.uint8); cv2.ellipse(m,(int(x),int(y)),(int(rx+4),int(ry+4)),an,0,360,255,-1); ring=cv2.dilate(m,np.ones((7,7),np.uint8))-m; px=o[(ring>0)&(o.max(2)>90)]
@@ -91,6 +91,17 @@ def shut(im, heads):
         o[m>0]=np.median(px,0); o=np.where(cv2.GaussianBlur(m,(0,0),1.2)[...,None]>0,np.where(m[...,None]>0,cv2.GaussianBlur(o,(0,0),1.5),o),o)
         cv2.ellipse(o,(int(x*8),int((y+ry*.05)*8)),(int(rx*1.3*8),int(ry*.32*8)),an*.5,8,172,(14,12,14),max(3,int(rx*.42)),cv2.LINE_AA,3)
     return o
+
+
+def closed(im, E):
+    """Natural eyes shut: the whole eye, white and iris, in the skin round it, and one thin lid line. None where E is empty or no skin lies round an eye."""
+    o=im.copy()
+    for x,y,rx,ry in E:
+        m=np.zeros(im.shape[:2],np.uint8); cv2.ellipse(m,(int(round(x)),int(round(y))),(int(rx+2),int(ry+2)),0,0,360,255,-1); k=2*max(2,int(rx*.35))+1; px=im[(cv2.dilate(m,np.ones((k,k),np.uint8))>m)&(im.max(2)>90)&(cv2.cvtColor(im,cv2.COLOR_BGR2HSV)[...,1]>45)]
+        if len(px)<8: return None
+        soft=cv2.GaussianBlur(m,(0,0),max(.8,rx*.1)).astype(np.float32)[...,None]/255; o=(o*(1-soft)+np.median(px,0)*soft).astype(np.uint8)
+        cv2.ellipse(o,(int(x*8),int((y-ry*.2)*8)),(int(rx*1.05*8),int(ry*.75*8)),0,15,165,(24,18,22),max(1,int(round(rx*.17))),cv2.LINE_AA,3)
+    return o if E else None
 
 
 # ------------------------------------------------------------------ what acts: a place of the painting that moves stiffly in its middle and softly at its rim
@@ -327,7 +338,7 @@ class Drawing:
     def frame(self,x,n,N):
         W,H,FP,A,pic,grid=self.W,self.H,self.FP,self.A,self.pic,self.grid
         """picture n of N of shot x"""
-        t=n/FP; k,cam,o=self.own,[tuple(c) for c in x["cam"]],x; to=o.get("to"); lid=any(b<=t<b+.14 for b in o.get("blink",[])); L,d=pic(k,lid and not(to and t>=to["t"])); z=math.sqrt(min(c[3] for c in cam)*max(c[3] for c in cam)); im=next((i for i in reversed(L) if i.shape[1]>=W*z*.98),L[0]); keys=[list(c)+[0,"io"][len(c)-4:] for c in cam]
+        t=n/FP; k,cam,o=self.own,[tuple(c) for c in x["cam"]],x; to=o.get("to"); lid=N>2*FP and any(b<=t<b+.14 for b in o.get("blink",[])[:1])      # one quiet blink, in a view that stands over 2 s; L,d=pic(k,lid and not(to and t>=to["t"])); z=math.sqrt(min(c[3] for c in cam)*max(c[3] for c in cam)); im=next((i for i in reversed(L) if i.shape[1]>=W*z*.98),L[0]); keys=[list(c)+[0,"io"][len(c)-4:] for c in cam]
         s=dict(cam=keys,hits=o.get("hits",[]),rumble=o.get("rumble",[]),par=o.get("par",.055),drift=o.get("drift",.12))
         def at(tt):
             u=min(1,max(0,tt*FP/max(1,N-1))); v=view(s,u,tt,n,W/H); e=o.get("hand",1)*.0022/v["z"]**.5; v["cx"]+=e*noise(tt*.9,3); v["cy"]+=e*noise(tt*.9,8); v["r"]+=.12*o.get("hand",1)*noise(tt*.7,5); return v
