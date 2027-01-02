@@ -332,10 +332,10 @@ GAP_S, LATE_S, END_KEPT_S, RETURN_S = 3.0, 6.0, 8.0, 1.2      # two jokes so nea
 
 
 def grown(script):
-    """Is this a told painted film under the new way: no comedy music anywhere, a funny place without any?"""
-    from whatifs import paintfilm as PF
+    """Is this a told film of our painters or of our own 3D kit under the new way: no comedy music anywhere, a funny place without any?"""
+    from whatifs import kit3d as KT, paintfilm as PF
     from whatifs.core import S
-    return PF.is_painted(script) and not S("PLAY_MUSIC_ON", bool)
+    return (PF.is_painted(script) or KT.is_kit(script)) and not S("PLAY_MUSIC_ON", bool)
 
 
 def plain_mood(script, mood):

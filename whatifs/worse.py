@@ -39,6 +39,7 @@ SAY = {
     "voice_fit": "a voice does not fit: {what}",
     "cover": "the thumbnail is a still of the film with words, not a painted cover",
     "jump": "a jump of light or picture at a cut was found and not mended: {what}",
+    "kit_back": "painted, not drawn in 3D as planned: {what}",
     "upload": "its {what} did not upload to YouTube",
     "short": "its Short: {what}",
 }
@@ -234,5 +235,6 @@ def week_line(now=None):
 
 
 def week_lines(now=None):
-    """The weekly mail: every film and every line, nothing cut."""
-    return [f"Not at our best, '{t}': {x}." for t, got in films(now) for x in got]
+    """The weekly mail: every film and every line, nothing cut; and while the 3D kit is on, how many films it drew and how many it gave back."""
+    from whatifs import kit3d as KT
+    return [*KT.week_line(now), *[f"Not at our best, '{t}': {x}." for t, got in films(now) for x in got]]
