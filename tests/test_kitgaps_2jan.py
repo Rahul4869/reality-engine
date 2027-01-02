@@ -12,7 +12,7 @@ def drawn(film, monkeypatch, tmp_path):
     import pathlib
     new = dict(PAPER["shots"][6], cam={"move": "push", "size": "face"}); film.asked = []; film.sounded = []
     monkeypatch.setattr(KT, "_ask_mend", lambda p, script, v, paper, bad, ask: film.asked.append(list(bad)) or dict(copy.deepcopy(paper), shots=[*copy.deepcopy(paper["shots"][:6]), new]))
-    monkeypatch.setattr(KT, "check", lambda *a: [])
+    monkeypatch.setattr(KT, "check", lambda *a: []); monkeypatch.setattr(KT, "now_utc", lambda: NOW)      # the film's day, not today's
     for n in ("_pays", "_sent", "_back_in", "_keep"): monkeypatch.setattr(CF, n, lambda *a, **k: None)
     monkeypatch.setattr(CF, "_redraw_room", lambda *a: True); monkeypatch.setattr(PP, "fits_on", lambda: True); monkeypatch.setattr(VW, "rounds", lambda: 1); monkeypatch.setattr(VW, "on", lambda: True)
     def sound(p, script, v, wd, under):
