@@ -84,7 +84,7 @@ def _price(now, nr, what, cell, stop, rows, n, tell):
     if str(S(cell) or "") and kept > tell: _say(f"price{nr}|{now:%Y-%m}", f"A {what} is now kept at Rs {kept:.0f} (over Rs {tell:.0f}), by what the last ones cost.")
     return f"kept Rs {kept:.0f}, never above Rs {stop:.0f}", "last: Rs " + ", ".join(f"{c:.0f}" for c in got) if got else f"no {what} yet", "kept by governor.keeps_write"
 
-def _film_price(now): return _price(now, 1, "long film", "COMIC_KEEP_INR", CF.cap_inr(), _comics(), 3, TELL_FILM) if G.long_first() else OFF
+def _film_price(now): return _price(now, 1, "long film", "COMIC_KEEP_INR", CF.cap_inr(), G.of_this_drawer(_comics()), 3, TELL_FILM) if G.long_first() else OFF
 
 def _short_price(now):
     from whatifs import shorts2 as SH

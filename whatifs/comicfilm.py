@@ -3726,7 +3726,7 @@ def make(p, wd, now, have=None):
         v["clock"]["held"] = SO.held(script, v["clock"])
     if "pictures" not in script:
         from whatifs import kit3d as KT, paintfilm as PFm
-        if KT.take(p, script, v, wd): script["pictures"] = []; dump("script.json", script); SF._store(p, "script", wd, ["script.json"])      # drawn by our own 3D kit (cell KIT3D_ON): no picture is bought; where it cannot be, the painted road below as ever
+        if KT.take(p, script, v, wd): script["pictures"] = []; dump("script.json", script); SF._store(p, "script", wd, ["script.json"]); _enough(p, "directed"); _enough(p, "painted")      # (a 3D film of the line ahead is as far as it can be: its paper is its directing, and nothing is painted) drawn by our own 3D kit (cell KIT3D_ON): no picture is bought; where it cannot be, the painted road below as ever
         elif PFm.wanted(p, script):
             p["step"] = "pictures"; SF._clock(MINUTES["pictures"])
             from whatifs import eyemend as EYE, flowplan as FP
