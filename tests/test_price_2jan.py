@@ -12,16 +12,15 @@ D = dt.timedelta(days=1)
 
 
 # 2. a page none of whose pictures is wrong is never painted again whole
-@pytest.fixture(autouse=True)
-def _no_files(request, monkeypatch):
-    if "look" in request.node.name or "page_whose" in request.node.name: monkeypatch.setattr(PB, "_images", lambda files: [("image/png", "AA")] * len(files))
+@pytest.fixture
+def no_files(monkeypatch): monkeypatch.setattr(PB, "_images", lambda files: [("image/png", "AA")] * len(files))
 
 def _look(**said):
     return lambda *a, **k: {"ok": False, "fault": "picture 2 lacks its deed", "faces": [], "eyes": [], "shape": [], **said}
 
 def _page(**x): return {"id": "flow_01", "flow": "wide", "beings": ["Nora"], "fields": [{"name": f"flow_{k}", "shows": "she lifts the gate"} for k in range(1, 5)], **x}
 
-def test_a_page_whose_pictures_can_all_be_used_is_kept_and_its_missing_deeds_go_to_the_mending_page(setting):
+def test_a_page_whose_pictures_can_all_be_used_is_kept_and_its_missing_deeds_go_to_the_mending_page(setting, no_files):
     setting("PAINTED_ON", "TRUE"); setting("PAINT_MEND_PAGE", "TRUE"); files = list("abcd"); s = _page()
     assert PB._check_moment(files, s, _look(wrong=[False] * 4), "x") == (True, "") and not s.get("_wrong")
     s = _page(); assert PB._check_moment(files, s, _look(wrong=[True, True, True, False]), "x")[0] is False      # fewer than two can be used: the page is painted once more
@@ -40,7 +39,7 @@ def test_old_papers_do_not_fill_the_stock(month, setting, monkeypatch):
 
 
 # 4. nobody waits for a film of the line: its looks have time for the half price
-def test_the_looks_of_a_film_made_ahead_keep_asking_at_half_price(monkeypatch):
+def test_the_looks_of_a_film_made_ahead_keep_asking_at_half_price(monkeypatch, no_files):
     monkeypatch.setattr("whatifs.shorts2.time_left_min", lambda: None); monkeypatch.setattr(M, "_slot_h", lambda ep: None); clock = [0.0]; monkeypatch.setattr(M, "_flex_now", lambda: clock[0])
     M._REFUSED.clear(); CF._LINED["SCA"] = ["directed", "painted", NOW]
     try:
@@ -81,7 +80,7 @@ def test_googles_page_is_planned_at_its_last_bills_and_held_at_its_bound(setting
     setting("PAINT_SHEET_KIND", "pic_gpt_wide"); assert FB._google_share() is None
 
 
-def test_so_many_looks_at_half_price_as_the_bills_say(setting, monkeypatch):
+def test_so_many_looks_at_half_price_as_the_bills_say(setting, monkeypatch, no_files):
     monkeypatch.setattr(RP, "_now", lambda: NOW); setting("FLEX_LOOKS_ON", "TRUE")
     def film(f, half, whole):
         for k in range(half + whole): core.store().append("Cost_Log", [{"ts": core.iso(NOW - dt.timedelta(hours=9)), "episode_id": f, "item": "gemini_flash", "provider": "google", "units": 1, "usd": .01, "inr": 1.2, "role": "paint_look:vision", "basis": "measured_flex" if k < half else "measured"}])
@@ -89,7 +88,7 @@ def test_so_many_looks_at_half_price_as_the_bills_say(setting, monkeypatch):
     film("F3", 9, 1); RP.CACHE.clear(); assert M.flex_takes() == pytest.approx(.5) and M.look_share() == pytest.approx(.75)
 
 
-def test_a_look_at_a_page_books_itself_under_its_name(monkeypatch):
+def test_a_look_at_a_page_books_itself_under_its_name(monkeypatch, no_files):
     names = []; monkeypatch.setattr(M, "ask_vision", lambda *a, **k: names.append(M.COST_AS.name) or {}); PB._ask(None, "s", "p", [], "E"); assert names == ["paint_look"]
 
 
@@ -145,6 +144,6 @@ def test_up_to_three_mending_pages_and_none_for_a_single_picture(made, bad, page
     at = {FP.field(s["n"]): s["n"] for s in painted["flow"]["scenes"]}; assert all(at[x] < at[y] for x in told[:4] for y in told[4:])
 
 
-def test_the_look_counts_a_deed_as_missing_only_for_the_deed(monkeypatch, setting):
+def test_the_look_counts_a_deed_as_missing_only_for_the_deed(monkeypatch, setting, no_files):
     setting("PAINTED_ON", "TRUE"); asked = []; PB._check_moment(list("abcd"), _page(), lambda s, p, *a, **k: asked.append(p) or {"ok": True, "wrong": [False] * 4}, "x")
     assert "never a colour or a small thing" in asked[0]
