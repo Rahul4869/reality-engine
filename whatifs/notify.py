@@ -1162,11 +1162,12 @@ PHONE_HEADS = {"voice_month": "The voice and sound this month", "special_held": 
 
 def phone_on(): return _on() and S("PHONE_SHAPE_ON", bool)
 
-LONG_CARD = "A long film "      # JOB K16: a card that begins so holds numbered steps and a title to copy: every screen shows it whole
+LONG_CARD = "A long film "      # JOB K16: a card that begins so holds a title to copy: every screen shows it whole
 def long_card(row):
     t = str(row.get("text") or "")
     from whatifs.clickrules import TITLES_HEAD      # K40: the test reminder that holds titles to copy is shown whole too
-    return (row.get("kind") in ("post_film", "film_changed") and t.startswith(LONG_CARD)) or (row.get("kind") in ("end_screen", "studio_week") and "\n1. " in t) or (row.get("kind") == "ab_ready" and TITLES_HEAD in t)
+    from whatifs import postpage as PP             # HAND1: so does every card about a video to put on YouTube
+    return PP.is_card(row) or (row.get("kind") in ("post_film", "film_changed") and t.startswith(LONG_CARD)) or (row.get("kind") in ("end_screen", "studio_week") and "\n1. " in t) or (row.get("kind") == "ab_ready" and TITLES_HEAD in t)
 
 def quiet_kinds():
     """ROLES B2 (item 636): the organisation's notice kinds that need no act of his (cell ORG_QUIET_KINDS); empty = every one is sent as before."""
@@ -1251,6 +1252,8 @@ def phone(row, tail=None):
     it never sends him to the e-mail - a kind whose text no screen shows (DASH_PRIVATE) names no other place."""
     d = str(row.get("default_action") or "")
     tail = (f"If you do nothing: {d}." if d else "") if tail is None else tail
+    from whatifs import postpage as PP                             # HAND1: a card about a video to put up goes with the page's link
+    if PP.is_card(row): row = dict(row, text=PP.full(row, desc=False))
     words, film = watch(row.get("text"))                          # K5: the film's link is a line of its own, outside the PHONE_LINES
     btn = labels(row); lines, cut = phone_lines(words, PHONE_LINES - (1 if tail else 0), buttons=btn)
     if long_card(row): lines, cut = lines_of(words), False
@@ -1263,6 +1266,8 @@ def _email_body(row):
     links = " ".join(f"<a href='{link(v, row['id'])}'>{l}</a>" for l, v in btns if link(v, row["id"]))      # dashboard redesign: the mail template makes the first answer its one button
     d = str(row.get("default_action") or ""); said = next((l for l, v in btns if v == d), "")      # the default in his words: the answer it stands for
     dflt = ("<p><i>If you do nothing: " +(f"&ldquo;{said}&rdquo; is chosen for you" if said else d) + (f" (by {his_time(deadline(row))})" if deadline(row) else "") + ".</i></p>") if d else ""
+    from whatifs import postpage as PP
+    if PP.is_card(row): return PP.mail_html(row, links) + dflt      # HAND1: one link to the page, a thin line, each thing alone on its line
     words = row["text"]
     if row.get("kind") in OUTSIDE_WORDS and not (phone_on() and row.get("kind") not in DASH_PRIVATE):
         from html import escape                                   # K8 (MEND list, review 12): a viewer's words are text, never mark-up, on this path too

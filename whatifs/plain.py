@@ -86,7 +86,7 @@ TABLE = {
     "phone_lost": (STOPS, "If your phone is lost, stop WhatsApp", "{labels}", FREE, "WhatsApp answers stay on until you tap"),      # 27 Dec 2026
     "copyright_claim": (OPEN, "A film may carry a copyright claim", "look in YouTube Studio for a claim, then tap Seen", FREE, "{default}"),      # 27 Dec 2026
     "longcold_phone": (DEADLINE, "Put long films up from your phone", "tap it, and each long film comes to you to upload", FREE, "{default}"),      # 27 Dec 2026
-    "post_film": (OPEN, "A film to post by hand", "put it up, public or scheduled, with the words on its card", FREE, "{default}"),
+    "post_film": (OPEN, "A video to put on YouTube", "everything is ready under Post this on your dashboard", FREE, "{default}"),
     "cover_swap": (DEADLINE, "A second cover for {video}", "show the second cover, or keep the first", FREE, "{default}"),
     "duty": (OPEN, "A dated duty of yours", "do what it says, then tap Done", FREE, WAITS),
     "split": (DEADLINE, "How many Shorts this month", "{labels}", FREE, "{default}"),
@@ -182,7 +182,6 @@ def words(row, now=None, **vals):
     from whatifs.core import parse_iso
     kind = str(row.get("kind") or "")
     rank, title, tap, cost, leave = TABLE.get(kind) or (STOPS if NT.klass(kind) in (NT.ALARM, NT.HOLD) else DEADLINE, NT.name(kind), "{labels}", FREE, "{default}")
-    if kind == "post_film" and NT.long_card(row): tap = "follow the numbered steps on the card"      # JOB K16
     t = parse_iso(NT.deadline(row) if row.get("expires_at") else row.get("default_at") or "")
     default = str(row.get("default_action") or row.get("default_label") or "").strip().rstrip(".")
     lab = labels(row) or list((row.get("verbs") or {}).keys())

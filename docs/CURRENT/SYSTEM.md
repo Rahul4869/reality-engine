@@ -661,6 +661,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/playbook.py | The research-based rulebook: weekly proposed practices, vetted by code (source, evidence label) and trialled on half the episodes. |
 | whatifs/poses.py | A DEED IN PAINTED POSES: one being goes from pose to pose as drawn figures do: wind-up, stretch, an ink smear, a landing with weight, loose parts later. |
 | whatifs/postlist.py | THE POST LIST: one strict list for every post of ours, read before its hour and again 2, 24 and 72 hours after it is public; what the code can make is made, what it cannot is named. |
+| whatifs/postpage.py | The owner's part of putting a video on YouTube, in one place: which video waits for him, what the page's "Post this" shows of it (the snapshot's key `post`) and the words his message carries. |
 | whatifs/preflight.py | Free health checks before any paid step; a red critical check stops the run before money is spent. |
 | whatifs/premise.py | Premise quality: the generated premise bank, scoring and the Premise_Bench that ships the best premise; the judges and the makers of ideas work to rules measured on 15 Dec 2026 (prompts.IDEA_EVIDENCE: 465 Shorts of 40 channels, winners against the same channels' low performers). |
 | whatifs/preprod.py | Pre-production: the writers' room for a future slot runs early through the Message Batches API and saves an approved draft. |

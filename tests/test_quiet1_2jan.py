@@ -6,7 +6,7 @@ import pytest
 import requests
 
 from whatifs import core, handback as HB, hours as HR, manage as MG, publicdoor as DOOR, publish as PUB, release as REL, seo as SEO, shorts2 as SH, shown as SHOWN
-from whatifs import comicfilm as CF
+from whatifs import comicfilm as CF, postpage as PP
 from tests.test_comicfilm import NOW, bought_drawings, road      # noqa: F401 - fixtures
 from tests.test_longbyhand import before_the_law, channel, waiting, hand, row, cards, post      # noqa: F401 - fixtures
 from tests.test_ag8_earned import T0, _earned, _long
@@ -194,18 +194,18 @@ def test_the_card_of_a_short_has_its_title_words_and_cover(passed, setting, monk
     setting("PROGRAM_UPLOADS_ON", "FALSE"); setting("SHORT_THUMB_ON", "TRUE"); setting("QUIET_HOURS_IST", "00:00-00:00")
     short_waits(tmp_path); seen = _sent_cards(monkeypatch); assert SH.hand_cards(NOW) == 1
     card, = seen; r = short_row(); say = REL.want_youtube(REL.texts(r))[0]["snippet"]["description"].strip()
-    assert SH._hand_title(r) in card and say and say in card and r["cover"].removeprefix("drive:") in card and "never Private" in card and "opens it" not in card and "then writes" not in card
+    assert SH._hand_title(r) in card and say and say in PP.full(cards()[0]) and r["cover"].removeprefix("drive:") in card and "Never leave it Private" in card and "opens it" not in card and "then writes" not in card
 
 
 def test_the_whole_description_of_a_long_film_is_kept_before_its_card_goes_out(road, channel, waiting, setting, monkeypatch):
-    setting("PROGRAM_UPLOADS_ON", "FALSE"); seen = _sent_cards(monkeypatch); fid = waiting(); card, = seen; k = REL.kit(fid)
-    assert k["desc"] and k["desc_at"] in card and len(card) <= 1500 and "Never leave it Private" in card and "opens it" not in card
-    n = k["lay"]; CF.by_hand_tick(NOW + H(1)); assert REL.kit(fid)["lay"] == n      # made once
+    setting("PROGRAM_UPLOADS_ON", "FALSE"); seen = _sent_cards(monkeypatch); fid = waiting(); card, = seen; k = PP.kept(fid); c, = cards()
+    assert k["desc"] and k["desc"] in PP.full(c) and len(card) <= 1500 and "Never leave it Private" in card and "opens it" not in card
+    n = k["tries"]; CF.by_hand_tick(NOW + H(1)); assert PP.kept(fid)["tries"] == n      # made once
 
 
 def test_a_description_that_could_not_be_made_is_asked_for_again_and_holds_no_card(road, channel, waiting, setting, monkeypatch):
-    real = REL._hand_description; monkeypatch.setattr(REL, "_hand_description", lambda r: ""); fid = waiting(); assert cards() and not REL.kit(fid).get("desc_at")
-    monkeypatch.setattr(REL, "_hand_description", real); CF.by_hand_tick(NOW + H(1)); link = REL.kit(fid)["desc_at"]; assert link and any(link in c["text"] for c in cards())
+    real = CF.upload_words; monkeypatch.setattr(CF, "upload_words", lambda *a: 1 / 0); fid = waiting(); assert cards() and not PP.kept(fid).get("desc")
+    monkeypatch.setattr(CF, "upload_words", real); CF.by_hand_tick(NOW + H(1)); c, = cards(); assert PP.kept(fid)["desc"] in PP.full(c)
 
 
 # ------------------------------------------------------------------ what a person put up as private, and the late upload

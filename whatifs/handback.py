@@ -115,6 +115,8 @@ def draft_public(fid, kind="short", now=None):
     now = now or now_utc(); cell = LONG_CELL if kind == "long" else CELL; st = _load(cell); st["opened"] = (st.get("opened") or []) + [str(fid)]; _save(cell, st)
     NT.close_key(f"draft|{fid}", "it is public"); vid = str((next((r for r in store().rows("Specials") if str(r.get("id")) == str(fid)), None) or {}).get("yt_id") or "")
     if kind != "long" and vid: LAD.went_public(fid, vid, now)
+    from whatifs import postpage as PP
+    if vid: PP.found(fid, vid, now)      # HAND1: the page says "It is up"
     PUB.seen_public(vid, now); log(f"draft {fid}: the owner published it", "INFO", fid); return True
 
 def draft_look(now=None):
@@ -133,6 +135,8 @@ def draft_card(row, vid, at=None, now=None):
     from whatifs import notify as NT
     fid = str(row.get("id") or ""); key = f"draft|{fid}"
     if any(str(r.get("dedupe_key") or "") == key for r in store().rows("Owner_Actions")): return None
+    from whatifs import postpage as PP
+    at = PP.give_hour(row, now, at)      # HAND1: one hour for the card and the page
     when = f"{NT.his_time(at)} (India time)" if at else "its scheduled hour"
     text = f"Open https://studio.youtube.com/video/{vid}/edit, set Visibility to Public and press Publish at {when}."
     return NT.send("post_film", text, [("Done", "OK")], tier="now", episode=fid, default="it stays private and you get one reminder a day", dedupe_key=key)
@@ -251,6 +255,23 @@ def program_feed(now=None):
     return word
 
 def feed_shut(): return not by_hand() and state().get("feed") == "closed"
+
+# ------------------------------------------------------------------ how far his part is (HAND1: the page's quiet line)
+def left():
+    """By this module's own counting, each kind in the step it stands in: {"hand": {"shorts": [with their days of figures, TEN], "films": [.., FOUR]}, "draft": {kind: [drafts that passed, DRAFT_PASS_N]}}. Said only while the program could take over
+    (PROGRAM_UPLOADS_ON EARNED, or TRUE where a person is still asked); FALSE or an unknown word = {}. A kind whose count is full and still waits for more views, or that waits its days after a fall, promises nothing and is left out."""
+    um = upload_mode(); out = {}
+    if um == "FALSE": return out
+    for name, kind, need, asked_ in (("shorts", "short", TEN, um == "EARNED" or S("POST_BY_HAND_ON", bool)), ("films", "long", FOUR, um == "EARNED" or bool(long_word()))):
+        st = long_state() if kind == "long" else state(); mode = _mode(st)
+        if not asked_ or mode == "program": continue
+        if mode == "draft": out.setdefault("draft", {})[name] = [min(DRAFT_PASS_N, int(_n(st.get("draft_ok")))), DRAFT_PASS_N]; continue
+        nxt = parse_iso(st.get("next"))
+        if nxt and now_utc() < nxt: continue
+        if kind == "short": ledger = _ledger(); n = sum(1 for r in _rows() if _by_person(r, ledger) and _read(r, SHORT_DAYS))
+        else: n = sum(1 for r, h in _long_rows() if h.get("by") == "person" and _read(r, LONG_DAYS))
+        if n < need: out.setdefault("hand", {})[name] = [n, need]
+    return out
 
 # ------------------------------------------------------------------ the shared three-step rule for Shorts and long films
 def _back_to_hand(cell, st, kind, now, word, seen):
