@@ -291,10 +291,10 @@ def test_a_failed_picture_gets_one_second_try_with_its_fault_named(rig, monkeypa
     rig_models(monkeypatch, rig, fail_first_at=2, fail_moments={ideas[i]["moment"] for i in (2, 3, 4)})
     cands = LC.make(paper(), script(), rig["dir"], rig["ref"])
     got = buys(rig["events"])
-    assert len(got) == 6 and not cands[0]["faults"] and not cands[1]["faults"]
-    assert os.path.basename(got[-1]["path"]) == "loud2b.jpg"
-    assert "Fix this fault" in got[-1]["text"] and "hero" in got[-1]["text"]
-    assert len(rig["looked"]) == 4      # the three, the fourth, the fifth, the second try
+    assert len(got) == 7 and not cands[0]["faults"] and not cands[1]["faults"]
+    assert [os.path.basename(g["path"]) for g in got[-2:]] == ["loud2b.jpg", "loud3b.jpg"]      # three differing ones are wanted: the shared two second tries
+    assert "Fix this fault" in got[-2]["text"] and "hero" in got[-2]["text"]
+    assert len(rig["looked"]) == 5      # the three, the fourth, the fifth, the two second tries
 
 
 def test_at_most_two_second_tries_in_all_for_a_film(rig, monkeypatch):
