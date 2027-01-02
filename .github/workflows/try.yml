@@ -1,0 +1,46 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p out G; node kit3d/draw.mjs out=F scene=player paper=paper_doorB words=words_proof from=0 to=240 procs=3 w=1280 h=720 up=0 | tail -40; ffmpeg -loglevel error -y -framerate 30 -i F/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/doorB_wide.mp4; for f in F/f*.jpg; do k=$(basename $f .jpg); k=$((10#${k#f})); [ $((k%3)) -eq 0 ] && cp $f G/; done; python kit3d/sheet.py out/doorB_wide.jpg 8 384 G"
+          - "mkdir -p out G; node kit3d/draw.mjs out=F scene=player paper=paper_blowB words=words_proof from=0 to=240 procs=3 w=1280 h=720 up=0 | tail -40; ffmpeg -loglevel error -y -framerate 30 -i F/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/blowB_wide.mp4; for f in F/f*.jpg; do k=$(basename $f .jpg); k=$((10#${k#f})); [ $((k%3)) -eq 0 ] && cp $f G/; done; python kit3d/sheet.py out/blowB_wide.jpg 8 384 G"
+          - "mkdir -p out G; node kit3d/draw.mjs out=F scene=player paper=paper_doorB words=words_proof from=0 to=240 procs=3 w=720 h=1280 up=1 | tail -40; ffmpeg -loglevel error -y -framerate 30 -i F/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/doorB_up.mp4; for f in F/f*.jpg; do k=$(basename $f .jpg); k=$((10#${k#f})); [ $((k%3)) -eq 0 ] && cp $f G/; done; python kit3d/sheet.py out/doorB_up.jpg 10 216 G"
+          - "mkdir -p out G; node kit3d/draw.mjs out=F scene=player paper=paper_blowB words=words_proof from=0 to=240 procs=3 w=720 h=1280 up=1 | tail -40; ffmpeg -loglevel error -y -framerate 30 -i F/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/blowB_up.mp4; for f in F/f*.jpg; do k=$(basename $f .jpg); k=$((10#${k#f})); [ $((k%3)) -eq 0 ] && cp $f G/; done; python kit3d/sheet.py out/blowB_up.jpg 10 216 G"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
