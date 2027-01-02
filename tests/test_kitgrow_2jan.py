@@ -101,7 +101,8 @@ def test_the_kits_own_checker_and_writer_know_the_grown_place(world, kit):
     from whatifs import kitgrow as KG
     grown = {"places": {"ice_cellar": KG.clean("places", "ice_cellar", PLACE, KT.lists())}}
     bare = kit.check(_paper(), KT.words_of(V), 42.0); got = kit.check(dict(_paper(), grown=grown), KT.words_of(V), 42.0)
-    assert any('no place "ice_cellar"' in x for x in bare) and not any("ice_cellar" in x or "is not a key" in x for x in got)
+    assert KT.soft(_paper())["place"] != "ice_cellar" and KT.soft(dict(_paper(), grown=grown))["place"] == "ice_cellar"      # unknown to the kit: taken as its nearest; grown: kept
+    assert not any('no place "ice_cellar"' in x or "is not a key" in x or "Error" in x for x in bare + got), got[:3]
     names = KT._names(grown, ["ice_cellar"]); assert "PLACE ice_cellar" in names and "table: stand, kneel" in names
 
 def test_a_bad_piece_is_mended_once_and_then_the_moment_is_told_closer(world, kit):
@@ -186,9 +187,9 @@ EVIL = "__import__('os').system('x')"
 
 def test_nothing_of_a_sellers_text_is_executed(world, kit):
     from whatifs import kitgrow as KG
-    for bad in (dict(PLACE, far=EVIL), dict(PLACE, parts=[{"shape": "<script>alert(1)</script>"}]), dict(PLACE, ground={"paint": "a;b()"})):
+    for bad in (dict(PLACE, far=EVIL), dict(PLACE, name="../../x"), dict(PLACE, parts=[{"shape": "<script>alert(1)</script>"}]), dict(PLACE, ground={"paint": "a;b()"})):
         with pytest.raises(ValueError): KG.clean("places", "ice_cellar", bad, KT.lists())
-    got = KG.clean("places", "ice_cellar", dict(PLACE, **{"__proto__": {"x": 1}, "constructor": 1, "name": "../../x", "form": EVIL.split("(")[0]}), KT.lists())
+    got = KG.clean("places", "ice_cellar", dict(PLACE, **{"__proto__": {"x": 1}, "constructor": 1, "name": "another_name", "form": EVIL.split("(")[0]}), KT.lists())
     assert "__proto__" not in got and "constructor" not in got and got["name"] == "ice_cellar" and got["form"] == "place"
     evil = lambda q: {"pieces": [dict(PLACE, far=EVIL)]}; kit.places = kit.mend = evil
     kit.need = lambda q: dict(copy.deepcopy(NEED), things=[{"name": "../../etc", "say": "x"}])

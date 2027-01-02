@@ -149,7 +149,9 @@ def _beside(grown, d):
     """The kit's checker beside the lists it reads: as it lies, or a copy in the folder d beside the lists with the film's own pieces."""
     own = os.path.join(HERE, "check.py")
     if not grown or not os.path.isfile(own): return own
-    shutil.copy(own, d); _dump(os.path.join(d, "lists.json"), lists(grown)); return os.path.join(d, "check.py")
+    for n in ("check.py", "soften.py"):      # the checker imports soften.py from its own folder: without it every grown film's check ended in an ImportError
+        if os.path.isfile(os.path.join(HERE, n)): shutil.copy(os.path.join(HERE, n), d)
+    _dump(os.path.join(d, "lists.json"), lists(grown)); return os.path.join(d, "check.py")
 
 def check(paper, words, end):
     """[what is wrong, in plain words]: its own times, the kit's names, and the kit's own checker where it lies (stage3d/check.py PAPER WORDS: every line it prints is a fault, when it ends red). [] = it may be drawn."""
