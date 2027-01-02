@@ -239,8 +239,9 @@ def apply(vid, loc):
     """Set localizations on a video. v12 F302: answers three ways - True (YouTube accepted them); False (YouTube REFUSED: status 400 or 403 and not a spent
     quota); None (it could not be asked: no items, any other status, a spent quota, or a network error - each one WARN line; try again later)."""
     if not loc: return False
+    from whatifs import publish as PUB
+    if not PUB.may_send(vid, "translated titles and descriptions"): return None      # the door: None = not sent, nothing is recorded as refused
     if FAKE:
-        from whatifs import publish as PUB
         if PUB._fault("youtube", "localize_down"): log(f"localizations not set for {vid} (offline fault: YouTube could not be asked)", "WARN"); return None
         if PUB._fault("youtube", "localize"): log(f"localizations not set for {vid} (offline fault: refused)", "WARN"); return False
         rec = PUB._fake_get("youtube", vid)
@@ -270,7 +271,9 @@ def hit_tick(now=None):
     if not got: return 0
     from whatifs import publish as PUB, release as REL
     now = now or now_utc(); rows = store().rows("Localizations"); n = 0
+    from whatifs import handback as HB
     for key, y in got:
+        if HB.hands_off(): continue
         mine = [str(r.get("ok") or "").strip().upper() for r in rows if r.get("yt_id") == y]
         if len(mine) >= REL.PAID_MAX or {"TRUE", "REFUSED", "HOLDOUT"} & set(mine): continue
         rc = REL._translations(y, {"id": key}, PUB.yt_read(y), True, now); n += 1; log(f"hours: the hit {key} in other languages: {rc[0]} - {rc[1]}")
@@ -284,7 +287,11 @@ def tick():
         eps = [e for e in st.rows("Episodes") if e.get("yt_id") and e.get("yt_id") not in done and str(e.get("status", "")).upper() not in ("KILLED", "FAILED")]
         from whatifs import publish as PUB, shown as SHOWN      # 30 Dec 2026: the long story films are rows of Specials: each public one gets its languages too, never one a person posted
         eps += [{"episode_id": r["id"], "yt_id": r["yt_id"], "title": r.get("title"), "slot_et": iso(t)} for r, t in SHOWN.long_films() if r["yt_id"] not in done and not PUB.by_person(r["yt_id"])]
-        from whatifs import lifetime as LIFE
+        from whatifs import lifetime as LIFE, handback as HB
+        if HB.hands_off():      # QUIET1: a posted film gets no more words, so none are paid for: ours get theirs while they wait for their hour, the long story films too
+            from whatifs import comicfilm as CF
+            at = CF.hours(); eps += [{"episode_id": r["id"], "yt_id": r["yt_id"], "title": r.get("title"), "slot_et": at[r["id"]]} for r in st.rows("Specials") if r.get("kind") == CF.KIND and at.get(r["id"]) and r.get("yt_id") and r["yt_id"] not in done]
+            eps = [e for e in eps if (t := parse_iso(e.get("slot_et"))) and t > now_utc() and PUB.may_send(e["yt_id"], "translated titles and descriptions")]
         run = {e["yt_id"] for e in eps if LIFE.runs(e["yt_id"], st)}; week = now_utc() - dt.timedelta(days=RUNS_ALONE_D)
         eps = [e for e in eps if not (e["yt_id"] in run and (t := parse_iso(e.get("slot_et"))) and t > week)]      # 1 Jan 2027: nothing is changed on a film while it climbs
         if not eps: return None

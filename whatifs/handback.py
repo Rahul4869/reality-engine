@@ -58,6 +58,10 @@ def program(kind=None, privacy=None):
     st = step(kind or "short")
     return st == 3 or (st == 2 and privacy == "private")
 
+def hands_off():
+    """Cell POSTED_HANDS_OFF_ON: a posted video is touched by nobody but a person, in every step; no job that changes public films starts, or pays for, anything (publish.may_send is the door itself)."""
+    return S("POSTED_HANDS_OFF_ON", bool)
+
 def hours():
     """After how many hours the pipeline puts a waiting Short up itself; 0 in FALSE and in EARNED steps 1 and 2."""
     um = upload_mode()
