@@ -62,6 +62,10 @@ def hands_off():
     """Cell POSTED_HANDS_OFF_ON: a posted video is touched by nobody but a person, in every step; no job that changes public films starts, or pays for, anything (publish.may_send is the door itself)."""
     return S("POSTED_HANDS_OFF_ON", bool)
 
+def talks(kind="short"):
+    """Does this kind stand in step 3 now (TRUE counts as it, FALSE never)? Only then may a program comment or answer, and only under what it opened itself (publish.may_comment)."""
+    um = upload_mode(); return um == "TRUE" or um == "EARNED" and step(kind) == 3
+
 def hours():
     """After how many hours the pipeline puts a waiting Short up itself; 0 in FALSE and in EARNED steps 1 and 2."""
     um = upload_mode()

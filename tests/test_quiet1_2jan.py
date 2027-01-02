@@ -235,9 +235,89 @@ def test_in_steps_one_and_two_nothing_waits_for_a_late_upload(road, channel, wai
     assert not [r for r in core.store().rows("Owner_Actions") if re.search(r"puts? it up itself|uploads it itself", str(r.get("text")) + str(r.get("default_action")))]
 
 
+# ------------------------------------------------------------------ the one exception: the first comment and the answers, in step 3
+def ours(vid="vOPEN", kind="short", fid="SH77", sha="s77"):
+    """A film the program uploaded: its row, its ledger line, private on the channel."""
+    core.store().append("Specials", [{"id": fid, "kind": "short" if kind == "short" else CF.KIND, "title": "The Bell That Waited", "status": "POSTED", "yt_id": vid, "made": core.iso(NOW)}])
+    PUB._ledger_add(vid, kind, sha, sha, NOW); put(vid, "private"); return vid
+
+
+def says(monkeypatch, **k): real = PUB.yt_read; monkeypatch.setattr(PUB, "yt_read", lambda v: dict(real(v) or {}, **k))
+
+
+@pytest.mark.parametrize("mode", STEPS)
+def test_only_what_the_program_opened_in_step_three_gets_a_comment_and_an_answer(setting, tmp_path, mode):
+    all_steps(setting, mode); vid = ours(); assert PUB.yt_set_privacy(vid, "public"); PUB.UNDER["c9"] = vid
+    assert bool(PUB.yt_comment(vid, "What would you do first?")) is PUB.yt_reply("c9", "The bell knew it first.") is PUB.may_comment(vid) is (mode == "program")
+    title, words, cover, finish, tags, languages, captions_, listing = every_writer(tmp_path)[:8]
+    for write in (title, words, cover, finish, tags, languages, captions_, listing): assert write(vid) in (False, None, "person")      # the rest stays closed, in step 3 too
+    assert PUB.yt_set_privacy(vid, "private") is False
+
+
+def test_a_draft_the_owner_opened_gets_neither(setting, monkeypatch):
+    all_steps(setting, "program"); vid = ours(); setting("POST_BY_HAND_STATE", json.dumps({"mode": "program", "base": 300, "program_from": core.iso(T0), "trials": ["SH77"], "opened": ["SH77"]}))
+    says(monkeypatch, privacy="public"); assert not PUB.may_comment(vid) and PUB.yt_comment(vid, "Hello there?") is None
+    core.store().update(PUB.LEDGER, "yt_id", vid, {"opened": "program"}); assert not PUB.may_comment(vid)      # not even with a mark on it
+
+
+def test_a_drop_back_ends_comments_and_answers_for_what_it_opened_too(setting):
+    all_steps(setting, "program"); vid = ours(); PUB.yt_set_privacy(vid, "public"); PUB.UNDER["c9"] = vid; assert PUB.may_comment(vid)
+    for mode in STEPS[:2]: all_steps(setting, mode); assert not PUB.may_comment(vid) and PUB.yt_comment(vid, "Hello there?") is None and PUB.yt_reply("c9", "Hm.") is False
+    setting("PROGRAM_UPLOADS_ON", "TRUE"); assert PUB.may_comment(vid)
+    setting("PROGRAM_UPLOADS_ON", "FALSE"); assert not PUB.may_comment(vid)
+
+
+def test_an_hour_the_program_gave_counts_only_when_it_opened_at_that_hour(setting, monkeypatch):
+    all_steps(setting, "program"); vid = ours(kind="long", fid="LF77"); at = core.now_utc() + H(5); assert PUB.yt_schedule(vid, core.iso(at)) and not PUB.may_comment(vid)
+    for h, free in ((0, True), (-3, False)): monkeypatch.setattr(PUB, "yt_read", lambda v: {"privacy": "public", "published": core.iso(at + H(h))}); assert PUB.may_comment(vid) is free
+    monkeypatch.setattr(PUB, "yt_read", lambda v: {"privacy": "public"}); assert not PUB.may_comment(vid)      # not sure
+
+
+def test_no_mark_or_an_unknown_comment_is_no(setting):
+    all_steps(setting, "program"); vid = ours(); put(vid, "public"); assert not PUB.may_comment(vid) and not PUB.may_comment("") and PUB.yt_reply("cUNKNOWN", "Hm.") is False
+
+
+@pytest.mark.parametrize("mode", STEPS)
+def test_the_answers_are_sent_in_step_three_and_kept_ready_before(setting, monkeypatch, mode):
+    from whatifs import community as COM, governor as GOV, lifetime as LIFE, models as M
+    all_steps(setting, mode); setting("SHORT_ANSWERS_ON", "TRUE"); vid = ours(); PUB.yt_set_privacy(vid, "public"); start = NOW; asked = []; sent = []; reply = PUB.yt_reply
+    cs = [{"id": f"c{i}", "author": f"@v{i}", "text": t, "likes": i} for i, t in enumerate(("The bell waited for the baker all night", "The ferry turned round without anyone on board", "The lantern in the tower was lit again", "The clockmaker hid the key under the bread"))]
+    monkeypatch.setattr(LIFE, "_public", lambda: [("SH77", vid, core.iso(start), "short")]); monkeypatch.setattr(COM, "fetch_comments", lambda v, n=100: [dict(c) for c in cs]); monkeypatch.setattr(GOV, "extras_allowed", lambda est, *a, **k: (True, ""))
+    words = ("That baker owes the bell a very long apology", "An empty ferry still steers better than my uncle", "Somebody climbs those tower stairs every single night", "Nobody ever checks the bread for brass keys")
+    monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: asked.append(1) or {"answers": [{"n": n, "text": next(w for w, c in zip(words, cs) if c["text"] in line)} for n, line in enumerate(prompt.split("THE COMMENTS:")[1].strip().split("\n")[:4], 1)]})
+    monkeypatch.setattr(PUB, "yt_reply", lambda cid, t: sent.append(cid) or reply(cid, t))
+    n = COM.answer_viewers(start + H(1)); ready = REL.kit("SH77").get("answers") or []
+    if mode == "program": assert n == len(sent) == 4 and not ready
+    else: assert n == 0 and not sent and [(a["who"], a["said"], a["answer"]) for a in ready] == [(f"v{i}", cs[i]["text"], words[i]) for i in (3, 2, 1)]
+    assert len(asked) == 1 and COM.answer_viewers(start + H(20)) == 0 and len(asked) == 1      # no new comment: nobody is paid
+
+
+def test_the_first_comment_of_a_short_is_tried_and_counted_only_where_it_may_stand(setting, monkeypatch):
+    from whatifs import ladder as LAD
+    setting("SHORT_OWN_COMMENT_ON", "TRUE"); vid = ours(); r = {"id": "SH77", "yt_id": vid, "posted": core.iso(NOW - H(1)), "title": "The Bell That Waited"}; asked = []
+    monkeypatch.setattr(LAD, "rows", lambda *a: [r]); monkeypatch.setattr(LAD, "own_text", lambda *a: asked.append(1) or "What would you do first?")
+    all_steps(setting, "hand"); PUB.yt_set_privacy(vid, "public"); assert LAD.own_comment(NOW) == 0 and not asked and not core.S("OWN_COMMENT_STATE").strip("[]")
+    all_steps(setting, "program"); core.store().update(PUB.LEDGER, "yt_id", vid, {"opened": "program"}); assert LAD.own_comment(NOW) == 1 and asked
+
+
+# ------------------------------------------------------------------ step 3: everything stands on it before it opens
+def test_a_short_opens_only_with_its_cover_on_or_at_its_cap(setting, monkeypatch):
+    from whatifs import hdgate as HG
+    all_steps(setting, "program"); vid = ours(); HG.enter(vid, "short", NOW, ai=False); monkeypatch.setattr(DOOR, "may_go_public", lambda *a, **k: (True, ""))
+    REL._save("SH77", "youtube", NOW, native_id=vid, state=REL.OPEN, receipts={"thumbnail": [REL.WAITING, "processing"], "captions": [REL.SENT, ""]}); assert REL.owed("SH77") == ["thumbnail"]
+    ok, why = HG.go_public(vid, NOW + H(0.5)); assert not ok and "thumbnail" in why and PUB.yt_read(vid)["privacy"] == "private"
+    REL._save("SH77", "youtube", NOW, receipts={"thumbnail": [REL.SENT, ""]}); assert HG.go_public(vid, NOW + H(0.6))[0] and PUB.yt_read(vid)["privacy"] == "public" and PUB.may_comment(vid)
+
+
+def test_a_film_a_person_opened_while_it_waited_is_written_down_and_not_written_to(setting, monkeypatch):
+    from whatifs import hdgate as HG
+    all_steps(setting, "program"); vid = ours(); HG.enter(vid, "short", NOW, ai=False); monkeypatch.setattr(DOOR, "may_go_public", lambda *a, **k: (True, "")); put(vid, "public"); was = PUB._fake_get("youtube", vid)
+    assert HG.go_public(vid, NOW + H(0.5))[0] and HG.row(vid)["state"] == HG.PUBLIC and PUB._fake_get("youtube", vid) == was and not PUB.may_comment(vid)
+
+
 # ------------------------------------------------------------------ no writer can be added past the door
 def test_every_writing_request_to_youtube_asks_the_door():
-    """The code is read: a requests.post / put / delete / patch whose address is YouTube's stands in a function that asks may_send, itself or by the decorator _hands_off."""
+    """The code is read: a requests.post / put / delete / patch whose address is YouTube's stands in a function that asks may_send or may_comment, itself or by the decorator _hands_off."""
     root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "whatifs"); found, open_ = set(), []
     for folder, _dirs, files in os.walk(root):
         for name in (f for f in files if f.endswith(".py")):
@@ -246,6 +326,6 @@ def test_every_writing_request_to_youtube_asks_the_door():
                 urls = [ast.unparse(c.args[0]) for c in ast.walk(fn) if isinstance(c, ast.Call) and c.args and re.fullmatch(r"requests\.(post|put|delete|patch|request)", ast.unparse(c.func))]
                 if not any(re.search(r"\b(PUB\.)?(YT|UP)\b|youtube/v3", u) for u in urls): continue
                 found.add(fn.name)
-                asks = any(isinstance(c, ast.Call) and ast.unparse(c.func).split(".")[-1] == "may_send" for c in ast.walk(fn)) or any(ast.unparse(d).startswith("_hands_off(") for d in fn.decorator_list)
+                asks = any(isinstance(c, ast.Call) and ast.unparse(c.func).split(".")[-1] in ("may_send", "may_comment") for c in ast.walk(fn)) or any(ast.unparse(d).startswith("_hands_off(") for d in fn.decorator_list)
                 if not asks: open_.append(f"{name}:{fn.name}")
     assert not open_ and {"yt_upload", "yt_set_title", "yt_thumbnail", "yt_set_privacy", "yt_reply", "apply", "channel_film", "channel_words"} <= found, (open_, found)
