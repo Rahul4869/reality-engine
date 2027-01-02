@@ -78,7 +78,7 @@ def upload_check(force=False):
     except PUB.ByHand: log(said := "not sent: PROGRAM_UPLOADS_ON is FALSE, the program's door refused the clip, as it must"); return said
     except Exception as e: return _could_not(scrub(e))
     set_setting("UPLOAD_CHECK_AT", iso()); _open_uploads()
-    said = f"the clip is up, {got.get('privacy') or 'its privacy was not read'}, and stays; AI answer: { {True: 'yes', False: 'no'}.get(got.get('ai'), 'YouTube does not show it')}; HD: {'yes' if HG.ready(got) else 'no'}"
+    said = f"the clip is up, {got.get('privacy') or 'its privacy was not read'}, and stays; AI answer: { {True: 'yes', False: 'no'}.get(got.get('ai'), 'YouTube does not show it')}; HD: {'yes' if HG.ready(got) else 'no'}; the channel's figures of 28 days: {PUB.yt_figures()}"
     _status("upload_check", got.get("privacy") == "private" and got.get("ai") is not False, said); log("upload check: " + said); return said
 
 

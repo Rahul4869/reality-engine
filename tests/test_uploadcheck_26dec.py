@@ -69,3 +69,12 @@ def test_a_lock_once_found_is_not_opened_by_a_private_clip(clip):
 
 def test_an_upload_that_breaks_is_no_pass(clip):
     PUB.FAKE_FAULTS["youtube"]["fail"] = True; assert LA.upload_check(force=True) == "upload check could not run" and LA.lock_state() == "unknown"
+
+def test_while_trust_is_not_earned_yet_only_this_private_clip_on_another_channel_goes(clip, tmp_path):
+    """2 Jan 2027 (P14): EARNED refused the test clip too, though trust is earned on OUR channel; a film, a public clip and our own channel stay refused, FALSE refuses everything."""
+    clip("PROGRAM_UPLOADS_ON", "EARNED"); said = LA.upload_check(force=True); assert "private" in said and "figures of 28 days: read" in said and len(_sent()) == 1
+    f = tmp_path / "f.mp4"; f.write_bytes(b"film")
+    for k in (dict(privacy="private"), dict(privacy="public", guard=False), dict(guard=False, publish_at="2027-02-01T00:00:00Z")):
+        with pytest.raises(PUB.ByHand): PUB.yt_upload(str(f), "A film", "words", [], **k)
+    clip("YT_CHANNEL_MARK", PUB.channel_print()); assert "never goes there" in LA.upload_check(force=True) and len(_sent()) == 1
+    clip("YT_CHANNEL_MARK", ""); clip("PROGRAM_UPLOADS_ON", "FALSE"); assert LA.upload_check(force=True).startswith("not sent: PROGRAM_UPLOADS_ON is FALSE") and len(_sent()) == 1
