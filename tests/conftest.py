@@ -103,6 +103,7 @@ OLD_SUPERVISOR["PROGRAM_UPLOADS_ON"] = OLD_SUPERVISOR["EFFECTS_ON"] = OLD_SUPERV
 OLD_SUPERVISOR["SCENE_QUESTION_ON"] = "FALSE"      # Job 96 (1 Jan 2027): the older tests see a scene Short without its standing question; its own tests are tests/test_job96_question.py
 OLD_SUPERVISOR["PIECE_MARKS_ON"] = OLD_SUPERVISOR["PIECE_LOOK_ON"] = "FALSE"      # JOB 88 (31 Dec 2026): the older tests cut a film's upright scenes by the present search; the little stories' own tests are tests/test_job88_pieces.py and switch it on
 OLD_SUPERVISOR["MIX_ON"] = "FALSE"      # 2 Jan 2027: the older tests pin the teller's order and everybody's after it as they were; the mix has its own tests (tests/test_mix_2jan.py), which switch it on
+OLD_SUPERVISOR["TITLE_FORM_QUOTA_ON"] = "FALSE"      # 2 Jan 2027: the older tests' ideas begin "What If"; the four forms have their own tests (tests/test_titleforms_2jan.py), which switch them on
 OLD_PAINTED = {"PAINTED_ON": "FALSE"}      # K51 (31 Dec 2026): the older tests make their films on the road they were written for; the painted road's tests switch it on themselves
 
 # 29 Dec 2026, the switch-on: the older tests' Sheets have had manage.standards_move, so the old values they plant above stay where they plant them; the move has its own tests (tests/test_standards_29dec.py)
