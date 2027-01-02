@@ -1,0 +1,43 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "pip install -q -c constraints.txt opencv-python-headless numpy pillow && python -m pytest -q -vv --tb=short -p no:cacheprovider tests/test_kit3d_2jan.py::test_the_writer_writes_it_once_and_mends_it_once tests/test_kit3d_2jan.py::test_a_paper_that_cannot_stand_leaves_the_film_to_the_painters tests/test_kit3d_2jan.py::test_a_taste_fault_left_after_the_mend_never_costs_the_film tests/test_kit3d_2jan.py::test_a_passing_error_waits_and_the_paper_that_was_paid_is_not_bought_twice tests/test_kitmend_2jan.py::test_the_writer_is_asked_three_rounds_and_then_the_code_strips_the_shot tests/test_kitgrow_2jan.py::test_a_story_with_an_unknown_place_gets_it_and_is_filmed tests/test_kitgrow_2jan.py::test_the_kits_own_checker_and_writer_know_the_grown_place tests/test_kitgrow_2jan.py::test_a_mend_is_not_starved_by_what_was_spent_before_it tests/test_kitgrow_2jan.py::test_machines_that_never_bring_the_stills_do_not_hold_the_film tests/test_kitgrow_2jan.py::test_while_the_stills_are_drawn_the_last_machine_wakes_the_film tests/test_kitgrow_2jan.py::test_the_open_credit_makes_the_waiting_stories_pieces_ahead_on_its_own_books tests/test_kitgrow_2jan.py::test_a_film_of_the_line_has_its_3d_paper_written_on_the_credit_and_its_stills_drawn tests/test_kitgrow_2jan.py::test_a_wonder_gets_its_empty_place 2>&1 | cut -c1-1500 | tail -700 > out/red.txt"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
