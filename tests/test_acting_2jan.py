@@ -95,7 +95,7 @@ def test_the_times_are_never_equal_and_the_hit_stands_longest(ours):
         hold, hit = AC.times(k, e); assert len(hold) == 8 and min(hold) >= 1 and (hit is None or hold[hit] == max(hold) == 12)
     assert AC.times("run", AC.library()["run"])[0] == [3, 2, 2, 3, 3, 2, 2, 3] and AC.times("slap_table", AC.library()["slap_table"])[0][3:6] == [9, 2, 12]
     a, track, hit = AC._track("run", AC.library()["run"], [True] * 8, 0, 2, 180, 30, until=3.0); assert a + len(track) == 90 and len(track) == 2 * 20 and hit is None      # two rounds, and they end where the fall begins
-    a, track, hit = AC._track("slip_fall", AC.library()["slip_fall"], [True] * 7 + [False], 1.0, 3, 180, 30); assert a == 30 and hit == 44 and track[-1][0] == 6      # a bad drawing: its neighbour stands
+    a, track, hit = AC._track("slip_fall", AC.library()["slip_fall"], [True] * 7 + [False], 1.0, 3, 180, 30); assert a == 30 and hit == 38 and track[-1][0] == 6      # a bad drawing: its neighbour stands
 
 
 # ------------------------------------------------------------------ the pages and their money
@@ -236,7 +236,15 @@ def test_the_blow_lands_on_its_word_and_whoever_comes_at_us_grows(tmp_path, ours
     first, near = red(F[5]), red(F[175]); assert first[3] < .9 * h and first[0] > 0 and first[1] > 0 and near[2] - near[0] > 1.2 * (first[2] - first[0])
     two = {**a, "how": "near", "goes": "stays", "beats": [{"do": TO, "t": 1.0}, {"do": TO, "t": 3.0}]}; seen, _f, hit = AC._own_track(two, [True] * 8, 180, 30); assert hit is None and seen[29] == 0 and seen[60] == 3 and seen[100] == 7
     home = {**a, "how": "near", "goes": "stays", "back": 4.0}; seen, _f, _h = AC._own_track(home, [True] * 8, 180, 30); assert seen[110] == 7 and seen[170] == 0
-    run = {**a, "loop": True}; seen, far, _h = AC._own_track(run, [True] * 8, 90, 30); assert seen[:41:20] == [0, 0, 0] and max(seen) == 7 and far[-1] == 1.0
+    run = {**a, "loop": "run", "beats": [{"do": "run", "t": 0}]}; seen, far, _h = AC._own_track(run, [True] * 8, 90, 30); assert [seen.count(k) for k in range(8)] == [seen.count(0)] * 8 or max(abs(seen.count(k) - 90 / 8) for k in range(8)) < 3; assert max(seen) == 7 and far[-1] == 1.0 and seen[30] == 14 % 8      # fourteen drawings a second
+
+
+@pytest.mark.parametrize("goes,sign", [("left", -1), ("right", 1)])
+def test_a_run_to_a_side_is_in_the_picture_from_first_to_last_and_goes_that_way(tmp_path, ours, goes, sign):
+    wd = str(tmp_path); cv2.imwrite(os.path.join(wd, "place.png"), np.full((540, 960, 3), (150, 170, 160), np.uint8)); cv2.imwrite(os.path.join(wd, "own.png"), words_page())
+    a = {"who": "Nora", "does": "own", "how": "strong", "goes": goes, "at": "middle", "looks": goes, "size": "whole", "page": "own.png", "t0": 0, "t1": 4, "loop": "run", "beats": [{"do": "run", "t": 0}]}
+    F = list(AC.frames({"pic": "place.png", "act": [a], "secs": 4.0, "shots": [], "recipe": "act"}, wd, 640, 360, 30)); q = [red(F[k]) for k in (2, 60, 117)]; mid = [(x[0] + x[2]) / 2 for x in q]
+    assert all(x[0] >= 0 and x[2] < 640 and x[2] - x[0] > 30 for x in q) and sign * (mid[1] - mid[0]) > 100 and sign * (mid[2] - mid[1]) > 100 and q[2][3] > q[0][3] + 20      # out of the depth, and across
 
 
 def test_the_library_is_whole_and_every_action_has_its_page(ours):

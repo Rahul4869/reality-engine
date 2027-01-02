@@ -654,7 +654,7 @@ _JUDGE_SYSTEM = (
 )
 _JUDGE_PROMPT = (
     "Judge Image A vs Image B on four looks:\n"
-    "1. people: same people as in our films (grown-up proportions, a jaw, a nose, small natural eyes)\n"
+    "1. people: same people as in our films (grown-up proportions, a jaw, a nose, eyes of natural size)\n"
     "2. deed: the deed read at one look\n"
     "3. depth: depth, light and glow\n"
     "4. hands_letters: hands and letters right\n"

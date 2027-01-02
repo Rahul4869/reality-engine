@@ -81,7 +81,7 @@ def test_every_sheet_and_every_proof_shows_the_one_look_and_the_old_pictures_are
     from whatifs import freemotion as FM, paintbuy as PB
     setting("PAINT_STYLE_PICTURE_ON", "TRUE")
     for sheet in ({"flow": "wide", "kind": "place"}, {"kind": "place"}, {"kind": "place", "moment": True}, {"kind": "figure"}, {"kind": "faces"}, {}): assert os.path.basename(PB.style_picture(sheet)) == "flow.jpg"
-    assert {n for n, _w in FM.PROOF_STILLS} == {"data/story/style/flow.jpg"} and not {"people.jpg", "place.jpg"} & set(os.listdir(PB.STYLE_DIR))
+    assert {n for n, _w in FM.PROOF_STILLS} == {"data/story/style/flow_until_2jan_0930.jpg"} and not {"people.jpg", "place.jpg"} & set(os.listdir(PB.STYLE_DIR))
 
 
 def test_a_kind_that_stands_only_with_the_plot_is_the_films_kind(tmp_path):

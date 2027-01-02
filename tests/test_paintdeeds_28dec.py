@@ -140,7 +140,7 @@ def test_a_close_up_fills_its_field_and_never_floats(tmp_path, monkeypatch):
     size, shift = PP._face_seat(pic, 0.7, [-0.2, 0], False); assert size == 0.7 and shift[0] == -0.2 and 0.5 + (low - 0.5) * size + shift[1] * 16 / 9 >= 1.02
     monkeypatch.setattr(PB, "_faces_fill", lambda: False); assert PP._face_seat(pic, 0.7, [0, 0], True) == (0.7, [0, 0]); assert not PB.cut(_busts(tmp_path / "b2.png"), faces, out_dir=str(tmp_path / "g"), fid="SCF1")["ok"]
     place = {"id": "p", "kind": "place", "of": "bay", "layout": "grid", "ground": "none", "look": "a bay", "fields": [{"name": n, "text": n} for n in "abcd"]}
-    assert "faces" not in PP.order(place) and "painted colour and light" in PP.order(place)      # 2 Jan 2027: the grown-up look's own words for the light
+    assert "faces" not in PP.order(place) and "flat muted colours" in PP.order(place)      # 2 Jan 2027: the grown-up look's own words for the light
 
 
 def test_a_thing_that_reaches_in_from_outside_is_taken_and_fades(tmp_path):
