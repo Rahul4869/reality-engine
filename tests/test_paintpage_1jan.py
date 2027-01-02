@@ -144,7 +144,7 @@ def test_a_film_of_six_costs_less_and_each_page_asks_its_own_price(setting):
 def test_a_no_is_asked_again_by_itself_after_a_week_and_a_yes_stands(setting, monkeypatch, word, n):
     """Nobody has to empty the cell: a week after a no the next film tries one page again."""
     setting("PAINT_SHEET_KIND", PB.FINE_KIND); setting("PAINT_PAGE_SAID", word.replace("{today}", core.iso(core.now_utc()))); scenes = [{"n": k, "t0": 5.0 * k} for k in range(40)]
-    monkeypatch.setattr(FP, "scene_sheets", lambda s, people, power=None, pages=(), after=0: [{"of": k} for k in pages]); pages = PG.lay(scenes, []); trial = [s for s in pages if s.get("trial")]; assert bool(trial) is (word.startswith("6 no") and n == 6) and PG.per() == (6 if "yes" in word else 4)
+    monkeypatch.setattr(FP, "scene_sheets", lambda s, people, power=None, pages=(), after=0, second=None: [{"of": k} for k in pages]); pages = PG.lay(scenes, []); trial = [s for s in pages if s.get("trial")]; assert bool(trial) is (word.startswith("6 no") and n == 6) and PG.per() == (6 if "yes" in word else 4)
 
 
 @pytest.mark.parametrize("said, layout", [("6 yes SC1 {today}", "page6"), ("6 no SC1 {today}", "grid")])
