@@ -1566,6 +1566,10 @@ def _release(sid, path, cov, now):
     if not any(str(r.get("native_id") or "").strip() for r in records(sid)):        # LIST D (D2): nothing of it is out yet - the release rule is asked NOW, by every path
         why = rule(sid)                                                    # (a Short already up somewhere went out under the rule: finishing it sends no new Short)
         if why: _refuse(sid, why, now, word=str(row.get("checks") or "").strip().lower().startswith(WORD)); return {"id": sid, "refused": why, "states": {}}
+    from whatifs import handback as HB, publicdoor as DOOR, shorts2 as SH
+    if not HB.program() and not _out(recs.get("youtube")) and not DOOR.hand_vid(sid) and not str(row.get("yt_id") or "").strip():      # 2 Jan 2027: whoever would upload and may not hands over, whatever kind it is and whoever let it out (a tap of his, the queue, a hand-over): its card comes with the film judge's yes (shorts2.hand_cards)
+        st.update("Specials", "id", sid, {"status": SH.HAND_WAITS}); log(f"Short {sid}: a person puts it up, no program uploads", "INFO", sid)
+        return {"id": sid, "waiting": "a person puts it up: its card comes when the film judge has passed it", "states": {}}
     queue(sid, now)
     if not LA.uploads_open():
         st.update("Specials", "id", sid, {"status": "UPLOAD_WAITING (uploads are not confirmed open)"})
@@ -2196,7 +2200,8 @@ def settle(now=None):
         try:
             if _busy(recs.values(), now): continue                                       # another run is sending it now: left alone for SENDING_H
             if any(r.get("state") in (QUEUED, RETRY, SENDING) for r in recs.values()):      # an old SENDING: its run died - looked for on the channel, then sent (_look_for)
-                if LA.uploads_open():
+                from whatifs import handback as HB
+                if LA.uploads_open() or not HB.program():      # (no upload by program: it goes to the person's card, which asks no open door)
                     k = _kind(row)
                     if k in held and _behind(sid, row, recs, held, now): continue
                     short(sid, now=now); done.append(sid)
