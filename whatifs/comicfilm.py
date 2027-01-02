@@ -1943,6 +1943,16 @@ def _duck_bed(path, voice_path, clock=None, blows=()):
     sf.write(path, bed.astype(np.float32), rb)
 
 
+def _still_bed(path, stretches):
+    """Music and room tone go down by HUSH_DB in these stretches of the bed at path, in place: round the greatest line and before the greatest strike. On every road and with every cell; no stretch = untouched."""
+    if not stretches: return
+    import numpy as np, soundfile as sf
+    from whatifs import stagesound as SO
+    y, r = sf.read(path, dtype="float64", always_2d=True); t = np.arange(len(y)) / r; g = np.zeros(len(y))
+    for a, b in stretches: g = np.maximum(g, np.interp(t, [float(a) - .08, float(a), float(b), float(b) + SO.BACK_S], [0.0, SO.HUSH_DB, SO.HUSH_DB, 0.0]))
+    sf.write(path, (y * 10 ** (-g / 20)[:, None]).astype(np.float32), r)
+
+
 def plan_clock(lines):
     """The clock before there is a voice, laid as the voice will be (rests): its holds, its silent lines and the times a paper carries; the words at comicwrite.WPS, a quarter of a second between two lines."""
     from whatifs import comicwrite as CW
@@ -2044,7 +2054,7 @@ def bed(script, clock, total, fid, path, rate):
     mood, mood_db = SC.one_mood(script, clock, total, MOOD.get(str((script.get("plan") or {}).get("palette") or ""), ""))
     from whatifs import paintfilm as PF
     if PF.is_painted(script):      # a painted film: the shots' hits go where the stage's deeds go (apart, lifted over the mix in sound), its rooms and music as a stage film's
-        from whatifs import paintfilm as PF2, stagesound as SO
+        from whatifs import breath as BR, paintfilm as PF2, stagesound as SO
         n = max(2, int(total * SS._SR))
         sp = CS.spans(script["rows"], clock, FPS) if script.get("rows") else []
         try:
@@ -2052,7 +2062,7 @@ def bed(script, clock, total, fid, path, rate):
         except Exception as e:
             log(f"comic film {fid}: its rooms were not laid ({scrub(e)[:100]})", "WARN", fid); room_wave = np.zeros(n); SO.SILENT_PLACES.clear(); SOUNDS_LACKED.setdefault(fid, set()).add("the places' own sound")
         if SO.SILENT_PLACES: SOUNDS_LACKED.setdefault(fid, set()).update(f"the place: {w[:40]}" for w in SO.SILENT_PLACES); SO.SILENT_PLACES.clear()
-        holds = [*PF2.breaths(script, {"clock": clock, "seconds": total}), *(clock.get("still") or [])]      # where the picture holds, and the quiet round the greatest line; taken before the paper is mended below
+        holds = PF2.breaths(script, {"clock": clock, "seconds": total})      # where the picture holds, taken before the paper is mended below
         heard = EYE.effects(script, [{"t": float(t), "name": name, "gain": 1.0} for t, name in PF2.hits(script, {"clock": clock, "seconds": total})])      # the stranger's sound mends
         for h in heard:      # a sound we have no recording of is played by the nearest of its family: no strong deed is silent
             if (near := SO.nearest(h["name"])) and near != h["name"]: SOUNDS_LACKED.setdefault(fid, set()).add(f"{str(h['name'])[:40]} (played by {near})"); h["name"] = near
@@ -2065,6 +2075,8 @@ def bed(script, clock, total, fid, path, rate):
             y = np.array(music(mood, n, fid), dtype=np.float64)[:n] * 10 ** (mood_db / 20); y = np.pad(y, (0, n - len(y))); laid = []
         y, heard, room_wave = SC.rests(script, clock, total, fid, y, heard, room_wave, [strike[0]] if strike else [])      # a funny place has no music (PLAY_MUSIC_ON)
         SO.LAST.update(notes=[], plan=[], laid=[], left_out=[], blows=[], hush=None, quiet_before=[])
+        told = script if SO.moments(script) else dict(script, moments=[m] if (m := SO.told_moment(script, clock, heard)) else [])
+        if top := SO.deep_strike(told, clock, heard): SO.LAST["still"] = [[top[0] - BR.GREAT_STILL_S, top[0]]]      # the music is out just before the greatest strike, scored film or not
         plan = []
         if strike:
             t, eff, k = strike
@@ -2177,8 +2189,9 @@ def sound(p, script, v, wd, under=0.0, reader=None):
     from whatifs import stagesound as SO, breath as BR; new = BR.new_sound(); orders = set((v.get("clock") or {}).get("great_words") or ()) if new else set()
     extra, chk, laid, out = {**{k: -SO.GREAT_WORD_UP_DB for k in orders}, **(EYE.ducks(script, v) or {})} or 0.0, None, [], at("film.mp4"); SOUNDS_LACKED.pop(p["id"], None); more, before = {}, None
     for _try in range(2):
-        SO.LAST["alone"] = []
+        SO.LAST.update(alone=[], still=[])
         laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); _duck_bed(at("bed.wav"), at("voice.wav"), v["clock"] if new else None, SO.LAST.get("blows") or ())
+        _still_bed(at("bed.wav"), [*(v["clock"].get("still") or []), *SO.LAST.get("still", [])])
         if orders: SO.word_rooms(spoken, v["units"], orders)
         for b in SO.LAST.get("blows") or (): b.update({"more": more[b["t"]]} if more.get(b["t"]) else {})
         AB.mix(at("bed.wav"), spoken, at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under, spans=v["units"], extra_db=extra,
