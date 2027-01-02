@@ -474,9 +474,15 @@ def _held(p, script, v, wd, made, left):
 
 
 def _go_without(p, script, v, wd, bad):
-    """The third day: the view with the fault is not shown, the moving view beside it tells its words (paintalive.drop). Where none can, or nothing is painted, the film stays private."""
-    from whatifs import paintalive as PA, paintfilm as PF, setfilm as SF
+    """The third day: the view with the fault is not shown, the moving view beside it tells its words (paintalive.drop; in a 3D film the shot beside it: kit3d.drop). Where none can, the film stays private."""
+    from whatifs import comicfilm as CF, kit3d as KT, paintalive as PA, paintfilm as PF, setfilm as SF
     made = None
+    if KT.is_kit(script) and (was := p["eye"].get("dropped")):      # its shot is out of the paper since an earlier job, which waited for the machines; the old paper come back = they could not draw it
+        if was == KT.mark_of(script): CF.scenes(p, script, v, wd); made = _sounded(p, script, v, wd); _done(p, script, v, bad); return made
+    elif KT.is_kit(script) and KT.drop(p, script, v, [m["second"] for m in bad]):
+        p["eye"]["dropped"] = KT.mark_of(script); CF._keep(p)
+        with open(os.path.join(wd, "script.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(script, f)
+        SF._store(p, "script", wd, ["script.json"]); CF.scenes(p, script, v, wd); made = _sounded(p, script, v, wd); _done(p, script, v, bad); return made
     if PF.is_painted(script) and PA.drop(script, v, [m["second"] for m in bad]):
         with open(os.path.join(wd, "script.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(script, f)
         SF._store(p, "script", wd, ["script.json"]); PF.film(p, script, v, wd); made = _sounded(p, script, v, wd)

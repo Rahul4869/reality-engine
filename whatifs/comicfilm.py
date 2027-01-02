@@ -2113,6 +2113,9 @@ def bed(script, clock, total, fid, path, rate):
             if (near := SO.nearest(h["name"])) and near != h["name"]: SOUNDS_LACKED.setdefault(fid, set()).add(f"{str(h['name'])[:40]} (played by {near})"); h["name"] = near
         if SC.on(script, total) and not SO.moments(script) and (m := SO.told_moment(script, clock, heard)): script = dict(script, moments=[m])
         strike = SO.deep_strike(script, clock, heard) if SC.on(script, total) else None      # RULES 39: the biggest deed is struck, and the music breaks out on it
+        own = PF2.strikes(script, {"clock": clock, "seconds": total}) if PF2 is KT else []      # the kit's own blows (own_sounds): told here by their seconds alone, no recording is laid for them
+        mine = next((t for t in own if strike and abs(t - strike[0]) <= 1.5), None)
+        if mine is not None: strike = (mine, strike[1], None)
         if SC.on(script, total):
             blow = (strike[0], *SO.hush_window(strike[0], SO.moments(script)[SO.deep_index(SO.moments(script), SO._lines_of(script))], True)) if strike else None
             y, laid = SC.wave(script, clock, total, fid, blow=blow); y = np.asarray(y, dtype=np.float64)[:n]; y = np.pad(y, (0, max(0, n - len(y)))); laid = list(laid or [])
@@ -2126,8 +2129,9 @@ def bed(script, clock, total, fid, path, rate):
         if strike:
             t, eff, k = strike
             if k is not None: heard = heard[:k] + heard[k + 1:]      # that hit is the blow: laid once, at the deed's force
-            SO.LAST["blows"].append({"t": round(t, 3), "name": eff, "deep": True, "pitch": 0, "under": 0.0, "gain": 1.0, "x": None, "build": False})
-            laid.append([round(t, 2), eff]); plan.append({"t": round(t, 3), "name": eff, "whence": "moment", "gain": SOUND_PEAK})
+            if mine is None:
+                SO.LAST["blows"].append({"t": round(t, 3), "name": eff, "deep": True, "pitch": 0, "under": 0.0, "gain": 1.0, "x": None, "build": False})
+                laid.append([round(t, 2), eff]); plan.append({"t": round(t, 3), "name": eff, "whence": "moment", "gain": SOUND_PEAK})
         y = EYE.music_bed(script, clock, y, fid, SS._SR, [h["t"] for h in heard])
         y = y * SO.gone([(a, b) for _i, a, b in clock.get("alone") or []], len(y), SS._SR)      # where a moment is put in no music plays; the place's air goes on
         for h in heard:
@@ -2143,13 +2147,13 @@ def bed(script, clock, total, fid, path, rate):
                 laid.append([round(t, 2), eff])
             plan.append({"t": round(t, 3), "name": eff, "whence": "hit", "gain": SOUND_PEAK * h["gain"]})
         SO.sized(SO.LAST["blows"], PF2.huge(script, {"clock": clock, "seconds": total}))
-        great = SO.great_blows(PF2.strikes(script, {"clock": clock, "seconds": total}), SO.LAST["blows"], _voice_gaps(clock, total))      # RULES 73: the picture strikes, and the sound is as large as what is hit
+        great = SO.great_blows([] if PF2 is KT else PF2.strikes(script, {"clock": clock, "seconds": total}), SO.LAST["blows"], _voice_gaps(clock, total))      # RULES 73: the picture strikes, and the sound is as large as what is hit
         struck = [b for b in SO.LAST["blows"] if b["t"] in great]      # the same blows where alone() lays them; the music breaks out on the deepest one (RULES 39): it has its own silence (score) and is not hushed here
         windows = []
         try:      # K43d: the blow alone
             windows = SO.alone(clock, SO.LAST["blows"])
         except Exception as e: log(f"comic film {fid}: no blow is left alone ({type(e).__name__}: {scrub(e)[:80]})", "WARN", fid)
-        great = sorted({b["t"] for b in struck})
+        great = sorted({b["t"] for b in struck} | set(own))
         quiet = None
         if great:      # job 117 lesson 2: before a great blow the music, the air and every other sound are gone, 0.5 to 1 s
             lens = [SO.quiet_before(x, _voice_gaps(clock, total, 0.0)) for x in great]; SO.LAST["quiet_before"] = [(x, q) for x, q in zip(great, lens)]
@@ -3915,8 +3919,8 @@ def make(p, wd, now, have=None):
         if (have.get("rec") or {}).get("stranger") != digest: have.pop("rec", None)      # stored once: the row's note says which bytes it holds
     if "rec" not in have or p.get("again"): SF._store(p, "rec", wd, ["comic.json", "script.json"], {"stranger": rec["stranger"]["digest"]} if isinstance(rec, dict) and rec.get("stranger") else None)      # small, and never cleared: paper_of
     _click_noted(p, rec, script, now)
-    from whatifs import flowplan as FPh
-    p["find_seen"] = PFm2.is_painted(script) and FPh.find_seen(p, script, v, at("film.mp4"))      # K46: never a promise that is false
+    from whatifs import flowplan as FPh, kit3d as KT0
+    p["find_seen"] = (PFm2.is_painted(script) or KT0.is_kit(script)) and FPh.find_seen(p, script, v, at("film.mp4"))      # K46: never a promise that is false
     SPL._row(REC, p["id"], now, json=SPL._js(dict(short_rec(p, rec, script), **{k: rec[k] for k in ("drawer", "painted") if rec.get(k)})))      # JOB K30 D: the sending side reads here whether it is painted (_first_painted), also when the door answers in a later job
     row = next((r for r in store().rows("Specials") if str(r.get("id")) == p["id"]), None)
     if not row:
