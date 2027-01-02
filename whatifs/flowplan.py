@@ -523,6 +523,12 @@ def clothed(made):
     return {**made, "scenes": dress(made["scenes"], made["people"])}, list(dict.fromkeys(doubts))
 
 
+CALLS = re.compile(r"\b(shout|yell|scream|roar|call|cry|cries|cried|bellow|howl|speak|spoke|whisper|answer)(?:s|ed|ing)?\b", re.I)
+OTHERS_VOICE = re.compile(r"(?:^|_)(?:dog|puppy|yap|cat|kitten|wolf|horse|bird|crow|crowd|group|kids|baby|child|panic)(?:_|$)")      # library sounds of a beast, a child or many
+def own_voice(name, said, seen):
+    """2 Jan 2027: may this sound be laid here? Where somebody calls or speaks and no beast, child or crowd is named, a beast's or a crowd's sound is no voice of theirs: the library's own man or woman, or the narrator's words alone."""
+    text = f"{said} {seen}"
+    return not (OTHERS_VOICE.search(str(name)) and CALLS.search(str(said))) or bool(CROWD.search(text) or re.search(rf"\b{CREATURE.pattern}\b", text, re.I) or re.search(r"\b(child|children|kids?|boys?|girls?|baby|babies)\b", text, re.I))
 CROWD = re.compile(r"\b(crowds?|everybody|everyone|people|villagers|passengers|onlookers)\b", re.I)      # it belongs to the place: nobody to ask about
 
 
@@ -673,7 +679,7 @@ def read(d, part, rows, clock, had=(), ask_again=False, spare=None, cast=()):
         hits = []
         for h in x.get("hits") or [] if isinstance(x.get("hits"), list) else []:
             at = _second(h.get("on"), spoken, 0, s) if isinstance(h, dict) and h.get("what") in sounds else None
-            if at is not None: hits.append({"t": round(s["t0"] + min(at, s["secs"] - .1), 2), "what": h["what"]})
+            if at is not None and own_voice(h["what"], " ".join(w for w, _t0 in spoken), " ".join([place, first, *(str(g.get("does")) for g in steps)])): hits.append({"t": round(s["t0"] + min(at, s["secs"] - .1), 2), "what": h["what"]})
         if lands and hits:
             from whatifs import stagesound as SO
             h = min(hits, key=lambda h: (not re.search(SO.BLOWS, h["what"]), bool(re.search(SO.MOUTHS, h["what"])), abs(h["t"] - s["t0"] - lands["at"]))); h["t"] = round(s["t0"] + lands["at"], 2)

@@ -490,6 +490,7 @@ def _grows(x):
     """A recording that builds: its last third is at least twice as strong as its first."""
     k = len(x) // 3; return k > 0 and float(np.mean(x[-k:] ** 2)) > 4 * float(np.mean(x[:k] ** 2))
 
+VOICED = r"roar|scream|shriek|cry|laugh|giggle|gasp|grunt|panic|pant|sigh|cough|bark|growl|whin|mew|meow|yap"      # somebody's own voice: never pitched into another's
 def _turns(blows):
     """{id of a hit: (recording, pitch)} for every second hit of one name in the order they are heard: the same recording never twice in a row for the same thing (a sister recording, else two half tones off)."""
     out, seen = {}, {}
@@ -497,7 +498,7 @@ def _turns(blows):
         k = seen[e["name"]] = seen.get(e["name"], -1) + 1
         if k % 2 and not e.get("deep"):
             sisters = _sisters_of(e["name"])
-            out[id(e)] = (sisters[k // 2 % len(sisters)], e.get("pitch", 0)) if sisters else (e["name"], e.get("pitch", 0) - 2.0)
+            out[id(e)] = (sisters[k // 2 % len(sisters)], e.get("pitch", 0)) if sisters else (e["name"], e.get("pitch", 0) - (0 if re.search(VOICED, str(e["name"])) else 2.0))
     return out
 
 RISER = "our_rise"                                 # Job 93: the build our own code makes (riser), never bought and never a recording
