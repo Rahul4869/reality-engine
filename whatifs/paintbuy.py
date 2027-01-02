@@ -1562,7 +1562,8 @@ def _check_moment(field_files, sheet, look, episode):
              + (" (the two who love may keep their lids)" if isinstance(sheet.get("grown"), list) else "") + "; true where no person's face shows.") if sheet.get("flow") else ""
     deed = (' Also answer "deed": one true or false for each picture, in order: is what it is meant to show really done in it, seen at one look, whole and unmistakable (whoever hangs has nothing under the feet and is seen '
             'to be held)? Only the deed counts here, never a colour or a small thing. And "missing": for each picture "", or in a few plain words what of it is not seen. And "eyeless": for each picture "", or in a few words who of its people turns the chest to us while the head shows no clear eye '
-            '(whoever the picture is meant to show from behind or with a hidden or faceless head is right so).') if meant and sheet.get("flow") in ("wide", "tall") else ""      # part N, in the same paid look
+            '(whoever the picture is meant to show from behind or with a hidden or faceless head is right so). And "cannot": for each picture "", or in a few words what stands in it that cannot be there and nobody meant: '
+            'windows, a wall or a pattern painted over a person, a visible joint where two walls or two pictures meet, half a thing that ends in nothing (an impossible thing it is meant to show is right so).') if meant and sheet.get("flow") in ("wide", "tall") else ""      # part N, in the same paid look
     from whatifs import scenerules as SR
     odd = SR.on() and sheet.get("flow") in ("wide", "tall"); deed += SR.LOOK if odd else ""
     held, beside = _beside(sheet, os.path.dirname(os.path.abspath(str(field_files[0]))) if field_files else ".") if on() else ([], "")
@@ -1611,6 +1612,10 @@ def _check_moment(field_files, sheet, look, episode):
     if got := [(i, " ".join(str(x).encode("ascii", "ignore").decode().split())[:60]) for i, x in enumerate(blind) if isinstance(x, str) and x.strip(" .-").lower() not in ("", "none", "no", "no one", "nobody", "nothing", "empty")]:
         had = dict(sheet.get("_deed") or []); had.update({i: "; ".join(x for x in (had.get(i), f"{w}: the face is seen from the side, brow and eye both clear") if x) for i, w in got}); sheet["_deed"] = sorted(had.items())
     from whatifs import paintpage as PG
+    stray = ans.get("cannot") if deed and isinstance(ans.get("cannot"), list) and len(ans["cannot"]) == n else []      # 2 Jan 2027: what cannot be there goes the way of a missing prop: to the mending page, never a whole page again; where there is none, a note
+    if got := [(i, " ".join(str(x).encode("ascii", "ignore").decode().split())[:80]) for i, x in enumerate(stray) if isinstance(x, str) and x.strip(" .-").lower() not in ("", "none", "no", "nothing", "empty")]:
+        if PG.mends(sheet) or sheet.get("mends"): had = dict(sheet.get("_deed") or []); had.update({i: "; ".join(x for x in (had.get(i), f"{w}: this cannot be there, every wall, person and thing is whole and one") if x) for i, w in got}); sheet["_deed"] = sorted(had.items())
+        else: log(f"painted sheet {_sid(sheet)}: what cannot be there, a note: " + "; ".join(f"{i + 1} ({w})" for i, w in got)[:200], "WARN", episode or "")
     if not ans["ok"] and deed and bad and all(x is False for x in bad):      # 2 Jan 2027: what its words call broken or gone counts, though its list names none (what is only missing keeps the page, below)
         hit = _wrong_by_words(ans.get("fault"), ans["missing"] if isinstance(ans.get("missing"), list) else [], beings, n)
         if hit: bad = [i in hit for i in range(n)]
