@@ -342,3 +342,29 @@ def test_who_lands_touches_the_ground_and_a_scrap_beside_him_is_no_part_of_him(o
     from whatifs import inkpage as IP
     im = words_page(); H, W = im.shape[:2]; im2 = im.copy(); im2[H // 2 - 60:H // 2 - 48, 30:42] = (235, 235, 235); assert (IP.drawings(im2)[0][0][:, :, 3] > 127).sum() == (IP.drawings(im)[0][0][:, :, 3] > 127).sum()
     c = np.zeros((400, 400, 4), np.uint8); c[100:355, 150:250] = 255; assert abs(AC._low(AC._touching(c))[1]) < .004; c[300:, :, 3] = 0; assert AC._low(AC._touching(c))[1] > .1      # who leaps stays in the air
+
+
+def test_a_whole_film_from_the_directors_answer_to_the_played_scenes(tmp_path, monkeypatch, setting):
+    """One walk: the facts are compared before a picture is paid, all findings go in one list into the one reading, what he leaves is set right by code, the pages are bought once and the scenes are played."""
+    from tests import test_flowplan_30dec as TF
+    from whatifs import flowplan as FP, paintfilm as PF, sellers as SL, supervisor as SUP
+    asked = []
+    def ask(role, prompt, step="", **k):
+        asked.append((step, prompt))
+        if step == SUP.STEP: return {"scenes": []}
+        d = TF.answer(prompt); name = d["people"][0]["name"]
+        for q, s in enumerate(d["scenes"]):
+            s.update(place="a wide hall", cam="from the front", view="whole bodies, from low down", who=[name], at={name: ["far left" if q == 1 else "middle", "standing", "", "us"]} if q < 2 else {})
+            if not q: s["facts"] = {"is": "a wide hall", "size": "thirty metres", "left": "a grey wall", "right": "tall windows", "far": "a door", "near": "the floor", "hour": "noon", "light": "the windows"}
+            if q in (1, 3): s["acts"] = [{"who": name, "how": "strong", "goes": "stays", "from": "standing, the arm drawn back", "to": "the arm swings round", "like": "none"}]
+        return d
+    p, script, v, wd, bought = TF.film(tmp_path, monkeypatch, setting, ask); [setting(k, x) for k, x in {"ACTING_ON": "TRUE", "MOVERS": "own", "OWN_MOVE_ON": "TRUE", "SCRIPT_SUPERVISOR_ON": "TRUE"}.items()]; assert AC.on() and SUP.on(); buy = SL.buy
+    def painted(kind, text, ep, path, refs=(), **k):
+        got = buy(kind, text, ep, path, refs, **k)
+        if "act_" in os.path.basename(path): cv2.imwrite(path, words_page())
+        return got
+    monkeypatch.setattr(SL, "buy", painted); PF.prepare(p, script, v, wd); read = [x for s, x in asked if s == SUP.STEP]; flow = FP.of(script); acts = [sh for sh in script["painted"]["sheets"] if sh.get("flow") == "act"]
+    assert len(read) == 1 and any("far left" in x and "scene 1" in x for x in read[0].splitlines()), [s for s, _x in asked]
+    assert len({v["spot"] for s in flow["scenes"] for v in (s.get("at") or {}).values()}) == 1, [s.get("at") for s in flow["scenes"]]
+    assert acts and all(sh["ready"] for sh in acts) and [s["n"] for s in flow["scenes"] if s.get("stage")] and len([b for b in bought if "act_" in os.path.basename(b.get("file") or b.get("path") or "")]) in (0, len(acts))
+    n = len(asked), len(bought); PF.prepare(p, script, v, wd); assert (len(asked), len(bought)) == n      # nothing is asked or bought twice

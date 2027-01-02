@@ -349,6 +349,16 @@ def things(scenes, words, P):
     return out, need
 
 
+def angles(scenes):
+    """The same place from the same side with everybody in the same pose a third time in the film, however far apart: it is come back to by a nearer picture of the one new thing."""
+    seen, out = {}, []
+    for s in scenes:
+        if not here(s) or not s.get("at") or s.get("like") or s.get("cam") in (None, "", "near") or s.get("acts") or "wonder" in (s.get("event") or {}).get("name", "") or re.search(r"\b(near|close|face|knees up)\b", f"{s.get('view')}", re.I): continue
+        k = (here(s), s["cam"], tuple(sorted((n, v.get("spot"), v.get("body")) for n, v in s["at"].items()))); seen.setdefault(k, []).append(s["n"])
+        if len(seen[k]) > 2: out.append((s["n"], "angle", f"this place is seen {s['cam']} with everybody in the same pose for the {len(seen[k])}th time (scenes {', '.join(map(str, seen[k][:-1]))}): come back by a nearer picture of the one new thing, a hand, a wound, a face"))
+    return out
+
+
 def findings(made, rows, clock):
     """All that does not fit together in the whole film, in one list: [(scene, kind, sentence)]."""
     from whatifs import flowplan as FP
@@ -360,7 +370,7 @@ def findings(made, rows, clock):
         out += against(s, P.get(k) or {}, words[s["n"]], hour.get(k, ""), people, floor.get(k, "")) + posed(s, people) + aimed(s, people)
         if f := [m[0] for m in FLOOR.finditer(words[s["n"]])]: floor[k] = " ".join([floor.get(k, ""), *f])
         before = (k, hour.get(k, ""))
-    out += events(scenes, words); marks(scenes); out += things(scenes, words, P)[0]
+    out += events(scenes, words); marks(scenes); out += things(scenes, words, P)[0] + angles(scenes)
     seen = set(); return [x for x in sorted(out, key=lambda x: x[0]) if not (x in seen or seen.add(x))][:MOST]
 
 
@@ -407,7 +417,7 @@ def settled(made, rows, clock, log=None):
     by = {s["n"]: s for s in made["scenes"]}; near, P = [], plans(made["scenes"])
     for n, kind, _text in left:
         s = by[n]
-        if kind in ("spot", "body", "hands", "cam", "way", "aim", "who") and n not in near:
+        if kind in ("spot", "body", "hands", "cam", "way", "aim", "who", "angle") and s.get("who") and n not in near:
             near.append(n); s["cam"] = "near"; s["view"] = NEAR_VIEW; s["taken_near"] = True
             if any(a.get("how") != "near" for a in s.get("acts") or []): s.pop("acts", None); s.pop("empty", None)
             k = made["scenes"].index(s); was = made["scenes"][k - 1]
