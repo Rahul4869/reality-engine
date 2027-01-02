@@ -368,3 +368,11 @@ def test_a_whole_film_from_the_directors_answer_to_the_played_scenes(tmp_path, m
     assert len({v["spot"] for s in flow["scenes"] for v in (s.get("at") or {}).values()}) == 1, [s.get("at") for s in flow["scenes"]]
     assert acts and all(sh["ready"] for sh in acts) and [s["n"] for s in flow["scenes"] if s.get("stage")] and len([b for b in bought if "act_" in os.path.basename(b.get("file") or b.get("path") or "")]) in (0, len(acts))
     n = len(asked), len(bought); PF.prepare(p, script, v, wd); assert (len(asked), len(bought)) == n      # nothing is asked or bought twice
+
+
+def test_while_the_first_page_waits_to_be_looked_at_only_its_own_action_pages_are_bought(setting):
+    from whatifs import paintfilm as PF
+    act = lambda k, **x: {"id": f"act_{k:02d}", "flow": "act", **x}; page = lambda k, *plays: {"id": f"flow_{k:02d}", "flow": "wide", **({"plays": list(plays)} if plays else {})}
+    film = [{"id": "cast_1", "flow": "cast"}, act(1), act(2), act(3, ready=True), act(4), page(1, "act_01"), page(2, "act_01", "act_02", "act_03"), page(3, "act_04")]
+    setting("PAINT_HOLD_FIRST", "TRUE"); assert PF._behind_first({"id": "F"}, film) == {"flow_02", "flow_03", "act_02", "act_04"} and PF._behind_first({"id": "F"}, film, ["act_04"]) == {"flow_02", "flow_03", "act_02"}
+    assert PF._behind_first({"id": "F"}, film[:2] + [page(1, "act_01")]) == set(); setting("PAINT_HOLD_FIRST", "FALSE"); assert PF._behind_first({"id": "F"}, film) == set()

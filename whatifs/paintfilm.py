@@ -977,7 +977,9 @@ def _behind_first(p, sheets, lost=()):
     except Exception: return set()
     if w.upper() != "TRUE" and w != str(p.get("id")): return set()
     pages = [str(s.get("id")) for s in sheets if isinstance(s, dict) and s.get("flow") == "wide" and str(s.get("id") or "").startswith("flow_") and str(s.get("id")) not in lost]
-    return set(pages[1:])
+    first = next((s for s in sheets if isinstance(s, dict) and pages and str(s.get("id")) == pages[0]), {})
+    acts = {str(s.get("id")) for s in sheets if isinstance(s, dict) and s.get("flow") == "act" and not s.get("ready") and str(s.get("id")) not in lost} if len(pages) > 1 else set()
+    return set(pages[1:]) | (acts - set(first.get("plays") or ()))      # of the action pages only those the first page of scenes is played from
 
 
 def prepare(p, script, v, wd, ask=None, buy=None, look=None):
