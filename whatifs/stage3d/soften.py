@@ -1,9 +1,10 @@
-"""A NAME THE KIT DOES NOT KNOW NEVER STOPS A PIECE, AND NOTHING LEFT OUT CRASHES IT.
-soften(paper, lists) gives (the paper as it will be drawn, the lines that say what was changed). The nearest known name is taken by the fixed table below, a missing place to stand,
-partner or target gets a plain default. One line says each, so that it is built for the next film:
-    KITNAME {"kind": "deed", "asked": "somersault", "used": "scramble", "shot": 3}
-    KITDEFAULT {"what": "at", "who": "bo", "used": "room_mid", "shot": 1}
-The paper given in is not touched. The same paper gives the same answer on every machine."""
+"""A name the 3D kit does not know never stops a piece, and nothing left out of a paper crashes it (used by whatifs/stage3d and whatifs/kit3d.py). See docs/CURRENT/SYSTEM.md."""
+# A NAME THE KIT DOES NOT KNOW NEVER STOPS A PIECE, AND NOTHING LEFT OUT CRASHES IT.
+# soften(paper, lists) gives (the paper as it will be drawn, the lines that say what was changed). The nearest known name is taken by the fixed table below, a missing place to stand,
+# partner or target gets a plain default. One line says each, so that it is built for the next film:
+#     KITNAME {"kind": "deed", "asked": "somersault", "used": "scramble", "shot": 3}
+#     KITDEFAULT {"what": "at", "who": "bo", "used": "room_mid", "shot": 1}
+# The paper given in is not touched. The same paper gives the same answer on every machine.
 import copy, difflib, json, re
 
 # kind -> [(words looked for in the unknown name, what is taken)]; the first row that matches and whose name the kit has

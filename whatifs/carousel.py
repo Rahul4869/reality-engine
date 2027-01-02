@@ -179,6 +179,9 @@ def _story_send(row, now):
     if MK.dead(MK.PAGE, platform=where): return
     def mark(status, mid=""): st.update("Carousels", "episode_id", key, {"status": status, "ig_id": str(mid), "ts": iso(now)})
     if FAKE: mark("POSTED", f"FAKE_{where.upper()}"); return
+    from whatifs import publicdoor as DOOR
+    ok, why = DOOR.may_go_public(fid, "R11", None, "bait", now)      # asked again right before the send: the door stands in the function that posts
+    if not ok: log(f"picture post of {fid} not sent: {why}", "WARN", fid); return
     import requests
     opened = []
     try:
