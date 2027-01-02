@@ -6,7 +6,7 @@ import difflib, json, math, os, re, sys
 MAXSHOT, IDLE, SAME, WISH = 4.6, 2.0, (3, 10), 250          # seconds, seconds, (how often, within how many shots), characters
 RUN, SLIDE = 5.7, 5.2                                        # metres a second; metres he slides after he is hit
 DEFAULT = {'walk': 1.3, 'walk_open_hands': 0.9, 'crawl': 0.55, 'scramble': 2.6, 'run': RUN, 'push_boat': 1.8}
-TOP = {'title', 'old', 'place', 'cast', 'groups', 'things', 'shots'}; SHOT = {'n', 'from', 'to', 'who', 'cam', 'leap', 'things', 'light', 'in'}; WHO = {'at', 'as', 'do', 'look', 'face'}; CAM = {'move', 'on', 'size', 'side', 'high', 'tally'}; THING = {'is', 'of', 'on', 'at', 'since', 'until', 'n', 'yaw', 'lying'}
+TOP = {'title', 'old', 'place', 'cast', 'groups', 'things', 'shots', 'grown', 'climate'}; SHOT = {'n', 'from', 'to', 'who', 'cam', 'leap', 'things', 'light', 'in'}; AIR = ('float', 'hang', 'swim', 'fall'); WHO = {'at', 'as', 'do', 'look', 'face', 'scale', 'lift'}; CAM = {'move', 'on', 'size', 'side', 'high', 'tally'}; THING = {'is', 'of', 'on', 'at', 'since', 'until', 'n', 'yaw', 'lying'}
 norm = lambda s: re.sub(r'[^a-z0-9]', '', str(s).lower()); ls = lambda v: v if isinstance(v, list) else [v]; num = lambda v, k: v[min(k, len(v) - 1)] if isinstance(v, list) else v
 class NoWord(Exception): pass
 
@@ -90,7 +90,7 @@ def check(P, WORDS, L):
                     elif not sp: name('spot', w['at'], spots(pl), w1); new = None
                     else:
                         st = w.get('as', sp['fits'][0]); new = dict(at=sp['at'], stance=st, pl=pl, spot=w['at'])
-                        if st not in sp['fits']: E.append('%s: the spot "%s" does not allow "%s", only: %s.' % (w1, w['at'], st, ', '.join(sp['fits'])))
+                        if st not in sp['fits'] and st not in AIR: E.append('%s: the spot "%s" does not allow "%s", only: %s.' % (w1, w['at'], st, ', '.join(sp['fits'])))
                     if m in now and new:
                         q = where(now[m], a); d = math.dist(q, new['at']) if q and not now[m].get('frame') else 0
                         if d > 0.7 or now[m]['pl'] != pl: E.append('%s: stands at "%s" without a leap, but his last deed left him %s. Let him go there by a deed, or write "leap":{"%s":"later"}.' % (w1, w['at'], 'in another place' if now[m]['pl'] != pl else '%.0f m away' % max(1, d), m))
