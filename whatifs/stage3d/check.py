@@ -11,10 +11,10 @@ norm = lambda s: re.sub(r'[^a-z0-9]', '', str(s).lower()); ls = lambda v: v if i
 class NoWord(Exception): pass
 
 def check(P, WORDS, L):
-    E, N = [], []; WT = [(w[0], norm(w[1])) for w in WORDS]
+    E, N = [], []; WT = [(w[0], x) for w in WORDS for x in map(norm, re.split(r'[\s-]+', str(w[1]))) if x]
     near = lambda n, pool: (lambda c: ' Do you mean "%s"?' % c[0] if c else ' There is: %s.' % ', '.join(list(pool)[:14]))(difflib.get_close_matches(str(n), list(pool), 1, 0.6))
     def when(x, base, frm):
-        m = re.match(r'^(.*?)\s*([+-]\d*\.?\d+)?$', str(x).strip()); ph = [q for q in map(norm, m[1].split()) if q]; d = float(m[2] or 0)
+        m = re.match(r'^(.*?)\s*([+-]\d*\.?\d+)?$', str(x).strip()); ph = [q for q in map(norm, re.split(r'[\s-]+', m[1])) if q]; d = float(m[2] or 0)
         if not ph: return base + d
         for i in range(len(WT) - len(ph) + 1):
             if WT[i][0] + d > frm and all(WT[i + j][1] == q for j, q in enumerate(ph)): return WT[i][0] + d
