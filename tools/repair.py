@@ -48,6 +48,7 @@ PROTECTED = ("whatifs/acting.py", "whatifs/calls.py", "whatifs/recipes.py", "wha
              "whatifs/telling.py", "whatifs/flowplan.py",
              # 1 Jan 2027, found by the wide run: each of today's files that asks, buys, prices or judges (test_job63_repairs computes it from PAYS): the repairer never lets one of them go live by itself
              "whatifs/beforevoice.py", "whatifs/coverquiet.py", "whatifs/falbill.py", "whatifs/filmteaser.py", "whatifs/handfilm.py", "whatifs/nextpaper.py", "whatifs/ownmove.py", "whatifs/scenemend.py", "whatifs/shotjump.py", "whatifs/voiceear.py", "whatifs/wholemove.py", "whatifs/whowatches.py", "whatifs/worse.py",
+             "whatifs/kit3d.py", "whatifs/kitgrow.py",      # 2 Jan 2027: the 3D road asks a paid writer and a paid eye; the counter and the stops stand in them, and no repair of them goes in by itself
              "whatifs/filefix.py", "whatifs/newpainter.py",      # the last update: the one reads the finished file's judge, the other asks and prices a new painter
              "whatifs/flagged.py",      # a passage the voice would not say: it asks the writer for other words
              "whatifs/finish.py",      # the finishing look: it runs on the paid machines beside the drawing (test_job63_repairs computes it from PAYS)
