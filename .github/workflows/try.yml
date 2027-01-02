@@ -1,0 +1,43 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "node kit3d/draw.mjs out=w scene=scene_moves2 w=480 h=480 procs=3 shadow=1024 limit=420 at=0,4,9,13,17,22,26,31,35,39,44,48,300,305,310,314,319,324,329,333,338,343,348,353,600,605,611,616,621,627,632,637,643,648,653,659,900,904,909,913,917,922,926,931,935,939,944,948,1200,1204,1209,1213,1217,1222,1226,1231,1235,1239,1244,1248,1500,1509,1519,1528,1537,1546,1556,1565,1574,1583,1593,1602,1800,1809,1819,1828,1837,1846,1856,1865,1874,1883,1893,1902,2100,2104,2108,2112,2116,2120,2125,2129,2133,2137,2141,2145,2400,2404,2408,2412,2416,2420,2425,2429,2433,2437,2441,2445,2700,2707,2714,2720,2727,2734,2741,2748,2755,2761,2768,2775,3000,3007,3014,3021,3028,3035,3043,3050,3057,3064,3071,3078,3300,3304,3309,3313,3317,3322,3326,3331,3335,3339,3344,3348,3600,3605,3610,3615,3620,3625,3629,3634,3639,3644,3649,3654,3900,3909,3918,3927,3937,3946,3955,3964,3973,3982,3991,4001,4200,4214,4229,4243,4257,4272,4286,4300,4315,4329,4343,4358,4500,4506,4511,4517,4522,4528,4533,4539,4544,4550,4555,4561,4800,4808,4816,4824,4832,4840,4847,4855,4863,4871,4879,4887 ; python - <<< \"import glob,subprocess as s;F=sorted(glob.glob('w/f*.jpg'));[s.run(['python','kit3d/sheet.py','out/s%02d.jpg'%(i//24),'6','320',*F[i:i+24]]) for i in range(0,len(F),24)]\""
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
