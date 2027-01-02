@@ -389,9 +389,10 @@ def _far_first(P):
     return SAME.order_papers(sorted(P, key=lambda d: 0 if not _world(d) or _world(d) not in near else 2 if _world(d) == near[0] else 1))      # K80: ... and one that runs like a film before it waits behind those that do not
 
 def _next_of(P):
-    """The first of these films of the line whose world is not that of the last film begun (a film lost between them brings two of one world together); all are: the first."""
-    last = _worlds_before()[1][:1]
-    return next((d for d in P if not _world(d) or _world(d) not in last), P[0] if P else None)
+    """The first of these films of the line whose world is not that of the last film begun (a film lost between them brings two of one world together); all are: the first.
+    2 Jan 2027: first asked of the last TWO begun: two are in the making at once (COMIC_OPEN_MOST), and the elder may come out after the younger (a week without the machine)."""
+    had = _worlds_before()[1]
+    return next((d for n in (2, 1) for d in P if not _world(d) or _world(d) not in had[:n]), P[0] if P else None)
 
 def line_most(now):
     """So many films stand in the line: COMIC_LINE, more while a free Claude credit is open (COMIC_LINE_CREDIT): what directs them then costs nothing."""
