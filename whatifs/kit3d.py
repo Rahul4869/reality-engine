@@ -1130,6 +1130,7 @@ def mend(p, script, ev, wd, ask=None):
     bad = list(dict.fromkeys(bad))[:12]
     if not bad: return under
     if not _room(p): log(f"comic film {p['id']}: its 3D shots stand as they are: the machines were asked {_ever(p)} times for it, {EVER} are the most", "WARN", p["id"]); return under
+    had = script.get("kit3d_was")
     try:
         new = _ask_mend(p, script, v, paper, bad, ask or CW._door)
         _code(p, new, words_of(v), float(v["seconds"]))
@@ -1140,6 +1141,10 @@ def mend(p, script, ev, wd, ask=None):
         from whatifs import models as M
         from whatifs.core import GoogleSignInDead
         if isinstance(x, (GoogleSignInDead, M.BatchLater, CW.Away)): raise
+        if script["kit3d"] is not paper:      # the new shots were not kept: the machines would read the old ones while this job waits for the new
+            script.update(kit3d=paper, kit3d_was=had)
+            if had is None: script.pop("kit3d_was")
+            _dump(os.path.join(wd, "script.json"), script)
         log(f"comic film {p['id']}: its 3D shots stand as they are ({scrub(x)[:200]})", "WARN", p["id"])
     return under
 

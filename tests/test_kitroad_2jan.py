@@ -24,6 +24,12 @@ def test_a_job_killed_right_after_the_new_shots_are_kept_never_takes_the_old_fil
     with pytest.raises(KeyboardInterrupt): KT.mend(drawn.p, _kitfilm(), {"mend": [{"second": 36.0, "why": "dark"}]}, drawn.job)
     assert seen == [("script", -1)]
 
+def test_new_shots_that_could_not_be_kept_are_not_waited_for(drawn, monkeypatch):
+    """The store failed: the log said the film stands, and the job went on with the new shots while the machines read the old ones."""
+    def store(*a, **k): raise OSError("the store is away")
+    monkeypatch.setattr(SF, "_store", store); s = _kitfilm(); KT.mend(drawn.p, s, {"mend": [{"second": 36.0, "why": "dark"}]}, drawn.job)
+    assert s["kit3d"] == PAPER and "kit3d_was" not in s and json.load(open(os.path.join(drawn.job, "script.json"), encoding="utf-8"))["kit3d"] == PAPER
+
 def _kept_film(drawn):
     for n in ("film.mp4", "comic.json"): open(os.path.join(drawn.job, n), "w").write("{}")
     SF._store(drawn.p, "film", drawn.job, ["film.mp4", "comic.json"], {"missed": [], "of": CF._of(drawn.p)})
