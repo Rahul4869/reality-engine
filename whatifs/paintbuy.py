@@ -274,7 +274,7 @@ def _fine_fits(p, inr, cover):
     if not isinstance(p.get("sheets_left"), int): return False
     from whatifs import costguard as CG
     planned = next((float(x["inr"]) for x in CG.paid_steps("long", seconds=sec, pictures=CF.pictures_most(p), half=CF.half_picture_on(p)) if x["key"] == "painted_sheets"), 0.0)
-    rest = CF._painter_rest(p, sec, gate=True) - planned + 1.2 * p["sheets_left"] * (sheet_inr() * g + STR.look_inr()) + STR.look_inr() + FINE_COVERS * max(0.0, inr - CF.picture_inr() * (0.5 if CF.half_picture_on(p) else 1.0)) + great_kept_inr()
+    rest = CF._painter_rest(p, sec, gate=True) - planned + 1.2 * p["sheets_left"] * (sheet_inr() * g + STR.page_look_inr()) + STR.page_look_inr() + FINE_COVERS * max(0.0, inr - CF.picture_inr() * (0.5 if CF.half_picture_on(p) else 1.0)) + great_kept_inr()
     return CF._had(p["id"]) + inr + rest <= CF.stop(p, "pictures") + 1e-9
 
 
@@ -1320,7 +1320,8 @@ def _ask(look, system, prompt, images, episode):
         return None
     from whatifs import models as M
     try:
-        with M.cost_as(M.FLEX_COUNTED): return M.ask_vision(system, prompt, images, episode=episode or None)
+        from whatifs import sidebyside as SB
+        with SB.apart(), M.cost_as(M.FLEX_COUNTED): return M.ask_vision(system, prompt, images, episode=episode or None)
     except Exception as e:
         log(f"the painted sheet points were not asked ({scrub(e)[:120]})", "WARN", str(episode or "")); return None
 
@@ -1955,9 +1956,9 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
         elif _is_moment(sheet):
             ok_m, fault_m = None, "the money stop said no to its look"
             from whatifs import storyrun as STR
-            if pays is None or _pays(fid, float(STR.look_inr()), pays):
+            if pays is None or _pays(fid, STR.page_look_inr(sheet), pays):
                 ok_m, fault_m = _check_moment([f["file"] for f in last["fields"]], sheet, look, ep); filled = sheet.pop("_filled", None) or {}
-                if ok_m is None and (pays is None or _pays(fid, float(STR.look_inr()), pays)):      # Job 125, here too: no answer is asked once more before the page is kept unlooked
+                if ok_m is None and (pays is None or _pays(fid, STR.page_look_inr(sheet), pays)):      # Job 125, here too: no answer is asked once more before the page is kept unlooked
                     ok_m, fault_m = _check_moment([f["file"] for f in last["fields"]], sheet, look, ep); filled = sheet.pop("_filled", None) or filled
             gone_i = sheet.pop("_wrong", None) or []
             if sheet.pop("_plain", False):
