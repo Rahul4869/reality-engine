@@ -475,7 +475,7 @@ def main():
             if sys.argv[3:4] != ["done"]: raise SystemExit("kit3d needs a film and done")
             r_ = KT.done(sys.argv[2]); flush_log(); print(json.dumps(r_, default=str))
         elif cmd == "kit3dpart":                                         # one machine's pieces of it (kit3d.yml, the job that has ffmpeg)
-            from whatifs import kit3d as KT; r_ = KT.part(sys.argv[2], int(sys.argv[3])); flush_log(); print(json.dumps(r_, default=str))
+            from whatifs import kit3d as KT; r_ = KT.part(sys.argv[2], int(sys.argv[3])); flush_log(); print(json.dumps(r_, default=str)); KT.told(r_)      # none of its pieces drawn = a red job: the Repair Bot hears it
         elif cmd == "ownpart":                                           # one machine's scenes of our own movement (ownmove.yml)
             from whatifs import ownmove as OM; r_ = OM.part(sys.argv[2], int(sys.argv[3])); flush_log(); print(json.dumps(r_, default=str))
         elif cmd == "nativetest":                                        # v9.3.1 (L5): the owner runs YouTube's own Test & Compare; the rescue stands aside
