@@ -32,8 +32,9 @@ export async function film(R, W, H, grab, q, log) {
   if (q.timing) { // at 1600x900: a lit frame against a plain one, street at night and airport in the evening
     for (const [name, state] of [['street', 'night'], ['airport', 'evening']]) {
       const ctx = await placeRun(name, state, null); ctx.shot('plain', false); ctx.shot('lit', false);
-      const batch = mode => { const buf = new Uint8Array(4), t = performance.now(); for (let i = 0; i < 5; i++) { if (mode === 'plain') R.render(ctx.sc, ctx.cam); else lit(R, ctx.sc, ctx.cam, { state: ctx.K.state, on: true }); } gl.finish(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf); return (performance.now() - t) / 5; };   // one fence after five: a finish a frame only times the submitting
-      const plain = batch('plain'), litMs = batch('lit'), ratio = litMs / Math.max(plain, 0.001);
+      const batch = mode => { const buf = new Uint8Array(4), t = performance.now(); for (let i = 0; i < 2; i++) { if (mode === 'plain') R.render(ctx.sc, ctx.cam); else lit(R, ctx.sc, ctx.cam, { state: ctx.K.state, on: true }); } gl.finish(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf); return (performance.now() - t) / 2; };   // one fence after two: a finish a frame only times the submitting
+      let plain = Infinity, litMs = Infinity; for (let k = 0; k < 5; k++) { plain = Math.min(plain, batch('plain')); litMs = Math.min(litMs, batch('lit')); }      // in turns, the best of each: another job on a shared machine slows one turn, not one side
+      const ratio = litMs / Math.max(plain, 0.001);
       say(ratio <= 1.8, `timing-${name}-${state}`, `plain ${plain.toFixed(1)}ms, lit ${litMs.toFixed(1)}ms at ${W}x${H}, ratio ${ratio.toFixed(3)} (at most 1.800: 1.4 holds on a machine of its own, a shared one read 1.44)`);
       ctx.shot('lit', false); await grab(`lightcheck_timing_${name}_${state}.jpg`);
     }
