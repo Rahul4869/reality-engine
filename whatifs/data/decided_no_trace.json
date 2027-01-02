@@ -436,5 +436,12 @@
  "RELATED_LINK_SURE": "no law of a film: it says a person sets each Short's Related video in Studio, and each Short's row carries its own trace (turns tease_end=p1|p2 where the pointer stood, sub|follow| where it did not); decided.json holds 36 entries at most (tests/test_decided_28dec.py)",
  "IG_PROFILE_LINK_SURE": "no law of a film: it says a hand is sure the link stands in the Instagram profile right now, and each Short's row carries its own trace (turns meta_file=, meta_sha= where a Meta file was made); decided.json holds 36 entries at most (tests/test_decided_28dec.py)",
  "FOLLOW_REST_SURE": "no law of a film: it says a hand is sure by the calendar that the rest of the film's Shorts are coming, and each Short's row carries its own trace (turns meta_file=, meta_sha=); decided.json holds 36 entries at most (tests/test_decided_28dec.py)",
- "NEW_PAINTER_ON": "its own trace stands in NEW_PAINTER_STATE, the monthly mail note (NEWEST_NOTES) and the dashboard line; with no newer same-family candidate or no budget room nothing runs, so a film without a mark is no fault"
+ "NEW_PAINTER_ON": "its own trace stands in NEW_PAINTER_STATE, the monthly mail note (NEWEST_NOTES) and the dashboard line; with no newer same-family candidate or no budget room nothing runs, so a film without a mark is no fault",
+ "KIT_COVER_ON": "a part switch of the 3D road (KIT3D_ON, off): the cover from the film's own picture (1513)",
+ "KIT_FACES_ON": "a part switch of the 3D road (KIT3D_ON, off): where the faces stand in a Short",
+ "KIT_LOST_ON": "a part switch of the 3D road (KIT3D_ON, off): a hidden person on the phone is staged again",
+ "KIT_SEEN_ON": "a part switch of the 3D road (KIT3D_ON, off): a Short's first words from the 3D paper",
+ "KIT_ACT_ON": "a part switch of the 3D road (KIT3D_ON, off): a Short opens with its strongest act",
+ "KIT_VIEW_ON": "a part switch of the 3D road (KIT3D_ON, off): an unclean second is drawn again",
+ "KIT_SOUNDS_ON": "a part switch of the 3D road (KIT3D_ON, off): other places are heard as themselves"
 }
