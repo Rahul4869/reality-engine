@@ -536,7 +536,7 @@ def _law_system(CW):
         except Exception: _WSYS[key] = CW.ROOM
     return _WSYS[key]
 
-def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, pictures=None, no8=False, again=0, voice_cheap=False, silent_s=0.0, ahead=False, half=None):
+def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, pictures=None, no8=False, again=0, voice_cheap=False, silent_s=0.0, ahead=False, half=None, kit=False):
     """Every paid step of one long film (kind "long") or of one Short (kind "short"), each with its usual and its
     highest price at today's prices, read from the steps' own prices. Each line: {key, what, n, unit_inr, inr (the
     one asked for), usual_inr, most_inr, ahead_usual_inr, ahead_most_inr, door}. The ahead figures are the same
@@ -544,7 +544,8 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
     rest at full price; ahead=True asks for those figures in inr. A long film's painted places (skins) stand on
     their own line: up to SKINS_FILM_MAX new places, each looked at, one more try on a no. Its painted covers
     stand on theirs: one picture a cover usually, one second try in all at most. Its looks: the check and the
-    door, mend rounds and redraws at most."""
+    door, mend rounds and redraws at most. kit = the film as our own 3D kit draws it (kit3d): its paper in the place of the painted pages and
+    action pages. Only the month's sums ask that (kit3d.on()); a film's own gates keep the painted price, for a 3D film that fails is painted."""
     if kind == "short":
         out = []
         for l in lines("short", fmt="D"):
@@ -574,7 +575,7 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
         return float(CW.batch_disc()) if hasattr(CW, "batch_disc") else 0.5
     for k in steps:
         n = CW.CALLS.get(k, 1); role = CW.ROLE[k][0]; unit = CW.inr(CW.usual(k)) / n
-        if k in tuple(getattr(CW, "MASTER_STEPS", ())) and not (S("MASTERS_ON", bool) and S("PAINTED_ON", bool)):
+        if k in tuple(getattr(CW, "MASTER_STEPS", ())) and not (S("MASTERS_ON", bool) and S("PAINTED_ON", bool)) or kit and k in ("master_acting", "master_light"):      # those two are asked by the painted road alone (paintfilm.prepare)
             n = 0
         L.append(_step_line(f"writing_{k}", f"the writer's step {k}: {n} call(s)", n, unit, "ai_writing", "models.ask",
                             most_unit=CW.most(role, system, "", CW.sized(role, unit, system, "")), claude=CW.answers(role)[0] == "c", role=role, ahead=_factor(k, role)))
@@ -633,7 +634,10 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
         if FP.on():      # JOB 125 6a: a page is priced by its own kind (a page of six, the finer level of the first minute), never by the sheet's
             from whatifs import paintpage as PG
             unit = max([unit] + [PB.sheet_inr({"layout": PG.SIZES[n], **lv}) + look for n in {PG.per(), PG.want()} for lv in ({}, {"level": PG.level()})])
-        if PA.own_only() and FP.on():      # one painting carries 5 to 6.5 seconds: the pages of its scenes, its people's page and ONE mending page a film; never a page again for one bad picture
+        if kit:
+            from whatifs import kit3d as KT
+            L.append(_step_line("kit_paper", "the 3D paper: the whole film written as scenes for our own kit, mended once by its checker and once a round by the viewer's words; the drawing itself is our own code on GitHub's machines", 1, KT.usual_inr(), "visuals", "models.ask", most_unit=KT.most_inr(), role=KT.ASK_ROLE))
+        elif PA.own_only() and FP.on():      # one painting carries 5 to 6.5 seconds: the pages of its scenes, its people's page and ONE mending page a film; never a page again for one bad picture
             from whatifs import paintpage as PG
             n_own = FP.scenes_n(sec); pages = len(PG.sizes(n_own + FP.second_fields(n_own), PG.per())) + 2; usual = FP.pages_inr(n_own, 1.0, True)
             L.append(_step_line("painted_sheets", "painted pages: its people's page, the pages of its scenes and one mending page for the pictures that came out wrong; each looked at once; a page that is not usable whole is ordered once more, three a film at most", pages, usual / pages, "visuals", "sellers.buy+models.ask_vision", most_n=pages + 3, most_unit=unit))
@@ -719,8 +723,8 @@ def month_lines(n_long=20, n_short=20, now=None):
     """A month counted whole, as lines: the long films at their usual price (their painted places counted once, below,
     bought once and kept), the Shorts, WhatsApp at its cap, the market looks, the organisation's own questions and
     checks, one repair, and the reserve kept free. Every figure read from its own step."""
-    from whatifs import lessons as LS, nextpaper as NP, topickinds as TK
-    long_u, long_m = paid_steps("long"), paid_steps("long", most=True)
+    from whatifs import kit3d as KT, lessons as LS, nextpaper as NP, topickinds as TK
+    kit = KT.on(); long_u, long_m = paid_steps("long", kit=kit), paid_steps("long", most=True, kit=kit)
     skins_u = next((x["usual_inr"] for x in long_u if x["key"] == "skins"), 0.0)
     skins_m = next((x["most_inr"] for x in long_m if x["key"] == "skins"), 0.0)
     long_usual = sum(x["usual_inr"] for x in long_u) - skins_u
@@ -728,8 +732,8 @@ def month_lines(n_long=20, n_short=20, now=None):
     if S("PAINTED_ON", bool):      # while painted films stand, the month counts paintplan's two asks and the painted sheets, not the stage's shots or moments (the list carries the sheets already)
         from whatifs import paintfilm as PF
         by_u = {x["key"]: x for x in long_u}; by_m = {x["key"]: x for x in long_m}
-        asks_u = PF.paint_asks_inr() if "paint_sheets" not in by_u and "paint_shots" not in by_u else 0.0
-        asks_m = PF.paint_asks_inr(most=True) if "paint_sheets" not in by_m and "paint_shots" not in by_m else 0.0
+        asks_u = PF.paint_asks_inr() if not kit and "paint_sheets" not in by_u and "paint_shots" not in by_u else 0.0
+        asks_m = PF.paint_asks_inr(most=True) if not kit and "paint_sheets" not in by_m and "paint_shots" not in by_m else 0.0
         long_usual += asks_u - float(by_u.get("writing_shots", {}).get("usual_inr") or 0) - float(by_u.get("writing_moments", {}).get("usual_inr") or 0)
         long_most += asks_m - float(by_m.get("writing_shots", {}).get("most_inr") or 0) - float(by_m.get("writing_moments", {}).get("most_inr") or 0)
     short_usual = sum(x["usual_inr"] for x in short_steps())
@@ -775,7 +779,7 @@ def month_counted(top=None, now=None):
     """The month the plan really runs, for the page: the count of long films is the planner's own (governor.long_kept) at its price of a painted, moving film (governor.long_price), their paid machine
     as it sums it (paintalive.month_inr), the Shorts from the films' scenes, and the month's other lines. Never over the top: the Shorts give way first, then a film. In the month as it is lived the films' Shorts can cost it a film or two (1 Jan 2027, decided)."""
     import datetime as _dt
-    from whatifs import governor as G, paintalive as PA, scenecut as SC
+    from whatifs import governor as G, kit3d as KT, paintalive as PA, scenecut as SC
     now = (now or now_utc()).replace(day=1, hour=12, minute=0, second=0, microsecond=0); top = month_top(now) if top is None else int(top)
     n = G.long_kept(now); price = G.long_price()
     other = [x for x in month_plan(1, 1, top=top, now=now)["lines"] if x["key"] not in ("long_films", "shorts")]; rest = sum(x["usual_inr"] for x in other)
@@ -788,7 +792,7 @@ def month_counted(top=None, now=None):
     want = max(min(G.shorts_plan(now), n * max(1, SC.limit()) if SC.on() else G.shorts_plan(now)), G.free_shorts(n, now))
     shorts, own, moving = G.shorts_carried(now, n, top - films(n))
     cuts = (["shorts"] if shorts < want else []) + (["long films"] if n < planned_n else [])
-    lines = [_mline("long_films", f"{n} long films at what a painted, moving film costs (Rs {price:,.0f} each)", n, n * price),
+    lines = [_mline("long_films", f"{n} long films at what {'a film of our own 3D kit' if KT.on() else 'a painted, moving film'} costs (Rs {price:,.0f} each)", n, n * price),
              *([_mline("stories_written", "less their stories that are written and wait, or that a free credit writes", G.stories_free(n, now), -off)] if (off := G.stories_off_inr(n, now)) else []),
              *([_mline("line_free", "less what a free credit or an earlier month has paid already of the films in the line", 1, -gone)] if gone else []),
              *([_mline("google_credit", "less what the Google credit proven this month still pays of Google's bills for them", 1, -google)] if (google := G.google_room_inr(now, n)) else []),

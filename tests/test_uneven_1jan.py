@@ -16,7 +16,7 @@ SET = "The old clock in the hall had told the wrong hour for as long as he could
 
 
 @pytest.fixture(autouse=True)
-def _uneven(_on, setting): setting("NARRATOR_UNEVEN_ON", "TRUE")
+def _uneven(_on, setting): setting("NARRATOR_UNEVEN_ON", "TRUE"); setting("NARRATOR_PLAIN_ON", "FALSE")      # 2 Jan 2027: the marks, as the cell still brings them back
 
 
 def item(say, tone="", **kw): return dict({"say": say, "tone": tone}, **kw)
