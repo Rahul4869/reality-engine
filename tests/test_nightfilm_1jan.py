@@ -78,7 +78,7 @@ def test_five_painted_films_end_in_one_night_film(night, tmp_path):
     f = file_of(x); lu = AB.loudness(f)[0]; assert HF.NIGHT_BAND[0] <= lu <= HF.NIGHT_BAND[1], lu
     walk = HF.loud_walk(f); assert HF.uneven(walk, rec, lu) == [] and len(walk) > sec * 9
     wd = str(tmp_path / "back"); os.makedirs(wd); SF._back({"id": x["id"]}, wd, "rec"); d = json.load(open(os.path.join(wd, "comic.json"))); said = [u["text"] for u in CF.line_units(d["lines"], d["clock"])]
-    assert said.count("the bridge held") == 5 and "subscribe for more" not in said and "stories to fall asleep to" in d["tags"]
+    assert said.count("the bridge held") == 5 and "subscribe for more" not in said and 0 < len(d["tags"]) <= 8 and "stories to fall asleep to" not in d["tags"]
     assert HF.due(NOW + D) == "" and special(ids[0])["yt_id"] == "ytp00"
 
 

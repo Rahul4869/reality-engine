@@ -2712,18 +2712,6 @@ def _main_face_ref(script, wd):
     return None
 
 
-def _faces_of(script, i, second=None):
-    """The faces the first look named in the painting of shot i: [[x, y, r]], r in parts of its height; with `second` (into the shot) also the face its own moving clip shows then (near_marks), which a moved camera has taken elsewhere."""
-    painted = script.get("painted") or {}; shots = painted.get("shots") or []; s = shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}; fields = painted.get("fields") or {}
-    at = [fields.get(str(l.get("place"))) for l in s.get("layers") or [] if isinstance(l, dict) and l.get("place")]; out = [[float(v) for v in q[:3]] for f in at if isinstance(f, dict) for q in f.get("eyes") or f.get("faces") or [f.get("face"), f.get("face2")] if isinstance(q, (list, tuple)) and len(q) >= 2]
-    plans = painted.get("plans") or []; x = plans[i] if second is not None and i < len(plans) and isinstance(plans[i], dict) else {}; L = (x.get("layers") or [{}])[0] if isinstance(x.get("layers"), list) and x["layers"] else {}
-    clip = L.get("film") if isinstance(L, dict) and isinstance(L.get("film"), dict) else None
-    if clip and not (x.get("cam") or {}).get("keys"):      # Job 122: a clip seen whole (no near cut): its picture is the frame's
-        t = float(clip.get("skip") or 0) + (float(second) - float(clip.get("t0") or 0)) * float(clip.get("speed") or 1)
-        seen = [q for q in (painted.get("faces") or {}).get(clip.get("pic")) or [] if isinstance(q, (list, tuple)) and len(q) >= 4 and abs(float(q[0]) - t) <= .5]
-        if seen: out.append([float(v) for v in min(seen, key=lambda q: abs(float(q[0]) - t))[1:4]])
-    return out
-
 def still_cover(p, script, wd, k):
     """A painted film's k-th still cover (k from 0), no letters (47): the middle frame of its k-th strongest shot (shot_times, _shot_scores), as cover{k + 1}.jpg. JOB 119 (4): one function, so that the shelf can be shown the next strong still when it taps neither of the first two."""
     from PIL import Image, ImageEnhance

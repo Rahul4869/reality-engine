@@ -84,8 +84,8 @@ def test_the_cover_words_are_those_of_the_chosen_loud_pictures(setting, tmp_path
     CK.note("SCWORDS", loud_chosen=[1, 3])
     said = CF._cover_said(p, {"lines": []}, str(tmp_path)).lower()
     assert "not yet" in said and "pay me" in said and "closed" in said and "unused" not in said and "lantern" not in said
-    CK.note("SCWORDS", loud_chosen=[1])      # one loud picture only: the other cover is a still with code's words on it
-    assert "lantern" in CF._cover_said(p, {"lines": []}, str(tmp_path)).lower() or "light" in CF._cover_said(p, {"lines": []}, str(tmp_path)).lower()
+    CK.note("SCWORDS", loud_chosen=[1])      # one loud picture only: the other cover is a still, and it carries no letters (2 Jan 2027)
+    assert CF._cover_said(p, {"lines": []}, str(tmp_path)).lower() == "not yet pay me"
 
 
 def test_both_reminders_hold_the_two_titles_and_no_public_title_changes(setting, monkeypatch):
