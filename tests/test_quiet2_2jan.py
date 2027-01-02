@@ -40,3 +40,11 @@ def test_the_reason_names_a_person_and_is_silent_when_nobody_is_sure(setting, mo
     monkeypatch.setattr(DOOR, "film_of", lambda v: ("SH1", "short")); monkeypatch.setattr(DOOR, "hand_in", lambda f: "vHIS"); assert "A person put it up" in PUB.not_ours("vHIS") and STUDIO.format("vHIS") in PUB.not_ours("vHIS")
     setting("POSTED_HANDS_OFF_ON", "FALSE"); assert PUB.not_ours("vHIS") == ""
     setting("POSTED_HANDS_OFF_ON", "TRUE"); monkeypatch.setattr(PUB, "by_person", lambda v: 1 / 0); assert PUB.not_ours("vHIS") == ""
+
+
+# ------------------------------------------------------------------ 2. who sends the answers
+@pytest.mark.parametrize("mode", STEPS)
+def test_the_turn_to_answers_says_who_sends_them(setting, monkeypatch, mode):
+    from whatifs import turns as TURN
+    all_steps(setting, mode); setting("SHORT_ANSWERS_ON", "FALSE"); monkeypatch.setattr(TURN, "films", lambda now: 99); assert TURN._answers(NOW) == "answers" and core.S("SHORT_ANSWERS_ON", bool)
+    text = told("plan_turn")[-1]["text"]; assert ("the channel writes back" in text) is (mode == "program") and ("ready to copy on your posting page" in text and "Nothing is sent by itself" in text) is (mode != "program")
