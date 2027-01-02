@@ -1183,7 +1183,7 @@ def _run_of(script, v, cuts, act):
     """The Short's cuts as they are drawn: with act, its strongest deed stands before everything for its first second and the picture then goes on from its beginning (scenecut._act_first's way; the sound is not touched)."""
     from whatifs import acting as AC
     cuts = [tuple(map(float, c)) for c in cuts]; d = AC.FIRST_ACT_S
-    if act and S("KIT_ACT_ON", bool) and AC.on() and cuts and cuts[0][2] > d + 0.5:
+    if act and S("KIT_ACT_ON", bool) and cuts and cuts[0][2] > d + 0.5:
         a, b, fills = cuts[0]; t = _strongest(script, v, a + d, b - d)
         if t is not None: return [(t, t + d, d), (min(a + d, b - 1 / FPS), b, fills - d)] + cuts[1:]
     return cuts

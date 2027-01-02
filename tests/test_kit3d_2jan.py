@@ -271,7 +271,7 @@ def test_a_short_of_it_is_staged_anew_for_the_phone(monkeypatch, tmp_path):
     got = []; monkeypatch.setattr(KT, "draw", lambda paper, words, a, b, path, size=(): got.append((a, b, size)) or open(path, "w").write("x")); monkeypatch.setattr(KT.subprocess, "run", lambda cmd, **k: open(cmd[-1], "w").write("held")); monkeypatch.setattr(CG, "joined_list", lambda p: "l"); monkeypatch.setattr(FIX, "join", lambda p, out, l, **k: open(out, "w").write(f"{len(p)}"))
     KT.short(_kitfilm(), V, [(7.0, 15.0, 8.0)], str(tmp_path / "s.mp4")); assert got == [(210, 450, (1080, 1920))] and sorted(x for x in os.listdir(tmp_path) if x.endswith("mp4")) == ["s.mp4"]; got.clear()
     KT.short(_kitfilm(), V, [(0.0, 2.0, 2.5), (7.0, 9.0, 2.0)], str(tmp_path / "s.mp4")); assert [x[:2] for x in got] == [(0, 60), (210, 270)] and open(tmp_path / "s.mp4").read() == "2" and sorted(x for x in os.listdir(tmp_path) if x.endswith("mp4")) == ["s.mp4"]
-    src = inspect.getsource(SC._run); assert "KT.short(script, voice, pieces(voice, p), silent)" in src and src.count("not KT.is_kit(script)") == 2
+    src = inspect.getsource(SC._run); assert "KT.short(script, voice, pieces(voice, p), silent, act=not p.get(" in src and src.count("not KT.is_kit(script)") == 2
 
 
 # ------------------------------------------------------------------ its machines

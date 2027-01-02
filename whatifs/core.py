@@ -1954,7 +1954,7 @@ DEFAULTS = {
   "KIT_FACES_ON": ("TRUE", "3D Shorts: where the faces stand is written beside the picture, so that no word is laid on eyes. FALSE = the faces are looked for by their colour"),
   "KIT_LOST_ON": ("TRUE", "3D Shorts: a shot in which somebody is lost or hidden on the phone is staged again before it is posted. FALSE = it goes as first drawn"),
   "KIT_SEEN_ON": ("TRUE", "3D films: a Short's first words and the listening face are chosen from what the 3D paper shows. FALSE = from the stage rows"),
-  "KIT_ACT_ON": ("TRUE", "3D Shorts: its strongest act opens it for its first second (with ACTING_ON). FALSE = it begins where its cut does"),
+  "KIT_ACT_ON": ("TRUE", "3D Shorts: its strongest act opens it for its first second. FALSE = it begins where its cut does"),
   "KIT_VIEW_ON": ("TRUE", "3D Shorts: a second the film judge calls unclean is drawn again from another place. FALSE = the judge's no stands"),
   "KIT_SOUNDS_ON": ("TRUE", "3D films: a place other than the winter streets is heard with its own room (stage3d/sounds_more.py), never with the street's wind. FALSE = the kit lays its deeds only"),
   "OWN_MOVE_WAIT_MIN": ("40", "Painted films (whatifs/ownmove.py): so many minutes a film's job waits for its scenes from our own machines (0 to 50); what is not home by then the next visit, some twenty minutes later, finds"),
