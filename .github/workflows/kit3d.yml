@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       film:
-        description: "the id of the film in the making (SC...)"
+        description: "the id of the film in the making (SC...); trial = the week's test drawing"
         required: true
         type: string
 permissions:
@@ -40,15 +40,18 @@ jobs:
         with:
           python-version: "3.11"
       - name: ffmpeg
+        if: ${{ inputs.film != 'trial' || matrix.part == 0 }}      # the week's test drawing (kit3d.trial) takes one machine
         timeout-minutes: 30
         uses: ./.github/actions/ffmpeg
         with:
           extra: mesa-vulkan-drivers
       - name: What the drawing needs (three.js from its lock file; no script of a package runs)
+        if: ${{ inputs.film != 'trial' || matrix.part == 0 }}      # the week's test drawing (kit3d.trial) takes one machine
         run: |
           pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" --constraint=constraints.txt || { echo "::warning::the exact versions did not install, the newest inside our bounds are taken"; pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.13.0.92,<=4.13.0.92"; }
           cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
       - name: This machine's pieces
+        if: ${{ inputs.film != 'trial' || matrix.part == 0 }}      # the week's test drawing (kit3d.trial) takes one machine
         env:
           PART: ${{ matrix.part }}
         run: python -m whatifs.cli kit3d "$FILM" "$PART"
