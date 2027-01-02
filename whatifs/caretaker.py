@@ -370,6 +370,65 @@ def _backup(now):
         st.update("Backups", "name", old["name"], {"file": "deleted"})
     _backup_told(None); log(f"Sheet backup saved ({name})"); return name
 
+# ---------- P25 (2 Jan 2027): a copy of the newest weekly backup OUTSIDE his Google account, in his own Cloudflare store, where the dashboard's page lies already. It is locked before it leaves, with the
+# key the WhatsApp relay has (WA_RELAY_KEY, one of GitHub's secrets); the Worker answers no address with a key of this beginning (worker.js reads app_html, snapshot, thumb: and pub: alone).
+OUTSIDE, OUTSIDE_KEEP, OUTSIDE_MOST, OUTSIDE_LATE_D = "sheetcopy:", 8, 24_000_000, 15      # the keys' beginning; so many copies stand; what one value may weigh there (25 MB); so many days without a copy are told
+
+def _outside_lock(head, data):
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    iv = os.urandom(12); return iv + AESGCM(base64.b64decode(env("WA_RELAY_KEY"))).encrypt(iv, json.dumps(head).encode() + b"\n" + data, OUTSIDE.encode())
+
+def _outside_open(box):
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    head, data = AESGCM(base64.b64decode(env("WA_RELAY_KEY"))).decrypt(box[:12], box[12:], OUTSIDE.encode()).split(b"\n", 1); return json.loads(head), data
+
+def copy_outside(now=None):
+    """Once for every weekly backup, asked every day: the newest one goes locked into his Cloudflare store and is read back; older copies leave only after the new one stands. Free. Never raises, never holds anything. -> its name, or ''."""
+    if not S("SHEET_COPY_OUT", bool): return ""
+    from whatifs import dash as D, notify as NT, publish as PUB
+    now = now or now_utc(); said = str(S("SHEET_COPY_SAID") or ""); path = ""
+    try:
+        b = next((r for r in reversed(store().rows("Backups")) if str(r.get("counts") or "").strip() and str(r.get("file") or "").strip() not in ("", "deleted")), None); kv = D._kv()
+        if not b or said.split("|")[0] == b["name"]: return ""
+        if kv is None or not env("WA_RELAY_KEY"): raise RuntimeError("the store or its key is not set up here")
+        work = os.environ.get("WI_WORK", "work"); os.makedirs(work, exist_ok=True); path = os.path.join(work, "outside_" + b["name"]); PUB.drive_download(b["file"], path)
+        with open(path, "rb") as f: box = _outside_lock({"name": b["name"], "counts": b["counts"], "ts": b.get("ts") or ""}, f.read())
+        if len(box) > OUTSIDE_MOST: raise RuntimeError(f"the backup weighs {len(box) / 1e6:.0f} MB, more than one place there holds")
+        if (code := kv.put(OUTSIDE + b["name"], box, "application/octet-stream")) >= 300: raise RuntimeError(f"Cloudflare answered {code}")
+        if kv.raw(OUTSIDE + b["name"]) != box: raise RuntimeError("the copy did not come back whole")
+        for k in sorted(k for k in kv.keys(OUTSIDE) if k != OUTSIDE + b["name"])[:-(OUTSIDE_KEEP - 1)]: kv.delete(k)
+        set_setting("SHEET_COPY_SAID", f"{b['name']}|{iso(now)}"); NT.close_key("outside_copy|", "a copy lies outside again", prefix=True); log(f"the Sheet's backup {b['name']} lies outside Google too, locked and read back"); return b["name"]
+    except Exception as e:
+        log(f"the copy of the Sheet's backup outside Google was not made, tried again tomorrow: {scrub(e)[:140]}", "WARN"); last = parse_iso(said.split("|")[-1]) if "|" in said else None
+        try:
+            if last and (now - last).days >= OUTSIDE_LATE_D: NT.send("backup_bad", f"The second copy of your Google Sheet, the one outside Google, is {(now - last).days} days old: {scrub(e)[:100]}. The weekly backup in your Drive goes on, and this one is tried again every day. Nothing for you to do.", tier="week", dedupe_key="outside_copy|late")
+        except Exception as x: log(f"the late copy was not told: {scrub(x)[:100]}", "WARN")
+        return ""
+    finally:
+        if path and os.path.exists(path): os.remove(path)
+
+def _outside_backup(work):
+    """As _good_backup answers: the newest copy outside Google that opens and rebuilds whole. Asked only when nothing of the Drive does (his Google account is gone, or its files)."""
+    from whatifs import core as C, dash as D
+    path, again = os.path.join(work, "restore_outside.zip"), os.path.join(work, "restore_store.json")
+    try:
+        kv = D._kv(); names = sorted(kv.keys(OUTSIDE), reverse=True) if kv and env("WA_RELAY_KEY") else []
+        for k in names:
+            try:
+                head, data = _outside_open(kv.raw(k))
+                with open(path, "wb") as f: f.write(data)
+                if os.path.exists(again): os.remove(again)
+                tmp = C.LocalStore(again)
+                if rebuild(path, tmp) != json.loads(head["counts"]): raise ValueError("it did not rebuild whole")
+                with zipfile.ZipFile(path) as z: present = [n[:-4] for n in z.namelist() if n.endswith(".csv") and n[:-4] in TABS]
+                log(f"restore: the copy outside Google is taken ({head['name']})", "WARN"); return {"name": head["name"], "file": "", "counts": head["counts"], "ts": head["ts"]}, tmp, present
+            except Exception as e: log(f"restore: the copy outside Google {k} could not be read ({scrub(e)[:100]}); trying an older one", "WARN")
+    except Exception as e: log(f"restore: the store outside Google was not read ({scrub(e)[:100]})", "WARN")
+    finally:
+        for p in (path, again):
+            if os.path.exists(p): os.remove(p)
+    return None, None, []
+
 RESTORE_WORD = "RESTORE"      # the explicit word that writes a restore: without it restore only shows its plan (27 Dec 2026)
 RESTORE_NEVER = ("Settings", "Revenue_Log", "Cost_Log", "Specials", "Stories", "Posts",      # never restored over rows, not even with --over-living: the named tabs, and every tab that says what was sent or spent
                  "Episodes", "Orders_Out", "WA_Outbox", "Owner_Actions", "Release_Sheet", "Upload_Hashes", "Org_Audit", "Sessions", "Cache_Stats")      # films published, orders and messages sent, uploads sent, paid runs and spends - a live record is evidence, never overwritten by an old backup
@@ -409,7 +468,7 @@ def _good_backup(st, work, PUB):
         finally:
             for p in (again,) + (() if FAKE else (path,)):
                 if os.path.exists(p): os.remove(p)
-    return None, None, []
+    return _outside_backup(work)
 
 def _restore_norm(tab, rows):
     return [{c: "" if r.get(c) is None else str(r.get(c)) for c in TABS[tab]} for r in rows]
