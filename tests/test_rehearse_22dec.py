@@ -366,3 +366,12 @@ def test_only_a_hand_start_of_special_yml_can_ask_for_it():
     assert not [f for f in files if "livesim" in open(f, encoding="utf-8", errors="replace").read() and os.sep + "tools" + os.sep not in f]
     calls = [l for f in files if f.endswith(".py") for l in open(f, encoding="utf-8").read().splitlines() if "dispatch(" in l and "special.yml" in l]
     assert calls and [l.strip()[:120] for l in calls if "rehearse" in l] == ['return bool(BLD.dispatch("special.yml", {"kind": "set", **({"rehearse": "true"} if _practice(p) or _named(p) else {})}))'], calls      # THE STAGE (26 Dec 2026): a film started by hand goes on by hand, never one of the clock. 2 Jan 2027: the one trial film named in LONG_ALONE is started by hand too (_named), so its next job is as well
+
+
+def test_the_films_job_has_a_repair_drill_that_touches_nothing_but_the_practice_file(tmp_path):
+    """2 Jan 2027: a fault of a job that makes films is paid from the month's own room (builds.STOPS_FILMS); only a red Films job can prove that road. Started by hand with kind drill and one word."""
+    wf = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "special.yml"), encoding="utf-8")); step = next(s for s in wf["jobs"]["special"]["steps"] if "whatifs.cli special" in str(s.get("run")))["run"]
+    bash = next(p for p in (r"C:\Program Files\Git\bin\bash.exe", "/bin/bash", "/usr/bin/bash") if os.path.exists(p))
+    for code, left in ((1, True), (0, False)):
+        d = tmp_path / str(code); d.mkdir(); out = subprocess.run([bash, "-c", f"python() {{ echo \"$@\"; return {code}; }}\n" + step], env=dict(os.environ, SPECIAL_KIND="drill", SPECIAL_REHEARSE="numbers", SPECIAL_SKIP_WAIT=""), capture_output=True, text=True, cwd=d)
+        assert out.returncode == 0 and out.stdout.strip() == "tools/drill.py numbers" and os.path.exists(d / "last_error.txt") is left, (code, out.stdout, out.stderr)

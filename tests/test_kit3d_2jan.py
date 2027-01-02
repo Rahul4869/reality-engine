@@ -279,4 +279,4 @@ def test_the_workflow_gives_the_machines_no_paid_key_and_as_many_as_the_code_sha
 def test_the_command_goes_to_the_machine_and_to_the_end(monkeypatch, capsys):
     from whatifs import cli
     got = []; monkeypatch.setattr(KT, "part", lambda f, k: got.append((f, k)) or {"ok": True}); monkeypatch.setattr(KT, "done", lambda f: got.append((f, "done")) or True)
-    src = inspect.getsource(cli); assert 'cmd == "kit3d"' in src and "KT.part(sys.argv[2], int(what))" in src and "KT.done(sys.argv[2])" in src
+    src = inspect.getsource(cli); assert 'cmd == "kit3d"' in src and 'cmd == "kit3dpart"' in src and "KT.part(sys.argv[2], int(sys.argv[3]))" in src and "KT.done(sys.argv[2])" in src
