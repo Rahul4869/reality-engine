@@ -91,7 +91,9 @@ def test_a_paper_that_cannot_stand_leaves_the_film_to_the_painters(kit, world, m
     assert KT.take(world.p, s, V, wd, ask=lambda role, prompt, step="", **k: json.dumps(wrong if step == "kit_paper" else {"shots": {"2": wrong["shots"][1]}})) is False
     assert s["kit3d"] is None and s["drawer"] == "stage" and "faults" in world.p["kit3d_back"] and not KT.wanted(world.p, s)      # and it is not asked again
     poor = _script(None); monkeypatch.setattr(PF, "_purse", lambda p, after="": types.SimpleNamespace(ep="SC1", spent=lambda e: 999.0, keep=0.0, stop=1000.0, usual=0.0, top=0.0)); world.kept.pop("kitpaper"); os.remove(os.path.join(wd, "kitpaper.json"))
-    assert KT.take({"id": "SC1"}, poor, V, wd, ask=lambda *a, **k: pytest.fail("no room, and yet asked")) is False and poor["drawer"] == "stage"
+    p = {"id": "SC1"}
+    with pytest.raises(SF.Waits, match="money"): KT.take(p, poor, V, wd, ask=lambda *a, **k: pytest.fail("no room, and yet asked"))      # a money stop waits (2 Jan 2027): the film is not given away for it
+    assert poor["drawer"] == "stage" and "kit3d_back" not in p
 
 def test_a_desk_paper_is_taken_without_a_call(kit, world):
     s = dict(_script(None), paper={"kit3d": PAPER}); assert KT.take({"id": "SC1", "desk": True}, s, V, "x", ask=lambda *a, **k: pytest.fail("asked")) and s["kit3d"] == PAPER
@@ -266,3 +268,54 @@ def test_the_command_goes_to_the_machine_and_to_the_end(monkeypatch, capsys):
     from whatifs import cli
     got = []; monkeypatch.setattr(KT, "part", lambda f, k: got.append((f, k)) or {"ok": True}); monkeypatch.setattr(KT, "done", lambda f: got.append((f, "done")) or True)
     src = inspect.getsource(cli); assert 'cmd == "kit3d"' in src and "KT.part(sys.argv[2], int(what))" in src and "KT.done(sys.argv[2])" in src
+
+
+# ------------------------------------------------------------------ 2 Jan 2027: a taste fault, the head and a passing error never cost the film
+def _rich(monkeypatch):
+    from whatifs import paintfilm as PF
+    monkeypatch.setattr(PF, "_purse", lambda p, after="": types.SimpleNamespace(ep="SC1", spent=lambda e: 0.0, keep=0.0, stop=1000.0, usual=0.0, top=0.0))
+
+def _checker(kit, body):
+    (kit / "check.py").write_text("import sys, json\nP = json.load(open(sys.argv[1])); E = []\n" + body + "\nfor x in E: print('MEND  ' + x)\nsys.exit(1 if E else 0)\n")
+
+def test_the_kits_checker_runs_also_when_a_time_is_wrong(kit):
+    _checker(kit, "E.append('shot 2: he lies and runs')")
+    q = copy.deepcopy(PAPER); q["shots"][1]["from"] = "She sings"; bad = KT.check(q, KT.words_of(V), V["seconds"])
+    assert any("not in the text" in x for x in bad) and "shot 2: he lies and runs" in bad
+
+def test_a_taste_fault_left_after_the_mend_never_costs_the_film(kit, world, monkeypatch, tmp_path):
+    _rich(monkeypatch); _checker(kit, "E += ['shot 2: lasts 6.0 s, longer than 4.6 s. Cut it in two.', 'shot 3: the same picture (ann) for the 3rd time within 10 shots.', 'shot 4: nobody does anything for 3.0 s (from second 0.0 of the shot).']")
+    wd, s = _desk(world, tmp_path); asked = []
+    def ask(role, prompt, system="", step="", **k):
+        asked.append((step, prompt)); return json.dumps(PAPER if step == "kit_paper" else {"shots": {"2": PAPER["shots"][1]}})
+    assert KT.take(world.p, s, V, wd, ask=ask) is True and s["drawer"] == "kit3d" and "kit3d_back" not in world.p and [a[0] for a in asked] == ["kit_paper", "kit_paper_mend"] and "longer than" in asked[1][1]
+
+def test_a_desk_paper_is_not_lost_to_taste(kit, world):
+    _checker(kit, "E.append('shot 2: lasts 6.0 s, longer than 4.6 s.')"); s = dict(_script(None), paper={"kit3d": PAPER})
+    assert KT.take({"id": "SC1", "desk": True}, s, V, "x", ask=lambda *a, **k: pytest.fail("asked")) is True
+
+def test_an_unknown_look_is_dropped_by_code_and_nothing_is_asked_for_it(kit, world, monkeypatch, tmp_path):
+    _rich(monkeypatch); _checker(kit, "if 'wear' in P['cast']['ann'].get('look', {}): E.append('cast ann: \"wear\" is not a look.')")
+    wd, s = _desk(world, tmp_path); q = copy.deepcopy(PAPER); q["cast"]["ann"] = {"look": {"wear": "x", "hat": 1}}; asked = []
+    assert KT.take(world.p, s, V, wd, ask=lambda role, prompt, step="", **k: asked.append(step) or json.dumps(q)) is True and asked == ["kit_paper"] and s["kit3d"]["cast"]["ann"] == {"look": {"hat": 1}}
+
+def test_the_mend_may_write_the_head_anew(kit, world, monkeypatch, tmp_path):
+    _rich(monkeypatch); _checker(kit, "if P['things']['bag']['is'] != 'bag': E.append('thing bag: there is no thing \"sack\".')")
+    wd, s = _desk(world, tmp_path); q = copy.deepcopy(PAPER); q["things"]["bag"] = {"is": "sack"}; asked = []
+    def ask(role, prompt, system="", step="", **k):
+        asked.append(step); assert step == "kit_paper" or ('"head"' in system and "THE HEAD" in prompt)
+        return json.dumps(q if step == "kit_paper" else {"head": {"things": {"bag": {"is": "bag"}}}})
+    assert KT.take(world.p, s, V, wd, ask=ask) is True and s["kit3d"]["things"] == {"bag": {"is": "bag"}} and asked == ["kit_paper", "kit_paper_mend"]
+
+def test_a_passing_error_waits_and_the_paper_that_was_paid_is_not_bought_twice(kit, world, monkeypatch, tmp_path):
+    _rich(monkeypatch); _checker(kit, "if P['shots'][1]['from'] == 'She sings': E.append('shot 2: wrong')")
+    wd, s = _desk(world, tmp_path); q = copy.deepcopy(PAPER); q["shots"][1]["from"] = "She sings"; asked = []
+    def ask(role, prompt, system="", step="", **k):
+        asked.append(step)
+        if step == "kit_paper": return json.dumps(q)
+        raise RuntimeError("503 overloaded")
+    p = world.p
+    for _ in range(2):
+        with pytest.raises(SF.Waits): KT.take(p, s, V, wd, ask=ask)
+    assert p.get("after") and "kit3d_back" not in p and asked.count("kit_paper") == 1
+    assert KT.take(p, s, V, wd, ask=ask) is False and "kit3d_back" in p and asked.count("kit_paper") == 1      # the third time in a row it is no passing one
