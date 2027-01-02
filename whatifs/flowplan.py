@@ -1310,7 +1310,7 @@ def begin(p, script, v, wd, paper, ask=None):
         c = counted(made["scenes"], own); log(f"comic film {p['id']}: of its {c['lines']} lines {c['own']} have a picture of their own, {c['shared']} share one with the line beside them, {c['lent']} stand on a neighbour's; {c['back']} scenes go back to a picture just seen, {c['empty']} empty places come within a minute of another", "INFO", p["id"])
         acts, laid = [], own
         if AC.on():      # 2 Jan 2027: the pages of the people who act, before the scenes' own: no more of them than the longer scenes save
-            AC.followed(made["scenes"]); far = max((float(s.get("t1") or 0) for s in made["scenes"]), default=0.0)
+            AC.followed(made["scenes"]); AC.callers(made["scenes"], clock); far = max((float(s.get("t1") or 0) for s in made["scenes"]), default=0.0)
             want = buys + math.ceil(len(own) / each) + AC.ROOM; carried = min(int(1.5 * PP._max()) + AC.MORE, sheets_room(p, want)) - buys      # what the film's own stop carries, the action pages counted too
             acts = AC.sheets(p["id"], made, own, cast, AC.most(len(own), far, second_poses(far), carried - math.ceil(len(own) / each)))
             laid = FA.first_whole(AC.shared(own)); saved = math.ceil(len(own) / each) - math.ceil(len(laid) / each)

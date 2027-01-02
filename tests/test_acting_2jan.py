@@ -316,3 +316,29 @@ def test_what_breaks_flies_falls_and_stays_and_a_fall_raises_dust(tmp_path, ours
     calm, broke, fell = film("The fist stands before his face"), film("The fist smashes the window"), film("He falls on his back"); differ = lambda a, b, k: int((np.abs(a[k].astype(int) - b[k]).max(2) > 12).sum())
     assert not differ(broke, calm, 30) and not differ(fell, calm, 30) and differ(broke, calm, 50) > 150 and differ(fell, calm, 50) > 150      # nothing flies before it lands
     assert differ(broke, calm, 75) > 60 and not differ(fell, calm, 90) and not differ(broke, broke, 75)      # the pieces lie, the dust is gone
+
+
+def test_whoever_calls_in_a_scene_is_painted_there_so_that_the_mouth_moves_on_the_call(ours):
+    S = [{"n": k, "t0": 5.0 * k, "t1": 5.0 * k + 5, "secs": 5.0, "who": ["Nora"], "acts": [{"who": "Nora"}]} for k in (1, 2, 3)]; AC.callers(S, {"calls": [{"who": "nora", "t0": 11.0, "t1": 12.0}, {"who": "Tom", "t0": 16.0, "t1": 17.0}]})
+    assert ["acts" in s for s in S] == [True, False, True]; AC.callers(S, None); assert "acts" in S[0]
+
+
+def test_whoever_is_painted_beside_the_one_who_acts_leans_his_head_each_at_another_moment(tmp_path, ours):
+    wd = str(tmp_path); rnd = np.random.default_rng(1); cv2.imwrite(os.path.join(wd, "place.png"), cv2.GaussianBlur(rnd.integers(90, 200, (540, 960, 3)).astype(np.uint8), (0, 0), 2)); cv2.imwrite(os.path.join(wd, "own.png"), words_page())
+    a = {"who": "Nora", "does": "own", "how": "strong", "goes": "stays", "at": "middle", "looks": "right", "size": "small", "page": "own.png", "t0": 0, "t1": 6, "from": FROM, "beats": [{"do": TO, "t": 2.0}]}; P = {"pic": "place.png", "act": [a], "secs": 6.0, "shots": [], "recipe": "act"}
+    F, G = (list(AC.frames({**P, "heads": h}, wd, 640, 360, 30)) for h in ([{"at": [.15, .4], "r": .08}, {"at": [.85, .4], "r": .08}], [])); moved = lambda k, a, b: int(np.abs(F[k][:200, a:b].astype(int) - G[k][:200, a:b]).max()) > 12
+    assert not moved(10, 0, 200) and moved(30, 0, 200) and not moved(30, 440, 640) and moved(75, 440, 640) and not any(moved(k, 210, 430) for k in (30, 75)); assert AC.LEAN_EVERY < 3
+
+
+def test_the_same_act_again_within_fifteen_seconds_plays_only_its_end_and_the_last_face_stays(ours):
+    a = {"who": "N", "does": "own", "how": "near", "beats": [{"do": TO, "t": 1.0}]}; seen, _f, _h = AC._own_track({**a, "tail": True}, [True] * 8, 120, 30); assert set(seen) == {5, 6, 7} and seen[-1] == 7
+    def scene(n, t): return {"n": n, "t0": t, "acts": [{**a, "t0": t, "t1": t + 4}]}
+    from whatifs import flowplan as FP
+    P = {"flow": {"scenes": [scene(1, 0.0), scene(2, 9.0), scene(3, 60.0)]}, "sheets": [{"ready": True, "fields": [{"name": FP.field(n), "plays": ["k"]} for n in (1, 2, 3)]}], "fields": {**{FP.field(n): {"pic": "p.png"} for n in (1, 2, 3)}, "k": {"pic": "a.png"}}}; AC.staged(P)
+    assert ["tail" in s["stage"][0] for s in P["flow"]["scenes"]] == [False, True, False]
+
+
+def test_who_lands_touches_the_ground_and_a_scrap_beside_him_is_no_part_of_him(ours):
+    from whatifs import inkpage as IP
+    im = words_page(); H, W = im.shape[:2]; im2 = im.copy(); im2[H // 2 - 60:H // 2 - 48, 30:42] = (235, 235, 235); assert (IP.drawings(im2)[0][0][:, :, 3] > 127).sum() == (IP.drawings(im)[0][0][:, :, 3] > 127).sum()
+    c = np.zeros((400, 400, 4), np.uint8); c[100:355, 150:250] = 255; assert abs(AC._low(AC._touching(c))[1]) < .004; c[300:, :, 3] = 0; assert AC._low(AC._touching(c))[1] > .1      # who leaps stays in the air
