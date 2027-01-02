@@ -115,7 +115,6 @@ def go_public(vid, now=None, why="public"):
     if fid and HB.is_draft(fid, "long" if fkind in ("long", "setfilm", "making") else "short"): return False, "held: private draft waits for the owner"
     ok, held = DOOR.may_go_public(fid, "R4", None, fkind if fkind in ("long", "setfilm", "making") else "short", now, vid=vid) if fid else (False, "no film holds this video")
     if not ok: return False, "held: " + held                                       # (job 26: its own name - `why` is the caller's reason, "cap" makes the state CAP)
-    if not PUB.may_send(vid, "a privacy change", visibility=True): return False, "held: the program writes nothing to it now"      # QUIET1: no call, so no refusal is counted towards the lock
     if fkind == "setfilm":                                                         # row 68: two long films keep the plan's distance - it stays private and is opened on a later day
         from whatifs import shown as SHOWN
         day = lambda t: t.astimezone(NT.IST).date()
@@ -131,6 +130,8 @@ def go_public(vid, now=None, why="public"):
         if not sec: _unread(vid, now); return False, "not read"
         if not SH._as_long(next((x for x in store().rows("Specials") if str(x.get("id")) == fid), {}), sec): return False, "blocked: " + block(vid, "it is not as long as the film any more", got, now)
     _read_ok(vid)
+    posted = HB.hands_off() and got.get("privacy") == "public"                      # QUIET1: a person opened it meanwhile: written down below as ever, nothing is sent
+    if not posted and not PUB.may_send(vid, "its opening", visibility=True): return False, "held: the program writes nothing to it now"      # no call, so no refusal is counted towards the lock
     if got.get("kids") is True:                                                     # R17 (1 b): the policy reads at EVERY door
         try: NT.send("kids_flag", f"YouTube marked video {vid} as made for kids: it stays private and is not published. Check the audience setting in Studio; appeal if wrong.",
                      tier="now", urgent=True, dedupe_key=f"kids|{vid}")
@@ -142,15 +143,17 @@ def go_public(vid, now=None, why="public"):
     from whatifs import release as REL
     drawn = REL.drawn_id(fid); asked = not drawn and ((str(r.get("ai") or "").upper() == "TRUE") if r else S("AI_LABEL_DEFAULT", bool))
     stuck = False
-    if got.get("ai") is (False if asked else True) and (asked or drawn):            # None = YouTube left the field out: no failure (as verify_upload reads it); row L52: a drawn film answers no
+    if not posted and HB.hands_off() and fkind == "short" and (up0 := parse_iso((r or {}).get("uploaded"))) and _mins(up0, now) < float(r.get("cap_min") or S("HD_SHORT_CAP_MIN", float)) and (owed := REL.owed(fid)):
+        return False, f"held: {', '.join(owed)} still to be laid on it"      # QUIET1: once it is public nothing is added: until its cap it waits for what must stand on it
+    if not posted and got.get("ai") is (False if asked else True) and (asked or drawn):            # None = YouTube left the field out: no failure (as verify_upload reads it); row L52: a drawn film answers no
         PUB.yt_set_label(vid, asked); again = PUB.yt_read(vid)
         if not again: _unread(vid, now); return False, "not read"
         if again.get("ai") is got["ai"]:
             if asked: return False, "blocked: " + block(vid, "the AI label did not hold", got, now)
             if r and _answer_waits(vid, r, now): return False, "YouTube still keeps a yes on its AI question"
             stuck = True
-    took = False
-    try: took = bool(PUB.yt_set_privacy(vid, "public"))                            # it answers False when YouTube refuses the change or the call fails (a used-up quota, a 5xx)
+    took = posted
+    try: took = posted or bool(PUB.yt_set_privacy(vid, "public"))                            # it answers False when YouTube refuses the change or the call fails (a used-up quota, a 5xx)
     except Exception as e: log(f"HD gate: the change of {vid} to public failed: {scrub(e)[:120]}", "WARN")
     back = PUB.yt_read(vid)
     if not back: _unread(vid, now); return False, "not read"
