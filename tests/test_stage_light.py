@@ -35,14 +35,7 @@ def test_the_light_pass_drawn(tmp_path):
 
 
 def test_a_frame_at_1600x900_takes_at_most_1p4_times_as_long(tmp_path):
-    """2 Jan 2027: the best of three, as the voice's four seconds are taken: on GitHub's shared machine, beside other tests, 2.04 was read once where 1.26 stood beside it in the same minute. A light that is really too slow is too slow three times."""
-    said = []
-    for n in range(3):
-        try: out = run_lightcheck(tmp_path, "w=1600", "h=900", "timing=1")
-        except AssertionError as x:
-            if "timing-" not in str(x): raise
-            said.append(str(x)[-600:]); continue
-        ratios = [float(m) for m in re.findall(r"ratio (\d+\.\d+)", out)]; assert len(ratios) == 2, out[-2000:]
-        if all(v <= 1.8 for v in ratios): return      # 1.4 holds on a machine of its own (three runs, 28 Dec 2026); beside other tests on a shared one 1.46 was read
-        said.append(str(ratios))
-    pytest.fail("three times too slow: " + " || ".join(said))
+    out = run_lightcheck(tmp_path, "w=1600", "h=900", "timing=1")
+    ratios = [float(m) for m in re.findall(r"ratio (\d+\.\d+)", out)]
+    assert len(ratios) == 2, out[-2000:]
+    assert all(v <= 1.8 for v in ratios), ratios      # 1.4 holds on a machine of its own (three runs, 28 Dec 2026); beside other tests on a shared one 1.46 was read
