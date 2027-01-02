@@ -73,7 +73,7 @@ def test_second_shorts_cost_january_no_film(doors, setting, monkeypatch, tmp_pat
     print(f"JANUARY one Short a film, {movers}: films {films}, first Shorts {first}, films kept private {private}, left Rs {left}"); assert films and not second and (not private or movers == "modal" and private <= 1)
 
 
-@pytest.mark.parametrize("movers, per_film", [("own", 4.3), ("modal", 4.3), ("modal", 2.5), ("modal,clip_longcat_wide_5s", 4.3)])      # the fourth pair (a bought maker behind the rented machine at 2.5 dollars a film: 12 films against 13) fell with the owner's order of 1 January 2027: no film is moved by either of them any more
+@pytest.mark.parametrize("movers, per_film", [("own", 4.3), ("modal", 2.5), ("modal,clip_longcat_wide_5s", 4.3)])      # 2 Jan 2027: our own movement, the road the films take, stands where the rented machine at 4.3 dollars stood (discarded for every film by the order of 1 January): films cost less now, money was kept there for films its dollars never moved, and no first Short was left; the fourth pair (a bought maker behind the rented machine at 2.5 dollars a film: 12 films against 13) fell with the owner's order of 1 January 2027: no film is moved by either of them any more
 def test_the_month_has_as_many_long_films_with_the_second_shorts_as_without(doors, setting, monkeypatch, tmp_path, movers, per_film):      # noqa: F811
     if movers != "modal": pytest.importorskip("whatifs.movers"); setting("MOVERS", movers)
     setting("COMIC_FILMS_MONTH", "15"); setting("SCENE_SHORTS_MONTH", "30"); setting("SHORTS_BESIDE_LONG", "30"); setting("SCENE_ON", "TRUE"); setting("SCENE_SHORTS", "2"); out = {}; rows = {t: [dict(r) for r in core.store().rows(t)] for t in ("Specials", "Stories", "Cost_Log", FM.TAB)}
