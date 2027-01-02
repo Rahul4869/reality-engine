@@ -25,7 +25,7 @@ FLOW_SENTENCE = "The first attached picture shows only how we draw; nobody and n
 # said to the painter at the door (never part of a sheet's key). Only what is wanted is named: a thing named is painted
 LEGS_SAY = "Where a standing person's legs are apart, the gap shows only the place behind."
 SKIN_SAY = "The skin round every mouth is clean and of one even colour."
-MIDWAY_SAY = "A fall, a blow or a change that a field tells is painted while it happens, mid-way."
+MIDWAY_SAY = "A blow or a change that a field tells is painted while it happens; a fall as it begins or lands."      # 2 Jan 2027: nothing hangs stopped in mid-air in a picture that is held
 OWNER_SAY = "Each hat, crown and thing is its owner's alone."
 SPLASH_SAY = "A fall into water is painted at the splash, the whole body still seen."
 WET = re.compile(r"\bsplash|\b(?:falls?|falling|fell|drops?|plunges?|topples?|tumbles?)\b[^.]{0,50}\b(?:water|sea|river|lake|pond|pool|waves?)\b", re.I)
