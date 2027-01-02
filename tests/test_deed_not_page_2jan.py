@@ -46,8 +46,9 @@ def test_a_childs_face_is_never_waved_through(tmp_path, monkeypatch, painted, mo
     assert len(orders) == 2 or (len(rec["fields"]) < 4 and any(m["lost"] for m in rec["mend"]))
 
 
-@pytest.mark.parametrize("fault, orders_, left", [("a hand is broken", 2, 4), ("field 2 has an extra hand under the helmet", 1, 3), ("Ann is missing in field 3", 1, 3), ("fields 1 to 3 show melted faces", 2, 4)])
+@pytest.mark.parametrize("fault, orders_, left", [("a hand is broken", 1, 4), ("field 2 has an extra hand under the helmet", 1, 3), ("Ann is missing in field 3", 1, 3), ("fields 1 to 3 show melted faces", 2, 4)])
 def test_what_its_words_call_broken_or_gone_counts_though_the_list_names_none(tmp_path, monkeypatch, painted, fault, orders_, left):
+    """"a hand is broken" names no picture while the list says every one can be used: the page stays (804a93c4, a page is painted again only when its pictures cannot be used)."""
     rec, orders, _a, _p = deed_run(tmp_path, monkeypatch, painted, [said(fault, [T] * 4), {}], name="W" + str(len(fault))); assert rec["ready"] and (len(orders), len(rec["fields"])) == (orders_, left), rec["fault"]
 
 
