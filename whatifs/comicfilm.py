@@ -3251,12 +3251,13 @@ def _give_way(p, why, now):
     _close(p, f"gaveway: {why}", now); log(f"comic film {p['id']}: it gives way: {why}", "WARN", p["id"])
     row = next((r for r in ST.rows(IDEA) if r.get("id") == p.get("idea")), None); kept = bool(row and SF._rows(p)) and not p.get("unfit")      # a voice of the wrong length serves no next try
     if row: SPL._row(IDEA, row["id"], now, ts=iso(now), json=SPL._js(dict({k: v for k, v in _js(row).items() if k != "kept"}, state="waiting" if n < GIVES_MOST else "not ready", first=False, gave_way=iso(now)[:10], **({"kept": p["id"]} if kept else {}))))
-    line = "A long film gave way: its pictures could not be finished. " + ("Its idea is back on the list" if n < GIVES_MOST else "That was its last try by itself, its idea is off the list") + (", what was paid is kept" if kept else "") + ", and the next one starts."
+    free = not current() and room(now); no = _unsound(now) if free else ""      # M7: the one begun in its place is a new film: its keys and prices are looked at too; a no leaves the place empty till the next day
+    line = "A long film gave way: its pictures could not be finished. " + ("Its idea is back on the list" if n < GIVES_MOST else "That was its last try by itself, its idea is off the list") + (", what was paid is kept" if kept else "") + (", and the next one waits: a check before it failed." if no else ", and the next one starts.")
     if p.get("unfit"): line = line.replace("its pictures could not be finished", "its telling did not fit the film's length")
     try: NT.send("slot_skipped", line, episode=p["id"], dedupe_key=f"comic_gaveway|{p['id']}" + (f"|{n}" if n > 1 else ""))
     except Exception as x: log(f"the line about the comic film was not sent: {scrub(x)[:120]}", "WARN")
     try:
-        if not current() and room(now): begin(now, bool(p.get("private")))      # JOB K30 D: the one a hand run begins here is private too
+        if free and not no: begin(now, bool(p.get("private")))      # JOB K30 D: the one a hand run begins here is private too
     except Exception as x: log(f"comic films: the next film could not be begun yet ({scrub(x)[:120]}): the next job begins it", "WARN")
     return {"ok": False, "why": why, "id": p["id"], "gave_way": True}
 
