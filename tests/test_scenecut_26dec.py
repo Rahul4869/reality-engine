@@ -311,7 +311,7 @@ def test_the_log_says_why_no_short_is_started_and_when_a_film_can_give_none(road
     """27 Dec 2026: thirteen jobs of the practice days said "no room" and none said why; a film without a question and its answer in one room gave no Short, unseen."""
     _long(); _kept(tmp_path, *film())
     monkeypatch.setattr(DOOR, "may_start", lambda *a, **k: (False, "two finished films wait")); r = SC.run(LID, NOW); out = capsys.readouterr().out; assert r["skipped"] == "no room" and "two finished films wait" in out
-    monkeypatch.setattr(SC, "choose", lambda *a, **k: None); core.store().update("Stories", "id", LID, {"kind": "gone"}); r = SC.run(LID, NOW); out = capsys.readouterr().out; assert not r["ok"] and "a question and its answer" in out and LID in out
+    monkeypatch.setattr(SC, "choose", lambda *a, **k: None); monkeypatch.setattr(SC, "candidates", lambda *a, **k: []); core.store().update("Stories", "id", LID, {"kind": "gone"}); r = SC.run(LID, NOW); out = capsys.readouterr().out; assert not r["ok"] and "a question and its answer" in out and LID in out
 
 def test_the_writer_is_told_that_one_room_holds_a_question_and_its_answer():
     from whatifs import comicwrite as CW, storyshort as SS
