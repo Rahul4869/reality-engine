@@ -232,13 +232,62 @@ def _answers(now):
         got += [(t, {"who": _clean(str(a.get("who") or "")), "said": _clean(str(a.get("said") or "")), "answer": _clean(str(a["answer"])), "link": f"https://youtu.be/{d['up']}"}) for a in d.get("answers") or [] if isinstance(a, dict) and a.get("answer")]
     return [a for _t, a in sorted(got, key=lambda x: x[0], reverse=True)[:ANSWERS_MOST]]
 
+# ------------------------------------------------------------------ the hand list (2 Jan 2027)
+HAND_DAYS, HAND_FILMS = 7, 2      # a public long film's block stands so long, the newest so many
+HAND_HEAD = "Three minutes by hand, in this order"
+
+def _hand_steps(r, now):
+    """What only a person can do for one public long film, in the order of doing: [{do, link?, copy?}]. What the program did itself (the playlist) is not listed."""
+    from whatifs import comicidea as CI, ladder as LAD, scenecut as SC, seo as SEO, digests as DG
+    fid, vid = str(r["id"]), str(r.get("yt_id")); title = _clean(" ".join(str(r.get("title") or "").split())); link = f"https://youtu.be/{vid}"; edit = f"https://studio.youtube.com/video/{vid}/edit"
+    k = kept(fid); out = []; paper = next((d for x, d in CI.newest(CI.REC) if x.get("id") == fid), None) or {}
+    def step(do, **more): out.append({"do": do, **{a: b for a, b in more.items() if b}})
+    two = [str(t) for t in k.get("titles") or [] if t and str(t) != title]; cover = download((k.get("covers") or {}).get("B"))
+    if two or cover: step("Studio, Test & compare: add cover 2 and title 2." if two and cover else "Studio, Test & compare: add " + ("cover 2." if cover else "title 2."), link=cover or edit, copy=_clean(two[0]) if two else "")
+    if not any(x.get("stage") == SEO.LONG_STAGE and str(x.get("episode_id")) == fid and x.get("status") == "added" for x in store().rows("Feature_Ledger")):
+        step(f"Put it in the playlist '{SEO.LONG_LIST[0]}'.", link=edit)
+    try: pin = LAD._long_question(r)
+    except Exception as x: log(f"{fid}: no pinned comment for the hand list: {scrub(x)[:120]}", "WARN", fid); pin = ""
+    if pin: step("Comment with this and pin it.", link=link, copy=_clean(pin))
+    for s in [s for s in store().rows("Specials") if s.get("kind") == "short" and SC.scene_of(s) == fid and str(s.get("yt_id") or "").strip()]:
+        step("On this Short set Related video to the film.", link=f"https://studio.youtube.com/video/{s['yt_id']}/edit")
+    step("Add the end screen: best for viewer, the playlist, Subscribe.", link=edit)
+    step("Studio, Languages: publish the automatic dubs it offers.", link=f"https://studio.youtube.com/video/{vid}/translations")
+    step("Share it to your Instagram story.", link=link)
+    step("Share it in one group.", copy=_clean(f"{title}\n{link}"))
+    deal = paper.get("dare") if isinstance(paper.get("dare"), dict) else {}
+    ask = " ".join(str(deal.get("ask") or "").split())
+    step("Share it in a second group.", copy=_clean(f"{ask or 'What would you do here?'}\n{link}"))
+    got = [a for a in k.get("answers") or [] if isinstance(a, dict) and a.get("answer")][:2]
+    for a in got: step(f"Answer {_clean(str(a.get('who') or 'this comment'))}.", link=link, copy=_clean(str(a["answer"])))
+    if not got: step("Answer two comments, each with one line.", link=link)
+    post = DG.community_post(now); q = post.split("\n")[-1] if post else ""
+    if q:
+        answers = [" ".join(str(deal.get(x) or "").split()) for x in ("a", "b")]
+        step("Once a week: a community post with a two-answer poll." + (f" Answers: {answers[0]} / {answers[1]}" if all(answers) else ""), link="https://www.youtube.com/", copy=_clean(q))
+    return out
+
+def hand_list(now=None):
+    """[{id, title, head, steps}] of the newest public long films: one block a film."""
+    from whatifs import shown as SHOWN
+    now = now or now_utc(); out = []
+    if not S("HAND_LIST_ON", bool): return out
+    for r, t in SHOWN.long_films(now):
+        if not str(r.get("yt_id") or "").strip() or now - t > dt.timedelta(days=HAND_DAYS): continue
+        out.append({"id": str(r["id"]), "title": _clean(" ".join(str(r.get("title") or "").split())), "head": HAND_HEAD, "steps": _hand_steps(r, now)})
+        if len(out) >= HAND_FILMS: break
+    return out
+
 def snapshot(now=None):
-    """The snapshot's key `post`: {video, next, left, until, cards, up, answers}; None = nothing waits, nothing was found in the last day and no answer stands ready."""
+    """The snapshot's key `post`: {video, next, left, until, cards, up, answers, hand}; None = nothing waits, nothing was found in the last day and no answer stands ready."""
     now = now or now_utc(); out = {}
     if up := _up(now): out["up"] = up
     try:
         if said := _answers(now): out["answers"] = said
     except Exception as x: log(f"the page's 'answers' line was left out: {scrub(x)[:120]}", "WARN")
+    try:
+        if todo := hand_list(now): out["hand"] = todo
+    except Exception as x: log(f"the page's hand list was left out: {scrub(x)[:120]}", "WARN")
     if films := waiting(now):
         out["video"] = _video(films[0], now)
         out["cards"] = [str(x["card"]["id"]) for x in films if x["card"].get("id")]

@@ -309,11 +309,11 @@ def _again_for(row):
     return f" Viewers replayed or shared the moment of '{b['line']}': give the new film a moment of that kind, never that one." if b.get("line") else ""
 
 
-def hit(fid, yt, views, now=None, sister=False):
+def hit(fid, yt, views, now=None, sister=False, reel=""):
     """ONE waiting idea for a long film that took off, first among those that wait, once a film; he is told in one line as for any hit. No money. sister = the same wish and role, another opponent, place and outcome (sisters). Returns the idea's id, or None."""
     from whatifs import lifetime as LIFE, setplan as SPL, storyshort as ST
     now = now or now_utc(); row = films().get(str(fid)) or {}
-    if not row or row.get("format") in ("joined", "alone", "hour") or LIFE.judged(views, row.get("ts"), "long") == "old": return None      # a joined film is our Shorts again: no kind of its own
+    if not row or row.get("format") in ("joined", "alone", "hour") or not reel and LIFE.judged(views, row.get("ts"), "long") == "old": return None      # a joined film is our Shorts again: no kind of its own
     ideas = ST.rows(IDEA); iid = "CIH" + hashlib.sha1(str(fid).encode()).hexdigest()[:10]
     if any(r.get("id") == iid or _load(r).get("goes_on") == str(fid) for r in ideas): return None      # one such follow-up a film, and none after its Part 2
     paper = next((r for r in ST.rows("comicfilm") if r.get("id") == str(fid)), {}); plan = _load(paper).get("plan") or {}
@@ -330,7 +330,7 @@ def hit(fid, yt, views, now=None, sister=False):
     SPL._row(IDEA, iid, now, ts=iso(min(waiting) - dt.timedelta(seconds=1) if waiting else now), title=idea["title"], json=json.dumps(idea, separators=(",", ":")))      # the oldest ts = first in the queue
     try:
         from whatifs import notify as NT
-        NT.send("breakout", f"Your long film '{title}' is taking off: {int(views):,} views. An idea {'with the same wish, against another opponent in another place,' if sister else 'of the same kind, bigger,'} now stands first among the ideas that wait for a long film. Look once today in the Studio app, Content: does this film say Restrictions or Claims? Else nothing to do; no money is added. https://youtu.be/{yt}",
+        NT.send("breakout", (f"A Reel from your long film '{title}' is winning on {reel} ({int(views):,}). An idea of the same kind, bigger, now stands first among the ideas that wait for a long film. Nothing to do; no money is added." if reel else f"Your long film '{title}' is taking off: {int(views):,} views. An idea {'with the same wish, against another opponent in another place,' if sister else 'of the same kind, bigger,'} now stands first among the ideas that wait for a long film. Look once today in the Studio app, Content: does this film say Restrictions or Claims? Else nothing to do; no money is added. https://youtu.be/{yt}"),
                 tier="now", urgent=True, default="the idea waits its turn", expires_h=72, dedupe_key=f"breakout|{yt}")
     except Exception as e: log(f"long film {fid}: its hit was not told: {scrub(e)[:100]}", "WARN")
     log(f"long film {fid} is a hit ({int(views)} views): one idea {'with the same wish' if sister else 'of the same kind'} waits first")
