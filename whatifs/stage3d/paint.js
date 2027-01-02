@@ -21,7 +21,7 @@ export function wallTex() { // R brick joints, G brick tone, B stone joints, A s
   const B = lay(128, 64, 2.5, 3), S = lay(256, 128, 2, 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, p = B(x, y, i), q = S(x, y, i); D[i * 4] = p[0] * 255; D[i * 4 + 1] = clamp(p[1] * 0.7 + g[i] * 0.3) * 255; D[i * 4 + 2] = q[0] * 255; D[i * 4 + 3] = clamp(q[1] * 0.55 + g[i] * 0.45) * 255; } return tex(D, n); }
 // ---------- what all materials share
 export const U = { uKey: { value: new THREE.Vector3(0.52, 0.45, 0.72).normalize() }, uKeyC: { value: V3('#ffe7c6') }, uShC: { value: V3('#56688c') }, uSkyC: { value: V3('#a9bccd') }, uHor: { value: V3('#c9d2d6') }, uZen: { value: V3('#5d7896') }, uBnc: { value: V3('#8fa4c0') }, uRim: { value: V3('#dfeaf5') }, uRimD: { value: new THREE.Vector3(-0.6, 0.25, -0.75).normalize() }, uRimK: { value: 0.55 },
-  uFog: { value: 0.0085 }, uVP: { value: new THREE.Matrix4() }, uVP0: { value: new THREE.Matrix4() }, uEye: { value: new THREE.Vector3() }, uRes: { value: new THREE.Vector2(1280, 720) }, uShM: { value: new THREE.Matrix4() }, tSh: { value: null }, uShT: { value: 1 / 2048 }, uShOn: { value: 1 }, tP: { value: null }, tG: { value: null }, tW: { value: null }, uInk: { value: 2.4 }, uFoc: { value: 1 }, uShut: { value: 0.5 }, uTime: { value: 0 }, uFl: { value: new THREE.Vector4(0, 0, 0, 0) }, uFlC: { value: V3('#ffb45a') }, uPool: { value: new THREE.Vector4(0, 0, 0, 0) } };
+  uFog: { value: 0.0085 }, uVP: { value: new THREE.Matrix4() }, uVP0: { value: new THREE.Matrix4() }, uEye: { value: new THREE.Vector3() }, uRes: { value: new THREE.Vector2(1280, 720) }, uShM: { value: new THREE.Matrix4() }, tSh: { value: null }, uShT: { value: 1 / 2048 }, uShOn: { value: 1 }, tP: { value: null }, tG: { value: null }, tW: { value: null }, uInk: { value: 2.4 }, uFoc: { value: 1 }, uShut: { value: 0.5 }, uTime: { value: 0 }, uFl: { value: new THREE.Vector4(0, 0, 0, 0) }, uFlC: { value: V3('#ffb45a') }, uPool: { value: new THREE.Vector4(0, 0, 0, 0) }, uL: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uLC: { value: Array.from({ length: 6 }, () => new THREE.Vector3(0, 0, 0)) } };
 export const faceU = () => ({ uF0: { value: new THREE.Vector4(1, 1, 0, 0) }, uF1: { value: new THREE.Vector4(0, 0, 0, 0) }, uF2: { value: new THREE.Vector4(1, 0, 0, 0) }, uStub: { value: 0.5 }, uBrowC: { value: V3('#1c1715') }, uEyeC: { value: V3('#4a5a5c') }, uAge: { value: 0 }, uBlood: { value: new THREE.Vector4(0, 0, 0, 0) }, uBlood2: { value: new THREE.Vector4(0, 0, 0, 0) } });
 const HEADY = '1.615';
 const VERT = /* glsl */`
@@ -39,9 +39,19 @@ in mat4 instM;
 #endif
 in vec4 aCol; in vec4 aInk; in vec3 aUv; uniform mat4 uM0,uVP,uVP0,uShM; uniform vec4 uF2; uniform vec2 uRes; uniform float uInk,uFoc;
 out vec3 vW,vN,vL,vLN,vUv; out vec4 vCol,vC,vC0;
+uniform float uTime,uLift; uniform vec4 uBig;
 vec3 jaw(vec3 p){
 #ifdef SKIN
  if(aUv.z>.5&&aUv.z<1.5){ vec3 h=p-vec3(0.,${HEADY},0.); float w=(1.-smoothstep(.0025,.0115,h.y))*smoothstep(-.03,.05,h.z)*step(-.07,h.y)*uF2.z; float a=w*.42; vec2 q=h.yz-vec2(.04,.0); h.yz=vec2(.04,.0)+vec2(q.x*cos(a)-q.y*sin(a),q.x*sin(a)+q.y*cos(a)); p=h+vec3(0.,${HEADY},0.); }
+#endif
+#ifdef RAIN
+ p.y=mod(aInk.x-uTime*aInk.y,aInk.z)+(position.y-aInk.x); p.x+=sin(uTime*1.7+aInk.w*6.)*aInk.w*.12;
+#endif
+#ifdef FLAME
+ float hh=max(p.y-aInk.x,0.); p.x+=sin(uTime*11.+aInk.z+p.y*21.)*hh*.16; p.z+=cos(uTime*8.+aInk.z+p.y*17.)*hh*.12; p.y=aInk.x+(p.y-aInk.x)*(1.+.14*sin(uTime*13.+aInk.z));
+#endif
+#ifdef WAVE
+ p.y+=.018*sin(p.x*5.+uTime*2.3)+.012*sin(p.z*7.-uTime*3.1);
 #endif
  return p; }
 void world(out vec3 w,out vec3 w0,out vec3 n,out vec3 k){ vec3 p=jaw(position);
@@ -61,6 +71,10 @@ void world(out vec3 w,out vec3 w0,out vec3 n,out vec3 k){ vec3 p=jaw(position);
  w0=(uM0*vec4(p,1.)).xyz;
  #endif
 #endif
+#ifdef RAIN
+ w0=w+vec3(0.,aInk.y/30.,0.); k=vec3(0.,1.,0.);
+#endif
+ w=uBig.xyz+(w-uBig.xyz)*uBig.w; w0=uBig.xyz+(w0-uBig.xyz)*uBig.w; w.y+=uLift; w0.y+=uLift;
  n=normalize(n); k=normalize(k); }
 `;
 const mainV = VERT + /* glsl */`void main(){ vec3 w,w0,n,k; world(w,w0,n,k); vW=w; vN=n; vL=position; vLN=normal; vUv=aUv; vCol=aCol; vC=uVP*vec4(w,1.); vC0=uVP0*vec4(w0,1.); gl_Position=vC; }`;
@@ -71,7 +85,7 @@ void give(vec3 c,float a){ oC=vec4(c,a); vec2 v=(vC.xy/vC.w-vC0.xy/max(vC0.w,.01
 const mainF = /* glsl */`precision highp float; precision highp int; precision highp sampler2D;
 ${OUT}
 in vec3 vW,vN,vL,vLN,vUv; in vec4 vCol;
-uniform vec3 uKey,uKeyC,uShC,uSkyC,uHor,uZen,uBnc,uRim,uRimD,uEye,uBrowC,uEyeC; uniform float uRimK,uFog,uShT,uShOn,uStub,uAge,uTime; uniform mat4 uShM; uniform sampler2D tSh,tP,tG,tW; uniform vec4 uF0,uF1,uF2,uBlood,uBlood2,uFl,uPool; uniform vec3 uFlC;
+uniform vec3 uKey,uKeyC,uShC,uSkyC,uHor,uZen,uBnc,uRim,uRimD,uEye,uBrowC,uEyeC; uniform float uRimK,uFog,uShT,uShOn,uStub,uAge,uTime; uniform mat4 uShM; uniform sampler2D tSh,tP,tG,tW; uniform vec4 uF0,uF1,uF2,uBlood,uBlood2,uFl,uPool; uniform vec3 uFlC; uniform vec4 uL[6]; uniform vec3 uLC[6];
 float st(float a,float x){ float w=fwidth(x)*.8+1e-5; return smoothstep(a-w,a+w,x); }
 float seg(vec2 p,vec2 a,vec2 b,float ra,float rb){ vec2 q=b-a; float h=clamp(dot(p-a,q)/dot(q,q),0.,1.); return length(p-a-q*h)-mix(ra,rb,h); }
 float arc(vec2 p,vec2 a,vec2 m,vec2 b,float ra,float rm,float rb){ float d=1e3; vec2 q=a; float r=ra; for(int i=1;i<=6;i++){ float t=float(i)/6.; vec2 n=mix(mix(a,m,t),mix(m,b,t),t); float s=mix(mix(ra,rm,t),mix(rm,rb,t),t); d=min(d,seg(p,q,n,r,s)); q=n; r=s; } return d; }
@@ -101,7 +115,7 @@ void face(vec3 h,float br,inout vec3 alb,inout float dark,inout float nolight){ 
  dark=max(dark,ink(arc(p,vec2(.0190,.0350),vec2(.0265,.0265),vec2(.0285,.0120),.0001,.0006+uAge*.0004,.0001))*(.45+.5*uAge)*front);
  dark=max(dark,ink(arc(vec2(p.x,h.y),vec2(.0560,.0420),vec2(.0480,.0300),vec2(.0440,.0120),.0001,.0008,.0001))*(.30+.55*uAge)*smoothstep(.01,.03,h.z));
  if(uAge>.1){ dark=max(dark,ink(arc(p,vec2(.0,.1220),vec2(.018,.1250),vec2(.040,.1200),.0002,.0006,.0001))*uAge*.6*front); dark=max(dark,ink(arc(p,vec2(.0,.1120),vec2(.014,.1145),vec2(.030,.1115),.0002,.0005,.0001))*uAge*.5*front); dark=max(dark,ink(arc(P,vec2(.022,.0690),vec2(.033,.0630),vec2(.046,.0680),.0001,.0006,.0001))*uAge*.7*front); } }
-void main(){ vec3 N=normalize(vN),V=normalize(uEye-vW); if(!gl_FrontFacing) N=-N; float kd=floor(vUv.z+.5),dist=length(uEye-vW); vec3 alb=vCol.rgb; float ao=vCol.a; bool soft=kd<4.5||kd==10.;
+void main(){ vec3 N=normalize(vN),V=normalize(uEye-vW); if(!gl_FrontFacing) N=-N; float kd=floor(vUv.z+.5),dist=length(uEye-vW); vec3 alb=vCol.rgb; float ao=vCol.a; if(kd==14.){ float b14=texture(tP,vL.xy*1.3+vL.z*.7).r-.5; vec3 c14=alb*(1.05+b14*.16); give(mix(c14,uHor*.96,(1.-exp(-pow(dist*uFog,1.35)))*.3),1.); return; } bool soft=kd<4.5||kd==10.;
  vec3 an=pow(abs(vLN),vec3(4.)); an/=an.x+an.y+an.z; vec3 q=vL*(soft?2.1:.55); vec4 P=texture(tP,q.zy)*an.x+texture(tP,q.xz+.37)*an.y+texture(tP,q.xy+.71)*an.z; float br=P.r-.5,fi=P.g-.5; float dark=0.,nolight=0.,gl=0.,near=1.-smoothstep(3.,14.,dist);
  alb*=1.+br*.34+fi*.16*near; alb=mix(alb,alb*vec3(.90,.97,1.12),smoothstep(.45,.75,P.b)*.6);
  if(kd==6.){ vec4 t=texture(tW,vUv.xy/2.56); alb*=.72+.5*t.g; alb=mix(alb,alb*vec3(.55,.52,.55),t.r*.85); } else if(kd==7.){ vec4 t=texture(tW,vUv.xy/4.8); alb*=.78+.42*t.a; alb=mix(alb,alb*vec3(.42,.42,.47),t.b*.9); }
@@ -122,6 +136,7 @@ void main(){ vec3 N=normalize(vN),V=normalize(uEye-vW); if(!gl_FrontFacing) N=-N
  float fr=1.-max(dot(N,V),0.); float rm=smoothstep(.60,.68,fr+br*.10)*smoothstep(.05,.35,dot(N,uRimD))*uRimK; if(kd<10.5) c=mix(c,uRim*(.35+.65*alb+.12),rm*(kd==8.?.3:1.)*(1.-nolight));
  if(kd==2.||kd==3.||kd==9.){ vec3 R=reflect(-V,N); float sp=max(dot(R,uKey),0.); c+=uKeyC*(kd==2.?.08*smoothstep(.72,.80,sp+br*.2)*sh:kd==3.?.55*smoothstep(.86,.90,sp+br*.05)*sh:0.); c+=uSkyC*(kd==9.?.34*smoothstep(-.1,.5,R.y+br*.3):kd==3.?.16*smoothstep(.1,.4,R.y):.05*smoothstep(.2,.7,R.y+br*.4)); }
  if(uFl.w>0.){ vec3 fd=uFl.xyz-vW; float f2=dot(fd,fd); c+=alb*uFlC*uFl.w*(.35+.65*smoothstep(-.1,.25,dot(N,fd/sqrt(f2))))/(1.+f2); }
+ for(int i=0;i<6;i++){ if(uL[i].w<=0.) continue; vec3 ld=uL[i].xyz-vW; float l6=length(ld); float f6=clamp(1.-l6/uL[i].w,0.,1.); if(f6>0.){ float nd=.25+.75*smoothstep(-.05,.2,dot(N,ld/max(l6,1e-3))+br*.2); c+=alb*uLC[i]*nd*f6*f6*(1.+br*.6)*mix(.6,1.,at); } }
  c+=uKeyC*gl*sh; c=mix(c,alb*vec3(.13,.10,.12)*.6+vec3(.02,.015,.02),dark);
  float fg=1.-exp(-pow(dist*uFog,1.35)); c=mix(c,uHor*.96,fg*(kd==13.?0.:1.)); give(c,1.); }`;
 const inkF = /* glsl */`precision highp float; ${OUT}
@@ -131,7 +146,7 @@ const skyF = /* glsl */`precision highp float; ${OUT}
 in vec3 vW; uniform vec3 uEye,uHor,uZen,uKey,uKeyC; uniform sampler2D tP; void main(){ vec3 d=normalize(vW-uEye); float y=max(d.y,0.); vec3 c=mix(uHor*.97,uZen,pow(y,.55)); vec2 s=d.xz/(y+.16); float a=texture(tP,s*.11).b*.6+texture(tP,s*.27+.3).b*.4+(texture(tP,s*.5).r-.5)*.25; float m=smoothstep(.50,.56,a),m2=smoothstep(.62,.66,a); float f=smoothstep(.02,.22,y); c=mix(c,mix(uHor*1.02,uZen,.30),m*.65*f); c=mix(c,mix(uHor,uKeyC,.35)*1.04,m2*.5*f); c+=uKeyC*.16*pow(max(dot(d,uKey),0.),9.); give(c,1.); oV.b=900.; }`;
 const mk = (v, f, u, def, o = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: v, fragmentShader: f, uniforms: u, defines: def, ...o });
 // one set of three materials (colour, ink, shadow) for a thing; own = its own uniforms
-export function mats(own = {}, def = {}, o = {}) { const u = { ...U, ...faceU(), uM0: { value: new THREE.Matrix4() }, uBones: { value: null }, ...own }; return { u, main: mk(mainV, mainF, u, def, { side: o.two ? THREE.DoubleSide : THREE.FrontSide, ...(o.decal ? { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 } : {}) }), ink: o.decal || o.noink ? null : mk(inkV, inkF, u, def, { side: THREE.BackSide }), sh: o.decal || o.nosh ? null : mk(shV, shF, u, def, { side: THREE.DoubleSide, colorWrite: false }) }; }
+export function mats(own = {}, def = {}, o = {}) { const u = { ...U, ...faceU(), uM0: { value: new THREE.Matrix4() }, uBones: { value: null }, uBig: { value: new THREE.Vector4(0, 0, 0, 1) }, uLift: { value: 0 }, ...own }; return { u, main: mk(mainV, mainF, u, def, { side: o.two ? THREE.DoubleSide : THREE.FrontSide, ...(o.decal ? { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 } : {}) }), ink: o.decal || o.noink ? null : mk(inkV, inkF, u, def, { side: THREE.BackSide }), sh: o.decal || o.nosh ? null : mk(shV, shF, u, def, { side: THREE.DoubleSide, colorWrite: false }) }; }
 export function geo(list) { // several pieces -> one
   const g = new THREE.BufferGeometry(); let nv = 0, ni = 0; for (const m of list) { nv += m.P.length / 3; ni += m.I.length; } const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = new Float32Array(nv * 4), K = new Float32Array(nv * 4), T = new Float32Array(nv * 3), I = new Uint32Array(ni), sk = list.some(m => m.W), W = sk && new Float32Array(nv * 4), B = sk && new Float32Array(nv * 4); let v = 0, i = 0;
   for (const m of list) { const n = m.P.length / 3; P.set(m.P, v * 3); N.set(m.N, v * 3); C.set(m.C, v * 4); if (m.K) K.set(m.K, v * 4); else for (let k = 0; k < n; k++) { K[(v + k) * 4] = m.N[k * 3]; K[(v + k) * 4 + 1] = m.N[k * 3 + 1]; K[(v + k) * 4 + 2] = m.N[k * 3 + 2]; K[(v + k) * 4 + 3] = m.line; } if (m.U) T.set(m.U, v * 3); else for (let k = 0; k < n; k++) T[(v + k) * 3 + 2] = m.kind; if (sk) { if (m.W) { W.set(m.W, v * 4); B.set(m.B, v * 4); } else for (let k = 0; k < n; k++) W[(v + k) * 4] = 1; } for (let k = 0; k < m.I.length; k++) I[i + k] = m.I[k] + v; v += n; i += m.I.length; }
@@ -150,6 +165,16 @@ const fnb = H + `void main(){ vec2 m=vec2(0.); float l=0.; for(int y=-1;y<=1;y++
 const fmb = H + `float h(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); } void main(){ vec4 c=texture(tC,v); vec2 n=texture(tM,v).xy; float L=length(n); if(L<.75){ o=c; return; } if(L>30.) n*=30./L; L=min(L,30.); vec3 me=texture(tV,v).xyz; float lm=max(length(me.xy*uR),.5),w=1.6/lm; vec4 s=vec4(c.rgb,1.)*w; float j=h(gl_FragCoord.xy)-.5; vec2 own=me.xy*uR; float lo=length(own); if(lo>30.) own*=30./lo; if(lo<.5) own=n/L*.5; for(int i=0;i<16;i++){ float t=mix(-1.,1.,(float(i)+j+1.)/17.); bool od=(i&1)==1; vec2 q=v+(od?own:n)*t/uR; vec3 y=texture(tV,q).xyz; float d=abs(t)*(od?length(own):L),ly=max(length(y.xy*uR),.5); float fr=clamp(1.-(y.z-me.z)/(.03*me.z),0.,1.),bk=clamp(1.-(me.z-y.z)/(.03*me.z),0.,1.); float a=fr*clamp(1.-d/ly,0.,1.)+bk*clamp(1.-d/lm,0.,1.)+2.*(1.-smoothstep(.95*ly,1.05*ly,d))*(1.-smoothstep(.95*lm,1.05*lm,d)); s+=vec4(texture(tC,q).rgb,1.)*a; } o=vec4(s.rgb/s.w,c.a); }`;
 const fdof = H + `uniform vec2 uDof; uniform float uMaxC; float coc(float z){ return clamp(abs(1./uDof.x-1./max(z,.05))*uDof.y-.35,0.,uMaxC); } void main(){ vec3 c=texture(tC,v).rgb; float z=texture(tV,v).z,k=coc(z); float mx=k; for(int i=0;i<4;i++){ vec2 q=vec2(float(i&1)*2.-1.,float(i>>1)*2.-1.)*uMaxC*.6; float zz=texture(tV,v+q/uR).z; if(zz<z) mx=max(mx,coc(zz)); } if(mx<.6){ o=vec4(c,1.); return; } vec4 s=vec4(c,1.); for(int i=1;i<22;i++){ float r=sqrt(float(i)/21.)*mx,a=float(i)*2.39996; vec2 q=v+vec2(cos(a),sin(a))*r/uR; float zz=texture(tV,q).z,kk=zz>z+.02*z?min(coc(zz),k+.5):coc(zz); float w=smoothstep(r-1.,r+1.,kk+.5); s+=vec4(texture(tC,q).rgb,1.)*w; } o=vec4(s.rgb/s.w,1.); }`;
 const ffin = H + `uniform vec4 uG; uniform sampler2D tP; void main(){ vec3 c=texture(tC,v).rgb; vec2 q=v-.5; c=mix(c,c*vec3(.80,.84,.94),smoothstep(.30,.95,dot(q,q)*2.1)*uG.x); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,uG.y); c=(c-.5)*uG.z+.5; c=mix(c*vec3(.94,.98,1.07),c*vec3(1.04,1.0,.95),smoothstep(.15,.75,l)); c*=uG.w; c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.; o=vec4(clamp(c,0.,1.),1.); }`;
+// a grown place carries its own hour (userData.mood), lamps and moving things (tick): worn while it is seen, then put back
+const MOODS = ['uKey', 'uKeyC', 'uShC', 'uSkyC', 'uHor', 'uZen', 'uBnc', 'uRim', 'uFog'];
+function wearMood(scene, cam) { let M = null; const ticks = [], lamps = []; scene.updateMatrixWorld(); scene.traverseVisible(o => { if (o.userData.mood && !M) M = o.userData; if (o.userData.tick) ticks.push(o); if (o.userData.lamps) lamps.push(o); });
+  for (const o of ticks) o.userData.tick(U.uTime.value, cam);
+  for (let i = 0; i < 6; i++) U.uL.value[i].w = 0;
+  const ls = lamps.flatMap(o => o.userData.lamps(U.uTime.value)); ls.sort((a, b) => b.reach * (b.c[0] + b.c[1]) - a.reach * (a.c[0] + a.c[1])); ls.slice(0, 6).forEach((l, i) => { U.uL.value[i].set(l.p[0], l.p[1], l.p[2], l.reach); U.uLC.value[i].set(...l.c); });
+  if (!M) return () => { for (let i = 0; i < 6; i++) U.uL.value[i].w = 0; };
+  const was = MOODS.map(k => U[k].value.clone ? U[k].value.clone() : U[k].value);
+  for (const k of MOODS) { const v = M.mood[k]; if (v === undefined) continue; if (k === 'uFog') U[k].value = v; else if (k === 'uKey') U[k].value.set(...v).normalize(); else U[k].value.set(...v); }
+  return () => { MOODS.forEach((k, i) => { if (k === 'uFog') U[k].value = was[i]; else U[k].value.copy(was[i]); }); for (let i = 0; i < 6; i++) U.uL.value[i].w = 0; }; }
 export class Lens { constructor(R, W, H2, o = {}) { this.R = R; this.W = W; this.H = H2; const n = THREE.NearestFilter, l = THREE.LinearFilter, rt = (w, h, t = THREE.UnsignedByteType, f = l) => new THREE.WebGLRenderTarget(w, h, { type: t, minFilter: f, magFilter: f, depthBuffer: false });
     this.g = new THREE.WebGLRenderTarget(W, H2, { count: 2, samples: o.aa ?? 4, minFilter: l, magFilter: l, depthBuffer: true }); this.g.textures[1].type = THREE.HalfFloatType; this.g.textures[1].minFilter = this.g.textures[1].magFilter = n;
     const sz = this.sz = o.shadow ?? 2048; this.s = new THREE.WebGLRenderTarget(sz, sz, { depthBuffer: true, minFilter: n, magFilter: n }); this.s.depthTexture = new THREE.DepthTexture(sz, sz, THREE.UnsignedIntType); U.tSh.value = this.s.depthTexture; U.uShT.value = 1 / sz;
@@ -158,11 +183,11 @@ export class Lens { constructor(R, W, H2, o = {}) { this.R = R; this.W = W; this
     this.f = { max: f(fmax, { uS: { value: new THREE.Vector2(1, 1) } }), nb: f(fnb), mb: f(fmb), dof: f(fdof, { uDof: { value: new THREE.Vector2(5, 0) }, uMaxC: { value: 9 } }), fin: f(ffin, { uG: { value: new THREE.Vector4(0.8, 1.06, 1.08, 1) } }) }; this.sky = new THREE.Mesh(new THREE.SphereGeometry(900, 24, 16), mk(`precision highp float; uniform mat4 uVP,uVP0; uniform vec3 uEye; out vec3 vW; out vec4 vC,vC0; void main(){ vW=position+uEye; vC=uVP*vec4(vW,1.); vC0=uVP0*vec4(vW,1.); gl_Position=vC; }`, skyF, U, {}, { side: THREE.BackSide, depthWrite: false })); this.sky.frustumCulled = false; this.sky.renderOrder = -9; this.lc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); }
   pass(m, to, set) { for (const k in set) { const t = m.uniforms[k].value; t && t.isVector2 ? t.set(...set[k]) : t && t.isVector4 ? t.set(...set[k]) : m.uniforms[k].value = set[k]; } this.q.material = m; this.R.setRenderTarget(to); this.R.render(this.qs, this.qc); }
   // one picture. sh = { at:[x,y,z], r: half size of the shadowed piece of the place }, dof = { z, k }
-  draw(scene, cam, { sh, dof, grade, mb = 1, noink = 0 } = {}) { const R = this.R, L = this.lc, all = []; scene.traverse(o => { if (o.isMesh && o.userData.m) all.push(o); }); const late = []; scene.traverse(o => { if (o.userData.late) late.push([o, o.visible]); });
+  draw(scene, cam, { sh, dof, grade, mb = 1, noink = 0 } = {}) { const back = wearMood(scene, cam); const R = this.R, L = this.lc, all = []; scene.traverse(o => { if (o.isMesh && o.userData.m) all.push(o); }); const late = []; scene.traverse(o => { if (o.userData.late) late.push([o, o.visible]); });
     const r = sh.r, k = U.uKey.value, c = new THREE.Vector3(...sh.at); L.left = -r; L.right = r; L.top = r; L.bottom = -r; L.near = 0; L.far = r * 6 + 40; L.position.copy(c).addScaledVector(k, r * 3 + 20); L.up.set(0, 1, 0); L.lookAt(c); // the edge of the map stays on whole points, so shadows do not crawl
     L.updateMatrixWorld(true); const inv = L.matrixWorld.clone().invert(), o0 = new THREE.Vector3(0, 0, 0).applyMatrix4(inv), px = 2 * r / this.sz; L.position.addScaledVector(new THREE.Vector3().setFromMatrixColumn(L.matrixWorld, 0), (o0.x - Math.round(o0.x / px) * px)).addScaledVector(new THREE.Vector3().setFromMatrixColumn(L.matrixWorld, 1), (o0.y - Math.round(o0.y / px) * px)); L.updateMatrixWorld(true); L.updateProjectionMatrix(); U.uShM.value.multiplyMatrices(L.projectionMatrix, L.matrixWorldInverse.copy(L.matrixWorld).invert());
     const put = n => { for (const o of all) { const m = o.userData.m[n]; o.userData.vis ??= o.visible; if (n === 'sh' && o.userData.nosh) o.visible = false; else if (m) { o.material = m; o.visible = o.userData.vis; } else o.visible = false; } }; for (const o of all) o.userData.vis = o.visible; for (const [o] of late) o.visible = false;
     R.autoClear = true; this.sky.visible = false; U.tSh.value = null; put('sh'); R.setRenderTarget(this.s); R.setClearColor(0xffffff, 1); R.render(scene, L); U.tSh.value = this.s.depthTexture;
     U.uEye.value.setFromMatrixPosition(cam.matrixWorld); U.uFoc.value = 0.5 / Math.tan(cam.fov * Math.PI / 360) * 1.0; put('main'); if (!this.sky.parent) scene.add(this.sky); R.setClearColor(0x000000, 0); this.sky.visible = true; R.setRenderTarget(this.g); R.render(scene, cam); R.autoClear = false; this.sky.visible = false; if (!noink) { put('ink'); R.render(scene, cam); } for (const o of all) { o.visible = false; } for (const [o, v] of late) o.visible = v; R.render(scene, cam); R.autoClear = true; for (const o of all) { o.visible = o.userData.vis; } this.sky.visible = true;
     const C = this.g.textures[0], V = this.g.textures[1]; let now = C; if (mb) { this.pass(this.f.max, this.m1, { tV: V, uD: [1 / this.W, 0], uS: [this.W, this.H] }); this.pass(this.f.max, this.m2, { tV: this.m1.texture, uD: [0, 1 / this.H], uS: [1, 1] }); this.pass(this.f.nb, this.m3, { tV: this.m2.texture, uD: [1 / this.tw, 1 / this.th] }); this.pass(this.f.mb, this.a, { tC: now, tV: V, tM: this.m3.texture }); now = this.a.texture; }
-    if (dof && dof.k > 0) { this.pass(this.f.dof, this.b, { tC: now, tV: V, uDof: [dof.z, dof.k], uMaxC: dof.max || 9 }); now = this.b.texture; } this.pass(this.f.fin, null, { tC: now, uG: grade || [0.8, 1.06, 1.08, 1] }); } }
+    if (dof && dof.k > 0) { this.pass(this.f.dof, this.b, { tC: now, tV: V, uDof: [dof.z, dof.k], uMaxC: dof.max || 9 }); now = this.b.texture; } this.pass(this.f.fin, null, { tC: now, uG: grade || [0.8, 1.06, 1.08, 1] }); back(); } }
