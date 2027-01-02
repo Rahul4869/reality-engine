@@ -8,12 +8,11 @@ from tests.test_ag8_earned import D, T0, _earned, _long, _plain, _short, _told
 from whatifs import core, handback as HB, lastday as LD, postpage as PP
 
 KINDS = [("short", "POST_BY_HAND_STATE", HB.daily, ""), ("long", "LONG_BY_HAND_STATE", HB.long_daily, "long_")]
-each = pytest.mark.parametrize("kind, cell, day, word", KINDS, ids=["short", "long"])
 def held(cell): return json.loads(core.S(cell))
 def begun(setting, cell, at=T0, **more): setting(cell, json.dumps({"mode": "hand", "hand_from": core.iso(at), **more}))
 
 
-@each
+@pytest.mark.parametrize("kind, cell, day, word", KINDS, ids=["short", "long"])
 def test_floors_never_met_and_31_days_open_the_drafts(setting, kind, cell, day, word):
     _earned(setting); assert core.DEFAULTS["HAND_DAYS_MOST"][0] == "30"
     (_short if kind == "short" else _long)(1, T0 + D(1))      # one film of a person, far from the count
@@ -23,7 +22,7 @@ def test_floors_never_met_and_31_days_open_the_drafts(setting, kind, cell, day, 
     t, = _told(f"{word}draft"); _plain(t["text"]); assert "31 days" in t["text"] and HB.step("long" if kind == "short" else "short") == 1, "each kind for itself"
 
 
-@each
+@pytest.mark.parametrize("kind, cell, day, word", KINDS, ids=["short", "long"])
 @pytest.mark.parametrize("what", ["strike", "strike card", "refusal", "removal"])
 def test_a_bad_word_of_youtube_ten_days_ago_keeps_it_by_hand(setting, kind, cell, day, word, what):
     _earned(setting); begun(setting, cell); bad = T0 + D(25)
@@ -38,7 +37,7 @@ def test_a_film_he_deleted_himself_is_no_bad_word(setting):
     assert HB.daily(T0 + D(31)) == "draft"
 
 
-@each
+@pytest.mark.parametrize("kind, cell, day, word", KINDS, ids=["short", "long"])
 def test_with_nothing_to_measure_against_three_full_drafts_open_step_3(setting, kind, cell, day, word):
     _earned(setting); put = _short if kind == "short" else _long; key = "SH" if kind == "short" else "LF"; more = {"program": True} if kind == "short" else {"by": ""}
     begun(setting, cell); assert day(T0 + D(31)) == "draft" and held(cell)["base"] == 0
@@ -60,13 +59,13 @@ def test_drafts_that_had_views_are_what_step_3_is_watched_against(setting):
     assert HB.daily(T0 + D(15)) == "back" and HB.step("short") == 1
 
 
-@each
+@pytest.mark.parametrize("kind, cell, day, word", KINDS, ids=["short", "long"])
 @pytest.mark.parametrize("cells, want", [({"HAND_DAYS_MOST": "0"}, 1), ({"PROGRAM_UPLOADS_ON": "FALSE"}, 1), ({"PROGRAM_UPLOADS_ON": "TRUE", "POST_BY_HAND_ON": "TRUE", "LONG_BY_HAND": "public"}, 1), ({"HAND_DAYS_MOST": "5"}, 2)])
 def test_zero_is_never_and_the_time_road_is_earneds_alone(setting, kind, cell, day, word, cells, want):
     _earned(setting, **cells); begun(setting, cell); day(T0 + D(400 if want == 1 else 6)); assert HB.step(kind) == want
 
 
-@each
+@pytest.mark.parametrize("kind, cell, day, word", KINDS, ids=["short", "long"])
 def test_after_a_fall_back_the_days_count_anew(setting, kind, cell, day, word):
     _earned(setting, HAND_DAYS_MOST="40"); begun(setting, cell); st = held(cell); HB._back_to_hand(cell, st, kind, T0 + D(100), f"{word}back", "Reach dropped")
     assert day(T0 + D(139)) == "" and HB.step(kind) == 1 and day(T0 + D(141)) == "draft"
