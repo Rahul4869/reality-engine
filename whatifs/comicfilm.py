@@ -783,7 +783,7 @@ _REAL_WRITE_TOKENS = (
     ("paint_shots", 1, "story_reader", 6000, 5000, 1500),
 )
 
-_REAL_TOLD_TOKENS = (("telling", 1, "story_writer", 3500, 2400, 14000), ("telling_reader", 2, "story_reader", 5800, 1500, 500), ("telling_mend", 1, "story_writer", 3500, 300, 2000), ("openings", 1, "story_writer", 1500, 400, 1600), ("openings_pick", 2, "story_reader", 900, 100, 1000))      # RULES 84: the told road's own steps
+_REAL_TOLD_TOKENS = (("telling", 1, "story_writer", 3500, 2400, 14000), ("telling_reader", 1, "story_reader", 5800, 1500, 500), ("telling_mend", 1, "story_writer", 3500, 300, 2000), ("openings", 1, "story_writer", 1500, 400, 1600), ("openings_pick", 2, "story_reader", 900, 100, 1000))      # RULES 84: the told road's own steps
 
 def realistic_writing_inr(ahead=False):
     """Realistic cost of writing one painted comic paper at live model prices (Claude steps at batch discount when ahead and half_on())."""

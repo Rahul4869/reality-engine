@@ -13,6 +13,7 @@ MOVES = ("v810_upgrade", "v931_upgrade", "v94a_upgrade", "v10_upgrade", "v101_up
 # over a cell that still holds exactly one of these older standards of ours. Never a money, pause, key or id cell. Before anything here is added or left out:
 # tests/test_standards_29dec.py and its book tests/data/standards.json.
 OLD_STANDARDS = {
+    "BESIDE_HIT_ON": ("TRUE",),      # 2 Jan 2027: fewer paid looks at a finished film
     "BOARD_MAX_MEMOS": ("6",),
     "COMIC_FILMS_MONTH": ("12", "20", "14"),      # 2 Jan 2027: 25 films a month, six to seven a week, three Shorts each (the month's money still counts them)
     "COMIC_WEEK_FIRST": ("3",),
