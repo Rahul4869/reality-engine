@@ -776,7 +776,9 @@ def month_counted(top=None, now=None):
     gone = G.line_free_inr(now)
     films = lambda k: k * price + PA.month_inr(k) + rest - G.stories_off_inr(k, now) - G.google_room_inr(now, k) - gone
     planned_n = n
-    while n > 0 and films(n) > top: n -= 1
+    from whatifs import scenecut as _SC
+    asks = G.furthers_inr(now)[0] + G.film_short_inr() if PA.own_only() and _SC.on() and G.shorts_plan(now) > 0 else 0.0; whole = lambda k: films(k) + k * asks      # 2 Jan 2027: with our own movement a film is counted only with its Shorts, as the planner counts it (film_lacks): a 17th film had left five Shorts for the month
+    while n > 0 and whole(n) > top: n -= 1
     want = max(min(G.shorts_plan(now), n * max(1, SC.limit()) if SC.on() else G.shorts_plan(now)), G.free_shorts(n, now))
     shorts, own, moving = G.shorts_carried(now, n, top - films(n))
     cuts = (["shorts"] if shorts < want else []) + (["long films"] if n < planned_n else [])
@@ -788,7 +790,7 @@ def month_counted(top=None, now=None):
              _mline("shorts", f"{shorts} Shorts, each staged anew from a scene of a film", shorts, own),
              _mline("shorts_machine", "their moving pictures on the machine", shorts, moving)] + other
     planned = round(sum(x["usual_inr"] for x in lines), 2)
-    lacks = G.film_lacks(now, n + 3) if G.long_first() and PA.planned() else None; held = [(k, round(max((x := lacks(k))[0], films(k) - top), 2), *x[1:]) for k in range(n + 1, n + 4)] if lacks else []      # what holds the next three films back: the plan's own sum or this page's, whichever lacks more
+    lacks = G.film_lacks(now, n + 3) if G.long_first() and PA.planned() else None; held = [(k, round(max((x := lacks(k))[0], whole(k) - top), 2), *x[1:]) for k in range(n + 1, n + 4)] if lacks else []      # what holds the next three films back: the plan's own sum or this page's, whichever lacks more
     return {"held": held, "lines": lines, "top_inr": top, "planned_inr": planned, "left_inr": round(top - planned, 2), "n_long": n, "n_short": shorts, "long_inr": round(price, 2), "short_inr": round(own / shorts, 2) if shorts else 0.0, "cuts": cuts}
 
 def month_money_text(top=None, now=None):
