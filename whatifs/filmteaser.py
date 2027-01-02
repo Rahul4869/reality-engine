@@ -180,7 +180,7 @@ def went_line(rows):
         if e in END_WORDS and x["n"] >= LEARN_EACH:
             out.append(f"Of 1,000 views of a Short ending on '{END_WORDS[e]}' " + (f"{x['went']:.1f} went on to its film" if x["went"] is not None else "who went on is not read") + f" and {x['subs']:.1f} subscribed ({x['n']} Shorts)")
     for (place, e), (n, plays) in sorted(meta_reading(specials=specials).items()):
-        if n >= LEARN_EACH: out.append(f"On {place.capitalize()} a Short ending on " + {"full": f"'{META_FULL}'", "rest": f"'{META_FOLLOW}'"}.get(e, "its question alone") + f" had {plays:,.0f} plays after two days ({n} Shorts)")
+        if n >= LEARN_EACH: out.append(f"On {place.capitalize()} a Short ending on " + {"full": f"'{META_FULL}'", "rest": f"'{META_FOLLOW}'", "send": "the send line"}.get(e, "its question alone") + f" had {plays:,.0f} plays after two days ({n} Shorts)")
     turn = {str(r.get("id")): str(r.get("turns") or "") for r in specials}; got = {"1": [], "0": []}
     for r in rows:
         m = re.search(r"(?:^|;)tease_ask=([01])", turn.get(str(r.get("video_key")), ""))
@@ -628,7 +628,7 @@ def ending_for(place, t):
     size and place, Meta's own true row (`meta_row`) instead of YouTube's pointer/SUBSCRIBE/FOLLOW - never one of those words, never a word asking for a comment, a tag or a like."""
     if place != "meta": return ending(t)
     q = asks(t).upper(); then = str(t.get("then") or "") if t.get("line") is not None and not q else ""; row = meta_row()
-    return q or then, ("full" if row == META_FULL else "rest" if row else "")
+    return q or then, ("full" if row == META_FULL else "send" if t.get("send") else "rest" if row else "")
 
 
 def ending(t):
@@ -636,6 +636,7 @@ def ending(t):
     else, where its narrator's sentence is said, what happens next ("then"); with no true pointer the reason to follow goes before the "then", never alone."""
     q = asks(t).upper(); then = str(t.get("then") or "") if t.get("line") is not None and not q else ""; end = t.get("end") or end_of(t)
     if end in POINTERS: return q or then, end
+    if t.get("send") and end in ("follow", "all"): return q or then, "send"      # this file is the Reel too: one ask, and it is the send line
     word = last_row({"youtube"} if end == "sub" else {"instagram", "facebook"} if end == "follow" else {"youtube", "instagram"}, then)
     if word and (joke := str(t.get("sub") or "")):      # the story's own ask in place of the bare word
         from whatifs import scenecut as SC
@@ -647,6 +648,9 @@ def words_line(t, total, place="youtube"):
     """The teaser's rows, from its first picture to its last, for one place (JOB K85: "youtube" | "meta"; default unchanged from job 116): the large row (its question, "then", or Meta's true row) and,
     on YouTube only, under it, smaller, the pointer with its drawn arrow; [] = nothing stands."""
     a, b = total, total + float(t["s"]); big, end = ending_for(place, t); out, y = [], WORDS_Y
+    if send := str(t.get("send") or "").upper() if end == "send" or place == "meta" else "":      # 2 Jan 2027: the Reel's LAST row, under everything else
+        from whatifs import scenecut as SC
+        row, h = _letters(SC._two_rows(send), a, b, y, PTR_PX); out.append(row); y -= h + ROW_GAP
     if end in POINTERS:
         row, h = _letters(POINTERS[end], a, b, y, PTR_PX, arrow=True, cut=POINTER_CUT[end]); out.append(row); y -= h + ROW_GAP
     elif end in ("full", "rest"):      # Meta's true row, where YouTube's pointer stands
@@ -659,21 +663,27 @@ def turns(p):
     """What the row keeps of it in its turns: ;tease=a|b|c;tease_at=its start second;tease_line=the film's line used ('' = none);tease_ask=1 where a question of its own stands in letters, else 0;tease_end=its last row;
     JOB K85: and, only where a second Meta file was made, ;meta_file=its kept name;meta_sha=its checksum (both names, both checksums, on the one row)."""
     t = (p or {}).get("tease") or {}
-    if not t.get("way"): return ""
+    if not t.get("way"): return _send_turn(p)
+    t = dict(t, send=(p or {}).get("send") or "")
     base = f";tease={t['way']};tease_at={t['at']:.2f};tease_line={'' if t.get('line') is None else t['line']};tease_ask={1 if asks(t) else 0};tease_end={ending(t)[1]}" + (f";tease_by={t['by']}" if t.get("by") and (t.get("line") is not None or asks(t)) else "")
-    return base + (f";meta_file={t['meta_file']};meta_sha={t.get('meta_sha', '')};meta_end={ending_for('meta', t)[1]}" if t.get("meta_file") else "")
+    return base + (f";meta_file={t['meta_file']};meta_sha={t.get('meta_sha', '')};meta_end={ending_for('meta', t)[1]}" if t.get("meta_file") else "") + _send_turn(p)
+
+
+def _send_turn(p):
+    """The paper's send line on the row (release.texts puts it into the Reel's caption), with or without a teaser."""
+    return f";send={p['send']}" if (p or {}).get("send") else ""
 
 
 def turns_again(turns, p):
     """The row's turns after a mend: what they said of the teaser and of Meta's file goes, what is true now stands."""
-    return re.sub(r";(?:tease\w*|meta_(?:file|sha|end))=[^;]*", "", str(turns or "")) + globals()["turns"](p)
+    return re.sub(r";(?:tease\w*|meta_(?:file|sha|end)|send)=[^;]*", "", str(turns or "")) + globals()["turns"](p)
 
 
 def small(p, place="youtube"):
     """What stands in letters on the teaser, in the list scenecut.captions takes ([] = no teaser), for one place (JOB K85: "youtube" | "meta"; default unchanged from job 116)."""
     t = (p or {}).get("tease") or {}
     if not t.get("way"): return []
-    return words_line(t, float(t["at"]), place)
+    return words_line(dict(t, send=p.get("send") or ""), float(t["at"]), place)
 
 
 def extra(p):
@@ -734,6 +744,9 @@ def plan(lid, st, p, long_, script, voice, src, total, keep=None, now=None, ask=
 def add(lid, st, p, long_, script, voice, wd, src, silent, mix, voices, said, parts, total, keep=None, now=None):
     """scenecut._finish's one step between the story's sound and its join: (silent, mix, voices, said, total) with the teaser, or unchanged where there is none. Never raises."""
     try:
+        from whatifs import comicwrite as CW
+        if S("SEND_LINE_ON", bool) and (send := CW.send_of(script.get("paper"))): p["send"] = send      # no line, no send
+        else: p.pop("send", None)
         t = plan(lid, st, p, long_, script, voice, src, total, keep=keep, now=now)
         if not t.get("way"):
             if isinstance(p.get("tease"), dict): p["tease"].pop("way", None)      # a film taken back since, or a story grown too long: its row and its words name no teaser it does not have; the look is kept

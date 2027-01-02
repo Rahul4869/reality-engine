@@ -655,9 +655,36 @@ def _held(now):
     log("daytwo: a Partner Program application may be under review: no title and no cover is changed", "INFO"); return True
 
 
+def hand_card(now):
+    """2 Jan 2027: while no program changes a posted film, a film with two weak days (the same reading read() makes: hardly shown, or shown and not clicked) gets ONE card with a new title and a cover
+    file for a person to put on in Studio. Nothing is written to YouTube. Returns the ids told."""
+    from whatifs import notify as NT, postpage as PP
+    told = []; films = LC._films(now) if S("HAND_LIST_ON", bool) else []
+    for row_s, pub in films:
+        fid, vid = str(row_s.get("id")), str(row_s.get("yt_id") or ""); age = (now - pub).total_seconds() / 3600.0; key = f"daytwo_hand|{fid}"
+        if not fid or not vid or not WINDOW_MIN_H <= age <= WINDOW_MAX_H or any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): continue
+        if age < FULL_BY_H and not _days_there(vid, pub.strftime("%Y-%m-%d")): continue
+        nums = _numbers(row_s, pub)
+        if nums["impressions"] != 0:
+            if nums["impressions"] is None or nums["ctr"] is None and nums["impressions"] >= IMP_FLOOR: continue
+            if _door(nums, *_prior_medians(films, pub)) not in ("a", "b"): continue
+        if _climbing(_life_row(fid, vid)): continue
+        cc = CK.row(fid); old = " ".join(str(row_s.get("title") or "").split())
+        title = next((str(t) for t in [*(cc.get("more_titles") or []), *(PP.kept(fid).get("titles") or []), cc.get("title_b")] if t and str(t).lower() != old.lower()), "")
+        cover = PP.download((PP.kept(fid).get("covers") or {}).get("B"))
+        if not title and not cover: continue
+        NT.send("ab_ready", f"'{old}' had two weak days. Optional, about one minute: https://studio.youtube.com/video/{vid}/edit" + (f"\nNew title: {title}" if title else "") + (f"\nNew cover file: {cover}" if cover else ""),
+                [("Done", "OK")], episode=fid, dedupe_key=key)
+        told.append(fid)
+    return told
+
+
 def read(now=None):
     """Judge the changes made, read each young long film once, on the first day its first full day is reported, and give a film that is still not shown or not clicked its second step. Never raises."""
     from whatifs import handback as HB
+    if on() and HB.hands_off():
+        try: hand_card(now or now_utc())
+        except Exception as e: log(f"daytwo: the weak films' card by hand was not looked at ({scrub(e)[:120]})", "WARN")
     if not on() or HB.hands_off():      # QUIET1: no title and no cover is changed, so no step is taken or counted
         return []
     now = now or now_utc()
