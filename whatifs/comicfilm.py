@@ -23,6 +23,7 @@ OWN_LEAST_S = 400.0             # ... a paper of the desk may be shorter: its wo
 VOICE_LEAST_S = 440.0           # 30 Dec 2026: a voice that is there and paid makes the film from here on: some seconds under SECONDS throw nothing away (what is told is still ordered for SECONDS)
 def length_of(p): return (OWN_LEAST_S if p.get("desk") else min(SECONDS[0], VOICE_LEAST_S), SECONDS[1])
 LENGTH_OFF = 0.05                 # JOB K17 C: a good film so much too short or too long is a film: the bounds refuse only what is further out
+LONG_MOST_S = 750.0               # 2 Jan 2027: a voice that is paid and still longer, its pauses taken, is a film up to here while its money reaches (_longer_fits); nothing is ordered for it
 def least_of(lo): return lo if lo == VOICE_LEAST_S else lo * (1 - LENGTH_OFF)      # the ruling: a paid voice counts from VOICE_LEAST_S, no share under it
 VOICE_S = 50.0                  # so much is spoken in one piece (storyvoice.speak holds what runs over 59.5 s)
 FPS, AT_ONCE = 30, 4            # frames a second; scenes drawn at a time (comicshots.film)
@@ -3545,13 +3546,20 @@ def _retell_fits(p):
     for flag, x in _cuts(q, ""): q["flags"][flag] = x
     return _fits(q, 0.0, "")
 
+def _longer_fits(p, sec):
+    """Does a film of so many seconds, its voice paid, still fit under its present stop: what is spent or out and all that may not fall after the voices (_painter_rest, as the sheet ask's own gate asks it)? A price that cannot be read = no."""
+    try:
+        q = dict(p, seconds=sec, flags=dict(p.get("flags") or {}))
+        return _had(p["id"]) + (_painter_rest(q, sec, eye=False, gate=True) if _painted_counting(q) else rest_inr(q, "voice")) <= stop(q) + 1e-9
+    except Exception as e: log(f"comic film {p['id']}: the price of its {sec:.0f} s was not read ({scrub(e)[:80]})", "WARN", p["id"]); return False
+
 def _length(p, v, wd):
     """K30 G5: a little over or under the length is no reason. Far off: the telling is mended (once; its voices are spoken anew) and the film stays open. Still far off, or no room for that in its money: it gives way, what is paid kept."""
     lo, hi = length_of(p); sec = v["seconds"]; low = least_of(lo) - (2.0 if lo == VOICE_LEAST_S else 0.0)      # the 2 s the finished film's check leaves
     if lo <= sec <= hi: return
     from whatifs import firsttry as FT
     FT.refused("telling", f"the voice ran {sec:.0f} s and the film must run {lo:.0f} to {hi:.0f}: tell it {'longer' if sec < lo else 'shorter'}", p["id"], "fallback")
-    if low <= sec <= hi * (1 + LENGTH_OFF): return log(f"comic film {p['id']}: its voices make it {sec:.0f} s long, a little outside {lo:.0f} to {hi:.0f}: it goes on", "WARN", p["id"])
+    if low <= sec <= hi * (1 + LENGTH_OFF) or hi < sec <= LONG_MOST_S and _longer_fits(p, sec): return log(f"comic film {p['id']}: its voices make it {sec:.0f} s long, a little outside {lo:.0f} to {hi:.0f}: it goes on", "WARN", p["id"])
     why = f"its voices make it {sec:.0f} s long, and it must run {lo:.0f} to {hi:.0f}: held before any picture"
     if p.get("desk"): p["far_off"] = 1; raise Waits(why)      # the desk's words are not told anew by us, and no later job takes them on
     if p.get("retold") or not _retell_fits(p): p["unfit"] = 1; raise GiveWay(why)

@@ -619,7 +619,8 @@ def code_faults(path, rec):
     from whatifs import comicfilm as CF
     floor = lo if not rec.get("desk") and lo == CF.VOICE_LEAST_S - 2.0 else CF.least_of(lo)      # a paid voice counts from VOICE_LEAST_S, no share under it (length_of's 2 s are the film's frames against its voice)
     told = sec - float(rec.get("tail") or 0)      # what lives on after the last word is counted apart (paintfilm.END_TAIL_S)
-    if not floor <= told <= hi * (1 + CF.LENGTH_OFF): add(0, f"length: {sec:.0f} s, a comic film runs {lo:.0f} to {hi:.0f} s", None)
+    if not floor <= told <= max(hi * (1 + CF.LENGTH_OFF), CF.LONG_MOST_S + 2.0):      # what the voice's own gate let go on is not held once its pictures are paid
+        add(0, f"length: {sec:.0f} s, a comic film runs {lo:.0f} to {hi:.0f} s", None)
     if q["has_video"][1] != SIZE: add(0, f"size: {q['has_video'][1]}, not {SIZE}", None)
     nb = SJ.bars(path)
     if nb >= 2: add(0, f"bars: {nb} s of the film stand between black bars", None)
