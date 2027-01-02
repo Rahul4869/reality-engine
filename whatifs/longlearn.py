@@ -297,7 +297,7 @@ def _next_title(t, used=()):
         if cut != base and "?" in cut: cut = cut[:cut.index("?")]      # a long title is cut to its first question, never to half of a second sentence
         name = cut.rstrip("?! ") + end + mark
         if CK._words(name) in have: continue
-        bad = len(CK.title_faults(name))
+        bad = len(CK.title_faults(name, recent=()))
         if not bad: return name
         got.append((bad, len(got), name))
     return min(got)[2]      # the old title breaks a rule no ending mends
