@@ -871,8 +871,8 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/org/verdicts.py | His verdict (D13): one row and one tap a release on tab Owner_Verdicts - his tap is the strongest label, the judged floor is scored against it and the videos he approved are its references. |
 | whatifs/org/wraps.py | Department wrappers: what each wrapped production step reports about its own output (measures, lessons, problem memos) when it runs under the department runner. |
 | whatifs/stage3d/check.py | Reads a scene paper of our own 3D kit before anything is drawn and says in plain words what its writer must mend (started by whatifs/kit3d.py). |
-| whatifs/stage3d/check_piece.py | Reads one grown piece (a place, thing, deed or person as plain data) before anything is drawn: python check_piece.py PIECE.json |
-| whatifs/stage3d/soften.py | A NAME THE KIT DOES NOT KNOW NEVER STOPS A PIECE, AND NOTHING LEFT OUT CRASHES IT. |
+| whatifs/stage3d/check_piece.py | Reads one grown piece (a place, thing, deed or person as plain data) before anything is drawn. |
+| whatifs/stage3d/soften.py | A name the 3D kit does not know never stops a piece, and nothing left out of a paper crashes it (used by whatifs/stage3d and whatifs/kit3d.py). |
 | whatifs/stage3d/sound_paper.py | From the 3D player's list of deeds to the sound list: side, distance, length and the place as the ear has it (started by whatifs/kit3d.py own_sounds). |
 | whatifs/stage3d/sounds.py | What every deed and every place of our own 3D kit sounds like, made by this code alone from noise and sines (started by whatifs/kit3d.py own_sounds). |
 | tools/alone60.py | Job 89: sixty days alone - the painted long films of tools/m7_months.py lived by tools/livesim.py from 2 January 2027 on the desk's January cells, nobody after Resume, then one trouble at a time. |
