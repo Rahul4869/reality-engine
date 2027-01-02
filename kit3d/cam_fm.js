@@ -1,0 +1,9 @@
+// CAMERA 'keys': an exact path. cam { move:'keys', on:'man', k:[[seconds after the cut, from, to, fov]] }. A point = [x,y,z] | { r:'man.head', o:[dx,dy,dz] } (goes with him) | { bar: metres } (on the rifle's own line).
+import * as THREE from 'three';
+const V = (x, y, z) => new THREE.Vector3(x, y, z), cl = x => Math.max(0, Math.min(1, x));
+export const CAMS = { keys: { say: 'an exact path', make: (w, S) => { const k = S.cam.k;
+  const pt = (p, t) => { if (Array.isArray(p)) return V(...p); if (p.bar !== undefined) { const P = w.pose(p.who || 'me', t), g = P.g, q = new THREE.Quaternion(g[3], g[4], g[5], g[6]).normalize(), fw = V(0, 0, 1).applyQuaternion(q); return V(g[0], g[1], g[2]).addScaledVector(fw, p.bar).add(V(...(p.o || [0, 0, 0]))); } return w.point(p.r, 'bust', p.at !== undefined ? S.a + p.at : t).add(V(...(p.o || [0, 0, 0]))); };
+  return t => { const u = t - S.a; let i = 0; while (i < k.length - 1 && u >= k[i + 1][0]) i++; const A = k[i], B = k[i + 1] || A, x = B === A ? 0 : cl((u - A[0]) / (B[0] - A[0]));
+    const P = [k[i - 1] || A, A, B, k[i + 2] || B], cr = j => { const v = P.map(q => pt(q[j], t)), h = q => { const q2 = q * q, q3 = q2 * q, m = (a, b, ta, tb) => { const d = b.clone().sub(a).multiplyScalar(0.5); const span = tb - ta || 1; return d.multiplyScalar(Math.min(1, 2 * (B[0] - A[0]) / span)); }; const m1 = i > 0 ? m(v[0], v[2], P[0][0], P[2][0]) : V(0, 0, 0), m2 = k[i + 2] ? m(v[1], v[3], P[1][0], P[3][0]) : V(0, 0, 0); return v[1].clone().multiplyScalar(2 * q3 - 3 * q2 + 1).addScaledVector(m1, q3 - 2 * q2 + q).addScaledVector(v[2], -2 * q3 + 3 * q2).addScaledVector(m2, q3 - q2); }; return h(x); };
+    const p = cr(1), l = cr(2), fov = A[3] + (B[3] - A[3]) * x * x * (3 - 2 * x), d = p.distanceTo(l), size = 2 * d * Math.tan(fov * Math.PI / 360);
+    return { p, l, fov, focus: d, size, dof: size > 6 ? 0 : size > 3 ? 0.22 : size > 1.5 ? 0.4 : 0.7 }; }; } } };
