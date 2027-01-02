@@ -495,7 +495,7 @@ HARD = [T(f"a job is killed: {what}", 0, 0, make=False, set={"arm": (at_, "kill"
         T("the disk of a job is full", 0, 0, make=False, set={"arm": ("picture", "full", 8)}), T("the channel's list is six hours late", 0, 0, make=False, set={"yt_list_late": 6 * 3600}),
         T("each card is answered twice", 0, 0, make=False, do=lambda life, on: on and [life.put(life.t + (16 + 24 * d) * 3600, life.queue, Job({"id": 4400000 + d, "wf": "his taps", "event": "", "inputs": {}, "at": life.t, "start": None, "end": None, "concl": None, "open": 0}, "tap", tap_twice, "", 10, True, 0)) for d in range(3)])]
 NOES = [T(f"the film judge says no to one film ({i})", day, 0, set={"judge_no": {"n": 1, "films": set()}}) for i, day in enumerate((5, 10, 21, 33, 46, 60), 1)]      # the story road's ordinary losses: one film in ten or so, on known days
-OLD_ROAD = {"STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON": "TRUE", "MAKER_LINE_ON": "TRUE"}      # what ships is the story road (24 Dec 2026); a life without "story" names the older one (tools/rehearsal.py has the same four)
+OLD_ROAD = {"STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON": "TRUE", "MAKER_LINE_ON": "TRUE", "PROGRAM_UPLOADS_ON": "TRUE"}      # what ships is the story road (24 Dec 2026); a life without "story" names the older one (tools/rehearsal.py has the same four)
 
 AWAY = [(0, 19), (26, 999)]      # a person puts the finished films' files on the channel every evening, but not on six days in a row: then five films wait and no other is made. "forgets": the how manieth film is never put up: after POST_BY_HAND_H hours the pipeline uploads it itself (cell POST_BY_HAND_H)
 

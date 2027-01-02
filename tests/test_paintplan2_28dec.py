@@ -205,7 +205,7 @@ def test_layouts_and_order_words(setting):
     assert PP.sheet_faults(GOOD["sheets"], LINES) == []
     row = PP.order(by["fig_keeper"])
     assert "four equal tall fields side by side, the figure fills nine tenths of the height" in row
-    assert "burning warm rim light along the right side, cold fill light from the left" in row
+    assert "one warm light from the right, quiet cool shadow from the left" in row and "rim light" not in row      # 2 Jan 2027: the grown-up look has no coloured rim light (the owner's order of this day)
     for i in (1, 2, 3, 4): assert f"field {i}" in row
     assert row.index("field 1") < row.index("field 4") and "No catalogue poses" in row
     grid = PP.order(by["faces_keeper"])
@@ -217,7 +217,7 @@ def test_layouts_and_order_words(setting):
     back = PP.order(by["fig_storm_back"])
     assert "from behind" in back and "walking away" in back and "arm raised" in back and "one knee" in back
     lit = dict(by["fig_keeper"], light="blue moonlight from above")
-    assert "blue moonlight from above" in PP.order(lit) and "burning warm rim light" not in PP.order(lit)
+    assert "blue moonlight from above" in PP.order(lit) and "one warm light from the right" not in PP.order(lit)
 
 
 def test_look_copied_from_first_sheet_of_a_being(setting):
