@@ -1,0 +1,84 @@
+{
+ "place": "road",
+ "cast": {
+  "ada": {
+   "look": {
+    "coat": "#7a3b4c",
+    "hair": "#2a1d18"
+   }
+  },
+  "bo": {
+   "look": {
+    "coat": "#3f5a70",
+    "hair": "#6a5a48",
+    "jacket": 1
+   }
+  }
+ },
+ "shots": [
+  {
+   "from": "one",
+   "who": {
+    "bo": {
+     "at": "proof_out",
+     "do": [
+      [
+       "walk",
+       "-0.6",
+       "proof_in",
+       "slow"
+      ]
+     ],
+     "face": "watch",
+     "look": "ada"
+    },
+    "ada": {
+     "at": "proof_wait",
+     "face": "calm"
+    }
+   },
+   "cam": {
+    "move": "track",
+    "on": "bo",
+    "size": "full",
+    "side": "front_left"
+   }
+  },
+  {
+   "from": "two",
+   "who": {
+    "ada": {
+     "look": "bo",
+     "face": "shock"
+    },
+    "bo": {}
+   },
+   "cam": {
+    "move": "push",
+    "on": "ada",
+    "size": [
+     "waist",
+     "face"
+    ]
+   }
+  },
+  {
+   "from": "three",
+   "who": {
+    "bo": {
+     "look": "ada",
+     "face": "hard"
+    },
+    "ada": {}
+   },
+   "cam": {
+    "move": "push",
+    "on": "bo",
+    "size": [
+     "waist",
+     "bust"
+    ]
+   }
+  }
+ ]
+}
