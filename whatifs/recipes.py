@@ -1118,6 +1118,7 @@ def _place_lights(places, col=COL_WARM, a=0.32, fl=0.35):
 CALM_MIN_S = 1.15      # a calm scene is not chopped: its shots stand so long at least
 
 
+END_S = 0.1            # a clip is drawn two pictures longer than it is shown (ownmove.MORE_S), and a cut is rounded to a picture: so much its last shot needs beyond the least
 HOLD_S = (3.0, 4.0)    # so long one picture stands at a reveal and right after the greatest line
 
 
@@ -1142,7 +1143,8 @@ def _beats(heads, lands, turns, named, starts, secs):
 def _timing_plan(secs, beats=(), lands=None, starts=(), quiet=False, fewest=1, most=4, cap=SHOT_MAX_S, reveal=False, seed=""):
     """(the seconds of each shot, which of them holds the landing). A cut falls one picture before the word that brings a second thing (_beats); a shot with one thing stays whole up to `cap`, and a longer one is parted unevenly where the voice pauses."""
     secs = max(0.1, float(secs))
-    least = CALM_MIN_S      # no cut of ours makes a shorter shot: where the word lies nearer, the shot stays whole
+    least = math.ceil(CALM_MIN_S * FPS) / FPS      # no cut of ours makes a shorter shot: where the word lies nearer, the shot stays whole
+    end = secs - END_S
     cuts = []
     need = lambda C: sum(max(1, math.ceil((b - a) / cap - 1e-6)) for a, b in zip([0.0, *C], [*C, secs]))
     before = lambda t: _snap_t(max(0.0, t - 1.0 / FPS))
@@ -1153,16 +1155,16 @@ def _timing_plan(secs, beats=(), lands=None, starts=(), quiet=False, fewest=1, m
                 beats = [_parted(0.0, secs, secs - sum(HOLD_S) / 2, secs - HOLD_S[1], secs - HOLD_S[0], starts)]
         room = min(most - 1, 1 if secs <= cap + 1e-6 else 2 if secs <= 1.5 * cap else 3)
         for t in map(before, beats):
-            if len(cuts) < room and all(abs(t - c) >= least - 1e-6 for c in (0.0, secs, *cuts)) and need(sorted([*cuts, t])) <= most:
+            if len(cuts) < room and all(abs(t - c) >= least - 1e-6 for c in (0.0, end, *cuts)) and t < end and need(sorted([*cuts, t])) <= most:
                 cuts = sorted([*cuts, t])
         for _ in range(8):
             ends = [0.0, *cuts, secs]
             long, i = max((b - a, -n) for n, (a, b) in enumerate(zip(ends, ends[1:])))
-            if long <= cap + 1.0 / FPS and len(cuts) + 1 >= fewest or long < 2.0 * least:
+            if long <= cap + 1.0 / FPS and len(cuts) + 1 >= fewest or long < 2.0 * least + END_S:
                 break
             a, b = ends[-i], ends[-i + 1]
             share = 0.38 if _seed_int(f"{seed}{len(cuts)}") % 2 else 0.62      # never two equal halves
-            cuts = sorted([*cuts, _parted(a, b, a + share * long, max(a + least, b - cap if long <= 2 * cap else 0.0), min(b - least, a + cap), starts)])
+            cuts = sorted([*cuts, _parted(a, b, a + share * long, max(a + least, b - cap if long <= 2 * cap else 0.0), min(min(b, end) - least, a + cap), starts)])
     ends = [0.0, *cuts, secs]
     at = None if lands is None else max(i for i, c in enumerate(ends[:-1]) if c <= _snap_t(_clamp(lands, 0.0, max(0.0, secs - 0.05))) + 1e-6)
     return [round(b - a, 4) for a, b in zip(ends, ends[1:])], at

@@ -171,7 +171,7 @@ def test_no_scene_has_more_shots_than_before_and_none_is_short():
         for tall in (False, True):
             shots, _ = RC._finalize_shots(raw, RC._clean_places({"heads": heads}), secs, beats[3], f"n{i}", tall, quiet=i % 3 == 0, beats=beats, starts=[(b, 0) for b in beats])
             at = [s["at"] for s in shots] + [secs]; d = [b - a for a, b in zip(at, at[1:])]
-            assert len(d) <= max(-(-secs // 3.2), len(raw)) and (len(d) == 1 or min(d) >= 1.15 - 0.05) and max(d) <= (3.2 if tall else 4.5) + 0.05, (i, tall, secs, len(raw), d)
+            assert len(d) <= max(-(-secs // 3.2), len(raw)) and (len(d) == 1 or min(*d[:-1], d[-1] - 0.08) >= 1.15 - 0.001) and max(d) <= (3.2 if tall else 4.5) + 0.05, (i, tall, secs, len(raw), d)
 
 
 def test_d_natural_scene_length_does_not_raise_count(setting):
