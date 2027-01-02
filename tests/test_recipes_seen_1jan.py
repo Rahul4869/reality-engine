@@ -37,10 +37,10 @@ def test_the_deeds_own_shot_begins_on_its_word_and_a_quiet_word_has_no_ring_no_b
     for r in RC.QUIET_RECIPES: assert not told(r)["marks"] and not any(s["hits"] for s in told(r)["shots"]), r
 
 
-def test_a_shot_that_stands_too_long_is_told_in_two():
+def test_no_shot_stands_longer_than_it_may():      # 2 Jan 2027: 4.5 s where the words show one thing, it was 2.5
     for r in RC.RECIPES:
         for v in (0, 1):
-            S = told(r, v, land="late")["shots"]; L = [b - a for a, b in zip([s["at"] for s in S], [*(s["at"] for s in S[1:]), 5.0])]; assert len(S) == RC.SHOTS_MOST or max(L) <= RC.LONG_S + .6, (r, v, L)
+            S = told(r, v, land="late")["shots"]; L = [b - a for a, b in zip([s["at"] for s in S], [*(s["at"] for s in S[1:]), 5.0])]; assert max(L) <= RC.SHOT_MAX_S + .01, (r, v, L)
 
 
 def test_a_light_laid_on_a_face_is_half_as_strong():
