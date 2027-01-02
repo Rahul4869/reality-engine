@@ -7,7 +7,7 @@ from whatifs.core import log, scrub
 
 NAME = "voice_calls"                      # its files beside the film's pieces, and its row among the film's steps
 MOST, LEAST_W, MOST_W = 3, 2, 4           # calls a film; words of a call
-TONE = "calls-out"                        # storyvoice.TOLD: said with the tag [shouting]
+TONE = "calls-out"                        # storyvoice.TOLD: said with the tag [excited], as every shout so far, in capitals; [shouting] itself waits until somebody has heard it (K19)
 AT_S, AFTER_S = 0.05, 0.35                # the call begins so long after the narrator's last word, and he goes on so long after it
 TAIL_S = 0.55                             # the room that answers it rings so long
 ECHOES = ((.085, .30, 2200), (.19, .20, 1700), (.34, .12, 1200))      # (seconds later, how loud, nothing above so many Hz): far off, as the sample had it; no band filter on the call itself, it made it thin
