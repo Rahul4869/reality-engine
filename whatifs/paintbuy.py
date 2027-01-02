@@ -1541,15 +1541,13 @@ def _missing_who(text, beings):
 
 
 def _wrong_by_words(fault, missing, beings, n):
-    """2 Jan 2027: a look that refuses a page while its list of wrong pictures names none. (the pictures its words call broken or without their being, True where such words name no picture: then nobody knows which, and the page stays refused.)"""
-    out, loose = {i for i, x in enumerate(missing[:n]) if isinstance(x, str) and _missing_who(x, beings)}, False
+    """2 Jan 2027: a look that refuses a page while its list of wrong pictures names none: the pictures its words call broken or without their being. Words that name no picture count for none."""
+    out = {i for i, x in enumerate(missing[:n]) if isinstance(x, str) and _missing_who(x, beings)}
     for part in re.split(r"[;.]", str(fault or "")):
         if not (BROKEN.search(part) or _missing_who(part, beings)): continue
-        at = set()
         for run in re.findall(r"\b(?:fields?|pictures?|panels?) (\d+(?:(?: *(?:,|-|&|and|to) *)+\d+)*)", part, re.I):
-            at |= {int(x) - 1 for x in re.findall(r"\d+", run)}; at |= {i - 1 for a, b in re.findall(r"(\d+) *(?:-|to) *(\d+)", run) for i in range(int(a), int(b) + 1)}
-        at = {i for i in at if 0 <= i < n}; out |= at; loose = loose or not at
-    return out, loose
+            out |= {int(x) - 1 for x in re.findall(r"\d+", run)}; out |= {i - 1 for a, b in re.findall(r"(\d+) *(?:-|to) *(\d+)", run) for i in range(int(a), int(b) + 1)}
+    return {i for i in out if 0 <= i < n}
 
 
 def _check_moment(field_files, sheet, look, episode):
@@ -1612,10 +1610,10 @@ def _check_moment(field_files, sheet, look, episode):
     blind = ans.get("eyeless") if deed and isinstance(ans.get("eyeless"), list) and len(ans["eyeless"]) == n else []      # 1 Jan 2027: a body turned to us under a head without an eye is an empty ball on a phone: mended as a deed that is not seen, within the same share of repaints, then a note
     if got := [(i, " ".join(str(x).encode("ascii", "ignore").decode().split())[:60]) for i, x in enumerate(blind) if isinstance(x, str) and x.strip(" .-").lower() not in ("", "none", "no", "no one", "nobody", "nothing", "empty")]:
         had = dict(sheet.get("_deed") or []); had.update({i: "; ".join(x for x in (had.get(i), f"{w}: the face is seen from the side, brow and eye both clear") if x) for i, w in got}); sheet["_deed"] = sorted(had.items())
-    if not ans["ok"] and deed and bad and all(x is False for x in bad):      # 2 Jan 2027: seven whole pages of the first film were painted again for a prop or a pose that was missing, though no picture of them was wrong: what is missing goes on as a deed (the mending page), the page is kept
-        hit, loose = _wrong_by_words(ans.get("fault"), ans["missing"] if isinstance(ans.get("missing"), list) else [], beings, n)
+    from whatifs import paintpage as PG
+    if not ans["ok"] and deed and bad and all(x is False for x in bad):      # 2 Jan 2027: what its words call broken or gone counts, though its list names none (what is only missing keeps the page, below)
+        hit = _wrong_by_words(ans.get("fault"), ans["missing"] if isinstance(ans.get("missing"), list) else [], beings, n)
         if hit: bad = [i in hit for i in range(n)]
-        elif not loose: log(f"painted sheet {_sid(sheet)}: none of its pictures is wrong, so the page is kept and what is missing goes on as deeds: {scrub(str(ans.get('fault') or ''))[:160]}", "INFO", episode or ""); ans["ok"], ans["fault"] = True, ""
     if drawn and isinstance(ans.get("drawn"), list) and any(x is False for x in ans["drawn"]):
         if cast: log(f"painted sheet {_sid(sheet)}: {FACE_FAULT}: not so on the people's sheet, a note", "WARN", episode or "")      # K83: a nose sends nobody away
         else:
@@ -1628,11 +1626,10 @@ def _check_moment(field_files, sheet, look, episode):
         if any(young):
             if sheet.get("flow") == "cast" or sum(not (y or (bad and b is True)) for y, b in zip(young, bad or young)) < 2: return False, TK.CHILD_FAULT
             sheet["_wrong"] = [i for i, y in enumerate(young) if y or (bad and bad[i] is True)]; return True, TK.CHILD_FAULT
-    if bad and any(x is True for x in bad) and sum(x is not True for x in bad) >= 2 and 2 * sum(x is True for x in bad) <= n and sheet.get("flow") != "cast":      # RULES 66: the wrong pictures go, the right ones stay: no second sheet is bought for one being drawn wrong; are most of them wrong, the page is painted again
+    if bad and any(x is True for x in bad) and sum(x is not True for x in bad) >= 2 and sheet.get("flow") != "cast":      # RULES 66: the wrong pictures go, the right ones stay: no second sheet is bought for one being drawn wrong
         sheet["_wrong"] = [i for i, x in enumerate(bad) if x is True]; return True, str(ans.get("fault") or "").strip()
     if ans["ok"]:
         return True, ""
-    from whatifs import paintpage as PG
     if PG.mends(sheet) and isinstance(ans.get("wrong"), list) and len(ans["wrong"]) == n and not any(x is True for x in bad):      # 2 Jan 2027: every picture of it can be used: what it lacks goes to the mending page, the whole page is not bought again for it
         if not sheet.get("_deed"): log(f"painted sheet {_sid(sheet)}: {str(ans.get('fault') or '')[:160]}: no picture of it is wrong, it is kept, a note", "WARN", episode or "")
         return True, ""
