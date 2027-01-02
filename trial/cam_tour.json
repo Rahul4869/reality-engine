@@ -1,0 +1,111 @@
+{
+ "place": "road",
+ "cast": {
+  "ada": {
+   "look": {
+    "coat": "#7a3b4c",
+    "hair": "#2a1d18"
+   }
+  },
+  "bo": {
+   "look": {
+    "coat": "#3f5a70",
+    "hair": "#6a5a48",
+    "jacket": 1
+   }
+  }
+ },
+ "shots": [
+  {
+   "from": "one",
+   "who": {
+    "ada": {
+     "at": "proof_a",
+     "face": "fear",
+     "look": "bo"
+    },
+    "bo": {
+     "at": "proof_b",
+     "face": "hard",
+     "look": "ada"
+    }
+   },
+   "cam": {
+    "move": "loom",
+    "on": "bo"
+   }
+  },
+  {
+   "from": "two",
+   "who": {
+    "ada": {},
+    "bo": {}
+   },
+   "cam": {
+    "move": "whip",
+    "on": [
+     "ada",
+     "bo"
+    ]
+   }
+  },
+  {
+   "from": "three",
+   "who": {
+    "ada": {},
+    "bo": {}
+   },
+   "cam": {
+    "move": "round",
+    "on": "ada"
+   }
+  },
+  {
+   "from": "four",
+   "who": {
+    "ada": {},
+    "bo": {}
+   },
+   "cam": {
+    "move": "reveal",
+    "on": "bo"
+   }
+  },
+  {
+   "from": "five",
+   "who": {
+    "ada": {},
+    "bo": {}
+   },
+   "cam": {
+    "move": "rack",
+    "on": [
+     "ada",
+     "bo"
+    ]
+   }
+  },
+  {
+   "from": "six",
+   "who": {
+    "ada": {},
+    "bo": {}
+   },
+   "cam": {
+    "move": "past",
+    "on": "bo"
+   }
+  },
+  {
+   "from": "seven",
+   "who": {
+    "ada": {},
+    "bo": {}
+   },
+   "cam": {
+    "move": "leave",
+    "on": "ada"
+   }
+  }
+ ]
+}
