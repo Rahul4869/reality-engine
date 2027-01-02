@@ -138,12 +138,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
-      max-parallel: 14          # never all twenty machines at once: the live clock and a film's own job must get one (1 January 2027)
+      max-parallel: 30          # never all forty machines at once (GitHub Pro, 2 January 2027): the live clock, a film's own job and a trial must get one
       fail-fast: false          # a red part never cancels the others: every part reports its own tests
       matrix:
-        shard: [1, 8, 12, 11, 18, 5, 10, 4, 3, 6, 17, 13, 9, 16, 7, 15, 2, 14]          # the longest first (run 53071309603, 1 Jan 2027: 66 minutes down to 25), so that what waits for a machine is short; the unit suite in 18 parts, one machine each (tests/_shard.py; 6 parts, a test at a time, took over 3 hours on 29 Dec 2026): as one process it reached 55% in 4 h on the 2-core machine
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]          # part 1, which runs the rehearsal too, among the first; the unit suite in 32 parts that end together, one machine each: tests/_shard.py deals the slow tests out by their measured seconds (18 parts by a hash took 26 to 79 minutes, 2 Jan 2027; 6 parts over 3 hours, 29 Dec 2026; as one process 55% in 4 h on the 2-core machine)
     env:
-      RE_SHARD: ${{ matrix.shard }}/18          # part i of 18, read by tests/conftest.py; tests/test_split_suite.py keeps this divisor equal to the matrix
+      RE_SHARD: ${{ matrix.shard }}/32          # part i of 32, read by tests/conftest.py; tests/test_split_suite.py keeps this divisor equal to the matrix
     steps:
       - uses: actions/checkout@v6
         with:
