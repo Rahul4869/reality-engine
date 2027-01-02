@@ -545,7 +545,7 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
     their own line: up to SKINS_FILM_MAX new places, each looked at, one more try on a no. Its painted covers
     stand on theirs: one picture a cover usually, one second try in all at most. Its looks: the check and the
     door, mend rounds and redraws at most. kit = the film as our own 3D kit draws it (kit3d): its paper in the place of the painted pages and
-    action pages. Only the month's sums ask that (kit3d.on()); a film's own gates keep the painted price, for a 3D film that fails is painted."""
+    action pages. The month's sums ask it by kit3d.on(), a film's own gates by kit3d.counts."""
     if kind == "short":
         out = []
         for l in lines("short", fmt="D"):

@@ -42,6 +42,18 @@ def usual_inr():
     from whatifs import paintfilm as PF
     return round((PF._paid_before("kit_paper") or ASK_INR) + (PF._paid_before("kit_paper_mend") or MEND_INR), 2)
 
+def counts(p=None):
+    """Do a film's OWN money stops reckon our 3D kit (its paper in the place of the painted pages, the action pages and their director): the cell on, and the film is the kit's. One given back to the painters, and a film of the desk's that brings no 3D paper, keep the painted price."""
+    if not on(): return False
+    if not isinstance(p, dict): return True
+    return not p.get("kit3d_back") and not (p.get("desk") and not p.get("trial") and _desk_paper(p, {}) is None)
+
+def asks_most_inr():
+    """What its paper and the one mend of it may cost at their longest: held until the paper is written, so the words never eat the room the pictures need."""
+    from whatifs import comicwrite as CW
+    told = "x" * 16000; head = _rules() + _names(); most = lambda h, inr: CW.most(ASK_ROLE, h, told, CW.sized(ASK_ROLE, inr, h, told))
+    return round(max(usual_inr(), most(ORDER + head, ASK_INR) + most(MEND + head, MEND_INR)), 2)
+
 def most_inr():
     """The same at its most: the paper and the checker's mend as their asks may cost at their longest, and one mend more for each round of the viewer."""
     from whatifs import comicfilm as CF, comicwrite as CW
