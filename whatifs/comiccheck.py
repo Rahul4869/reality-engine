@@ -612,7 +612,7 @@ def code_faults(path, rec):
     """([(fault, mend or None)], what was measured) of a made film and its record, Rs 0. A film that cannot be read raises: never a pass."""
     from whatifs import comicshots as CS, qc as QC, setjudge as SJ
     rows, clock = rec["rows"], rec["clock"]; out = []; add = lambda t, what, mend: out.append((_at(t, what), mend)); stage = rec.get("drawer") == "stage"
-    painted = rec.get("drawer") == "painted" or isinstance(rec.get("painted"), dict)      # a painted film: looked at as at any film, never by the stage's notes, lacks or row laws
+    painted = rec.get("drawer") in ("painted", "kit3d") or isinstance(rec.get("painted"), dict)      # a painted film, or one of our own 3D kit: looked at as at any film, never by the stage's notes, lacks or row laws
     ok, q = QC.check_video(str(path), float(rec.get("seconds") or CS.end(clock))); sec = float(q["duration"][1])
     if sec <= 0: raise RuntimeError("the film has no length")
     lo, hi = length_of(rec)

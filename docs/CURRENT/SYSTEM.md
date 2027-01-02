@@ -309,6 +309,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | free_motion.yml | Free motion proof | - | workflow_dispatch | - |
 | google_signin.yml | Google Sign-in (one time) | - | workflow_dispatch | - |
 | keepalive.yml | Keep Alive | 0 3 1,15 * * | workflow_dispatch | - |
+| kit3d.yml | 3D kit | - | workflow_dispatch | kit3d |
 | learn.yml | Learning Loop | 41 9 * * * | workflow_dispatch | learn |
 | lookahead.yml | Look Ahead | 40 2 3 * * | workflow_dispatch | rehearsal |
 | merge.yml | Merge change | - | issues | - |
@@ -590,6 +591,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/joinfilm.py | THE JOINED FILM: each time twelve finished story Shorts stand that are in no joined film yet, one wide long film of them, made by code, best first, with an opening, links, chapters, an ending, title and thumbnail of its own. |
 | whatifs/judgejob.py | PR 0: where the film judge is asked - in the job that made the Short, else in one job with ffmpeg that the tick starts. |
 | whatifs/judgenext.py | The next model of each judge sits the small proof while the old one still answers, so the door never shuts when Google ends a model. |
+| whatifs/kit3d.py | OUR OWN 3D KIT AS A FILM'S DRAWER (cell KIT3D_ON, off as it ships): a long film's story becomes a scene paper, the kit in whatifs/stage3d draws it piece by piece over ten machines, and comicfilm joins, sounds and checks it. |
 | whatifs/ladder.py | The ladder (Growth and Learning, D10): every topic starts as a Short - each Short's real numbers are written onto one record, the promote rule picks the long video's topic by code, a long video without a promoted Short is refused unless the owner's override is recorded, and a winner's follow-up Short is ordered with a clock. |
 | whatifs/lastday.py | Cards that know their last day: a claim, a refused or stopped income and a strike, each with its date worked out from YouTube's help pages read 27 Dec 2026. |
 | whatifs/launch.py | Launch checks: the zero-cost upload check, the private-lock detector and the uploads-open rule. |
