@@ -258,7 +258,9 @@ def test_l_no_cell_stands_twice_in_the_shipped_settings():
 def test_d_nine_days_of_an_unreadable_list_still_find_the_film_and_one_upload_stays_one(road, monkeypatch):
     from whatifs import publish as PUB
     asked, cards = _up(monkeypatch, road, True); seen = PUB.uploads
-    def down(): raise RuntimeError("YouTube 500")
+    def down():      # readable until the upload was asked: since 2 Jan 2027 a list that cannot be read before the first upload sends nothing (comicfilm._there_already)
+        if asked: raise RuntimeError("YouTube 500")
+        return seen()
     monkeypatch.setattr(PUB, "uploads", down); fid = CF.run(NOW)["id"]; assert row(fid)["status"] == "SENDING"
     monkeypatch.setattr(PUB, "uploads", seen); CF.run(NOW + dt.timedelta(days=9))
     assert row(fid)["yt_id"] == "vidLOST" and len(asked) == 1 and cards == []
