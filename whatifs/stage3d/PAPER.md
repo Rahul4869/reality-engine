@@ -60,3 +60,35 @@ The order carries `python check.py --names PLACE`: one line for each deed (`scra
 **Names already given** (use exactly these; a new one: write it in your STATUS.txt): see `lists.json`.
 - **Loaded by name:** `parts.js` is written by `t/mk_parts.py` from the files that lie there: our own first (`deeds_ice, deeds_moves1, deeds_join` (= moves2 under the paper's names), `places_ice, places_road`), then `deeds_cc0.js`, then every other `deeds_*.js, places_*.js, things_*.js`. Who brings a name first keeps it; `prefer.json` = `{"name":"file.js"}` changes that after both were SEEN. A part that does not load is left out and said (`PART LEFT OUT`); a deed that throws or gives a body without numbers leaves the man as he is and is said (`FAULT in the deed`).
 - `a` has besides: `floor` (height of his floor; `pose` and `things` are given with that floor at 0), `frame` (the thing that carries him), `as` (his stance), `until` (seconds to his next deed), `thing.is`, `thing.state`. INFO `share:1` with `partner`: both are in the room of the one who acts.
+
+## Recorded movements (`lib_*`): when to use them
+Real bodies, recorded, free (CC0). Take one where a person does a PLAIN thing; the great deeds (a fall, a waking, a shot) stay ours. All begin and end standing unless the list says otherwise; an armchair, bench or car seat is the stance `chair`.
+
+| deed | when |
+|---|---|
+| `lib_walk`, `lib_walk_formal` | he walks to a spot; formal for guards, waiters, officials |
+| `lib_jog`, `lib_sprint` | hurries; runs for his life |
+| `lib_carry` | walks with a load in both arms |
+| `lib_push` | leans on a heavy thing and walks it to a spot |
+| `lib_sit_down`, `lib_sit`, `lib_sit_talk`, `lib_stand_up` | chair: down, stays, speaks, up |
+| `lib_get_up` | slowly up from lying on his back (2.9 s); for a shock take `sit_up` |
+| `lib_stand`, `lib_fold_arms`, `lib_rail_lean` | waits; waits and does not like it; waits at a rail |
+| `lib_rail_call`, `lib_phone` | calls down from a rail (only with a sound); on the phone |
+| `lib_pick_up`, `lib_consume` | takes from a table; eats or drinks |
+| `lib_repair`, `lib_plant`, `lib_harvest`, `lib_water` | work at something low; in the garden or field |
+| `lib_drive` | both hands on a wheel, from `chair` |
+| `lib_lantern`, `lib_torch` | holds a light up in the dark |
+| `lib_crouch_wait` | hides, crouched, and waits |
+| `lib_swim` | swims to a spot |
+| `lib_jump`, `lib_jump_land`, `lib_climb`, `lib_roll`, `lib_slide` | over a gap; lands; up a ledge of one metre; rolls off; slides under |
+| `lib_punch`, `lib_jab` | a fight: the great blow, the quick one |
+| `lib_pistol_ready`, `_aim`, `_shoot`, `_reload` | a pistol, in that order |
+| `lib_fall_dead` | falls dead standing, nobody shot him |
+
+## The viewer's rules (he stopped watching where these were broken)
+1. Nobody sinks or hangs, nobody's foot slides: `node walk.mjs PAPER WORDS walk.json`, then `check.py PAPER WORDS --walk walk.json` (red over 4 cm).
+2. Who wakes again must be SEEN lying in the shot before: the player then runs his fall backwards in its last half second by itself.
+3. No open mouth without a sound. The player holds it shut except in deeds that are heard.
+4. 20 to 32 shots a minute; great moments stand 2.5 to 4.6 s. `python t/join_shots.py PAPER WORDS` joins the too short ones by rule.
+5. Who hides keeps his head down; one looks. `duck` only after a shot.
+6. Never more than 6 s of only showing where things are: put it into a deed (`toss`).
