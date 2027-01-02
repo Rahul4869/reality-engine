@@ -216,6 +216,8 @@ def long_report(master, spans, paid_s=None, duration=None):
     Returns {duration, moving_s, share_pct, by (seconds per kind), played_s (per kind, as recorded), frozen: [(second, kind)], paid_s, seen_pct,
     scene_shown_s (the scenes' seconds on screen as recorded, each up to its own length), unmeasured_s}."""
     fr, dur = _read(master, REGION); dur = float(duration or dur); by = {}; played = {}; frozen = []; lim = S("MOVING_CHANGE_MIN", float); own = 0.0; shown = 0.0; gone = 0.0
+    from whatifs import render as RN
+    if RN.SMALL: lim *= 1.25      # the offline runs' small size alone: since the grain is kept whole (job 117) a held picture changes by up to 0.35 there, by 0.18 at most at the real size, a moving one by 1.3 and more
     for sp_ in spans or []:
         a, b, kind = float(sp_[0]), float(sp_[1]), sp_[2]; clip = float(sp_[3]) if len(sp_) > 3 and sp_[3] else None
         played[kind] = played.get(kind, 0.0) + (b - a)
