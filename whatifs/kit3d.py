@@ -355,7 +355,7 @@ def _letters(words, box, size, path):
 
 def written(path, seg, said):
     """The piece with the writing that falls into it, in a file beside it (the kept piece stays bare); one that fails is a log line and the bare piece."""
-    from whatifs import comicstage as CG, stagejob as SJ
+    from whatifs import comicstage as CG, stagejob as SJ, truecolour as TC
     a, b = seg["from"] / FPS, seg["to"] / FPS; here = [q for q in said if q[2] < b and q[3] > a]
     if not here: return path
     out = path[:-4] + ".said.mp4"; pics = []
@@ -363,7 +363,8 @@ def written(path, seg, said):
         for n, (words, box, _a, _b) in enumerate(here): pics.append(f"{out}.{n}.png"); _letters(words, box, SIZE, pics[-1])
         chain, was = [], "0:v"
         for n, q in enumerate(here): chain.append(f"[{was}][{n + 1}:v]overlay=0:0:enable='between(t,{max(0.0, q[2] - a):.3f},{q[3] - a:.3f})'[v{n}]"); was = f"v{n}"
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, *(x for f in pics for x in ("-i", f)), "-filter_complex", ";".join(chain), "-map", f"[{was}]", "-an", "-frames:v", str(seg["frames"]), *CG.code_words(FPS, SIZE), out], check=True, timeout=1800)
+        chain.append(f"[{was}]{TC.SAYS},format=yuv420p[said]")      # ffmpeg takes no -vf beside a filter graph: until 2 Jan 2027 it refused, and no closing line was ever written
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, *(x for f in pics for x in ("-i", f)), "-filter_complex", ";".join(chain), "-map", "[said]", "-an", "-frames:v", str(seg["frames"]), *CG.code_words(FPS, SIZE)[2:], out], check=True, timeout=1800)
         if SJ._shape(out) != (*SIZE, seg["frames"]): raise ValueError("the piece came out with another shape")
         return out
     except Exception as x: log(f"kit3d: {', '.join(q[0] for q in here)[:120]}: not written over the picture ({scrub(x)[:160]})", "WARN"); return path
