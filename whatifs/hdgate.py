@@ -111,6 +111,8 @@ def go_public(vid, now=None, why="public"):
     now = now or now_utc(); r = row(vid)
     from whatifs import publicdoor as DOOR
     fid, fkind = DOOR.film_of(vid)                                                  # T11 of job 26 (R4): THE door asks the film judge's door first
+    from whatifs import handback as HB
+    if fid and HB.is_draft(fid, "long" if fkind in ("long", "setfilm", "making") else "short"): return False, "held: private draft waits for the owner"
     ok, held = DOOR.may_go_public(fid, "R4", None, fkind if fkind in ("long", "setfilm", "making") else "short", now, vid=vid) if fid else (False, "no film holds this video")
     if not ok: return False, "held: " + held                                       # (job 26: its own name - `why` is the caller's reason, "cap" makes the state CAP)
     if fkind == "setfilm":                                                         # row 68: two long films keep the plan's distance - it stays private and is opened on a later day

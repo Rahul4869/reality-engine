@@ -782,36 +782,48 @@ def _youtube(row, path, digest, cov, tx, rec, now):
     if first:
         vid = PUB.orphan(PUB.spoken_sha(AUD.spoken(row.get("script"))), kind="short", now=now)      # PATCH2 M7 (the Short's half): an upload of this Short that went through and no record holds - adopted, never uploaded again (a read error raises: nothing is uploaded this pass)
         if vid: _adopted(row["id"], vid, ai)
+    from whatifs import handback as HB, publicdoor as DOOR
+    draft = HB.drafted(row["id"], "short")      # also after he published it: no pass of ours asks for its visibility again
     if first and not vid:
-        from whatifs import handback as HB, shorts2 as SH, storyshort as ST; late = HB.by_hand(row) and ST.told(row)      # row L36: nobody put its file up in time
-        from whatifs import publicdoor as DOOR; DOOR.ask(row["id"], "R1", path, "short", now)      # T11 of job 26: the door, first
+        from whatifs import shorts2 as SH, storyshort as ST; late = HB.by_hand(row) and ST.told(row)      # row L36: nobody put its file up in time
+        DOOR.ask(row["id"], "R1", path, "short", now)      # T11 of job 26: the door, first
         vid = PUB.yt_upload(path, tx["youtube"]["title"], tx["youtube"]["description"], tx["youtube"]["tags"], short=True, ai_label=ai, now=now,
-                            script_sha=PUB.spoken_sha(AUD.spoken(row.get("script"))), category=tx["youtube"].get("category"), **({"privacy": "private"} if late and not S("HD_GATE_ON", bool) else {}))
+                            script_sha=PUB.spoken_sha(AUD.spoken(row.get("script"))), category=tx["youtube"].get("category"),
+                            **({"privacy": "private", "hd_gate": False} if draft else {"privacy": "private"} if late and not S("HD_GATE_ON", bool) else {}))
         DOOR.record_sent(row["id"], digest, vid)                                     # T11 of job 26: the cut that went up, whatever its privacy
-        if late and (one := SH.one_of_two(row, vid, now)) != vid: vid = one; _adopted(row["id"], vid, ai)      # no film twice: the one that will be opened
-    from whatifs import publicdoor as DOOR; closed = S("HD_GATE_ON", bool) or DOOR.hand_vid(row["id"]) == vid      # a file put up as private is opened by the HD gate, whatever its cell says
-    if first:
+        if late and not draft and (one := SH.one_of_two(row, vid, now)) != vid: vid = one; _adopted(row["id"], vid, ai)      # no film twice: the one that will be opened
+    closed = not draft and (S("HD_GATE_ON", bool) or DOOR.hand_vid(row["id"]) == vid)      # a file put up as private is opened by the HD gate, whatever its cell says
+    if draft:
+        body["status"]["privacyStatus"] = "private"; want.pop("privacy", None)
+        if first: _save(row["id"], "youtube", now, native_id=vid, state=OPEN, sha=digest, sent=body); HB.draft_card(row, vid, now=now)
+        gated = False
+    elif first:
         took = _gated(vid)                                                          # CG-1: one read serves this line and the next (None = HD_Wait unread)
         if took is False and closed: took = _rebuild(vid, now, ai)      # CI-1: this pass's switch took it private (publish.py 86) but its row is missing
         if took or (took is None and closed): body["status"]["privacyStatus"] = "private"      # v12 B-OWNER (R18 (4 b)): what was really sent - the gate took it up private (unread: this pass's switch decided the upload, publish.py 86)
         _save(row["id"], "youtube", now, native_id=vid, state=OPEN, sha=digest, sent=body)      # on record AT ONCE: a job cut off after this line must never upload the Short a second time
-    gated = took if first else _gated(vid)                                          # R18 (4 a): gated = it has a row on HD_Wait, never what the switch says at this pass; None = not judged (CG-1)
-    if gated is False and not first and (_js((rec or {}).get("sent"), {}).get("status") or {}).get("privacyStatus") == "private": gated = _rebuild(vid, now, ai)      # CI-1: its record says the gate took it, its row is missing
+        gated = took
+    else:
+        gated = _gated(vid)                                          # R18 (4 a): gated = it has a row on HD_Wait, never what the switch says at this pass; None = not judged (CG-1)
+    if not draft and gated is False and not first and (_js((rec or {}).get("sent"), {}).get("status") or {}).get("privacyStatus") == "private": gated = _rebuild(vid, now, ai)      # CI-1: its record says the gate took it, its row is missing
     if gated: body["status"]["privacyStatus"] = "private"; want.pop("privacy", None)      # the gate's own receipt judges that row, never compare
     elif gated is None: want.pop("privacy", None)                                   # CG-1: HD_Wait unread - `compare` is not asked about the privacy this pass
-    if not (rec or {}).get("receipts") and DOOR.hand_in(row["id"]) == vid: PUB.yt_dress(vid, body)      # row L36: put up by a person (our own upload has its words), it bears the file's name and nothing else yet; a refusal raises: it stays private, asked again
+    if not draft and not (rec or {}).get("receipts") and DOOR.hand_in(row["id"]) == vid: PUB.yt_dress(vid, body)      # row L36: put up by a person (our own upload has its words), it bears the file's name and nothing else yet; a refusal raises: it stays private, asked again
     PUB.fresh(vid)
     got = PUB.yt_read(vid); rc = dict((rec or {}).get("receipts") or {}); was_paid = (rc.get("paid") or [""])[0]
     rc.update(compare("youtube", want, got) if got else {k: [SENT, "the upload could not be read back"] for k in want})
-    if gated is False and got.get("privacy") == "private" and not REACH.waking(vid):      # asked public, came back private: the lock - the detector alerts and production pauses (a gated Short: hdgate.go_public reads it; unread: not judged)
+    if not draft and gated is False and got.get("privacy") == "private" and not REACH.waking(vid):      # asked public, came back private: the lock - the detector alerts and production pauses (a gated Short: hdgate.go_public reads it; unread: not judged)
         from whatifs import launch as LA; LA.lock_detected(vid, ["a Short came back private (asked public)"])
     rc["file"] = [KEPT, f"sha256 {digest[:12]}: the master"]; rc["short"] = [KEPT, "upright, at most 180 s"]
     rc = _extras_youtube(vid, rc, row, cov, got, first, now, was_paid)
-    if gated:                                                                       # R17 (1): the gate is the door's LAST act - the thumbnail and the playlist go first
+    if draft:
+        if (got or {}).get("privacy") == "public": HB.draft_public(row["id"], "short", now)
+        rc["privacy"] = [KEPT, "public: the owner published it"] if not HB.is_draft(row["id"]) else [KEPT, "private draft: waits for the owner to publish in Studio"]
+    elif gated:                                                                       # R17 (1): the gate is the door's LAST act - the thumbnail and the playlist go first
         try: state, m, note = HG.finish(vid, max(0.0, S("HD_SHORT_WAIT_S", float) - _VISIT_WAITED[0]) if first and not FAKE else 0, now)      # 1 Jan 2027: what the cover waited counts: together they took 8 of the tick's 15 minutes, and the practice lives were cut by their clock
         except HG.Unread as e: gated = None; log(f"release: {vid}: {e} - the HD gate could not finish it: its privacy is not judged this pass", "WARN")
         else: rc["privacy"] = _gate_receipt(state, m, note)
-    if gated is None: rc["privacy"] = [WAITING, "not judged this pass: tab HD_Wait could not be read"]      # CG-1 (R1-167 DQ2): the record stays OPEN, a later pass judges it - a lock is found late, never lost
+    if not draft and gated is None: rc["privacy"] = [WAITING, "not judged this pass: tab HD_Wait could not be read"]      # CG-1 (R1-167 DQ2): the record stays OPEN, a later pass judges it - a lock is found late, never lost
     return vid, body, got, rc
 
 def _linker(opened, sid, master):
@@ -1656,7 +1668,8 @@ def _release(sid, path, cov, now):
         gated_wait = True
         try:
             from whatifs import hdgate as HG
-            hrow = HG.row(yt); gated_wait = bool(hrow and hrow.get("state") not in (HG.PUBLIC, HG.CAP))
+            from whatifs import handback as HB
+            hrow = HG.row(yt); gated_wait = HB.is_draft(sid) or bool(hrow and hrow.get("state") not in (HG.PUBLIC, HG.CAP))
         except Exception: gated_wait = True        # unread: not judged public this pass (hdgate.go_public stamps the clock when it opens the film)
         if not gated_wait: LAD.went_public(sid, yt, now)                                                # the ladder's clock starts when the Short really went public, not when its file went up private
         try: RISK.mark_probe_sent(yt, now)
