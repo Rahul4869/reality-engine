@@ -2252,7 +2252,7 @@ def sound(p, script, v, wd, under=0.0, reader=None):
         _still_bed(at("bed.wav"), [*(v["clock"].get("still") or []), *SO.LAST.get("still", [])]); CALL.step_back(at("bed.wav"), v)
         if orders: SO.word_rooms(spoken, v["units"], orders)
         for b in SO.LAST.get("blows") or (): b.update({"more": more[b["t"]]} if more.get(b["t"]) else {})
-        AB.mix(at("bed.wav"), spoken, at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under, spans=v["units"], extra_db=extra,
+        AB.mix(at("bed.wav"), spoken, at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under - float(p.get("kit_lift") or 0), spans=v["units"], extra_db=extra,
                hits=[float(t) for t, n in laid if not str(n).startswith("music:")])
         SS.loud(at("mix.wav"))
         from whatifs import kit3d as KT, paintfilm as PF
@@ -2424,7 +2424,9 @@ def mend(p, script, ev, wd):
     if loud := [m for m in ev.get("mend") or [] if isinstance(m, dict) and m.get("of") == "sound"]:      # mend 7: a wrong sound is mixed again and never buys a picture
         EYE.hear(script, loud); ev = dict(ev, mend=[m for m in ev["mend"] if not any(m is x for x in loud)])
     from whatifs import kit3d as KT
-    if KT.is_kit(script): return KT.mend(p, script, ev, wd)
+    if KT.is_kit(script):
+        from whatifs import kitgrow as KG
+        KG.named(p, script, ev); return KT.mend(p, script, ev, wd)      # a grown piece that a fault names is kept no longer
     if PF.is_painted(script):
         return PF.mend(p, script, ev, wd)
     under = 0.0; d = os.path.join(wd, "silent.mp4.scenes"); rows = script["rows"]; anew = False
@@ -4053,12 +4055,12 @@ def quiet_windows(script, clock):
 def record(p, script, v, made):
     """The full record, comic.json (the interface of jobs 73 to 75)."""
     pl = p["plan"]; more = {}
-    from whatifs import kit3d as KT, paintfilm as PF
+    from whatifs import kit3d as KT, kitfresh as KF, paintfilm as PF
     if PF.is_painted(script):      # a painted film: no stage notes, lacks or own faults stand on its record; the check looks at it as at any film (comiccheck, drawer "painted")
         painted = script.get("painted") or {}
         more = {"drawer": "painted", "painted": {"sheets": [str(s.get("id") or "") for s in painted.get("sheets") or () if isinstance(s, dict) and s.get("ready")],
                                                  "fields": len(painted.get("fields") or {}), "shots": len(painted.get("plans") or ()), "strongest": PF.strongest(script, v)}}
-    elif KT.is_kit(script): more = {"drawer": KT.DRAWER, "kit3d": {"shots": len(script["kit3d"].get("shots") or ()), "place": str(script["kit3d"].get("place") or script["kit3d"].get("scene") or ""), "kit": KT.kit_mark()}}
+    elif KT.is_kit(script): more = {"drawer": KT.DRAWER, "kit3d": {"shots": len(script["kit3d"].get("shots") or ()), "place": str(script["kit3d"].get("place") or script["kit3d"].get("scene") or ""), "kit": KT.kit_mark(), "shown": KF.shown(script["kit3d"], v)}}      # shown: second, size, camera, place, deeds of each shot, so a drop at a second can be tied to a shot
     elif staged(script):      # what the drawer noted of its shots (paper.js, "tell"): comiccheck asks it
         from whatifs import comicstage as CG
         N = CG.LAST["rows"]; more = {"drawer": "stage", **{k: {i: n[k] for i, n in N.items() if k in n} for k in ("life", "inside", "texts")}}

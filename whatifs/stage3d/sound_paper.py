@@ -31,14 +31,21 @@ def convert(raw, lists):
             c['pan'] = round(max(-.6, min(.6, (ax * bz - az * bx) / n / max(d, 1) * 1.1)), 2)
         if s:
             c['place'] = where(s)
+            if (s.get('climate') or {}).get('floor'):
+                c['floor'] = s['climate']['floor']
+        own = (deeds.get(deed) or {}).get('sound')
+        if own:
+            c['own'] = own
         cues.append(c)
-    st = [dict(a=s['a'], b=s['b'], place=where(s)) for s in shots] or [dict(a=0, b=end, place='street')]
+    st = [dict(a=s['a'], b=s['b'], place=where(s), **({'via': s['via']} if s.get('via') else {})) for s in shots] or [dict(a=0, b=end, place='street')]
     st[0]['a'], st[-1]['b'] = 0, end
     return dict(seconds=end, cues=cues, stretches=st)
 
 
 def where(s):
     """the place as the ear has it: a word from the paper, else from where the camera stands"""
+    if (s.get('climate') or {}).get('cold') is False:
+        return 'window'                                  # a warm place: a room's quiet air, not the wind of the ice
     w = str(s.get('in') or '') + ' ' + str(s.get('at') or '')
     for k, v in (('scope', 'scope'), ('boat.inside', 'boat'), ('inside_boat', 'boat'), ('in_boat', 'boat'), ('boat.seat', 'boat'), ('boat.lie', 'boat'), ('sill', 'window'), ('window', 'window'), ('room', 'window')):
         if k in w:

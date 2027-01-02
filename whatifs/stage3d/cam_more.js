@@ -254,12 +254,13 @@ export function chooseAll(SHOTS, groups = {}) {
     else if (names.length === 2 && news.length === 1 && everIn.size > 1 && prev && names.includes(prev.on)) { m = 'whip'; on = prev.on; on2 = news[0]; }
     else if (names.length === 2 && names.every(n => ['calm', 'cold', undefined].includes(now[n]))) { m = 'rack'; on = names[0]; on2 = names[1]; }
     // great moves stay rare: too soon or too many -> the calm one. A walk is followed and a blow is felt however often they come.
-    if (GREAT.includes(m)) { if (may(S.a, m) && T >= 1.6) great.push([S.a, m]); else { m = 'settle'; on = names[0]; on2 = undefined; } }
+    if (!S.cam && GREAT.includes(m)) { if (may(S.a, m) && T >= 1.6) great.push([S.a, m]); else { m = 'settle'; on = names[0]; on2 = undefined; } }
     if ((m === 'whip' || m === 'rack') && T < 1.8) { m = 'settle'; on2 = undefined; }
     const carry = deeds.some(x => x.n === on && String(x.when || '').startsWith('-')) || (prev && ['follow', 'dive'].includes(prev.move) && walk?.n === on);
     const cam = { move: m, on: on2 ? [on, on2] : on, ...(carry ? { carry: 1 } : {}), auto: 1 };
-    out.push(S.cam || (on ? cam : {})); prev = { move: (S.cam?.move) || m, on: [].concat(S.cam?.on || on)[0] };
-    if (S.cam && GREAT.includes(S.cam.move)) great.push([S.a, S.cam.move]);
+    // the paper's own great move keeps the same rules: 10 s apart, three a minute, never the same one twice in a row; else it is filmed calm
+    let own = S.cam; if (own && GREAT.includes(own.move)) { const last = great[great.length - 1]; if (great.filter(g => g[0] > S.a - 60).length >= BUDGET.perMinute || last && (S.a - last[0] < BUDGET.apart || last[1] === own.move)) own = { ...own, move: 'settle', on: [own.on ?? names[0]].flat()[0], calmed: own.move }; else great.push([S.a, own.move]); }
+    out.push(own || (on ? cam : {})); prev = { move: own?.move || m, on: [].concat(own?.on || on)[0] };
   }
   return out;
 }
