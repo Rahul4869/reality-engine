@@ -49,11 +49,11 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 
 | who | asks | usual, due at once (Rs) | usual, directed ahead (Rs) |
 |---|---|---|---|
-| the strong director, 32 scenes an ask | 3 | 80.12 | 40.06 |
+| the strong director, 32 scenes an ask | 3 | 93.35 | 46.68 |
 | the second reader, 32 scenes an ask | 0 | 0.00 | 0.00 |
 | all scenes read one after the other (Google) | 1 | 15.55 | 15.55 |
-| its whole directing | | 95.67 | 55.61 |
-| a whole painted, moving film with its Short's room, written and directed so | | 1,005.24 | 874.98 |
+| its whole directing | | 108.90 | 62.23 |
+| a whole painted, moving film with its Short's room, written and directed so | | 1,019.75 | 882.87 |
 
 ## One Short
 
@@ -65,7 +65,7 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 
 | line | count | usual (Rs) |
 |---|---|---|
-| 15 long films at what a painted, moving film costs (Rs 875 each) | 15 | 13,124.70 |
+| 15 long films at what a painted, moving film costs (Rs 883 each) | 15 | 13,243.05 |
 | their moving scenes past the machine's free dollars | 15 | 0.00 |
 | 45 Shorts, each staged anew from a scene of a film | 45 | 459.00 |
 | their moving pictures on the machine | 45 | 0.00 |
@@ -78,16 +78,16 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 | one repair: a build and its second reading | 1 | 235.03 |
 | kept free for what no estimate knows (not spent) | 1 | 300.00 |
 | the month's top | | 14,750 |
-| planned | | 14,571.58 |
-| left under the top | | 178.42 |
+| planned | | 14,689.93 |
+| left under the top | | 60.07 |
 
 ## What gives way first when it gets tight
 
-At the top the plan stands with 15 long films and 45 Shorts; what gave way: long films.
+At the top the plan stands with 15 long films and 45 Shorts; nothing had to give way.
 The long films have the month's money and the machine's free dollars first. Then one Short for each long film, staged anew with its own upright paintings, and moved by what no long film needs of the machine or by our own movement; further Shorts only from what is left, and never a still one. Every film is to have its three Shorts, also where the month then holds one or two long films fewer; where nothing is left that could move a Short, it waits.
-Film 16 is held back by Rs 727 the month lacks.
-Film 17 is held back by Rs 1,633 the month lacks.
-Film 18 is held back by Rs 2,538 the month lacks.
+Film 16 is held back by Rs 853 the month lacks.
+Film 17 is held back by Rs 1,767 the month lacks.
+Film 18 is held back by Rs 2,680 the month lacks.
 
 ## The tenth of January
 

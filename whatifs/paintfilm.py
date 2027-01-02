@@ -125,7 +125,7 @@ def _ask_most(step, sheets=()):
     from whatifs import comicwrite as CW, paintplan as PP
     if step == PP.SHEETS_STEP:
         return CW.most(PP.PAINT_ROLE, PP.sheets_system(), "", CW.sized(PP.PAINT_ROLE, PP.SHEETS_INR, PP.sheets_system(), ""))
-    return CW.most(PP.PAINT_ROLE, PP.shots_system(list(sheets or ())), "", CW.sized(PP.PAINT_ROLE, PP.SHOTS_INR, PP.shots_system(list(sheets or ())), ""))
+    return CW.most(PP.PAINT_ROLE, PP.shots_system(list(sheets or ())), "", CW.sized(PP.PAINT_ROLE, PP.shots_inr(), PP.shots_system(list(sheets or ())), ""))
 
 
 def _fps(script=None):

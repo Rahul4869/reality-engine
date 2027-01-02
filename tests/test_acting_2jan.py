@@ -293,3 +293,10 @@ def test_an_own_short_has_its_acts_its_facts_and_room_for_the_whole_order(tmp_pa
     assert [s["at"]["Lead"]["spot"] for s in scenes][:3] == ["middle", "middle", "right"] and scenes[1]["acts"] and scenes[1].get("cam") == "from the front" and "dusk" in scenes[4]["place_said"]      # set right by code: the acts stay
     played = [j for j in desk.jobs if j.get("act")]; assert len(played) == 1 and played[0]["tall"] and len([b for b in desk.bought if "_act_" in b["file"]]) == 1, [sorted(j) for j in desk.jobs]
     assert any("people who act" in w for w, _x in OWN.price_lines()) and CF._spent(out["id"]) <= OWN.stop_inr()
+
+
+def test_the_films_director_has_room_for_facts_and_acts_and_the_price_says_so(setting):
+    from whatifs import comicwrite as CW, filmfacts as F, paintplan as PP, scenedirector as SD
+    setting("MOVERS", "own"); setting("ACTING_ON", "TRUE"); system = "x" * (FP.ORDER_MOST + len(F.say()) + len(AC.say())); room = CW.sized(PP.PAINT_ROLE, PP.shots_inr(), system, "y" * 16000); on = SD.part_inr(True, 32)
+    assert room > 1.2 * (700 + 32 * (230 + 190)), room      # one that is cut off is asked, and paid, a second time
+    setting("ACTING_ON", "FALSE"); assert PP.shots_inr() == PP.SHOTS_INR and SD.part_inr(True, 32) < on
