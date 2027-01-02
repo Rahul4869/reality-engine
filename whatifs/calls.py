@@ -302,7 +302,7 @@ def told(scene, v, t0, secs, who):
 def settled(eye, scene):
     """The reader's answer for a painting in which somebody calls: the caller's head speaks his call and his own words and nothing else, and no other head speaks while he calls. An answer without heads stays."""
     if not isinstance(eye, dict) or not (scene or {}).get("calls") or not eye.get("heads"): return eye
-    heads = [dict(h) for h in eye["heads"]]; out = lambda L, a, b: [[x, y] for s, e in L or () for x, y in ((s, min(e, a)), (max(s, b), e)) if y - x > .05]
+    heads = [dict(h) for h in eye["heads"]]; out = lambda L, a, b: [[round(x, 3), round(y, 3)] for s, e in L or () for x, y in ((s, min(e, a - .05)), (max(s, b + .05), e)) if y - x > .05]
     for name, a, b in scene["calls"]:
         his = next((h for h in heads if name and _low(h.get("who")) == _low(name)), heads[0] if name and len(heads) == 1 else None)
         for h in heads: h["speaks"] = out(h.get("speaks"), a, b)

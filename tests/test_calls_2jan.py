@@ -163,7 +163,7 @@ def test_on_our_own_movement_his_head_alone_speaks_and_only_his_call():
     shot = {"t0": 0.0, "flow": {"who": [{"name": "Odd"}, {"name": "Mara"}]}}; script = {"painted": {"shots": [shot]}}; v = voice_of([("shouted.", 0.0, 1.9), ("Nobody", 3.5, 4.5)], 5.0, [one()]); wave = (np.concatenate([tone(1.9), np.zeros(int(1.6 * R)), tone(1.5)]).astype(np.float32), R)
     sc = OF.scene_of(script, v, 0, {"secs": 5.0}, wave); assert [w["w"] for w in sc["words"] if w["who"] == "Odd"] == ["Over", "here!"] and sc["calls"] == [["Odd", 2.0, 3.0]] and set(sc["voice"][49:71]) == {"7"} and set(sc["voice"][75:82]) == {"0"}
     eye = {"heads": [{"who": "Odd", "speaks": [[0.0, 1.9]]}, {"who": "Mara", "speaks": [[1.0, 4.4]]}], "speaks": {}}; got = CALL.heads({"k": eye, "kt": eye, "z": eye}, [{"key": "k", "scene": sc}])
-    assert [h["speaks"] for h in got["k"]["heads"]] == [[[2.0, 3.0]], [[1.0, 2.0], [3.0, 4.4]]] == [h["speaks"] for h in got["kt"]["heads"]] and got["z"] is eye and got["k"]["speaks"]["odd"] == [[2.0, 3.0]]
+    assert [h["speaks"] for h in got["k"]["heads"]] == [[[2.0, 3.0]], [[1.0, 1.95], [3.05, 4.4]]] == [h["speaks"] for h in got["kt"]["heads"]] and got["z"] is eye and got["k"]["speaks"]["odd"] == [[2.0, 3.0]]
     assert CALL.piece(got["k"], sc, lambda q: OF._from(q, 1.5, 3.5))["heads"][0]["speaks"] == [[.5, 1.5]]
     alone = OF.scene_of({"painted": {"shots": [{"t0": 2.0, "flow": shot["flow"]}]}}, v, 0, {"secs": 1.0}, wave); assert "7" in alone["voice"]      # a view that holds nothing but the call
 
