@@ -244,3 +244,40 @@ def test_a_film_or_an_own_short_without_room_orders_no_call_and_keeps_its_length
 def test_a_voice_that_loses_its_silences_keeps_the_call_s_gap(tmp_path, monkeypatch):
     v = voice_of([("a", 1.5, 2.0), ("b", 4.0, 5.0), ("c", 8.0, 9.0)], 9.0, [one(2.05)]); sf.write(str(tmp_path / "voice.wav"), np.zeros(9 * R), R); got = CF._quicker({"id": "E"}, v, str(tmp_path), 3.0); c = got["clock"]["calls"][0]; W = got["clock"]["words"]
     assert got["seconds"] < 9.0 and c["t0"] - W[0]["t1"] == pytest.approx(.05, abs=.002) and W[1]["t0"] - W[0]["t1"] == pytest.approx(2.0, abs=.002) and c["words"][0][1] == pytest.approx(c["t0"], abs=.002)
+
+
+# ------------------------------------------------------------------ our own short stories
+STORY = {"title": "The Rope", "people": [{"name": "Odd", "called": "a tall ferryman", "sex": "he"}], "lines": [{"who": "narrator", "say": "The rope obeys.", "seen": "a rope", "place": "pier", "hit": "obeys"}, {"who": "narrator", "say": "Odd calls for it.", "seen": "Odd at the rail", "place": "pier", "call": {"who": "Odd", "say": "over here"}}, {"who": "Odd", "say": "Too late.", "call": "x"}]}
+
+
+def test_our_own_stories_are_asked_for_their_one_call_and_hand_it_on():
+    from whatifs import ownshort as OWN
+    assert OWN.WRITE.endswith(CALL.ASK_OWN) and OWN.WRITE_SIX.endswith(CALL.ASK_OWN) and CALL.ASK_OWN not in OWN.LAW and len(CALL.ASK_OWN) < 200
+    titles = sorted((str(OWN.shelf_story(f[:-5]).get("title") or "") for f in os.listdir(OWN.SHELF) if f.endswith(".json")), key=len)[-OWN.SIX:]; topics = sum(len(f"0. TOPIC: {t}\nTHE FINISHED STORY OF TOPIC 0: \n") + 700 for t in titles)
+    assert len(OWN.WRITE_SIX) + topics + 385 + 627 <= OWN.WRITE_MOST[0]      # with three lessons and the films' titles at their longest (ownshort.fill): the order the six can bring loses no letter
+    a, b, c = OWN.lines_of(STORY); assert "call" not in a and "call" not in c and b["call"] == {"who": "Odd", "say": "over here!"}
+    assert CALL.find([a, b, c], STORY) == [{"line": 1, "who": "Odd", "say": "over here!"}]
+
+
+def test_an_own_short_shows_its_caller_and_writes_his_words(monkeypatch):
+    from whatifs import ownshort as OWN
+    v = voice_of([(w, n * .5, n * .5 + .4) for n, w in enumerate(["The", "rope", "obeys."])], 8.0, [one(2.0, line=0)]); got = OWN.said_of(v); assert [u["text"] for u in got][-1] == "Over here!" and got[-1]["who"] == "Odd"
+    asked = []; monkeypatch.setattr(OWN, "cut", lambda *a: [{"n": n + 1, "lines": [1], "t0": n * 2.0, "t1": n * 2.0 + 2, "secs": 2.0} for n in range(OWN.SCENES[0])]); monkeypatch.setattr(OWN, "_times", lambda c: []); monkeypatch.setattr(FP, "read", lambda *a, **k: ([], [])); monkeypatch.setattr(FP, "sides", lambda g, t: g)
+    def asks(ep, ask, step, role, system, prompt, most): asked.append(prompt); return {}
+    monkeypatch.setattr(OWN, "_asked", asks); script = {"rows": [{"n": 1, "line": 0, "seen": "a rope"}], "lines": OWN.lines_of(STORY), "paper": STORY}; OWN.scenes_of("E", script, v, "")
+    rows = [json.loads(x) for x in asked[0].splitlines() if x.startswith('{"n"')]; assert [("calls" in r) for r in rows] == [n == 1 for n in range(len(rows))] and "Over here!" in rows[1]["calls"]
+    OWN.scenes_of("E", script, {**v, "clock": {k: x for k, x in v["clock"].items() if k != "calls"}}, ""); assert "calls" not in asked[1]
+
+
+def test_a_whole_own_short_holds_its_call_in_sound_captions_and_movement(tmp_path, monkeypatch, setting):
+    from tests.test_k92 import visit, world
+    from whatifs import fakes as FK, ownshort as OWN
+    was = FK._fake_own_stories
+    def calls_out(prompt):
+        d = json.loads(was(prompt))
+        for s in d["stories"]: s["lines"][2]["call"] = {"who": "Lead", "say": "over here"}
+        return json.dumps(d)
+    monkeypatch.setattr(FK, "_fake_own_stories", calls_out); desk = world(tmp_path, monkeypatch, setting); desk.home = True; told = []; spoke = SV.speak; monkeypatch.setattr(SV, "speak", lambda st, ep, wd, **k: told.append((st, wd)) or spoke(st, ep, wd, **k))
+    out = visit(); assert out.get("path"), out; (st, _w), = [q for q in told if q[1].endswith("voice_calls")]; assert [f["id"] for f in st["figures"]] == ["Lead"]
+    wd = os.path.dirname(out["path"]); text = open(os.path.join(wd, "captions.ass"), encoding="utf-8").read().lower(); assert "over" in text and "here!" in text
+    got = [c for j in desk.jobs for c in j["scene"].get("calls") or []]; assert got and all(c[0] == "Lead" for c in got)

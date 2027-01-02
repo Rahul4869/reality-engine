@@ -299,3 +299,31 @@ def test_a_sound_leaves_the_moments_their_build_and_their_hit(desk):
 def test_a_sound_the_paper_does_not_hold_is_refused(desk):
     put(desk, {"sounds_off": ["toy_squeak"]}); assert PMD.at_film(desk.p, named(), desk.wd, {"script": {}}, NOW) == named()
     assert rows()[0]["note"].startswith("refused") and "does not hold this sound" in rows()[0]["note"]
+
+
+# ------------------------------------------------------------------ 2 Jan 2027: a call in words, laid by the desk into a paper written before the field
+CALL_ = {"who": "baker", "say": "come back here"}
+
+
+def test_a_call_is_laid_on_a_line_of_the_narrator_and_taken_off_again(told, monkeypatch):
+    from whatifs import calls as CALL
+    lay({"2": {"call": CALL_}}); got = film(told, monkeypatch); was = told_script(); c = {"who": "baker", "say": "come back here!"}
+    assert got["lines"][2] == dict(was["lines"][2], call=c) and got["rows"] == was["rows"] and got["paper"] == was["paper"] and [got["lines"][i] for i in (0, 1, 3, 4, 5, 6)] == [was["lines"][i] for i in (0, 1, 3, 4, 5, 6)]
+    assert CALL.find(got["lines"], got["paper"]) == [{"line": 2, "who": "Baker", "say": "come back here!"}]
+    r, = rows(); d = json.loads(r["json"]); assert r["note"].startswith("done 2027-01-01: 1 line changed (line 2)") and d["done"]["changed"]["2"]["was"] == {"call": ""}
+    told.lay(); assert film(told, monkeypatch) == got      # a paper made anew from its older writing gets it again
+    lay({"2": d["done"]["changed"]["2"]["was"]}); assert film(told, monkeypatch) == was
+
+
+@pytest.mark.parametrize("bad, why", [
+    ({"2": {"call": "come back"}}, "two to four words"), ({"2": {"call": {"who": "Baker"}}}, "two to four words"), ({"2": {"call": {"who": "Baker", "say": "come back here to me now"}}}, "two to four words"), ({"2": {"call": dict(CALL_, loud=1)}}, "two to four words"),
+    ({"2": {"call": dict(CALL_, who="Swan")}}, "nobody of this film"), ({"2": {"call": dict(CALL_, who="Goose")}}, "a beast, a crowd"), ({"2": {"call": dict(CALL_, who="The Crowd")}}, "a beast, a crowd"), ({"3": {"call": CALL_}}, "not the narrator's"),
+    ({"2": {"call": CALL_, "who": "Goose"}}, "not the narrator's"), ({"5": {"call": {"who": "Baker", "say": "the last loaf"}}}, "says the same words"), ({"4": {"call": {"who": "Baker", "say": "any bread left"}}}, "says the same words"),
+    ({"2": {"call": CALL_}, "4": {"say": "it says, come back here."}, "3": {"call": ""}, "5": {"call": {"who": "Baker", "say": "come back here"}}}, "says the same words"),
+    ({str(i): {"call": {"who": "Baker", "say": f"{w} now"}} for i, w in ((0, "wait"), (2, "stop"), (4, "run"), (6, "jump"))}, "three calls")])
+def test_a_bad_call_refuses_the_row_with_its_reason(told, bad, why):
+    s = told_script(); s["paper"]["people"].append({"name": "The Crowd"}); out, changed, no = PMD.mended(s, bad); assert out is s and not changed and any(why in x for x in no.values()), no
+
+
+def test_a_call_after_the_voices_is_too_late(told):
+    lay({"2": {"call": CALL_}}); s = told_script(); assert PMD.at_film(told.p, s, told.wd, {"script": {}, "voice": {}}, NOW) is s and rows()[0]["note"].startswith("too late")
