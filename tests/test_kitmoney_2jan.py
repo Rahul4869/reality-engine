@@ -6,9 +6,15 @@ from tests.test_ahead_1jan import NOW as TUE, month as line_month, real, step   
 from tests.test_filmsfirst_1jan import FEB1, JAN1, jan, month      # fixtures
 from tests.test_k23_month_money import pay
 from tests.test_longmoney_26dec import film
-from tests.test_ownmoney_2jan import own      # fixture
+from tests.test_ownmoney_2jan import own as plain      # fixture
 
 PAGES = {"painted_sheets", "action_pages"}
+
+
+@pytest.fixture
+def own(plain, setting):
+    """Our own movement as it ships: its people act, and their pages are in the price (the older tests' world has them off)."""
+    setting("ACTING_ON", "TRUE"); return plain
 
 
 def keys(**k): return {x["key"]: x["usual_inr"] for x in CG.paid_steps("long", **k)}
@@ -47,7 +53,7 @@ def test_what_painted_films_cost_is_no_price_of_a_3d_one(own, setting):
     for i in range(3): film(f"SC{i}", 800.0, JAN1)
     own[0] = JAN1; G.keeps_write(); assert float(core.S("COMIC_KEEP_INR")) == 880
     setting("KIT3D_ON", "TRUE"); G.keeps_write(); assert core.S("COMIC_KEEP_INR") == "" and G.long_price() == FP.usual_inr(ahead=True)
-    for r in core.store().rows("Specials"): r["json"] = json.dumps({"drawer": "kit3d"})
+    for r in core.store().rows("Specials"): core.store().update("Specials", "id", r["id"], {"json": json.dumps({"drawer": "kit3d"})})
     assert len(G.of_this_drawer(core.store().rows("Specials"))) == 3 and not [setting("KIT3D_ON", "FALSE")][0] and G.of_this_drawer(core.store().rows("Specials")) == []
 
 

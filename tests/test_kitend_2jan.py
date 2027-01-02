@@ -34,7 +34,7 @@ def test_the_words_are_seen_on_the_piece_and_only_while_they_stand(tmp_path, mon
 
 
 def test_its_covers_maker_gets_a_near_shot_of_the_one_it_is_about(tmp_path, monkeypatch):
-    s = copy.deepcopy(_told()); shots = s["kit3d"]["shots"]; shots[4]["cam"] = {"size": "face", "on": "ann"}; shots[2]["cam"] = {"size": "eyes", "on": "ben"}; asked = []
+    s = copy.deepcopy(_told()); shots = s["kit3d"]["shots"]; shots[1]["cam"] = {"size": "full"}; shots[4]["cam"] = {"size": "face", "on": "ann"}; shots[2]["cam"] = {"size": "eyes", "on": "ben"}; asked = []
     for n in ("film.mp4", "voice.json"): (tmp_path / n).write_text(json.dumps(V))
     monkeypatch.setattr(KT.subprocess, "run", lambda cmd, **k: asked.append(float(cmd[cmd.index("-ss") + 1])) or open(cmd[-1], "w").write("x")); got = LC._ref({"id": "SC1"}, s, str(tmp_path))
     Q = KT.timed(s["kit3d"], KT.words_of(V), V["seconds"])[0]; assert got.endswith("loud_ref.jpg") and len(asked) == 1 and Q[4]["a"] <= asked[0] < Q[4]["b"]      # ann stands in the most shots
