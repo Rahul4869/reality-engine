@@ -1110,8 +1110,9 @@ def usual_inr(sec=None, ahead=False):
     """The usual rupees of one flowing film with its Short (ahead = written and directed ahead of its turn, Claude's answers at half price): its writing, voice, director, paintings (pages_inr), looks, covers and bought scenes at what they are held at. The machine's dollars are counted apart."""
     from whatifs import comicfilm as CF, costguard as CG, eyemend as EYE, paintalive as PA, paintfilm as PF, paintplan as PP, scenedirector as SD, supervisor as SUP
     sec = float(sec or CF.ORDER_S[1]); half = bool(CF.half_picture_on({"ahead": True, "step": "ready"})); by = {x["key"]: float(x["ahead_usual_inr" if ahead else "usual_inr"]) for x in CG.paid_steps("long", seconds=sec, half=half)}; n = scenes_n(sec)
-    k = PA.great_most(); long = min(3, k); own = ("writing_shots", "writing_moments", "painted_sheets", "paint_sheets", "paint_shots", "pictures")
-    return round(sum(v for x, v in by.items() if x not in own) + asks_n(n) * PF.ask_usual(PP.SHOTS_STEP) * (SD.ahead_share() if ahead else 1.0) + SUP.usual_inr() + pages_inr(n, CF.sheet_half({"ahead": True, "step": "ready"}), True) + PA.looks_inr(math.ceil(n / PA.LOT), True, True)
+    k = PA.great_most(); long = min(3, k); own = ("writing_shots", "writing_moments", "painted_sheets", "paint_sheets", "paint_shots", "pictures", "shelf_shorts")
+    from whatifs import storyrun as STR; shelf = float(STR.look_usual()) if S("SHELF_ON", bool) else 0.0      # 2 Jan 2027: the look at its OWN Short's pictures alone; a further Short's stands in what that one asks (governor.SHORT_ASKS_INR), so that no number of Shorts moves the number of films
+    return round(sum(v for x, v in by.items() if x not in own) + shelf + asks_n(n) * PF.ask_usual(PP.SHOTS_STEP) * (SD.ahead_share() if ahead else 1.0) + SUP.usual_inr() + pages_inr(n, CF.sheet_half({"ahead": True, "step": "ready"}), True) + PA.looks_inr(math.ceil(n / PA.LOT), True, True)
                  + short_inr(True) + greats_inr(k, long) + EYE.usual_inr({}, sec), 2)      # K38e: and the stranger who watches the finished film
 
 

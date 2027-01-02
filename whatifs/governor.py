@@ -926,7 +926,7 @@ def shorts_carried(now, films, money):
     moved = next((m for m in range(min(k, move), least(k), -1) if own(k) + machine(m) <= money + 0.5), least(k)) if k else 0
     return f + k, round(f * SHORT_ASKS_INR + own(k), 2), round(machine(moved), 2)
 
-SHORT_ASKS_INR = 6.0      # what a flowing film's Short asks under its own name until one has been made: the reading of its scene and its opening words. Its paintings are its film's, its machine has a line of its own
+SHORT_ASKS_INR = 10.2      # what a flowing film's Short asks under its own name until one has been made: the reading of its scene, its opening words and (Rs 4.20, 2 Jan 2027) the look at its pictures among real Shorts. Its paintings are its film's, its machine has a line of its own
 
 def shorts_keep_inr(films):
     """What the films' Shorts ask under their own name, kept before a film may take more for itself: its first Short, or all that are made of its own moved scenes."""

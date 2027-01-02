@@ -901,7 +901,7 @@ def _budget_ok(est, now=None, free=False):
         try:
             if mine := G.begun_next(now): room = G.film_room_inr(but=mine[1], now=now); return room >= mine[2], f"Rs {room:.0f} left, the begun Short needs Rs {mine[2]:.0f} more"
             if not free and (no := G.short_held(now)): return False, no
-            kept = G.long_kept(now); keep = G.long_keep_inr(kept) - G.paid_ahead_inr(kept, now) + (G.reserve_left_inr(now or now_utc()) if kept and PA.planned() else 0.0); room = G.film_room_inr(now=now) - est; return room >= keep, f"Rs {room:.0f} left after this, Rs {keep:.0f} kept for {kept} long film(s)"
+            kept = G.long_kept(now); keep = G.long_keep_inr(kept) - G.paid_ahead_inr(kept, now) + (G.reserve_left_inr(now or now_utc()) if kept and PA.planned() else 0.0); room = G.film_room_inr(now=now) - est; return room >= keep - 1e-6, f"Rs {room:.0f} left after this, Rs {keep:.0f} kept for {kept} long film(s)"
         except Exception as e: log(f"money door: what is begun was not read, no Short is started: {str(e)[:100]}", "WARN"); return False, "what is begun was not read"
     left = max(0, min(G.episodes_left_this_month(now), G.max_long_videos() - G.long_videos_this_month()))
     room = G.production_room_inr() - est
