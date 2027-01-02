@@ -138,8 +138,10 @@ def test_5_the_finishing_of_a_hand_upload_leaves_his_choice(monkeypatch, got, h)
     assert _hand(monkeypatch, got, h) == []
 
 
-def test_5_a_hidden_one_he_left_alone_still_gets_its_hour(monkeypatch):
-    assert _hand(monkeypatch, {"privacy": "private", "publish_at": ""}, {"state": "found"}) == [("schedule", "2027-01-05T17:00:00Z")]
+def test_5_a_hidden_one_he_left_alone_is_asked_about_and_never_written_to(monkeypatch):
+    """Until 2 Jan 2027 the program gave it its hour; by the owner's order nothing is written to what a person put up (QUIET1): one card asks him to open it."""
+    assert _hand(monkeypatch, {"privacy": "private", "publish_at": ""}, {"state": "found"}) == []
+    c, = [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == "film_changed|SCH1|private"]; assert "vidH" in c["text"] and "Nothing opens it by itself" in c["text"]
 
 
 def _back(monkeypatch, shows):
