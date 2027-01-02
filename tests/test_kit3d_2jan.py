@@ -1,5 +1,5 @@
 """OUR OWN 3D KIT AS A FILM'S DRAWER (2 Jan 2027, whatifs/kit3d.py, cell KIT3D_ON, off as it ships). No key, no network, no browser; the story here is invented."""
-import copy, datetime as dt, inspect, json, os, re, shutil, types
+import copy, datetime as dt, importlib.util, inspect, json, os, re, shutil, types
 import pytest, yaml
 from tests.test_stagejob import NOW, _dump, world      # noqa: F401 (his Drive as a dictionary, the started workflows in .sent)
 from whatifs import comicfilm as CF, comicstage as CG, core, filefix as FIX, kit3d as KT, scenecut as SC, setfilm as SF, stagejob as SJ
@@ -196,6 +196,18 @@ def test_why_a_browser_began_again_is_on_the_record(monkeypatch, tmp_path):
     monkeypatch.setattr(CG, "ready", lambda: None); monkeypatch.setattr(KT, "_black", lambda *a: 0)
     monkeypatch.setattr(KT.subprocess, "run", lambda cmd, **k: types.SimpleNamespace(stdout="browser 1 again: the drawing engine died\n" + json.dumps({"pictures": 1, "missing": 0, "restarts": 1}), stderr=""))
     assert KT.run_draw(PAPER, [], str(tmp_path / "o"), 0, 1)["again"] == ["1 again: the drawing engine died"]
+
+def test_a_thing_that_goes_before_it_comes_is_named_before_anything_is_drawn():
+    """Cold read, point 11: the player looks for "until" after "since"; the checker looked from the film's beginning, and the drawing died."""
+    spec = importlib.util.spec_from_file_location("kitcheck", os.path.join(KT.HERE, "check.py")); CK = importlib.util.module_from_spec(spec); spec.loader.exec_module(CK)
+    with open(os.path.join(KT.HERE, "lists.json"), encoding="utf-8") as f: L = json.load(f)
+    words = [[.1, "stop"], [.9, "go"], [1.5, "home"]]; paper = lambda until: {"place": list(L["places"])[0], "things": {"b": {"is": "bag", "since": "go", "until": until}}, "shots": [{"from": "+0"}]}
+    said = lambda until: [x for x in CK.check(paper(until), words, L)[0] if x.startswith("thing b") and "not spoken" in x]; assert said("stop") and not said("home")
+
+def test_a_picture_that_cannot_be_read_costs_its_piece_and_not_the_machine(film, monkeypatch):
+    """Cold read, point 2: an empty picture stopped the machine, and its other pieces were not drawn."""
+    film.p.update(kit_drawing="x"); was = KT.draw; monkeypatch.setattr(KT, "draw", lambda paper, words, a, b, path, size=(): (_ for _ in ()).throw(OSError("cannot identify image file")) if a == 465 else was(paper, words, a, b, path, size))
+    got = [KT.part("SC1", k, NOW) for k in range(KT.MACHINES)]; assert sorted(film.drawn) == [(0, 465), (1050, 1260)] and sum(len(g["failed"]) for g in got) == 1
 
 def test_black_pictures_are_no_pictures(tmp_path):
     from PIL import Image

@@ -444,7 +444,7 @@ def part(film, k, now=None):
         if i not in left: continue
         s = segs[i]
         try: got = draw(closed(script["kit3d"], v), words_of(v), s["from"], s["to"], os.path.join(d, s["name"]), size=_size())
-        except (CG.NotDrawn, subprocess.SubprocessError) as x: bad.append(i); log(f"kit3d: {p['id']} piece {i}: {scrub(x)[:300]}", "WARN", p["id"]); continue
+        except (CG.NotDrawn, subprocess.SubprocessError, OSError) as x: bad.append(i); log(f"kit3d: {p['id']} piece {i}: {scrub(x)[:300]}", "WARN", p["id"]); continue
         SF._store(p, WHAT.format(i), wd, [os.path.join("silent.mp4.scenes", s["name"])], {"file": s["name"]}); made += 1
         log(f"kit3d: {p['id']} piece {i}: {s['frames']} pictures, {got.get('a_picture')} s each, {got.get('restarts')} restarts {' | '.join(got.get('again') or ())[:300]}", "INFO", p["id"])
     log(f"kit3d: {p['id']} machine {k}: {made} pieces drawn, {len(bad)} failed", "INFO", p["id"]); return {"ok": not bad, "made": made, "failed": bad}

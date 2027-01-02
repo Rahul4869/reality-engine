@@ -6,11 +6,12 @@ import difflib, json, math, os, re, sys
 MAXSHOT, IDLE, SAME, WISH = 4.6, 2.0, (3, 10), 250          # seconds, seconds, (how often, within how many shots), characters
 RUN, SLIDE = 5.7, 5.2                                        # metres a second; metres he slides after he is hit
 DEFAULT = {'walk': 1.3, 'walk_open_hands': 0.9, 'crawl': 0.55, 'scramble': 2.6, 'run': RUN, 'push_boat': 1.8}
-TOP = {'title', 'old', 'place', 'cast', 'groups', 'things', 'shots'}; SHOT = {'n', 'from', 'to', 'who', 'cam', 'leap', 'things', 'light', 'in'}; WHO = {'at', 'as', 'do', 'look', 'face'}; CAM = {'move', 'on', 'size', 'side', 'high', 'tally'}; THING = {'is', 'of', 'on', 'at', 'since', 'until', 'n', 'yaw', 'lying'}
+TOP = {'title', 'old', 'place', 'cast', 'groups', 'things', 'shots'}; SHOT = {'n', 'from', 'to', 'who', 'cam', 'leap', 'things', 'light', 'in'}; WHO = {'at', 'as', 'do', 'look', 'face'}; CAM = {'move', 'on', 'size', 'side', 'high', 'tally', 'at', 'rise', 'carry'}; THING = {'is', 'of', 'on', 'at', 'since', 'until', 'n', 'yaw', 'lying'}
 norm = lambda s: re.sub(r'[^a-z0-9]', '', str(s).lower()); ls = lambda v: v if isinstance(v, list) else [v]; num = lambda v, k: v[min(k, len(v) - 1)] if isinstance(v, list) else v
 class NoWord(Exception): pass
 
 def check(P, WORDS, L):
+    great_at = []
     E, N = [], []; WT = [(w[0], norm(w[1])) for w in WORDS]
     near = lambda n, pool: (lambda c: ' Do you mean "%s"?' % c[0] if c else ' There is: %s.' % ', '.join(list(pool)[:14]))(difflib.get_close_matches(str(n), list(pool), 1, 0.6))
     def when(x, base, frm):
@@ -32,9 +33,10 @@ def check(P, WORDS, L):
             if k not in L['looks']: E.append('cast %s: "%s" is not a look.%s' % (c, k, near(k, L['looks'])))
     for n, t in things.items():
         keys(t, THING, 'thing ' + n); name('thing', t.get('is'), L['things'], 'thing ' + n)
+        at = -1e9      # "until" is looked for after "since", as the player does
         for k in ('since', 'until'):
             if k in t:
-                try: when(t[k], 0, -1)
+                try: at = when(t[k], max(0, at), max(-1, at))
                 except NoWord as e: E.append('thing %s: %s' % (n, e))
     # ---- the clock
     S, t = [], 0.0
@@ -83,7 +85,7 @@ def check(P, WORDS, L):
             keys(w, WHO, '%s, %s' % (nm, k))
             for m in mem(k):
                 w1 = '%s, %s' % (nm, m)
-                if 'face' in w and m == mem(k)[0]: name('face', w['face'], L['faces'], w1)
+                for q in ([w['face']] if isinstance(w.get('face'), str) else [x[0] for x in w.get('face') or []]) if m == mem(k)[0] else []: name('face', q, L['faces'], w1)
                 if 'at' in w:
                     thg = w['at'].split('.')[0] if '.' in str(w['at']) else None; sp = spots(pl).get(w['at'])
                     if thg and thg in things: new = dict(at=target(thg, pl, a) or [0, 0, 0], stance=w.get('as', 'in_boat'), pl=pl, frame=thg)
@@ -182,9 +184,14 @@ def check(P, WORDS, L):
         # ---- the camera
         c = o.get('cam', {}); keys(c, CAM, nm + ', cam'); name('camera move', c.get('move', 'still'), L['cam']['moves'], nm)
         for k, kind in (('size', 'sizes'), ('side', 'sides'), ('high', 'high')):
+            if isinstance(c.get(k), list) and len(c[k]) != 2: E.append('%s: camera "%s" is one word or a pair of words, never a list of %d (the picture would be black).' % (nm, k, len(c[k])))
             for v in ls(c.get(k, [])): name(k if k != 'high' else 'height', v, L['cam'][kind], nm)
         on = ls(c.get('on', seen[0] if seen else P['place']))
-        if c.get('move') == 'travel' and len(on) < 2: E.append('%s: "travel" needs two to go between: "on":["man","friend"].' % nm)
+        if c.get('move') in ('travel', 'whip', 'rack') and len(on) < 2: E.append('%s: "%s" needs two to go between: "on":["man","friend"].' % (nm, c.get('move')))
+        if c.get('move') in ('dive', 'crash', 'whip', 'round', 'loom', 'reveal', 'leave'):
+            great = [(x, m) for x, m in great_at if x > a - 60]
+            if len(great) >= 3 or great and a - great[-1][0] < 10: N.append('%s: a great camera move (%s) too soon after the others: three a minute, ten seconds apart, or they stop being great.' % (nm, c['move']))
+            great_at.append((a, c['move']))
         for x in on:
             h, _, part = str(x).partition('.')
             if part and h in people: name('part of a body', part, L['cam']['parts'], nm)
@@ -192,7 +199,7 @@ def check(P, WORDS, L):
             elif (h in people or h in groups) and not set(mem(h)) & set(seen): E.append('%s: the camera looks at %s, who is not in the picture. Write "who":{"%s":{}}.' % (nm, h, h))
             elif h in things and things[h].get('of') and things[h]['of'] not in seen: E.append('%s: the camera looks at %s, but %s, who has it, is not in the picture.' % (nm, h, things[h]['of']))
         pic = (str(on[0]), num(c.get('size', 'waist'), 0), num(c.get('side', 'front_left'), 0), 'top' if num(c.get('high', 'eye'), 0) == 'top' else ''); pics.append(pic)
-        if c.get('move') != 'travel' and pics[-SAME[1]:].count(pic) >= SAME[0]: E.append('%s: the same picture (%s, %s, %s) for the %drd time within %d shots. Change the size or the side.' % (nm, *pic[:3], pics[-SAME[1]:].count(pic), SAME[1]))
+        if c.get('move') not in ('travel', 'whip') and pics[-SAME[1]:].count(pic) >= SAME[0]: E.append('%s: the same picture (%s, %s, %s) for the %drd time within %d shots. Change the size or the side.' % (nm, *pic[:3], pics[-SAME[1]:].count(pic), SAME[1]))
         # ---- is anybody doing something?
         t, gap = a, (0, a)
         for x, y in sorted(s['act']) + [(b, b)]:
@@ -204,7 +211,28 @@ def check(P, WORDS, L):
             if l['shot'] == i and m in seen and b - l['t'] < l['need'] - 0.05:
                 nx = S[i + 1]['s'] if i + 1 < len(S) else None; goes = nx and any(m in mem(k) for k in nx.get('who', {})) and not any(m in mem(k) for k in nx.get('leap', {}))
                 if not goes: E.append('%s, %s: "%s" needs %.1f s, the shot ends after %.1f s and the next one does not show him. Begin earlier or end the shot later.' % (nm, m, l['d'], l['need'], b - l['t']))
+    ab = [x['a'] for x in S]                                      # how hasty the whole is: the film we learn from cuts 26 times a minute
+    end = S[-1]['b'] if S else 0
+    if len(ab) > 20 and end - ab[0] > 60:
+        q = max(ab, key=lambda y: sum(y <= x < y + 60 for x in ab)); m = sum(q <= x < q + 60 for x in ab); all_ = 60 * len(ab) / (end - ab[0])
+        if m > 34 or all_ > 34: E.append('from second %.0f on: %d shots in one minute (the whole film %.0f a minute), too hasty to feel anything. Join the shortest with their neighbours: 20 to 32 a minute, never over 34.' % (q, m, all_))
+        elif all_ < 20 or all_ > 32: N.append('the film has %.0f shots a minute, aim at 20 to 32.' % all_)
     return E, N
+
+def walked(w):
+    """what the walk in numbers saw (node walk.mjs PAPER WORDS OUT.json): bodies in the ground or in the air, cloth in the ground, a camera that does not see the one it looks at, loose pieces"""
+    E = []
+    for s in w.get('shots', []):
+        h = 'shot %s, %s' % (s['n'], s.get('who', '?'))
+        if s.get('fault'): E.append('shot %s cannot be walked: %s' % (s['n'], s['fault'])); continue
+        if s.get('low', 0) > 4: E.append('%s (%s): the %s is %.0f cm in the ground at second %.1f.' % (h, s.get('deed') or s.get('as'), s.get('part'), s['low'], s.get('at', 0)))
+        if s.get('hang', 0) > .3 and s.get('high', 0) > 4: E.append('%s (%s): hangs %.0f cm over the ground for %.1f s.' % (h, s.get('deed') or s.get('as'), s['high'], s['hang']))
+        if s.get('hem', 0) > 4: E.append('%s: his coat is %.0f cm in the ground.' % (h, s['hem']))
+        if s.get('slip', 0) > 4: E.append('%s (%s): a standing foot slides %.0f cm.' % (h, s.get('deed') or s.get('as'), s['slip']))
+    for c in w.get('cam', []):
+        if c.get('hidden', 0) > .25: E.append('shot %s: the camera does not see %s, %s is in the way for %.0f%% of the shot. Another side or height.' % (c['n'], c.get('on', 'him'), c.get('by') or 'a thing', 100 * c['hidden']))
+    for p in w.get('loose', []): E.append('a loose piece of %s, %s cm large, lies at %s. It belongs to nothing.' % (p['of'], p['cm'], p['at']))
+    return E
 
 def names(L, place, todo=False):
     f = lambda n, d: '%s: from %s; %s%s%s; %s%s' % (n, ', '.join(d['from']), '%.1f s' % d['takes'] if d['takes'] else 'as long as the way is', ', at least %.1f' % d['least'] if d['least'] != d['takes'] and d['takes'] else '', '; target a %s%s' % (d['target'], ' within %.1f m' % d['reach'] if d.get('reach') and d['reach'] < 50 else '') if d.get('target') else '', d['say'], ' (TO COME)' if d.get('by') else ''); p = L['places'][place]
@@ -215,6 +243,7 @@ if __name__ == '__main__':
     A = sys.argv[1:]; L = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lists.json')))
     if A and A[0] == '--names': print(names(L, A[1], '--all' in A)); sys.exit(0)
     e, n = check(json.load(open(A[0], encoding='utf-8')), json.load(open(A[1], encoding='utf-8')), L)
+    if '--walk' in A: e = e + walked(json.load(open(A[A.index('--walk') + 1], encoding='utf-8')))
     for x in e: print('MEND  ' + x)
     for x in n: print('note  ' + x)
     print('%d to mend, %d notes' % (len(e), len(n))); sys.exit(1 if e else 0)

@@ -41,7 +41,7 @@ export function many(pieces, n) { const g0 = geo(pieces), g = new THREE.Instance
 export const M4 = (p, yaw = 0, rx = 0, rz = 0, s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, yaw, rz, 'YXZ')), new THREE.Vector3(s, s, s));
 // the light of an hour: colours and where it comes from
 const v3 = (u, h) => { const n = parseInt(h.slice(1), 16); u.value.set((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); };
-export const LIGHTS = { day: { key: [0.52, 0.45, 0.72], keyC: '#fff0df', shC: '#56688c', skyC: '#a9bccd', hor: '#c9d2d6', zen: '#5d7896', fog: 0.0085 },
+export const LIGHTS = { day: { key: [0.52, 0.45, 0.72], keyC: '#fff4e8', shC: '#56688c', skyC: '#a9bccd', hor: '#c9d2d6', zen: '#5d7896', fog: 0.0085 },
   cold: { key: [0.30, 0.62, 0.55], keyC: '#d3dde8', shC: '#48597a', skyC: '#8fa3bb', hor: '#b4c0cc', zen: '#5b6f8a', fog: 0.0125 },
   late: { key: [0.80, 0.21, 0.50], keyC: '#ffc98c', shC: '#4a4f80', skyC: '#98a2c4', hor: '#e2c4a8', zen: '#566a99', fog: 0.0095 } };
 export function setLight(name) { const L = typeof name === 'string' ? LIGHTS[name] || LIGHTS.day : { ...LIGHTS.day, ...name }; U.uKey.value.set(...L.key).normalize(); v3(U.uKeyC, L.keyC); v3(U.uShC, L.shC); v3(U.uSkyC, L.skyC); v3(U.uHor, L.hor); v3(U.uZen, L.zen); U.uFog.value = L.fog; }
