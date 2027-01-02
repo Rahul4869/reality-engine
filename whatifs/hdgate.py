@@ -131,7 +131,10 @@ def go_public(vid, now=None, why="public"):
         if not SH._as_long(next((x for x in store().rows("Specials") if str(x.get("id")) == fid), {}), sec): return False, "blocked: " + block(vid, "it is not as long as the film any more", got, now)
     _read_ok(vid)
     posted = HB.hands_off() and got.get("privacy") == "public"                      # QUIET1: a person opened it meanwhile: written down below as ever, nothing is sent
-    if not posted and not PUB.may_send(vid, "its opening", visibility=True): return False, "held: the program writes nothing to it now"      # no call, so no refusal is counted towards the lock
+    if not posted and not PUB.may_send(vid, "its opening", visibility=True):      # no call, so no refusal is counted towards the lock
+        if DOOR.hand_in(fid) == vid and not ((due := parse_iso(got.get("publish_at"))) and due > now):      # a person's private file taken up before QUIET1, when this gate still opened it: he is told once, as for a new one (shorts2.posted_by_hand)
+            if r_ := next((x for x in store().rows("Specials") if str(x.get("id")) == fid), None): SH._say_private(r_, vid)
+        return False, "held: the program writes nothing to it now"
     if got.get("kids") is True:                                                     # R17 (1 b): the policy reads at EVERY door
         try: NT.send("kids_flag", f"YouTube marked video {vid} as made for kids: it stays private and is not published. Check the audience setting in Studio; appeal if wrong.",
                      tier="now", urgent=True, dedupe_key=f"kids|{vid}")

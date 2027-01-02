@@ -48,3 +48,27 @@ def test_the_turn_to_answers_says_who_sends_them(setting, monkeypatch, mode):
     from whatifs import turns as TURN
     all_steps(setting, mode); setting("SHORT_ANSWERS_ON", "FALSE"); monkeypatch.setattr(TURN, "films", lambda now: 99); assert TURN._answers(NOW) == "answers" and core.S("SHORT_ANSWERS_ON", bool)
     text = told("plan_turn")[-1]["text"]; assert ("the channel writes back" in text) is (mode == "program") and ("ready to copy on your posting page" in text and "Nothing is sent by itself" in text) is (mode != "program")
+
+
+# ------------------------------------------------------------------ 3. a person's private file taken up before this change
+def old_private(monkeypatch, vid="HANDold0001", **st):
+    """As the code before QUIET1 left it: a person's private file is the film, its release record is open and it waits at the HD gate."""
+    from whatifs import hdgate as HG
+    core.store().append("Specials", [{"id": SID, "kind": "short", "title": "What If Every Clock Stopped", "status": "POSTED", "yt_id": vid, "made": core.iso(NOW), "slate": "story:clock", "script": "Every clock stops.", "premise": "What if every clock stopped?", "sec": 41.0}])
+    DOOR.record_hand(SID, vid); PUB._ledger_add(vid, "short", "s", "s", NOW); REL._save(SID, "youtube", NOW, native_id=vid, state=REL.OPEN); HG.enter(vid, "short", NOW, ai=False); put(vid, "private")
+    monkeypatch.setattr(DOOR, "may_go_public", lambda *a, **k: (True, "")); monkeypatch.setattr(PUB, "yt_duration_s", lambda v: 41.0); return vid
+
+
+def test_a_persons_private_file_from_before_is_told_once_and_never_opened(setting, monkeypatch):
+    from whatifs import hdgate as HG
+    all_steps(setting, "program"); vid = old_private(monkeypatch); was = PUB._fake_get("youtube", vid)
+    for h in (1, 2, 30): HG.tick(NOW + H(h))
+    (card,) = told("film_changed"); assert card["dedupe_key"] == f"film_changed|{SID}|private" and STUDIO.format(vid) in card["text"] and PUB._fake_get("youtube", vid) == was
+    core.store().update("Owner_Actions", "id", card["id"], {"status": "ANSWERED"}); HG.tick(NOW + H(31)); assert len(told("film_changed")) == 1      # Seen is seen
+    put(vid, "public"); HG.tick(NOW + H(32)); assert HG.row(vid)["state"] == HG.PUBLIC and len(told("film_changed")) == 1      # he opened it: written down as ever
+
+
+def test_one_he_scheduled_in_studio_is_not_told(setting, monkeypatch):
+    from whatifs import hdgate as HG
+    all_steps(setting, "program"); vid = old_private(monkeypatch); real = PUB.yt_read; monkeypatch.setattr(PUB, "yt_read", lambda v: dict(real(v) or {}, publish_at=core.iso(NOW + H(40))))
+    HG.tick(NOW + H(2)); assert not told("film_changed") and HG.row(vid)["state"] == HG.WAITING
