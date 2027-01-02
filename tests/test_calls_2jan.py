@@ -281,3 +281,32 @@ def test_a_whole_own_short_holds_its_call_in_sound_captions_and_movement(tmp_pat
     out = visit(); assert out.get("path"), out; (st, _w), = [q for q in told if q[1].endswith("voice_calls")]; assert [f["id"] for f in st["figures"]] == ["Lead"]
     wd = os.path.dirname(out["path"]); text = open(os.path.join(wd, "captions.ass"), encoding="utf-8").read().lower(); assert "over" in text and "here!" in text
     got = [c for j in desk.jobs for c in j["scene"].get("calls") or []]; assert got and all(c[0] == "Lead" for c in got)
+
+
+# ------------------------------------------------------------------ the cuts fall on the spoken word (AG9): the call and the words behind it are where the cuts read them
+def _story(seed):
+    """A made-up voice, a call laid into it, the film's clock and its scenes (flowplan.cut by paintfilm.line_times' seconds)."""
+    import random
+    rnd = random.Random(seed); W = "the ferry left early and Odd stood at the rail with a lamp while rain fell on the pier".split(); units, lines, at = [], [], 0.0
+    for i in range(rnd.randint(4, 8)):
+        n = rnd.randint(4, 14); ws = []
+        for k in range(n): d = rnd.uniform(.18, .45); ws.append({"w": rnd.choice(W) + ("." if k == n - 1 else ""), "s": round(at, 3), "e": round(at + d, 3)}); at += d + rnd.choice([.02, .05, .12])
+        units.append({"line": i, "who": "", "start": ws[0]["s"], "end": ws[-1]["e"], "words": ws, "take": f"{i}.0"}); lines.append({"say": " ".join(w["w"] for w in ws), "who": "", "place": "pier"}); at += rnd.uniform(.05, .5)
+    secs = rnd.uniform(.7, 1.6); c = {"line": rnd.randrange(len(units)), "who": "Odd", "say": "Over here!", "a": 0.0, "secs": secs, "words": [["Over", 0.0, secs * .4], ["here!", secs * .45, secs]]}
+    _w, got, _a, _s, (q,) = CALL.lay(np.zeros(int(at * 2000)), units, [c], tone(secs)[::12], 2000, lines, 2000); words, spans = [], []
+    for u in got: spans.append({"first": len(words), "last": len(words) + len(u["words"]) - 1, "who": ""}); words += [{"w": w["w"], "t0": w["s"], "t1": w["e"]} for w in u["words"]]
+    clock = {"words": words, "lines": spans, "calls": [q]}; end = max(words[-1]["t1"], q["t1"] + CALL.AFTER_S); T = PF.line_times({"lines": lines}, {"clock": clock, "seconds": end})
+    return lines, units, {"clock": clock, "units": got, "seconds": end}, q, FP.cut([{"line": i, **l} for i, l in enumerate(lines)], T, clock), c["line"]
+
+
+def test_no_painting_is_cut_inside_a_call_and_every_later_word_moved_with_the_cuts(monkeypatch):
+    from whatifs import paintalive as PA, recipes as RC
+    monkeypatch.setattr(PA, "own_only", lambda *a: True); torn = starts = 0; most = 60
+    for seed in range(most):
+        lines, was, v, q, scenes, at = _story(seed); W = v["clock"]["words"]; old = [w for u in was for w in u["words"]]; n = v["clock"]["lines"][at]["last"] + 1
+        assert all(w["t0"] == o["s"] for w, o in zip(W[:n], old)) and all(w["t0"] - o["s"] == pytest.approx(q["more"], abs=.002) for w, o in zip(W[n:], old[n:])) and not any(w["t0"] < q["t1"] and w["t1"] > q["t0"] for w in W)
+        assert not any(q["t0"] - .02 < s["t0"] < q["t1"] for s in scenes) and {s["t0"] for s in scenes[1:]} <= {w["t0"] for w in W}      # a new painting comes before the call or on the narrator's next word
+        s = next(s for s in scenes if s["t0"] <= q["t0"] < s["t1"]); shot = {"t0": s["t0"], "lines": s["lines"], "flow": {"who": [{"name": "Odd"}]}}; sc = OF.scene_of({"lines": lines, "painted": {"shots": [shot]}}, v, 0, {"secs": s["secs"]})
+        eye = CALL.heads({"k": {"heads": [{"who": "Odd", "at": [.5, .4], "r": .07, "mouth": None, "speaks": []}], "speaks": {}}}, [{"key": "k", "scene": sc}])["k"]; a, b = sc["calls"][0][1:]
+        cuts = [h["at"] for h in RC.plan({**sc, "scene": f"s{seed}", "secs": s["secs"], "pic": "a.png"}, eye)["shots"][1:]]; torn += any(a + .05 < t < b - .02 for t in cuts); starts += any(abs(t - a) <= .1 for t in cuts)
+    assert torn <= most * .05 and starts > most * .3, (torn, starts)      # a shot inside a painting changes as the call begins, hardly ever in the middle of it
