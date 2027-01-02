@@ -42,8 +42,8 @@ def test_every_light_and_weather_is_drawn(tmp_path, recipe):
     d = str(tmp_path); p = made(d, "s", False, recipe, 2.4); WM.draw(p, d, os.path.join(d, "s.mp4"), 320, 180, 8); assert len(film(os.path.join(d, "s.mp4"))) == round(p["secs"] * 8)
 
 
-def test_without_its_files_a_scene_still_acts_cuts_and_lights_and_says_what_was_missing(tmp_path, monkeypatch):
-    monkeypatch.setattr(WD, "_SAID", set()); monkeypatch.setattr(WD, "_NET", {}); d = str(tmp_path); p = made(d, "a", False); still = {**p, "shots": [{**s, "acts": [], "fx": [], "blink": []} for s in p["shots"]]}; none = str(tmp_path / "nothing")
+def test_without_its_files_a_scene_still_acts_cuts_and_lights_and_says_what_was_missing(tmp_path, monkeypatch):      # seven seconds: since 2 Jan 2027 a shot stands up to 4.5 s, and three seconds hold no cut
+    monkeypatch.setattr(WD, "_SAID", set()); monkeypatch.setattr(WD, "_NET", {}); d = str(tmp_path); p = made(d, "a", False, secs=7.0); still = {**p, "shots": [{**s, "acts": [], "fx": [], "blink": []} for s in p["shots"]]}; none = str(tmp_path / "nothing")
     rep = WM.draw(p, d, os.path.join(d, "a.mp4"), 640, 360, 8, none); WM.draw(still, d, os.path.join(d, "b.mp4"), 640, 360, 8, none); A, B = film(os.path.join(d, "a.mp4")), film(os.path.join(d, "b.mp4"))
     assert rep["without"] == ["no depth", "not sharpened"] and len(p["shots"]) > 1 and max(np.abs(a - b).mean() for a, b in zip(A, B)) > 1
 
