@@ -44,7 +44,7 @@ def test_the_looks_of_a_film_made_ahead_keep_asking_at_half_price(monkeypatch, n
     M._REFUSED.clear(); CF._LINED["SCA"] = ["directed", "painted", NOW]
     try:
         ahead, now_ = [M._flex_wait("SCA") for _ in range(6)], [M._flex_wait("SCB") for _ in range(6)]
-        assert all(ahead) and now_[0] and not any(now_[1:])
+        assert all(ahead) and set(now_) == {M.FLEX_FILM_S}; clock[0] += M.FLEX_FILM_S; assert M._flex_wait("SCA") and not M._flex_wait("SCB")      # waits side by side count once, by the clock (b0c1cf77)
         for who, rest in (("SCA", 5), ("SCB", 30)):
             M._REFUSED.clear(); M._flex_normal(("flex", "k1"), True, who); M._flex_normal(("flex", "k2"), True, who)
             clock[0] += rest * 60 - 1; assert not M._flex_open(("flex", "k3")); clock[0] += 2; assert M._flex_open(("flex", "k3"))
