@@ -632,7 +632,7 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
         unit = PB.sheet_inr() + look
         if FP.on():      # JOB 125 6a: a page is priced by its own kind (a page of six, the finer level of the first minute), never by the sheet's
             from whatifs import paintpage as PG
-            unit = max([unit] + [PB.sheet_inr({"layout": PG.SIZES[n], **lv}) + look for n in {PG.per(), PG.want()} for lv in ({}, {"level": PG.level()})])
+            unit = max([unit] + [PB.sheet_inr({"layout": PG.SIZES[n], **lv}) + STR.page_look_inr({"layout": PG.SIZES[n]}) for n in {PG.per(), PG.want()} for lv in ({}, {"level": PG.level()})])
         if PA.own_only() and FP.on():      # one painting carries 5 to 6.5 seconds: the pages of its scenes, its people's page and ONE mending page a film; never a page again for one bad picture
             from whatifs import paintpage as PG
             n_own = FP.scenes_n(sec); pages = len(PG.sizes(n_own + FP.second_fields(n_own), PG.per())) + 2; usual = FP.pages_inr(n_own, 1.0, True)
