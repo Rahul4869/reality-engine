@@ -2,6 +2,7 @@
 import pytest
 from whatifs import comicwrite as CW, telling as TL
 from tests import test_listener_1jan as L
+from tests.test_claude_end_24dec import credit, live  # noqa: F401 (fixtures)
 from tests.test_k90 import poor, road, tell, writes  # noqa: F401 (two are fixtures)
 from tests.test_mix_2jan import Ask
 
