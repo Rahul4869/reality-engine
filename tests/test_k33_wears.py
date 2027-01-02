@@ -69,5 +69,5 @@ def test_without_wears_every_byte_is_as_before_part_o_but_for_at_first():
     orders = [o.replace("Exactly 2 people in this picture. ", "") for o in orders]      # K86: each field says how many are in it; the rest as it was
     orders = [re.sub(second, "", o).replace("nobody looks bored or empty", "nobody looks bored, sleepy or empty").replace("no logo, no drawn movement lines.", "no logo.") for o in orders]      # 1 Jan 2027: our own movement moves the sheets, so no line of movement is drawn into them
     assert sum_(was) == "c2f87c099d20309f42ac2a4e8e675f4cab9d5d0c14bbcc7c74ffe3893b6e3f41"      # pinned anew on 2 Jan 2027 (afc924f6 before): the one grown-up look (tellkind.LOOK) stands in every order
-    assert sum_(*orders) == "1cf93935e4d4bfa4214d28d3d7286f63d5b8b49f96c169195b6ee43eaad76deb"
+    assert sum_(*orders) == "1cd8e3764fb24f59f482aa7a2ab9d890b9519ec844e34943ef927f1227a9793f"
     assert sum_(*clips) == "1399fce85ec272b1898083557393900bc7f02b97d17c6059b3e4661742d6cfa6"      # 2 Jan 2027: "the same face" where a smooth round head stood

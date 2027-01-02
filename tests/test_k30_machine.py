@@ -119,7 +119,7 @@ def test_the_proofs_three_stills_are_our_painted_ones_and_say_what_their_people_
     """31 Dec 2026 (his 1691, 1740): the machine is proved with the one look, flow.jpg; the old children's-book pictures are gone."""
     names, words = zip(*FM.PROOF_STILLS)
     assert names == ("data/story/style/flow.jpg",) * 3 and len(set(words)) == 3, names
-    assert "bearded man" in words[0] and "old woman" in words[0] and "lanterns" in words[1] and "long dark coat" in words[2] and not any(w in t for t in words for w in ("tornado", "underpass", "the car"))
+    assert "long braid" in words[0] and "long dark coat" in words[0] and "red scarf" in words[1] and "long dark coat" in words[2] and not any(w in t for t in words for w in ("soldier", "now blows", "bearded", "tornado", "underpass", "the car"))      # 2 Jan 2027: the new style picture; in its upright middle stand the woman at the rope and the man with the scarf
 
 
 def test_the_felt_proof_orders_drawings_of_our_own_painted_man(monkeypatch, tmp_path):
