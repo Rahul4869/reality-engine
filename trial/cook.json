@@ -1,0 +1,13 @@
+{"form":"deed","name":"cook_at_stove","from":"stand","to":"stand","len":6,"face":"calm","say":"cooks in a pan on the stove",
+"prop":{"thing":"frying_pan","hand":"right","rest":[-0.12,0.9,0.52],"take":0.9,"leave":5.1,"to":[-0.12,0.9,0.52]},
+"keys":[{"t":0},
+{"t":0.9,"chest":[14,0,0],"head":[32,-8],"hand_r":[-0.12,0.97,0.3],"hand_l":[0.2,0.96,0.36],"ease":"slow"},
+{"t":1.7,"hand_r":[-0.14,1.05,0.34],"ease":"slow"},
+{"t":2.3,"chest":[10,0,0],"hand_r":[-0.14,0.99,0.24],"head":[28,-6]},
+{"t":2.65,"hand_r":[-0.14,1.18,0.38],"ease":"strike"},
+{"t":3.2,"hand_r":[-0.14,1.04,0.33],"head":[34,-6],"ease":"slow"},
+{"t":3.9,"hand_r":[-0.08,1.04,0.37],"ease":"slow"},
+{"t":4.4,"hand_r":[-0.18,1.04,0.31],"ease":"slow"},
+{"t":5.1,"hand_r":[-0.12,0.97,0.3],"ease":"slow"},
+{"t":6,"chest":[0,0,0],"head":[0,0],"hand_r":"down","hand_l":"down","ease":"slow"}],
+"sound":[["cloth",0.2],["lift",0.9],["slide",2.6],["steel",5.15]]}

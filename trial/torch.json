@@ -1,0 +1,6 @@
+{"form":"thing","name":"burning_torch","hold":"one_hand","grip":[0,0.22,0],
+"parts":[{"shape":"tube","at":[0,0,0],"size":[0.035,0.52,0.05],"paint":"wood","tint":"#5a3d26"},
+ {"shape":"tube","at":[0,0.5,0],"size":[0.08,0.1,0.095],"paint":"cloth","tint":"#3a2c1e"},
+ {"shape":"lathe","at":[0,0.49,0],"profile":[[0.045,0],[0.05,0.012],[0.04,0.022]],"paint":"metal"},
+ {"shape":"lathe","at":[0,0.14,0],"profile":[[0.026,0],[0.028,0.15],[0.026,0.16]],"paint":"leather"},
+ {"shape":"effect","kind":"fire","at":[0,0.58,0],"size":[0.16,0.3,0.16],"light":5}]}
