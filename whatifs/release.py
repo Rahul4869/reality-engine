@@ -120,7 +120,7 @@ def fit(platform, p, small=None):
 # ------------------------------------------------------------------ the words next to a Short, per platform (code, from its own record)
 HOW = "Made with AI tools from an original script: the pictures, the motion and the voice."
 PROMISE = "One law of nature is different today, and it happens to you."
-LIMITS = {"youtube": 5, "instagram": 5, "facebook": 3}          # hashtags a platform's text may carry (UPDATE2 G8: YouTube's description 3 to 5)
+LIMITS = {"youtube": 5, "instagram": 5, "facebook": 3}          # hashtags a platform's text may carry; we write at most three (yt_hashtags)
 TOPIC_STOP = set("a an the and or but so to of in on at by for with from into onto over under about after before if what when where who why how would could "
                  "should will can may might must do does did is are was were be been being it its this that these those there then than you your yours "
                  "we our they their he she his her one all every just only very much more most day days first last next time ever never happen happens "
@@ -152,25 +152,7 @@ def _hook(row):
     s = SEAT.sentences(first)
     return (s[0] if s else first).strip()
 
-DANGER = set("fell fall falls falling hit hits crash crashes crashed explode explodes exploded explosion flood floods flooded fire fires burn burns "
-              "burning storm storms quake earthquake tsunami volcano erupts erupted asteroid meteor comet attack attacks collapse collapses collapsed freeze "
-              "freezes froze frozen drown drowning poison poisoned radiation shark sharks lightning heatwave blackout outbreak virus plague sinkhole avalanche "
-              "tornado hurricane stranded trapped vanish vanished vanishes disappears disappeared stops stopped".split())      # UPDATE2 G15: a premise that is a danger
 TAG_MAX = 30                     # publish.clean_meta cuts a longer tag: a phrase over it is left out, never cut
-
-def search_phrases(row, n=5):
-    """UPDATE2 G15: up to n search phrases as people type them, built by code from the Short's own premise and title (no model call; only its own
-    words, so never another channel's name): 'what if <it>', 'what would happen if <it>', 'what to do if <it>' when the premise is a danger
-    (DANGER), and the subject's own words (its "subject", else its first topic word). Each at most TAG_MAX characters."""
-    def low(t): return " ".join(re.sub(r"[^A-Za-z0-9' ]", " ", str(t or "")).lower().split())
-    src = str(row.get("premise") or "").strip() or str(row.get("title") or "").strip()
-    m = re.match(r"\s*what\s+if\s+(.+)", src, re.I); it = low(m.group(1)) if m else ""
-    cands = [f"what if {it}", f"what would happen if {it}"] + ([f"what to do if {it}"] if set(it.split()) & DANGER else []) if it else []
-    cands.append(low(row.get("subject")) or " ".join(topic_words(row, 1)))
-    out = []
-    for c in cands:
-        if c and len(c) <= TAG_MAX and c not in out: out.append(c)
-    return out[:n]
 
 def _second(row):
     """UPDATE2 G8: one more sentence of the situation spoken to 'you' - the first sentence after the hook in the Short's script with 'you' or 'your'
@@ -180,14 +162,8 @@ def _second(row):
     return next((s.strip() for s in ss[1:] if re.search(r"\byou(r|rs|rself)?\b", s, re.I)), "")
 
 def yt_hashtags(row):
-    """UPDATE2 G8: a YouTube description's hashtags, 3 to 5 - the cell's (SHORT_HASHTAGS) first, then the Short's own topic words (topic_words) until
-    there are 3; at most LIMITS['youtube']. An empty cell (his choice) stays empty."""
-    have = hashtags(LIMITS["youtube"])
-    if not have: return []
-    for w in topic_words(row, 3):
-        if len(have) >= 3: break
-        if ("#" + w).lower() not in [x.lower() for x in have]: have.append("#" + w)
-    return have[:LIMITS["youtube"]]
+    """At most three hashtags, all from the Short's own words (topic_words), none fixed (2 Jan 2027). An empty cell SHORT_HASHTAGS (his choice) = none."""
+    return ["#" + w for w in topic_words(row, 3)] if hashtags(1) else []
 
 def texts(row):
     """What stands next to a Short on each platform (_texts), without a line of order text (row L109, 25 Dec 2026)."""
@@ -199,15 +175,15 @@ def _texts(row):
     {'youtube': {title, description, tags}, 'instagram': {caption}, 'facebook': {description}}. YouTube: the title is the title, the description
     opens on the hook. Instagram: the caption opens on the hook (its first line is what shows before 'more'); no link (a caption cannot carry one).
     Facebook: title, then hook. No ask anywhere: a Short asks for nothing. UPDATE2 G8: YouTube's description opens on the hook and, on a line
-    of its own, one more sentence of the situation spoken to 'you' (_second), then its lines, then 3 to 5 hashtags (yt_hashtags). UPDATE2 G15: its
-    tags are the three fixed words plus up to five search phrases from its own title and premise (search_phrases)."""
+    of its own, one more sentence of the situation spoken to 'you' (_second), then its lines, then at most three hashtags (yt_hashtags). Its
+    tags are its own topic words."""
     title = " ".join(str(row.get("title") or "").split()); hook = _hook(row) or title
-    def tags(p): return " ".join(hashtags(LIMITS[p]))
+    def tags(p): return " ".join(yt_hashtags(row)[:LIMITS[p]])
     two = _second(row) if _hook(row) else ""
     from whatifs import seo as SEO
     if SEO.is_story(row): return SEO.with_poll(row, SEO.texts(row, title, hook, two))      # X_SEO items 1, 2: a story's own words; a science Short's stay below
     return {"youtube": {"title": whole_words(title, 100), "description": "\n".join(x for x in (hook, two or None, "", PROMISE, HOW, " ".join(yt_hashtags(row))) if x is not None).strip(),
-                        "tags": list(dict.fromkeys([t.lstrip("#") for t in hashtags(8)] + ["what if"] + search_phrases(row)))},      # UPDATE2 G15: + its search phrases
+                        "tags": topic_words(row, 3)},
             "instagram": {"caption": "\n".join(x for x in (hook, "", title, HOW, tags("instagram")) if x is not None).strip()},
             "facebook": {"description": "\n".join(x for x in (title, hook, HOW, tags("facebook")) if x is not None).strip()}}
 

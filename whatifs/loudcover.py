@@ -1,6 +1,6 @@
 """THE LOUD COVER (27 Dec 2026): a long film's two covers are loud pictures bought once each from the story writer's ideas, measured and looked at together, the two that pass and differ most kept. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import base64, io, json, os, re, shutil
+import base64, io, itertools, json, os, re, shutil
 from whatifs.core import S, log, scrub
 from whatifs import direction as DIR, samplekinds as SK, tellkind as TK
 from whatifs.setfilm import Waits as SPL_WAITS
@@ -871,7 +871,7 @@ class Again(SPL_WAITS):
 
 
 def make(p, script, wd, ref=None):
-    """The first three ideas bought and looked at; while two differing pictures have not passed, one more at a time, then second tries, each looked at before the next is bought. Each idea bought once (kept ones from an earlier job are not bought again, one a killed job paid for and did not keep is lost), measured, looked at together once, and failed pictures retried once each while RETRY_MOST lasts. -> candidates [{n, idea, path, faults, facts}]."""
+    """The first three ideas bought and looked at; while three differing pictures (two where the money cut the third) have not passed, one more at a time, then second tries, each looked at before the next is bought. Each idea bought once (kept ones from an earlier job are not bought again, one a killed job paid for and did not keep is lost), measured, looked at together once, and failed pictures retried once each while RETRY_MOST lasts. -> candidates [{n, idea, path, faults, facts}]."""
     from whatifs import comicfilm as CF, setfilm as SF, tellkind as TK
     os.makedirs(wd, exist_ok=True)
     script = dict(script or {}, title=(p or {}).get("title") or (script or {}).get("title") or "")
@@ -998,7 +998,7 @@ def make(p, script, wd, ref=None):
         look(candidates, "loud_sheet.jpg")
     planned = plan()
     for n, idea in enumerate(ideas_list[FIRST:], FIRST + 1):
-        if money_stop or silent or planned < FIRST or _two(candidates, noted=True) or CF.second_telling(p): break      # cut to two: no fourth or fifth picture is bought in its place
+        if money_stop or silent or planned < FIRST or _three(candidates, noted=True) or CF.second_telling(p): break      # cut to two: no fourth or fifth picture is bought in its place
         before = len(candidates)
         if batch_SL is not None:
             try: money_stop = one(n, idea)
@@ -1009,7 +1009,7 @@ def make(p, script, wd, ref=None):
     retries, retry_wait, retry_order = 0, [], []
     def seen_again(at, c, rc): look([rc], f"loud_sheet{c['n']}b.jpg"); candidates[at] = _better(c, rc)
     for at, c in enumerate(list(candidates)):
-        if retries >= RETRY_MOST or money_stop or _two(candidates): break
+        if retries >= RETRY_MOST or money_stop or (_three if planned >= FIRST else _two)(candidates): break
         if CF.second_telling(p) and c["n"] >= 2: continue      # third to give way: the second thumbnail gets no extra try (both first pictures are bought)
         if _clean(c) or any(code in ("seller", "lost", "look") for code, _ in c["faults"]): continue      # an unseen picture has no fault to mend
         if all(code in PETTY and code not in BY_CODE for code, _ in c["faults"]): continue      # K83: a petty fault is a note
@@ -1075,6 +1075,12 @@ def _two(candidates, noted=False):
     """Do two passing pictures that differ lie here already? Then nothing more is bought. noted: a colour fault alone counts as passing."""
     ok = [c for c in candidates if (_clean(c) or (noted and _colour_only(c))) and os.path.isfile(str(c.get("path")))]
     return any(_differ(a, b) > 0 for i, a in enumerate(ok) for b in ok[i + 1:])
+
+
+def _three(candidates, noted=False):
+    """19: do three passing pictures, each differing from the others, lie here already?"""
+    ok = [c for c in candidates if (_clean(c) or (noted and _colour_only(c))) and os.path.isfile(str(c.get("path")))]
+    return any(_differ(a, b) and _differ(a, c) and _differ(b, c) for a, b, c in itertools.combinations(ok, 3))
 
 
 def _vivid(c):
@@ -1146,7 +1152,7 @@ def pick(candidates, wd=None, fid=None, p=None):
     out = []
     for k, c in enumerate(chosen, 1):
         f = os.path.join(wd, f"cover{k}.jpg"); _resize_under(c["path"], f); out.append(f); _quieter(c, f, wd)
-    spare = max((c for c in passing if all(c is not x for x in chosen)), key=_strong, default=None); f3 = os.path.join(wd, "cover3.jpg")      # a third that passed and fell out: day two may show it; none is bought for it
+    spare = max((c for c in passing if all(c is not x and _differ(c, x) for x in chosen)), key=_strong, default=None); f3 = os.path.join(wd, "cover3.jpg")      # 19: a third, unlike both, is on his card and day two may show it
     if spare: _resize_under(spare["path"], f3)
     elif os.path.isfile(f3): os.replace(f3, os.path.join(wd, "cover3_before.jpg"))
     if fid:

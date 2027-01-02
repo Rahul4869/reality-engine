@@ -96,8 +96,7 @@ def test_youtube_tag_limits_hold(setting):
     tx_long_tag = REL.texts(dict(STOP, title="What If You Could Stop Time Forever?", script="You can stop time."))
     assert all(len(t) <= REL.TAG_MAX for t in tx_long_tag["youtube"]["tags"])
     assert "what if you could stop time forever" not in tx_long_tag["youtube"]["tags"]
-    # Push base tags to ~354 and add 5 fitting terms (~165): total exceeds 500 so the 5th is dropped from tags.
-    setting("SHORT_HASHTAGS", " ".join(f"#{'t' * 27}{i:02d}" for i in range(8)))
+    # 2 Jan 2027: tags stay short (SEO.TAGS_MAX). Base tags ~84 and five fitting terms ~31 each: the fourth and later are dropped.
     long_title = "What If You Could Stop Time Forevermore Today?"
     long_topic = ["stop time forevermore today", "stop time forevermore now", "stop time forevermore yes"]
     core.store().append("Stories", [{"kind": "story", "id": "s2", "short_id": "SHLIM", "title": long_title, "json": json.dumps({"topic_words": long_topic})}])
@@ -111,7 +110,7 @@ def test_youtube_tag_limits_hold(setting):
     ]
     _put(five)
     tx2 = REL.texts(row2)
-    assert _tag_cost(tx2["youtube"]["tags"]) <= 500
+    assert _tag_cost(tx2["youtube"]["tags"]) <= SEO.TAGS_MAX
     assert all(len(t) <= REL.TAG_MAX for t in tx2["youtube"]["tags"])
     assert "stop time forevermore animated" in tx2["youtube"]["tags"]
     assert "stop time stories superpowers" not in tx2["youtube"]["tags"]

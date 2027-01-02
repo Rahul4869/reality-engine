@@ -23,7 +23,6 @@ NIGHT_OVER = 5.0                # LU: louder than this over its film no moment i
 CARD_UNDER = 8.0                # LU a card's music lies under the films
 WIDE_BEFORE = 0.6               # a card's painting comes from the first part of its film where one is there: never the end told before
 STORY_MOST = 100                # YouTube's own length of a title
-NIGHT_TAGS = ("what if stories", "stories to fall asleep to", "bedtime stories for grown ups", "sleep stories", "animated stories", "long stories")
 AGE_DAYS, APART_DAYS = 3, 28    # a film stands so long on YouTube first; so long between two joined films
 BRIDGE_S, END_S = (5.0, 9.0), 15.0      # no new part before the first film: who clicked its cover gets it at once
 BLINK_S, PAD_S = 0.4, 0.4       # the black before and after a bridge; a new picture stays so much longer than its words
@@ -815,6 +814,11 @@ def _softer(x, fps, out):
     if out:
         v = x["video"] + ".soft.mp4"; _picture_piece(x["video"], v, x["frames"], fps, min(SOFT_S, x["frames"] / fps / 2)); os.replace(v, x["video"])
 
+def night_tags(titles):
+    """The joined films' own words, at most eight (2 Jan 2027: no fixed phrases)."""
+    from whatifs import release as REL
+    return list(dict.fromkeys(w for t in titles for w in REL.topic_words({"title": t}, 2)))[:8]
+
 def _build_cards(p, wd, now):
     """A joined film out of what we have: no word is written, no voice and no picture bought. The films, each softly gone after its last word; between two of them the next one's widest painting with its title question
     (in a full story only a breath of dark); at the end of the night film a good night. Everything is made again by a job that comes after a killed one: it costs only minutes."""
@@ -848,7 +852,7 @@ def _build_cards(p, wd, now):
     cv = story_covers(p, films, pics, wd) if kind == STORY else night_covers(p, [pics[i] for i in p["best"]], sec, wd, night)
     SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
     with open(os.path.join(wd, "comic.json"), "w", encoding="utf-8", newline="\n") as h:      # what comicfilm.send reads
-        json.dump({"id": fid, "title": name, "wish": "", "seconds": sec, "chapters": chapters, "lines": lines, "clock": {"words": words, "lines": marks}, "desc": describe(sec, chapters, films, kind), **({"tags": list(NIGHT_TAGS)} if night else {})}, h)
+        json.dump({"id": fid, "title": name, "wish": "", "seconds": sec, "chapters": chapters, "lines": lines, "clock": {"words": words, "lines": marks}, "desc": describe(sec, chapters, films, kind), **({"tags": night_tags(titles)} if night else {})}, h)
     SF._store(p, "rec", wd, ["comic.json"]); kept = SH._keep_master(fid, path, cv[0], now)
     if not kept.get("file"): raise Waits("Drive did not keep the finished film: the next job tries again")
     rec = {"kind": kind, "fps": fps, "films": p["films"], "parts": [[x["kind"], x["frames"]] for x in seq], "chapters": chapters, **({"joins": seen} if seen else {})}

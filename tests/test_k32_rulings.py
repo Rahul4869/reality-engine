@@ -90,8 +90,7 @@ def test_11_the_channel_page_gets_the_new_words_and_the_live_name_first(monkeypa
     assert SEO.CHANNEL_DESCRIPTION == "You'd never dare.\nWe show you what happens if you do.\n\nSubscribe if you would."
     setting("CHANNEL_NAME", "Lantern Orchard")
     said = SEO.channel_keywords()
-    assert said == ('"Lantern Orchard" lanternorchard "what if" "what if you" "what if animation" "what if stories" "what if stories animated" "what if you had powers" "what if you were a god" '
-                    '"what if you could stop time" "what if love story" "superpower animation" "hypothetical scenarios"') and len(said) <= 500
+    assert said == '"Lantern Orchard" lanternorchard'      # 2 Jan 2027: no stuffed words
     setting("CHANNEL_NAME", "Very " + "long " * 120 + "name"); assert len(SEO.channel_keywords()) <= 500 and SEO.channel_keywords().count('"') % 2 == 0
     setting("CHANNEL_NAME", "Lantern Orchard")
     old = ("What if it happened to YOU? Powers, wishes, second chances, love: one impossible day, and you're inside it.\n\nWhat if you could read minds for one day?\nWhat if your dog could finally talk to you?\n"
