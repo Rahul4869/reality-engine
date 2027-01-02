@@ -89,7 +89,7 @@ DOOR_MAP = {
     ("comiccheck", "_see"): "looks", ("comiccheck", "_watch"): "looks",
     ("comicfilm", "_own_voices"): "voices", ("comicfilm", "ask"): "writing_moments", ("comicfilm", "buy"): "pictures",
     ("comicfilm", "look"): "writing_moments", ("comicfilm", "_more_titles"): "more_titles", ("comicfilm", "make"): "voices", ("comicfilm", "anew"): "voices", ("comicfilm", "mend"): "pictures",
-    ("comicfilm", "speak"): "voices", ("comicfilm", "closing"): "voices", ("comicfilm", "write_ahead"): "writing_spine", ("comicfilm", "_viewer_back"): "writing_reshoot",
+    ("comicfilm", "speak"): "voices", ("comicfilm", "closing"): "voices", ("comicfilm", "calling"): "voices", ("comicfilm", "write_ahead"): "writing_spine", ("comicfilm", "_viewer_back"): "writing_reshoot",
     ("comicwrite", "_asked"): "writing_spine", ("comicwrite", "_door"): "writing_spine", ("comicwrite", "_later"): "writing_spine",
     ("comicwrite", "guarded"): "writing_spine", ("comicwrite", "ring"): "writing_promise",
     ("community", "answer_viewers"): "answers",
