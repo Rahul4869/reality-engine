@@ -1,0 +1,54 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "python -m pytest -q -p no:cacheprovider tests/test_kitmoney_2jan.py tests/test_k45_stage_repair.py tests/test_ahead_1jan.py tests/test_ag9.py tests/test_holes_covers_1jan.py tests/test_k26_waits.py tests/test_nextpaper_1jan.py tests/test_sheetkeep_26dec.py tests/test_jobk22_years.py tests/test_longfirst_25dec.py tests/test_k53_31dec.py tests/test_motion_25dec.py tests/test_mend7_1jan.py tests/test_k2_losses.py tests/test_k30_private.py tests/test_shortread_1jan.py tests/test_v12_learn_3.py tests/test_closed_24dec.py tests/test_guessed_27dec.py tests/test_k30_faces.py tests/test_k69_1_1jan.py tests/test_onevisit_28dec.py tests/test_patch2_shipped_s4.py tests/test_s1e_checks.py tests/test_taken_away_long_26dec.py tests/test_v91_flaky_root.py 2>&1 | tail -150 | tee out/pre0.txt"
+          - "python -m pytest -q -p no:cacheprovider tests/test_kit3d_2jan.py tests/test_trial3d_2jan.py tests/test_longmoney_26dec.py tests/test_play_music_1jan.py tests/test_asks_22dec.py tests/test_v12_drawn.py tests/test_paintact_28dec.py tests/test_safecount_29dec.py tests/test_comicwrite.py tests/test_score_27dec.py tests/test_look_ahead.py tests/test_papermend_1jan.py tests/test_dive_27dec.py tests/test_k26_years.py tests/test_v87.py tests/test_k37_record.py tests/test_pr10_machine_time.py tests/test_coverlearn_1jan.py tests/test_january_1jan.py tests/test_k30_machine.py tests/test_k97.py tests/test_ow6_bill.py tests/test_patch2_shipped_s5.py tests/test_s1z_fit.py tests/test_thin_25dec.py tests/test_watch_25dec.py 2>&1 | tail -150 | tee out/pre1.txt"
+          - "python -m pytest -q -p no:cacheprovider tests/test_kitgaps_2jan.py tests/test_plainreading_2jan.py tests/test_k83_firstgo.py tests/test_masters_28dec.py tests/test_getthrough_29dec.py tests/test_coverstep_25dec.py tests/test_lookfirst_seen_1jan.py tests/test_paintmend_28dec.py tests/test_k56_31dec.py tests/test_hunt_money_24dec.py tests/test_join_11dec.py tests/test_rulings2_24dec.py tests/test_set_film.py tests/test_v92_shots.py tests/test_cover_over_k82.py tests/test_paidonce_29dec.py tests/test_sham_29dec.py tests/test_curious_29dec.py tests/test_job2b_tick.py tests/test_k30_public.py tests/test_kept_25dec.py tests/test_ownhand_24dec.py tests/test_patch2_whole.py tests/test_saidseen_27dec.py tests/test_third_f10.py tests/test_years_24dec.py 2>&1 | tail -150 | tee out/pre2.txt"
+          - "python -m pytest -q -p no:cacheprovider tests/test_ownmoney_2jan.py tests/test_lessons_2jan.py tests/test_secondshort_1jan.py tests/test_k43d_31dec.py tests/test_k61_31dec.py tests/test_v12_b10.py tests/test_watchers_1jan.py tests/test_k30_mends.py tests/test_facts.py tests/test_skinroad_27dec.py tests/test_tells_27dec.py tests/test_v12_motion.py tests/test_paintonly_28dec.py tests/test_shelf_2jan.py tests/test_paintdeeds_28dec.py tests/test_patch1_owner.py tests/test_v12_launch.py tests/test_dare_28dec.py tests/test_job63_repairs.py tests/test_k32_titles.py tests/test_life6_28dec.py tests/test_paintbuy2_28dec.py tests/test_posting_24dec.py tests/test_short_fixes.py tests/test_third_t13.py 2>&1 | tail -150 | tee out/pre3.txt"
+          - "python -m pytest -q -p no:cacheprovider tests/test_kitend_2jan.py tests/test_madegood_30dec.py tests/test_ownplug_27dec.py tests/test_yardstick_28dec.py tests/test_secondshort_month_1jan.py tests/test_reelclose_2jan.py tests/test_last_dot_29dec.py tests/test_tools_partb_money.py tests/test_sceneshort_27dec.py tests/test_recheck_e.py tests/test_v12_floor.py tests/test_k37_day.py tests/test_job61_maker.py tests/test_paintfast_28dec.py tests/test_small_writing_31dec.py tests/test_v94a.py tests/test_k24_switchon_30dec.py tests/test_dash1_aged.py tests/test_job65_real.py tests/test_k33_wears.py tests/test_livesim.py tests/test_paintcut_28dec.py tests/test_provenwish_28dec.py tests/test_sound_anew_24dec.py tests/test_v111_enforce.py 2>&1 | tail -150 | tee out/pre4.txt"
+          - "python -m pytest -q -p no:cacheprovider tests/test_monthmoney_27dec.py tests/test_job89.py tests/test_v12_drift.py tests/test_v12_short.py tests/test_m0_samples.py tests/test_no_missing_module_1jan.py tests/test_k23_second_pass.py tests/test_nowait_29dec.py tests/test_calls_2jan.py tests/test_k35_faults.py tests/test_director_24dec.py tests/test_k64_31dec.py tests/test_minimum_2jan.py tests/test_k26_fix.py tests/test_long_road.py tests/test_looks_24dec.py tests/test_job90.py tests/test_dash1_figures.py tests/test_joinb.py tests/test_k38_director.py tests/test_long_l7.py tests/test_painted85_28dec.py tests/test_q1_29dec.py tests/test_soundcell_1jan.py tests/test_v11_feel.py 2>&1 | tail -150 | tee out/pre5.txt"
+          - "python -m pytest -q -p no:cacheprovider tests/test_lastmends_1jan.py tests/test_freeshorts_1jan.py tests/test_movers_1jan.py tests/test_scenerules_1jan.py tests/test_paintbuy_27dec.py tests/test_comicfilm.py tests/test_clear_25dec.py tests/test_beside_1jan.py tests/test_job98_stops.py tests/test_job_imports.py tests/test_k43b_31dec.py tests/test_v12_exec.py tests/test_pr14_short_pictures.py tests/test_k32_nothing_stale.py tests/test_guards_29dec.py tests/test_foursided_2jan.py tests/test_ahead_60days_1jan.py tests/test_decided_28dec.py tests/test_judge_here.py tests/test_k38c_music.py tests/test_m12_machine_mails.py tests/test_paintpage_1jan.py tests/test_read4_31dec.py tests/test_stagemends.py tests/test_v12_b0b.py 2>&1 | tail -150 | tee out/pre6.txt"
+          - "python -m pytest -q -p no:cacheprovider tests/test_paintfilm_28dec.py tests/test_v12_owner.py tests/test_noclipmail_2jan.py tests/test_sub_joke_116.py tests/test_handfilm_1jan.py tests/test_b_years_24dec.py tests/test_aheadnext_2jan.py tests/test_k52_31dec.py tests/test_k92.py tests/test_shoes_24dec.py tests/test_k46_grave.py tests/test_k36_families.py tests/test_k30_covers.py tests/test_k47_makingof.py tests/test_loudcover_27dec.py tests/test_v12_learn_15.py tests/test_v12_look.py tests/test_desk_q1_quiet.py tests/test_k1_repairread.py tests/test_k38d_money.py tests/test_m14_stranger_mends.py tests/test_paintplan2_28dec.py tests/test_ready_film_28dec.py tests/test_stagewrite.py tests/test_v12_drawn_b.py 2>&1 | tail -150 | tee out/pre7.txt"
+          - "python -m pytest -q -p no:cacheprovider tests/test_filmsfirst_1jan.py tests/test_ending_1jan.py tests/test_job62_badrule.py tests/test_k23_month_money.py tests/test_job66_switches.py tests/test_v12_learn_16.py tests/test_k30_waits.py tests/test_nightfilm_1jan.py tests/test_movelaw_27dec.py tests/test_freemotion.py tests/test_painted_audit_3.py tests/test_v12_afb_bowner.py tests/test_v12_money.py tests/test_k62_31dec.py tests/test_lures2_29dec.py tests/test_af_L3.py tests/test_alarms_24dec.py tests/test_finish_7dec_b.py tests/test_k20_second.py tests/test_k43_flow_31dec.py tests/test_m6_people_29dec.py tests/test_paintplan_27dec.py tests/test_rehearse_22dec.py tests/test_standards_29dec.py tests/test_v12_f302.py 2>&1 | tail -150 | tee out/pre8.txt"
+          - "python -m pytest -q -p no:cacheprovider tests/test_walk_30dec.py tests/test_repair_hears_shorts.py tests/test_steady_money_1jan.py tests/test_alonelong_25dec.py tests/test_k42_craft_31dec.py tests/test_greatdeed_1jan.py tests/test_audience_1jan.py tests/test_pr11_growth.py tests/test_face_1jan.py tests/test_moments_29dec.py tests/test_comicshots.py tests/test_p1_share.py tests/test_rft1_22dec.py tests/test_find_25dec.py tests/test_mend2_11dec.py tests/test_dead_ends_1jan.py tests/test_alone60_job89.py tests/test_firstviewers_29dec.py tests/test_k26_named_30dec.py tests/test_k44_31dec.py tests/test_m_notify_truth.py tests/test_patch2_shipped_s1.py tests/test_row30_24dec.py tests/test_steady2_24dec.py tests/test_v12_floor_his_word.py 2>&1 | tail -150 | tee out/pre9.txt"
+          - "python -m pytest -q -p no:cacheprovider tests/test_moneygates_28dec.py tests/test_free_stories_1jan.py tests/test_facts_2jan.py tests/test_k40_31dec.py tests/test_job91_firstwait.py tests/test_reaches_him_23dec.py tests/test_roles_r.py tests/test_v12_f305.py tests/test_money_screen.py tests/test_partb_to.py tests/test_k38_month.py tests/test_proof_27dec.py tests/test_slate_22dec.py tests/test_af_L7a.py tests/test_ownfilm_2jan.py tests/test_firsttry_29dec.py tests/test_audit2_72.py tests/test_free_film.py tests/test_k27_reach.py tests/test_k44b_31dec.py tests/test_m_t14b_mail_words.py tests/test_patch2_shipped_s2.py tests/test_rule40_29dec.py tests/test_story_run.py tests/test_v12_opening_e2e.py 2>&1 | tail -150 | tee out/pre10.txt"
+          - "python -m pytest -q -p no:cacheprovider tests/test_realwalk_28dec.py tests/test_uneven_1jan.py tests/test_flowplan_30dec.py tests/test_job104_mends_b.py tests/test_k25_first_private.py tests/test_voiceear_1jan.py tests/test_v12_ms1.py tests/test_filmroom_28dec.py tests/test_hourfilm.py tests/test_paintalive_30dec.py tests/test_last_sound_audit.py tests/test_flagged_1jan.py tests/test_patch2_owner.py tests/test_m0_workflow.py tests/test_quiet1_2jan.py tests/test_job23_phone.py tests/test_click_k21.py tests/test_freecredit_26dec.py tests/test_k2_reading.py tests/test_k49_skills.py tests/test_nowait_painted_29dec.py tests/test_patch2_shipped_s3.py tests/test_rupee_rate_27dec.py tests/test_storyrules_27dec.py tests/test_v810.py 2>&1 | tail -150 | tee out/pre11.txt"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
