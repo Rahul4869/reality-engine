@@ -642,7 +642,7 @@ def thumbnail(mat, wd):
     shot = mat["shot"]; reel = Reel(mat["film"]); t = (float(shot.get("t0") or 0) + float(shot.get("t1") or reel.seconds)) / 2
     hits = [float(h["t"]) for h in shot.get("hits") or []]
     im = np.full((720, 1280, 3), 255, np.uint8)
-    im[:, :636] = _cover(_picture(mat.get("left") or mat["painting"]), 636, 720)      # a 3D film: its people beside the moment, not one still twice; im[:, 644:] = _cover(reel.at(hits[0] if hits else t), 636, 720)
+    im[:, :636] = _cover(_picture(mat.get("left") or mat["painting"]), 636, 720); im[:, 644:] = _cover(reel.at(hits[0] if hits else t), 636, 720)      # a 3D film: its people beside the moment, not one still twice
     path = os.path.join(wd, "cover.jpg"); Image.fromarray(im).save(path, quality=92); return path
 
 
