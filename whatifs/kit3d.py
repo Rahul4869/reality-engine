@@ -3,9 +3,9 @@
 # takes it. THE NET: whatever fails before or while it is drawn gives the film back to the painted road (back), never to a hold. Every piece is named by what it shows: the same name = the same pictures, on every machine.
 # The kit's own pages give the pictures of the WHOLE film by their number (the player finds the shot by the time), so a piece is only a run of numbers.
 from __future__ import annotations
-import copy, datetime as dt, hashlib, importlib.util, json, os, re, shutil, subprocess, sys, tempfile
+import copy, datetime as dt, hashlib, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, time
 
-from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, scrub
+from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, scrub, set_setting
 
 DRAWER = "kit3d"
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stage3d")      # the kit: its parts, its player, the paper's rules (PAPER.md), its names (lists.json), its checker (check.py), its sounds (sounds.py)
@@ -413,13 +413,53 @@ def _missing(p, segs):
 
 
 # ------------------------------------------------------------------ the drawing
-def run_draw(paper, words, out, a, b, size=SIZE, procs=BROWSERS, limit=5000, more=()):
+CHROME_KNOWN = ("159.0.8154.112", "6b10f4a9d82f26bff4c2ad4884f3ff955245de7cd8c9ec0745eee485fdd2f4eb")      # the Chrome this kit was proven with (2 Jan 2027), as Google keeps it for tests, and the sha256 of its file
+def _chrome_known():
+    """That very Chrome on this machine, "" where it cannot be had. Only asked for when the machine's own one did not draw: GitHub renews that one every few weeks, and no person should have to notice."""
+    import urllib.request, zipfile
+    if not sys.platform.startswith("linux"): return ""
+    v, sha = CHROME_KNOWN; d = os.path.join(tempfile.gettempdir(), f"kit_chrome_{v}"); exe = os.path.join(d, "chrome-linux64", "chrome")
+    if os.path.isfile(exe): return exe
+    f = d + ".zip"
+    try:
+        urllib.request.urlretrieve(f"https://storage.googleapis.com/chrome-for-testing-public/{v}/linux64/chrome-linux64.zip", f); h = hashlib.sha256()
+        with open(f, "rb") as x:
+            for part_ in iter(lambda: x.read(1 << 20), b""): h.update(part_)
+        if h.hexdigest() != sha: raise ValueError("its file is not the one we know")
+        with zipfile.ZipFile(f) as z:
+            z.extractall(d)
+            for i in z.infolist():
+                if (mode := i.external_attr >> 16 & 0o777): os.chmod(os.path.join(d, i.filename), mode)      # zipfile forgets what may be run
+        return exe
+    except Exception as x: log(f"kit3d: the Chrome we know could not be had ({scrub(x)[:160]})", "WARN"); return ""
+    finally:
+        if os.path.exists(f): os.remove(f)
+
+WAYS_S = 1200      # a piece that failed within so many seconds is tried in another way at once; one that stood for longer is left to the next start
+def drawn(paper, words, out, a, b, size=SIZE, more=()):
+    """run_draw, and where it fails the two other ways at once: the slower drawing engine, then the Chrome we know. The first reason is the one that is told."""
+    from whatifs import comicstage as CG
+    t, first = time.monotonic(), None
+    for way in ("", "swift", "known"):
+        chrome = _chrome_known() if way == "known" else ""
+        if way == "known" and not chrome: break
+        try:
+            got = run_draw(paper, words, out, a, b, size=size, more=(*more, "gl=swift") if way == "swift" else more, **({"chrome": chrome} if chrome else {}))
+            if first: log(f"kit3d: pictures {a} to {b} came only in another way ({'the slower drawing engine' if way == 'swift' else 'the Chrome we know'}); the first way said: {scrub(first)[:300]}", "WARN")
+            return got
+        except CG.NotDrawn as x:
+            first = first or x
+            if time.monotonic() - t > WAYS_S: break
+            shutil.rmtree(out, ignore_errors=True)
+    raise first
+
+def run_draw(paper, words, out, a, b, size=SIZE, procs=BROWSERS, limit=5000, more=(), chrome=""):
     """Pictures a to b of the film into the folder out, by the kit's draw.mjs; its last line says how it went."""
     from whatifs import comicstage as CG
     CG.ready(); os.makedirs(out, exist_ok=True)
     f, w = os.path.join(out, "paper.json"), os.path.join(out, "words.json"); _dump(f, paper); _dump(w, words)
     cmd = ["node", os.path.join(HERE, "draw.mjs"), f"out={out}", f"from={a}", f"to={b}", f"procs={procs}", f"limit={limit}", f"w={size[0]}", f"h={size[1]}", f"scene={'scene_' + paper['scene'] if paper.get('scene') else PLAYER}", f"paper={f}", f"words={w}", *more]
-    try: r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=limit + 120)
+    try: r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=limit + 120, **({"env": dict(os.environ, CHROME=chrome)} if chrome else {}))
     except subprocess.TimeoutExpired: raise CG.NotDrawn(f"the 3D drawer did not end within {limit + 120} seconds")
     lines = [x for x in (r.stdout or "").splitlines() if x.strip()]
     try: got = json.loads(lines[-1]); missing = int(got["missing"])
@@ -440,7 +480,7 @@ def draw(paper, words, a, b, path, size=SIZE):
     from whatifs import comicstage as CG
     d = tempfile.mkdtemp(prefix="kit3d_"); part = path + ".part.mp4"; upright = size[1] > size[0]
     try:
-        got = run_draw(paper, words, d, a, b, size=size, more=("up=1",) if upright else ())
+        got = drawn(paper, words, d, a, b, size=size, more=("up=1",) if upright else ())
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-start_number", str(a), "-i", os.path.join(d, "f%05d.jpg"), "-frames:v", str(b - a), *CG.code_words(FPS, size), part], check=True, timeout=1800)
         os.replace(part, path)
         return got
@@ -452,23 +492,74 @@ def _size():
     from whatifs import machine_time as MT
     return SMALL if MT.repo_public() is False else SIZE      # once the machines' minutes are counted it is drawn smaller and enlarged, as the stage is
 
+TRIAL = "trial"      # the film's id that stands for the week's test drawing
+def trial_papers():
+    """[(place, paper, words)]: one grown-up, two shots, two seconds and a half, in every place the kit has, made from the kit's own lists so that it grows with them. No story, no seller, nothing kept."""
+    with open(os.path.join(HERE, "lists.json"), encoding="utf-8") as f: L = json.load(f)
+    words = [[round(.4 * i, 2), w] for i, w in enumerate("one two three four five six seven".split())]; out = []
+    for pl, d in L["places"].items():
+        at = next(n for n, x in d["spots"].items() if "stand" in (x.get("fits") or ()))
+        out.append((pl, {"place": pl, "cast": {"a": {}}, "shots": [{"from": "+0", "who": {"a": {"at": at, "as": "stand", "look": "camera", "face": "watch"}}, "cam": {"size": ["full", "bust"]}},
+                                                                     {"from": "four", "who": {"a": {"do": [["laugh", "+0.1"]]}}, "cam": {"size": "face"}}]}, words))
+    return out
+
+def trial_due(now=None):
+    """Is the week's test drawing due: the road is on, no film was drawn by it for seven days, and none was tried in them. One that came out red is tried again the next day, so that its repair is asked for in days, not weeks (tools/repair.py _stage_calls)."""
+    now = now or now_utc()
+    if not on() or any(d.get("kit3d_drawn") for d in _lately(now, 7)): return False
+    at, _, how = str(S("KIT3D_TRIAL") or "").partition("|"); t = parse_iso(at)
+    return not t or now - t >= (dt.timedelta(days=7) if how == "green" else dt.timedelta(hours=20))
+
+def trial_start(now=None):
+    """Asked by every tick: the week's test drawing is started on GitHub's machine when it is due."""
+    from whatifs import builds as BLD
+    now = now or now_utc()
+    if not trial_due(now) or not BLD.dispatch(FLOW, {"film": TRIAL}): return False
+    set_setting("KIT3D_TRIAL", iso(now) + "|asked"); return True
+
+def trial(now=None):
+    """The week's test drawing: every place of the kit drawn for two seconds and a half, so that a broken drawer is found and its repair asked for before a film needs it. Red = one card a week and a red job."""
+    from whatifs import comicstage as CG, notify as NT, stagejob as SJ
+    now = now or now_utc(); bad, n = [], int(2.5 * FPS)
+    for pl, paper, words in trial_papers():
+        with tempfile.TemporaryDirectory(prefix="kit_trial_") as d:
+            f = os.path.join(d, "trial.mp4")
+            try:
+                got = draw(paper, words, 0, n, f, size=_size())
+                if SJ._shape(f)[2] != n: raise CG.NotDrawn(f"{SJ._shape(f)[2]} pictures of {n}")
+                log(f"kit3d: the week's test drawing, {pl}: {n} pictures, {got.get('a_picture')} s each")
+            except Exception as x: bad.append(f"{pl}: {scrub(x)[:600]}")
+    set_setting("KIT3D_TRIAL", iso(now) + ("|red" if bad else "|green"))
+    if bad:
+        try: NT.send("model_rerouted", f"The week's test drawing of our 3D kit failed: {bad[0][:200]} It is tried again tomorrow and its repair is asked for by itself. Until then a film in 3D would be painted instead.", tier="week", default="a film is painted until it is mended", expires_h=24 * 7, dedupe_key=f"kit_trial|{now.strftime('%G-W%V')}")
+        except Exception as x: log(f"kit3d: nobody was told of the red test drawing ({scrub(x)[:120]})", "WARN")
+    return {"ok": not bad, "made": 0, "failed": bad, "why": "; ".join(bad)}
+
+def told(r):
+    """A machine that drew none of its pieces ends red, with the drawer's own words (the script, its line) for the Repair Bot; one that drew some ends green: the film asks again for the rest. Gives r back."""
+    if isinstance(r, dict) and r.get("failed") and not r.get("made"):
+        from whatifs import comicstage as CG
+        raise CG.NotDrawn(f"the 3D drawer (whatifs/stage3d) drew none of {len(r['failed'])} pieces: {str(r.get('why') or '')[:1500]}")
+    return r
+
 def part(film, k, now=None):
     """Machine k's share (kit3d.yml): its pieces that are not kept yet, the longest first, each kept at once. One that fails is named and the next is drawn: the film's own job asks again."""
     from whatifs import comicstage as CG, setfilm as SF, stagejob as SJ
+    if film == TRIAL: return trial(now) if k == 0 else {"ok": True, "made": 0}
     now = now or now_utc(); p, why = SJ._film(film, now)
     if not p: log(f"kit3d: nothing is drawn: {why}"); return {"ok": False, "why": why}
     wd = os.path.join(WORK, f"{p['id']}_kit{k}"); _rows, v, script = _load(p, wd)
     if not is_kit(script): return {"ok": False, "why": "it is no film of the 3D kit"}
     from whatifs import paintfilm as PF; v = PF.whole(script, v)      # the last shot goes on to the end of the tail
-    segs = pieces(script, v); left = set(_missing(p, segs)); d = os.path.join(wd, "silent.mp4.scenes"); os.makedirs(d, exist_ok=True); made, bad = 0, []
+    segs = pieces(script, v); left = set(_missing(p, segs)); d = os.path.join(wd, "silent.mp4.scenes"); os.makedirs(d, exist_ok=True); made, bad, said = 0, [], []
     for i in shares(segs)[k] if 0 <= k < MACHINES else ():
         if i not in left: continue
         s = segs[i]
         try: got = draw(closed(script["kit3d"], v), words_of(v), s["from"], s["to"], os.path.join(d, s["name"]), size=_size())
-        except (CG.NotDrawn, subprocess.SubprocessError, OSError) as x: bad.append(i); log(f"kit3d: {p['id']} piece {i}: {scrub(x)[:300]}", "WARN", p["id"]); continue
+        except (CG.NotDrawn, subprocess.SubprocessError, OSError) as x: bad.append(i); said.append(scrub(x)[:700]); log(f"kit3d: {p['id']} piece {i}: {scrub(x)[:300]}", "WARN", p["id"]); continue
         SF._store(p, WHAT.format(i), wd, [os.path.join("silent.mp4.scenes", s["name"])], {"file": s["name"]}); made += 1
         log(f"kit3d: {p['id']} piece {i}: {s['frames']} pictures, {got.get('a_picture')} s each, {got.get('restarts')} restarts {' | '.join(got.get('again') or ())[:300]}", "INFO", p["id"])
-    log(f"kit3d: {p['id']} machine {k}: {made} pieces drawn, {len(bad)} failed", "INFO", p["id"]); return {"ok": not bad, "made": made, "failed": bad}
+    log(f"kit3d: {p['id']} machine {k}: {made} pieces drawn, {len(bad)} failed", "INFO", p["id"]); return {"ok": not bad, "made": made, "failed": bad, **({"why": said[0]} if said else {})}
 
 def closed(paper, v):
     """The paper with its last shot ending with the film, as the player needs it."""
@@ -539,6 +630,7 @@ def scenes(p, script, v, wd, now=None):
 def done(film, now=None):
     """After the last machine: every piece there = the film's own job is started at once; what is missing is asked for again at once, as long as a start is left."""
     from whatifs import setfilm as SF, stagejob as SJ
+    if film == TRIAL: return True
     now = now or now_utc(); p, why = SJ._film(film, now)
     if not p: log(f"kit3d: {why}"); return False
     wd = os.path.join(WORK, f"{p['id']}_kitdone"); _rows, v, script = _load(p, wd)
