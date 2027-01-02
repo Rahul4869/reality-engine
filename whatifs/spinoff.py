@@ -186,7 +186,7 @@ def run(force=False, publish=True):
     log(f"Case Files {ep}: {n} cases, {share:.0%} new material, {t / 60:.1f} min -> {rec['status']}", episode=ep)
     return dict(rec, ok=True, path=out, new_share=round(share, 3), minutes=round(t / 60, 1))
 
-def _publish_long(path, title, desc, ep, kind="compilation", tags=("science", "what if", "countdown"), publish_at=None):
+def _publish_long(path, title, desc, ep, kind="compilation", tags=("science", "countdown"), publish_at=None):
     from whatifs import publish as PUB, publicdoor as DOOR, release as REL
     ok, why = DOOR.may_go_public(ep, "R9", path, kind)          # T11 of job 26 (R9): the door first, before the offline answer too
     if not ok:

@@ -27,7 +27,7 @@ SECOND_BY_S = 2.0                      # a second person or creature is in the p
 AGAIN_VIEWS = 1500                     # the first scene of a film passed: a second one may be cut early (lifetime.STEP_PASSED)
 LEARN_MIN, LEARN_SIDE, FREE_EVERY = 6, 3, 4      # shown scene Shorts before the choice leans, Shorts a side a lean needs, every fourth pick stays free
 TURN_N, TURN_MAX_S = 5, 32.0                     # five shown and none passed: the next five cut the other way, the consequence way at most so many seconds
-FIRST_AFTER_D, SECOND_AFTER_D, THIRD_AFTER_D = 0, 2, 4   # posting schedule after the long film goes public (1 Jan 2027, before: 1, 3, 5): the first on its own day, LONG_SHORT_GAP_H hours after it at the earliest (release.gap_to), the second +2 days, the third +4
+FIRST_AFTER_D, SECOND_AFTER_D, THIRD_AFTER_D = 1, 3, 5   # 2 Jan 2027: days after the long film goes public (never nearer to it than LONG_SHORT_GAP_H)
 AFTER_D = (FIRST_AFTER_D, SECOND_AFTER_D, THIRD_AFTER_D)      # where the cell SCENE_AFTER_D cannot be read
 MOST = 3                               # Job 88: so many pieces a film at most (SCENE_SHORTS 0 to 3)
 YT_PIECES = 2                          # Job 88: YouTube gets the best so many of a film's pieces, Instagram and Facebook all of them
@@ -1804,7 +1804,7 @@ def _boxes_hit(a, b):
 
 
 def cover(frame, title, path, said=None, hero=(), names=(), eyes=(), at=None):
-    """The strongest frame with the strongest short spoken line (in quotes, lower case, key word yellow) or two/three title words,
+    """The strongest frame with the strongest short spoken line (capitals, no quotation marks, key word yellow) or two/three title words,
     between row 260 and row 1660 and inside the free width, avoiding known eyes."""
     from PIL import Image, ImageDraw, ImageEnhance
     from whatifs import clickrules as CK, coverquiet as CQ, drawn as DR, loudcover as LC
@@ -1827,12 +1827,10 @@ def cover(frame, title, path, said=None, hero=(), names=(), eyes=(), at=None):
         for x in w:
             dr.text(((W - dr.textlength(x, font=font)) / 2, y), x, font=font, fill=(255, 210, 63), stroke_width=size // 14, stroke_fill=(23, 15, 28)); y += step
         im.save(path, quality=92); return path
-    # Spoken line: quoted, lower case, key word yellow, rest white, thick black edge.
-    raw_ws = spoken.lower().split()
+    # Spoken line: capitals, no quotation marks, key word yellow, rest white, thick black edge.
+    raw_ws = re.sub("[\"\u201c\u201d]", "", spoken).upper().split()
     key_i = _cover_key_word(raw_ws)
     tokens = [(tok, i == key_i) for i, tok in enumerate(raw_ws)]
-    tokens[0] = ('"' + tokens[0][0], tokens[0][1])
-    tokens[-1] = (tokens[-1][0] + '"', tokens[-1][1])
     if len(tokens) > 4:      # two even rows
         split = min(range(1, len(tokens)), key=lambda k: max(len(" ".join(t[0] for t in tokens[:k])), len(" ".join(t[0] for t in tokens[k:])))); lines = [tokens[:split], tokens[split:]]
     elif len(tokens) > 2:
@@ -2029,7 +2027,7 @@ def out_from(pub, nth):
     return pub + max(dt.timedelta(days=after_d(nth)), dt.timedelta(hours=S("LONG_SHORT_GAP_H", float)))
 
 def post_wait(row, now=None):
-    """'' when a scene Short may post now, else why it waits: long film must be public on YouTube; the 1st Short goes out on the film's own day, LONG_SHORT_GAP_H hours after it (out_from), the 2nd 2 days after it, the 3rd 4 (AFTER_D); never views."""
+    """'' when a scene Short may post now, else why it waits: long film must be public on YouTube; the 1st, 2nd and 3rd Short go out 1, 3 and 5 days after it (AFTER_D, out_from); never views."""
     lid = scene_of(row)
     if not lid: return ""
     from whatifs import publish as PUB, shown as SHOWN
@@ -2078,7 +2076,7 @@ def _last_post_is_sibling(lid, sibs, now):
 
 def due(now=None, but=()):
     """The long film a scene job would work on now, "" = none. Respects SCENE_SHORTS (0..3).
-    1st Short when public; the 2nd and 3rd when SCENE_SHORTS allows them and their posting day has come (AFTER_D: 2 and 4 days after the film went public), OR the 1st passed AGAIN_VIEWS. A further Short by any way only while the next long film is paid for (carried)."""
+    1st Short when public; the 2nd and 3rd when SCENE_SHORTS allows them and their posting day has come (AFTER_D: 3 and 5 days after the film went public), OR the 1st passed AGAIN_VIEWS. A further Short by any way only while the next long film is paid for (carried)."""
     if not on(): return ""
     from whatifs import manage as MG, shown as SHOWN
     if MG.paused(): return ""
@@ -2570,17 +2568,28 @@ def strong_seconds(silent, total, wd, n=COVER_TRIES):
         got.append((np.abs(np.diff(a.mean(2), axis=0)).mean() + np.abs(np.diff(a.mean(2), axis=1)).mean() + 0.1 * a.std(2).mean(), t))
     return [t for _v, t in sorted(got, key=lambda x: -x[0])]
 
-def cover_frame(silent, total, wd, at, shot):
+def child_seen(script, said, t):
+    """45, the long cover's rule: is a child the main face at second t of the Short? The one the camera is on, else who speaks there, by the paper's ages (clickrules.children_of)."""
+    from whatifs import clickrules as CK, paintfilm as PF
+    if not said: return False
+    k = min(said, key=lambda u: max(u["start"] - t, t - u["end"], 0.0))["line"]; lines = script.get("lines") or []; row = PF._row_for_line(script, k)
+    who = [str(w.get("person") if isinstance(w, dict) else w) for w in row.get("who") or ()]; on = str((row.get("camera") or {}).get("on") or "")
+    main = on if on in who else str((lines[k] if 0 <= k < len(lines) else {}).get("who") or ""); kids = CK.children_of(script.get("paper"))
+    return CK.is_child(main, kids) if main else bool(who) and all(CK.is_child(w, kids) for w in who)
+
+
+def cover_frame(silent, total, wd, at, shot, child=lambda t: False):
     """JOB 119 (2): the cover frame of a scene Short, written to `shot`: the frame at `at`, unless it is dark, empty or unreadable on a phone - then the next strong frame that reads. (second, why the first was replaced or "")."""
     def grab(t): subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t:.3f}", "-i", silent, "-frames:v", "1", shot], check=True, timeout=300)
     grab(at); first = readable(shot)
-    if first["ok"]: return at, ""
-    for t in strong_seconds(silent, total, wd):      # total = where the Short's own story ends
-        if abs(t - at) < 0.05: continue
+    why = "a child is its main face" if child(at) else "" if first["ok"] else first["why"]
+    if not why: return at, ""
+    for t in [*strong_seconds(silent, total, wd), *(k + 0.5 for k in range(int(total)) if child(at))]:      # total = where the Short's own story ends
+        if abs(t - at) < 0.05 or child(t): continue
         grab(t)
         if readable(shot)["ok"]:
-            log(f"scene Short: its cover frame at {at:g} s was replaced by the frame at {t:g} s ({first['why']})", "INFO"); return t, first["why"]
-    grab(at); return at, first["why"] + " (no other frame reads better: the first stays)"
+            log(f"scene Short: its cover frame at {at:g} s was replaced by the frame at {t:g} s ({why})", "INFO"); return t, why
+    grab(at); return at, why + " (no other frame reads better: the first stays)"
 
 
 CHOSEN = "cover_second.txt"      # beside the silent file: what _clothes chose, for cover_second
@@ -2763,7 +2772,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     title = own_title(title_of(long_["title"], p), lid, ep); shot = os.path.join(wd, "cover.png")
     if not _painted(script): sheet = paper(script, voice, p); k = next((k for k, r in enumerate(sheet["shots"]) if r["row"] == p["s"]), 0); mid = (sheet["shots"][k]["from"] + sheet["shots"][k]["to"]) / 2 / FPS      # the middle of the strongest shot
     else: mid = cover_second(silent, total, wd)      # the painted file is not timed by the stage paper
-    mid, _dark = cover_frame(silent, told, wd, mid, shot)      # JOB 119 (2): a dark, empty or unreadable frame gives way to the next strong one, never one of the teaser
+    mid, _dark = cover_frame(silent, told, wd, mid, shot, lambda t: child_seen(script, said, t))      # JOB 119 (2): a dark, empty or unreadable frame gives way to the next strong one, never one of the teaser
     names = [str(q.get("name")) for q in ((script.get("paper") or {}).get("people") or []) if isinstance(q, dict) and q.get("name")]
     cover_eyes = [b for t, b in (eyes or ()) if abs(t - mid) <= 0.6]
     cov = cover(shot, p.get("hook") or long_["title"], os.path.join(wd, "cover.jpg"), said=said, hero=hero_names(script), names=names, eyes=cover_eyes, at=mid)
