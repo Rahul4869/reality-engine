@@ -56,7 +56,7 @@ def sizes(n, each):
 def inr(n, half=1.0, usual=False):
     """The usual rupees of n scenes' pages with one look each (usual = for the month's plan alone: a page at what the seller's own bills say, falbill.share): the first two at the finer level, and the mending page (the plan counts all MEND_PAGES of them, a stop only holds the first; without it: one page in five again)."""
     from whatifs import falbill as FB, paintbuy as PB, storyrun as STR
-    half *= FB.share() if usual else 1.0; look = float(STR.look_usual() if usual else STR.look_inr()); page = lambda k, x=False: PB.sheet_inr({"layout": SIZES[k], **({"level": level()} if x else {})}) * half + look; P = sizes(n, per())
+    half *= FB.share() if usual else 1.0; page = lambda k, x=False: PB.sheet_inr({"layout": SIZES[k], **({"level": level()} if x else {})}) * half + STR.page_look_inr({"layout": SIZES[k]}, usual); P = sizes(n, per())
     all_ = sum(page(k, i < FINE_PAGES) for i, k in enumerate(P)); return all_ + page(per()) * (MEND_PAGES if usual else 1) if S("PAINT_MEND_PAGE", bool) else 1.2 * all_
 
 

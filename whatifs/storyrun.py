@@ -40,6 +40,15 @@ def look_usual():
     from whatifs import models as MDL
     return look_inr() * MDL.look_share()
 
+PAGE_TOK = {"grid": (7540, 5001), "six": (11047, 7479)}      # MEASURED on film one's 33 page looks (1 Jan 2027): thirty at a page of four and three at a page of six, the thinking with it. A page's look asks more than any other: the people's sheets lie beside it
+PAGE_HALF = 0.12                       # so many of them were answered at half price (4 of those 33): a plan that is too cheap is a film that stops half way; raised only by what the bills say
+
+def page_look_inr(sheet=None, usual=False):
+    """The look at one painted page (sheet = the page, None = one of four); usual = as a plan reckons it, some at half price."""
+    from whatifs import models as MDL, paintpage as PG
+    i, o = MDL._flash_cells(); t = PAGE_TOK["six" if isinstance(sheet, dict) and sheet.get("layout") not in (None, "", PG.SIZES[4]) and sheet.get("layout") in PG.SIZES.values() else "grid"]
+    return round((t[0] * i + t[1] * o) / 1e6 * S("USD_INR", float) * (1.0 - (1.0 - MDL.FLEX_DISCOUNT) * PAGE_HALF if usual and S("FLEX_LOOKS_ON", bool) else 1.0), 2)
+
 def _new(shots): return sum(1 for s in shots if s["src"] == "picture" and "picture" not in s.get("had", ())), sum(1 for s in shots if s["type"] != "still" and "clip" not in s.get("had", ()))      # the pictures and the clips that are still to be bought
 
 def _once(shots):

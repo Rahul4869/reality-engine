@@ -113,7 +113,7 @@ def _repaint(p, script, v, wd, painted, e, by, pre="early_"):
     FP.of_kind(new, script.get("paper"))      # the kind's light and, of a love film, the grown-up check: as the first paintings had them
     have = lambda x: next((f for f in (FP.field(x["n"], pre), FP.field(x["n"], pre) + "_b") if (painted["fields"].get(f) or {}).get("pic")), None)
     todo = [sh for sh in new if not any(x.get("id") == sh["id"] for x in painted["sheets"])]
-    one = PB.sheet_inr() + float(STR.look_inr()); compare = inr(TK.eyes(COMPARE_SYSTEM, "", script.get("paper")), COMPARE, 2)
+    one = PB.sheet_inr() + STR.page_look_inr(); compare = inr(TK.eyes(COMPARE_SYSTEM, "", script.get("paper")), COMPARE, 2)
     while todo and not CF._fits(p, len(todo) * one + compare, "pictures"): todo.pop()      # before the money laid aside for the viewer's mend: this one is made before any movement
     if not todo and not any(have(x) for x in e["weak"]): log(f"comic film {p['id']}: the early look: no room to paint its weak scenes again: the film goes on", "INFO", p["id"])
     if todo: CF._pays(p, "the early look's paintings", len(todo) * one + compare, "pictures")
