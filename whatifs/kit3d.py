@@ -1,0 +1,517 @@
+"""OUR OWN 3D KIT AS A FILM'S DRAWER (cell KIT3D_ON, off as it ships): a long film's story becomes a scene paper, the kit in whatifs/stage3d draws it piece by piece over ten machines, and comicfilm joins, sounds and checks it. See docs/CURRENT/SYSTEM.md."""
+# THE THIRD DRAWER (2 Jan 2027), beside the stage (script["drawer"] == "stage") and the paintings (script["painted"]). A film of it carries script["kit3d"] = its paper and script["drawer"] == "kit3d", so no fork of the other two
+# takes it. THE NET: whatever fails before or while it is drawn gives the film back to the painted road (back), never to a hold. Every piece is named by what it shows: the same name = the same pictures, on every machine.
+# The kit's own pages give the pictures of the WHOLE film by their number (the player finds the shot by the time), so a piece is only a run of numbers.
+from __future__ import annotations
+import datetime as dt, hashlib, importlib.util, json, os, re, shutil, subprocess, sys, tempfile
+
+from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, scrub
+
+DRAWER = "kit3d"
+HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stage3d")      # the kit: its parts, its player, the paper's rules (PAPER.md), its names (lists.json), its checker (check.py), its sounds (sounds.py)
+PLAYER = "player"                  # stage3d/player.js: plays a paper; a paper with "scene" names a scene typed by hand instead (stage3d/scene_NAME.js)
+FPS, SIZE, SMALL, UPRIGHT = 30, (1920, 1080), (1280, 720), (1080, 1920)
+PIECE_S = 20.0                     # a piece: whole shots, about so long: a machine that dies loses a few minutes
+MACHINES, BROWSERS = 10, 3         # kit3d.yml's machines; browsers on each (measured 2 Jan 2027: 0.61 s a picture at 1280 x 720 with three)
+WAIT_H, STARTS, LAST_H = 2.0, 3, 2.75      # a run may take 90 minutes and 10 (kit3d.yml), and its last machine asks again itself: only a run that died whole waits so long; so many starts, then the painted road
+WHAT, FLOW = "kscene{:03d}", "kit3d.yml"
+ASK_ROLE, ASK_INR, MEND_INR = "story_writer", 90, 30      # who writes the paper; its usual rupees, whole and for the shots the checker or the viewer named
+JOB_USD = 2.5                      # GitHub's own minutes for one film once the code is private (an estimate: 16,000 pictures at 1.2 s)
+
+
+def ready():
+    """Is the whole kit here: what plays a paper, its rules and its names?"""
+    return all(os.path.isfile(os.path.join(HERE, n)) for n in (PLAYER + ".js", "draw.mjs", "PAPER.md", "lists.json"))
+
+def on(): return S("KIT3D_ON", bool) and ready()
+
+def is_kit(script): return isinstance(script, dict) and isinstance(script.get("kit3d"), dict)
+
+def wanted(p, script):
+    """May this film be drawn by the kit: the cell on, the way back not taken, and a film the pipeline writes itself, or a desk paper that says kit3d."""
+    if not isinstance(script, dict) or ("kit3d" in script and not is_kit(script)) or not on(): return False
+    return bool(_desk_paper(p, script)) or not (isinstance(p, dict) and p.get("desk"))
+
+def _desk_paper(p, script):
+    """The paper a desk film brings with it, or None."""
+    for d in (script, script.get("paper"), (p or {}).get("plan") if isinstance(p, dict) else None):
+        if isinstance(d, dict) and isinstance(d.get("kit3d"), dict): return d["kit3d"]
+    return None
+
+
+# ------------------------------------------------------------------ the paper's times
+_TAIL = re.compile(r"^(.*?)\s*([+-]\s*\d+(?:\.\d+)?)?$", re.S)
+def _plain(w): return re.sub(r"[^a-z0-9]+", "", str(w).lower())
+
+def words_of(v):
+    """[[second, word]] of the voice: the player's and the checker's own word list."""
+    return [[round(float(w["t0"]), 3), str(w.get("w") or "")] for w in ((v or {}).get("clock") or {}).get("words") or [] if _plain(w.get("w"))]
+
+def _at(text, base, words, after):
+    """(second, the word's number) of a time of the paper: "+0.8" / "-0.4" from `base`, or the first words spoken from word `after` on, with "+0.6" behind them. (None, after) = they are not in the text."""
+    say, off = _TAIL.match(str(text).strip()).groups(); off = float(off.replace(" ", "")) if off else 0.0
+    want = [x for x in (_plain(t) for t in re.split(r"[\s-]+", say)) if x]
+    if not want: return base + off, after
+    flat = [(x, i) for i in range(after, len(words)) for x in (_plain(t) for t in re.split(r"[\s-]+", words[i][1])) if x]
+    for k in range(len(flat) - len(want) + 1):
+        if all(flat[k + j][0] == want[j] for j in range(len(want))): return words[flat[k][1]][0] + off, flat[k][1]
+    return None, after
+
+def timed(paper, words, end):
+    """([{"a", "b", "shot", "do": [[second, who, deed, target, speed]]}], faults): every shot and deed of the paper in the film's own seconds. A shot ends where the next begins, the last one with the film."""
+    out, bad, base, i = [], [], 0.0, 0
+    for n, s in enumerate(paper.get("shots") or []):
+        if not isinstance(s, dict): bad.append(f"shot {n + 1}: it is no shot"); continue
+        first = i if not out else i + 1
+        t, j = _at(s.get("from", "+0" if not out else ""), base, words, first)
+        if t is None or (out and t <= base): bad.append(f"shot {n + 1}: its beginning '{s.get('from')}' is {'not in the text after the shot before' if t is None else 'not after the shot before'}"); continue
+        if re.match(r"^\s*[+-]", str(s.get("from", "+0"))): j = next((k for k in range(i, len(words)) if words[k][0] >= t), len(words)) - (1 if out else 0)
+        base, i = (0.0 if not out else t), max(j, 0); out.append({"n": n, "a": base, "b": end, "shot": s, "do": [], "i": next((k for k in range(len(words)) if words[k][0] >= base - .05), len(words))})
+        if len(out) > 1: out[-2]["b"] = base
+    for q in out:
+        for who, d in (q["shot"].get("who") or {}).items() if isinstance(q["shot"].get("who"), dict) else ():
+            for x in (d or {}).get("do") or [] if isinstance(d, dict) else []:
+                x = list(x) if isinstance(x, (list, tuple)) else [x]; t, _ = _at(x[1] if len(x) > 1 and x[1] != "" else "+0", q["a"], words, q["i"])
+                if t is None: bad.append(f"shot {q['n'] + 1}: {who}: the words '{x[1]}' of {x[0]} are not in the text"); continue
+                q["do"].append([round(t, 3), str(who), str(x[0]), str(x[2]) if len(x) > 2 else "", str(x[3]) if len(x) > 3 else "normal"])
+        for th, x in (q["shot"].get("things") or {}).items() if isinstance(q["shot"].get("things"), dict) else ():      # what a thing does by itself
+            for x in (x if isinstance(x, list) and x and isinstance(x[0], (list, tuple)) else [x]):
+                x = list(x) if isinstance(x, (list, tuple)) else [x]; t, _ = _at(x[1] if len(x) > 1 and x[1] != "" else "+0", q["a"], words, q["i"])
+                if t is None: bad.append(f"shot {q['n'] + 1}: {th}: the words '{x[1]}' of {x[0]} are not in the text"); continue
+                q["do"].append([round(t, 3), str(th), str(x[0]), str(x[2]) if len(x) > 2 else "", ""])
+    if not out: bad.append("it has no shots")
+    return out, bad
+
+def _groups(paper): return {str(k): [str(x) for x in v] for k, v in (paper.get("groups") or {}).items() if isinstance(v, (list, tuple))}
+
+def check(paper, words, end):
+    """[what is wrong, in plain words]: its own times, the kit's names, and the kit's own checker where it lies (stage3d/check.py PAPER WORDS: every line it prints is a fault, when it ends red). [] = it may be drawn."""
+    if paper.get("scene"): return [] if re.fullmatch(r"[a-z0-9_]{1,40}", str(paper["scene"])) and os.path.isfile(os.path.join(HERE, f"scene_{paper['scene']}.js")) else [f"there is no scene {str(paper['scene'])[:40]}"]
+    shots, bad = timed(paper, words, end)
+    with open(os.path.join(HERE, "lists.json"), encoding="utf-8") as f: L = json.load(f)
+    known = lambda k: set(L.get(k) or ()); people = {str(k) for k in paper.get("cast") or {}} | set(_groups(paper))
+    for q in shots:
+        if (pl := q["shot"].get("in")) and known("places") and pl not in known("places"): bad.append(f"shot {q['n'] + 1}: there is no place {pl}")
+        for who, d in (q["shot"].get("who") or {}).items() if isinstance(q["shot"].get("who"), dict) else ():
+            if who not in people: bad.append(f"shot {q['n'] + 1}: {who} is not in the cast")
+            if isinstance(d, dict) and d.get("face") and known("faces") and d["face"] not in known("faces"): bad.append(f"shot {q['n'] + 1}: there is no face {d['face']}")
+        for _t, who, deed, _to, _s in q["do"]:
+            if who in (paper.get("things") or {}): continue      # a thing's own deed: the kit's checker knows them
+            if known("deeds") and deed not in known("deeds"): bad.append(f"shot {q['n'] + 1}: {who}: there is no deed {deed}")
+    if paper.get("place") and known("places") and paper["place"] not in known("places"): bad.append(f"there is no place {paper['place']}")
+    if os.path.isfile(own := os.path.join(HERE, "check.py")) and not bad:
+        with tempfile.TemporaryDirectory(prefix="kit_") as d:
+            a, b = os.path.join(d, "paper.json"), os.path.join(d, "words.json"); _dump(a, paper); _dump(b, words)
+            r = subprocess.run([sys.executable, own, a, b], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, cwd=HERE)
+            if r.returncode: bad += [re.sub(r"^MEND\s+", "", x.strip()) for x in ((r.stdout or "") or (r.stderr or "")).splitlines() if x.strip() and not re.match(r"note |\d+ to mend", x.strip())][:60] or ["its checker said no"]
+    return bad
+
+def _dump(path, d):
+    with open(path, "w", encoding="utf-8", newline="\n") as f: json.dump(d, f)
+
+
+# ------------------------------------------------------------------ the paper is written
+class _Purse:
+    """The film's money stop for the kit's asks, which comicwrite's price table does not hold (stagewrite._Small's way): refused before the ask where the film has no room."""
+    def __init__(self, p, inr):
+        from whatifs import paintfilm as PF
+        self.p, self.inr = PF._purse(p, "pictures"), inr; self.ep = self.p.ep; self.film = p
+
+    def call(self, ask, step, system, prompt, role=None):
+        from whatifs import comicwrite as CW
+        p = self.p; role = role or ASK_ROLE; mt = CW.sized(role, self.inr, system, prompt); need = CW.most(role, system, prompt, mt); had = float(p.spent(p.ep) or 0)
+        if had + need + p.keep > p.stop: raise CW.Held(f"money: Rs {had:.0f} spent + Rs {need:.0f} at most for {step} + Rs {p.keep:.0f} kept is over Rs {p.stop:.0f}")
+        p.usual += CW.price(role, (CW._in(system, prompt), mt)); p.top += need
+        return ask(role, prompt, system=system, max_tokens=mt, episode=p.ep, step=step)
+
+ORDER = """STEP: THE 3D PAPER. You are the director. The story is spoken already and no word of it changes. You decide what is SEEN in every second: a film that is acted and shot like a film for grown-ups, told by deeds, faces and the
+camera. Something begins at every shot; a wonder is seen happening; nobody stands and talks. Only the names of the lists below exist. Answer ONLY with the paper as JSON, all shots from the first word to the last.
+
+"""
+MEND = """STEP: THE 3D PAPER, MENDED. Some shots of the paper are not right; each is named with what is wrong. Write those shots again, whole, by the same rules and names, fitting to the shots before and behind them. Answer ONLY with this JSON:
+{"shots": {"the shot's number": {the shot}}}
+
+"""
+def _rules():
+    with open(os.path.join(HERE, "PAPER.md"), encoding="utf-8") as f: return f.read().split("\n## 4.", 1)[0]
+
+def _names():
+    """The kit's names for the writer: its checker's own short list for every place, else the lists as they lie."""
+    with open(os.path.join(HERE, "lists.json"), encoding="utf-8") as f: L = json.load(f)
+    own, out = os.path.join(HERE, "check.py"), []
+    for pl in L.get("places") or () if os.path.isfile(own) else ():
+        r = subprocess.run([sys.executable, own, "--names", str(pl)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, cwd=HERE)
+        if r.returncode == 0 and r.stdout.strip(): out.append(f"PLACE {pl}\n{r.stdout.strip()}")
+    return "\n\n".join(out) or json.dumps(L)
+
+def _told(script, v):
+    """The story with its seconds, one line of the voice a line, and what the writer wants seen there."""
+    clock, out = v["clock"], []; W = clock.get("words") or []
+    for i, l in enumerate(script.get("lines") or []):
+        c = (clock.get("lines") or [])[i] if i < len(clock.get("lines") or []) else None; t = float(W[int(c["first"])]["t0"]) if c and int(c["first"]) < len(W) else 0.0
+        out.append(f"{t:.1f} | {l.get('say')}" + (f" [seen: {str(l['seen'])[:160]}]" if l.get("seen") else ""))
+    return "\n".join(out)
+
+def _read_paper(d):
+    if not isinstance(d, dict) or not isinstance(d.get("shots"), list) or not d["shots"]: raise ValueError("it is no paper with shots")
+    return d
+
+def _mended(paper, d):
+    got = d.get("shots") if isinstance(d, dict) else None
+    if not isinstance(got, dict) or not got: raise ValueError("it names no shot")
+    new = dict(paper, shots=list(paper["shots"]))
+    for k, s in got.items():
+        if not str(k).isdigit() or not 1 <= int(k) <= len(new["shots"]) or not isinstance(s, dict): raise ValueError(f"there is no shot {str(k)[:20]}")
+        new["shots"][int(k) - 1] = s
+    return new
+
+def _ask_mend(p, script, v, paper, bad, ask):
+    from whatifs import comicwrite as CW
+    ns = sorted({int(m.group(1)) for x in bad if (m := re.match(r"shot (\d+)", x))})
+    near = sorted({k for n in ns for k in (n - 1, n, n + 1) if 1 <= k <= len(paper["shots"])}) or list(range(1, len(paper["shots"]) + 1))
+    prompt = "WHAT IS WRONG\n" + "\n".join(bad[:60]) + "\n\nTHE HEAD\n" + json.dumps({k: x for k, x in paper.items() if k != "shots"}) + "\n\nTHE SHOTS\n" + "\n".join(f"{k}: {json.dumps(paper['shots'][k - 1])}" for k in near) + "\n\nTHE STORY\n" + _told(script, v)
+    return CW.ask_read(_Purse(p, MEND_INR), ask, "kit_paper_mend", MEND + _rules() + "\n\n" + _names(), prompt, lambda d: _mended(paper, d), role=ASK_ROLE)
+
+def _written(p, script, v, wd, ask=None):
+    """The paper by the film's own writer: asked once and kept at once, so a killed job does not pay it twice; what the checker names is mended once. Raises when it still may not be drawn."""
+    from whatifs import comicwrite as CW, setfilm as SF
+    ask = ask or CW._door; words, end, f = words_of(v), float(v["seconds"]), os.path.join(wd, "kitpaper.json")
+    if "kitpaper" in SF._rows(p): SF._back(p, wd, "kitpaper")
+    if os.path.isfile(f):
+        with open(f, encoding="utf-8") as h: paper = json.load(h)
+    else:
+        paper = CW.ask_read(_Purse(p, ASK_INR), ask, "kit_paper", ORDER + _rules() + "\n\nTHE NAMES\n" + _names(), "THE STORY (second | words)\n" + _told(script, v), _read_paper, role=ASK_ROLE)
+        _dump(f, paper); SF._store(p, "kitpaper", wd, ["kitpaper.json"])
+    if bad := check(paper, words, end):
+        log(f"comic film {p['id']}: its 3D paper is mended once: {len(bad)} faults: {scrub('; '.join(bad[:3]))[:200]}", "INFO", p["id"])
+        paper = _ask_mend(p, script, v, paper, bad, ask); _dump(f, paper); SF._store(p, "kitpaper", wd, ["kitpaper.json"])
+        if bad := check(paper, words, end): raise RuntimeError(f"its paper still has {len(bad)} faults: {'; '.join(bad[:3])[:300]}")
+    return paper
+
+def take(p, script, v, wd, ask=None):
+    """Is this film the kit's? Asked once, after its voice, in the place of the painted plan: its paper brought or written, checked, and laid in the script. False = the painted road, as ever (said in one log line)."""
+    if is_kit(script): return True
+    if not wanted(p, script): return False
+    from whatifs import comicwrite as CW, models as M
+    from whatifs.core import GoogleSignInDead
+    try:
+        paper = _desk_paper(p, script)
+        if paper is None: paper = _written(p, script, v, wd, ask)
+        elif bad := check(paper, words_of(v), float(v["seconds"])): raise RuntimeError(f"the desk's paper has {len(bad)} faults: {'; '.join(bad[:3])[:300]}")
+    except (GoogleSignInDead, M.BatchLater, CW.Away): raise
+    except Exception as x:
+        back(p, script, scrub(x)[:300]); return False
+    script["drawer_was"] = script.get("drawer"); script["drawer"] = DRAWER; script["kit3d"] = paper; return True
+
+def back(p, script, why):
+    """THE WAY BACK: this film is painted, as ever. Said in one log line and on the film's record."""
+    log(f"comic film {p['id']}: the 3D road is left: {why}: it is painted", "WARN", p["id"])
+    if script.get("drawer") == DRAWER: script["drawer"] = script.pop("drawer_was", None) or "stage"
+    script["kit3d"] = None; p["kit3d_back"] = str(why)[:300]
+
+
+# ------------------------------------------------------------------ the pieces and their names
+def kit_mark():
+    """What draws: every file of the kit that makes a picture. A change in it draws anew."""
+    h = hashlib.md5()
+    for n in sorted(os.listdir(HERE)):
+        if n.endswith((".js", ".mjs", ".html")):
+            with open(os.path.join(HERE, n), "rb") as f: h.update(n.encode() + b"\0" + f.read().replace(b"\r\n", b"\n") + b"\0")
+    return h.hexdigest()[:12]
+
+def _before(shots, k, paper):
+    """Where everybody and everything of a piece comes from: for each one seen in it, what the shots since his last given spot said of him."""
+    G = _groups(paper); flat = lambda names: {x for n in names for x in G.get(n, [n])}
+    seen = set().union(*[flat((q["shot"].get("who") or {}).keys()) for q in shots[k["from"]:k["to"]]]) if k["to"] > k["from"] else set(); out = {}
+    for q in reversed(shots[:k["from"]]):
+        for who, d in (q["shot"].get("who") or {}).items() if isinstance(q["shot"].get("who"), dict) else ():
+            for x in G.get(who, [who]):
+                if x in seen and not any(isinstance(z[1], dict) and "at" in z[1] for z in out.get(x, [])): out.setdefault(x, []).append([round(q["a"], 3), d, [y for y in q["do"] if y[1] == who]])
+    return {"who": out, "things": [[round(q["a"], 3), q["shot"]["things"]] for q in shots[:k["from"]] if q["shot"].get("things")], "in": next((q["shot"]["in"] for q in reversed(shots[:k["from"]]) if q["shot"].get("in")), "")}
+
+def pieces(script, v, size=SIZE):
+    """[{"from", "to", "frames", "name"}]: the film in runs of whole shots of about PIECE_S, in pictures of the film; a scene typed by hand is cut by the seconds alone."""
+    paper, words, end = script["kit3d"], words_of(v), float(v["seconds"]); last = int(round(end * FPS)); mark = kit_mark(); runs = []
+    if paper.get("scene"):
+        shots = []; step = int(PIECE_S * FPS); runs = [{"from": a, "to": min(a + step, last)} for a in range(0, last, step)]
+        if len(runs) > 1 and runs[-1]["to"] - runs[-1]["from"] < step // 3: runs[-2]["to"] = last; del runs[-1]
+    else:
+        shots, _bad = timed(paper, words, end)
+        for n, q in enumerate(shots):
+            a, b = int(round(q["a"] * FPS)), last if n == len(shots) - 1 else int(round(q["b"] * FPS))
+            if runs and runs[-1]["to"] - runs[-1]["from"] + b - a <= PIECE_S * FPS: runs[-1]["to"] = b; runs[-1]["s"]["to"] = n + 1
+            else: runs.append({"from": a, "to": b, "s": {"from": n, "to": n + 1}})
+    out = []
+    for i, r in enumerate(runs):
+        what = {"head": {k: x for k, x in paper.items() if k != "shots"}, "run": [r["from"], r["to"]], "size": list(size), "fps": FPS, "kit": mark}
+        if "s" in r:
+            a, b = r["from"] / FPS, r["to"] / FPS
+            what.update(shots=[[round(q["a"], 3), round(q["b"], 3), q["shot"], q["do"]] for q in shots[r["s"]["from"]:r["s"]["to"]]], before=_before(shots, r["s"], paper), words=[w for w in words if a - 1 <= w[0] < b + 1])
+        out.append({"from": r["from"], "to": r["to"], "frames": r["to"] - r["from"], "name": f"kscene{i:03d}_" + hashlib.md5(json.dumps(what, sort_keys=True).encode()).hexdigest()[:12] + ".mp4"})
+    return out
+
+def shares(segs, n=MACHINES):
+    """[the pieces of machine 0, ...]: the longest first, each to the machine with the fewest pictures so far; the same on every machine."""
+    load, whose = [0] * n, [[] for _ in range(n)]
+    for i in sorted(range(len(segs)), key=lambda i: (-segs[i]["frames"], i)): m = load.index(min(load)); load[m] += segs[i]["frames"]; whose[m].append(i)
+    return whose
+
+def _missing(p, segs):
+    from whatifs import setfilm as SF
+    kept = {k: json.loads(r.get("json") or "{}").get("file") for k, r in SF._rows(p).items() if k.startswith("kscene")}
+    return [i for i, s in enumerate(segs) if kept.get(WHAT.format(i)) != s["name"]]
+
+
+# ------------------------------------------------------------------ the drawing
+def run_draw(paper, words, out, a, b, size=SIZE, procs=BROWSERS, limit=5000, more=()):
+    """Pictures a to b of the film into the folder out, by the kit's draw.mjs; its last line says how it went."""
+    from whatifs import comicstage as CG
+    CG.ready(); os.makedirs(out, exist_ok=True)
+    f, w = os.path.join(out, "paper.json"), os.path.join(out, "words.json"); _dump(f, paper); _dump(w, words)
+    cmd = ["node", os.path.join(HERE, "draw.mjs"), f"out={out}", f"from={a}", f"to={b}", f"procs={procs}", f"limit={limit}", f"w={size[0]}", f"h={size[1]}", f"scene={'scene_' + paper['scene'] if paper.get('scene') else PLAYER}", f"paper={f}", f"words={w}", *more]
+    try: r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=limit + 120)
+    except subprocess.TimeoutExpired: raise CG.NotDrawn(f"the 3D drawer did not end within {limit + 120} seconds")
+    lines = [x for x in (r.stdout or "").splitlines() if x.strip()]
+    try: got = json.loads(lines[-1]); missing = int(got["missing"])
+    except (IndexError, KeyError, TypeError, ValueError): raise CG.NotDrawn(f"the 3D drawer gave no report: {((r.stderr or '').strip() or (lines[-1] if lines else 'it said nothing'))[-600:]}")
+    if missing: raise CG.NotDrawn(f"{missing} pictures are missing: {got.get('why') or 'no reason given'}")
+    if dark := _black(out, a, b): raise CG.NotDrawn(f"{dark} black pictures")
+    return got
+
+def _black(out, a, b):
+    """How many of the pictures are black from edge to edge (a browser that lost its card gives such ones): every tenth is read, all of them once one is."""
+    from PIL import Image
+    def dark(n):
+        with Image.open(os.path.join(out, f"f{n:05d}.jpg")) as im: return im.convert("L").resize((16, 9)).getextrema()[1] < 6
+    return sum(dark(n) for n in range(a, b)) if any(dark(n) for n in range(a, b, 10)) else 0
+
+def draw(paper, words, a, b, path, size=SIZE):
+    """Pictures a to b as one silent film in the one shape all film pieces have, written beside and then put in its place."""
+    from whatifs import comicstage as CG
+    d = tempfile.mkdtemp(prefix="kit3d_"); part = path + ".part.mp4"; upright = size[1] > size[0]
+    try:
+        got = run_draw(paper, words, d, a, b, size=size, more=("up=1",) if upright else ())
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-start_number", str(a), "-i", os.path.join(d, "f%05d.jpg"), "-frames:v", str(b - a), *CG.code_words(FPS, size), part], check=True, timeout=1800)
+        os.replace(part, path)
+        return got
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+        if os.path.exists(part): os.remove(part)
+
+def _size():
+    from whatifs import machine_time as MT
+    return SMALL if MT.repo_public() is False else SIZE      # once the machines' minutes are counted it is drawn smaller and enlarged, as the stage is
+
+def part(film, k, now=None):
+    """Machine k's share (kit3d.yml): its pieces that are not kept yet, the longest first, each kept at once. One that fails is named and the next is drawn: the film's own job asks again."""
+    from whatifs import comicstage as CG, setfilm as SF, stagejob as SJ
+    now = now or now_utc(); p, why = SJ._film(film, now)
+    if not p: log(f"kit3d: nothing is drawn: {why}"); return {"ok": False, "why": why}
+    wd = os.path.join(WORK, f"{p['id']}_kit{k}"); _rows, v, script = _load(p, wd)
+    if not is_kit(script): return {"ok": False, "why": "it is no film of the 3D kit"}
+    segs = pieces(script, v); left = set(_missing(p, segs)); d = os.path.join(wd, "silent.mp4.scenes"); os.makedirs(d, exist_ok=True); made, bad = 0, []
+    for i in shares(segs)[k] if 0 <= k < MACHINES else ():
+        if i not in left: continue
+        s = segs[i]
+        try: got = draw(closed(script["kit3d"], v), words_of(v), s["from"], s["to"], os.path.join(d, s["name"]), size=_size())
+        except (CG.NotDrawn, subprocess.SubprocessError) as x: bad.append(i); log(f"kit3d: {p['id']} piece {i}: {scrub(x)[:300]}", "WARN", p["id"]); continue
+        SF._store(p, WHAT.format(i), wd, [os.path.join("silent.mp4.scenes", s["name"])], {"file": s["name"]}); made += 1
+        log(f"kit3d: {p['id']} piece {i}: {s['frames']} pictures, {got.get('a_picture')} s each, {got.get('restarts')} restarts", "INFO", p["id"])
+    log(f"kit3d: {p['id']} machine {k}: {made} pieces drawn, {len(bad)} failed", "INFO", p["id"]); return {"ok": not bad, "made": made, "failed": bad}
+
+def closed(paper, v):
+    """The paper with its last shot ending with the film, as the player needs it."""
+    if paper.get("scene") or not paper.get("shots"): return paper
+    shots, _ = timed(paper, words_of(v), float(v["seconds"])); new = dict(paper, shots=list(paper["shots"]))
+    if shots: new["shots"][-1] = dict(new["shots"][-1], to=f"+{max(0.1, float(v['seconds']) - shots[-1]['a']):.2f}")
+    return new
+
+def _load(p, wd):
+    from whatifs import stagejob as SJ
+    rows, clock, script = SJ._load(p, wd)
+    with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f: v = json.load(f)
+    return rows, v, script
+
+
+# ------------------------------------------------------------------ the film's own job: asked, waited for, joined
+def _ask(p, script, wd, left, now):
+    """The machines are asked for what is missing; it always ends in Waits."""
+    from whatifs import builds as BLD, machine_time as MT, setfilm as SF, stagejob as SJ
+    r = MT.reading(now)
+    if MT.repo_public() is False and r["fresh"] and r["used"] <= r["limit"] + 0.5 and r["left"] - JOB_USD < r["reserve"]: _give_up(p, script, wd, f"USD {r['left']:.2f} of machine time is left this month and the clock needs USD {r['reserve']:.2f}")
+    if not BLD.dispatch(FLOW, {"film": p["id"]}): raise SF.Waits("the 3D machines did not start: the next job asks again")
+    p.update(kit_drawing=iso(now), kit_draws=int(p.get("kit_draws") or 0) + 1); SJ._keep(p); raise SF.Waits(f"its 3D pictures are being drawn: {len(left)} pieces")
+
+def _give_up(p, script, wd, why):
+    """The kit did not bring the film: it is painted by its next job, its story, voice and place in the queue untouched."""
+    from whatifs import setfilm as SF, stagejob as SJ
+    back(p, script, why); script.pop("pictures", None); p.update(kit_drawing=None, kit_draws=0)
+    _dump(os.path.join(wd, "script.json"), script); SF._store(p, "script", wd, ["script.json"]); SJ._keep(p); raise SF.Waits(f"its 3D pictures did not come ({why}): it is painted from its next job on")
+
+def scenes(p, script, v, wd, now=None):
+    """The film without sound, joined from its pieces, or Waits while the machines draw them; asked again when WAIT_H brought no end; after STARTS the painted road takes it."""
+    from whatifs import comicstage as CG, filefix as FIX, setfilm as SF, stagejob as SJ
+    now = now or now_utc(); segs = pieces(script, v); left = _missing(p, segs); d = os.path.join(wd, "silent.mp4.scenes"); rnd = f"{int(p.get('rounds') or 0)}.{int(p.get('again') or 0)}.{hashlib.md5(''.join(s['name'] for s in segs).encode()).hexdigest()[:8]}"
+    if left:
+        if p.get("kit_round") != rnd: p.update(kit_round=rnd, kit_draws=0, kit_drawing=None)
+        out, draws = parse_iso(p.get("kit_drawing")), int(p.get("kit_draws") or 0)
+        if out and now - out < dt.timedelta(hours=LAST_H if draws >= STARTS else WAIT_H): raise SF.Waits(f"its 3D pictures are being drawn: {len(left)} pieces are still to come")
+        if draws >= STARTS: _give_up(p, script, wd, f"{STARTS} starts of the machines left {len(left)} of {len(segs)} pieces missing")
+        _ask(p, script, wd, left, now)
+    os.makedirs(d, exist_ok=True)
+    for i, s in enumerate(segs):
+        if not os.path.isfile(os.path.join(d, s["name"])): SF._back(p, wd, WHAT.format(i))
+    p.update(kit_drawing=None); paths = [os.path.join(d, s["name"]) for s in segs]; out = os.path.join(wd, "silent.mp4"); lst = out + ".list.txt"
+    for s, x in zip(segs, paths):
+        w, h, n = SJ._shape(x)
+        if n != s["frames"] or (w, h) != SIZE: SF.SPL._row(SF.MADE, f"{p['id']}|{s['name'][:9]}", json="{}"); os.remove(x); raise SF.Waits(f"a piece came home wrong ({n} pictures of {s['frames']}, {w} x {h}): it is drawn again")
+    with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write(CG.joined_list(paths))
+    try: FIX.join(paths, out, lst)
+    finally: os.remove(lst)
+    return out
+
+def done(film, now=None):
+    """After the last machine: every piece there = the film's own job is started at once; what is missing is asked for again at once, as long as a start is left."""
+    from whatifs import setfilm as SF, stagejob as SJ
+    now = now or now_utc(); p, why = SJ._film(film, now)
+    if not p: log(f"kit3d: {why}"); return False
+    wd = os.path.join(WORK, f"{p['id']}_kitdone"); _rows, v, script = _load(p, wd)
+    if not is_kit(script): return False
+    segs = pieces(script, v); left = _missing(p, segs)
+    if not left: return SJ._go_on(p)
+    log(f"kit3d: {p['id']}: {len(left)} of {len(segs)} pieces are missing", "WARN", p["id"])
+    if int(p.get("kit_draws") or 0) < STARTS:
+        try: _ask(p, script, wd, left, now)
+        except SF.Waits as x: log(f"kit3d: {p['id']}: {x}", "INFO", p["id"])
+        return False
+    return SJ._go_on(p)      # the film's own job takes the way back (scenes)
+
+
+# ------------------------------------------------------------------ its sound, as comicfilm.bed asks a painted film's (hits, huge, strikes, breaths)
+def cues(script, v):
+    """[[second, deed, who or what, x, z, speed]] of every deed of the paper, a thing's own as "boat.slide": the plain list, without places."""
+    if script["kit3d"].get("scene"): return []
+    kind = {k: str((d or {}).get("is") or k) for k, d in (script["kit3d"].get("things") or {}).items() if isinstance(d, dict) or d is None}
+    return sorted(([t, f"{kind[who]}.{deed}" if who in kind else deed, who, None, None, s or "normal"] for q in timed(script["kit3d"], words_of(v), float(v["seconds"]))[0] for t, who, deed, _to, s in q["do"]), key=lambda c: c[0])
+
+def _walked(script, v):
+    """What the kit's own walk of the paper in numbers says (stage3d/walk.mjs, nothing is drawn): every deed with its place, and where the camera stands in each shot: from that come side and distance. Where the walk fails: the plain list."""
+    paper, words = closed(script["kit3d"], v), words_of(v)
+    try:
+        with tempfile.TemporaryDirectory(prefix="kit_") as d:
+            f = [os.path.join(d, n) for n in ("paper.json", "words.json", "cues.json")]; _dump(f[0], paper); _dump(f[1], words)
+            subprocess.run(["node", os.path.join(HERE, "walk.mjs"), *f], capture_output=True, check=True, timeout=900)
+            with open(f[2], encoding="utf-8") as h: return json.load(h)
+    except Exception as x:
+        log(f"kit3d: the paper was not walked for its sounds ({type(x).__name__}): they lie in the middle", "WARN")
+        return {"seconds": float(v["seconds"]), "cues": cues(script, v), "shots": [{"a": q["a"], "b": q["b"], "in": str(q["shot"].get("in") or paper.get("place") or "")} for q in timed(paper, words, float(v["seconds"]))[0]]}
+
+def _prog(name):
+    """One of the kit's own sound programs (stage3d/sounds.py, sound_paper.py), or None while it is not there."""
+    f = os.path.join(HERE, name + ".py")
+    if not os.path.isfile(f): return None
+    spec = importlib.util.spec_from_file_location("kit3d_" + name, f); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+
+_MADE = {}      # the sounds of the film in hand: its mix may be made twice, they only once
+def own_sounds(path, script, v, spoken):
+    """The kit's own sounds (steps, cloth, steel, the shot) laid over the finished mix at `path`, against the narrator in it and at least 16 dB under each of his words (stage3d/sounds.py). Returns [[second, name]]. A program that fails is one log line, never a film."""
+    import numpy as np, soundfile as sf
+    from whatifs import voiceheard as VH
+    if script["kit3d"].get("scene"): return []
+    try:
+        m, sp = _prog("sounds"), _prog("sound_paper")
+        if m is None or sp is None: return []
+        with open(os.path.join(HERE, "lists.json"), encoding="utf-8") as f: lists = json.load(f)
+        y, r = sf.read(path, dtype="float64", always_2d=True); n = len(y); va = VH._voice_array(spoken, r); va = np.pad(va, (0, max(0, n - len(va))))[:n]
+        g = VH._voice_gain(VH._mono(y), va, VH.spans_of(v["units"]), r)
+        if g <= 0: raise ValueError("the narrator is not found in the mix")
+        key = hashlib.sha256(json.dumps([script["kit3d"], words_of(v), n / r], sort_keys=True).encode()).hexdigest()
+        if key not in _MADE: c = sp.convert(_walked(script, v), lists); _MADE.clear(); _MADE[key] = m.film(c["cues"], c["stretches"], n / r)
+        wind, deeds, names, dumb = _MADE[key]; N = len(deeds)
+        at = lambda x, have, want: x if have == want else np.interp(np.arange(int(round(len(x) * want / have))) * have / want, np.arange(len(x)), x)
+        voice = (at(va * g, r, m.SR)[:N]).astype(np.float32); voice = np.pad(voice, (0, N - len(voice)))
+        mix, _rep = m.lay(voice, np.zeros_like(wind), deeds)      # the place's air is laid by the pipeline's own rooms (bed)
+        own = np.stack([at((mix[:, k] - voice).astype(np.float64), m.SR, r) for k in (0, 1)], 1)[:n]; own = np.pad(own, ((0, n - len(own)), (0, 0)))
+        sf.write(path, np.clip((y if y.shape[1] == 2 else y.repeat(2, 1)) + own, -1, 1).astype(np.float32), r, subtype=sf.info(path).subtype)
+        if dumb: log(f"kit3d: no sound for {', '.join(map(str, dumb))[:200]}", "WARN")
+        return [[t, name] for t, name, _g in names]
+    except Exception as x: log(f"kit3d: its own sounds were not laid ({scrub(x)[:160]})", "WARN"); return []
+
+def hits(script, v=None): return []      # the recordings' blows: none; the kit makes its sounds itself (own_sounds)
+def breaths(script, v=None): return []
+def huge(script, v=None): return []
+def strikes(script, v=None): return []
+
+
+# ------------------------------------------------------------------ what the viewer or the check named
+def mend(p, script, ev, wd, ask=None):
+    """The shots under what was named (scene, row, line or second) are written again by the director with the viewer's words; only their pieces are drawn anew. No room, no answer or a worse paper: the film stands. Returns how many dB further the bed lies."""
+    from whatifs import comicwrite as CW, setfilm as SF
+    with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f: v = json.load(f)
+    paper, rows, clock = script["kit3d"], script.get("rows") or [], v["clock"]; W = clock.get("words") or []; bad, under = [], 0.0
+    shots = [] if paper.get("scene") else timed(paper, words_of(v), float(v["seconds"]))[0]
+    for m in (ev or {}).get("mend") or []:
+        if not isinstance(m, dict): continue
+        if m.get("down_db"): under = max(under, float(m["down_db"])); continue
+        t = m.get("second", m.get("t")); i = next((m[k] for k in ("row", "scene", "line") if isinstance(m.get(k), int)), None)
+        if not isinstance(t, (int, float)) and i is not None:
+            li = i if "row" not in m and "scene" not in m else (rows[i].get("line") if i < len(rows) and isinstance(rows[i], dict) else None)
+            L = clock.get("lines") or []; t = float(W[int(L[li]["first"])]["t0"]) if isinstance(li, int) and li < len(L) else None
+        q = next((q for q in shots if t is not None and q["a"] <= t < q["b"]), None)
+        if q: bad.append(f"shot {q['n'] + 1}: {str(m.get('why') or m.get('instead') or 'the viewer did not understand it')[:200]}")
+    bad = list(dict.fromkeys(bad))[:12]
+    if not bad: return under
+    try:
+        new = _ask_mend(p, script, v, paper, bad, ask or CW._door)
+        if worse := check(new, words_of(v), float(v["seconds"])): raise RuntimeError(f"the mended paper has faults: {worse[0]}")
+        script["kit3d"] = new; _dump(os.path.join(wd, "script.json"), script); SF._store(p, "script", wd, ["script.json"]); log(f"comic film {p['id']}: {len(bad)} 3D shots are written and drawn again", "INFO", p["id"])
+    except Exception as x:
+        from whatifs import models as M
+        from whatifs.core import GoogleSignInDead
+        if isinstance(x, (GoogleSignInDead, M.BatchLater, CW.Away)): raise
+        log(f"comic film {p['id']}: its 3D shots stand as they are ({scrub(x)[:200]})", "WARN", p["id"])
+    return under
+
+
+# ------------------------------------------------------------------ its covers and its Shorts
+NEAR = ("eyes", "face", "bust", "waist")
+def strong(script, v, n=2):
+    """The n seconds that make the best still: a near shot in which somebody does something, out of the first two thirds (no end is told), far from each other."""
+    end = float(v["seconds"])
+    if script["kit3d"].get("scene"): return [round(end * (k + 1) / (n + 1), 2) for k in range(n)]
+    def size(q): z = (q["shot"].get("cam") or {}).get("size") or ""; return str(z[-1] if isinstance(z, (list, tuple)) and z else z)
+    Q = sorted(timed(script["kit3d"], words_of(v), end)[0], key=lambda q: (q["a"] > end * .66, size(q) not in NEAR, -len(q["do"]), q["a"])); out = []
+    for q in Q:
+        t = round(min(q["b"] - .1, max([x[0] + .4 for x in q["do"]] or [(q["a"] + q["b"]) / 2])), 2)
+        if all(abs(t - x) > 15 for x in out): out.append(t)
+        if len(out) == n: return out
+    return (out + [round(end * (k + 1) / (n + 1), 2) for k in range(n)])[:n]
+
+def covers(p, script, wd, n=2):
+    """Stills of the finished film, without letters: only the way back behind the loud covers."""
+    from PIL import Image
+    with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f: v = json.load(f)
+    out = []
+    for k, t in enumerate(strong(script, v, n)):
+        path = os.path.join(wd, f"cover{k + 1}.jpg"); shot = path + ".png"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t:.3f}", "-i", os.path.join(wd, "film.mp4"), "-frames:v", "1", shot], check=True, timeout=300)
+        with Image.open(shot) as im: im.convert("RGB").resize((1280, 720), Image.LANCZOS).save(path, quality=92)
+        os.remove(shot); out.append(path)
+    return out
+
+def short(script, v, cuts, out):
+    """The Short's silent film: the same deeds staged anew for the phone (1080 x 1920, the page is told up=1), cut = [(from, to, seconds it fills)] of the film (scenecut.pieces); a cut that fills more holds its last picture."""
+    from whatifs import comicstage as CG, filefix as FIX
+    parts = []; lst = out + ".list.txt"
+    try:
+        for i, (a, b, fills) in enumerate(cuts):
+            a, b = int(round(a * FPS)), max(int(round(a * FPS)) + 1, int(round(b * FPS))); want = int(round(fills * FPS)); one = out + f".{i}.mp4"
+            b = min(b, a + want); draw(closed(script["kit3d"], v), words_of(v), a, b, one, size=UPRIGHT); parts.append(one)
+            if want > b - a:
+                held = one + ".held.mp4"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", one, *CG.code_words(FPS, UPRIGHT)[:1], f"tpad=stop_mode=clone:stop_duration={(want - b + a) / FPS + 1:.3f}," + CG.code_words(FPS, UPRIGHT)[1], "-frames:v", str(want), *CG.code_words(FPS, UPRIGHT)[2:], held], check=True, timeout=900); os.replace(held, one)
+        if len(parts) == 1: os.replace(parts[0], out); return out
+        with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write(CG.joined_list(parts))
+        FIX.join(parts, out, lst); return out
+    finally:
+        for x in parts + [lst]:
+            if os.path.exists(x): os.remove(x)

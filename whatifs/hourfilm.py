@@ -653,7 +653,7 @@ def _source(fid):
         if DR.away(e) or disk_full(e): raise
         raise Held(f"a film of it ({(row or {}).get('title') or fid}) could not be had: {scrub(e)[:120]}")
     from whatifs import paintfilm as PF
-    if not rec or not (rec.get("drawer") == "stage" or PF.is_painted(rec)): raise Held(f"a film of it ({row.get('title') or fid}) has no record of our stage or our painters")
+    if not rec or not (rec.get("drawer") in ("stage", "kit3d") or PF.is_painted(rec)): raise Held(f"a film of it ({row.get('title') or fid}) has no record of our stage or our painters")
     return {"row": row, "rec": rec, "path": path, "cut": min(cut_at(rec["lines"], rec["clock"]), float(_probe(path) or 0)), "times": CW.times(rec["clock"])[0]}
 
 def _build(p, wd, now):
