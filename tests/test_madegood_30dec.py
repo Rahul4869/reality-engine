@@ -451,10 +451,10 @@ def test_c_readers_who_cannot_be_read_change_nothing(tmp_path, stands):
     assert written(tmp_path, w)["lines"]
 
 
-def test_c_two_listeners_taste_does_not_throw_a_story_away(tmp_path, setting, stands):
+def test_c_a_listeners_taste_does_not_throw_a_story_away(tmp_path, setting, stands):
     from tests.test_storygate_30dec import YES, listened
-    got, steps_ = listened(tmp_path, setting, dict(YES, stay=False, why="I would go"), dict(YES, stay="false"))      # builder 2: only "nobody can follow it" twice lays a story aside
-    assert got and steps_.count("telling_reader") == 2
+    got, steps_ = listened(tmp_path, setting, dict(YES, stay=False, why="I would go"))
+    assert got and steps_.count("telling_reader") == 1      # 2 Jan 2027: one hearing
 
 
 def test_c_a_telling_a_little_over_the_longest_voice_goes_on(tmp_path, setting, monkeypatch):

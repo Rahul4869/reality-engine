@@ -158,8 +158,6 @@ WEAK_ASK = '"weak": null when THE STORY holds you as THE MEASURE does, else {"pl
 OPENS_ASK = '"opens": null, or when its first sentences promise another story than the one that follows {"place": "those sentences copied exactly", ' + COSTS + ', '
 EARLY_ASK = '"told_early": null, or when you knew before the last third how it ends {"place": "the ONE place after which you knew, copied exactly", ' + COSTS + ', '
 PULL_ASK = '"pull": 0 to 10, how badly you must hear the next one (10 = as at the best place of THE MEASURE, 5 = you would look at your messages), '
-WAYS_ASK = 'In some places the story goes two ways, {PLACE 1. A: ... B: ...}. Take at each the way that holds you more and hear all the rest with it; every other answer is about the story with the ways you took.\n'
-WAYS_FIELD = ', "ways": [{"place": 1, "take": "A" or "B", or "same" when you feel no difference}, one for each place]}'
 ME_SAID = "Here it stopped being the listener's own story: {} Tell it so that he does it, wants it or loses it himself."
 def _stretch_no(v): v = str(v if v is not None else "").strip().strip("[]"); return int(v) if v.isdigit() and int(v) else None
 def _read_reader(d): return dict({k: _unmarked(d.get(k)) for k in ("stop", "why", "know")}, **{k: _stretch_no(d[k]) for k in ("promise", "turn") if k in d}, **{k: str(d[k]).strip().lower() not in ("false", "no") for k in ("clear", "stay") if k in d}, **({"kids": _unmarked(d["kids"])} if "kids" in d else {}), **({"stretches": _read_stretches(d["stretches"])} if isinstance(d.get("stretches"), list) else {}), **_read_beside(d))
@@ -172,7 +170,6 @@ def _read_beside(d):
     if isinstance(w := d.get("weak"), dict): out["weak"] = {"place": _unmarked(w.get("place")), "why": _unmarked(w.get("why"))[:200], "felt": bool(cost(w)) if "costs" in w else yes(w.get("felt"))}; costs.update({"weak": cost(w)} if cost(w) else {})
     if costs: out["costs"] = costs
     if isinstance(d.get("stretches"), list) and (pulls := {str(int(x["n"])): p for x in d["stretches"] if isinstance(x, dict) and str(x.get("n") or "").strip().isdigit() and (p := _pull(x)) is not None}): out["pulls"] = pulls
-    if isinstance(d.get("ways"), list): out["ways"] = {str(x["place"]).strip(): str(x.get("take") or "").strip().upper() for x in d["ways"] if isinstance(x, dict) and str(x.get("place") or "").strip().isdigit()}
     return out
 def _noes(read): return [k for k in ("clear", "stay") if isinstance(read, dict) and read.get(k) is False]
 def _late(read): return isinstance(read, dict) and "promise" in read and read["promise"] != 1
@@ -246,54 +243,6 @@ def _one_free(got, named, free):
     """The answer with the named stretches and at most one of the free ones."""
     new = (got or {}).get("stretches") or {}; k = next((k for k in new if k in free and k not in named), None)
     return set(named) | ({k} if k else set())
-
-def _segments(old, new):
-    """[(as it was, as it is now)] sentence by sentence; what did not change stands on both sides, and two changes with one short sentence between them are one place."""
-    import difflib
-    cut = lambda t: re.split(r"(?<=[.!?\"'])\s+", " ".join(t.split())); a, b = cut(old), cut(new); out = []
-    for what, i, j, k, m in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
-        was, now = " ".join(a[i:j]), " ".join(b[k:m])
-        if what != "equal" and len(out) > 1 and out[-1][0] == out[-1][1] and len(out[-1][0].split()) <= 12 and out[-2][0] != out[-2][1]: x = out.pop(); y = out.pop(); was, now = (" ".join(t for t in (y[n], x[n], z) if t) for n, z in enumerate((was, now)))
-        out.append((was, now))
-    return out
-
-def _way_letters(old, new): return "AB" if int(hashlib.sha1(f"{old}|{new}".encode()).hexdigest(), 16) % 2 else "BA"      # (the old one's letter, the new one's): mixed, and the same again for a job that comes back
-
-def _two_ways(old, new):
-    """(the story whole with both ways of each changed place, how many places), marked in the stretches of the new one; ("", 0) where nothing changed."""
-    segs = _segments(old, new); starts, at = [], 0
-    for p in _stretches(new): starts.append(at); at += len(p.split())
-    out, n, at, k = [], 0, 0, 0
-    def mark(upto):
-        nonlocal k; was = k
-        while k < len(starts) and starts[k] <= upto: k += 1
-        return f"\n[{k}]" if k > was else ""
-    for was, now in segs:
-        if was != now:
-            n += 1; a, b = _way_letters(was, now); ways = {a: was, b: now}; out.append(mark(at) + f" {{PLACE {n}. A: {ways['A'] or '(nothing is said here)'} B: {ways['B'] or '(nothing is said here)'}}}"); at += len(now.split()); continue
-        words = now.split(); i = 0
-        while i < len(words):
-            head = mark(at); stop = min(len(words), i + (starts[k] - at if k < len(starts) else len(words))); out.append(head + " " + " ".join(words[i:stop])); at += stop - i; i = stop
-    return (" ".join(" ".join(out).split(" ")).strip(), n) if n else ("", 0)
-
-def _taken_ways(old, new, ways, tie_old=False):
-    """(the story with the way he took at each place, how many he kept as they were, how many he did not answer). No difference = the one told anew, for it answers something a listener said; tie_old: a story that came ready keeps its own words then."""
-    out, n, kept, mute = [], 0, 0, 0
-    for was, now in _segments(old, new):
-        if was == now: out.append(now); continue
-        n += 1; a, b = _way_letters(was, now); said = (ways or {}).get(str(n), ""); old_ = said == a or said not in (a, b) and tie_old; kept += old_; mute += said not in ("A", "B", "SAME"); out.append(was if old_ else now)
-    return " ".join(" ".join(out).split()), kept, mute
-
-def _same_place(read, was, now):
-    """His stretch numbers, given on `was`, as the numbers of the same places in `now`."""
-    if was == now or not isinstance(read, dict): return read
-    a, b = _stretches(was), _stretches(now); ends, at = [], 0; total = len(was.split()); there = len(now.split())
-    for p in b: at += len(p.split()); ends.append(at / max(1, there))
-    def to(k):
-        k = int(k)
-        if not 1 <= k <= len(a): return k
-        mid = (sum(len(p.split()) for p in a[:k - 1]) + len(a[k - 1].split()) / 2) / max(1, total); return next((n for n, e in enumerate(ends, 1) if mid <= e), len(b))
-    return dict(read, **{k: to(read[k]) for k in ("promise", "turn") if read.get(k)}, **({"stretches": {str(to(k)): v for k, v in read["stretches"].items()}} if read.get("stretches") else {}))
 
 NOES = {"clear": "could not tell it on: who wants what, what is possible, why it ends so", "stay": "would not have stayed to its end"}
 def _read_plain(d):
@@ -634,40 +583,32 @@ def unjudged(book):
     return book.get("unjudged", None, None) if book.has("unjudged") else None
 
 def listen(idea, spine, text, purse, ask, book, eid="", given=False, second=None):
-    """THE LISTENER'S ROAD (mend 1, 1 Jan 2027): the opening is chosen; he hears the whole story under its title with our best told story as the measure; what he names is told anew once; a second one hears it whole with both ways of each changed place and the better stays; what he names is mended once more and heard once more the same way. Nobody mends after that.
-    given: the story came ready. It keeps its own opening (a good writer chose it, the owner saw it), wins where he feels no difference, and no answer ever holds it."""
-    who = TK.one(idea, be=True); title = " ".join(str(idea.get("title") or "").split()); stumbled = second      # below, second is what the second listener said
+    """THE LISTENER'S ROAD (mend 1, 1 Jan 2027): the opening is chosen; he hears the whole story under its title with our best told story as the measure; what he names is told anew once, and that stands (2 Jan 2027, row 93: no second and no third hearing).
+    given: the story came ready. It keeps its own opening (a good writer chose it, the owner saw it), and no answer ever holds it."""
+    who = TK.one(idea, be=True); title = " ".join(str(idea.get("title") or "").split())
     from whatifs import tellexample as EX
     early = given or book.get("openings_early", purse, lambda: not book.has("telling_read"))      # a story whose listener has already heard it keeps the order it was begun in (its key is its own: as "openings_first" it was read as the first hearing of the openings, and none was ever heard)
     if early and not given: text = openings(idea, spine, text, purse, ask, book, eid)
     best = EX.measure(eid) if who and early else ""
-    def prompt(two=False):
+    def prompt():
         if not who: return READER
         out = READER.replace("nothing of this story.", "nothing of this story but its title.", 1).replace('"know": "what', KIDS_ASK + ME_ASK + (WEAK_ASK + OPENS_ASK + EARLY_ASK if best else "") + '"know": "what', 1)
-        out = out.replace("Answer ONLY", ASK_STRETCHES + (FINE_ASK if best else "") + (WAYS_ASK if two else "") + "Answer ONLY", 1).replace('of your own will}', 'of your own will, "stretches": [{"n": 1, "got": "at most six words", "want": "at most six words", ' + (PULL_ASK if best else "") + '"new": true or false}, one for each number]' + TITLE_ASKS, 1)
-        return CW._prompt(who, out[:-1] + WAYS_FIELD if two else out)
-    def heard(marked, two=False): return "\n\n".join(x for x in (f"{MEASURE}\n{best}" if best else "", (f"ITS TITLE\n{title}\n\nTHE STORY\n" if title else "") + marked) if x)
-    def hear(key, was=""):
-        """One listener: (his answer, the story with the ways he took)."""
-        ways, n = _two_ways(was, text) if who and was and was != text else ("", 0)
-        read = book.get(key, purse, lambda: _ask(purse, ask, "telling_reader", prompt(bool(n)), heard(ways or (_marked(text) if who else str(text)), bool(n)), _read_reader))
-        if not read or not n or "ways" not in read: return read, text, False
-        took, kept_old, mute = _taken_ways(was, text, read["ways"], given)
-        log(f"comic writing: of {n} place(s) told anew a listener who was not told which is which kept {n - kept_old}" + (f"; {mute} not answered" if mute else ""), "INFO", purse.ep)
-        return _same_place(read, text, took), took, True
-    try: read, text, _w = hear("telling_read")
+        out = out.replace("Answer ONLY", ASK_STRETCHES + (FINE_ASK if best else "") + "Answer ONLY", 1).replace('of your own will}', 'of your own will, "stretches": [{"n": 1, "got": "at most six words", "want": "at most six words", ' + (PULL_ASK if best else "") + '"new": true or false}, one for each number]' + TITLE_ASKS, 1)
+        return CW._prompt(who, out)
+    heard = "\n\n".join(x for x in (f"{MEASURE}\n{best}" if best else "", (f"ITS TITLE\n{title}\n\nTHE STORY\n" if title else "") + (_marked(text) if who else str(text))) if x)
+    try: read = book.get("telling_read", purse, lambda: _ask(purse, ask, "telling_reader", prompt(), heard, _read_reader))
     except CW.Held as e:
         if not given: raise
         read = ""; log(f"comic writing: nobody listens to the story that came ready ({scrub(e)[:80]}): it stands", "WARN", purse.ep)
     no = _noes(read); _counted(book, purse, "judged_listener", read)
     if who and read and "stretches" not in read: log("comic writing: the listener said nothing of the stretches of the story: his other answers decide", "WARN", purse.ep)
     one = _one_passage(read, _stretches(text)) if given and read else read; spots = [x for x in (*(one.get(k) for k in ("stop", "kids", "told_early", "opens", "me")), (one.get("weak") or {}).get("place")) if x] if given and read else []
-    lines, named, free = _named(one, text) if read else ([], {}, []); before, kept = "", read
+    lines, named, free = _named(one, text) if read else ([], {}, [])
     if given and not (spots or named or free): lines = []      # he named no place: not a letter is changed
     def anew(key, by, said, named, free):
         """One mend of the places the listener `by` named; the story as it was where nothing of the answer can stand."""
         wide = bool(named or free); past = _past(getattr(purse, "ep", "")) if S("SPOKEN_SLOP_ON", bool) and not book.has(key) else []; heard_ = [] if given else (_again(text, past) + _machine(text))[:MACHINE_MOST]      # K40: named to a mend that runs anyway; never a call of their own, never a refusal
-        if stumbled and not (book.has("telling_anew") or book.has("telling_anew2")) and (noted := stumbled()): said = [*said, STUMBLED, *(f"- {x}" for x in noted)]      # K84: into the first mend bought, no call of its own for the teller
+        if second and not book.has("telling_anew") and (noted := second()): said = [*said, STUMBLED, *(f"- {x}" for x in noted)]      # K84: into the first mend bought, no call of its own for the teller
         said = "\n".join(said) + f"\nBecause: {by['why']}\nWhat he has to know now: {by['know']}\n\n{_room(text)}" + ("\n\n" + "\n".join([MACHINE_SAID, *(f"- '{what}' in: {sentence}" for what, sentence in heard_)]) if heard_ else "") + _endings(past)
         book.get(key + "_heard", purse, lambda: [list(x) for x in heard_]); heard_ = [tuple(x) for x in book.get(key + "_heard", purse, None)]
         got = book.get(key, purse, lambda: _ask(purse, ask, "telling_mend", MEND + MEND_STRETCHES if wide else MEND, f"{said}\n\nTHE STORY\n{text}", _read_anew if wide else _read_mend))
@@ -684,33 +625,11 @@ def listen(idea, spine, text, purse, ask, book, eid="", given=False, second=None
     if lines:
         of = _backed(read, _stretches(text))
         FT.refused("telling", f"a listener wanted to stop there: {of['why']}" if of["stop"] else "a listener " + NOES[no[0]] if no else "a listener of 25 found it made for children" if of.get("kids") else "it stopped being the listener's own story" if of.get("me") else f"{len(of['stretches'])} stretch(es) of half a minute did not hold a listener" if of.get("stretches") else "the title had not come true in the first half minute" if _late(of) else "a place was weaker than our best story" if (of.get("weak") or {}).get("felt") else "the opening or the end gave a listener the wrong thing" if of.get("opens") or of.get("told_early") else "no great turn surprised the listener", purse.ep)
-        before = text
         try: text = anew("telling_anew", read, lines, named, free)
         except CW.Held as e:
             if not given: raise
             log(f"comic writing: what the listener named in the story that came ready is not told anew ({scrub(e)[:80]}): it stands", "WARN", purse.ep)
-        if before == text: before = ""
-    if (who and before or no or named or free or (_backed(read, _stretches(text)) or {}).get("me")) and (not given or before) and (book.has("telling_read2") or not book.has("told_act1")):      # RULES 49, THE GATE OF THE STORY: a second listener, who knows nothing of the first
-        try: second, text2, chose = hear("telling_read2", before)
-        except CW.Held as e: second, text2, chose = "", text, False; log(f"comic writing: no second listener ({scrub(e)[:80]}): the film goes on", "WARN", purse.ep)
-        _counted(book, purse, "judged_listener2", second)
-        if not given and "clear" in no and "clear" in _noes(second) and not book.has("told_act1") and not BR.advice("listener:clear"):      # nobody can follow it, also after its mend: the one no that lays a story aside; an opinion (he would not stay, a stretch gave him nothing new, it was not his story) never does
-            FT.refused("telling", "two listeners: " + NOES["clear"], purse.ep, "fallback"); raise CW.Held(f"the story does not hold its listener: two in a row {NOES['clear']} ({second['why'][:120]})")
-        short = lambda d: ("clear" in _noes(d), "stay" in _noes(d), len(d.get("stretches") or {}) + _late(d))
-        if not second and before: book.get("unjudged", purse, lambda: "the mended story: no second listener answered"); text = before if given else text
-        elif second and before and not chose and (given or short(second) > short(read)):      # he did not say which way he took: the better of the two tellings is kept by the listeners' own answers, else the new one; of a story that came ready its own
-            text = before; log("comic writing: the listener held on to the first telling better than to the one told anew: the first is kept", "WARN", purse.ep)
-        elif second:
-            text, kept = text2, second; lines, named, free = _named(second, text); last = text
-            if lines and not given and (book.has("telling_anew2") or not book.has("told_act1")):      # 1 Jan 2027: what the second one names is mended too, once
-                try: text = anew("telling_anew2", second, lines, named, free)
-                except CW.Held as e: log(f"comic writing: what the second listener named is not told anew ({scrub(e)[:80]}): the story stands", "WARN", purse.ep)      # an extra: it stops no film
-            if text != last and who and (book.has("telling_read3") or not book.has("told_act1")):      # ... and heard once more, both ways, so that somebody has heard the whole story that is filmed. He mends nothing any more
-                try: third, text, chose = hear("telling_read3", last)
-                except CW.Held as e: third, chose = "", False; log(f"comic writing: nobody hears the last mend ({scrub(e)[:80]})", "WARN", purse.ep)
-                if third and (chose or short(third) <= short(second)): kept = third
-                else: text = last; log("comic writing: the last mend was not heard to be better: the story before it is kept", "WARN", purse.ep)
-    if (n := score(kept)) is not None: book.get("listener", purse, lambda: n)
+    if (n := score(read)) is not None: book.get("listener", purse, lambda: n)
     elif who: book.get("unjudged", purse, lambda: "the told story: no listener answered")
     if not early: text = openings(idea, spine, text, purse, ask, book, eid)
     CW._quiet(text)

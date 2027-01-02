@@ -103,12 +103,10 @@ def test_a_film_whose_plot_was_written_before_the_rule_goes_on_as_it_was(tmp_pat
     assert TL.first(IDEAS[0], [], purse, None, book) == "" and seen == []
 
 
-def test_two_listeners_with_the_same_no_stop_the_story_before_a_plot_is_paid(tmp_path, setting):
-    import pytest
+def test_a_listeners_no_gets_one_mend_and_no_second_hearing(tmp_path, setting):      # 2 Jan 2027 (row 93)
     no = {"stop": "", "why": "I did not care", "know": "", "clear": False, "stay": True}
-    seen, run = told_first(IDEAS[1], "E-no", tmp_path, setting, answer=lambda step, prompt: no if step == "telling_reader" else None)
-    with pytest.raises(CW.Held): run()
-    assert "spine" not in [s for s, *_ in seen] and [s for s, *_ in seen].count("telling_reader") == 2
+    seen, run = told_first(IDEAS[1], "E-no", tmp_path, setting, answer=lambda step, prompt: no if step == "telling_reader" else None); run(); steps = [s for s, *_ in seen]
+    assert steps.count("telling_reader") == 1 and steps.count("telling_mend") == 1
 
 
 def _dies(answer=None, at="words"):
