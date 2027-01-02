@@ -418,13 +418,11 @@ def _told(tmp_path, name, *reads, new="He runs and she laughs at him now."):
         return json.dumps({"old": "", "new": "", "stretches": [{"n": k, "new": " ".join([new] * 12)} for k in (2, 5)]})
     return (lambda: TL.tell({"title": "T", "wish": "w"}, {}, CW.Purse(name, spent=lambda e: 0, keep=0, stop=1e9), ask, CW.Book(name, str(tmp_path / name)))), log, story
 
-def test_h_a_stretch_with_nothing_new_is_told_anew_and_the_better_telling_is_kept(painted, tmp_path, monkeypatch):
-    go, log, story = _told(tmp_path, "S1", (2,), ()); got = go(); parts = TL._stretches(story); assert " ".join(parts) == story and len(parts) >= 12 and [s for s, *_ in log] == ["telling", "telling_reader", "telling_mend", "telling_reader"]      # no step more than there was
+def test_h_a_stretch_with_nothing_new_is_told_anew_once(painted, tmp_path, monkeypatch):
+    go, log, story = _told(tmp_path, "S1", (2,), ()); got = go(); parts = TL._stretches(story); assert " ".join(parts) == story and len(parts) >= 12 and [s for s, *_ in log] == ["telling", "telling_reader", "telling_mend"]      # 2 Jan 2027: nobody hears the mended story again
     assert "[2] " + parts[1] in log[1][2] and "half a minute" in log[1][1] and f"STRETCH 2 gave the listener nothing new (he got: a deed): {parts[1]}" in log[2][2] and '"stretches"' in log[2][1]
     assert parts[1] not in got and "He runs and she laughs" in got and parts[4] in got and got.startswith(parts[0]) and got.endswith(parts[-1]) and "[" not in got      # only the stretch that was empty
     go, log, _ = _told(tmp_path, "S2", ()); go(); assert [s for s, *_ in log] == ["telling", "telling_reader"]
-    for name, second, new, n in (("S3", (2, 5), True, 6), ("S4", (9,), True, 5), ("S6", (2, 5, 9), False, 4)):      # the better of the two tellings is kept, the new one when they are as good; no story is laid aside for it; what the second listener names in the one that is kept is mended once more, and a mend that changed a word is heard once more (telling_read3, 1 Jan 2027)
-        go, log, story = _told(tmp_path, name, (2, 5), second, ()); got = go(); assert len(log) == n and ("He runs and she laughs" in got) == new and (got == story) != new, name
     go, log, story = _told(tmp_path, "S5", (2,), (), new="No."); monkeypatch.setattr(TL, "least_words", lambda: len(story.split()) - 9); assert go() == story      # a mend that makes the story too short for a film changes nothing
 
 def test_h_the_finished_films_viewer_names_its_empty_stretches(painted):

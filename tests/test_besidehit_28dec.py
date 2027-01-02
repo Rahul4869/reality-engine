@@ -32,12 +32,12 @@ EVE, NEW = "2026-12-31T08:00:00Z", "2027-01-01T08:00:00Z"      # Google's prices
 
 
 @pytest.mark.parametrize("day, most", [(EVE, 4.0), (NEW, 4.0)])      # never more than Rs 4 a film, also at the price of 1 January: only the seconds that are looked at are counted, no longer three times as many
-def test_the_cell_ships_true_and_the_dearest_look_has_its_most_on_both_days(setting, day, most):
+def test_the_cell_ships_false_and_the_dearest_look_has_its_most_on_both_days(setting, day, most):
     with time_machine.travel(day, tick=True): _cell_and_price(setting, most)
 
 
 def _cell_and_price(setting, most):
-    assert core.DEFAULTS["BESIDE_HIT_ON"][0] == "TRUE" and BH.on()
+    assert core.DEFAULTS["BESIDE_HIT_ON"][0] == "FALSE"      # 2 Jan 2027: fewer paid looks at a finished film
     setting("BESIDE_HIT_ON", "FALSE"); assert not BH.on()
     setting("BESIDE_HIT_ON", "TRUE"); assert BH.on()
     i, o = M._flash_cells(); seen = 2 * BH.OPEN_S + BH.PEAK_S + BH.HIT_PEAK_S

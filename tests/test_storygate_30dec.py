@@ -27,19 +27,12 @@ def test_a_story_its_listener_holds_is_heard_once(tmp_path, setting):
     got, steps = listened(tmp_path, setting, YES); assert steps == ["telling", "telling_reader"] and got.startswith("It goes")
 
 
-def test_a_story_two_listeners_cannot_follow_ends_before_a_voice_is_bought(tmp_path, setting):
-    with pytest.raises(CW.Held, match="two in a row"): listened(tmp_path, setting, dict(YES, clear=False, why="I am lost"), dict(YES, clear="false"))
+def test_a_story_its_listener_cannot_follow_gets_its_one_mend_and_goes_on(tmp_path, setting):      # 2 Jan 2027 (row 93): there is no second hearing, so none can hold it
+    got, steps = listened(tmp_path, setting, dict(YES, clear=False, why="I am lost")); assert got.startswith("Now it goes") and steps == ["telling", "telling_reader", "telling_mend"]
 
 
-def test_an_opinion_of_two_listeners_ends_no_story(tmp_path, setting):      # 30 Dec 2026, his word: a bad check throws excellent things away
-    got, steps = listened(tmp_path, setting, dict(YES, stay=False), dict(YES, stay="false")); assert got.startswith("Now it goes")
-    assert steps == ["telling", "telling_reader", "telling_mend", "telling_reader", "telling_mend"]      # 1 Jan 2027: what the second one names is mended once too; still two listeners, still no end of the story, and no asking without end
-
-
-@pytest.mark.parametrize("second", [YES, "nobody can read this"])
-def test_one_no_gets_one_mend_and_a_second_listener_and_goes_on(tmp_path, setting, second):
-    got, steps = listened(tmp_path, setting, dict(YES, clear=False), *([second] * 2)); assert got.startswith("Now it goes")
-    assert steps[:4] == ["telling", "telling_reader", "telling_mend", "telling_reader"]
+def test_an_opinion_of_a_listener_ends_no_story(tmp_path, setting):      # 30 Dec 2026, his word: a bad check throws excellent things away
+    got, steps = listened(tmp_path, setting, dict(YES, stay=False)); assert got.startswith("Now it goes") and steps == ["telling", "telling_reader", "telling_mend"]
 
 
 def test_a_telling_no_voice_can_hold_is_held_before_the_voice(tmp_path, setting, monkeypatch):

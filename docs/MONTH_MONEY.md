@@ -21,8 +21,8 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | the writer's step master_light: 1 call(s) | 1 | 6.05 | 3.02 | 25.07 | 12.54 |
 | the writer's step master_sound: 1 call(s) | 1 | 8.07 | 4.04 | 27.09 | 13.54 |
 | the told road's step telling: 1 call, 3 at most | 1 | 42.36 | 21.18 | 127.08 | 63.54 |
-| the told road's step telling_reader: 2 call, 3 at most | 2 | 8.06 | 8.06 | 12.09 | 12.09 |
-| the told road's step telling_mend: 1 call, 3 at most | 1 | 6.05 | 3.02 | 18.15 | 9.07 |
+| the told road's step telling_reader: 1 call, 1 at most | 1 | 4.03 | 4.03 | 4.03 | 4.03 |
+| the told road's step telling_mend: 1 call, 2 at most | 1 | 6.05 | 3.02 | 12.10 | 6.05 |
 | the told road's step openings: 1 call, 1 at most | 1 | 6.05 | 3.02 | 6.05 | 3.02 |
 | the told road's step openings_pick: two hearings, in opposite orders | 1 | 3.03 | 3.03 | 3.03 | 3.03 |
 | one mend of the paper by the film's laws, usually; repairs at most | 0 | 0.00 | 0.00 | 0.00 | 0.00 |
@@ -35,11 +35,10 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | the music made for this film: three or four pieces, a bad one made once again, never over its cell of the most | 4 | 47.56 | 47.56 | 47.56 | 47.56 |
 | the composer's paper for that music: one short ask of our own reader, once more where it cannot be read | 1 | 2.50 | 2.50 | 4.00 | 4.00 |
 | two more titles for YouTube's own test: one small call of the title writer when a painted film's covers stand | 1 | 8.00 | 8.00 | 12.00 | 12.00 |
-| the film's opening and highest moment beside a real hit of its own kind, seen without names, before its one mend round | 1 | 2.34 | 2.34 | 2.34 | 2.34 |
 | the covers, and the quieter version of a crowded one, on one board among real ones; the cover that won under each of its titles; a new try after the covers once more | 2 | 8.46 | 8.46 | 12.69 | 12.69 |
 | each Short cut from the film: its best pictures in their hooks on one board among real Shorts | 3 | 12.69 | 12.69 | 12.69 | 12.69 |
 | the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 44.72 | 44.72 | 225.51 | 225.51 |
-| one long film, painted places apart | | 937.42 | 847.22 | 1,996.06 | 1,685.50 |
+| one long film, painted places apart | | 931.05 | 840.85 | 1,979.61 | 1,672.08 |
 | its stop (the most one film may cost) | | | | | 1,500 |
 
 ## The directing of its scenes
@@ -52,7 +51,7 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 | the second reader, 32 scenes an ask | 0 | 0.00 | 0.00 |
 | all scenes read one after the other (Google) | 1 | 15.55 | 15.55 |
 | its whole directing | | 109.48 | 62.52 |
-| a whole painted, moving film with its Short's room, written and directed so | | 1,103.07 | 965.90 |
+| a whole painted, moving film with its Short's room, written and directed so | | 1,096.70 | 959.53 |
 
 ## One Short
 
@@ -60,14 +59,14 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 |---|---|---|---|
 | a Short that is a scene of a long film drawn again | 1 | 60.00 | 450.00 |
 
-## A month: 14 long films and 40 Shorts, and all else
+## A month: 14 long films and 42 Shorts, and all else
 
 | line | count | usual (Rs) |
 |---|---|---|
-| 14 long films at what a painted, moving film costs (Rs 966 each) | 14 | 13,522.60 |
+| 14 long films at what a painted, moving film costs (Rs 960 each) | 14 | 13,433.42 |
 | their moving scenes past the machine's free dollars | 14 | 0.00 |
-| 40 Shorts, each staged anew from a scene of a film | 40 | 240.00 |
-| their moving pictures on the machine | 40 | 0.00 |
+| 42 Shorts, each staged anew from a scene of a film | 42 | 252.00 |
+| their moving pictures on the machine | 42 | 0.00 |
 | new painted places this month, bought once and kept for ever | 1 | 0.00 |
 | WhatsApp to him, at the most a month can cost | 1 | 100.00 |
 | the kinds of topic, read once a month | 1 | 6.00 |
@@ -77,16 +76,16 @@ A film directed ahead of its turn orders Claude's answers at half price too; on 
 | one repair: a build and its second reading | 1 | 235.03 |
 | kept free for what no estimate knows (not spent) | 1 | 300.00 |
 | the month's top | | 14,750 |
-| planned | | 14,750.48 |
-| left under the top | | -0.48 |
+| planned | | 14,673.30 |
+| left under the top | | 76.70 |
 
 ## What gives way first when it gets tight
 
-At the top the plan stands with 14 long films and 40 Shorts; what gave way: shorts.
+At the top the plan stands with 14 long films and 42 Shorts; nothing had to give way.
 The long films have the month's money and the machine's free dollars first. Then one Short for each long film, staged anew with its own upright paintings, and moved by what no long film needs of the machine or by our own movement; further Shorts only from what is left, and never a still one. Every film is to have its three Shorts, also where the month then holds one or two long films fewer; where nothing is left that could move a Short, it waits.
-Film 15 is held back by Rs 726 the month lacks.
-Film 16 is held back by Rs 1,692 the month lacks.
-Film 17 is held back by Rs 2,658 the month lacks.
+Film 15 is held back by Rs 631 the month lacks.
+Film 16 is held back by Rs 1,590 the month lacks.
+Film 17 is held back by Rs 2,550 the month lacks.
 
 ## The tenth of January
 

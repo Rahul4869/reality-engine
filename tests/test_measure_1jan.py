@@ -1,4 +1,4 @@
-"""1 Jan 2027, mend 1 of WHO CHECKS WHOM: the listener judges a told story beside our best one, under its title; every minute has to pull; what is told anew is heard whole again, both ways, without names; a story that came ready takes the same road once. Offline, made-up stories only."""
+"""1 Jan 2027, mend 1 of WHO CHECKS WHOM: the listener judges a told story beside our best one, under its title; every minute has to pull; what he names is told anew once; a story that came ready takes the same road once. Offline, made-up stories only."""
 import json
 import pytest
 from whatifs import comicwrite as CW, core, telling as TL, tellexample as EX
@@ -103,44 +103,7 @@ def test_the_sound_stories_of_the_proof_are_still_left_alone():
     for pulls in SOUND: assert TL._named(heard(pulls, **named, costs={k: "I no longer fear for him" for k in named}), "\n\n".join(halves))[:2] == ([], {}), pulls
 
 
-# ------------------------------------------------------------------ both ways, without names
-def test_both_ways_stand_in_the_whole_story_and_every_word_of_each_can_be_had_back():
-    ps = parts(); new = " ".join(sung("tea", 7) if k == 3 else p for k, p in enumerate(ps)); shown, n = TL._two_ways(L.STORY, new)
-    assert n == 1 and "{PLACE 1. A: " in shown and ps[3] in shown and sung("tea", 7) in shown and ps[2].split(". ")[1] in shown and not any(w in shown.lower() for w in ("new way", "old", "anew"))
-    a, b = TL._way_letters(ps[3], sung("tea", 7)); assert {a, b} == {"A", "B"}
-    assert TL._taken_ways(L.STORY, new, {"1": a}) == (L.STORY, 1, 0) and TL._taken_ways(L.STORY, new, {"1": b}) == (new, 0, 0)
-    assert TL._taken_ways(L.STORY, new, {"1": "SAME"})[0] == new and TL._taken_ways(L.STORY, new, {"1": "SAME"}, tie_old=True)[0] == L.STORY and TL._taken_ways(L.STORY, new, {})[2] == 1
-    assert TL._two_ways(L.STORY, L.STORY) == ("", 0)
-
-
-def test_neither_letter_is_always_the_new_one(): assert {TL._way_letters(f"old {k}", f"new {k}") for k in range(20)} == {"AB", "BA"}
-
-
-@pytest.mark.parametrize("takes", ["new", "old"])
-def test_the_second_listener_hears_both_ways_and_the_better_one_stays(tmp_path, takes):
-    ask = Ask({"stretches": rows(s4={"new": False})}, {}, anew={4: sung("tea", 9)}, takes={1: takes}); got, _b = told(tmp_path, ask, "T" + takes); second = listeners(ask)[1]
-    assert "{PLACE 1. A: " in second["prompt"] and '"ways"' in second["system"] and "the story goes two ways" in second["system"]
-    assert ("sang for tea" in got) == (takes == "new") and (got == L.STORY) == (takes == "old") and ask.steps()[-1] == "telling_reader"
-
-
-def test_a_place_he_wanted_to_stop_at_is_heard_again_after_its_mend(tmp_path):
-    place = "He walks on and she sees the kettle at 90."; ask = Ask({"stop": place, "why": "dull"}, {}, place={"old": place, "new": "The kettle sang for him alone."}, takes={1: "new"}); got, _b = told(tmp_path, ask)
-    assert ask.steps() == ["telling", "telling_reader", "telling_mend", "telling_reader"] and "sang for him alone" in got
-
-
-def test_the_last_mend_is_heard_too_and_nobody_mends_after_it(tmp_path):
-    mends = iter(({2: sung("tea", 9)}, {7: sung("milk", 9)})); ask = Ask({"stretches": rows(s2={"new": False})}, {"stretches": rows(s7={"new": False})}, {"stretches": rows(s9={"new": False})}, takes={1: "new", 2: "old"}); real = Ask.__call__
-    def go(role, prompt, step="", **kw):
-        if step == "telling_mend": ask.anew = next(mends)
-        return real(ask, role, prompt, step=step, **kw)
-    got, book = told(tmp_path, go); assert ask.steps()[1:] == ["telling_reader", "telling_mend", "telling_reader", "telling_mend", "telling_reader"] and "sang for tea" in got and "sang for milk" not in got
-    again = Ask(); assert told(tmp_path, again)[0] == got and again.log == [] and TL.listened(book) == 9, "a later job pays nothing; the score is the last listener's"
-
-
-def test_his_numbers_follow_the_story_he_took():
-    ps = parts(); longer = " ".join([sung("tea", 30)] + ps[1:]); k = len(TL._stretches(longer)); got = TL._same_place({"stretches": {str(k): "x"}, "turn": k, "promise": 1}, longer, L.STORY); assert got["turn"] == len(ps) and got["promise"] == 1 and list(got["stretches"]) == [str(len(ps))]
-
-
+# ------------------------------------------------------------------ one hearing, no second (2 Jan 2027, row 93)
 def test_no_answer_is_written_down_and_never_read_as_good(tmp_path):
     ask = Ask({}); real = Ask.__call__
     got, book = told(tmp_path, lambda role, prompt, step="", **kw: "nothing" if step == "telling_reader" else real(ask, role, prompt, step=step, **kw)); assert got == L.STORY and TL.listened(book) is None and TL.unjudged(book) == "the told story: no listener answered"
@@ -153,8 +116,7 @@ def ready(tmp_path, ask, name="R1"):
 
 def test_a_ready_story_takes_the_road_once_and_keeps_its_own_opening(tmp_path, setting):
     setting("OPENINGS_ON", "TRUE"); ask = Ask({"stretches": rows(s4={"new": False})}, {"stretches": rows(s7={"new": False})}, anew={4: sung("tea", 9)}, takes={1: "new"}); got, book = ready(tmp_path, ask)
-    assert ask.steps() == ["telling_reader", "telling_mend", "telling_reader"] and "sang for tea" in got and got.startswith(parts()[0]) and ready(tmp_path, Ask())[0] == got
-    for name, takes in (("R2", {1: "old"}), ("R3", {1: "same"}), ("R5", {})): assert ready(tmp_path, Ask({"stretches": rows(s4={"new": False})}, {}, anew={4: sung("tea", 9)}, takes=takes), name)[0] == L.STORY, "no difference, or he does not say: its own words stay"
+    assert ask.steps() == ["telling_reader", "telling_mend"] and "sang for tea" in got and got.startswith(parts()[0]) and ready(tmp_path, Ask())[0] == got
     fine = Ask({}); assert ready(tmp_path, fine, "R4")[0] == L.STORY and fine.steps() == ["telling_reader"]
 
 

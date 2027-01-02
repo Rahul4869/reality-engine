@@ -61,7 +61,7 @@ def test_a_story_whose_listener_has_heard_it_already_keeps_the_order_it_was_begu
 # ------------------------------------------------------------------ every answer is used
 def test_a_stretch_after_which_he_wants_nothing_is_told_anew_but_never_the_last_one(tmp_path):
     n = len(parts()); ask = Ask({"stretches": rows(s4={"want": ""}, **{f"s{n}": {"want": ""}})}, {}, anew={4: sung("tea", 9)}); got, _b = told(tmp_path, ask); said = ask.of("telling_mend")["prompt"]
-    assert ask.steps() == ["telling", "telling_reader", "telling_mend", "telling_reader"] and "STRETCH 4 left the listener wanting nothing next (he got: a deed)" in said and f"STRETCH {n}" not in said
+    assert ask.steps() == ["telling", "telling_reader", "telling_mend"] and "STRETCH 4 left the listener wanting nothing next (he got: a deed)" in said and f"STRETCH {n}" not in said
     assert parts()[3] not in got and "sang for tea" in got and parts()[4] in got
 
 
@@ -76,7 +76,7 @@ def test_where_it_stopped_being_him_is_told_anew_and_never_stops_a_film(tmp_path
     place = "He walks on and she sees the kettle at 90."; new = "You pick it up and it burns you."; monkeypatch.setattr(BR, "advice", lambda *_a: False)
     ask = Ask({"me": place}, {"me": place}, place={"old": place, "new": new}); got, _b = told(tmp_path, ask); said = ask.of("telling_mend")["prompt"]
     assert f"Here it stopped being the listener's own story: {place} Tell it so that he does it, wants it or loses it himself." in said and new in got and place not in got
-    assert ask.steps() == ["telling", "telling_reader", "telling_mend", "telling_reader", "telling_mend"], "one mend, one second listener, his place once more, then it is told"
+    assert ask.steps() == ["telling", "telling_reader", "telling_mend"], "one mend, then it is told"
 
 
 def test_no_great_turn_or_one_in_the_first_third_gives_one_of_the_last_stretches_a_turn(tmp_path):
@@ -85,25 +85,6 @@ def test_no_great_turn_or_one_in_the_first_third_gives_one_of_the_last_stretches
         ask = Ask({"turn": v}, {}, anew={int(before): sung("tea", 9), int(last): sung("two", 9)}); got, _b = told(tmp_path, ask, name); said = ask.of("telling_mend")["prompt"]
         assert "NO GREAT TURN" in said and f"STRETCH {last}: " in said and "STRETCH 2: " not in said and "sang for tea" in got and "sang for two" not in got, "one stretch alone gets it, also when he told two"
     ask = Ask({"turn": n - 1}); told(tmp_path, ask, "T9"); assert "telling_mend" not in ask.steps()
-
-
-def test_what_the_second_listener_names_is_mended_once_heard_once_more_and_nobody_mends_after_that(tmp_path):
-    first, second = rows(s2={"new": False}), rows(s7={"new": False}); mends = iter(({2: sung("tea", 9)}, {7: sung("milk", 9)}))
-    ask = Ask({"stretches": first}, {"stretches": second}, {"stretches": rows(s9={"new": False})}); real = Ask.__call__
-    def go(role, prompt, step="", **kw):
-        if step == "telling_mend": ask.anew = next(mends)
-        return real(ask, role, prompt, step=step, **kw)
-    got, book = told(tmp_path, go); assert ask.steps() == ["telling", "telling_reader", "telling_mend", "telling_reader", "telling_mend", "telling_reader"]      # mend 1: the last mend is heard too; what he names then costs nothing more
-    assert "sang for tea" in got and "sang for milk" in got and parts()[2] in got, "the mend made first stands where the second one touches nothing"
-    again = Ask(); assert told(tmp_path, again)[0] == got and again.log == [], "a later job pays nothing and tells the same words"
-
-
-def test_the_last_mend_is_an_extra_no_stop_for_money_holds_the_film(tmp_path):
-    ask = Ask({"stretches": rows(s2={"new": False})}, {"stretches": rows(s7={"new": False})}, anew={2: sung("tea", 9)}); real = Ask.__call__
-    def go(role, prompt, step="", **kw):
-        if step == "telling_mend" and ask.steps().count("telling_mend"): raise CW.Held("money: the stop of this film")
-        return real(ask, role, prompt, step=step, **kw)
-    got, _b = told(tmp_path, go); assert "sang for tea" in got and parts()[6] in got
 
 
 # ------------------------------------------------------------------ JOB 100 (a): the room left
@@ -144,8 +125,6 @@ def test_the_score_is_a_whole_number_of_ten_and_missing_when_nobody_listened():
     for none in ("", None, {}, {"stop": "", "why": ""}): assert TL.score(none) is None
 
 
-def test_the_paper_carries_the_score_of_the_telling_that_was_kept(tmp_path):
-    bad = {"stay": False, "stretches": rows(s2={"new": False})}
-    _t, book = told(tmp_path, Ask(bad, {}, anew={2: sung("tea", 9)})); assert TL.listened(book) == 10      # the new one was kept
-    got, book = told(tmp_path, Ask({"stretches": rows(s2={"new": False})}, bad, anew={2: sung("tea", 9)}), "L2"); assert got == STORY and TL.listened(book) == 9      # the first one was kept
+def test_the_paper_carries_the_score_of_the_one_hearing(tmp_path):      # 2 Jan 2027: nobody hears the mended story again (row 93)
+    _t, book = told(tmp_path, Ask({"stretches": rows(s2={"new": False})}, anew={2: sung("tea", 9)})); assert TL.listened(book) == 9
     empty = CW.Book("L3", str(tmp_path / "L3")); assert TL.listened(empty) is None
