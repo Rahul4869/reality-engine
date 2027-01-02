@@ -73,6 +73,7 @@ KEPT = {
     "PICTURE_HALF_PRICE_ON": ("sfddf1df7c3", "money: the desk sets it, no program moves it"),
     "PRICE_KLING_USD": ("s3886f4c51a", "money: the desk sets it, no program moves it"),
     "PRICE_LIVING_USD": ("s3886f4c51a", "money: the desk sets it, no program moves it"),
+    "PROGRAM_UPLOADS_ON": ("sfc1b9cf5af", "who uploads: the desk sets it, no program moves it"),
     "SHORT_SHARE_D": ("s310b86e0b6", "the shares move together (j3_short_formats, stage1_form_d), never one alone"),
     "STILLS_PROOF_MOST_INR": ("s310b86e0b6", "money: its own move, stillsproof.bound_upgrade, runs before the only job that reads it"),
 }
