@@ -3624,7 +3624,9 @@ def plan(scene, answer, last=(), last_dirs=(), row=()):
     quiet = recipe_name in QUIET_RECIPES
     even = _even(sc.get("image"))
     starts = _starts(sc.get("words"))
-    named = [_resolve_land_sec({"words": sc.get("words")}, {"land": (ans.get(k) or {}).get("word")}, secs) for k in ("shows", "great", "runs") if (ans.get(k) or {}).get("word")]
+    at_word = lambda w: _resolve_land_sec({"words": sc.get("words")}, {"land": w}, secs) if w else None
+    named = [at_word((ans.get(k) or {}).get("word")) for k in ("shows", "great", "runs")]; thing = at_word((str((ans.get("shows") or {}).get("what") or "").split() or [""])[-1])
+    if named[0] is not None and thing is not None and thing < named[0]: named[0] = thing      # the phone is seen on its own name, and is there when its number runs
     beats = _beats(places["heads"], lands, [t for t, _who in turns], named, starts, secs)
     reveal = recipe_used in REVEAL_RECIPES or bool(sc.get("after_great"))
     final = lambda raw, most=SHOTS_MOST: _finalize_shots(raw, places, secs, lands, sid, tall=tall, quiet=quiet, last_dirs=last_dirs, loud=recipe_used in LOUD, even=even, fewest=1 if places["heads"] else min(2, len(raw), most), most=most, reveal=reveal, beats=beats, starts=starts)
