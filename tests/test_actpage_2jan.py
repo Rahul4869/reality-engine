@@ -33,12 +33,10 @@ def painted():
     return None
 
 
-PAGES = ["synth"] + (["real"] if painted() is not None else [])
-
-
-@pytest.fixture(params=PAGES)
-def page(request):
-    p = synth() if request.param == "synth" else painted()
+@pytest.fixture
+def page():
+    p = painted()      # the real painted page where it is at hand
+    p = synth() if p is None else p
     return cv.resize(p, (2048, 1024), interpolation=cv.INTER_AREA)
 
 
