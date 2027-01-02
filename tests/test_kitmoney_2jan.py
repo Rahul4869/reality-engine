@@ -1,7 +1,7 @@
 """2 Jan 2027: A 3D FILM IS COUNTED AT ITS OWN PRICE. With the cell KIT3D_ON the month's sums hold its paper in the place of the painted pages, the action pages and their director, for the film and for its Shorts; a film's own gates count it the same way, for it is never painted."""
 import json
 import pytest
-from whatifs import comicfilm as CF, core, costguard as CG, flowplan as FP, governor as G, kit3d as KT, paintbuy as PB, scenecut as SC, setplan as SPL
+from whatifs import comicfilm as CF, core, costguard as CG, flowplan as FP, governor as G, kit3d as KT, paintbuy as PB, scenecut as SC, setplan as SPL, kitgrow as KG
 from tests.test_ahead_1jan import NOW as TUE, month as line_month, real, step      # fixtures
 from tests.test_filmsfirst_1jan import FEB1, JAN1, jan, month      # fixtures
 from tests.test_k23_month_money import pay
@@ -26,7 +26,7 @@ def test_switched_off_no_sum_moves(own):
 
 def test_its_paper_stands_for_the_pages_and_nothing_else_of_the_film_is_forgotten(own, setting):
     was, price = keys(), G.long_price(); setting("KIT3D_ON", "TRUE"); now = keys(kit=True)
-    assert set(was) - set(now) == PAGES and set(now) - set(was) == {"kit_paper"} and now["kit_paper"] == KT.ASK_INR + KT.MEND_INR <= KT.most_inr()
+    assert set(was) - set(now) == PAGES and set(now) - set(was) == {"kit_paper"} and now["kit_paper"] == KT.ASK_INR + KT.MEND_INR + KG.usual_inr() <= KT.most_inr()
     assert {k: v for k, v in now.items() if k != "kit_paper" and v != was[k]}.keys() <= {"writing_master_acting", "writing_master_light"}
     assert price - G.long_price() > 300 and G.long_price() == FP.usual_inr(ahead=True) > sum(now[k] for k in ("voices", "kit_paper", "looks"))      # (the loud covers are off in the tests' world)
 
@@ -68,7 +68,7 @@ def test_what_painted_films_cost_is_no_price_of_a_3d_one(own, setting):
 def test_the_first_paper_the_pipeline_writes_sets_its_price(own, setting):
     setting("KIT3D_ON", "TRUE"); was = G.long_price(); usd = 61.0 / core.S("USD_INR", float)
     core.store().append("Cost_Log", [{"ts": core.iso(JAN1), "item": "story_writer", "provider": "anthropic", "units": 1, "usd": usd, "inr": 61.0, "episode_id": "SC9", "role": "kit_paper:story_writer", "basis": "measured"}])
-    assert KT.usual_inr() == 61.0 + KT.MEND_INR and G.long_price() == pytest.approx(was - (KT.ASK_INR - 61.0), abs=.02)
+    assert KT.usual_inr() == 61.0 + KT.MEND_INR + KG.usual_inr() and G.long_price() == pytest.approx(was - (KT.ASK_INR - 61.0), abs=.02)
 
 
 def test_a_3d_film_of_the_line_is_as_far_as_it_can_be_once_its_paper_is_written(real, line_month, monkeypatch):
