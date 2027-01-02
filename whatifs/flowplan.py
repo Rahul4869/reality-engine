@@ -1166,9 +1166,12 @@ def sheets_room(p, want, first=0.0):
 def painted_ones(scenes, most, rows=()):
     """The scenes that get a painting of their own when not all can: first a scene that goes on in the place of the one before it does without, every other one, from the film's end; never what opens the film, a great or a close one. A scene that is told by an earlier
     one's painting needs none; one whose words name a deed gives its own up only after those that name none. The scene after a strike (rows = the paper) keeps its own: after a blow the picture changes."""
+    from whatifs import scenerules as SR
     struck = {k + 1 for k, s in enumerate(scenes) if any(0 < i <= len(rows) and isinstance(rows[i - 1], dict) and rows[i - 1].get("strike") for i in s.get("lines") or ())}
     keep = [k for k, s in enumerate(scenes) if not s.get("like")]; same = lambda k: k and as_first(scenes[k - 1]["place"]).casefold() == as_first(scenes[k]["place"]).casefold(); changed = lambda k: same(k) and scenes[k - 1]["place"].casefold() != scenes[k]["place"].casefold(); dear = lambda k: changed(k) or scenes[k]["t0"] < OPEN_S or scenes[k].get("close") or scenes[k].get("power") == "great" or scenes[k].get("own") == "great" or k in struck; told = lambda k: bool(scenes[k].get("own"))      # own, like: scenerules
-    for may in (lambda k: same(k) and not dear(k) and not told(k), lambda k: not dear(k) and not told(k), lambda k: not dear(k), lambda k: scenes[k].get("own") != "great" and k not in struck, lambda k: scenes[k].get("own") != "great", lambda k: True):
+    def back(k):      # without its own it shows the nearest painting of its place (shots): one seen a moment ago and left again, or one of another place
+        near = min((j for j in keep if j != k and as_first(scenes[j]["place"]).casefold() == as_first(scenes[k]["place"]).casefold()), key=lambda j: (abs(j - k), j), default=None); return near is None or abs(near - k) > 1 and (near > k or scenes[k]["t0"] - scenes[near]["t1"] < SR.BACK_S)
+    for may in (lambda k: same(k) and not dear(k) and not told(k), lambda k: not dear(k) and not told(k) and not back(k), lambda k: not dear(k) and not told(k), lambda k: not dear(k), lambda k: scenes[k].get("own") != "great" and k not in struck, lambda k: scenes[k].get("own") != "great", lambda k: True):
         for k in range(len(scenes) - 1, 0, -1):
             if len(keep) <= max(0, most): break
             if k in keep and k - 1 in keep and (k + 1 in keep or k + 1 == len(scenes)) and may(k): keep.remove(k)

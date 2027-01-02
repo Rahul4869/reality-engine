@@ -8,6 +8,7 @@ import copy, re
 
 from whatifs.core import S, log, scrub
 
+BACK_S = 30.0      # a painting comes back no sooner after it was last seen (2 Jan 2027: our minute showed one place four times in half a minute)
 TELLS_S = 5.0      # the voice explains longer than this: what it tells of is shown
 NEAR = re.compile(r"\b(close|near|knees|waist|chest|shoulders?|face|eyes?|hands?|portrait)\b", re.I)
 CLOSE_VIEW = "from the knees up, close"      # what a greatest moment without a near picture is given (flowplan.SIZES)
@@ -106,10 +107,10 @@ def settle(made, got, rows, clock):
     say = lambda s, text: notes.append((s["n"], text)); f = lambda s: facts.get(str(s["n"])) or {}; same = lambda a, b: FP.as_first(a["place"]).casefold() == FP.as_first(b["place"]).casefold()
     great = _greatest(S_, rows, got["greatest"])
     _turns(S_, people, got["turns"], rows, clock, at, say)
-    run = []      # the voice explains over several scenes in a row
+    run, seen = [], {s["n"]: s["t1"] for s in S_}      # the voice explains over several scenes in a row; when each painting was last seen
     for s in [*S_, None]:
         if s is not None and "tells" in f(s) and s["n"] not in great: run.append(s); continue
-        if sum(x["secs"] for x in run) > TELLS_S: _tells(run, S_, f, at, great, say)
+        if sum(x["secs"] for x in run) > TELLS_S: _tells(run, S_, f, at, great, say, seen)
         run = []
     for s in S_:
         x = f(s); deed = x.get("deed", ""); spoken = FP.said(s, rows, clock)
@@ -154,13 +155,13 @@ def _near(S_, great, at, same, say):
         side = next((x.strip() for x in s["view"].split(",")[1:] if x.strip()), ""); s["view"] = CLOSE_VIEW + (f", {side}" if side else ""); s["own"] = s.get("own") or True; say(s, f"a near picture for the great moment of scene {n}")
 
 
-def _tells(run, S_, f, at, great, say):
-    """The voice explains: what it tells of is shown, by the picture in which it happened where there is one, seen nearer; each picture once in a row."""
+def _tells(run, S_, f, at, great, say, seen):
+    """The voice explains: what it tells of is shown, by the picture in which it happened where there is one, seen nearer, where that is long enough ago (BACK_S). Every other line of it keeps a painting of its own: while a place or a plan is laid out, each line has its picture."""
     used = {s["n"] for s in run} | {run[0]["n"] - 1} if run else set()      # the picture right before them has just been seen
     for s in run:
         n = f(s)["tells"]; k = at.get(n)
-        if f(s).get("seen") or k is None or n >= s["n"] or n in used or S_[k].get("like") or n in great: continue      # a great moment's picture is not worn out
-        src = S_[k]; scale = s["secs"] / max(.1, src["secs"]); used.add(n)
+        if f(s).get("seen") or k is None or n >= s["n"] or n in used or S_[k].get("like") or n in great or s["t0"] - seen[n] < BACK_S: s["own"] = s.get("own") or True; continue      # a great moment's picture is not worn out
+        src = S_[k]; scale = s["secs"] / max(.1, src["secs"]); used.add(n); seen[n] = s["t1"]
         for q in ("place", "view", "first", "who"): s[q] = copy.deepcopy(src[q])
         for q in ("also", "power", "close", "worn", "wears", "now", "book"):
             s.pop(q, None)

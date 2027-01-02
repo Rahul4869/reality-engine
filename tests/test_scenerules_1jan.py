@@ -90,10 +90,23 @@ def test_without_any_facts_the_papers_own_heights_are_looked_after():
 # ------------------------------------------------------------------ 4. what the voice explains is shown
 def test_what_the_voice_explains_is_shown_by_the_picture_in_which_it_happened():
     was = {"first": "The planks of the bridge are laid one by one by the tall woman in the green coat.", "who": ["Lena"], "goes": [{"at": 0.0, "does": "She lays a plank."}, {"at": 2.0, "does": "It clicks into place."}]}
-    S_, notes = settled({"5": {"tells": 1}, "6": {"tells": 1}}, change={1: was, 5: {"who": ["Rook"]}})
+    S_, notes = settled({"5": {"tells": 1}, "6": {"tells": 1}}, change={1: was, 5: {"who": ["Rook"]}}, secs=12.0)      # 2 Jan 2027: half a minute and more after it was seen
     assert S_[5]["like"] == 1 and S_[5]["first"] == was["first"] and S_[5]["who"] == ["Lena"] and S_[5]["goes"] == was["goes"] and S_[5]["hits"] == [] and "like" not in S_[6] and [n for n, _t in notes] == [5]      # one picture is not seen twice in a row
     flow = {"people": PEOPLE, "scenes": [S_[n] for n in sorted(S_)]}; own = FP.painted_ones(flow["scenes"], 99); assert 5 not in [s["n"] for s in own] and len(own) == 7      # and it costs no painting
     shot = FP.shots(flow, {FP.field(s["n"]): {"pic": f"{s['n']}.png", "face": [.3, .4]} for s in own})[4]; assert shot["layers"][0]["place"] == FP.field(1) and shot["flow"]["lent"] == 1 and shot["flow"]["closer"]
+
+
+def test_no_painting_comes_back_within_half_a_minute_and_an_explaining_line_keeps_its_own():
+    S_, _n = settled({"5": {"tells": 1}, "6": {"tells": 1}}); assert not any("like" in s for s in S_.values()), "seen twelve seconds ago"
+    assert S_[5]["own"] and S_[6]["own"] and not S_[7].get("own"); flow = [S_[n] for n in sorted(S_)]; kept = [s["n"] for s in FP.painted_ones(flow, 7)]; assert {5, 6} <= set(kept) and len(kept) == 7      # the saved paintings come from where one picture may stand
+    says = SAYS + ["He had once built this very bridge.", "He knew where every plank would break.", "The fog comes back over the gorge.", "He had once built this very bridge.", "He knew where every plank would break."]
+    facts = {"5": {"tells": 1}, "6": {"tells": 0}, "9": {"tells": 1}, "10": {"tells": 0}, "12": {"tells": 1}, "13": {"tells": 0}}; S_, _n = settled(facts, says=says, secs=9.0)
+    assert [n for n in S_ if S_[n].get("like")] == [9], "27 s after it: no; 63 s after it: yes; 18 s after it was seen again: no"
+
+
+def test_the_painting_that_is_saved_first_is_never_one_whose_scene_then_jumps_back_to_a_picture_just_seen():
+    scenes = [{"n": k + 1, "t0": 60 + k * 6.0, "t1": 66 + k * 6.0, "secs": 6.0, "lines": [k + 1], "place": pl} for k, pl in enumerate(["hall", "yard", "road", "sea", "hill", "shop", "hall", "lake", "den", "lake"])]
+    assert [s["n"] for s in FP.painted_ones(scenes, 9)] == [1, 2, 3, 4, 5, 6, 8, 9, 10] and len(FP.painted_ones(scenes, 7)) == 7, "the hall was seen half a minute ago, the lake a moment ago; the money still rules"
 
 
 @pytest.mark.parametrize("facts, greatest", [({"5": {"tells": 1}}, []), ({"5": {"tells": 1, "seen": True}, "6": {"tells": 0, "seen": True}}, []), ({"5": {"tells": 1}, "6": {"tells": 0}}, [1]), ({"5": {"tells": 7}, "6": {"tells": 5}}, [])])
