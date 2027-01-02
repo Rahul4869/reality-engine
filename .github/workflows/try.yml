@@ -1,0 +1,43 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "python -m pytest -q -p no:cacheprovider tests/test_decided_28dec.py::test_list_shape_and_guard tests/test_finish_7dec_b.py::test_11_every_job_that_can_write_a_card_that_asks_carries_the_dashboards_three_lines tests/test_job63_repairs.py::test_every_file_that_pays_stands_on_the_list tests/test_judge_here.py::test_every_job_that_shells_out_to_ffmpeg_installs_it tests/test_k27_reach.py::test_the_decided_list_and_the_book_know_the_new_switches tests/test_kit3d_2jan.py::test_a_short_of_it_is_staged_anew_for_the_phone tests/test_patch2_shipped_s5.py::test_the_launch_pair_is_walked_under_the_shipped_switches tests/test_standards_29dec.py::test_a_changed_standard_with_nothing_beside_it_is_red[PAUSED] tests/test_standards_29dec.py::test_a_changed_standard_with_nothing_beside_it_is_red[PUBLIC_GAP_H] tests/test_v12_b0b.py::test_a_new_unused_tab_or_uncalled_function_fails_and_a_wired_one_must_leave_the_list tests/test_v12_b0b.py::test_this_machine_runs_the_library_versions_production_pins  2>&1 | grep '^FAILED\\|passed\\|failed' | tail -30 | tee out/base.txt"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
