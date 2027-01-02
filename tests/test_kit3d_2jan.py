@@ -28,7 +28,7 @@ REAL_BACK = SF._back
 @pytest.fixture
 def kit(monkeypatch, tmp_path, setting):
     """The kit with a player in it, and the cell on."""
-    d = tmp_path / "stage3d"; shutil.copytree(KT.HERE, d, ignore=shutil.ignore_patterns("check.py", "sounds.py", "player.js")); (d / "player.js").write_text("// plays a paper\n"); monkeypatch.setattr(KT, "HERE", str(d)); setting("KIT3D_ON", "TRUE"); setting("KIT_GROW_ON", "FALSE"); return d      # the paper's road alone: growing has its own tests (test_kitgrow_2jan)
+    d = tmp_path / "stage3d"; shutil.copytree(KT.HERE, d, ignore=shutil.ignore_patterns("check.py", "sounds.py", "player.js")); (d / "player.js").write_text("// plays a paper\n"); monkeypatch.setattr(KT, "HERE", str(d)); setting("KIT3D_ON", "TRUE"); setting("KIT_GROW_ON", "FALSE"); setting("KIT_FRESH_ON", "FALSE"); return d      # the paper's road alone: growing has its own tests (test_kitgrow_2jan)
 
 
 # ------------------------------------------------------------------ the switch is off and nothing changes
@@ -96,7 +96,7 @@ def test_a_paper_that_cannot_stand_leaves_the_film_to_the_painters(kit, world, m
     from whatifs import paintfilm as PF
     monkeypatch.setattr(PF, "_purse", lambda p, after="": types.SimpleNamespace(ep="SC1", spent=lambda e: 0.0, keep=0.0, stop=1000.0, usual=0.0, top=0.0))
     wd, s = _desk(world, tmp_path); wrong = copy.deepcopy(PAPER); wrong["shots"][1]["from"] = "She sings"
-    _checker(kit, "if P['shots'][1]['from'] == 'She sings': E.append('shot 2: a fault code has no hand for')")
+    _checker(kit, "E.append('shot 2: a fault no hand can mend')")
     assert KT.take(world.p, s, V, wd, ask=lambda role, prompt, step="", **k: json.dumps(wrong if step == "kit_paper" else {"shots": {"2": wrong["shots"][1]}})) is False
     assert s["kit3d"] is None and s["drawer"] == "stage" and "faults" in world.p["kit3d_back"] and not KT.wanted(world.p, s)      # and it is not asked again
     poor = _script(None); monkeypatch.setattr(PF, "_purse", lambda p, after="": types.SimpleNamespace(ep="SC1", spent=lambda e: 999.0, keep=0.0, stop=1000.0, usual=0.0, top=0.0)); world.kept.pop("kitpaper"); os.remove(os.path.join(wd, "kitpaper.json"))
@@ -335,7 +335,7 @@ def test_the_mend_may_write_the_head_anew(kit, world, monkeypatch, tmp_path):
     assert KT.take(world.p, s, V, wd, ask=ask) is True and s["kit3d"]["things"] == {"bag": {"is": "bag", "big": 1}} and asked == ["kit_paper", "kit_paper_mend"]
 
 def test_a_passing_error_waits_and_the_paper_that_was_paid_is_not_bought_twice(kit, world, monkeypatch, tmp_path):
-    _rich(monkeypatch); _checker(kit, "if P['shots'][1]['from'] == 'She sings': E.append('shot 2: wrong')")
+    _rich(monkeypatch); _checker(kit, "E.append('shot 2: a fault no hand can mend')")
     wd, s = _desk(world, tmp_path); q = copy.deepcopy(PAPER); q["shots"][1]["from"] = "She sings"; asked = []
     def ask(role, prompt, system="", step="", **k):
         asked.append(step)

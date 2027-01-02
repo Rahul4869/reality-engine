@@ -94,7 +94,7 @@ def test_a_story_with_an_unknown_place_gets_it_and_is_filmed(world, kit):
     assert set(script["kit3d"]["grown"]["places"]) == {"ice_cellar"} and script["kit3d"]["grown"]["places"]["ice_cellar"]["spots"]["door"][3] == "stand"
     assert kit.steps() == ["kit_need", "kit_places", "kit_paper"] and len(kit.looks) == 1 and kit.drawn == 1 and len(kit.looks[0][1]) == 1
     assert ("places", "ice_cellar") in _shelf() and p["kit_grow_asks"] == 3 and p["kit_grow_inr"] == 41.0 and not p.get("kit_grow_draw") and not p.get("kit_draws")
-    assert "PLACE road" in kit.asks[-1].system and "ice_cellar" in kit.asks[-1].system and "ice_cellar" in kit.asks[-1].prompt
+    assert "road: " in kit.asks[-1].system and "PLACE ice_cellar" in kit.asks[-1].system and "ice_cellar" in kit.asks[-1].system and "ice_cellar" in kit.asks[-1].prompt
     assert "a cellar under the ice" in kit.looks[0][0] and "broken or floating" in kit.looks[0][0]
 
 def test_the_kits_own_checker_and_writer_know_the_grown_place(world, kit):
@@ -103,7 +103,7 @@ def test_the_kits_own_checker_and_writer_know_the_grown_place(world, kit):
     bare = kit.check(_paper(), KT.words_of(V), 42.0); got = kit.check(dict(_paper(), grown=grown), KT.words_of(V), 42.0)
     assert KT.soft(_paper())["place"] != "ice_cellar" and KT.soft(dict(_paper(), grown=grown))["place"] == "ice_cellar"      # unknown to the kit: taken as its nearest; grown: kept
     assert not any('no place "ice_cellar"' in x or "is not a key" in x or "Error" in x for x in bare + got), got[:3]
-    names = KT._names(grown, ["ice_cellar"]); assert "PLACE ice_cellar" in names and "table: stand, kneel" in names
+    names = KT._names(grown, ["ice_cellar"]); assert "PLACE ice_cellar" in names and "SPOTS of ice_cellar" in names and "stand, kneel" in names
 
 def test_a_bad_piece_is_mended_once_and_then_the_moment_is_told_closer(world, kit):
     kit.eye = lambda q: {"seen": "a cellar", "same": True, "broken": "the roof floats"}
@@ -137,8 +137,8 @@ def test_the_cells_stop_holds(world, kit, setting):
     p, script, took = _film(world, kit)
     assert took and kit.steps() == ["kit_need", "kit_paper"] and p["kit_grow_inr"] <= 20 and world.sent == [] and "NOT TO BE HAD" in kit.asks[-1].prompt
 
-def test_a_mend_is_not_starved_by_what_was_spent_before_it(world, kit):
-    kit.cost["kit_places"] = 35.0; kit.eye = lambda q: {"seen": "x", "same": True, "broken": "the roof floats"}
+def test_a_mend_is_not_starved_by_what_was_spent_before_it(world, kit, setting):
+    setting("KIT_GROW_MOST_INR", "80"); kit.cost["kit_places"] = 35.0; kit.eye = lambda q: {"seen": "x", "same": True, "broken": "the roof floats"}      # a small stop: the mend is the request that is squeezed
     p, _script_, took = _film(world, kit)
     assert took and "kit_mend_pieces" in kit.steps() and kit.asks[kit.steps().index("kit_mend_pieces")].max_tokens < 6000 and len(kit.looks) == 2 and p["kit_grow_inr"] <= 80
 
@@ -279,7 +279,7 @@ def _credit(world, kit, monkeypatch, open_=True, until="2027-01-10"):
     """The free credit (open or not), the cell on, two papers that wait; each paper has its own shelf in the fake Drive."""
     from whatifs import comicfilm as CF, comicwrite as CW, governor as G
     from whatifs.org import finance as FIN
-    monkeypatch.setattr(FIN, "wide_open", lambda now=None, lane="": open_); monkeypatch.setattr(FIN, "credit", lambda now=None: {"open": open_, "until": until})
+    monkeypatch.setattr(CW, "_door", kit.ask); monkeypatch.setattr(FIN, "wide_open", lambda now=None, lane="": open_); monkeypatch.setattr(FIN, "credit", lambda now=None: {"open": open_, "until": until})
     monkeypatch.setattr(FIN, "wide_run", lambda lane, est, fn, now=None: ("ran", fn()) if open_ else ("closed", "no credit line is open"))
     monkeypatch.setattr(CW, "_spent", lambda ep: kit.by.get(ep, 0.0)); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, ""))
     shelf = {}
@@ -362,7 +362,7 @@ def _told_paper(kit, world, first_paper, mended, felt=None):
     def ask(role, prompt, system="", max_tokens=0, episode=None, step="", most_inr=None):
         if step == "kit_paper_mend": kit.asks.append(types.SimpleNamespace(step=step, prompt=prompt, system=system, max_tokens=max_tokens, episode=episode)); return mended()
         return kit.ask(role, prompt, system=system, max_tokens=max_tokens, episode=episode, step=step)
-    kit.paper = lambda q: first_paper; kit.need = lambda q: {}
+    kit.paper = lambda q: first_paper; kit.need = lambda q: {"places": [], "things": [], "deeds": []}
     world.p = p = {"id": "SC1", "step": "pictures"}; world.kept.pop("kitpaper", None)
     wd = world.wd("told"); os.makedirs(wd, exist_ok=True); return script, KT.take(p, script, V, wd, ask=ask)
 

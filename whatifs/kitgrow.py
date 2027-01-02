@@ -243,6 +243,7 @@ def _ask(p, step, system, prompt, read, ask, hold=0.0):
     if most < top: answer = min(answer, max(1000, int(0.8 * (most - CW.price(role_, (CW._in(system, prompt), 0))) / CW.price(role_, (0, 1)))))
     CI.BOUNDS[step] = {"most_inr": most, "effort": "medium"}
     class One:
+        ep = p.get("id")      # ask_read names it in its log line when a reply cannot be read
         def call(self, ask, step, system, prompt, role=None):
             if not _room(p, most): raise CW.Held(f"money: no room for {step}")
             def paid():
@@ -462,7 +463,7 @@ def grow(p, wd, story, ask, now=None):
     from whatifs import comicwrite as CW, models as M, setfilm as SF
     from whatifs.core import GoogleSignInDead
     if not S("KIT_GROW_ON", bool) or not ready() or cap() <= 0: return {}, "", []
-    lists, box = _kit().lists(), [None]
+    os.makedirs(wd, exist_ok=True); lists, box = _kit().lists(), [None]
     try: _grow(p, wd, story, ask or CW._door, lists, now or now_utc(), box)
     except (SF.Waits, GoogleSignInDead, M.BatchLater, CW.Away): raise
     except Exception as x: log(f"comic film {p['id']}: the kit did not grow further ({type(x).__name__}: {scrub(x)[:160]}): it films with what there is", "WARN", p["id"])

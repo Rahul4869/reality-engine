@@ -363,7 +363,9 @@ def _code(p, paper, words, end, gentle=False, hard=False):
     if paper.get("scene"): return
     L, done = lists(paper.get("grown")), []
     for n in range(6):
-        if not (bad := check(paper, words, end)) or not (got := KM.by_code(paper, words, end, bad, L, hard=hard and n >= 1, gentle=gentle)): break
+        if not (bad := check(paper, words, end)): break
+        got = KM.by_code(paper, words, end, bad, L, hard=hard and n >= 1, gentle=gentle) or (hard and not n and KM.by_code(paper, words, end, bad, L, hard=True))
+        if not got: break      # the firm hand is reached also when the gentle one found nothing to do at all
         done += got
     if done: log(f"comic film {p['id']}: {len(done)} faults of its 3D paper put right by code: {scrub('; '.join(done[:3]))[:200]}", "INFO", p["id"])
 
@@ -384,7 +386,7 @@ def _settle(p, script, v, paper, ask, grown, keep):
     stop, err = False, None
     for r in range(MEND_ROUNDS):
         bad = check(paper, words, end) + (soft if not r else [])
-        if stop or not (hard or (soft and not r)): break
+        if stop or not (hard or (bad and not r)): break      # the writer gets what code could not, taste too, once; after that only what is broken is asked again
         log(f"comic film {p['id']}: its 3D paper is mended, round {r + 1}: {len(bad)} faults: {_where(bad)}", "INFO", p["id"])
         for portion in _portions(bad):
             if int(p.get("kit_mend_asks") or 0) >= MEND_ASKS: stop = True; break
