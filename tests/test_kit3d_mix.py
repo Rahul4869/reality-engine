@@ -59,3 +59,11 @@ def test_who_is_heard_by_radio_or_phone_sounds_like_it():
         inside, outside = _cut(m, mono, 2.0, 3.0), _cut(m, mono, 9.0, 10.0)
         assert tone(inside, 110) < .2 * tone(outside, 110) and tone(inside, 7000) < .2 * tone(outside, 7000), via
         assert tone(inside, 1000) > .6 * tone(outside, 1000), via
+
+
+
+def test_a_muzzle_flash_is_one_short_flash_without_balls_of_smoke():
+    here = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "whatifs", "stage3d")
+    with open(os.path.join(here, "player.js"), encoding="utf-8") as f: src = f.read()
+    body = src[src.index("\n  flash(p, r, fw)"):].split("\n  // ", 1)[0]
+    assert "puff" not in body and "r < 0.10" in body, body
