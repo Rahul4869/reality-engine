@@ -201,7 +201,8 @@ def test_the_mend_is_the_short_form_and_the_last_way_the_recorded_guide(tmp_path
 def test_played_scenes_in_one_place_share_its_empty_painting(ours):
     s = lambda n, place, plays=("act_01",), who=("Nora",): {"n": n, "place": place, "who": list(who), "acts": [{"who": "Nora"}], "plays": list(plays)}
     own = [s(1, "the hall"), s(2, "the hall"), {**s(3, "the hall"), "plays": []}, s(4, "the yard"), s(5, "the hall", who=("Nora", "Tim")), s(6, "the hall")]; laid = AC.shared(own)
-    assert [x["n"] for x in laid] == [1, 3, 4, 5] and (own[1]["floor"], own[1]["part"], own[5]["floor"], own[5]["part"]) == (1, 1, 1, 2)
+    assert [x["n"] for x in laid] == [1, 3, 4, 5] and [own[1]["floor"], own[1]["part"], own[5]["floor"], own[5]["part"]] == [1, 3, 1, 3]      # the part he stands in: the middle
+    own = [{**s(1, "the hall"), "cam": "from the front"}, {**s(2, "the hall"), "cam": "from the left side"}, {**s(3, "the hall"), "cam": "from the front", "acts": [{"who": "Nora", "at": "left"}]}]; assert [x["n"] for x in AC.shared(own)] == [1, 2] and own[2]["part"] == 1      # another camera is another painting
 
 
 def test_a_near_page_is_played_again_where_the_feeling_is_the_same(ours):
