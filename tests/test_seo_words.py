@@ -34,8 +34,8 @@ def test_a_story_sends_no_science_word_and_category_24_and_a_science_short_is_un
 
 @pytest.mark.parametrize("title, own, marks", [
     ("What If You Woke Up Invisible?", ["invisible", "nobody"], "#invisible"), ("What If You Turned Invisible, Except One Sock?", ["invisible", "nobody"], "#invisible"),
-    ("What If Time Stopped While You Held Your Breath?", ["stop time", "time stopped", "hold your breath"], "#stoptime #timestopped"), ("What If You Were Boss And Swapped The Stairs For A Slide?", ["boss", "work"], "#boss #work"),
-    ("What If You Woke Up Invisible?", [], "#invisible"), ("What If Your Phone Showed Tomorrow's Photos?", [], "#tomorrows #photos")])
+    ("What If Time Stopped While You Held Your Breath?", ["stop time", "time stopped", "hold your breath"], "#stoptime #timestopped #holdyourbreath"), ("What If You Were Boss And Swapped The Stairs For A Slide?", ["boss", "work"], "#boss #work"),
+    ("What If You Woke Up Invisible?", [], "#invisible"), ("What If Your Phone Showed Tomorrow's Photos?", [], "#tomorrows #photos #phone")])
 def test_a_story_is_marked_with_its_own_topic_and_never_with_a_verb_of_its_title(title, own, marks):
     """24 Dec 2026, found by the simulated life: the first film would have gone out with #woke, a word of politics. Its own topic words come first; without them the title's, helper verbs left out."""
     core.store().append("Stories", [{"kind": "story", "id": "x", "short_id": "SHSTORY", "title": title, "json": json.dumps({"topic_words": own})}])

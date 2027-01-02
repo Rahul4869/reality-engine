@@ -186,7 +186,7 @@ def test_hashtags_that_break_leave_the_post_as_it_was_and_come_once_later(film, 
     PUB.FAKE_FAULTS.clear(); setting("YT_QUOTA_RESERVE", "1900")
     RH.add_hashtags(due + 7 * H); RH.add_hashtags(due + 14 * H)
     text = PUB.yt_read(vid)["description"]
-    assert text.startswith(before["description"]) and text.count("#whatif") == 1 and post_of() == was
+    assert text.startswith(before["description"]) and sum(l.startswith("#") for l in text.splitlines()) == 1 and post_of() == was
 
 
 def test_hashtags_youtube_keeps_refusing_are_given_up(film):
