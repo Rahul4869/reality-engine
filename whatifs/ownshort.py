@@ -509,7 +509,7 @@ def scenes_of(ep, script, v, wd, ask=None):
     d = _asked(ep, ask, DIRECT_STEP, PICK_ROLE, DIRECT + _acting_say() + "\nSOUNDS: " + ", ".join(PP.hit_names()), prompt, _direct_most())
     people, got = FP.read(d, scenes, rows, clock, cast=cast)
     flow = {"people": people, "scenes": FP.sides(got, FP.turn_of(ep))}
-    return FA.settled(flow, rows, clock, lambda text, level: log(f"own Short {ep}: {text}", level, ep)) if AC.on() else flow      # one short order and no second: what does not fit together is settled by code
+    return FA.bloodless(FA.settled(flow, rows, clock, lambda text, level: log(f"own Short {ep}: {text}", level, ep)), script.get("paper") or {}) if AC.on() else flow      # one short order and no second: what does not fit together is settled by code
 
 
 def pages(flow, paper=None):

@@ -454,6 +454,20 @@ def place_words(f, hour=""):
     return ". ".join(x for x in (f.get("is"), f.get("named"), f"Size: {f['size']}" if f.get("size") else "", f"As seen from the front: {edge}" if edge else "", f.get("floor"), f"Ground: {f['ground']}" if f.get("ground") else "", f"Weather: {f['weather']}" if f.get("weather") else "", f"Time: {hour}, {LIT[hour]}" if hour else "", f"Light from {f['light']}" if f.get("light") else "") if x) + "."
 
 
+def bloodless(made, paper=None):
+    """A film of a kind whose painter is told "no blood, no wound" (tellkind.HARD) has none in its facts either: what struck is seen in the cloth and in the face."""
+    from whatifs import tellkind as TK
+    if paper is not None and TK.of(paper) != "UNCANNY": return made
+    red = re.compile(r"(?:a |an )?(?:dark )?(?:red|blood\w*)[- ](?:patch|stain|spot)(?: spreads)?|\bblood\w*\b", re.I)
+    for s in made["scenes"]:
+        s["bloodless"] = True
+        for k in ("marks", "event"):
+            if isinstance(s.get(k), dict): s[k] = {q: red.sub("a tear in the cloth", v) if isinstance(v, str) else v for q, v in s[k].items()}
+        if s.get("as_told"): s["as_told"] = [red.sub("a tear in the cloth", x) for x in s["as_told"]]
+        if s.get("first"): s["first"] = red.sub("a tear in the cloth", s["first"])
+    return made
+
+
 def shot_words(s, people, away=()):
     """Where the camera is and where everybody is, for one field. away = whoever is laid in by us and not painted."""
     called = {p["name"]: p for p in people}; cam = s.get("cam") or ""; parts = [f"Seen {cam}" if cam and cam != "near" else ""]; at = s.get("at") or {}; seen = {"left": "in the left third of the picture", "middle": "in the middle of the picture", "right": "in the right third of the picture"}
@@ -468,7 +482,7 @@ def shot_words(s, people, away=()):
         if where := seen.get(screen(cam, v.get("spot")), "") if cam != "near" else "": parts.append(f"Free {where}: there {called[n]['called'] if n in called else n} will be laid in later" + (f", {v['body']}: what carries that body there belongs to the place and is painted, empty" if v.get("body") in ("sitting", "leaning", "lying", "kneeling", "hanging") else ""))
     if (w := away_from(s)) and s["from"][1] not in away: parts.append(f"{called[s['from'][1]]['called'] if s['from'][1] in called else s['from'][1]} is hit and falls {w}")
     parts += [f"{called[n]['called']} still has: {t}" for n, t in (s.get("marks") or {}).items() if n in called and n not in away] + list(s.get("as_told") or [])
-    if MARK.search(f"{_shown(s)} {' '.join((s.get('marks') or {}).values())} {' '.join(s.get('as_told') or [])}"): parts.append(BLOOD)
+    if MARK.search(f"{_shown(s)} {' '.join((s.get('marks') or {}).values())} {' '.join(s.get('as_told') or [])}") and not s.get("bloodless"): parts.append(BLOOD)
     return "; ".join(x for x in parts if x)
 
 
