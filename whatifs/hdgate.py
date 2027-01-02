@@ -325,7 +325,7 @@ def film_cards(now):
             if links:
                 text = (f"'{r.get('title') or fid}' is public. Optional, about two minutes in YouTube Studio: https://studio.youtube.com/video/{vid}/edit\n"
                         f"1. Add an end screen with {END_THREE}.\n"
-                        f"2. On a computer, under the thumbnail, open A/B Testing and add the two thumbnails: {links[0]} and {links[1]} ; if A/B Testing is not shown there yet, leave it out.\n"
+                        f"2. On a computer, under the thumbnail, open A/B Testing and add these thumbnails: {' and '.join(links)} ; if A/B Testing is not shown there yet, leave it out.\n"
                         f"{CK.titles_lines(fid)}"
                         "3. Pin the channel's own comment if there is one.\n"
                         "Tap All done when finished so the end screen is marked done and the pipeline leaves the A/B test alone, or Only the end screen if you did only step 1. Doing nothing is fine.")
