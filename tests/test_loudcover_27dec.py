@@ -376,9 +376,9 @@ def test_a_job_killed_in_a_loud_picture_does_not_buy_it_or_the_ideas_again(rig, 
     cands = LC.make(p, script(), rig["dir"], rig["ref"])
     assert len(rig["asked"]) == 1      # the ideas are kept on the paper: not asked again
     bought = [os.path.basename(b["path"]) for b in buys(rig["events"])]
-    assert bought == ["loud1.jpg", "loud2.jpg", "loud3.jpg"]
+    assert bought == ["loud1.jpg", "loud2.jpg", "loud3.jpg", "loud4.jpg"]      # 2 Jan 2027: a third differing one is wanted
     assert "loudcover2" in p["loud_lost"]
-    assert [not c["faults"] for c in cands] == [True, False, True]
+    assert [not c["faults"] for c in cands] == [True, False, True, True]
 
 
 def test_a_job_that_died_in_a_loud_picture_does_not_hold_the_film_at_its_restart(tmp_path, monkeypatch):
@@ -455,7 +455,7 @@ def test_three_are_bought_when_two_of_three_pass(rig, monkeypatch):
     ideas = valid_ideas()
     rig_models(monkeypatch, rig, fail_moments={ideas[2]["moment"]})
     cands = LC.make(paper(), script(), rig["dir"], rig["ref"])
-    assert len(buys(rig["events"])) == 3 and len(rig["looked"]) == 1 and len(cands) == 3
+    assert len(buys(rig["events"])) == 4 and len(rig["looked"]) == 2 and len(cands) == 4      # 2 Jan 2027: three differing pictures are wanted
 
 
 def test_the_fourth_is_bought_when_only_one_of_three_passes(rig, monkeypatch):
@@ -463,7 +463,7 @@ def test_the_fourth_is_bought_when_only_one_of_three_passes(rig, monkeypatch):
     ideas = valid_ideas()
     rig_models(monkeypatch, rig, fail_moments={ideas[1]["moment"], ideas[2]["moment"]})
     LC.make(paper(), script(), rig["dir"], rig["ref"])
-    assert [os.path.basename(b["path"]) for b in buys(rig["events"])] == [f"loud{i}.jpg" for i in (1, 2, 3, 4)]
+    assert [os.path.basename(b["path"]) for b in buys(rig["events"])] == [f"loud{i}.jpg" for i in (1, 2, 3, 4, 5)]
 
 
 def test_a_moment_told_in_other_words_passes_when_the_look_says_it_tells(rig, monkeypatch):
