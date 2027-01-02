@@ -642,7 +642,8 @@ def first_comment(now=None):
             if i and row(i): _set(i, votes=v)
     mk, done, every, n = now.strftime("%Y-%m"), {a.get("short") for a in asks} | own_done(), max(1, S("FIRST_COMMENT_EVERY", int)), 0      # UPDATE 1 U18: one channel comment a Short - its own question wins
     pub = sorted(((parse_iso(r.get("posted")), r) for r in rows() if r.get("yt_id") and not str(r.get("id") or "").startswith("BRK") and parse_iso(r.get("posted"))), key=lambda x: x[0])
-    pub = [(t, r) for t, r in pub if t.strftime("%Y-%m") == mk]
+    from whatifs import handback as HB
+    pub = [(t, r) for t, r in pub if t.strftime("%Y-%m") == mk] if not HB.hands_off() else []      # QUIET1: the votes are read as before, nothing is asked anew
     for k, (t, r) in enumerate(pub, 1):
         if k % every or r["id"] in done or (now - t).total_seconds() > ASK_HOURS * 3600: continue
         got = ask_text(r["id"], [a.get("text") for a in asks])
@@ -882,7 +883,7 @@ def own_comment(now=None):
     if not S("SHORT_OWN_COMMENT_ON", bool): return 0
     from whatifs.manage import paused
     if paused(): return 0
-    from whatifs import publish as PUB, drift as DR
+    from whatifs import publish as PUB, drift as DR, handback as HB
     from whatifs.core import set_setting
     if not DR.yt_allowed("comment"): return 0                     # THE ONE PR R11: never after YouTube said quotaExceeded for the main bucket today
     now = now or now_utc(); st = store()
@@ -892,7 +893,7 @@ def own_comment(now=None):
     from whatifs import shown as SHOWN, names as NM, longlearn as LL
     for r, film in [(r, False) for r in rows()] + [(dict(f, posted=iso(t)), True) for f, t in SHOWN.long_films(now) if LL._mine(f.get("format"))]:      # a film joined of others asks nothing of its own
         t = parse_iso(r.get("posted")); sid = str(r.get("id") or "")
-        if not sid or not r.get("yt_id") or not t or sid in done or (now - t).total_seconds() > OWN_HOURS * 3600: continue
+        if not sid or not r.get("yt_id") or not t or sid in done or (now - t).total_seconds() > OWN_HOURS * 3600 or HB.hands_off(): continue
         deal = film and _deal(_rec_of(sid)); nxt = _coming(r, now) if film and not deal else {}
         link, word = ("", "") if film else _long_link(r, st, now); told = []
         if film: turn = turn_of_film(sid); invite_line(sid); state = _own_state()      # settled where its words were made (with_wish_ask), else here; K88: its invitation too, before the state is read again
