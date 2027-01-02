@@ -2950,6 +2950,9 @@ def _vary(shots, heads, asp, keep_first=False, before=()):
             shots[best[0]]["cam"] = best[1]
 
 
+WAY_S = 2.0      # 2 Jan 2027: a shot that stands longer goes no farther than one of so many seconds: else it ends too near a big head, or on the view another shot of the scene has
+
+
 def _going(shots, secs, places, asp, z_max, quiet):
     """The camera is always on its way, never so slow that the picture stands and never so fast that nobody can read it. A way that would cut a head, or show the cut before or after it as the same view, is not taken."""
     heads, least = places["heads"], 0.6 if quiet else 1.0
@@ -2962,17 +2965,20 @@ def _going(shots, secs, places, asp, z_max, quiet):
         a, b = cam
         before, after = shots[i - 1]["cam"][-1] if i else None, shots[i + 1]["cam"][0] if i + 1 < len(shots) else None
         ok = lambda p, q: not any(_cut_heads_count(k, heads, asp) or _headless(k, heads, asp) for k in (p, q)) and whole(q) >= whole(b) and whole(p) >= whole(a) and (before is None or _differs(before, p)) and (after is None or _differs(q, after)) and max(_faceless(p, places.get("crowd")), _faceless(q, places.get("crowd"))) <= max(_faceless(a, places.get("crowd")), _faceless(b, places.get("crowd"))) and _stray([p, q], places, asp) <= _stray(cam, places, asp)
-        now = pace(a, b, n)
-        if now < least:
-            far = math.exp(0.13 * least * n)
-            side = 0.10 * least * n / a[3]
+        other = shots[0]["cam"] if i and i + 1 == len(shots) else shots[-1]["cam"] if i == 0 and len(shots) > 1 else None
+        again = lambda w: bool(other) and (_again(w, other) if i else _again(other, w))      # the last shot is never the first one again
+        now, m_s = pace(a, b, n), min(n, WAY_S)
+        if pace(a, b, m_s) < least:
+            now = pace(a, b, m_s)
+            far = math.exp(0.13 * least * m_s)
+            side = 0.10 * least * m_s / a[3]
             sign = 1 if b[3] >= a[3] else -1
             ways = [(a, [b[0], b[1], b[2], a[3] * far ** m, *b[4:]]) for m in (sign, -sign)] + [([a[0], a[1], a[2], b[3] / far ** sign, *a[4:]], b)] + [(a, [b[0], a[1] + d * side, a[2], *b[3:]]) for d in (1, -1)] + [(a, [b[0], a[1], a[2] + d * side, *b[3:]]) for d in (-1, 1)]
             z, h0, h1 = a[3] * far, 0.5 / a[3], 0.5 / (a[3] * far)
             ways += [(a, [b[0], a[1] + dx * (h0 - h1), a[2] + dy * (h0 - h1), z, *b[4:]]) for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0), (-1, -1), (1, -1), (-1, 1), (1, 1))]      # nearer along an edge, where somebody stands there
             ways = [[_clamp_cam_key(list(k), asp, z_max) for k in w] for w in ways]
-            best = max((w for w in ways if ok(*w)), key=lambda w: min(least, pace(*w, n)), default=None)
-            if best and pace(*best, n) > now + 0.1:
+            best = max((w for w in ways if ok(*w) and (again((a, b)) or not again(w))), key=lambda w: min(least, pace(*w, m_s)), default=None)
+            if best and pace(*best, m_s) > now + 0.1:
                 s["cam"] = best
         elif now > 2.6:
             f = 2.6 / now
@@ -3508,29 +3514,40 @@ def flat(looks):
 def vary_row(shots, heads, asp, z_max, row=(), view="", hands=(), before=()):
     """No two neighbouring shots of a film are alike, and of five in a row two differ in size by more than a third. row = the looks of the shots before these (shot_look). Only the camera changes, and only to a view that cuts
     nobody, keeps whoever is looked at and the hand that acts, and still differs from the shots beside it; where there is none, the shot stays as it is."""
-    row = list(row)[-4:]
+    look = lambda c: shot_look({"cam": c}, heads, asp, view)
     whole = lambda k: {h["who"] for h in heads if _head_state(k[1], k[2], k[3], h, asp)[0] == "whole"}
-    for i, s in enumerate(shots):
-        cam = s["cam"]
-        bad = lambda c: 2 * bool(row and alike(row[-1], shot_look({"cam": c}, heads, asp, view))) + flat([*row, shot_look({"cam": c}, heads, asp, view)])
-        if bad(cam) and not s.get("whip") and not any(f.get("k") == "gauge" for f in s.get("fx") or ()):
-            last, after = shots[i - 1]["cam"][-1] if i else None, shots[i + 1]["cam"][0] if i + 1 < len(shots) else None
-            main = max((h for h in heads if all(h["who"] in whole(k) for k in (cam[0], cam[-1]))), key=lambda h: h["r"], default=None)
-            held = [q for q in hands if all(_in_view(k, q, 0.5 * q[2], asp) for k in (cam[0], cam[-1]))]
-            cuts = max(_cut_heads_count(k, heads, asp) for k in (cam[0], cam[-1]))
-            ways = lambda c: [*before][-2:] + [cam_direction(q["cam"]) for q in shots[:i]] + [cam_direction(c)] + [cam_direction(q["cam"]) for q in shots[i + 1:]]
-            three = lambda c: any(len(set(w)) == 1 for w in zip(ways(c), ways(c)[1:], ways(c)[2:]))
-            ok = lambda c: (max(_cut_heads_count(k, heads, asp) for k in (c[0], c[-1])) <= cuts and not any(_headless(k, heads, asp) for k in (c[0], c[-1])) and (main is None or all(main["who"] in whole(k) for k in (c[0], c[-1])))
-                            and all(_in_view(k, q, 0.5 * q[2], asp) for q in held for k in (c[0], c[-1])) and (last is None or _differs(last, c[0])) and (after is None or _differs(c[-1], after)) and not three(c))
-            size = lambda c, m: [_clamp_cam_key([k[0], k[1], k[2], _clamp(k[3] * m, Z_MIN, z_max), *k[4:]], asp, z_max) for k in c]
-            turned = [_opposite_cam(cam), *(_shift_cam_dir(cam, d, asp, z_max) for d in ("out", "in", "left", "right", "up", "down") if d != cam_direction(cam)), [cam[0], [1.0, *cam[0][1:]]]]
-            aside = [[_clamp_cam_key([k[0], k[1] + d / k[3], *k[2:]], asp, z_max) for k in cam] for d in (-0.18, 0.18)]
-            sized = [size(c, m) for m in (1.42, 0.7, 1.65, 0.58, 2.0, 0.5) for c in (cam, turned[0])]
-            best = min((c for c in [*turned, *aside, *sized] if ok(c)), key=bad, default=cam)
-            if bad(best) < bad(cam):
-                s["cam"] = best
-        row = [*row, shot_look(s, heads, asp, view)][-4:]
-    return row
+    size = lambda c, m: [_clamp_cam_key([k[0], k[1], k[2], _clamp(k[3] * m, Z_MIN, z_max), *k[4:]], asp, z_max) for k in c]
+    row, far = list(row)[-4:], len(list(row)[-4:])
+
+    def bad(i, c):
+        L = [*row, *(look(c if n == i else q["cam"]) for n, q in enumerate(shots[:i + 2]))]
+        at = far + i
+        return 2 * sum(alike(a, b) for a, b in zip(L[max(0, at - 1):at], L[at:at + 1])) + flat(L[:at + 1]), 2 * sum(alike(a, b) for a, b in zip(L[at:at + 1], L[at + 1:at + 2])) + flat(L[:at + 2])
+
+    def mend(i, cost):
+        s = shots[i]; cam = s["cam"]
+        if not cost(cam) or s.get("whip") or any(f.get("k") == "gauge" for f in s.get("fx") or ()): return
+        last, after = shots[i - 1]["cam"][-1] if i else None, shots[i + 1]["cam"][0] if i + 1 < len(shots) else None
+        main = max((h for h in heads if all(h["who"] in whole(k) for k in (cam[0], cam[-1]))), key=lambda h: h["r"], default=None)
+        held = [q for q in hands if all(_in_view(k, q, 0.5 * q[2], asp) for k in (cam[0], cam[-1]))]
+        cuts = max(_cut_heads_count(k, heads, asp) for k in (cam[0], cam[-1]))
+        twice = lambda c: len(shots) > 1 and i in (0, len(shots) - 1) and _again(c if i else shots[-1]["cam"], shots[0]["cam"] if i else c)
+        was = twice(cam)
+        ways = lambda c: [*before][-2:] + [cam_direction(c if n == i else q["cam"]) for n, q in enumerate(shots)]
+        three = lambda c: any(len(set(w)) == 1 for w in zip(ways(c), ways(c)[1:], ways(c)[2:]))
+        ok = lambda c: (max(_cut_heads_count(k, heads, asp) for k in (c[0], c[-1])) <= cuts and not any(_headless(k, heads, asp) for k in (c[0], c[-1])) and (main is None or all(main["who"] in whole(k) for k in (c[0], c[-1])))
+                        and all(_in_view(k, q, 0.5 * q[2], asp) for q in held for k in (c[0], c[-1])) and (last is None or _differs(last, c[0])) and (after is None or _differs(c[-1], after)) and not three(c)
+                        and (was or not twice(c)))
+        turned = [_opposite_cam(cam), *(_shift_cam_dir(cam, d, asp, z_max) for d in ("out", "in", "left", "right", "up", "down") if d != cam_direction(cam)), [cam[0], [1.0, *cam[0][1:]]]]
+        aside = [[_clamp_cam_key([k[0], k[1] + d / k[3], *k[2:]], asp, z_max) for k in cam] for d in (-0.18, 0.18)]
+        sized = [size(c, m) for m in (1.42, 0.74, 0.7, 1.65, 0.58, 2.0, 0.5) for c in (cam, *turned[:-1], *aside)]
+        best = min((c for c in [*turned, *aside, *sized] if ok(c)), key=cost, default=cam)
+        if cost(best) < cost(cam): s["cam"] = best
+
+    for i in range(len(shots)):
+        mend(i, lambda c: bad(i, c)[0])
+        if i and bad(i, shots[i]["cam"])[0]: mend(i - 1, lambda c: sum(bad(i - 1, c)))      # this one cannot: the one before it
+    return [*row, *(look(s["cam"]) for s in shots)][-4:]
 
 
 def plan(scene, answer, last=(), last_dirs=(), row=()):
