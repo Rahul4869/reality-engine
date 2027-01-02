@@ -8,6 +8,7 @@
 from __future__ import annotations
 import calendar, copy, datetime as dt, json, math, os, re
 
+from whatifs import calls as CALL
 from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, scrub, store
 
 
@@ -48,7 +49,7 @@ LAW = ("THE LAW OF THE SHORT. Second 0: the impossible thing is already happenin
 WRITE = (LAW + "\nWrite THREE whole stories of 22 to 40 seconds spoken (55 to 100 words each) about the TOPIC below, each a different idea. "
          'Answer ONLY with this JSON: {"stories": [{"title": "at most 60 letters", "hook": "2 to 6 big words: the question or promise", "power": "the one power or rule", "want": "who wants what now", '
          '"risk": "what it costs", "people": [{"name": "a first name", "called": "how he or she looks in four words", "sex": "he or she"}], '
-         '"lines": [{"who": "narrator or a name", "say": "what is spoken", "seen": "what the picture shows", "place": "where", "hit": "the word the power works on, or empty"}]}]}')
+         '"lines": [{"who": "narrator or a name", "say": "what is spoken", "seen": "what the picture shows", "place": "where", "hit": "the word the power works on, or empty"}]}]}' + CALL.ASK_OWN)
 PICK = ("You scroll Shorts at night. Of the stories below, numbered from 0, which one would you send to a friend? Judge only the story as it would play on a phone, the first second above all. "
         'Answer ONLY with this JSON: {"pick": 0, "why": "a few words"}.')
 WRITE_SIX = (LAW + "\nWrite SIX whole stories, one about each numbered TOPIC below in their order, each 22 to 40 seconds spoken (55 to 100 words) and each a different idea. "
@@ -452,7 +453,7 @@ def lines_of(story):
     out = []
     for l in story["lines"]:
         who = str(l.get("who") or "").strip(); who = "" if who.lower() in ("narrator", "") else who.lower()
-        out.append({"who": who, "say": " ".join(str(l["say"]).split()), "seen": str(l.get("seen") or ""), "place": str(l.get("place") or "the place"), **({"hit": str(l["hit"])} if l.get("hit") else {})})
+        out.append({"who": who, "say": " ".join(str(l["say"]).split()), "seen": str(l.get("seen") or ""), "place": str(l.get("place") or "the place"), **({"hit": str(l["hit"])} if l.get("hit") else {}), **({"call": c} if (c := CALL.read(l.get("call"))) else {})})      # who calls there in words of his own (calls.py); a broken one is none
     return out
 
 
@@ -503,7 +504,7 @@ def scenes_of(ep, script, v, wd, ask=None):
     clock = v["clock"]; rows = script["rows"]; T = _times(clock); scenes = cut(rows, T, clock)
     if not SCENES[0] <= len(scenes) <= SCENES[1]: raise CW.Held(f"its voices make {len(scenes)} scenes, {SCENES[0]} to {SCENES[1]}")
     cast = CF.paper_people(script.get("paper"), script.get("lines"), "")
-    told = [{"n": s["n"], "secs": round(s["secs"], 2), "words": " ".join(w for w, _t0 in FP.said(s, rows, clock)), "seen": " ".join(rows[i - 1].get("seen") or "" for i in s["lines"] if i <= len(rows))[:160]} for s in scenes]
+    told = [{"n": s["n"], "secs": round(s["secs"], 2), "words": " ".join(w for w, _t0 in FP.said(s, rows, clock)), "seen": " ".join(rows[i - 1].get("seen") or "" for i in s["lines"] if i <= len(rows))[:160], **CALL.ordered(s, v)} for s in scenes]
     prompt = "PEOPLE " + json.dumps([{k: c.get(k) for k in ("name", "sex", "child")} for c in cast])[:600] + "\nSCENES\n" + "\n".join(json.dumps(x) for x in told)
     d = _asked(ep, ask, DIRECT_STEP, PICK_ROLE, DIRECT + _acting_say() + "\nSOUNDS: " + ", ".join(PP.hit_names()), prompt, _direct_most())
     people, got = FP.read(d, scenes, rows, clock, cast=cast)
@@ -597,8 +598,8 @@ def plans(script, wd):
 # ------------------------------------------------------------------ the finished file
 def said_of(v):
     """The spoken lines on the Short's clock, as scenecut.captions reads them."""
-    return [{"line": u["line"], "who": u.get("who") or "", "text": " ".join(w["w"] for w in u["words"] if w["w"]), "start": u["words"][0]["s"], "end": u["words"][-1]["e"], "words": u["words"]}
-            for u in v["units"] if any(w["w"] for w in u.get("words") or [])]
+    return CALL.captions([{"line": u["line"], "who": u.get("who") or "", "text": " ".join(w["w"] for w in u["words"] if w["w"]), "start": u["words"][0]["s"], "end": u["words"][-1]["e"], "words": u["words"]}
+                          for u in v["units"] if any(w["w"] for w in u.get("words") or [])], v, [(0.0, 1e9, 0.0)])
 
 
 def detail(path, t):
