@@ -3694,7 +3694,7 @@ def make(p, wd, now, have=None):
         if not ok: raise Waits(f"money: {why}")
         p["own_mend"] = True; _relaw(p, wd, have, now)
     from whatifs import papermend as PMD
-    script = PMD.at_film(p, load("script.json"), wd, have, now)      # 1 Jan 2027: the picture orders the desk laid on tab Stories (kind papermend), before a voice is ordered; it never stops a film
+    script = PMD.at_film(p, load("script.json"), wd, have, now)      # 1 Jan 2027: the picture orders the desk laid on tab Stories (kind papermend), before a voice is ordered; one that could not be laid holds this film here, unpaid (2 Jan 2027)
     script = NP.own_words(p, script, wd, have)      # ... then the teller's own lines in his own voice; it never stops a film
     from whatifs import flagged as FG
     FG.again(p, script)      # the words the voice really says, where its seller would not say the written ones
@@ -4413,14 +4413,22 @@ def _cover_anew(row, rec, path, wd):
     except Exception as x: log(f"comic film {fid}: its new cover is used, the Drive did not keep it: {scrub(x)[:120]}", "WARN", fid)
     return new
 
+def _drawn_by(r):
+    """Who drew the film of this record row, as the guard of the first one reads it: "kit3d" (our own 3D kit), "painted", or ""."""
+    x = str(r.get("json") or ""); return "kit3d" if '"drawer":"kit3d"' in x.replace('": "', '":"') else "painted" if '"painted"' in x else ""
+
 def _first_painted(fid):
     """Is this a painted film while no painted film that PASSED is public yet (cell PAINT_FIRST_PRIVATE)? Then it goes up private: a person looks at it before anybody else does.
+    2 Jan 2027: a film of our own 3D kit asks the same of the 3D films alone: a painted one that is public says nothing about them.
     Job 91 (2): only a painted film on the ordinary road (POSTED, the film judge's pass) uses that guard up - one private because it hardly moves, or kept by hand, does not.
     (Job 89's reading, the earliest made is the first one, gives way to this: a second one made while the first waits waits too, PAINT_FIRST_WAIT_H at most.)"""
     from whatifs import handback as HB
     if not S("PAINT_FIRST_PRIVATE", bool) or not HB.program("long"): return False      # 2 Jan 2027: where a person puts every film up, a person sees the first one too: it gets its card like any other
-    painted = {str(r.get("id")) for r in ST.rows(REC) if '"painted"' in str(r.get("json") or "")}
-    if str(fid) not in painted: return False
+    by = {}
+    for r in ST.rows(REC): by[str(r.get("id"))] = by.get(str(r.get("id"))) or _drawn_by(r)
+    mine = by.get(str(fid))
+    if not mine: return False
+    painted = {k for k, x in by.items() if x == mine}
     from whatifs import publicdoor as DOOR
     return not any(str(r.get("id")) in painted and str(r.get("yt_id") or "").strip() and str(r.get("status") or "").upper() == "POSTED" and DOOR.verdict(r.get("id"))[0] == "pass"
                    for r in store().rows("Specials"))
@@ -4433,8 +4441,9 @@ def first_wait(now=None):
     (its send record says first_only), whose paper holds no other reason, that nobody opened or dated on YouTube, asks the door again PAINT_FIRST_WAIT_H hours after its upload and,
     on a pass, takes the next free day by the ordinary road (publish_slot). Every other reason for private stays and never opens by itself. -> how many were dated."""
     from whatifs import publish as PUB, publicdoor as DOOR
+    from whatifs import handback as HB
     h = S("PAINT_FIRST_WAIT_H", float) or 0.0
-    if h <= 0: return 0
+    if h <= 0 or not HB.program("long"): return 0      # 2 Jan 2027: only the earned step opens it by itself; where the step fell back, a person does
     now = now or now_utc(); n = 0
     for r in store().rows("Specials"):
         fid, vid = str(r.get("id") or ""), str(r.get("yt_id") or "").strip(); rec = _tried(fid)
@@ -5273,6 +5282,12 @@ def asked():
         return None
     if m[3]: return m[1].lower(), None, "file"
     return m[1].lower(), float(m[2]) if m[2] else None
+
+def one_named():
+    """LONG_ALONE names one comic film of the desk's, to be made or its voices ("comic <name>", "comic <name> voices <rupees>"), never a finished file: what a start by hand may do while the pipeline runs (cli, --rehearse). Never raises."""
+    try: a = asked()
+    except ValueError: return False
+    return bool(a) and len(a) == 2
 
 def _file_asked():
     """LONG_ALONE is "comic <name> file": its <name>, else None. Reading only, and never raises."""

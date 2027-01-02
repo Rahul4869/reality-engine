@@ -109,19 +109,45 @@ def test_the_visit_says_too_late_or_unknown_and_leaves_a_film_in_the_making_to_i
     assert "no paper has this id" in rows("SCNONE")[0]["note"] and rows("SCOLD")[0]["note"].startswith("too late") and not rows("SCNOW")[0]["note"]
 
 
-def test_a_drive_that_is_away_stops_no_film_and_the_row_waits(desk, monkeypatch):
+def held(d, monkeypatch, p=None):
+    """The film's own job that stops before its voices: why it waits."""
+    monkeypatch.setattr(CF, "_whole_look", lambda *a: pytest.fail("it went on to its voices"))
+    with pytest.raises(CF.Waits) as x: CF.make(p if p is not None else dict(d.p, step="voice"), d.wd, NOW, have={"script": {}})
+    return str(x.value)
+
+
+def test_a_mend_that_could_not_be_laid_holds_its_film_before_the_voice_and_is_named_from_the_third_try(desk, monkeypatch):
+    """2 Jan 2027: the film went on and its voice was paid on the old words."""
+    said = []; monkeypatch.setattr(CF, "_away", lambda p, kind, line, now, at_once=False: said.append((kind, line))); lay({"0": {"seen": NEW}}); up = PUB.drive_upload; p = dict(desk.p, step="voice")
+    def away(*a, **k): raise OSError("the drive is away")
+    monkeypatch.setattr(PUB, "drive_upload", away)
+    for n in (1, 2, 3): assert "its voices wait for it" in held(desk, monkeypatch, p) and p["mend_waits"] == n and core.parse_iso(p["after"]) > NOW and len(said) == (n == 3)      # its hour of rest lets the others go on
+    assert said[0][0] == "mend" and "The Goose" in said[0][1]
+    monkeypatch.setattr(PUB, "drive_upload", up); seen = []
+    def look(q, script): seen.append(script); raise Stop
+    monkeypatch.setattr(CF, "_whole_look", look)
+    with pytest.raises(Stop): CF.make(p, desk.wd, NOW, have={"script": {}})
+    assert seen[0]["lines"][0]["seen"] == NEW and "mend_waits" not in p and rows()[0]["note"].startswith("done")
+
+
+def test_once_the_voices_are_ordered_a_mend_that_breaks_stops_nothing(desk, monkeypatch):
+    lay({"0": {"seen": NEW}}); monkeypatch.setattr(PMD, "_late", lambda *a: (_ for _ in ()).throw(OSError("the sheet is away"))); s = script_of()
+    assert PMD.at_film(desk.p, s, desk.wd, {"script": {}, "voice": {}}, NOW) is s
+
+
+def test_a_drive_that_is_away_changes_nothing_and_the_row_waits(desk, monkeypatch):
     lay({"0": {"seen": NEW}}); up = PUB.drive_upload
     def away(*a, **k): raise OSError("the drive is away")
-    monkeypatch.setattr(PUB, "drive_upload", away); assert film(desk, monkeypatch) == script_of() and not rows()[0]["note"] and kept(desk.dir) == script_of()
+    monkeypatch.setattr(PUB, "drive_upload", away); held(desk, monkeypatch); assert not rows()[0]["note"] and kept(desk.dir) == script_of()
     with open(os.path.join(desk.wd, "script.json"), encoding="utf-8") as f: assert json.load(f) == script_of()
     CF.write_ahead(NOW); assert not rows()[0]["note"]
     monkeypatch.setattr(PUB, "drive_upload", up); film(desk, monkeypatch); assert kept(desk.dir)["lines"][0]["seen"] == NEW and rows()[0]["note"].startswith("done")      # its film has begun (its paper says "voice"): the film's own next job lays it, not the visit (papermend.visit)
 
 
-def test_whatever_breaks_inside_the_film_goes_on(desk, monkeypatch):
+def test_whatever_breaks_inside_the_film_waits_before_its_voices(desk, monkeypatch):      # desk 6, 2 Jan 2027: a mend that is ordered and not done holds that film; before, it went on
     def broken(*a, **k): raise RuntimeError("broken")
     lay({"0": {"seen": NEW}}); from whatifs import papermend as PMD
-    monkeypatch.setattr(PMD, "mended", broken); assert film(desk, monkeypatch) == script_of(); assert CF.write_ahead(NOW)["written"] == 0
+    monkeypatch.setattr(PMD, "mended", broken); assert "RuntimeError" in held(desk, monkeypatch); assert CF.write_ahead(NOW)["written"] == 0
 
 
 def test_a_film_that_began_meanwhile_is_not_written_over(desk, monkeypatch):

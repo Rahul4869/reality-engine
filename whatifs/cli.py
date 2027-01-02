@@ -202,7 +202,9 @@ def main():
     try:                                                       # v10.1b: PAUSED also stops the paid side jobs that run on their own schedule
         from whatifs.manage import paused as _paused           # (hand-started ones still run: cast intro, Script Preview, sheets, upload check)
         if rehearse and not ((trial or lone) and _paused()):
-            _refuse("--rehearse makes one trial Short (special --kind short), the one long film the cell LONG_ALONE names (--kind set) or one own Short (--kind ownshort), and only while the pipeline is paused"); return
+            from whatifs import comicfilm as _CF      # 2 Jan 2027 (desk 6): the one comic film the cell names is made beside the running pipeline too: same queue (special.yml, group film), same money stops, and it goes up private
+            if not (lone and _special_kind(sys.argv) == "set" and _CF.one_named()):
+                _refuse("--rehearse makes one trial Short (special --kind short), the one long film the cell LONG_ALONE names (--kind set) or one own Short (--kind ownshort), and only while the pipeline is paused (a film named as: comic <name>, also while it runs)"); return
         if "--own" in sys.argv:
             from whatifs.governor import STORY_TRIAL_MOST_INR as MOST
             if not (trial and 0 < own <= MOST): _refuse(f"--own goes with --rehearse and needs the rupees the owner said for this film, at most {MOST:.0f}"); return

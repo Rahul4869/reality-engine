@@ -14,6 +14,7 @@ FPS, SIZE, SMALL, UPRIGHT = 30, (1920, 1080), (1280, 720), (1080, 1920)
 PIECE_S = 20.0                     # a piece: whole shots, about so long: a machine that dies loses a few minutes
 MACHINES, BROWSERS = 10, 3         # kit3d.yml's machines; browsers on each (measured 2 Jan 2027 at 1920 x 1080, start included: 1.06 s a picture with three, 1.15 with two; 12 GB stay free)
 WAIT_H, STARTS, LAST_H = 2.0, 3, 2.75      # a run may take 90 minutes and 10 (kit3d.yml), and its last machine asks again itself: only a run that died whole waits so long; so many starts, then the painted road
+EVER = 8                           # a film asks for the machines so often in its whole life, whatever is written anew in between (the paper's "kit_ever", never set back): kit_draws begins again with every round, so mends and retellings could draw without end
 WHAT, FLOW = "kscene{:03d}", "kit3d.yml"
 ASK_ROLE, ASK_INR, MEND_INR = "story_writer", 90, 30      # who writes the paper; its usual rupees, whole and for the shots the checker or the viewer named
 JOB_USD = 2.5                      # GitHub's own minutes for one film once the code is private (an estimate: 16,000 pictures at 1.2 s)
@@ -29,8 +30,14 @@ def is_kit(script): return isinstance(script, dict) and isinstance(script.get("k
 
 def wanted(p, script):
     """May this film be drawn by the kit: the cell on, the way back not taken, and a film the pipeline writes itself, or a desk paper that says kit3d."""
-    if not isinstance(script, dict) or ("kit3d" in script and not is_kit(script)) or not on(): return False
+    if not isinstance(script, dict) or ("kit3d" in script and not is_kit(script)) or not on() or not _room(p): return False
     return bool(_desk_paper(p, script)) or not (isinstance(p, dict) and p.get("desk"))
+
+def _ever(p): return int((p or {}).get("kit_ever") or 0) if isinstance(p, dict) else 0
+
+def _room(p):
+    """Does a round of STARTS still fit into the film's whole life (EVER)? Asked before a paper is written or shots are written anew: nothing is paid for that could not be drawn."""
+    return _ever(p) + STARTS <= EVER
 
 def _desk_paper(p, script):
     """The paper a desk film brings with it, or None."""
@@ -340,7 +347,7 @@ def _ask(p, script, wd, left, now):
     r = MT.reading(now)
     if MT.repo_public() is False and r["fresh"] and r["used"] <= r["limit"] + 0.5 and r["left"] - JOB_USD < r["reserve"]: _give_up(p, script, wd, f"USD {r['left']:.2f} of machine time is left this month and the clock needs USD {r['reserve']:.2f}")
     if not BLD.dispatch(FLOW, {"film": p["id"]}): raise SF.Waits("the 3D machines did not start: the next job asks again")
-    p.update(kit_drawing=iso(now), kit_draws=int(p.get("kit_draws") or 0) + 1); SJ._keep(p); raise SF.Waits(f"its 3D pictures are being drawn: {len(left)} pieces")
+    p.update(kit_drawing=iso(now), kit_draws=int(p.get("kit_draws") or 0) + 1, kit_ever=_ever(p) + 1); SJ._keep(p); raise SF.Waits(f"its 3D pictures are being drawn: {len(left)} pieces")
 
 def _give_up(p, script, wd, why):
     """The kit did not bring the film: it is painted by its next job, its story, voice and place in the queue untouched."""
@@ -354,9 +361,9 @@ def scenes(p, script, v, wd, now=None):
     now = now or now_utc(); segs = pieces(script, v); left = _missing(p, segs); d = os.path.join(wd, "silent.mp4.scenes"); rnd = f"{int(p.get('rounds') or 0)}.{int(p.get('again') or 0)}.{hashlib.md5(''.join(s['name'] for s in segs).encode()).hexdigest()[:8]}"
     if left:
         if p.get("kit_round") != rnd: p.update(kit_round=rnd, kit_draws=0, kit_drawing=None)
-        out, draws = parse_iso(p.get("kit_drawing")), int(p.get("kit_draws") or 0)
-        if out and now - out < dt.timedelta(hours=LAST_H if draws >= STARTS else WAIT_H): raise SF.Waits(f"its 3D pictures are being drawn: {len(left)} pieces are still to come")
-        if draws >= STARTS: _give_up(p, script, wd, f"{STARTS} starts of the machines left {len(left)} of {len(segs)} pieces missing")
+        out, draws = parse_iso(p.get("kit_drawing")), int(p.get("kit_draws") or 0); last = draws >= STARTS or _ever(p) >= EVER
+        if out and now - out < dt.timedelta(hours=LAST_H if last else WAIT_H): raise SF.Waits(f"its 3D pictures are being drawn: {len(left)} pieces are still to come")
+        if last: _give_up(p, script, wd, f"{draws} starts of the machines ({_ever(p)} in its whole life) left {len(left)} of {len(segs)} pieces missing")
         _ask(p, script, wd, left, now)
     os.makedirs(d, exist_ok=True)
     for i, s in enumerate(segs):
@@ -380,7 +387,7 @@ def done(film, now=None):
     segs = pieces(script, v); left = _missing(p, segs)
     if not left: return SJ._go_on(p)
     log(f"kit3d: {p['id']}: {len(left)} of {len(segs)} pieces are missing", "WARN", p["id"])
-    if int(p.get("kit_draws") or 0) < STARTS:
+    if int(p.get("kit_draws") or 0) < STARTS and _ever(p) < EVER:
         try: _ask(p, script, wd, left, now)
         except SF.Waits as x: log(f"kit3d: {p['id']}: {x}", "INFO", p["id"])
         return False
@@ -463,6 +470,7 @@ def mend(p, script, ev, wd, ask=None):
         if q: bad.append(f"shot {q['n'] + 1}: {str(m.get('why') or m.get('instead') or 'the viewer did not understand it')[:200]}")
     bad = list(dict.fromkeys(bad))[:12]
     if not bad: return under
+    if not _room(p): log(f"comic film {p['id']}: its 3D shots stand as they are: the machines were asked {_ever(p)} times for it, {EVER} are the most", "WARN", p["id"]); return under
     try:
         new = _ask_mend(p, script, v, paper, bad, ask or CW._door)
         if worse := check(new, words_of(v), float(v["seconds"])): raise RuntimeError(f"the mended paper has faults: {worse[0]}")
