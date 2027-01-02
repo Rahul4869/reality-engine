@@ -1,7 +1,0 @@
-[
-{"date": "2027-01-01", "what": "re-read Google's price page and set both Flash text price cells (the voice's price doubles on that day by itself; these two cells do not)", "where": "PLATFORM_FACTS, the Flash row", "cells": "PRICE_GEM_FLASH_IN,PRICE_GEM_FLASH_OUT", "every": ""},
-{"date": "after:setup+90", "what": "re-read the price of the runner (GitHub Actions minutes; postponed, no date known) and update its row", "where": "PLATFORM_FACTS, the runner row", "cells": "", "every": "90"},
-{"date": "after:first_e_ticket+EXEC_VERIFY_DAYS", "what": "watch the first organisation build end to end: its files, its commit state and the dispatch of checks.yml after the merge", "where": "the pull request and the Actions page", "cells": "", "every": ""},
-{"date": "after:first_weekly+7", "what": "read the duration of the first weekly run; above 45 minutes open a ticket to bound one run's questions by time", "where": "the Actions page", "cells": "", "every": ""},
-{"date": "after:setup+30", "what": "GitHub two-factor sign-in: turn it on yourself before the date GitHub gave you (GitHub > Settings > Password and authentication). Save the recovery codes it shows once", "where": "", "cells": "", "every": ""}
-]
