@@ -37,8 +37,9 @@ def test_the_films_own_gates_keep_the_painted_price(own, setting):
 
 
 @pytest.mark.parametrize("when", [JAN1, FEB1])
-def test_painted_money_holds_no_3d_film_and_no_short_back(own, setting, when):
-    own[0] = when; setting("COMIC_WEEK_FIRST", "7"); setting("COMIC_WEEK_THEN", "7"); painted = CG.month_counted(now=when); setting("KIT3D_ON", "TRUE"); m = CG.month_counted(now=when); print(when, [(x["n_long"], x["n_short"], x["left_inr"], x["long_inr"], x["held"]) for x in (painted, m)])
+def test_painted_money_holds_no_3d_film_and_no_short_back(own, setting, monkeypatch, when):
+    own[0] = when; monkeypatch.setattr(CF, "week_most", lambda now: 7); setting("COMIC_FILMS_MONTH", "25")      # the pace and the top that ship: the older tests' month makes three a week
+    painted = CG.month_counted(now=when); setting("KIT3D_ON", "TRUE"); m = CG.month_counted(now=when); print(when, [(x["n_long"], x["n_short"], x["left_inr"], x["long_inr"], x["held"]) for x in (painted, m)])
     assert m["n_long"] > painted["n_long"] and m["n_short"] == 3 * m["n_long"] and m["left_inr"] >= 0
     asks = m["long_inr"] + 3 * G.SHORT_ASKS_INR; assert m["n_long"] == 25 or m["left_inr"] < asks + 1 or m["held"][0][1] > 0
 
