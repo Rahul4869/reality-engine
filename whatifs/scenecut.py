@@ -1144,7 +1144,7 @@ def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None, marks=None
     next five are cut the other way when a scene that way passes. `learned` = the shown history ([] = the plain choice, as before).
     Job 88: `marks` = the film's lawful little stories (mark_faults): then only they are candidates, each whole as its writer marked it (no start, end or rise law of the
     search; the drawing's laws stand), and each carries its mark."""
-    from whatifs import viewer as VW
+    from whatifs import calls as CALL, viewer as VW
     lines, rows = script["lines"], script["rows"]
     at = times(voice); sp = _spans(script, voice); big = moments(script); scene = places(lines)
     w_idx = what_if(lines, at)
@@ -1169,7 +1169,7 @@ def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None, marks=None
         if any(sc in taken_scenes for sc in sc_set): return None
         t0, end = at[i][0], at[j][1]
         after = min((v[0] for k, v in at.items() if k > j), default=end + TAIL_S)
-        t1 = end + min(TAIL_S, max(0.0, after - 0.05 - end))
+        t1 = CALL.last(voice, end, end + min(TAIL_S, max(0.0, after - 0.05 - end)), after)
         dur = t1 - t0
         ts = [_line_tension(lines[k], [rows[r] for r in by_line.get(k, ())], any(r in push_rows for r in by_line.get(k, ())), k in big) for k in range(i, j + 1)]
         mid = max(1, len(ts) // 2)
@@ -1377,7 +1377,7 @@ def _later(cands, want=1):
 
 def candidates(script, voice, taken=()):
     """Every run of lines that may be a Short, each {"i", "j", "scene", "t0", "t1", "pre", "s", "seconds", "question", "score"}. taken = the numbers of the film's scenes a Short was cut from already (places)."""
-    from whatifs import viewer as VW
+    from whatifs import calls as CALL, viewer as VW
     lines, rows = script["lines"], script["rows"]; at = times(voice); sp = _spans(script, voice); big = moments(script); w = what_if(lines, at)
     wlen = at[w][1] - at[w][0] + WHATIF_PAUSE if w in at else 0.0
     kept = {k for k, l in enumerate(lines) if l.get("answer")} | {len(lines) - 1}      # the film's answer and its end stay for the long film
@@ -1389,7 +1389,7 @@ def candidates(script, voice, taken=()):
             if j in kept or lines[j].get("place") != lines[i].get("place"): break
             if j not in at: continue
             t0, end = at[i][0], at[j][1]; after = min((v[0] for k, v in at.items() if k > j), default=end + TAIL_S)
-            t1 = end + min(TAIL_S, max(0.0, after - 0.05 - end))
+            t1 = CALL.last(voice, end, end + min(TAIL_S, max(0.0, after - 0.05 - end)), after)
             if t1 - t0 > RUN_S[1]: break
             ask = _answer(lines, i, j)
             if t1 - t0 < RUN_S[0] or not ask: continue
@@ -1482,7 +1482,7 @@ def units(script, voice, c):
 
 def painted_cut(script, voice, c, folder=None):
     """The upright painted views under the Short's own sound (pieces): each view cut to the seconds its sound covers; under "What if ..." the strongest shot stands, as in paper()."""
-    from whatifs import paintalive as PA, paintcut as PC, paintfilm as PF
+    from whatifs import calls as CALL, paintalive as PA, paintcut as PC, paintfilm as PF
     painted = script.get("painted") or {}; shots = painted.get("shots") or []; plans = painted.get("plans"); fields = painted.get("fields") or {}
     ts = PF.shot_times(script, voice)
     if shots and all(isinstance(s, dict) and s.get("t0") is None and isinstance(s.get("start"), (int, float)) for s in shots):      # the older form of a shot's time
@@ -1501,7 +1501,7 @@ def painted_cut(script, voice, c, folder=None):
         return copy.deepcopy(made[k][min(n, len(made[k]) - 1)])
     def piece(v, x, length, mouth=True):
         P = up(v[2], v[3]); n = max(1, round(length * fps))
-        P["trim"] = {"skip": round(x - v[0], 4), "whole": float(P.get("secs") or 0) if x - v[0] + n / fps <= float(P.get("secs") or 0) + .1 else round(x - v[0] + n / fps, 4), **({"at": round(x, 4)} if mouth else {})}
+        P["trim"] = {"skip": round(x - v[0], 4), "whole": float(P.get("secs") or 0) if x - v[0] + n / fps <= float(P.get("secs") or 0) + .1 else round(x - v[0] + n / fps, 4), **({"at": round(x, 4)} if mouth else {}), **({"calls": said_} if mouth and (said_ := CALL.over(voice, x, x + length, shots[v[2]], PF._row_for_shot(script, script.get("lines") or [], v[2]))) else {})}
         P["secs"] = n / fps; return P
     hit = [v for v in views if v[1] > a and v[0] < b]
     if not hit:      # nothing of the painted film meets this window: as slice_for_window answers
@@ -2702,7 +2702,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     from whatifs import scenemend as MEND
     from whatifs import firsttry as FT
     said = units(script, voice, p); said = MEND.captions_anew(said) if p.get("anew") or FT.taught("captions") else said; parts = pieces(voice, p); total = sum(n for _a, _b, n in parts); lead = 0.0
-    from whatifs import reelclose as CLOSE; silent, said, parts, total = CLOSE.lay(lid, p, script, voice, wd, src, silent, said, parts, total)      # 2 Jan 2027: a planned reel ends on the line that closes it
+    from whatifs import calls as CALL, reelclose as CLOSE; silent, said, parts, total = CLOSE.lay(lid, p, script, voice, wd, src, silent, said, parts, total)      # 2 Jan 2027: a planned reel ends on the line that closes it
     mix = cut_sound(os.path.join(src, "film.mp4"), parts, os.path.join(wd, "mix.wav"), loud=True)
     voices = cut_sound(os.path.join(src, "voice.wav"), parts, os.path.join(wd, "voice.wav"))
     if (early := hush(mix)):      # JOB 119 (1): as a phone plays it; a hush at the front is cut before anything is timed on the file: the teaser, the captions and the cover stand on the shorter one
@@ -2755,7 +2755,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
             if got: stand_png = os.path.join(wd, "stand.png"); stood = [(HOOK_S + t / 2, box) for t in range(int(max(0.0, told - HOOK_S) * 2) + 1)]; break
     def letters(place="youtube"):      # K85: YouTube's file and Meta's (Instagram, Facebook) differ in the letters of the last seconds alone; Meta's true row is never the film's name instead
         low = TEASE.small(p, place); low = low if low or place == "meta" else small_writing(script, ep, str(long_.get("title") or ""), silent, total, MEND.last_words(script, p, long_.get("title")), standing=bool(stand_png))
-        return captions(said, os.path.join(wd, "captions.ass" if place == "youtube" else "captions_meta.ass"), small=low, hero=hero_names(script), hook=p.get("hook") or "", eyes=eyes and eyes + stood, hook_box=hook_box)
+        return captions(CALL.captions(said, voice, parts, lead), os.path.join(wd, "captions.ass" if place == "youtube" else "captions_meta.ass"), small=low, hero=hero_names(script), hook=p.get("hook") or "", eyes=eyes and eyes + stood, hook_box=hook_box)
     ass = letters()
     if not joined: FT.captioned(ep)      # K96: counted, so that the captions' lesson can leave again
     joins = lambda place="youtube": join(silent, mix, ass if place == "youtube" else letters(place), os.path.join(wd, f"{ep}.mp4" if place == "youtube" else f"{ep}_meta.mp4"), total, hook_png=hook_png, back=not p.get("loops"), stand_png=stand_png, stand_to=film_line[0][0] if film_line else None,

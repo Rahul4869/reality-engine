@@ -238,7 +238,7 @@ def _cloud_paint(film, now, p, wd, rows, clock, script):
             if not os.path.isfile(fp): bad = rel; break
             with open(fp, "rb") as f: pics[rel] = base64.b64encode(f.read()).decode()
         if bad: bare[k] = bad; continue
-        fps = int(seg["fps"]); factors = [PF.mouth_factor(voice.get("wave"), voice.get("rate") or 0, (int(seg.get("from", 0)) + n) / fps, voice.get("ref"), voice.get("words") or ()) for n in range(int(seg["frames"]))]
+        fps = int(seg["fps"]); factors = [PF.mouth_at(voice, (int(seg.get("from", 0)) + n) / fps, seg.get("calls")) for n in range(int(seg["frames"]))]
         jobs.append({"i": k, "plan": plan, "seg": {kk: seg.get(kk) for kk in ("from", "shot_from", "fps", "frames")}, "frames": int(seg["frames"]), "fps": fps,
                      "code": CG.code_words(fps), "pics": pics, "mouth": factors, **({"finish": FIN.WORK_S} if FIN.on() else {})})
         shapes[k] = (int(plan.get("w") or 1920), int(plan.get("h") or 1080), int(seg["frames"]))

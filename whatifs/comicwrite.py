@@ -1554,6 +1554,8 @@ def read_line(d):
     if d.get("stake") and str(d["stake"]).lower() not in ("false", "0", "no"): l["stake"] = True      # K2 D: only where given
     if isinstance(d.get("make"), dict): l["make"] = {k: d["make"][k] for k in ("what", "place", "people") if k in d["make"]}      # SAID IS SEEN: only where given, so an old line keeps its shape
     elif str(d.get("make") or "").strip(): l["make"] = " ".join(str(d["make"]).split())
+    from whatifs import calls as CALL
+    if got := CALL.read(d.get("call")): l["call"] = got      # 2 Jan 2027: who calls there, in words; missing or broken, it stops nothing
     if str(d.get("goes_on") or "").lower() in ("true", "yes", "1"): l["goes_on"] = True      # T1: the line ends inside its sentence: spoken without a seam
     if isinstance(d.get("piece"), int) and not isinstance(d.get("piece"), bool) and 1 <= d["piece"] <= PIECES_MOST: l["piece"] = d["piece"]      # Job 94 (c): only where given
     return l

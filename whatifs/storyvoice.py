@@ -15,7 +15,7 @@ MARKS = {"quiet": "[quietly]", "whisper": "[whispers]", "low": "[quietly]", "cal
          "friend": "[incredulous, like telling a friend]"}      # of three ways to say a joke's line this one was heard as funny; "in awe" made it solemn, and laughter ordered as a word brought a gasp (25 Dec 2026)
 PLAIN = MARKS["calm"]
 TOLD = {w: f"[{m}]" for w, m in (p.split(":") for p in ("urgent:urgent afraid:afraid scared:afraid stunned:stunned awed:awed dread:afraid troubled:troubled defiant:defiant delighted:delighted triumphant:triumphant sure:excited "
-        "angry:defiant shout:excited warns:urgent teases:mischievously begs:tearful orders:urgent confesses:nervously dares:defiant").split())}      # K19: a long film's own words (telling.DIVIDE, the voice guide), each said with a tag already known: a new one waits to be heard
+        "angry:defiant shout:excited warns:urgent teases:mischievously begs:tearful orders:urgent confesses:nervously dares:defiant calls-out:shouting").split())}      # K19: a long film's own words (telling.DIVIDE, the voice guide), each said with a tag already known: a new one waits to be heard
 NO_FEELING = ("sing", "sings", "singing", "calm", "close", "none", "neutral", "normal", "empty")      # ... no feeling at all
 OWN = {w: f"[{tag}]" for tag, words in (("tearful", "sad sorrow grief grieving crying cries sobbing hurt heartbroken broken begging pleading"), ("defiant", "furious rage angry fierce bitter annoyed cold demanding firm commanding"),
        ("excited", "excited happy joyful glad thrilled eager"), ("triumphant", "proud"), ("nervously", "nervous anxious worried uneasy hesitant shaky"), ("afraid", "terrified frightened fearful panicked"),
