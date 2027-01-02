@@ -1431,6 +1431,7 @@ DEFAULTS = {
  "AFFILIATE_LINKS": ("[]", "v10 G7: JSON list of {name, url, topics:[words], line}; one topic-matched link per description"),
  "AFFILIATE_DISCLOSURE": ("Affiliate link: I may earn a commission if you sign up, at no extra cost to you.", "v10 G7: the disclosure line (India ASCI / US FTC)"),
  "DASH_APP_HASH": ("", "auto - fingerprint of the dashboard page last published"),
+ "DASH_PAGE_URL": ("", "the dashboard page's full address (https://...workers.dev/app/<the secret path>/): the one link of a card about a video to put on YouTube. Empty = the card names the dashboard and carries no link"),
  "WA_ON": ("TRUE", "v9.4b: WhatsApp messages and chat (only once WA_TOKEN / WA_PHONE_ID / OWNER_WA secrets exist); email always goes too"),
  "WA_ANSWERS_ON": ("TRUE", "27 Dec 2026: TRUE = answers from WhatsApp are obeyed (its taps and words act, as built). FALSE = his phone is lost: messages from WhatsApp are still read and kept, but never obeyed, whatever they say or tap, and messages out go without buttons that decide anything. Only he sets it FALSE (dashboard tap or the mail link); only a dashboard tap after its PIN sets it TRUE again - no WhatsApp word, mail link or department turns it back on"),
  "WA_GRAPH_VERSION": ("v27.0", "v10.2: Meta Graph API version used for WhatsApp (v27.0 current on 9 Nov 2026; v21.0 is removed on 21 Jan 2027)"),
