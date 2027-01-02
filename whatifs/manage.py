@@ -652,6 +652,9 @@ def tick():
                 from whatifs import builds as BLD
                 if BLD.dispatch("trends.yml", {}): set_setting("TRENDS_OWED", "")
         except Exception as x: log(f"owed look at the niche skipped: {scrub(x)}", "WARN")
+        try:                                                    # 2 Jan 2027: our own 3D kit draws two seconds once a week when no film did, so that a broken drawer is found before a film needs it
+            from whatifs import kit3d as KT_; KT_.trial_start()
+        except Exception as x: log(f"the 3D kit's test drawing was not started: {scrub(x)}", "WARN")
         try:                                                    # JOINB J2 (S-2): the seed's one-time judging, paid only outside a pause - at the first tick after his Resume / Start,
             from whatifs import seedbook as SEED_               # BEFORE this tick starts a Short (its pick); judged once, nothing waits after it (a read of the bench, no model call)
             if S("SEED_ON", bool) and str(S("SEED_DONE") or "").strip(): SEED_.judge()
