@@ -873,7 +873,7 @@ def _sheets_again(p, sheets, wd, keep, lost=(), cause="", ref=None, buy=None, lo
     if p.get("sheets_again"): return
     twice = {str(k).split("|")[0] for k in p.get("painted_twice") or ()}
     may = lambda sh: isinstance(sh, dict) and str(sh.get("id") or "") not in {cause, str(p.get("cause_sheet_left") or ""), *lost, *twice} and not PB.refused_now(p["id"], sh)
-    missed = lambda sh: sh.get("ready") is False and "was not bought" in str(sh.get("fault"))
+    missed = lambda sh: sh.get("ready") is False and sh.get("flow") != "act" and "was not bought" in str(sh.get("fault"))
     if not any(may(sh) and missed(sh) for sh in sheets): return
     again = [sh for sh in sheets if may(sh) and (missed(sh) or "ready" not in sh)]      # and the pages that waited for one of them (no reference yet); sheets stand in their order of buying
     p["sheets_again"] = True; CF._keep(p)
@@ -1001,7 +1001,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     clock = _clock_of(v)
     _not_yet(p)
     lost = set(str(x) for x in (p.get("painted_lost") or ()))
-    from whatifs import flowplan as FP, masters as MA, paintpage as PG, tellkind as TK
+    from whatifs import acting as AC, flowplan as FP, masters as MA, paintpage as PG, tellkind as TK
     FP.begin(p, script, v, wd, paper, ask)      # one painting a scene, played on in one go; whatever cannot be read of it: the road below, as before
     CF._enough(p, "directed")      # a film of the line ahead waits here for its turn
     flow = isinstance(painted.get("flow"), dict)
@@ -1062,7 +1062,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         if isinstance(sh, dict) and sh.get("kind") in PB.FIGURE_KINDS and PB._of(sh).casefold() in beings and not gone(sh):
             front.setdefault(PB._of(sh).casefold(), sh)
     cause = _cause_sheet(sheets, painted.get("power_look"))
-    ordered = sorted(sheets, key=lambda sh: 3 if cause and str(sh.get("id") or "") == cause else 0 if sh.get("flow") == "cast" else 2 if PP._is_moment(sh) else (0 if front.get(PB._of(sh).casefold()) is sh else 1))
+    ordered = sorted(sheets, key=lambda sh: 3 if cause and str(sh.get("id") or "") == cause else 0 if sh.get("flow") == "cast" else 1 if sh.get("flow") == "act" else 2 if PP._is_moment(sh) else (0 if front.get(PB._of(sh).casefold()) is sh else 1))
     behind = _behind_first(p, ordered, lost) if flow else set()      # the pages nobody paints before the first one was looked at
     ordered = [sh for sh in ordered if str(sh.get("id") or "") not in behind]
     fields_fetched = False
@@ -1071,10 +1071,15 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         nonlocal fields_fetched
         if sh.get("flow"):
             if sh["flow"] == "cast": return trial
+            if sh["flow"] == "act":      # 2 Jan 2027: over the guide page, with the person's own picture
+                two = AC.refs(sh, fields, wd); return dict(trial, refs=two) if two else None
+            if not AC.may_paint(sh, sheets, lost): return None      # its people act, and their pages are still out
             need = [c for c in cast if set(c.get("beings") or []) & set(sh.get("beings") or [])]
             if sh.get("waits"): return None      # behind the trial of the larger page (paintpage.settle)
             if any(not c.get("ready") and not (isinstance(c.get("grown"), list) and gone(c)) for c in need): return None      # nobody is painted before the picture of the people is there
-            shown = FP.refs(p["id"], wd, sh, cast); return dict(trial, text=FP.order(sh, [c for c, _f in shown]), refs=[("", f) for _c, f in shown])
+            if any(x is not sh and not x.get("ready") and not gone(x) and any(f.get("name") in {n for n, _a in sh.get("seen_whole") or ()} for f in x.get("fields") or ()) for x in sheets if isinstance(x, dict)): return None      # the picture of its whole place is still out
+            if sh.get("seen_whole") and not fields_fetched and any((q := (fields.get(n) or {}).get("pic")) and not os.path.isfile(os.path.join(wd, q)) for n, _a in sh["seen_whole"]): fetch_fields(script, wd, p); fields_fetched = True
+            shown = FP.refs(p["id"], wd, sh, cast, fields=fields); return dict(trial, text=FP.order(sh, [c for c, _f in shown]), refs=[("", f) for _c, f in shown])
         if PP._is_moment(sh):
             if batch_SL is not None:
                 for b in (sh.get("beings") or [])[:3]:
@@ -1198,7 +1203,8 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     if batch_SL is not None:
         SL = batch_SL
         waiting, to_order, by_sid = [], [], {}
-        held, had = [], sum(1 for x in sheets if isinstance(x, dict) and x.get("ready"))
+        known_ = lambda: sum(1 for x in sheets if isinstance(x, dict) and (x.get("ready") or x.get("flow") == "act" and AC.settled(x)))      # an action page that was given up lets its scenes go too
+        held, had = [], known_()
         for sh in ordered:
             if not isinstance(sh, dict):
                 continue
@@ -1241,7 +1247,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         if to_order:
             def pay(items):
                 need = sum(PB.sheet_inr(x[0]) * CF.sheet_half(p, x[0]) for x in items)
-                figures = sum(1 for x in items if x[0].get("kind") in PB.FIGURE_KINDS or PP._is_moment(x[0]))      # the sheets that are looked at
+                figures = sum(1 for x in items if x[0].get("kind") in PB.FIGURE_KINDS or PP._is_moment(x[0]) and x[0].get("flow") != "act")      # the sheets that are looked at
                 if figures:
                     try:
                         from whatifs import storyrun as STR
@@ -1273,6 +1279,8 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 log(f"comic film {p['id']}: no room for {len(to_order)} painted sheets ({scrub(e)[:120]}): none is ordered", "WARN", p["id"])
                 if flow: left |= {str(x[0].get("id") or "") for x in to_order}
                 to_order = []
+            for sh in sheets if left else ():      # an action page the money does not carry is given up: its scenes are painted with their people
+                if isinstance(sh, dict) and sh.get("flow") == "act" and str(sh.get("id")) in left: sh.update(ready=False, fault="money: no room for this action page"); left.discard(str(sh["id"]))
             for k_now, (item_sh, trial, attempt, _fault) in enumerate(to_order):
                 p["sheets_left"] = len(to_order) - k_now - 1 + len(held)      # what the finer painter must leave money for (paintbuy._fine_fits)
                 sid = str(item_sh.get("id") or "")
@@ -1310,7 +1318,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                         CF._back_in(p)
         if waiting:
             raise SL.PictureLater(f"{len(waiting)} painted sheet orders out: {waiting[0]}")
-        if held and sum(1 for x in sheets if isinstance(x, dict) and x.get("ready")) > had:      # a first sheet came in this visit: those that waited for it go now, before the shots are asked
+        if held and known_() > had:      # a first sheet came in this visit: those that waited for it go now, before the shots are asked
             return prepare(p, script, v, wd, ask, buy, look)
     else:
         for sh in ordered:
@@ -1328,7 +1336,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 continue
             p["sheets_left"] = sum(1 for x in ordered if isinstance(x, dict) and x is not sh and not x.get("ready") and str(x.get("id") or "") not in lost)
             need = PB.sheet_inr(sh)
-            if sh.get("kind") in PB.FIGURE_KINDS or PP._is_moment(sh):
+            if (sh.get("kind") in PB.FIGURE_KINDS or PP._is_moment(sh)) and sh.get("flow") != "act":
                 try:
                     from whatifs import storyrun as STR
                     need += float(STR.look_inr())
@@ -1339,6 +1347,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             except CF.Held as e:
                 short = "money: "
                 if sid == cause: _leave_sheet(p, sh); continue
+                if sh.get("flow") == "act": sh.update(ready=False, fault="money: no room for this action page"); continue
                 log(f"comic film {p['id']}: no room for painted sheet {sid} ({scrub(e)[:120]}): stopping sheet buys", "WARN", p["id"])
                 if flow: left |= {str(x.get("id") or "") for x in ordered[ordered.index(sh):] if isinstance(x, dict) and not x.get("ready")}
                 break
@@ -1358,7 +1367,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         return _fallback(p, script, wd, short + "the picture of its people is not usable")
     if main and not flow and not any(str(s.get("kind") or "") == "figure" and str(s.get("of") or "").lower() == main.lower() for s in ready):
         return _fallback(p, script, wd, short + f"its main being {main} has no figure sheet")
-    counted = [s for s in sheets if not s.get("mends") and (str(s.get("id") or "") not in left if flow else not ((PP._is_moment(s) or str(s.get("id") or "") == p.get("cause_sheet_left")) and not s.get("ready")))]      # a moment, or a sheet the money left out, costs the film nothing but itself
+    counted = [s for s in sheets if not s.get("mends") and s.get("flow") != "act" and (str(s.get("id") or "") not in left if flow else not ((PP._is_moment(s) or str(s.get("id") or "") == p.get("cause_sheet_left")) and not s.get("ready")))]      # a moment, or a sheet the money left out, costs the film nothing but itself
     have = sum(1 for s in counted if isinstance(s, dict) and s.get("ready"))
     if have * 4 < len(counted) * 3:
         return _fallback(p, script, wd, short + f"only {have} of {len(counted)} painter sheets are usable")
@@ -1373,6 +1382,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     script["out_fps"] = fps
     files = _files(fields, sheets, wd)
     if flow and not painted.get("shots"):
+        AC.staged(painted); AC.told(p, painted)
         painted["shots"] = FP.shots(painted["flow"], fields)
         if not painted["shots"]: return _fallback(p, script, wd, "no scene of it has a painting")
         _dump(p, script, wd)

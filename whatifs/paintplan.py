@@ -11,7 +11,7 @@ from whatifs import paintlive as PL
 from whatifs.core import S, log, scrub, store
 from whatifs.skyfx import PIECES
 
-PAINT_STYLE = "Drawn like an animated adventure drama for grown-ups: clean dark ink line, painted colour and light, real grown-up proportions, small natural eyes, a muted world with deep shadows and one warm accent light, hair and cloth in motion, faces with their whole feeling. Original, not resembling any known film, comic, game or anime. No text, no watermark, no frame lines."
+PAINT_STYLE = "Drawn like an animated adventure drama for grown-ups: an inked graphic novel, bold confident black outline, flat muted colours with one hard-edged shadow shape, real grown-up proportions, eyes of natural size with visible whites, no skin texture, a muted world with deep shadows and one warm accent light, hair and cloth in motion, faces with their whole feeling. Original, not resembling any known film, comic, game or anime. No text, no watermark, no frame lines."
 PAINT_ROLE, SHEETS_INR, SHOTS_INR = "story_reader", 18, 18
 SHEETS_STEP, SHOTS_STEP = "paint_sheets", "paint_shots"
 KINDS = ("figure", "faces", "place", "things", "move", "force")
@@ -3052,7 +3052,7 @@ def order(sheet):
                 fword = m.group(1).strip() if m else (re.findall(r"\b[A-Z]{1,6}\b", str(text or "")) or [""])[0]
             text = _force_sentence(role, fword)
         lines.append(f"field {i + 1} ({spot}): {nm} - {text}")
-    lines.append(PAINT_STYLE if (is_moment or kind not in ("place", "things")) else PAINT_STYLE.replace(", real grown-up proportions, small natural eyes", "").replace(", hair and cloth in motion, faces with their whole feeling", ""))      # nobody lives in a place: a word of faces there paints one
+    lines.append(PAINT_STYLE if (is_moment or kind not in ("place", "things")) else PAINT_STYLE.replace(", real grown-up proportions, eyes of natural size with visible whites, no skin texture", "").replace(", hair and cloth in motion, faces with their whole feeling", ""))      # nobody lives in a place: a word of faces there paints one
     return "\n".join(lines)
 
 
