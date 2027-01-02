@@ -7,7 +7,7 @@ import copy, datetime as dt, itertools, json, os, re, shutil, statistics, subpro
 import requests
 
 from whatifs.core import S, WAIT_D, WORK, _swallowed, cap_words, iso, log, now_utc, our_fault, parse_iso, scrub, store, whole_words
-from whatifs import comicshots as CS, comicstage as CG, direction as DIR, setfilm as SF, setplan as SPL, stagerows as SR, storyshort as ST, truecolour as TC
+from whatifs import comicshots as CS, comicstage as CG, direction as DIR, kit3d as KT, setfilm as SF, setplan as SPL, stagerows as SR, storyshort as ST, truecolour as TC
 
 KIND = "scenecut"                      # its rows on tab Stories, one a long film (id = the film's): {"made": [its scenes], "now": the scene in the making, "plan": [queued picks], "no": why none can be cut of it}
 FPS = SR.FPS
@@ -2285,8 +2285,8 @@ def _run(lid, now):
     if not p:
         if _refused(st) >= SCENES_TRIED: return {"ok": False, "why": st["no"] or UPRIGHT_NO, "id": lid}
         taken = [s for x in st["made"] for s in (x.get("scenes") or [x["scene"]])]
-        if script.get("drawer") != "stage" and not _painted(script): st["no"] = "it was not drawn by our stage"
-        elif S("PAINTED_ON", bool) and not _painted(script): st["no"] = "it is a film of an older look"
+        if script.get("drawer") != "stage" and not _painted(script) and not KT.is_kit(script): st["no"] = "it was not drawn by our stage"
+        elif S("PAINTED_ON", bool) and not _painted(script) and not KT.is_kit(script): st["no"] = "it is a film of an older look"
         elif int(st.get("picks") or 0) >= TRIES: st["no"] = f"{TRIES} visits broke while its scene was chosen"
         else:
             st["picks"] = int(st.get("picks") or 0) + 1; _keep(lid, st, now)      # counted before the choice: one that breaks here never holds the other films' Shorts up for ever
@@ -2331,7 +2331,7 @@ def _run(lid, now):
     made_row = next((r for r in store().rows("Specials") if str(r.get("id")) == ep), None)
     if made_row and made_row.get("made"): return _closed(lid, st, p, now, {"ok": True, "id": ep, "did": "was made"}, wd=wd)      # its row stands: Publishing and shorts2.hand_again have it from here
     ok, why = DOOR.may_start("short", now, form=STR.FORM, scene=True)
-    own = free_short(p)
+    own = free_short(p) or KT.is_kit(script)      # our own 3D kit stages it anew for the phone: nothing is painted or bought
     if ok: ok, why = SH._budget_ok(G.SHORT_ASKS_INR, now, free=True) if own else SH._budget_ok(0.0, now)      # a scene costs no rupee of its own; the month's room for a Short is asked as for every Short
     if ok and not own and free_most() and not p.get("alive_asked") and (_month_made(now) >= S("SCENE_SHORTS_MONTH", int) if p.get("follow_up") else len(good) >= _room_new(now) + F7.extra(lid)): ok, why = False, "it needs new pictures, and the month has no place for one more Short of that kind"      # a hit's next scene is one Short more than its film's own, but never one more than the month's (follow_due leaves that to this line while the cell stands)
     if ok and not own and not p.get("alive_asked"):      # fewer Shorts, never still ones: none is begun whose pictures the machine could not move
@@ -2387,6 +2387,7 @@ def _run(lid, now):
         from whatifs import shotjump as SJ; SJ.short(lid, p, ups, script, voice, src, silent)      # 1 Jan 2027: as in the long film
         if PC.STOOD: _worse(lid, f"{len(set(PC.STOOD))} shot(s) drawn in their plainest form")
         SF._store(one, "silent", wd, ["silent.mp4"] + [n for n in ("silent.mp4" + FW.SEEN,) if os.path.exists(os.path.join(wd, n))])      # with where its faces stand: no letter is laid on their eyes
+    elif KT.is_kit(script): KT.short(script, voice, pieces(voice, p), silent); SF._store(one, "silent", wd, ["silent.mp4"])      # our own 3D kit: the same deeds staged anew for the phone
     else:
         with CG.laid_own(script):      # the film's written own scenes, laid for this drawing and taken away after: an upright cut of a moment draws it as the film drew it
             draw(paper(script, voice, p), wd, silent)
@@ -2788,7 +2789,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
         text = "\n".join(u["text"] for u in said); lost = CF.missed(out, voices, said)
         return out, said, text, sorted({*lost, *(chk["bad_lines"] if chk and chk["fail"] else ())}), STR.seen({"path": out}, text, ep)[0]
     title = own_title(title_of(long_["title"], p), lid, ep); shot = os.path.join(wd, "cover.png")
-    if not _painted(script): sheet = paper(script, voice, p); k = next((k for k, r in enumerate(sheet["shots"]) if r["row"] == p["s"]), 0); mid = (sheet["shots"][k]["from"] + sheet["shots"][k]["to"]) / 2 / FPS      # the middle of the strongest shot
+    if not _painted(script) and not KT.is_kit(script): sheet = paper(script, voice, p); k = next((k for k, r in enumerate(sheet["shots"]) if r["row"] == p["s"]), 0); mid = (sheet["shots"][k]["from"] + sheet["shots"][k]["to"]) / 2 / FPS      # the middle of the strongest shot
     else: mid = cover_second(silent, total, wd)      # the painted file is not timed by the stage paper
     kid = lambda t: child_seen(script, said, t); mid, _dark = cover_frame(silent, told, wd, mid, shot, **({"child": kid} if any(kid(u["start"]) for u in said) else {}))      # JOB 119 (2): a dark, empty or unreadable frame gives way to the next strong one, never one of the teaser
     names = [str(q.get("name")) for q in ((script.get("paper") or {}).get("people") or []) if isinstance(q, dict) and q.get("name")]

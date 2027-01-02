@@ -297,6 +297,8 @@ class Life:
             add("special", argv, g, self.special.get("short_min", 60), False, 170)
         elif wf == "ownmove.yml":      # 1 Jan 2027: the machines that move our paintings, side by side as the file's own matrix says, each a job of its own
             for k in self.flow(wf)["jobs"]["move"]["strategy"]["matrix"]["part"]: add("move", ["ownpart", str(inputs.get("film") or ""), str(k)], "", 60, False, 150)
+        elif wf == "kit3d.yml":      # 2 Jan 2027: the machines of our own 3D kit, as the file's own matrix says
+            for k in self.flow(wf)["jobs"]["draw"]["strategy"]["matrix"]["part"]: add("draw", ["kit3d", str(inputs.get("film") or ""), str(k)], "", 90, False, 150)
         elif wf == "preprod.yml":
             add("due", ["preprod", "--check"], "", 10, True, 25, lambda job, code, out: T.queue(Job(r, "preprod", ["preprod"], "preprod", 330, lead=150)) if code != 0 or self.last_line(job) == "yes" else None)
         elif wf in ("learn.yml", "trends.yml", "brief.yml"): add("run", [wf[:-4]], "sheet-heavy", 30 if wf == "trends.yml" else 60, False, 120)
