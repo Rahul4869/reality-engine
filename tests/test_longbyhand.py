@@ -126,24 +126,24 @@ def test_public_no_upload_one_card_one_mail(road, waiting, channel):
     assert channel.renamed == [(r["file"][6:], SH.file_name(TITLE))] and hand(fid)["file"] == r["file"]      # the master itself serves
     c, = cards(); t = c["text"]; at = core.parse_iso(rec(fid)["at"])
     assert c["episode_id"] == fid and c["status"] == "OPEN" and len(t) <= 1500
-    assert 1 <= len(steps(t)) <= 7 and [s[0] for s in steps(t)] == [str(i + 1) for i in range(len(steps(t)))]
-    assert f"https://drive.google.com/file/d/{r['file'][6:]}/view" in t and core.channel_name() in t and "+" in t
-    assert "Public" in t and f"{NT.his_time(at)} (India time)" in t and "ot made for kids" in t and "(older apps: Altered content): No" in t and "change nothing in it" in t and "Done" in t
+    assert steps(t) == []      # HAND1: no numbered steps
+    assert f"https://drive.google.com/file/d/{r['file'][6:]}/view" in t and f"Channel: {core.channel_name()}, Not for kids, AI: no, " in t
+    assert ("Schedule " in t or t.count("Public") == 2) and f"{NT.his_time(at)} (India time)" in t and "Done" in t
     assert TITLE in t.split("\n")      # alone on its line, to be copied
     assert [v for _l, v in json.loads(c["buttons"])] == ["OK"]
     mail, = channel.mails; body = mail[1]
-    assert f"<br>{TITLE}<br>" in body and all(s[:12] in body for s in steps(t)) and "whole text" not in body
+    assert f"<br>{TITLE}<br>" in body and all(s in body for s in t.split("\n")[-2:]) and "whole text" not in body
 
 
-def test_private_the_card_names_private_and_no_hour(road, waiting, channel):
+def test_private_the_card_names_private(road, waiting, channel):
     waiting("private"); c, = cards(); t = c["text"]
-    assert road.up == [] and "Private" in t and "India time" not in t and "Public" not in t and TITLE in t.split("\n") and len(steps(t)) <= 7
+    assert road.up == [] and ", Private\n" in t and "Schedule" not in t and "Public" not in t and TITLE in t.split("\n") and steps(t) == []
 
 
 def test_the_card_stays_whole_on_whatsapp_and_the_dashboard(road, waiting, channel):
     from whatifs import dash, plain
     waiting(); c, = cards()
-    for shown in (NT.phone(c), dash._text(c)): assert TITLE in shown.split("\n") and all(s[:12] in shown for s in steps(c["text"]))
+    for shown in (NT.phone(c), dash._text(c)): assert TITLE in shown.split("\n") and all(s in shown for s in c["text"].split("\n")[-3:])
     assert "private" not in plain.words(c)["tap"]
 
 

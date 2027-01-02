@@ -78,7 +78,7 @@ small { font-size: 13px; }
 .top h1 { margin: 0; font-size: 20px; line-height: 1.25; font-weight: 750; letter-spacing: -.01em; }
 .top p { margin: 0; color: var(--muted); font-size: 13px; }
 .sample { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 8px; background: var(--brass-soft); color: var(--brass); font-size: 13px; font-weight: 700; letter-spacing: .06em; vertical-align: middle; }
-.icon-btn { min-height: 44px; width: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); display: inline-grid; place-items: center; cursor: pointer; padding: 0; }
+.icon-btn { min-height: 48px; width: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); display: inline-grid; place-items: center; cursor: pointer; padding: 0; }
 .icon-btn svg { width: 20px; height: 20px; }
 main { display: block; }
 .part { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
@@ -129,7 +129,7 @@ main { display: block; }
 .tag.neg { background: var(--grimm-soft); color: var(--grimm); }
 .tag.info { background: var(--accent-soft); color: var(--accent); }
 /* buttons */
-.btn { min-height: 44px; white-space: nowrap; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--chalk); font-weight: 650; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; text-decoration: none; text-align: center; line-height: 1.2; }
+.btn { min-height: 48px; white-space: nowrap; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--chalk); font-weight: 650; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; text-decoration: none; text-align: center; line-height: 1.2; }
 .btn svg { width: 18px; height: 18px; }
 .btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 .btn.good { background: var(--vale); color: var(--on-vale); border-color: transparent; }
@@ -157,8 +157,8 @@ article.case.done { opacity: .7; }
 .fuse-line i { display: block; height: 100%; background: var(--brass); }
 .done-note { margin: 16px 0 0; color: var(--vale); font-weight: 650; }
 .say { display: flex; gap: 8px; margin-top: 16px; }
-.say input { flex: 1; min-width: 0; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); padding: 0 16px; font-size: 16px; }
-.say button { min-height: 44px; }
+.say input { flex: 1; min-width: 0; min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); padding: 0 16px; font-size: 16px; }
+.say button { min-height: 48px; }
 .calm { display: flex; align-items: center; gap: 16px; }
 .calm svg { width: 24px; height: 24px; color: var(--vale); }
 .calm p { margin: 0; }
@@ -192,7 +192,7 @@ article.case.done { opacity: .7; }
 .nmain b, .lrow .lt b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: break-word; }
 .nmain b { font-size: 15px; line-height: 1.35; }
 .nmain small { font-size: 13px; color: var(--muted); }
-.nrow .btn { flex: none; min-height: 44px; padding: 0 12px; font-size: 14px; }
+.nrow .btn { flex: none; min-height: 48px; padding: 0 12px; font-size: 14px; }
 .nrow.two { flex-wrap: wrap; padding: 0; }
 .nrow .nbtns { display: flex; gap: 8px; width: 100%; padding: 0 8px 8px 12px; }
 .nrow .nbtns .btn { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -403,8 +403,8 @@ nav.tabs button[aria-current="true"] svg { color: var(--accent); }
 .nd-line b { color: var(--muted); font-weight: 600; }
 .nd-line span { min-width: 0; overflow-wrap: anywhere; }
 .nd-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.nd-btns .btn { min-height: 44px; max-width: 100%; white-space: normal; flex: 1 1 auto; }
-.nd-more summary { color: var(--muted); font-size: 15px; margin-top: 8px; min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.nd-btns .btn { min-height: 48px; max-width: 100%; white-space: normal; flex: 1 1 auto; }
+.nd-more summary { color: var(--muted); font-size: 15px; margin-top: 8px; min-height: 48px; display: flex; align-items: center; cursor: pointer; }
 .nd-more p { font-size: 14px; white-space: pre-line; margin: 4px 0 0; }
 /* 1 Jan 2027 (his item 1882). the first screen answers in five seconds - is it running, does it need me, what went up and do people stay, what comes next, what did it cost, what did it learn */
 .hx { display: grid; gap: 12px; min-width: 0; } .hx > div { display: grid; gap: 12px; min-width: 0; align-content: start; }
@@ -436,6 +436,33 @@ nav.tabs button[aria-current="true"] svg { color: var(--accent); }
 .hx-next { padding: 10px 0; border-top: 1px solid var(--line); } .hx-next:first-of-type { padding-top: 0; border-top: 0; } .hx-next small { font-size: 13px; color: var(--muted); } .hx-next b { display: block; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; } .hx-next p { margin: 2px 0 0; font-size: 14px; }
 @media (max-width: 375px) { .hx { gap: 10px; } .hx-hero { padding: 10px 12px; gap: 8px; } .hx-fact { min-height: 50px; padding: 4px 12px; } .hx-fact small { line-height: 1.3; } .hx .nd { padding-top: 8px; } .hx .nd-row { margin-top: 4px; padding: 10px 12px 6px; } .hx .nd-btns { margin-top: 8px; } }      /* a narrow phone: the first thing that waits stands whole above the bar */
 @media (min-width: 1100px) { #home.on:has(> .hx) { display: block; } .hx { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; } .hx > .hx-hero { grid-column: 1 / -1; } .hx > div { gap: 24px; } .hx-facts { grid-template-columns: repeat(4, 1fr); } }
+/* HAND1: "Post this" - the cover, the title, three blocks of big buttons */
+.post { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; padding: 14px; }
+.post > * { margin: 0; min-width: 0; }
+.post-cover { width: 100%; height: auto; max-height: 62vh; object-fit: contain; border-radius: 14px; margin: 0 auto; }
+.post .post-title { font-size: 26px; line-height: 1.2; font-weight: 780; overflow-wrap: anywhere; margin: 0; }
+.post .post-when { font-size: 18px; font-weight: 650; margin: -8px 0 0; }
+.post-late { font-size: 15px; color: var(--brass); }
+.post h4 { margin: 6px 0 -4px; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.post-btns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.post-btns .btn { width: 100%; min-width: 0; min-height: 52px; font-size: 17px; white-space: normal; overflow-wrap: anywhere; }
+.post .btn.ticked { background: var(--vale-soft); color: var(--vale); border-color: var(--vale); }
+.post .chips { margin: 0; padding: 0; list-style: none; }
+.post .chip { font-size: 15px; padding: 6px 10px; min-width: 0; overflow-wrap: anywhere; }
+.post textarea { width: 100%; min-height: 96px; border-radius: 12px; border: 1px solid var(--accent); background: var(--panel-2); padding: 12px; font-size: 16px; }
+.post-put { justify-self: start; font-size: 14px; }
+.post-quiet { font-size: 14px; color: var(--muted); }
+.post summary { min-height: 48px; display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 15px; color: var(--muted); }
+.post-alt { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.post-alt button { min-height: 48px; padding: 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--chalk); cursor: pointer; min-width: 0; }
+.post-alt img { width: 100%; max-height: 30vh; object-fit: contain; border-radius: 8px; }
+.post-next { padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
+.post-left { font-size: 13px; color: var(--muted); }
+.post-left p { margin: 6px 0 0; }
+.post-up { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.post-up p { margin: 0; font-size: 18px; }
+.nd-line.nd-say, .hx .nd-line.nd-say { display: block; font-size: 15px; color: var(--chalk); }
+@media (min-width: 1100px) { #home.on > .b-post { grid-column: 1 / -1; } }
 </style>
 </head>
 <body>
@@ -848,16 +875,19 @@ function planRow(n) {
   const r = ruled[n.id], b = n.fund ? balRows().find(x => x.id === n.fund) : null;
   if (n.kind === "pick" && n.card && expanded.has(n.id)) return `<div class="opened">${caseCard(n.card, false)}${less(n.id)}</div>`;
   const links = (n.links || []).filter(u => /^https:\/\//.test(u));
+  const here = n.kind === "post_film" && (((S.post || {}).cards) || []).includes(n.id);      // HAND1: it is done on this very page, at "Post this"
   const btns = n.kind === "pick" ? `<button class="btn primary" data-expand="${esc(n.id)}" aria-expanded="false">Pick a cover</button>`
+    : here ? `<button class="btn primary" data-go="home" data-anchor="post">Go to it</button>` + verbButtons(n).replace(/class="btn primary"/g, 'class="btn ghost"')
     : (b ? rechargeLink(b) + `<button class="btn" data-fund="${esc(b.id)}">${b.id === "github" ? "I raised it" : "I have recharged"}</button>`
-      : links.map(u => `<a class="btn ghost" href="${esc(u)}" target="_blank" rel="noopener">${/^https:\/\/studio\.youtube\.com\//.test(u) ? "Open Studio" : "Open the page"}</a>`).join("") + verbButtons(n));
+      : links.map((u, i) => `<a class="btn ${i ? "ghost" : "primary"}" href="${esc(u)}" target="_blank" rel="noopener">${/^https:\/\/studio\.youtube\.com\//.test(u) ? "Open Studio" : "Open the page"}</a>`).join("") + verbButtons(n));
+  const say = cap(String(n.means || n.tap || "").replace(/\.\s+(?=[A-Z])/g, "; ").replace(/\.$/, ""));      // one sentence: what and why stand with its title
   const whole = n.text && n.text !== n.title ? `<details class="nd-more"><summary>Read the whole card</summary><p>${esc(n.text)}</p></details>` : "";
   return `<article class="nd-row ${n.rank === 1 ? "urgent" : ""} ${r ? "done" : ""}" id="case-${esc(n.id)}">
     <h3>${esc(n.title)}</h3>
-    <p class="nd-line"><b>Your tap:</b><span>${esc(n.means || n.tap)}</span></p>
-    <p class="nd-line"><b>It costs:</b><span>${esc(n.cost)}</span></p>
-    <p class="nd-line"><b>If you leave it:</b><span>${esc(n.leave)}</span></p>
+    <p class="nd-line nd-say"><span>${esc(say)}.</span></p>
     ${r ? `<p class="done-note">${ICON.check} ${esc(r.label)}: ${esc(r.note)}</p>` : `<div class="nd-btns">${btns}</div>`}
+    <p class="nd-line"><b>If you do nothing:</b><span>${esc(n.leave)}</span></p>
+    ${!n.cost || n.cost === "nothing" ? "" : `<p class="nd-line"><b>It costs:</b><span>${esc(n.cost)}</span></p>`}
     ${b && funding === b.id ? fundBox(b) : ""}
     ${whole}
   </article>`;
@@ -1048,9 +1078,86 @@ function hxHome(h) {
   const say = k => guard(k, { hero: () => hxHero(h), needs: hxNeeds, stops: hxStopped, went: () => hxWent(h), road: hxRoad, next: () => hxNext(h), money: () => hxMoney(h), learned: () => hxLearned(h), more: hxMore }[k]);
   return `<div class="hx">${say("hero")}<div>${["needs", "stops", "went", "road"].map(say).join("")}</div><div>${["next", "money", "learned", "more"].map(say).join("")}</div></div>`;
 }
+/* ------------------------------------------------------------------ HAND1: "Post this" - ONE video that waits for him, everything prepared, the best choice already made */
+const postMem = {};           // video id -> what he chose and ticked; localStorage keeps it, this serves where storage is refused
+let postShown = null;         // { id, text }: the text shown marked, where the phone gave no clipboard
+function postState(id) {
+  if (!postMem[id]) { try { postMem[id] = JSON.parse(localStorage.getItem("post:" + id) || "{}") || {}; } catch (e) { postMem[id] = {}; } }
+  return postMem[id];
+}
+function postKeep(id, more) { Object.assign(postState(id), more); try { localStorage.setItem("post:" + id, JSON.stringify(postMem[id])); } catch (e) {} }
+function postPick(v) {        // the chosen cover and title: the first of each, unless he tapped another that is still offered
+  const st = postState(v.id), covers = [{ key: "A", pic: v.pic, cover: v.cover }, ...(v.covers || [])], titles = [v.title, ...(v.titles || [])];
+  return { st, covers, titles, c: covers.find(x => x.key === st.c) || covers[0], t: titles.includes(st.t) ? st.t : titles[0] };
+}
+const istClock = t => new Date(t + 5.5 * H).toISOString().slice(11, 16);
+function postWhen(iso) {      // his time (India) in words: "Tonight at 21:45"
+  const t = new Date(iso || "").getTime(); if (!isFinite(t)) return "";
+  const day = x => Math.floor((x + 5.5 * H) / D), ahead = day(t) - day(Date.now());
+  const word = ahead === 0 ? (Number(istClock(t).slice(0, 2)) >= 18 ? "Tonight" : "Today") : ahead === 1 ? "Tomorrow" : ahead === -1 ? "Yesterday"
+    : new Date(t + 5.5 * H).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
+  return `${word} at ${istClock(t)}`;
+}
+const postNextWhen = iso => { const w = postWhen(iso); return w ? ", " + w.replace(/^(Tonight|Today|Tomorrow|Yesterday)/, m => m.toLowerCase()).replace(" at ", " ") : ""; };
+const postBtn = (label, attrs, done) => `<button class="btn ${done ? "ticked" : ""}" ${attrs}>${done ? ICON.check : ""}${esc(label)}</button>`;
+const postLink = (label, href, key, done, cls) => /^https:\/\//.test(href || "") ? `<a class="btn ${cls || ""} ${done ? "ticked" : ""}" href="${esc(href)}" target="_blank" rel="noopener" data-post="${key}">${done ? ICON.check : ""}${esc(label)}</a>` : "";
+const postBlock = (head, btns) => btns ? `<h4>${head}</h4><div class="post-btns">${btns}</div>` : "";
+function postAfter(p) {       // what comes after it, and how long his part still lasts
+  const next = (p.next || []).slice(0, 3).map(n => `<li>Next: ${esc(n.what)}${esc(postNextWhen(n.at))}</li>`).join("");
+  const line = (l, words, then) => {
+    const rows = ["shorts", "films"].filter(k => l && Array.isArray(l[k]));
+    return rows.length ? `<div class="post-left">${hxBar(rows.reduce((a, k) => a + l[k][0], 0), rows.reduce((a, k) => a + l[k][1], 0))}<p>${rows.map(k => `${esc(l[k][0])} of ${esc(l[k][1])} ${words[k]}`).join(", ")}. ${then}</p></div>` : "";
+  };
+  const left = p.left || {}, bar = line(left.hand, { shorts: "Shorts", films: "films" }, "After that the program brings private drafts and you only press Publish.")
+    + line(left.draft, { shorts: "Short drafts", films: "film drafts" }, "After that the program posts by itself.");
+  return (next ? `<ul class="post-next">${next}</ul>` : "") + bar;
+}
+function postVideo(p) {
+  const v = p.video, { st, c, t, covers, titles } = postPick(v), at = new Date(v.at || "").getTime(), past = isFinite(at) && at <= Date.now();
+  const chips = `<ul class="chips">${(v.chips || []).map(x => `<li class="chip"><span data-own>${esc(past && /^Schedule /.test(x) ? (v.draft ? "Publish" : "Public") : x)}</span></li>`).join("")}</ul>`;
+  const pic = /^api\/thumb\//.test(c.pic || "") ? `<img class="post-cover" data-thumb src="${esc(c.pic)}" alt="The cover">` : "";
+  const head = `${pic}<h3 class="post-title"><span data-own>${esc(t)}</span></h3>${v.at ? `<p class="post-when">${esc(postWhen(v.at))}</p>` : ""}`;
+  if (v.draft) return head + `<div class="post-btns">${postLink("Open it in YouTube", v.draft, "open", st.open, "primary")}</div>${chips}` + postAfter(p);
+  const said = v.said || Date.now() - (st.put || 0) < 30 * MIN;
+  const marked = postShown && postShown.id === v.id ? `<textarea readonly aria-label="Hold, then tap Copy">${esc(postShown.text)}</textarea>` : "";
+  const alt = (id, name, inner) => inner ? `<details data-fold="${id}" ${opened.has(id) ? "open" : ""}><summary>${name}${ICON.down}</summary>${inner}</details>` : "";
+  const otherCovers = covers.filter(x => x.key !== c.key && /^api\/thumb\//.test(x.pic || "")).map(x => `<button data-cover="${esc(x.key)}"><img data-thumb src="${esc(x.pic)}" alt=""><span>Use this cover</span></button>`).join("");
+  const otherTitles = titles.map((x, i) => x === t ? "" : `<button class="btn" data-title="${i}"><span data-own>${esc(x)}</span></button>`).join("");
+  return head
+    + (isFinite(at) && Date.now() - at >= 2 * H ? `<p class="post-late">Not seen on the channel yet</p>` : "")
+    + postBlock("Save", postLink("Save the film", v.film, "film", st.film) + (v.short ? "" : postLink("Save the cover", c.cover, "cover", st.cover === c.key)))
+    + postBlock("Copy", postBtn(st.title === t ? "Copied" : "Copy the title", `data-copy="title"`, st.title === t) + (v.desc ? postBtn(st.desc ? "Copied" : "Copy the description", `data-copy="desc"`, st.desc) : "")) + marked
+    + postBlock("Put up", postLink("Open YouTube", "https://www.youtube.com/upload", "open", st.open, "primary")) + chips
+    + (v.comment ? `<div class="post-btns">${postBtn(st.comment ? "Copied" : "Copy the first comment", `data-copy="comment"`, st.comment)}</div>` : "")
+    + (v.card ? (said ? `<p class="post-quiet">Looking for it on the channel.</p>` : `<button class="btn ghost post-put" data-put="${esc(v.card)}">I put it up</button>`) : "")
+    + alt("post-covers", "Other covers", otherCovers && `<div class="post-alt">${otherCovers}</div>`)
+    + alt("post-titles", "Other titles", otherTitles && `<div class="post-btns">${otherTitles}</div>`)
+    + postAfter(p);
+}
+function postPart() {         // on Home above everything else, only while a video waits (or was found within the last day)
+  const p = S.post; if (!p || typeof p !== "object" || !(p.video || p.up)) return "";
+  const up = p.up && /^https:\/\//.test(p.up.link || "") ? `<div class="post-up"><p><b>It is up. Nothing more to do.</b></p><div class="post-btns"><a class="btn ghost" href="${esc(p.up.link)}" target="_blank" rel="noopener">See it on YouTube</a></div></div>` : "";
+  return `<div class="blk b-post" id="post"><div class="sec-head"><h2>Post this</h2></div><div class="card post">${up}${p.video ? postVideo(p) : ""}</div></div>`;
+}
+async function postCopy(kind) {      // one tap copies; where the phone gives no clipboard the text is shown marked
+  const v = S.post.video, pick = postPick(v), text = kind === "title" ? pick.t : kind === "desc" ? v.desc : v.comment;
+  let ok = false; postShown = null;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
+  if (!ok) {
+    postShown = { id: v.id, text }; render();
+    const box = $("#post textarea");
+    if (box) { box.focus(); box.select(); try { ok = document.execCommand("copy"); } catch (e) {} }
+  }
+  if (!ok) return toast("Hold the marked text, then tap Copy.", 5000);
+  postShown = null; postKeep(v.id, kind === "title" ? { title: text } : { [kind]: 1 }); render();
+}
+async function postPut(card) {       // "I put it up": the card's own "Done", so the same answer as on WhatsApp
+  const id = S.post.video.id; postKeep(id, { put: Date.now() }); render();
+  if (!await send("ACT|" + card + "|0", "Noted")) { postKeep(id, { put: 0 }); render(); }
+}
 function partHome() {
-  const h = HX(); if (h) return hxHome(h);
-  return `<div class="blk b-status">${statusCard()}</div>` + alarmPart() + glancePart() + needsPart() + homeLines();
+  const h = HX(), post = guard("post", postPart); if (h) return post + hxHome(h);
+  return post + `<div class="blk b-status">${statusCard()}</div>` + alarmPart() + glancePart() + needsPart() + homeLines();
 }
 
 /* ------------------------------------------------------------------ Videos */
@@ -1442,6 +1549,14 @@ document.addEventListener("click", async ev => {
   const t = ev.target.closest("button, a");
   if (!t) { const g = ev.target.closest("[data-go]"); if (g) go(g.dataset.go, g.dataset.anchor); return; }
   if (t.dataset.tab) return go(t.dataset.tab);
+  if (t.dataset.post) {                              // HAND1: a link of "Post this" keeps its tick; it is drawn after the link has opened
+    const key = t.dataset.post, v = S.post.video;
+    setTimeout(() => { postKeep(v.id, { [key]: key === "cover" ? postPick(v).c.key : 1 }); render(); }, 0); return;
+  }
+  if (t.dataset.copy) return postCopy(t.dataset.copy);
+  if (t.dataset.put) return postPut(t.dataset.put);
+  if (t.dataset.cover) { postKeep(S.post.video.id, { c: t.dataset.cover }); return render(); }
+  if (t.dataset.title !== undefined) { const v = S.post.video; postShown = null; postKeep(v.id, { t: postPick(v).titles[Number(t.dataset.title)] }); return render(); }
   if (t.dataset.go) { ev.preventDefault(); return go(t.dataset.go, t.dataset.anchor); }
   if (t.dataset.expand) { const id = t.dataset.expand; if (expanded.has(id)) expanded.delete(id); else expanded.add(id); return render(); }
   if (t.dataset.chosen) {                           // a card with more than three answers: the list's choice

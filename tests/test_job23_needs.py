@@ -207,7 +207,8 @@ def test_home_draws_the_one_list_first_with_three_lines_and_its_buttons(monkeypa
     first = home.split("<article")[1].split("</article>")[0]
     assert [n["rank"] for n in snap["needs"]] == sorted(n["rank"] for n in snap["needs"])                     # his order, top first
     assert "Production paused" in home.split('id="hx-stops"')[1].split('id="published"')[0]                # an alarm with no tap is never lost: 1 Jan 2027, it stands open right under what needs him, no longer in the folded notes
-    for w in ("Your tap:", "It costs:", "If you leave it:"): assert w in first
+    for w in ('class="nd-line nd-say"', "If you do nothing:"): assert w in first      # HAND1: one sentence, the button, what happens if he does nothing
+    assert "Your tap:" not in first
     assert "<script" not in home.lower() and "&lt;script&gt;" in home and home.count("A" * 300) >= 2           # shown, as text, in the list and in the information
     assert f'<span class="nd-count">{len(snap["needs"])}</span>' in home                                       # the count is the list's length
     four = home.split('id="case-four"')[1].split("</article>")[0]

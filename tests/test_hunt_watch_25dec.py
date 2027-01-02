@@ -132,7 +132,7 @@ def test_a_film_too_old_to_be_sent_is_not_taken_from_the_person(ready, setting):
 def test_the_card_of_a_film_too_old_to_be_sent_does_not_say_that_the_pipeline_puts_it_up(ready):
     """Row L82: after its 30 days it still said so. What it says of a file a person puts up stays true: the pipeline writes its words and opens it, also then."""
     sid, channel, sent = ready; c, = post_cards(sid); assert "the pipeline puts it up itself" in c["default_action"]; late = TR.NOW + TR.H(24 * 40); SH.posted_by_hand(late); c, = post_cards(sid)
-    assert c["status"] == "OPEN" and "waits until somebody puts it up" in c["default_action"] and "after this card" not in c["default_action"] and "PRIVATE" in c["text"]; r = row(sid); assert SH.hand_words(r, late) == c["default_action"] and "itself" in SH.hand_words(r, LATER)
+    assert c["status"] == "OPEN" and "waits until somebody puts it up" in c["default_action"] and "after this card" not in c["default_action"] and "Private" in c["text"]; r = row(sid); assert SH.hand_words(r, late) == c["default_action"] and "itself" in SH.hand_words(r, LATER)
     private(channel, title(sid), at=late); assert SH.posted_by_hand(late + TR.H(1)) == 1; REL.settle(late + TR.H(1)); assert (row(sid)["status"], PUB.yt_read(VID)["privacy"]) == ("POSTED", "public") and PUB.yt_read(VID)["description"] and "yt_upload" not in sent
 
 def test_a_younger_film_behind_it_still_goes(ready, setting):

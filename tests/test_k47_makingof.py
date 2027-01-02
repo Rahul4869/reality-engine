@@ -176,7 +176,7 @@ def test_with_no_uploads_by_program_it_gets_one_card_and_is_found_on_the_channel
     cards = lambda: [r for r in core.store().rows("Owner_Actions") if r["kind"] == "post_film"]
     later = lambda h: NOW + dt.timedelta(hours=h)
     for h in (0, 1, 2, 24): MK.run(later(h)) if MK.due(later(h)) else None
-    row = MK.rows()[0]; assert row["status"] == "MADE" and not uploads(quick) and len(cards()) == 1 and row["title"] in cards()[0]["text"] and "Visibility: Public" in cards()[0]["text"] and len(looked) <= 2
+    row = MK.rows()[0]; assert row["status"] == "MADE" and not uploads(quick) and len(cards()) == 1 and row["title"] in cards()[0]["text"] and "Not for kids, AI: yes, Public\n" in cards()[0]["text"] and len(looked) <= 2
     there.append("vidHAND"); assert MK.due(later(40)) == "send" and MK.run(later(40))["ok"]
     row = MK.rows()[0]; assert (row["status"], row["yt_id"]) == ("POSTED", "vidHAND") and not uploads(quick) and len(cards()) == 1
 

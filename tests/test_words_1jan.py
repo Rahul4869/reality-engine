@@ -40,7 +40,7 @@ def test_row1_a_short_comment_never_names_one_film_twice(monkeypatch, setting):
 def test_row2_the_card_by_hand_carries_the_words_the_upload_sends(road, monkeypatch, setting):
     fid = late_film(road, monkeypatch, setting)
     assert REL.by_phone(core.now_utc() + H(73)) == 1
-    text = card_of(fid); link = next(w for l in text.splitlines() if l.startswith("4. Description") for w in l.split() if w.startswith("https://"))
+    text = card_of(fid); link = next(w for l in text.splitlines() if l.startswith("Description:") for w in l.split() if w.startswith("https://"))
     with open(os.path.join(core.WORK, "_drive", link.split("/d/")[1].split("/")[0]), encoding="utf-8") as f: words = f.read()
     assert CF.run(NOW + H(4))["ok"]
     (_how, title, sent), = road.up
@@ -64,7 +64,7 @@ def test_row2_a_film_whose_record_is_gone_still_gets_its_card_and_never_the_prem
     from whatifs import publicdoor as DOOR
     DOOR.record("SC9", "pass", {}, "d1")
     assert REL.by_phone(NOW) == 1
-    assert "4. Description: leave it empty." in card_of("SC9") and "kettle that flies" not in card_of("SC9")
+    assert "Description: leave it empty." in card_of("SC9").split("\n") and "kettle that flies" not in card_of("SC9")
 
 
 def test_row4_a_question_that_offers_the_choice_is_not_asked_twice():
@@ -95,7 +95,8 @@ def test_row9_a_late_film_is_not_called_refused_and_the_card_says_film(road, mon
     fid = late_film(road, monkeypatch, setting)
     assert REL.by_phone(core.now_utc() + H(73)) == 1
     text = card_of(fid)
-    assert text.startswith("A long film is not on YouTube yet.") and "did not reach" not in text and "2. The film: https://" in text and "File:" not in text
+    lines = text.split("\n")
+    assert text.startswith("A long film is not on YouTube yet.") and "did not reach" not in text and lines[lines.index("If the page does not open:") + 1].startswith("https://") and "File:" not in text
 
 
 def test_row10_the_card_says_how_to_reach_a_coding_assistant(monkeypatch):

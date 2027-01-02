@@ -32,36 +32,17 @@ def test_hand_text_adds_song_mood_and_first_comment_pin(setting):
     t = SH.hand_text(rec)
     assert t.isascii() and "\r" not in t
     lines = t.splitlines()
-    song_lines = [l for l in lines if "add sound" in l.lower()]
-    comment_lines = [l for l in lines if "first comment" in l.lower()]
-    assert len(song_lines) == 1, t
-    assert len(URL_RX.findall(song_lines[0])) == 1, song_lines[0]
-    assert "soft piano" in song_lines[0].lower() and "low" in song_lines[0].lower(), song_lines[0]
-    assert len(comment_lines) == 1, t
-    assert len(URL_RX.findall(comment_lines[0])) == 1, comment_lines[0]
-    assert "Where would your shadow go first?" in comment_lines[0] and "pin" in comment_lines[0].lower(), comment_lines[0]
+    chips = SH.chips(rec)                                                            # HAND1: the two ready taps are a chip each, on the card as one line
+    assert chips == [f"Channel: {core.channel_name()}", "Not for kids", "AI: no", "Song if you like: soft piano, very low", "Private", "Pin the first comment"] and ", ".join(chips) in lines, t
+    at = lines.index("First comment, then pin it:")
+    assert "Where would your shadow go first?" in lines[at + 1] and sum("first comment," in l.lower() for l in lines) == 1, t
 
 
-def test_hand_taps_does_not_duplicate_existing_song_or_comment():
-    rec = {"id": "SH2", "kind": "short", "title": "One Day Back", "premise": "What if you went back one day?",
-           "file": "drive:FILM2"}
-    with_both = (
-        "Put this film up as PRIVATE.\n"
-        "https://drive.google.com/file/d/FILM2/view\n"
-        "Add a song: https://www.youtube.com/upload - tap Add sound, volume low.\n"
-        "First comment: https://studio.youtube.com - paste it and tap Pin."
-    )
-    out = SH.hand_taps(rec, with_both)
-    assert out.lower().count("add sound") == 1
-    assert out.lower().count("first comment") == 1
-    only_song = (
-        "Put this film up as PRIVATE.\n"
-        "Add a song: https://www.youtube.com/upload - tap Add sound, volume low."
-    )
-    out2 = SH.hand_taps(rec, only_song)
-    assert out2.lower().count("add sound") == 1
-    assert out2.lower().count("first comment") == 1
-    assert "pin" in out2.lower()
+def test_only_an_upright_short_is_asked_for_a_song():
+    short = {"id": "SH2", "kind": "short", "title": "One Day Back", "premise": "What if you went back one day?", "file": "drive:FILM2", "sec": 40}
+    assert sum(c.startswith("Song if you like") for c in SH.chips(short)) == 1 and SH.chips(short).count("Pin the first comment") == 1
+    for long in (dict(short, kind="setfilm"), dict(short, sec=400)):
+        assert not any("Song" in c for c in SH.chips(long)) and "Pin the first comment" in SH.chips(long)
 
 
 def test_release_by_phone_long_film_card_carries_the_first_comment_and_no_song(setting, monkeypatch):
@@ -80,11 +61,11 @@ def test_release_by_phone_long_film_card_carries_the_first_comment_and_no_song(s
     c, = [r for r in st.rows("Owner_Actions") if r.get("dedupe_key") == "special|SF1"]
     t = c["text"]
     assert t.isascii()
-    song_lines = [l for l in t.splitlines() if "add sound" in l.lower()]
-    comment_lines = [l for l in t.splitlines() if "first comment" in l.lower()]
-    assert not song_lines, song_lines                        # the app has no "Add sound" for a long film
-    assert len(comment_lines) == 1 and len(URL_RX.findall(comment_lines[0])) == 1
-    assert "How tall would you want to be?" in comment_lines[0] and "pin" in comment_lines[0].lower()
+    lines = t.splitlines()
+    assert "song" not in t.lower()                           # the app has no "Add sound" for a long film
+    assert "Look in Studio first, Not for kids, AI: no, Public, Pin the first comment" in lines
+    at = lines.index("First comment, then pin it:")
+    assert "How tall would you want to be?" in lines[at + 1] and sum("first comment," in l.lower() for l in lines) == 1
 
 
 # ------------------------------------------------------------------ Job 2: one short weekly Studio-only list

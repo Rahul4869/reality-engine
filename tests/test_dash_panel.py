@@ -268,8 +268,8 @@ def test_the_switches_the_mails_name_are_on_the_page_and_tap_their_cells(setting
     sw = DS.build_snapshot()["switches"]; assert sw["character_theater"] and sw["auto_reload"] and sw["skip_below_bar"] and sw["upload_lock"]
 
 # ---------------- the page: size, four views
-def test_the_page_stays_under_150000_bytes():
-    assert len(_page().encode("utf-8")) < 150_000
+def test_the_page_stays_under_165000_bytes():
+    assert len(_page().encode("utf-8")) < 165_000      # HAND1: "Post this" (about 11,000 bytes) came onto a page that stood 99 bytes under 150,000
 
 def test_the_page_has_four_views_kept_in_the_address():
     page = _page()

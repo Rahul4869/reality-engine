@@ -239,7 +239,7 @@ def test_o4_on_his_panel_only_when_on(setting, tmp_path):
     setting("MEASURES_ON", "TRUE"); _o4_rows(); p = DS.panel({})
     assert set(p) == {"channel", "goal", "videos", "balances", "events", "switches"} and set(p["goal"]["measures"]) == {"effect", "efficiency"}, p
     assert all(x["src"] for x in p["goal"]["measures"].values()), p["goal"]["measures"]
-    page = open("mission_control/mission_control.html", encoding="utf-8").read(); assert len(page.encode("utf-8")) < 150_000 and "measuresPart()" in page
+    page = open("mission_control/mission_control.html", encoding="utf-8").read(); assert len(page.encode("utf-8")) < 165_000 and "measuresPart()" in page
     if not shutil.which("node"): pytest.skip("node not installed")
     snap = DS.build_snapshot(); f = tmp_path / "o4.json"; f.write_text(json.dumps(snap), encoding="utf-8")
     run = subprocess.run(["node", "mission_control/render_check.mjs", "mission_control/mission_control.html", str(f), "--dump"], capture_output=True, text=True, encoding="utf-8", timeout=60)

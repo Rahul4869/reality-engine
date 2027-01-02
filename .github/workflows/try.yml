@@ -1,0 +1,43 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf'; pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; WI_FAKE=1 python tools/plan_guard.py > out/g.txt 2>&1; WI_FAKE=1 python -m pytest -q --tb=short -p no:cacheprovider tests/test_zz_hand1_pics.py > out/p.txt 2>&1; rm tests/test_zz_hand1_pics.py; for i in 1 2 3 4 5 6 7 8; do sed 's/!window.__old && location.protocol === \"file:\" && document.readyState === \"complete\" && //' tests/test_hand1_postpage.py > tests/test_oldwait$i.py; cp tests/test_hand1_postpage.py tests/test_newwait$i.py; done; for k in 1 2 3; do WI_FAKE=1 python -m pytest -q -n 8 --tb=short -p no:cacheprovider tests/test_oldwait*.py -k survive_a_reload >> out/old.txt 2>&1; done; rm tests/test_oldwait*; for k in 1 2 3; do WI_FAKE=1 python -m pytest -q -n 8 --tb=short -p no:cacheprovider tests/test_newwait*.py -k survive_a_reload >> out/new.txt 2>&1; done; rm tests/test_newwait*; WI_FAKE=1 python -m pytest -q -n 4 --tb=short -p no:cacheprovider tests/test_af_L7b.py tests/test_ag8_earned.py tests/test_ahead_1jan.py tests/test_alarms_24dec.py tests/test_ask15_24dec.py tests/test_asks_22dec.py tests/test_byhand_24dec.py tests/test_byhand_2jan.py tests/test_byhand_counts_24dec.py tests/test_byhand_short_2jan.py tests/test_clock_24dec.py tests/test_contact_hold_27dec.py tests/test_dash1_aged.py tests/test_dash1_lapse.py tests/test_dash1_plan.py tests/test_dash1_taps.py tests/test_dash1_words.py tests/test_dash1_yardstick.py tests/test_dash_panel.py tests/test_day_25dec.py tests/test_desk_q1_quiet.py tests/test_docs_current.py tests/test_drafts_2jan.py tests/test_duet_outage_messages.py tests/test_duet_resil_dash.py tests/test_face2.py tests/test_face_1jan.py tests/test_finish_7dec.py tests/test_finish_7dec_b.py tests/test_first14_30dec.py tests/test_firstpush_lock_24dec.py tests/test_format_c.py tests/test_gone_1jan.py tests/test_hand1_postpage.py tests/test_handfilm_1jan.py tests/test_help_pages.py tests/test_housekeeping_1jan.py tests/test_hunt_money_24dec.py tests/test_hunt_outside_25dec.py tests/test_hunt_watch_25dec.py tests/test_job107_quiet_alone.py tests/test_job23_needs.py tests/test_job23_phone.py tests/test_job23_plain_words.py tests/test_job23_sections.py tests/test_job40_linkpack.py tests/test_job4_face.py tests/test_job4b_face.py tests/test_job63_repairs.py tests/test_job67_handback.py tests/test_job67_nobody.py tests/test_job91_warnings.py tests/test_job99_repairs.py tests/test_job_imports.py tests/test_jobk22_second.py tests/test_join_11dec.py tests/test_joinb.py tests/test_k1_repairread.py tests/test_k27_reach.py tests/test_k30_private.py tests/test_k30_public.py tests/test_k31_flow.py tests/test_k32_rulings.py tests/test_k40_31dec.py tests/test_k46_invite_and_look.py tests/test_k47_makingof.py tests/test_k53_31dec.py tests/test_k56_31dec.py tests/test_k89.py tests/test_k96_d.py tests/test_l75_three_jobs.py tests/test_last86_29dec.py tests/test_last_dot_29dec.py tests/test_life6_28dec.py tests/test_lifetime.py tests/test_livesim_watched_24dec.py tests/test_longbyhand.py tests/test_longcold.py tests/test_longposted_26dec.py tests/test_look_ahead.py tests/test_m9b.py tests/test_m9c.py tests/test_madegood_30dec.py tests/test_mend3_protective.py tests/test_mend3_words.py tests/test_mend_11dec.py tests/test_minimum_2jan.py tests/test_monday_1jan.py tests/test_money_screen.py tests/test_nowait_29dec.py tests/test_onecount_29dec.py tests/test_outside_27dec.py tests/test_ownhand_24dec.py tests/test_ownplug_27dec.py tests/test_page_room_22dec.py tests/test_partb_words.py tests/test_patch1_owner.py tests/test_patch1_wf.py tests/test_patch2_runs.py tests/test_phonelost_27dec.py tests/test_pr10_machine_time.py tests/test_private_minutes_29dec.py tests/test_public_side_1jan.py tests/test_read69_24dec.py tests/test_rehearse_22dec.py tests/test_repair_hears_shorts.py tests/test_rest_w3_protective_taps.py tests/test_rest_w7_weekly_yardstick.py tests/test_review1_a.py tests/test_review1_b.py tests/test_roles_o.py tests/test_rulings_22dec.py tests/test_s1d_dash.py tests/test_s1e_sheet.py tests/test_s1f_google_credit.py tests/test_scenecut_26dec.py tests/test_sceneshort_27dec.py tests/test_sends_2jan.py tests/test_sham_29dec.py tests/test_silentmonth_27dec.py tests/test_stage1_miss.py tests/test_standards_29dec.py tests/test_steady2_24dec.py tests/test_stuckfilm_1jan.py tests/test_third_t13.py tests/test_third_t8.py tests/test_tj_r_settled_row.py tests/test_tools_i_no_plan.py tests/test_tools_v_eleven.py tests/test_truecolour_1jan.py tests/test_trybook_24dec.py tests/test_twice_roads_24dec.py tests/test_v10_future.py tests/test_v10_growth.py tests/test_v111_enforce.py tests/test_v11_stage_a.py tests/test_v12_b0b.py tests/test_v12_b10.py tests/test_v12_desk9_10.py tests/test_v12_desk9_5.py tests/test_v12_desk9_7.py tests/test_v12_desk9_8.py tests/test_v12_exec.py tests/test_v12_f318.py tests/test_v12_floor.py tests/test_v12_inside.py tests/test_v12_launch.py tests/test_v12_learn_14b.py tests/test_v12_opening.py tests/test_v12_owner.py tests/test_v12_owner_face.py tests/test_v12_release.py tests/test_v12_repair_9.py tests/test_v12_short.py tests/test_v12_strategy.py tests/test_v12_u1fix_235.py tests/test_v12_u1fix_238.py tests/test_v12_v4c_11.py tests/test_v12_v5_m275.py tests/test_v811.py tests/test_v94b.py tests/test_wa_price.py tests/test_watch_25dec.py tests/test_words_1jan.py tests/test_judge_here.py tests/test_small_writing_31dec.py tests/test_comicfilm.py tests/test_shown_24dec.py > out/r.txt 2>&1; tail -60 out/r.txt"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
