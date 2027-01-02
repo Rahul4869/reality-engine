@@ -713,7 +713,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
     upload writes its row on tab Upload_Hashes (ledger=False: none)."""
     from whatifs import handback as HB
     kind_ = "short" if short else "long"; priv_ = "private" if privacy == "private" and not publish_at else "public"
-    if not HB.program(kind_, priv_):
+    if not HB.program(kind_, priv_) and not (not guard and priv_ == "private" and HB.upload_mode() == "EARNED"):      # guard=False = the upload check's private clip alone, started by hand, on a channel that is not ours: trust is earned on ours (FALSE still refuses it too)
         um = HB.upload_mode()
         raise ByHand(f"upload refused: PROGRAM_UPLOADS_ON is {'FALSE' if um == 'FALSE' else 'EARNED and trust is not earned yet'}, a person puts every film up - nothing was sent")      # the lowest door of all roads, the upload check's dark clip too: one switch
     led = bool(ledger) and S("ANTI_MYTH_ON", bool); fsha = _file_sha(path) if led else ""
@@ -1054,6 +1054,18 @@ def yt_engaged_views(vid, start_date):
         rows = r.get("rows") or []
         return int(rows[0][0]) if rows and rows[0] and rows[0][0] is not None else None
     except Exception as e: log(f"engaged views unavailable for {vid}: {e}", "WARN"); return None
+
+def yt_figures(now=None):
+    """Does the key read its channel's figures (YouTube Analytics, the last 28 days)? "read: N views", or why not. Never raises."""
+    if FAKE: return "read: 0 views"
+    import datetime as dt
+    now = now or now_utc()
+    try:
+        r = requests.get("https://youtubeanalytics.googleapis.com/v2/reports", headers=gheaders(), timeout=30,
+                         params={"ids": "channel==MINE", "startDate": (now - dt.timedelta(days=28)).strftime("%Y-%m-%d"), "endDate": now.strftime("%Y-%m-%d"), "metrics": "views,averageViewPercentage"})
+        if r.status_code != 200: return f"refused ({r.status_code})"
+        rows = r.json().get("rows") or []; return f"read: {int(float(rows[0][0])) if rows and rows[0] else 0} views"
+    except Exception as e: return f"not read ({type(e).__name__})"
 
 def yt_retention(vid, start_date):
     """UPDATE 1 U8/U5 (13 Dec): (engaged share, average percentage viewed) of one video since start_date - YouTube Analytics engagedViews / views and
