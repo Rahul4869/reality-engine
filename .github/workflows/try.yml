@@ -1,0 +1,38 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf'; pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; WI_FAKE=1 python tools/plan_guard.py > out/r.txt 2>&1; python -m pytest tests/test_quiet1_2jan.py tests/test_quiet2_2jan.py tests/test_ownhand_24dec.py tests/test_twice_roads_24dec.py -n 4 -v --tb=short -p no:cacheprovider >> out/r.txt 2>&1"
+          - "mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf'; pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; WI_FAKE=1 python tools/plan_guard.py > out/r.txt 2>&1; python -m pytest tests/test_day_25dec.py tests/test_job67_nobody.py tests/test_hunt_watch_25dec.py tests/test_scenecut_26dec.py tests/test_follow1_answers.py tests/test_outside_27dec.py tests/test_byhand_24dec.py tests/test_onepost.py tests/test_v12_release.py tests/test_docs_current.py -n 4 -v --tb=short -p no:cacheprovider >> out/r.txt 2>&1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
