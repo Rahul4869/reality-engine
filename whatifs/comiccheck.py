@@ -457,12 +457,12 @@ def _letters_stand(script, clock, rows, spans, fps, a, b):
     """Do letters stand on the picture between seconds a and b, as far as the paper says: a drawn row's words, a painted shot's own letters, the writing over a film's tail."""
     for r, (x, y) in zip(rows or [], spans or []):
         if isinstance(r, dict) and x / fps < b and y / fps > a and _shown(r): return True
-    painted = (script or {}).get("painted")
-    if not isinstance(painted, dict): return False
     from whatifs import paintfilm as PF
+    painted = (script or {}).get("painted")
+    if not isinstance(painted, dict) and not PF.tail_to(script): return False
     said = [float(w["t1"]) for w in (clock or {}).get("words") or [] if isinstance(w.get("t1"), (int, float))]
     if PF.tail_to(script) and said and b > max(said) and any(PF._end_lines(script)): return True
-    plans = painted.get("plans") or []
+    plans = (painted or {}).get("plans") or []
     for k, (x, y) in enumerate(PF.shot_times(script, {"clock": clock})[:len(plans)]):
         if x >= b or y <= a: continue
         for p in plans[k] if isinstance(plans[k], list) else [plans[k]]:

@@ -33,6 +33,17 @@ def wanted(p, script):
     if not isinstance(script, dict) or ("kit3d" in script and not is_kit(script)) or not on() or not _room(p): return False
     return bool(_desk_paper(p, script)) or not (isinstance(p, dict) and p.get("desk"))
 
+def usual_inr():
+    """What a 3D film pays in the place of its painted pages, its action pages and their director: its paper, and one mend of it. What the last films really paid for the two (the first one counts at once), else the estimates above."""
+    from whatifs import paintfilm as PF
+    return round((PF._paid_before("kit_paper") or ASK_INR) + (PF._paid_before("kit_paper_mend") or MEND_INR), 2)
+
+def most_inr():
+    """The same at its most: the paper and the checker's mend as their asks may cost at their longest, and one mend more for each round of the viewer."""
+    from whatifs import comicfilm as CF, comicwrite as CW
+    told = "x" * 16000; most = lambda head, inr: CW.most(ASK_ROLE, head, told, CW.sized(ASK_ROLE, inr, head, told)); head = _rules() + _names()
+    return round(max(usual_inr(), most(ORDER + head, ASK_INR) + (1 + CF.ROUNDS) * most(MEND + head, MEND_INR)), 2)
+
 def _ever(p): return int((p or {}).get("kit_ever") or 0) if isinstance(p, dict) else 0
 
 def _room(p):
@@ -176,7 +187,7 @@ def _ask_mend(p, script, v, paper, bad, ask):
     from whatifs import comicwrite as CW
     ns = sorted({int(m.group(1)) for x in bad if (m := re.match(r"shot (\d+)", x))})
     near = sorted({k for n in ns for k in (n - 1, n, n + 1) if 1 <= k <= len(paper["shots"])}) or list(range(1, len(paper["shots"]) + 1))
-    prompt = "WHAT IS WRONG\n" + "\n".join(bad[:60]) + "\n\nTHE HEAD\n" + json.dumps({k: x for k, x in paper.items() if k != "shots"}) + "\n\nTHE SHOTS\n" + "\n".join(f"{k}: {json.dumps(paper['shots'][k - 1])}" for k in near) + "\n\nTHE STORY\n" + _told(script, v)
+    prompt = "WHAT IS WRONG\n" + "\n".join(bad[:60]) + "\n\nTHE HEAD\n" + json.dumps({k: x for k, x in paper.items() if k not in ("shots", "tail_to")}) + "\n\nTHE SHOTS\n" + "\n".join(f"{k}: {json.dumps(paper['shots'][k - 1])}" for k in near) + "\n\nTHE STORY\n" + _told(script, v)
     return CW.ask_read(_Purse(p, MEND_INR), ask, "kit_paper_mend", MEND + _rules() + "\n\n" + _names(), prompt, lambda d: _mended(paper, d), role=ASK_ROLE)
 
 def _written(p, script, v, wd, ask=None):
@@ -238,7 +249,8 @@ def _before(shots, k, paper):
 
 def pieces(script, v, size=SIZE):
     """[{"from", "to", "frames", "name"}]: the film in runs of whole shots of about PIECE_S, in pictures of the film; a scene typed by hand is cut by the seconds alone."""
-    paper, words, end = script["kit3d"], words_of(v), float(v["seconds"]); last = int(round(end * FPS)); mark = kit_mark(); runs = []
+    from whatifs import paintfilm as PF
+    paper, words, end = script["kit3d"], words_of(v), float(PF.whole(script, v)["seconds"]); last = int(round(end * FPS)); mark = kit_mark(); runs = []
     if paper.get("scene"):
         shots = []; step = int(PIECE_S * FPS); runs = [{"from": a, "to": min(a + step, last)} for a in range(0, last, step)]
         if len(runs) > 1 and runs[-1]["to"] - runs[-1]["from"] < step // 3: runs[-2]["to"] = last; del runs[-1]
@@ -250,12 +262,65 @@ def pieces(script, v, size=SIZE):
             else: runs.append({"from": a, "to": b, "s": {"from": n, "to": n + 1}})
     out = []
     for i, r in enumerate(runs):
-        what = {"head": {k: x for k, x in paper.items() if k != "shots"}, "run": [r["from"], r["to"]], "size": list(size), "fps": FPS, "kit": mark}
+        what = {"head": {k: x for k, x in paper.items() if k not in ("shots", "tail_to")}, "run": [r["from"], r["to"]], "size": list(size), "fps": FPS, "kit": mark}
         if "s" in r:
             a, b = r["from"] / FPS, r["to"] / FPS
             what.update(shots=[[round(q["a"], 3), round(q["b"], 3), q["shot"], q["do"]] for q in shots[r["s"]["from"]:r["s"]["to"]]], before=_before(shots, r["s"], paper), words=[w for w in words if a - 1 <= w[0] < b + 1])
         out.append({"from": r["from"], "to": r["to"], "frames": r["to"] - r["from"], "name": f"kscene{i:03d}_" + hashlib.md5(json.dumps(what, sort_keys=True).encode()).hexdigest()[:12] + ".mp4"})
     return out
+
+def lives_on(script, v):
+    """The mark of a 3D film that lives on after its last word, as a painted one does (paintfilm.END_TAIL_S): its last shot goes on, nobody speaks, the music goes, and the small closing lines stand there. Made once; a film begun before it has none."""
+    from whatifs import paintfilm as PF
+    end = PF._last_word(v)
+    if is_kit(script) and end is not None and "tail_to" not in script["kit3d"]:
+        said, card = PF._end_lines(script); card_s, secs = PF._end_secs(said, card); script["kit3d"]["tail_to"] = round(end + max(PF.END_TAIL_S, card_s + sum(secs)), 3)
+    return PF.tail_to(script)
+
+def writing(script, v):
+    """[(words, box, from, to)] in film seconds: what a painted film writes over its picture (paintfilm._sub_ask): the hero's joke with Subscribe, and in the tail whose idea it was, the one small ask and the film to watch next. Never a stop."""
+    from whatifs import comicwrite as CW, paintfilm as PF
+    out = []
+    try:
+        end = float(PF.whole(script, v)["seconds"]); joke = CW.sub_lines((script or {}).get("paper") or {})[0]
+        if joke and S("SMALL_WRITING_ON", bool) and S("SUB_JOKE_ON", bool) and (at := PF._joke_at([{"fps": FPS, "from": 0, "to": int(round(end * FPS)), "shot_from": 0, "plan": {}}], script, v)): out.append((joke, PF.SUB_JOKE_BOX, *at))
+    except Exception as x: log(f"kit3d: the joke with Subscribe was not written ({scrub(x)[:120]})", "WARN")
+    try:
+        if PF.tail_to(script):
+            said, card = PF._end_lines(script); card_s, secs = PF._end_secs(said, card); t = PF.tail_to(script) - sum(secs)
+            if card: out.append((card, PF.IDEA_BOX, max(0.0, t - card_s), t))
+            for (words, _mark), s in zip(said, secs): out.append((words, PF.SUB_BOX, t, t + s)); t += s
+    except Exception as x: log(f"kit3d: the closing lines were not written ({scrub(x)[:120]})", "WARN")
+    return out
+
+def _letters(words, box, size, path):
+    """The words as large as the box takes them, light with a dark edge, on a clear picture of the film's size."""
+    from PIL import Image, ImageDraw
+    from whatifs import media as ME
+    w, h = size; x0, y0, x1, y1 = box[0] * w, box[1] * h, box[2] * w, box[3] * h; im = Image.new("RGBA", size, (0, 0, 0, 0)); d = ImageDraw.Draw(im); px = int(y1 - y0)
+    while px > 12:
+        f = ME.font(px); edge = max(2, px // 12); q = d.textbbox((0, 0), words, font=f, stroke_width=edge)
+        if q[2] - q[0] <= x1 - x0 and q[3] - q[1] <= y1 - y0: break
+        px -= 2
+    d.text(((x0 + x1 - q[2] - q[0]) / 2, (y0 + y1 - q[3] - q[1]) / 2), words, font=f, fill=(244, 244, 244, 255), stroke_width=edge, stroke_fill=(20, 12, 16, 255)); im.save(path)
+
+def written(path, seg, said):
+    """The piece with the writing that falls into it, in a file beside it (the kept piece stays bare); one that fails is a log line and the bare piece."""
+    from whatifs import comicstage as CG, stagejob as SJ
+    a, b = seg["from"] / FPS, seg["to"] / FPS; here = [q for q in said if q[2] < b and q[3] > a]
+    if not here: return path
+    out = path[:-4] + ".said.mp4"; pics = []
+    try:
+        for n, (words, box, _a, _b) in enumerate(here): pics.append(f"{out}.{n}.png"); _letters(words, box, SIZE, pics[-1])
+        chain, was = [], "0:v"
+        for n, q in enumerate(here): chain.append(f"[{was}][{n + 1}:v]overlay=0:0:enable='between(t,{max(0.0, q[2] - a):.3f},{q[3] - a:.3f})'[v{n}]"); was = f"v{n}"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, *(x for f in pics for x in ("-i", f)), "-filter_complex", ";".join(chain), "-map", f"[{was}]", "-an", "-frames:v", str(seg["frames"]), *CG.code_words(FPS, SIZE), out], check=True, timeout=1800)
+        if SJ._shape(out) != (*SIZE, seg["frames"]): raise ValueError("the piece came out with another shape")
+        return out
+    except Exception as x: log(f"kit3d: {', '.join(q[0] for q in here)[:120]}: not written over the picture ({scrub(x)[:160]})", "WARN"); return path
+    finally:
+        for f in pics:
+            if os.path.exists(f): os.remove(f)
 
 def shares(segs, n=MACHINES):
     """[the pieces of machine 0, ...]: the longest first, each to the machine with the fewest pictures so far; the same on every machine."""
@@ -316,6 +381,7 @@ def part(film, k, now=None):
     if not p: log(f"kit3d: nothing is drawn: {why}"); return {"ok": False, "why": why}
     wd = os.path.join(WORK, f"{p['id']}_kit{k}"); _rows, v, script = _load(p, wd)
     if not is_kit(script): return {"ok": False, "why": "it is no film of the 3D kit"}
+    from whatifs import paintfilm as PF; v = PF.whole(script, v)      # the last shot goes on to the end of the tail
     segs = pieces(script, v); left = set(_missing(p, segs)); d = os.path.join(wd, "silent.mp4.scenes"); os.makedirs(d, exist_ok=True); made, bad = 0, []
     for i in shares(segs)[k] if 0 <= k < MACHINES else ():
         if i not in left: continue
@@ -368,10 +434,11 @@ def scenes(p, script, v, wd, now=None):
     os.makedirs(d, exist_ok=True)
     for i, s in enumerate(segs):
         if not os.path.isfile(os.path.join(d, s["name"])): SF._back(p, wd, WHAT.format(i))
-    p.update(kit_drawing=None); paths = [os.path.join(d, s["name"]) for s in segs]; out = os.path.join(wd, "silent.mp4"); lst = out + ".list.txt"
+    p.update(kit_drawing=None); paths = [os.path.join(d, s["name"]) for s in segs]; out = os.path.join(wd, "silent.mp4"); lst = out + ".list.txt"; said = writing(script, v)
     for s, x in zip(segs, paths):
         w, h, n = SJ._shape(x)
         if n != s["frames"] or (w, h) != SIZE: SF.SPL._row(SF.MADE, f"{p['id']}|{s['name'][:9]}", json="{}"); os.remove(x); raise SF.Waits(f"a piece came home wrong ({n} pictures of {s['frames']}, {w} x {h}): it is drawn again")
+    paths = [written(x, s, said) for s, x in zip(segs, paths)]
     with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write(CG.joined_list(paths))
     try: FIX.join(paths, out, lst)
     finally: os.remove(lst)
