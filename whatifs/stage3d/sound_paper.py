@@ -30,26 +30,40 @@ def convert(raw, lists):
             c['dist'] = round(max(.6, min(d, 120) if not s.get('size') else min(120, s['size'] * 1.3 if d < 15 else d)), 1)
             c['pan'] = round(max(-.6, min(.6, (ax * bz - az * bx) / n / max(d, 1) * 1.1)), 2)
         if s:
-            c['place'] = where(s)
+            c['place'] = where(s, lists.get('places'))
             if (s.get('climate') or {}).get('floor'):
                 c['floor'] = s['climate']['floor']
         own = (deeds.get(deed) or {}).get('sound')
         if own:
             c['own'] = own
+        kind, _, move = str(deed).partition('.')
+        cue = ((lists.get('things', {}).get(kind) or {}).get('cue') or {}).get(move) if move else (deeds.get(deed) or {}).get('cue')
+        if cue:
+            c['sound'] = cue
         cues.append(c)
-    st = [dict(a=s['a'], b=s['b'], place=where(s), **({'via': s['via']} if s.get('via') else {})) for s in shots] or [dict(a=0, b=end, place='street')]
+    st = [dict(a=s['a'], b=s['b'], place=where(s, lists.get('places')), **({'via': s['via']} if s.get('via') else {})) for s in shots] or [dict(a=0, b=end, place='street')]
     st[0]['a'], st[-1]['b'] = 0, end
     return dict(seconds=end, cues=cues, stretches=st)
 
 
-def where(s):
-    """the place as the ear has it: a word from the paper, else from where the camera stands"""
+STREETS = ('', 'ice_street', 'road')      # the two winter streets the kit began with
+BEDS = ('room', 'hall', 'forest', 'sea', 'city', 'desert', 'cave', 'ship', 'stadium', 'kitchen', 'rain', 'crowd', 'fire', 'traffic')
+
+
+def where(s, places=None):
+    """the place as the ear has it: the bed the place names; on the winter streets a word from the paper, else from where the camera stands; any other place is its own room, unknown = a quiet room"""
+    pl = str(s.get('in') or '')
+    bed = (((places or {}).get(pl) or {}).get('sound') or {}).get('bed') or (pl if pl in BEDS else None)
+    if bed:
+        return bed if bed in BEDS else 'room'
     if (s.get('climate') or {}).get('cold') is False:
         return 'window'                                  # a warm place: a room's quiet air, not the wind of the ice
     w = str(s.get('in') or '') + ' ' + str(s.get('at') or '')
     for k, v in (('scope', 'scope'), ('boat.inside', 'boat'), ('inside_boat', 'boat'), ('in_boat', 'boat'), ('boat.seat', 'boat'), ('boat.lie', 'boat'), ('sill', 'window'), ('window', 'window'), ('room', 'window')):
         if k in w:
             return v
+    if pl not in STREETS:
+        return next((b for b in BEDS if b in pl), 'room')
     if s.get('cam'):
         (x, y, z), (lx, ly, lz) = s['cam']
         if y > 8 and math.dist((x, y, z), (lx, ly, lz)) < 6:
