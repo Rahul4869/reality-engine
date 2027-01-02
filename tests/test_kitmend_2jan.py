@@ -18,7 +18,7 @@ def test_code_alone_puts_right_what_is_mechanical():
     q = copy.deepcopy(PAPER); q["place"] = "raod"; q["cast"]["ann"] = {"look": {"wear": "x"}}
     q["shots"][1] = {"from": "She kneels", "zoom": 1, "who": {"ann": {"do": [["kneel_down", "+0"], ["point", "+0.2", "camera"]], "face": "purple"}}, "cam": {"move": "swoop"}}
     q = _mend(q); assert KT.broken(q, W, END) == [], KT.broken(q, W, END)[:3]
-    assert q["place"] == "road" and q["cast"]["ann"] == {"look": {}} and "zoom" not in json.dumps(q["shots"])
+    drawn = KT.soft(q); assert drawn["place"] == "road" and "wear" not in drawn["cast"]["ann"]["look"] and "zoom" not in json.dumps(q["shots"])      # a wrong name is taken by code as it is drawn (soften.py)
 
 
 def test_a_shot_too_long_is_made_two():
