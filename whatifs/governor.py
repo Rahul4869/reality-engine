@@ -872,7 +872,7 @@ def next_month_holds(inr, now=None):
     if not ok: return ok, why
     try: kept = long_kept(now); room = film_room_inr(now=now) - long_keep_inr(kept) - reserve_left_inr(now) - free_shorts(kept, now) * SHORT_ASKS_INR
     except Exception as e: log(f"what this month has over was not read, nothing is bought for the next one: {str(e)[:100]}", "WARN"); return False, "what this month has over was not read"
-    return inr <= room, f"Rs {max(0.0, room):,.0f} are over this month once its {kept} film(s) have their money, Rs {inr:,.0f} are needed for a film of the next one"
+    return inr <= room + 1e-6, f"Rs {max(0.0, room):,.0f} are over this month once its {kept} film(s) have their money, Rs {inr:,.0f} are needed for a film of the next one"
 
 def line_free_inr(now=None):
     """What the films still to come have on their books and this month does not pay: their stories and their directing by a free Claude credit, and all that an earlier month paid. The month page takes it off, for it counts those films at their whole price."""
