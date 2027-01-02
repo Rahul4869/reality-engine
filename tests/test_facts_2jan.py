@@ -143,3 +143,40 @@ def test_whoever_is_struck_has_the_body_of_the_words_and_his_end_counts():
     s = scene(3, {"who": ["Jack", "Sniper"], "at": {"Jack": at("middle", "running"), "Sniper": at("far left", "kneeling")}, "from": ["Sniper", "Jack"], "first": "Jack is thrown forward in pain, a dark red patch on his back.", "moves": {"Jack": ["near middle", "lying"]},
                   "event": {"name": "Jack is shot", "shows": ["moment", "effect", "reaction"], "cause": "a rifle from the far end", "stays": "a dark red patch on his back"}})
     assert "running" not in F.shot_words(s, [MAN, EDDIE, SNIPER]) and not [x for x in F.findings({"people": [MAN, EDDIE, SNIPER], "scenes": [s]}, [], {}) if x[1] == "force"]
+
+
+def film_of(*scenes, said=None): return {"people": [MAN, EDDIE, SNIPER], "scenes": [scene(k, x) for k, x in enumerate(scenes, 1)]}
+
+
+def kinds(made): return [(n, k) for n, k, _t in F.findings(made, [], {})]
+
+
+def test_what_is_written_once_holds_until_it_changes():
+    made = film_of({"facts": STREET, "cam": "from the left side", "at": {"Jack": at("middle", "kneeling", "a rope in both hands", "us")}}, {}, {"cam": "near"}, {})
+    assert not kinds(made); got = made["scenes"]; assert all(s["at"]["Jack"] == got[0]["at"]["Jack"] for s in got) and [s["cam"] for s in got] == ["from the left side"] * 2 + ["near", "from the left side"]
+    assert len(F.say()) < 3900 and "Repeat nothing" in F.say()
+
+
+def test_a_wide_picture_of_the_place_has_everybody_who_is_there():
+    one = {"facts": STREET, "who": ["Jack", "Eddie"], "at": {"Jack": at("middle"), "Eddie": at("right", "lying")}}
+    made = film_of(one, {"first": "Jack looks up."}); assert kinds(made) == [(2, "who")]
+    s = F.settled(made, [], {})["scenes"][1]; assert s["who"] == ["Jack", "Eddie"] and s["at"]["Eddie"]["body"] == "lying" and "the man in orange: in the right third of the picture, lying" in F.shot_words(s, made["people"]) and not kinds(made)
+    assert not kinds(film_of(one, {"cam": "near"})) and not kinds(film_of(one, {"first": "Jack looks after Eddie. Eddie runs away."}))
+
+
+def test_a_shot_from_outside_is_seen_before_it_strikes():
+    hit = {"facts": STREET, "who": ["Jack"], "at": {"Jack": at("middle")}, "first": "Jack is thrown forward in pain, a dark red patch on his coat, goes down and lies still.", "event": {"name": "Jack is shot", "shows": ["moment", "effect", "reaction"], "cause": "a rifle from the far end", "stays": "a dark red patch on his coat"}, "moves": {"Jack": ["middle", "lying"]}}
+    made = film_of(hit); assert kinds(made) == [(1, "cause")]; assert any("what strikes is in the picture too" in x for x in F.settled(made, [], {})["scenes"][0]["as_told"])
+    assert not kinds(film_of({"facts": STREET, "who": ["Sniper"], "at": {"Sniper": at("far left", "kneeling", "a rifle")}, "first": "The old man fires.", "event": {"name": "Jack is shot", "shows": ["cause"]}, "view": "near, his face"}, {**hit, "place": "the street"}))
+
+
+def test_what_happens_again_and_again_leaves_its_traces(monkeypatch):
+    monkeypatch.setattr(FP, "said", lambda s, rows, clock: [(w, 0) for w in s["says"].split()])
+    says = "He was shot there ninety-nine times before"; made = film_of({"facts": STREET, "at": {"Jack": at("middle")}, "says": says}); assert (1, "again") in kinds(made) and any("old traces lie in the same spots" in x for x in F.settled(made, [], {})["scenes"][0]["as_told"])
+    assert (1, "again") not in kinds(film_of({"facts": STREET, "at": {"Jack": at("middle")}, "says": says, "first": "He stands among many old dark marks in the snow."}))
+
+
+def test_the_wonder_is_three_times_the_same_framing_and_he_rises():
+    w = lambda *shows: {"name": "the wonder", "shows": list(shows)}
+    made = film_of({"facts": STREET, "cam": "from the front", "view": "wide, low", "at": {"Jack": at("middle", "lying")}, "first": "Jack lies there.", "event": w("happens")}, {"who": [], "first": "The empty snow.", "cam": "from above", "event": w("empty")}, {"cam": "from the left side", "view": "whole", "at": {"Jack": at("middle", "standing")}, "first": "Jack is there again.", "event": w("impossible")})
+    got = F.settled(made, [], {})["scenes"]; assert {s["cam"] for s in got} == {"from the front"} and {s["view"] for s in got} == {got[0]["view"]} and any("rising into view" in x for x in got[2]["as_told"])

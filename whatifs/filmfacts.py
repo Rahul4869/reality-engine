@@ -50,14 +50,15 @@ def on():
 
 def say():
     """What the director is asked for beside each scene."""
-    return ("""FACTS. Nothing in the film may contradict itself: write the facts first, then the scenes from them.
-The FIRST scene in each place has "facts": {"is": what the place is, "size": how wide, long or high in the story's OWN words (a hundred yards is a very wide square, never a narrow street), "left", "right", "far", "near": what stands at each edge as seen from the front, "floor": which floor, window or door matters, in the story's words, "ground", "weather", "hour": dawn, morning, noon, afternoon, dusk or night, as the voice says it, "light": where it comes from}. They stand for the whole film; a later scene there never writes them again, and its "hour" or "weather" only where it is another one and the voice says so.
-EVERY scene has "cam": one of """ + ", ".join(f'"{c}"' for c in CAMS) + """, and "at": {name: [spot, body, hands, to]} of everybody in it as the picture BEGINS. spot = one of """ + ", ".join(SPOTS) + """, in the place as seen from the front, whatever the camera does; body = standing, sitting, lying, kneeling, leaning, hanging, running ...; hands = what they hold and in which hand, or ""; to = whom or what they face.
-"moves": {name: [spot, body]} only for whoever the picture SHOWS going there, where he ends. The next scene in that place begins exactly where this one left everybody: same spot, body, hands, hour, weather. Nobody changes place between two pictures.
+    return ("""FACTS. Nothing in the film may contradict itself. Each thing is written ONCE and holds until you write that it changes: code carries it on. Repeat nothing.
+The FIRST scene in each place, and only that one, has "facts": {"is": what the place is, "size": how wide, long or high in the story's OWN words (a hundred yards is a very wide square, never a narrow street), "left", "right", "far", "near": what stands at each edge as seen from the front, "floor": which floor, window or door matters, in the story's words, "ground", "weather", "hour": dawn, morning, noon, afternoon, dusk or night, as the voice says it, "light": where it comes from}, a few words each. A later scene there has "hour" or "weather" only where the voice says it is another one.
+"at": {name: [spot, body, hands, to]} only for whoever is seen in that place for the FIRST time; later only for whoever begins otherwise because the voice says so. Everybody else stands, holds and looks as the picture before left him, and is in it ("who") as long as he is there and the place is seen wide. spot = one of """ + ", ".join(SPOTS) + """, in the place as seen from the front, whatever the camera does; body = standing, sitting, lying, kneeling, leaning, hanging, running ...; hands = what they hold and in which hand, or ""; to = whom or what they face.
+"moves": {name: [spot, body]} only for whoever the picture SHOWS changing, where he ends. Nobody changes place or posture between two pictures.
+"cam": one of """ + ", ".join(f'"{c}"' for c in CAMS) + """, only where it is another one than in the last scene there.
 "from": [who, whom] where somebody shoots, throws, strikes, calls or looks across the place: the two face each other, and whoever is hit falls AWAY from there.
 What somebody sits, leans or lies on belongs to the place and is named in its facts. Counted people are counted: "six men and you" are seven, each another person. A floor, a number, a colour, a distance, left and right stand in "first" as the voice says them. Who is far and small stands in "who" too and has the same hair and clothes as near.
-EVENTS. Whatever happens to somebody or something, told or shown, is SEEN whole: "event" in each scene that shows a part of it: {"name": the same few words in all its scenes, "shows": [out of "cause", "moment", "effect", "reaction"], "cause": who or what and from which side, "stays": what is seen on the body or thing from then on}. Moment: the very instant, never skipped between two pictures. Effect: the jerk away from the cause, the knees give way, a dark red patch spreads on the cloth, the fall, he lies still; the glass breaks; the door stands open. Reaction: pain or horror in his own face, then in somebody else's. One scene may show two or three of them, but no event lacks moment, effect or reaction. The force fits the cause: a rifle shot is no stumble, a slap no knock-out; whoever is shot is thrown AWAY from the shot, goes down and lies still, and as an act that is "to": struck and thrown, "then": down, lying still. Blood is a dark red patch on cloth and a few drops, never an open wound, never a spray. What stays is seen in every later picture until a scene has "ends": [the event's name].
-THE WONDER of the film is the event named "wonder": its "shows" are "happens" (it happens), "empty" (the place without it, or the body lying dead) and "impossible" (it stands there, whole and unhurt, with the face of who cannot believe it): three pictures, and all three within the first thirty seconds.""")
+EVENTS. Whatever happens to somebody or something, told or shown, is SEEN whole: "event" in each scene that shows a part of it: {"name": the same few words in all its scenes, "shows": [out of "cause", "moment", "effect", "reaction"]}, and once, in its first scene, "cause": who or what and from which side, and "stays": what is seen on the body or thing from then on. Cause: before it strikes, the rifle fires, the hand swings. Moment: the very instant, never skipped. Effect: the jerk away from the cause, the knees give way, a dark red patch spreads on the cloth, the fall, he lies still; the glass breaks; the door stands open. Reaction: pain or horror in his own face, then in somebody else's. One scene may show two or three of them. The force fits the cause: a rifle shot is no stumble, a slap no knock-out; whoever is shot is thrown AWAY from the shot, goes down and lies still, and as an act that is "to": struck and thrown down. What happens again and again is seen to have happened before: its old traces in the same spots.
+THE WONDER of the film is the event named "wonder": its "shows" are "happens" (it happens; he lies there), "empty" (the SAME framing without him, or the body lying dead) and "impossible" (the same framing once more: he is there again, caught half way up, rising into view, whole and unhurt, with the face of who cannot believe it; never suddenly standing): three pictures, all within the first thirty seconds.""")
 
 
 def spot(x):
@@ -153,12 +154,14 @@ def _end(s, n):
 
 def followed(scenes):
     """What the director did not write is taken from the picture before, in that place; the acts stand where the plan says."""
-    last, hour = {}, {}
+    last, hour, cams = {}, {}, {}
     for s in scenes:
         k = here(s); at = s.setdefault("at", {}) if s.get("who") else {}; was = last.setdefault(k, {})
         for n in s.get("who") or []:
             old = was.get(n) or {}; now = at.get(n) or {}
             if old or now: at[n] = {**{q: old.get(q, "") for q in ("spot", "body", "hands", "to")}, **{q: v for q, v in now.items() if v}}
+        if not s.get("cam") and cams.get(k): s["cam"] = cams[k]
+        if s.get("cam") and s["cam"] != "near": cams[k] = s["cam"]
         if not s.get("hour"): s["hour"] = hour.get(k) or (s.get("facts") or {}).get("hour") or ""
         if s["hour"]: hour[k] = s["hour"]
         else: s.pop("hour")
@@ -169,6 +172,17 @@ def followed(scenes):
     return scenes
 
 
+AGAIN = re.compile(r"\b(again and again|over and over|(?:every|each) (?:single )?(?:night|day|morning|time)|for the \w+(?:[- ]\w+)? time|(?:\w+[- ])?(?:dozen|hundred|thousand|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[- ]\w+)? times)\b", re.I)
+TRACES = re.compile(r"\b(traces?|marks?|prints?|holes?|scratch\w*|scars?|worn|rows? of|stains?|dents?|piles?|tall(?:y|ies)|notches|old|earlier|others? like|many)\b", re.I)
+
+
+def missing(a, b):
+    """Whoever the picture before left in this place and this wide picture of it does not have: [name]. Near, or where it says that he goes, nobody is missing."""
+    if here(a) != here(b) or not here(a) or b.get("cam") == "near" or re.search(r"\b(near|close|face|head|hands?|alone|empty)\b", f"{b.get('view')}", re.I) or "empty" in (b.get("event") or {}).get("shows", []): return []
+    went = lambda n: re.search(rf"\b{re.escape(n)}\b[^.]*\b(leaves?|gone|goes (?:out|away|off)|runs? (?:out|away|off)|vanish\w*|disappears?|is taken|carried (?:out|away|off))\b", f"{_shown(a)} {_shown(b)}", re.I)
+    return [n for n in a.get("at") or {} if n not in (b.get("who") or []) and not went(n)]
+
+
 def _shown(s): return " ".join([str(s.get("first") or ""), *(str(g.get("does") or "") for g in s.get("goes") or [])])
 
 
@@ -177,6 +191,7 @@ def neighbours(scenes, people, words):
     out = []; called = {p["name"]: p.get("called") or p["name"] for p in people}
     for a, b in zip(scenes, scenes[1:]):
         if here(a) != here(b) or not here(a): continue
+        if gone := missing(a, b): out.append((b["n"], "who", f"{' and '.join(gone)} {'was' if len(gone) == 1 else 'were'} there in scene {a['n']} and {'is' if len(gone) == 1 else 'are'} not in this wide picture of the same place: have them in it, show them leave, or take it near"))
         n_, said = b["n"], f"{words.get(a['n'], '')} {words.get(b['n'], '')}"
         for n in b.get("at") or {}:
             if n not in (a.get("at") or {}): continue
@@ -278,6 +293,7 @@ def events(scenes, words):
             continue
         if lack := [q for q in PARTS[1:] if q not in shows]: out.append((ss[0]["n"], "event", f"\"{name}\" is not seen whole: no picture shows its {' and no picture its '.join(lack)}"))
         cause = f"{name} {' '.join(s['event'].get('cause', '') for s in ss)}"; hit = [s for s in ss if "effect" in s["event"]["shows"]]; text = " ".join(" ".join([_shown(s), s["event"].get("stays", ""), *(v["body"] for v in (s.get("moves") or {}).values())]) for s in hit)
+        if hit and (GUN.search(cause) or any(s.get("from") for s in ss)) and "cause" not in shows: out.append((hit[0]["n"], "cause", f"\"{name}\": what strikes is never seen: before it lands, show who or what it comes from (the rifle fires, the hand swings)"))
         if hit and GUN.search(cause) and (lack := [w for rx, w in ((MARK, "no mark on the cloth"), (PAIN, "no jerk and no pain"), (DOWN, "nobody goes down and lies still")) if not rx.search(text)]): out.append((hit[0]["n"], "force", f"\"{name}\": {', '.join(lack)}: the force must fit its cause"))
         if hit and LIGHT.search(cause) and not GUN.search(cause) and GONE.search(text): out.append((hit[0]["n"], "force", f"\"{name}\" is too small a cause for somebody who lies still: the force must fit it"))
     if len(scenes) > 7 and not any("wonder" in n for n in all_): out.append((scenes[0]["n"], "wonder", "no scene is marked as the wonder of the film: it happens, the empty place, the impossible, within the first thirty seconds"))
@@ -286,7 +302,8 @@ def events(scenes, words):
         if BACK.search(said):
             pic = " ".join(_shown(q) for q in beside)
             if lack := [w for rx, w in ((GONE, "nobody lies there dead"), (re.compile(BODIES["standing"], re.I), "nobody stands there again"), (WHOLE, "nobody is seen unhurt")) if not rx.search(pic)]: out.append((s["n"], "wonder", f"the voice says \"{BACK.search(said)[0]}\" and {', '.join(lack)}"))
-        elif (m := VIOLENT.search(said)) and not any(q.get("event") for q in beside): out.append((s["n"], "event", f"the voice says \"{m[0]}\" and no scene has it as an event: its moment, its effect on the body and the reaction must be seen"))
+        if (m := AGAIN.search(said)) and s.get("who") and not TRACES.search(" ".join(_shown(q) for q in beside)): out.append((s["n"], "again", f"the voice says \"{m[0]}\" and nothing in the picture shows that it happened before: its old traces in the same spots"))
+        if not BACK.search(said) and (m := VIOLENT.search(said)) and not any(q.get("event") for q in beside): out.append((s["n"], "event", f"the voice says \"{m[0]}\" and no scene has it as an event: its moment, its effect on the body and the reaction must be seen"))
     return out
 
 
@@ -340,6 +357,8 @@ def _put_right(scenes, left):
                 if not old or not v.get(kind) or old == v[kind] or (kind == "hands" and set(_w(old)) & set(_w(v[kind]))): continue
                 if re.search(r"\b(left|right|far|near|behind|middle)\b", first, re.I) if kind == "spot" else any(re.search(rf"\b{re.escape(w)}", first, re.I) for w in _w(v[kind])): continue
                 v[kind] = old; done = True
+        elif kind == "who" and len(s.get("who") or []) + len(gone := missing(was, s)) <= 4 and gone:      # he stands where he was left; the order counts him
+            s["who"] = [*(s.get("who") or []), *gone]; s.setdefault("at", {}).update({q: dict(_end(was, q)) for q in gone}); done = True
         elif kind == "cam": s["cam"] = "from the front"; done = True
         elif kind == "way":
             ways = {a["who"]: a["goes"] for a in was.get("acts") or [] if a.get("goes") in ("left", "right")}
@@ -358,7 +377,7 @@ def settled(made, rows, clock, log=None):
     by = {s["n"]: s for s in made["scenes"]}; near, P = [], plans(made["scenes"])
     for n, kind, _text in left:
         s = by[n]
-        if kind in ("spot", "body", "hands", "cam", "way", "aim") and n not in near:
+        if kind in ("spot", "body", "hands", "cam", "way", "aim", "who") and n not in near:
             near.append(n); s["cam"] = "near"; s["view"] = NEAR_VIEW; s["taken_near"] = True
             if any(a.get("how") != "near" for a in s.get("acts") or []): s.pop("acts", None); s.pop("empty", None)
             k = made["scenes"].index(s); was = made["scenes"][k - 1]
@@ -368,7 +387,17 @@ def settled(made, rows, clock, log=None):
     lacks = {}
     for n, kind, text in left:
         if kind == "force": lacks.setdefault(n, []).append("whoever is hit is thrown away from it, pain in the face, a dark red patch on the cloth where it struck")
+        if kind == "cause": lacks.setdefault(n, []).append("what strikes is in the picture too: who or what it comes from, at the edge, this very moment")
+        if kind == "again": lacks.setdefault(n, []).append("it has happened here many times before: its old traces lie in the same spots")
         if kind == "event" and "reaction" in text: lacks.setdefault(n, []).append("everybody in the picture reacts to it: eyes wide, drawn back, mouth open")
+    wonder = {q: s for s in made["scenes"] if "wonder" in (s.get("event") or {}).get("name", "") for q in s["event"]["shows"]}; first_ = wonder.get("happens")
+    for q in ("empty", "impossible") if first_ else ():      # the same framing three times: that is what makes it impossible
+        s = wonder.get(q)
+        if not s or s is first_ or here(s) != here(first_) or s["n"] in near: continue
+        for key in ("cam", "view"):
+            if first_.get(key): s[key] = first_[key]
+        lacks.setdefault(s["n"], []).append("the very same framing as when it happened, the same things at the same spots of the picture")
+        if q == "impossible" and any(_end(first_, w).get("body") == "lying" for w in first_.get("at") or {}): lacks[s["n"]].append("caught half way up, rising into view from where the body lay, one hand still on the ground")
     hour, before = {}, ("", "")
     for s in made["scenes"]:
         k = here(s); said = " ".join(w for w, _x in FP.said(s, rows, clock)); m = SAID_HOUR.search(said)

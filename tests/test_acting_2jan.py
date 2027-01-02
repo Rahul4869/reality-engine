@@ -298,5 +298,5 @@ def test_an_own_short_has_its_acts_its_facts_and_room_for_the_whole_order(tmp_pa
 def test_the_films_director_has_room_for_facts_and_acts_and_the_price_says_so(setting):
     from whatifs import comicwrite as CW, filmfacts as F, paintplan as PP, scenedirector as SD
     setting("MOVERS", "own"); setting("ACTING_ON", "TRUE"); system = "x" * (FP.ORDER_MOST + len(F.say()) + len(AC.say())); room = CW.sized(PP.PAINT_ROLE, PP.shots_inr(), system, "y" * 16000); on = SD.part_inr(True, 32)
-    assert room > 1.2 * (700 + 32 * (230 + 190)), room      # one that is cut off is asked, and paid, a second time
+    assert room > 1.5 * (700 + 32 * (230 + 90)), room      # one that is cut off is asked, and paid, a second time
     setting("ACTING_ON", "FALSE"); assert PP.shots_inr() == PP.SHOTS_INR and SD.part_inr(True, 32) < on
