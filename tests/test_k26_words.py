@@ -92,7 +92,7 @@ def test_a_telling_told_again_hears_one_length_only(tmp_path, setting, first):
     from whatifs import telling as TL
     asks, _ = told(tmp_path, setting, first, 1500)
     said = asks[1].split("YOUR TELLING")[1].split("THE TELLING\n")[0]
-    assert re.findall(r"\d{3,}", said) == [str(TL.shortest_words()), str(TL.too_long_words())], said
+    assert re.findall(r"\d{3,}", said) == [str(n) for n in TL.length("middle")[:2]], said      # 2 Jan 2027: the length of its band
 
 
 def test_the_lesson_of_a_length_names_no_count(setting):
@@ -163,14 +163,11 @@ def test_words_already_divided_are_never_told_again_from_the_plot(tmp_path, sett
         assert book.has("telling_again") is (not divided)      # not divided: once more from the plot; divided: never
 
 
-@pytest.mark.parametrize("advice", [False, True])
-def test_a_listener_whose_clear_has_lost_its_force_lays_no_story_aside(tmp_path, setting, monkeypatch, advice):
-    from whatifs import badrule as BR, telling as TL
-    setting("TELLING_ON", "TRUE"); monkeypatch.setattr(BR, "advice", lambda q: advice and q == "listener:clear")
+def test_a_listener_who_could_not_follow_lays_no_story_aside(tmp_path, setting):      # 2 Jan 2027: one hearing and one mend, no second no that holds
+    from whatifs import telling as TL
+    setting("TELLING_ON", "TRUE")
     def ask(role, prompt, system="", max_tokens=6000, episode=None, step="", **kw):
         if step == "telling": return json.dumps({"telling": " ".join(["He goes on."] * 500)})
         return json.dumps({"stop": "", "why": "lost", "know": "", "clear": False, "stay": True} if step == "telling_reader" else {"old": "", "new": ""})
     purse = CW.Purse("K26", spent=lambda ep: 0.0, keep=0, stop=1e9); run = lambda: TL.tell({"title": "T", "wish": "w"}, {}, purse, ask, CW.Book("K26", str(tmp_path / "b")))
-    if advice: assert run()
-    else:
-        with pytest.raises(CW.Held, match="does not hold its listener"): run()
+    assert run()
