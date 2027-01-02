@@ -1926,6 +1926,12 @@ def segments(script, v=None):
     from whatifs import finish as FIN
     from whatifs import facewhole as FW
     out = [{**g, "plan": P} for g, P in zip(out, FW.known([g["plan"] for g in out], [g["shot"] for g in out], script))]
+    from whatifs import calls as CALL
+    if CALL.of(v):      # whose picture each call sounds in
+        paper = (script or {}).get("lines") or []
+        for g in out:
+            i = g["shot"]; shot = shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}
+            if got := CALL.over(v, g["from"] / fps, g["to"] / fps, shot, _row_for_shot(script, paper, i)): g["calls"] = got
     return [{**g, "plan": P} for g, P in zip(out, FIN.first_light([g["plan"] for g in out], [g["from"] / fps for g in out], script))]
 
 
@@ -2153,7 +2159,7 @@ def segment_name(seg, idx):
     plan = seg.get("plan") or {}
     payload = {"plan": {k: plan.get(k) for k in ("layers", "cam", "sweep", "sparks", "shut", "rain", "shade", "w", "h", "secs", "bridge", "bridge_out", "letters", "sweep_under")},
                "fps": seg.get("fps"), "frames": seg.get("frames"), "at": seg.get("from", 0) - seg.get("shot_from", 0),
-               "pics": _pics_of(plan), "drawer": _drawer_fp(), **({"finish": FIN.version()} if FIN.on() else {}), **({"breath": plan["breath"]} if plan.get("breath") else {}), **{k: plan[k] for k in ("light", "faces", "edge") if plan.get(k)}}
+               "pics": _pics_of(plan), "drawer": _drawer_fp(), **({"finish": FIN.version()} if FIN.on() else {}), **({"breath": plan["breath"]} if plan.get("breath") else {}), **{k: plan[k] for k in ("light", "faces", "edge") if plan.get(k)}, **({"calls": seg["calls"]} if seg.get("calls") else {})}
     return f"pscene{idx:03d}_" + hashlib.md5(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()[:12] + ".mp4"
 
 
@@ -2243,11 +2249,17 @@ def _walk_layers(layer):
                 yield sub
 
 
-def _apply_mouth(layers, voice, t):
+def mouth_at(voice, t, calls=()):
+    """The mouths of a picture at film second t: by the call that sounds in it (calls.over, calls.mouth), else by the film's voice."""
+    from whatifs import calls as CALL
+    f = CALL.mouth(calls, t) if calls else None
+    return mouth_factor((voice or {}).get("wave"), (voice or {}).get("rate") or 0, t, (voice or {}).get("ref"), (voice or {}).get("words") or ()) if f is None else f
+
+
+def _apply_mouth(layers, voice, t, calls=()):
     if not layers:
         return
-    factor = mouth_factor(voice.get("wave") if voice else None, (voice or {}).get("rate") or 0, t,
-                          (voice or {}).get("ref"), (voice or {}).get("words") or ())
+    factor = mouth_at(voice, t, calls)
     for layer in (x for y in layers for x in (y if isinstance(y, list) else [y])):
         for one in _walk_layers(layer):
             for g in getattr(one, "F", []) or []:
@@ -2304,7 +2316,7 @@ def _draw_raw(seg, dest, wd, voice=None, cube="", plain=False):
     try:
         for n in range(int(seg["frames"])):
             t = (int(seg.get("from", 0)) + n) / fps
-            _apply_mouth(layers, voice, t)
+            _apply_mouth(layers, voice, t, seg.get("calls"))
             proc.stdin.write(PL.draw(plan, layers, base + n))
         proc.stdin.close(); proc.wait()
         if proc.returncode:

@@ -54,8 +54,9 @@ def scene_of(script, v, i, x, wave=None):
     voice = "".join(d if any(w["t"] - .02 <= k / 24 <= w["e"] + .02 for w in said) else "0" for k, d in enumerate(voice))      # a painted mouth is shut between the words, by the voice's own word times
     from whatifs import eyelaws as EL
     place = str(f.get("place") or ""); more = {**({"power": "great"} if i in powers(shots) else {}), **({"outside": True} if place and not EL._INDOOR.search(place) else {}), **({"view": str(f.get("view") or "")} if f.get("view") else {}), **({"n": shot["n"]} if isinstance(shot.get("n"), int) else {})}
-    return {**({"voice": voice} if voice else {}), **more, "said": " ".join(text.split())[:400], "words": said, "does": FP.steps(shot, skip, secs) if f.get("goes") else [], "who": [{"name": str(w.get("name")), "looks": str(w.get("called") or "")} for w in f.get("who") or [] if isinstance(w, dict)],
-            "hits": hits, "painted": str(f.get("first") or "")[:300], **({"mid": f["upright"]["mid"]} if isinstance(f.get("upright"), dict) and f["upright"].get("mid") else {})}
+    from whatifs import calls as CALL
+    return CALL.told({**({"voice": voice} if voice else {}), **more, "said": " ".join(text.split())[:400], "words": said, "does": FP.steps(shot, skip, secs) if f.get("goes") else [], "who": [{"name": str(w.get("name")), "looks": str(w.get("called") or "")} for w in f.get("who") or [] if isinstance(w, dict)],
+            "hits": hits, "painted": str(f.get("first") or "")[:300], **({"mid": f["upright"]["mid"]} if isinstance(f.get("upright"), dict) and f["upright"].get("mid") else {})}, v, t0, secs, [(str(w.get("name")), {str(w.get(k) or "").casefold() for k in ("name", "full")}) for w in f.get("who") or [] if isinstance(w, dict)])      # who calls here, and his mouth on his call
 
 
 def _painting(x, wd, still):
@@ -117,7 +118,7 @@ def _cuts(eye, ww, secs, scene=None):
 def _looks(j, eye, wd):
     """A phone scene from a wide painting as its looks: jobs of their own, in order, each with its piece of the painting and what was read in it. A painting that is upright already stays one job."""
     import cv2
-    from whatifs import ownmove as OM
+    from whatifs import calls as CALL, ownmove as OM
     im = cv2.imread(j["first"]); h, w = im.shape[:2] if im is not None else (16, 9); ww = h * 9 / 16 / w
     if ww >= .99: return [{**j, "eye": eye}]
     out, t, fps = [], 0.0, OM.FPS; cuts = _cuts(eye, ww, j["secs"], j["scene"])
@@ -139,7 +140,7 @@ def _looks(j, eye, wd):
                 if r - l > ww * .08: seen["water"].append([X((l + r) / 2), q[1], round((r - l) / 2 / ww, 4), *q[3:]])
             seen["does"] = [{**d, "hand": [X(d["hand"][0]), d["hand"][1], round(d["hand"][2] / ww, 4)] if d.get("hand") and inside(d["hand"][0]) else None, "joint": [X(d["joint"][0]), d["joint"][1]] if d.get("joint") and d.get("hand") and inside(d["hand"][0]) else None} for d in eye.get("does") or [] if any(d.get("who") == q.get("who") for q in seen["heads"])]
         words = [{**q, "t": round(q["t"] - t, 2), "e": round(q["e"] - t, 2)} for q in j["scene"].get("words") or [] if t - .05 <= q["t"] < t + secs]; hits = [{**q, "t": round(q["t"] - t, 2)} for q in j["scene"].get("hits") or [] if t <= q["t"] < t + secs]
-        out.append({**j, "key": j["key"] + "abc"[n], "first": os.path.join(wd, pic), "secs": round(secs, 4), "from": round(t, 4), "cut": True, "eye": {**seen, "speaks": _from(seen.get("speaks"), t, secs)} if isinstance(seen, dict) else seen, "scene": {**j["scene"], **({"voice": j["scene"]["voice"][round(t * 24):round((t + secs) * 24) + 2]} if j["scene"].get("voice") else {}), "words": words, "hits": hits, "said": " ".join(q["w"] for q in words) or j["scene"].get("said", "")}}); t += secs
+        out.append({**j, "key": j["key"] + "abc"[n], "first": os.path.join(wd, pic), "secs": round(secs, 4), "from": round(t, 4), "cut": True, "eye": {**seen, "speaks": _from(seen.get("speaks"), t, secs), **CALL.piece(seen, j["scene"], lambda q: _from(q, t, secs))} if isinstance(seen, dict) else seen, "scene": {**j["scene"], **({"voice": j["scene"]["voice"][round(t * 24):round((t + secs) * 24) + 2]} if j["scene"].get("voice") else {}), "words": words, "hits": hits, "said": " ".join(q["w"] for q in words) or j["scene"].get("said", "")}}); t += secs
     return out
 
 
@@ -150,12 +151,12 @@ def _poses(j, eye, then, eye2):
     """A scene with a second painting of the same view, its people after the deed: two jobs that meet at the beat of the deed (the word it lands on, else the first blow, else the middle)."""
     words = j["scene"].get("words") or []; said = str((eye or {}).get("land") or "").strip().casefold(); at = next((w["t"] for w in words if said and str(w.get("w")).strip(" .,!?;:").casefold() == said), next((h["t"] for h in j["scene"].get("hits") or []), j["secs"] / 2))
     if j["secs"] < 2 * POSE_S: return [{**j, "eye": eye}]
-    from whatifs import ownmove as OM
+    from whatifs import calls as CALL, ownmove as OM
     at = round(min(j["secs"] - POSE_S, max(POSE_S, at)) * OM.FPS) / OM.FPS; out = []
     for n, (t, secs, first, seen) in enumerate(((0.0, at, j["first"], eye), (at, j["secs"] - at, then, eye2))):
         cut = lambda q: {**q, "t": round(q["t"] - t, 3), **({"e": round(q["e"] - t, 3)} if "e" in q else {})}
         scene = {**j["scene"], "words": [cut(q) for q in words if t - .05 <= q["t"] < t + secs - .05], "hits": [cut(q) for q in j["scene"].get("hits") or [] if t <= q["t"] < t + secs], **({"voice": j["scene"]["voice"][round(t * 24):round((t + secs) * 24) + 2]} if j["scene"].get("voice") else {}), **({"lands": .05} if n else {})}
-        out.append({**j, "key": j["key"] + "ab"[n], "first": first, "secs": round(secs, 4), "from": round(t, 4), "cut": True, "eye": {**seen, "speaks": _from(seen.get("speaks"), t, secs)} if isinstance(seen, dict) else seen, "scene": scene, **({"after": j["key"] + "a"} if n else {})})
+        out.append({**j, "key": j["key"] + "ab"[n], "first": first, "secs": round(secs, 4), "from": round(t, 4), "cut": True, "eye": {**seen, "speaks": _from(seen.get("speaks"), t, secs), **CALL.piece(seen, j["scene"], lambda q: _from(q, t, secs))} if isinstance(seen, dict) else seen, "scene": scene, **({"after": j["key"] + "a"} if n else {})})
     return out
 
 
@@ -358,6 +359,7 @@ def order(p, script, wd, v=None, ask=None, fits=None, up=False, had=None, here=F
     seen |= {j["key"] for j in jobs if j["key"] + "a" in handed}      # a split scene was handed over as its looks or poses: their names are its own with a letter
     look = [j for j in jobs if not j.get("act") and (j["key"] not in seen or "own|" + j["key"] in had_eyes)]      # what is kept is read, never asked again; without it a split scene is not split alike
     then = {} if up else _seconds([j for j in look if j["key"] not in seen or "own|" + j["key"] + "t" in had_eyes], of, painted, wd); eyes = LF.places(p, _paired(look, then, LF.OWN_LOT), wd, fits, ask, up)
+    from whatifs import calls as CALL; eyes = CALL.heads(eyes, jobs)      # who calls opens his mouth on his own call, and nobody else
     if LF._known(wd) != had_eyes:
         try: SF._store(p, "looked", wd, [LF.FILE])      # paid: kept before anything is drawn or waited for
         except Exception as e: log(f"what was seen in the paintings of {p['id']} was not kept ({type(e).__name__})", "WARN", p["id"])

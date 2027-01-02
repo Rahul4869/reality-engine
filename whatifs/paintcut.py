@@ -1697,7 +1697,7 @@ def draw(plans, folder, wd, out):
             try: known = FW.seen(Q, layers); faces.extend((n / fps_ + t - k0 / fps_, *q) for t, *q in known or () if -.3 <= t - k0 / fps_ <= count / fps_ + .3)
             except Exception as e: print(f"[WARN] where the faces of a view stand was not kept ({type(e).__name__}: {str(e)[:100]})", flush=True)
             for k in range(count):
-                if said is not None: PF._apply_mouth(layers, voice, said + k / fps_)
+                if said is not None: PF._apply_mouth(layers, voice, said + k / fps_, trim.get("calls"))
                 im = PL.draw(Q, layers, k0 + k); cv2.imwrite(os.path.join(frames, f"f{n + k:05d}.jpg"), im, [cv2.IMWRITE_JPEG_QUALITY, 95])
                 if known is None and k % max(1, int(fps_ // 2)) == 0: faces.extend(((n + k) / fps_, *q) for q in FW.rounds(np.clip(im, 0, 255).astype(np.uint8), 175))      # several things laid over each other: our people's heads by their colour
         try:
