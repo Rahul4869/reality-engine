@@ -92,8 +92,10 @@ class Play:
             now = self.now[0]
             if day != now.date(): day = now.date(); core._base["v"] = None; G.keeps_write(); F._money(now)
             if not last or now - last >= SF.GAP_H * H:      # setfilm.start: one job at a time, two hours apart
-                what = CF.due(now) or ("short" if (not asked or now - asked >= 3 * H) and self.short() else "") or ("line" if CF.line_due(now) else "")
-                if what != "film": asked = now if what != "short" else None
+                what = CF.due(now)
+                if not what and (not asked or now - asked >= 3 * H):      # 2 Jan 2027: three hours after a Short was really ASKED for; the wait began anew every hour, so after one "not yet" and no film job none was asked for again (24 to 31 January). setfilm.due asks at every tick
+                    what = "short" if self.short() else ""; asked = None if what else now
+                what = what or ("line" if CF.line_due(now) else "")
                 if what: last = now; self.jobs.append((now, what))
                 if what == "film": CF.run(now)
                 if what == "line": CF.line_ahead(now)
