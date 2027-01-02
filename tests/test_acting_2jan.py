@@ -69,7 +69,7 @@ def film(tmp_path, monkeypatch, setting, acts, bad=lambda n, action: 0, asked=No
 def test_the_director_is_asked_for_acts_only_where_people_act(tmp_path, monkeypatch, setting, ours):
     said = []; p, script, v, wd, _b, _p = film(tmp_path, monkeypatch, setting, lambda r: [], asked=said); PF.prepare(p, script, v, wd)
     assert any("ACTING. Our painted people really act" in s and "FACTS. Nothing in the film may contradict itself" in s for s in said) and "slap_table" in said[0]
-    told = AC.say(); assert "(to us)" in told and told.index("SEEN HALF") > told.index("SEEN WHOLE") and len(told) < 4200
+    told = AC.say(); assert "straight at us" in told and told.index("NEAR:") > told.index("STRONG:") and len(told) < 4200
 
 
 def read(acts, secs=6.0, spoken=None, who=("Nora",)):
