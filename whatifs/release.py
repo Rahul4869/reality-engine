@@ -498,7 +498,7 @@ def _look_for(row, rec, now):
     from whatifs import publish as PUB
     from whatifs.org import audience as AUD
     from whatifs import handback as HB, publicdoor as DOOR, shorts2 as SH, storyshort as ST
-    sid = row["id"]; said = PUB.spoken_sha(AUD.spoken(row.get("script"))); vid = DOOR.hand_vid(sid) or (SH.hand_late(row, now) if HB.by_hand(row) else "") or PUB.orphan(said, kind="short", now=now)      # row L36; QUIET1: a file a person put up is his (hand_late raises ByHand)
+    sid = row["id"]; said = PUB.spoken_sha(AUD.spoken(row.get("script"))); vid = DOOR.hand_vid(sid) or (SH.hand_late(row, now) if HB.by_hand(row) else "") or PUB.orphan(said, kind="short", now=now)      # row L36; QUIET1: a file a person put up is his
     if not vid:
         vid = PUB.on_channel(want_youtube(texts(row))[0]["snippet"]["title"], _stamped(rec)[0] or parse_iso(row.get("made")))
         if vid and HB.by_hand(row) and ST.told(row):      # row L54: its title on a video of another length, or on one YouTube never read to its end, is not it
@@ -809,7 +809,7 @@ def _youtube(row, path, digest, cov, tx, rec, now):
                             script_sha=PUB.spoken_sha(AUD.spoken(row.get("script"))), category=tx["youtube"].get("category"),
                             **({"privacy": "private", "hd_gate": False} if draft else {"privacy": "private"} if late and not S("HD_GATE_ON", bool) else {}))
         DOOR.record_sent(row["id"], digest, vid)                                     # T11 of job 26: the cut that went up, whatever its privacy
-        if late and not draft: SH.one_of_two(row, vid, now)      # no film twice: a person put it up in these very minutes = ByHand: his stands, ours stays private
+        if late and not draft and (one := SH.one_of_two(row, vid, now)) != vid: vid = one; _adopted(row["id"], vid, ai)      # no film twice: a person put it up in these very minutes: his is the film and is only read, ours stays private
     closed = not draft and (S("HD_GATE_ON", bool) or DOOR.hand_vid(row["id"]) == vid)      # a file put up as private is opened by the HD gate, whatever its cell says
     if draft:
         body["status"]["privacyStatus"] = "private"; want.pop("privacy", None)

@@ -4,7 +4,7 @@ import os, re
 import pytest
 from whatifs import badrule as BR, builds as BLD, core, publicdoor as PD, publish as PUB, release as REL, shorts2 as SH, shown as SHOWN, silence, storyshort as ST
 from tests import test_story_run as TR
-from tests.test_ownhand_24dec import VID, UP, LATER, cards, film, judge, more, private, ready, row, title      # noqa: F401 - fixtures
+from tests.test_ownhand_24dec import VID, UP, LATER, cards, film, judge, more, put_up, ready, row, title      # noqa: F401 - fixtures
 from tests.test_story_run import quick, road      # noqa: F401 - fixtures
 
 def walk(ids, hours):

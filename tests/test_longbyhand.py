@@ -182,18 +182,14 @@ def test_a_copy_that_fails_leaves_the_master_to_serve(road, waiting, channel, mo
 
 
 # ------------------------------------------------------------------ point 3: found
-def test_found_as_public_the_pipeline_sets_what_is_missing_and_keeps_his_hour(road, waiting, channel):
-    fid = waiting(); post(channel, "HANDpub0001", at=NOW + H(3))
+def test_found_as_public_nothing_is_written_to_it_and_his_hour_stands(road, waiting, channel):
+    """QUIET1: before, the pipeline wrote its words, tags, cover and captions afterwards."""
+    fid = waiting(); post(channel, "HANDpub0001", at=NOW + H(3)); was = PUB._fake_get("youtube", "HANDpub0001")
     CF.by_hand_tick(NOW + H(4)); r = row(fid)
     assert (r["status"], r["yt_id"]) == ("POSTED", "HANDpub0001") and cards()[0]["status"] != "OPEN" and road.up == []
-    got = PUB.yt_read("HANDpub0001"); plat = PUB._fake_get("youtube", "HANDpub0001")
-    # RULES.md, first14 F9: chapters under 10 s after the one before are dropped, down to three
-    assert got["description"].count("part ") == 3 and core.channel_name() in got["tags"] and got["category"] == "24" and got["language"] == "en"
-    assert got["title"] == TITLE and got["privacy"] == "public" and plat["captions"] == "words.srt"
-    assert [w for w in channel.writes if w[0] == "yt_thumbnail"] == [("yt_thumbnail", "HANDpub0001", "thumb_up.jpg")]
-    assert not [w for w in channel.writes if w[0] in ("yt_schedule", "yt_set_privacy")]      # his hour
+    assert channel.writes == [] and PUB._fake_get("youtube", "HANDpub0001") == was
     assert core.parse_iso(rec(fid)["at"]) == NOW + H(3) and CF.hours()[fid] == rec(fid)["at"] and hand(fid)["state"] == "done"
-    n = len(channel.writes); CF.by_hand_tick(NOW + H(5)); assert len(channel.writes) == n
+    CF.by_hand_tick(NOW + H(5)); assert channel.writes == []
 
 
 def test_nothing_he_typed_is_overwritten(road, waiting, channel):
@@ -203,18 +199,13 @@ def test_nothing_he_typed_is_overwritten(road, waiting, channel):
     assert not [w for w in channel.writes if w[0] == "yt_thumbnail"]
 
 
-def test_found_as_private_it_is_opened_at_its_hour(road, waiting, channel):
-    fid = waiting("private"); at = rec(fid)["at"]
-    post(channel, "HANDprv0001", title="a name the app made", privacy="private", name=SH.file_name(TITLE))      # found by the file's name
-    CF.by_hand_tick(NOW + H(1)); r = row(fid); fixed = PUB._fake_get("youtube", "HANDprv0001")["fixed"]
-    assert (r["status"], r["yt_id"]) == ("POSTED", "HANDprv0001") and fixed["publish_at"] == at and fixed["privacy"] == "private"
-    assert PUB.yt_read("HANDprv0001")["description"] and rec(fid)["at"] == at and cards()[0]["status"] != "OPEN" and road.up == []
-
-
-def test_a_private_one_found_after_its_hour_gets_the_next_hour(road, waiting, channel):
-    fid = waiting("private"); at = core.parse_iso(rec(fid)["at"]); late = at + H(1); post(channel, "HANDprv0002", privacy="private", at=late - H(1))
-    CF.by_hand_tick(late); new = core.parse_iso(PUB._fake_get("youtube", "HANDprv0002")["fixed"]["publish_at"])
-    assert new > late and core.parse_iso(rec(fid)["at"]) == new
+def test_found_as_private_it_is_not_opened_and_he_is_told_once(road, waiting, channel):
+    """QUIET1: before, the pipeline wrote to it and opened it at its hour."""
+    fid = waiting(); post(channel, "HANDprv0001", title="a name the app made", privacy="private", name=SH.file_name(TITLE)); was = PUB._fake_get("youtube", "HANDprv0001")      # found by the file's name
+    for h in (1, 2, 30): CF.by_hand_tick(NOW + H(h))
+    assert row(fid)["status"] == SH.HAND_WAITS and row(fid)["yt_id"] == "HANDprv0001" and channel.writes == [] and PUB._fake_get("youtube", "HANDprv0001") == was and road.up == []
+    c, = cards("film_changed"); assert "studio.youtube.com/video/HANDprv0001" in c["text"] and cards()[0]["status"] != "OPEN"
+    PUB._fake_put("youtube", "HANDprv0001", fixed={"privacy": "public"}); CF.by_hand_tick(NOW + H(31)); assert row(fid)["status"] == "POSTED" and channel.writes == []
 
 
 def test_his_typed_address_is_the_second_way(road, waiting, channel, monkeypatch):
@@ -285,7 +276,7 @@ def test_his_public_one_beside_our_still_hidden_one_stays_and_ours_never_opens(r
     PUB._fake_put("youtube", "vidPUB", sent={"snippet": {"title": TITLE}, "status": {"privacyStatus": "private", "publishAt": core.iso(NOW + H(200))}})
     post(channel, "HANDdup0002", at=NOW + H(100)); CF.by_hand_tick(NOW + H(101))
     c, = cards("film_changed"); assert "stays: https://youtu.be/HANDdup0002" in c["text"] and "studio.youtube.com/video/vidPUB" in c["text"]
-    assert row(fid)["yt_id"] == "HANDdup0002" and ("yt_set_privacy", "vidPUB") in channel.writes and PUB.yt_read("HANDdup0002")["description"]
+    assert row(fid)["yt_id"] == "HANDdup0002" and ("yt_set_privacy", "vidPUB") in channel.writes and not [w for w in channel.writes if w[1] == "HANDdup0002"]      # QUIET1: his is only read
 
 
 def test_found_twice_one_stays_and_one_card_says_which(road, waiting, channel):
@@ -355,7 +346,7 @@ def test_in_a_pause_found_but_nothing_written_and_nothing_uploaded(road, waiting
     post(channel, "HANDpau0001", privacy="private"); CF.by_hand_tick(NOW + H(101))
     assert row(fid)["yt_id"] == "HANDpau0001" and cards()[0]["status"] != "OPEN" and channel.writes == []
     setting("PAUSED", "FALSE"); CF.by_hand_tick(NOW + H(102))
-    assert row(fid)["status"] == "POSTED" and PUB._fake_get("youtube", "HANDpau0001")["fixed"]["publish_at"]
+    assert row(fid)["status"] == SH.HAND_WAITS and channel.writes == [] and len(cards("film_changed")) == 1      # QUIET1: he is told to open it, no program does
 
 
 def test_a_private_one_he_opens_himself_before_the_pipeline_could_has_his_hour(road, waiting, channel, setting):
