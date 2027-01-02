@@ -1232,6 +1232,7 @@ DEFAULTS = {
  "CLOCK_LETTER_SHA": ("", "auto - 24 Dec 2026: which letter the outside clock holds (the finished words and the roads, encrypted, it calls him with when the pipeline stands still); written anew when a word or a key changes"),
  "STARTS_UNANSWERED": ("", "auto - 24 Dec 2026: how many starts in a row of each job got no answer from GitHub; the second one is told"),
  "SHORTS_LAST_DISPATCH": ("", "auto"),
+ "KIT3D_TRIAL": ("", "auto: when our own 3D kit last drew its weekly test (only while no film is drawn by it), and how it came out"),
  "DOOR_NO_ANSWER": ("0", "auto - group 2b (23 Dec 2026): how often in a row a check before a Short's start gave no answer (publicdoor.tick_start); he is told at the second, an answer sets it back to 0"),
  "SHORTS_NEED_MASTERS": ("FALSE", "v12 V2c: a Short shows no character (one guide voice, the viewer's own eyes), so it no longer waits for the character masters [TRUE = Shorts wait until every character master is LOCKED]"),
  "FAIL_MAIL_AT": ("", "auto: last failure email time (one per day)"),
