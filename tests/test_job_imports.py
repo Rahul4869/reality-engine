@@ -36,6 +36,8 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              **{("stage.yml", j): ["stage_film"] for j in ("cloud", "draw", "done")},      # THE STAGE (26 Dec 2026): the three jobs that draw a film, on a film of two scenes; only the browser is a stand-in
              ("sample.yml", "buy"): ["buy"]}      # M0 v3 (T-D): BUY on main - GATE's copy of the test card bought through whatifs.samplekinds over a fake seller
 NOT_RUN = {("checks.yml", "reader"): "it runs tests/test_lock_1jan.py, which imports and uses every library of its line: the run is the proof",
+           ("kit3d.yml", "draw"): "its packages are stage.yml's own line; tests/test_kit3d_2jan.py runs its command with a stand-in for the browser",
+           ("kit3d.yml", "done"): "its packages are stage.yml's own line; tests/test_kit3d_2jan.py runs its command",
            ("ownmove.yml", "move"): "the sharpener (torch) stands only there; tests/test_ownmove_1jan.py runs its program with stand-ins and its store, and the run on the side branch is its proof",
            ("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
            ("checks.yml", "bitten"): "M11: the private road - it runs tests and the rehearsal themselves under this line",

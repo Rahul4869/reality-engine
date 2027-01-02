@@ -292,7 +292,7 @@ def _restore(p, script, wd):
 
 def _pictures(p, script, v, wd, faults):
     """The picture faults to their mend: on a painted film new shots for the lines on screen, by paintplan with the stranger's words (no sheet is bought); on our stage the viewer's stage mend, else the shot drawn again from a plainer paper."""
-    from whatifs import comiccheck as CC, comicfilm as CF, paintfilm as PF, paintplan as PP
+    from whatifs import comiccheck as CC, comicfilm as CF, kit3d as KT, paintfilm as PF, paintplan as PP
     if PF.is_painted(script):
         times = PF.shot_times(script, v); shots = script["painted"].get("shots") or []; lines = []; chosen, taken, told = [], [], []
         from whatifs import filmfacts as FA
@@ -324,6 +324,9 @@ def _pictures(p, script, v, wd, faults):
         if not _room(p, v["seconds"], need, "the stranger's mend"): p["eye"]["unmended"] = True; _say(p, "no room to ask for new shots: the pictures stand"); return
         p["eye"]["state"] = "asked"; CF._sent(p, "eye-mend")
         PF.replan(p, script, sorted(set(lines)), words, v=v, wd=wd, keep=_reserve(p, v["seconds"]), only=set(chosen) if _flows(script) else None, paint=paint); CF._back_in(p)
+    elif KT.is_kit(script):
+        p["eye"]["state"] = "asked"; CF._keep(p)
+        KT.mend(p, script, {"mend": [{"second": m["second"], "why": f"{m['wrong']}" + (f", show instead: {m['instead']}" if m["instead"] else "")} for m in faults if m.get("wrong") not in CC.PETTY_WRONG]}, wd)
     elif CF.staged(script):
         p["eye"]["state"] = "asked"; CF._keep(p)      # mended once, also when the drawing machines make this job wait
         for m in faults:
