@@ -1,0 +1,22 @@
+// A bare yard to try movements in: ice, a kerb, the dumpster of part places, one man. One shot for each row of TRY; shot i starts at second 10 * i.
+import * as THREE from 'three';
+import { Figure } from './figure.js';
+import { mats, geo, thing, U, Puffs, hex } from './paint.js';
+import { Hard, rng } from './sdf.js';
+import { DEEDS } from './deeds_moves1.js';
+import { TRY, args } from './try_moves1.js';
+import { boat } from './things_boat.js';
+import { place as put, mix, E as EZ } from './motion.js';
+const D = 1 / 30, MAN = { coat: '#4f5a70', coat2: '#434c60', legs: '#34363f', boots: '#3d2d22', skin: '#cf9c7c', hair: '#211b1a', eye: '#4b6a76', scarf: '#c4242b', tailsAt: [[-0.050, 0.42, 0.095]], stub: 0.55, hairO: { seed: 3, long: 1.1, part: 0.4 }, face: { jaw: 1.03, chin: 1.08 } };
+const wind = () => [-0.3, 0, -0.1];
+export const PRE = 0.4;
+export const SHOTS = TRY.map((c, i) => ({ c, a: i * 10, b: i * 10 + 9.99 }));
+export const LEN = TRY.length * 10;
+export class World { constructor(log) { this.sc = new THREE.Scene(); this.f = {}; this.cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.05, 1500); const ground = (x0, x1, y) => { const g = new Hard(); g.quad([x0, y, 90], [x1, y, 90], [x1, y, -90], [x0, y, -90], [0.6, 0.7, 0.75], 11); const o = thing(geo([g.done()]), mats({}, {}, { noink: 1, nosh: 1 })); o.userData.nosh = 1; this.sc.add(o); return o; }; this.ice = ground(-90, 90, 0); this.boat = boat(); this.sc.add(this.boat.group); const k = new Hard(); k.box(-2.5, 0.08, 0, 2.5, 0.08, 4, hex('#7f858b'), 5, { jit: 0.02, r: rng(3) }); this.kerb = thing(geo([k.done()]), mats()); this.sc.add(this.kerb); const f = this.f.man = new Figure('man', MAN, log); this.sc.add(f.o); this.puffs = new Puffs(); this.sc.add(this.puffs.o); }
+  begin(S) { this.S = S; const f = this.f.man, c = S.c; f.fresh = 1; for (const k of f.cl) { k.first = true; k.had = 0; k.calm = 0; } this.A = args(f, c); this.q = DEEDS[c.d](f, this.A); f.fresh = 1; this.last = new Map(); this.first = 1; this.kerb.visible = !!c.g; f.u.uBlood.value.w = 0; U.uPool.value.w = 0; }
+  // the same lifting and joining as the player does
+  at(u) { const q = this.q, c = this.S.c, g = c.g; let P = q.pose(Math.min(u, q.len)); const j = q.join ?? 0.25; if (j && u < j) P = mix(this.A.pose0, P, EZ.io(u / j)); if (c.boat) return put(P, 0, 0, 0, Math.PI / 2); if (!g) return P; const o = { ...P }, h = P.hip; let y = 0; for (const d of [-0.2, -0.1, 0, 0.1, 0.2]) y += g(h[0] + d, h[2]) / 5; for (const k of ['hip', 'hL', 'hR']) o[k] = [P[k][0], P[k][1] + y, P[k][2]]; for (const k of ['aL', 'aR']) o[k] = [P[k][0], P[k][1] + g(P[k][0], P[k][2]), P[k][2]]; return o; }
+  step(t) { const S = this.S, q = this.q, u = Math.max(0, t - S.a), f = this.f.man, P = this.at(u), c = S.c; if (q.calm) for (const k of f.cl) k.calm = q.calm(u); f.step(P, D, wind, c.g ? Math.min(c.g(P.hip[0], 0), c.g(P.aL[0], 0)) : 0); f.face(q.face ? q.face(Math.min(u, q.len)) : { lid: 0.75, pinch: 0.5, angle: 0.4 }); if (q.blood) { f.u.uBlood.value.set(...q.blood(u)); U.uPool.value.set(...q.pool(u)); }
+    const has = !!(c.thing || c.boat), b = this.boat; b.group.visible = has; if (has) { let r = { p: [0, 0, 0], q: [0, Math.SQRT1_2, 0, Math.SQRT1_2], state: { lying: c.lying || 0 } }; if (q.thing) r = q.thing(Math.min(u, q.len)); else if (c.boat) r = b.DO.shake({ from: [0, 0], yaw: Math.PI / 2, ground: () => 0 }).at(u - 0.24); if (c.boat) r = { ...r, p: [0, 0, 0] }; b.group.position.set(...r.p); b.group.quaternion.set(...r.q); b.set(t, r.state || { lying: c.lying || 0 }); b.group.updateMatrixWorld(true); b.group.traverse(x => { const m = x.userData.m?.u?.uM0?.value; if (!m) return; m.copy(this.last.get(x) || x.matrixWorld); this.last.set(x, x.matrixWorld.clone()); }); }
+    const k = c.cam, az = k.az || 0, x = c.at[0] + (k.x || 0), z = k.z ?? c.at[1], ty = k.y ?? 0.85, C = this.cam; C.fov = 30; C.position.set(x + Math.sin(az) * k.d, ty + (k.h ?? 0.5), z + Math.cos(az) * k.d); C.up.set(0, 1, 0); C.lookAt(x, ty, z); C.updateMatrixWorld(true); C.updateProjectionMatrix(); U.uVP0.value.copy(U.uVP.value); U.uVP.value.multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse.copy(C.matrixWorld).invert()); if (this.first) { U.uVP0.value.copy(U.uVP.value); this.first = 0; } this.tx = x; this.tz = z; this.foc = k.d; }
+  view() { this.puffs.set([], this.cam); return { sh: { at: [this.tx, 0.7, this.tz], r: this.foc * 0.55 }, dof: null }; } }
