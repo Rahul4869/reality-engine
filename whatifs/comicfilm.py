@@ -4323,7 +4323,8 @@ def _first_painted(fid):
     """Is this a painted film while no painted film that PASSED is public yet (cell PAINT_FIRST_PRIVATE)? Then it goes up private: a person looks at it before anybody else does.
     Job 91 (2): only a painted film on the ordinary road (POSTED, the film judge's pass) uses that guard up - one private because it hardly moves, or kept by hand, does not.
     (Job 89's reading, the earliest made is the first one, gives way to this: a second one made while the first waits waits too, PAINT_FIRST_WAIT_H at most.)"""
-    if not S("PAINT_FIRST_PRIVATE", bool): return False
+    from whatifs import handback as HB
+    if not S("PAINT_FIRST_PRIVATE", bool) or not HB.program(): return False      # 2 Jan 2027: where a person puts every film up, a person sees the first one too: it gets its card like any other
     painted = {str(r.get("id")) for r in ST.rows(REC) if '"painted"' in str(r.get("json") or "")}
     if str(fid) not in painted: return False
     from whatifs import publicdoor as DOOR
@@ -4474,6 +4475,7 @@ def send(row, private, now=None):
         log(f"comic film {fid}: YouTube did not say which channel our key opens: the film is not sent now", "INFO", fid); return {"status": was}
     if fresh and str(fresh.get("status") or "") == SENDING and str(was) != SENDING: was = SENDING      # another visit is sending it now (the row in hand is stale): the SENDING road below leaves it alone - never twice at once
     sent_as = old.get("private") if was == SENDING else None      # how the upload under way was asked
+    from whatifs import handback as HB, publicdoor as DOOR
     only_first = bool(old.get("first_only")) if sent_as is not None else not private and _first_painted(fid)      # job 91 (2): private for no other reason than that it is the first painted one
     private = _kept_private(fid, (private or only_first) if sent_as is None else sent_as)      # JOB K30 D: the first painted one is written on the paper too, so a later one that goes up first changes nothing
     wd = os.path.join(WORK, str(fid)); os.makedirs(wd, exist_ok=True)
@@ -4481,7 +4483,8 @@ def send(row, private, now=None):
     struck = LD.strike_until(now)      # JOB K22: a strike takes no upload until a known day: the film waits, nothing is tried or counted
     if struck and was != SENDING: _try(fid, dict(old, struck=iso(struck)), now); return {"status": was}
     if was != SENDING and (his := _asked_him(row, was)) is not None: return his      # K53 (a SENDING one asks our list of uploads below)
-    from whatifs import handback as HB
+    if was != SENDING and private and not HB.program():      # 2 Jan 2027: a film meant to stay private, and no program uploads: it lies finished in the store, no card asks anybody to put it up
+        log(f"comic film {fid}: finished and kept, sent nowhere: it is not meant for the public yet and no program uploads", "INFO", fid); return {"status": was}
     if was != SENDING and not private and (not _handfile(fid) or not HB.program()) and (by := _by_hand_road(row, now)) is not None: return by      # JOB K16: the film is a person's to put up (a handed-in film is the program's)
     if was == SENDING:
         try: got = _found(row, private, now, wd)
@@ -4545,6 +4548,9 @@ def send(row, private, now=None):
         elif hf: got = {"yt_id": PUB.yt_upload(path, title, desc, tags, publish_at=at, privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24"), "status": "POSTED"}      # its hour, and no door of our own films: it was handed in finished
         else: got = SPO._publish_long(path, title, desc, fid, kind=KIND, tags=tags, publish_at=at)
     except GoogleSignInDead: _try(fid, dict(old, first=first), now); store().update("Specials", "id", fid, {"status": was}); raise
+    except PUB.ByHand as x:      # 2 Jan 2027: the lowest door refused, nothing was sent: it never waits in SENDING for an upload nobody makes; the next visit lays it on the person's card
+        back = DOOR.NO_VERDICT if was == SENDING else was; log(f"comic film {fid}: {scrub(x)[:120]}: a person puts it up", "INFO", fid)
+        _try(fid, {k: v for k, v in old.items() if k not in ("n", "after")} if was == SENDING else dict(old, first=first), now); store().update("Specials", "id", fid, {"status": back}); return {"status": back}
     except DR.QuotaHeld as x:      # no request was sent: the next job asks again, WAIT_D days
         if getattr(x, "meant", False): _try(fid, old, now); store().update("Specials", "id", fid, {"status": was}); return {"status": was}      # JOB K30 G2: no channel is marked: no clock runs, no card
         log(f"comic film {fid}: {scrub(x)[:160]}", "INFO", fid); _try(fid, dict(old, first=first, yt_no=True, **({"private": True} if private else {})), now); store().update("Specials", "id", fid, {"status": was})
