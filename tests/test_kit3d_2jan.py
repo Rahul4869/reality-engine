@@ -61,11 +61,12 @@ def test_every_shot_and_deed_finds_its_second():
     assert [q["a"] for q in shots] == [0.0, 7.0, 15.5, 21.5, 24.5, 28.0, 35.0] and [q["b"] for q in shots] == [7.0, 15.5, 21.5, 24.5, 28.0, 35.0, 42.0]
     assert shots[1]["do"] == [[8.5, "ann", "run", "", "normal"]] and shots[3]["do"][0][0] == 21.1 and shots[0]["do"][0] == [0.2, "ann", "run", "wall1", "fast"]
 
-def test_a_paper_with_words_or_names_that_are_not_there_is_refused(kit):
+def test_words_that_are_not_there_are_refused_and_unknown_names_are_taken_by_the_table(kit):
     assert KT.check(PAPER, KT.words_of(V), V["seconds"]) == []
-    for change, said in ((lambda q: q["shots"][1].update({"from": "She sings"}), "not in the text"), (lambda q: q["shots"][0]["who"]["ann"]["do"][0].__setitem__(0, "fly"), "no deed fly"),
-                         (lambda q: q["shots"][2]["who"].update(carl={}), "carl is not in the cast"), (lambda q: q.update(place="moon"), "no place moon")):
-        q = copy.deepcopy(PAPER); change(q); assert any(said in x for x in KT.check(q, KT.words_of(V), V["seconds"])), said
+    q = copy.deepcopy(PAPER); q["shots"][1].update({"from": "She sings"}); assert any("not in the text" in x for x in KT.check(q, KT.words_of(V), V["seconds"]))
+    # 3D only since 2 January 14:24, no way back to painting: a name the kit does not know never stops a film (it was refused before)
+    for change in (lambda q: q["shots"][0]["who"]["ann"]["do"][0].__setitem__(0, "fly"), lambda q: q["shots"][2]["who"].update(carl={}), lambda q: q.update(place="moon")):
+        q = copy.deepcopy(PAPER); change(q); assert KT.check(q, KT.words_of(V), V["seconds"]) == [] and KT.soft(q) != q
 
 def test_the_kits_own_checker_has_the_last_word(kit):
     (kit / "check.py").write_text("import sys, json\njson.load(open(sys.argv[1])); json.load(open(sys.argv[2])); print('MEND  shot 2: he lies and runs'); print('note  x'); print('1 to mend, 1 notes'); sys.exit(1)\n"); assert KT.check(PAPER, KT.words_of(V), V["seconds"]) == ["shot 2: he lies and runs"]
@@ -174,7 +175,7 @@ def test_paused_or_another_film_draws_nothing(film):
 def test_the_drawer_is_told_everything_and_its_no_is_heard(monkeypatch, tmp_path):
     got = []; monkeypatch.setattr(CG, "ready", lambda: None); monkeypatch.setattr(KT, "_black", lambda *a: 0); said = {"pictures": 30, "missing": 0, "restarts": 0}
     monkeypatch.setattr(KT.subprocess, "run", lambda cmd, **k: got.append(cmd) or types.SimpleNamespace(stdout="PAGE 0 x\n" + json.dumps(said), stderr=""))
-    KT.run_draw(PAPER, KT.words_of(V), str(tmp_path / "o"), 30, 60); c = " ".join(got[0]); assert "draw.mjs" in c and " from=30 to=60 " in c and "scene=player" in c and "w=1920 h=1080" in c and json.load(open(tmp_path / "o" / "paper.json")) == PAPER
+    KT.run_draw(PAPER, KT.words_of(V), str(tmp_path / "o"), 30, 60); c = " ".join(got[0]); assert "draw.mjs" in c and " from=30 to=60 " in c and "scene=player" in c and "w=1920 h=1080" in c and json.load(open(tmp_path / "o" / "paper.json")) == KT.soft(PAPER)      # what is drawn is the softened paper: a deed with no target gets one
     KT.run_draw({"scene": "typed"}, [], str(tmp_path / "o"), 0, 1); assert "scene=scene_typed" in " ".join(got[1]); said["missing"] = 2
     with pytest.raises(CG.NotDrawn, match="2 pictures"): KT.run_draw(PAPER, [], str(tmp_path / "o"), 0, 1)
     js = open(os.path.join(ROOT, "whatifs", "stage3d", "draw.mjs"), encoding="utf-8").read(); assert "'/paper.json': a.paper" in js and "'..', 'stage', 'node_modules', 'three'" in js
