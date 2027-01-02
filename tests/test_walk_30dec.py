@@ -90,7 +90,7 @@ def test_3_a_choice_that_breaks_holds_no_other_films_short_up(scene, monkeypatch
     def breaks(*_a, **_k): raise ValueError("a check of ours says no")
     monkeypatch.setattr(core, "_code_fault", lambda e=None: ""); monkeypatch.setattr(SC, "pick_scenes", breaks)
     for k in range(SC.TRIES): assert SC.due(NOW) == FID and not SC.run(FID, NOW)["ok"]
-    SC.run(FID, NOW); assert "broke while its scene was chosen" in SC._state(FID)["no"] and SC.due(NOW) == ""
+    got = SC.run(FID, NOW); assert "broke while its scene was chosen" in got["why"] and SC._state(FID)["no"] == "" and SC.due(NOW) == "" and SC.due(NOW + D + H) == FID      # STOPS_3D row 11: a day's rest, never for good
 
 def test_3_a_fault_of_ours_is_no_try_and_the_film_rests_a_day(scene, monkeypatch, crash):
     monkeypatch.setattr(SC, "pick_scenes", _broken); SC.run(FID, NOW); st = SC._state(FID)
