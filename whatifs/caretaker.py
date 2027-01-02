@@ -399,9 +399,10 @@ def copy_outside(now=None):
         for k in sorted(k for k in kv.keys(OUTSIDE) if k != OUTSIDE + b["name"])[:-(OUTSIDE_KEEP - 1)]: kv.delete(k)
         set_setting("SHEET_COPY_SAID", f"{b['name']}|{iso(now)}"); NT.close_key("outside_copy|", "a copy lies outside again", prefix=True); log(f"the Sheet's backup {b['name']} lies outside Google too, locked and read back"); return b["name"]
     except Exception as e:
-        log(f"the copy of the Sheet's backup outside Google was not made, tried again tomorrow: {scrub(e)[:140]}", "WARN"); last = parse_iso(said.split("|")[-1]) if "|" in said else None
+        why = scrub(e)[:140] if type(e) is RuntimeError else type(e).__name__      # the log is public: an address of his (the Sheet's, his store's) or his mail may stand in what a library says
+        log(f"the copy of the Sheet's backup outside Google was not made, tried again tomorrow: {why}", "WARN"); last = parse_iso(said.split("|")[-1]) if "|" in said else None
         try:
-            if last and (now - last).days >= OUTSIDE_LATE_D: NT.send("backup_bad", f"The second copy of your Google Sheet, the one outside Google, is {(now - last).days} days old: {scrub(e)[:100]}. The weekly backup in your Drive goes on, and this one is tried again every day. Nothing for you to do.", tier="week", dedupe_key="outside_copy|late")
+            if last and (now - last).days >= OUTSIDE_LATE_D: NT.send("backup_bad", f"The second copy of your Google Sheet, the one outside Google, is {(now - last).days} days old: {why[:100]}. The weekly backup in your Drive goes on, and this one is tried again every day. Nothing for you to do.", tier="week", dedupe_key="outside_copy|late")
         except Exception as x: log(f"the late copy was not told: {scrub(x)[:100]}", "WARN")
         return ""
     finally:
