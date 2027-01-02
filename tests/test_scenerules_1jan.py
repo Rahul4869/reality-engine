@@ -199,3 +199,8 @@ def test_a_fault_of_our_own_in_the_rules_never_stops_a_film_and_no_word_of_the_s
 def test_the_findings_of_the_longest_film_fit_into_the_sum_the_reading_may_cost(setting):
     [setting(k, "TRUE") for k in ("SCRIPT_SUPERVISOR_ON", "PAINTED_ON", "PAINT_FLOW_ON", "PAINT_ALIVE_ON")]; prompt = "x" * 150 * 600      # a hundred and fifty scenes of six hundred letters: room is asked for what is wrong in them, no longer for a line on each
     assert SUP.answer_room(SUP.order(), prompt, 150) >= 4000 and SUP.usual_inr() <= 16.0 < SUP.most_inr() == 19.0      # with the reader of his changes (mend 7) and the prices of January 2027
+
+
+def test_the_film_says_before_painting_how_many_lines_have_a_picture_of_their_own():
+    S_ = [{"n": k + 1, "t0": k * 5.0, "t1": k * 5.0 + 5, "secs": 5.0, "lines": ls, "place": pl, "who": w} for k, (ls, pl, w) in enumerate([([1], "hall", ["Lena"]), ([2, 3], "hall", ["Lena"]), ([4], "yard", []), ([5], "hall", ["Kid"]), ([6], "sea", [])])]
+    assert FP.counted(S_, [S_[0], S_[1], S_[2], S_[4]]) == {"lines": 6, "own": 3, "shared": 2, "lent": 1, "back": 1, "empty": 1}      # the hall comes back after the yard at once; a second empty place within the minute

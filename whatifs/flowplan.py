@@ -903,9 +903,9 @@ THEN = "_t"      # a field's name with this behind it: the same scene one beat l
 
 
 def strongest(scenes):
-    """The scenes whose deed is worth a second pose, the dearest first: the one that opens the film, the great ones, the Short's own, then those with a blow in them, then the longer ones."""
+    """The scenes whose deed is worth a second pose, the dearest first: the one that opens the film, the great ones, a fall, the Short's own, then those with a blow in them, then the longer ones."""
     deeds = [s for s in scenes if any(str(g.get("does") or "").strip() for g in s.get("goes") or () if isinstance(g, dict)) and float(s.get("secs") or 9) >= 2.0]
-    rest = deeds[1:] if deeds and deeds[0] is scenes[0] else deeds; rank = lambda s: (s.get("power") != "great", not (s.get("short") or s.get("upright")), not s.get("hits"), -float(s.get("secs") or 0), s["n"])
+    rest = deeds[1:] if deeds and deeds[0] is scenes[0] else deeds; rank = lambda s: (s.get("power") != "great", not falls(" ".join(str(g.get("does") or "") for g in s["goes"] if isinstance(g, dict))), not (s.get("short") or s.get("upright")), not s.get("hits"), -float(s.get("secs") or 0), s["n"])
     return deeds[:len(deeds) - len(rest)] + sorted(rest, key=rank)
 
 
@@ -914,6 +914,11 @@ EARLY_S = 30.0      # two of them lie in the film's first so many seconds, where
 MINUTE_S, MINUTE_POSES, LONGER_S = 60.0, 4, 540.0      # four in the first minute; a film over nine minutes has 12 where another has 8 (2 Jan 2027)
 ELSEWHERE = re.compile(r"\b(?:runs?|running|sprints?|dashes|races|rushes|charges|flees|marches|walks|strides|leaps|jumps|dives|flies|soars|swoops|climbs|crawls|tumbles|stumbles|falls|collapses|staggers|vanishes|disappears|"
                        r"backs? away|steps? (?:back|away|aside|out)|turns? (?:away|around|round)|leaves (?:the|them|him|her)|goes (?:off|away|out)|(?:is|are|gets) (?:thrown|flung|hurled|knocked|carried))\b", re.I)      # a deed that carries somebody elsewhere
+
+FALL = re.compile(r"\b(?:falls?|collapses|tumbles|topples|(?:is|are|gets) (?:thrown|flung|hurled|knocked))\b(?! (?:silent|quiet|asleep|back and))", re.I)      # M6: shown as it begins and where it lands, though the body moves
+
+
+def falls(does): return bool(FALL.search(str(does))) and not ELSEWHERE.search(FALL.sub("", str(does)))
 
 
 def second_poses(sec=0.0):
@@ -931,10 +936,10 @@ def second_fields(n):
 
 def holds(s):
     """Will our mover take a second pose of this scene (ownfilm._fits, ownmove._same_view: the heads stay about where they are, about the same size)? Judged from its words before anything is painted: somebody is in it,
-    it is long enough for two poses, and no deed of it carries anybody elsewhere."""
+    it is long enough for two poses, and no deed of it carries anybody elsewhere; a fall may."""
     from whatifs import ownfilm as OF
     does = " ".join(str(g.get("does") or "") for g in s.get("goes") or () if isinstance(g, dict)).strip()
-    return bool(s.get("who") and does and float(s.get("secs") or 0) >= 2 * OF.POSE_S and not ELSEWHERE.search(does))
+    return bool(s.get("who") and does and float(s.get("secs") or 0) >= 2 * OF.POSE_S and (falls(does) or not ELSEWHERE.search(does)))
 
 
 def _apart(n, taken): return not {n - 1, n, n + 1} & taken
@@ -1010,7 +1015,7 @@ def _after(s, name, names, view):
     was = name[:-len(THEN)]; does = " ".join(str(g.get("does") or "").strip().rstrip(".") + "." for g in s["goes"] if str(g.get("does") or "").strip())
     like = f"THE SAME PICTURE AS FIELD {names.index(was) + 1}, one beat later" if was in names else "One beat later"
     return {**({"worn": " ".join(worn(s, w) for w in s["worn"])} if s.get("worn") else {}), "name": name, "then": was, "deed": does, "text": f"{does} {s['place']}. Seen {view}",
-            "in": " ".join(x for x in (f"{like}: the same place, the same people with the same faces and clothes in the same spots, as large, seen from the very same side; only the bodies have moved on, and the deed is DONE: this field shows its end, not its start.", f"In it: {', '.join(s['who'])}." if s["who"] else "", f"Also in it: {', '.join(s['also'])}." if s.get("also") else "") if x)}
+            "in": " ".join(x for x in (f"{like}: the same place, the same people with the same faces and clothes{', as large, seen from the very same side; whoever falls has LANDED and lies or kneels there, all others' if falls(does) else ''} in {'their' if falls(does) else 'the same'} spots{'' if falls(does) else ', as large, seen from the very same side'}; only the bodies have moved on, and the deed is DONE: this field shows its end, not its start.", f"In it: {', '.join(s['who'])}." if s["who"] else "", f"Also in it: {', '.join(s['also'])}." if s.get("also") else "") if x)}
 
 
 def field(n, pre="flow_"): return f"{pre}s{int(n):03d}"
@@ -1176,6 +1181,20 @@ def sheets_room(p, want, first=0.0):
     return want
 
 
+
+def counted(scenes, own):
+    """M1 (2 Jan 2027), before a picture is bought: of the film's lines, how many have a painting of their own ("own"), share one with another line of their scene ("shared") or stand on a neighbour's ("lent"); how many scenes go "back" to a
+    painting seen less than scenerules.BACK_S ago, and how many "empty" places come within a minute of the last one. Numbers for the log: nothing is held or bought for them."""
+    from whatifs import scenerules as SR
+    has = {s["n"] for s in own}; out = {"lines": 0, "own": 0, "shared": 0, "lent": 0, "back": 0, "empty": 0}; seen, bare, was = {}, None, None
+    for k, s in enumerate(scenes):
+        n = len(s.get("lines") or ()); out["lines"] += n; out["own" if s["n"] in has and n == 1 else "shared" if s["n"] in has else "lent"] += n; pic = s["n"]
+        if s["n"] not in has and has: pic = s["like"] if s.get("like") in has else min(has, key=lambda m: (as_first(next(x for x in scenes if x["n"] == m)["place"]).casefold() != as_first(s["place"]).casefold(), abs(m - s["n"]), m))      # as shots() lends
+        out["back"] += pic != was and pic in seen and s["t0"] - seen[pic] < SR.BACK_S; seen[pic] = s["t1"]; was = pic
+        if s["n"] in has and not s.get("who"): out["empty"] += bare is not None and s["t0"] - bare < MINUTE_S; bare = s["t0"]
+    return out
+
+
 def painted_ones(scenes, most, rows=()):
     """The scenes that get a painting of their own when not all can: first a scene that goes on in the place of the one before it does without, every other one, from the film's end; never what opens the film, a great or a close one. A scene that is told by an earlier
     one's painting needs none; one whose words name a deed gives its own up only after those that name none. The scene after a strike (rows = the paper) keeps its own: after a blow the picture changes."""
@@ -1256,6 +1275,7 @@ def begin(p, script, v, wd, paper, ask=None):
         if len(own) < PAINTED_LEAST * len(made["scenes"]): raise CF.Held(f"money: {most} painter sheets, room for the first pictures of {len(own)} of its {len(made['scenes'])} scenes")
         if len(own) < len(made["scenes"]): log(f"comic film {p['id']}: {most} painter sheets at most: {len(made['scenes']) - len(own)} of its {len(made['scenes'])} scenes begin from the painting of a neighbour", "WARN", p["id"])
         if len(made["people"]) > 4 * CASTS_MOST: log(f"comic film {p['id']}: {len(made['people'])} people: {4 * CASTS_MOST} have a picture of their own, the others are painted from their words", "INFO", p["id"])
+        c = counted(made["scenes"], own); log(f"comic film {p['id']}: of its {c['lines']} lines {c['own']} have a picture of their own, {c['shared']} share one with the line beside them, {c['lent']} stand on a neighbour's; {c['back']} scenes go back to a picture just seen, {c['empty']} empty places come within a minute of another", "INFO", p["id"])
         poses = second_poses(max((float(s.get("t0") or 0) + float(s.get("secs") or 0) for s in made["scenes"]), default=0.0))
         two = reserved(own, min(poses, each * (most - buys) - len(own))) if poses else None      # never in place of a scene's own first picture
         painted.pop("second", None)
