@@ -168,7 +168,18 @@ def yt_hashtags(row):
 def texts(row):
     """What stands next to a Short on each platform (_texts), without a line of order text (row L109, 25 Dec 2026)."""
     from whatifs import publish as PUB
-    return {p: {k: PUB.unraw(v) if k in ("description", "caption") else v for k, v in x.items()} for p, x in _texts(row).items()}
+    return {p: {k: PUB.unraw(v) if k in ("description", "caption") else v for k, v in x.items()} for p, x in _sent(row, _texts(row)).items()}
+
+def _sent(row, tx):
+    """2 Jan 2027: the Reel's caption carries the send line its paper holds (the row's turns send=), over the hashtags; Instagram and Facebook alone, never into a poll's question; no line, nothing added."""
+    m = re.search(r"(?:^|;)send=([^;]+)", str(row.get("turns") or ""))
+    if not m: return tx
+    def add(text):
+        ls = str(text).split("\n"); k = len(ls) - (1 if ls[-1].startswith("#") else 0); return "\n".join(ls[:k] + [m[1] + "."] + ls[k:])
+    out = dict(tx)
+    if not tx["instagram"].get("poll"): out["instagram"] = dict(tx["instagram"], caption=add(tx["instagram"]["caption"]))
+    out["facebook"] = dict(tx["facebook"], description=add(tx["facebook"]["description"]))
+    return out
 
 def _texts(row):
     """What stands next to a Short on each platform, built by code from the Short's own record (title, script) - never one text for all three:

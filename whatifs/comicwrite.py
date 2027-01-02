@@ -1171,6 +1171,17 @@ def sub_ask_of(said):
     return "" if WC.hard({"title": "", "beats": [{"line": s}]}) else s
 
 
+def send_of(said):
+    """2 Jan 2027, A REASON TO SEND IT: the paper's one line "Send this to the one who ..." that a Reel's last row and caption carry: one person, fitting the story; never a plea, never a mass ask, nothing unsafe.
+    "" = no such line: nothing is said about sending."""
+    from whatifs import wordcheck as WC
+    p = said.get("send_line") if isinstance(said, dict) else said
+    s = " ".join(p.split()).strip(" \"'").rstrip(".! ") if isinstance(p, str) else ""
+    if not (6 <= len(s.split()) <= 13 and len(s) <= 70 and s.isascii()) or not re.match(r"send this to (the|your|someone|whoever|a|an) ", s, re.I) or re.search(r"[;=#\n@]", s): return ""
+    if re.search(r"\b(please|pls|likes?|share|follow|subscribe|comment|tag|everyone|everybody|all|link)\b", s, re.I): return ""
+    return "" if WC.hard({"title": "", "beats": [{"line": s}]}) else s
+
+
 def comes_back_now():
     """Job 116: the cell COMES_BACK (who of an earlier film of ours comes back, one sentence for the painter) while it is filled and this is an even film of ours (the 2nd, 4th, ...: an odd number of films made before it); "" = today's hidden thing."""
     from whatifs import comicidea as CI
@@ -1191,6 +1202,7 @@ def _keep_sub(out, spine):
     """A mend that forgets the two small lines keeps the spine's (the mend's order does not ask for them)."""
     for k in ("sub_joke", "sub_ask"):
         if isinstance(out, dict) and not sub_ask_of(out.get(k)) and sub_ask_of(spine.get(k)): out[k] = spine[k]
+    if isinstance(out, dict) and not send_of(out) and send_of(spine): out["send_line"] = spine["send_line"]
     return out
 
 
@@ -1837,6 +1849,10 @@ SUB_ASK = ('Two small lines at the end of the spine JSON, each 3 to 7 words with
            'and "sub_ask", about this story\'s own thing or person, to be written small over the last picture, which answers the sub_joke with what the film has taught. Made up, for a rule "whatever he draws comes true": "Subscribe. I already drew you doing it." and at the end "Subscribe. Draw it yourself."')      # 31 Dec 2026 (C1-1): beside the spine, as desc_hook is; Job 116: the joke and its answer in the same call
 
 
+SEND_ASK = ('One more line in the spine JSON: "send_line", 6 to 13 words that begin "Send this to the one who" or "Send this to your ...": the ONE person this story would start an argument with, named by what they would do in this story, never by name. '
+            'Plain and concrete, never please, like, share or tag, never a crowd. Made up, for a rule "whatever he draws comes true": "Send this to the one who would draw money first". When no honest such line fits, leave it out.')
+
+
 def desc_ask(film=None):
     return re.sub(r"; the uses begin by .*?three scenes in a row without one", "", DESC_ASK) if TK.own_plot(film) else DESC_ASK
 
@@ -1950,6 +1966,7 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
     if not given and (weak := TK.deepen(idea)): more += "\n\n" + weak
     if given: more += "\n\nTHE STORY IS ALREADY TOLD AND ITS WORDS ARE FINAL. Write down ITS plot in the form asked: its people, its rule, its deeds in their order, its greatest moment, its end. Invent nothing, change nothing, leave nothing great out.\nTHE STORY\n" + given
     if others: more += "\n\nTHESE ARE WRITTEN ALREADY. Take the idea another way: other clashes, other ways out, another greatest moment.\n" + "\n\n".join(tell(o) for o in others)
+    from whatifs.core import S
     send = send_on_asked(purse, book)
     said = is_power(idea) if power_on() else None      # 27 Dec 2026: said once by the idea step; None (an older row) = the spine writer decides it, asked for in this order
     if said is None and power_on() and str(idea.get("form") or "") == "power":
@@ -1970,7 +1987,7 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
     same = bool(given or idea.get("goes_on"))      # a Part 2 keeps its hero: he is written down, no other one is asked for
     heroes = [] if same else _hero_history(getattr(purse, "ep", ""))
     hero_prompt = HERO_SHAPE if same else _hero_ask(heroes)      # a told story's hero is written down too: the next films must differ from him
-    base_prompt = _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", promised, learned(idea.get("trial_lessons")), desc_ask(film) if painted_told() else DESC_ASK, SUB_ASK, hero_prompt, PIECES_ASK.strip())      # Job 94 (c), (e): beside the spine, as DESC_ASK, so its fixed order stays
+    base_prompt = _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", promised, learned(idea.get("trial_lessons")), desc_ask(film) if painted_told() else DESC_ASK, SUB_ASK, SEND_ASK if S("SEND_LINE_ON", bool) else "", hero_prompt, PIECES_ASK.strip())      # Job 94 (c), (e): beside the spine, as DESC_ASK, so its fixed order stays
     system = _plot_system(step, power=said, card=card, film=film)
     def read(d):
         has_hk = isinstance(d, dict) and "hero_kind" in d

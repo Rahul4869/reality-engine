@@ -461,6 +461,7 @@ nav.tabs button[aria-current="true"] svg { color: var(--accent); }
 .post-left p { margin: 6px 0 0; }
 .post-up { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .post-up p { margin: 0; font-size: 18px; }
+.post-hand { display: grid; gap: 14px; padding-left: 20px; font-size: 15px; }
 .nd-line.nd-say, .hx .nd-line.nd-say { display: block; font-size: 15px; color: var(--chalk); }
 @media (min-width: 1100px) { #home.on > .b-post { grid-column: 1 / -1; } }
 </style>
@@ -1141,12 +1142,24 @@ function postAnswers(p) {     // answers to comments that stand ready: he copies
   return (p.answers || []).slice(0, 3).map((a, i) => `<div class="post-answer"><p class="post-quiet"><span data-own>${esc(a.who)}: ${esc(a.said)}</span></p><p><span data-own>${esc(a.answer)}</span></p><div class="post-btns">${postBtn(done.includes(a.answer) ? "Copied" : "Copy the answer", `data-copy="answer:${i}"`, done.includes(a.answer))}${postLink("Open the video", a.link, "answer", false)}</div></div>`).join("")
     + (postShown && postShown.id === "answers" ? `<textarea readonly aria-label="Hold, then tap Copy">${esc(postShown.text)}</textarea>` : "");
 }
+function postHand(p) {        // 2 Jan 2027: the hand list, one block a public long film, in the order of doing; a tick is kept on this phone
+  return (p.hand || []).map((f, i) => { const done = postState("hand:" + f.id).done || [];
+    const steps = (f.steps || []).map((s, j) => `<li><p>${done.includes(j) ? ICON.check : ""}${esc(s.do)}</p><div class="post-btns">${s.copy ? postBtn("Copy the text", `data-copy="hand:${i}:${j}"`, false) : ""}${/^https:\/\//.test(s.link || "") ? `<a class="btn ghost" href="${esc(s.link)}" target="_blank" rel="noopener">Open</a>` : ""}${postBtn(done.includes(j) ? "Done" : "Mark done", `data-hand="${i}:${j}"`, done.includes(j))}</div></li>`).join("");
+    return `<details data-fold="hand:${esc(f.id)}" ${opened.has("hand:" + f.id) ? "open" : ""}><summary><span data-own>${esc(f.title)}</span>: ${esc(f.head)}${ICON.down}</summary><ol class="post-hand">${steps}</ol></details>`; }).join("")
+    + (postShown && postShown.id === "hand" ? `<textarea readonly aria-label="Hold, then tap Copy">${esc(postShown.text)}</textarea>` : "");
+}
 function postPart() {         // on Home above everything else, only while a video waits (or was found within the last day)
-  const p = S.post; if (!p || typeof p !== "object" || !(p.video || p.up || (p.answers || []).length)) return "";
+  const p = S.post; if (!p || typeof p !== "object" || !(p.video || p.up || (p.answers || []).length || (p.hand || []).length)) return "";
   const up = p.up && /^https:\/\//.test(p.up.link || "") ? `<div class="post-up"><p><b>It is up. Nothing more to do.</b></p><div class="post-btns"><a class="btn ghost" href="${esc(p.up.link)}" target="_blank" rel="noopener">See it on YouTube</a></div></div>` : "";
-  return `<div class="blk b-post" id="post"><div class="sec-head"><h2>Post this</h2></div><div class="card post">${up}${p.video ? postVideo(p) : ""}${postAnswers(p)}</div></div>`;
+  return `<div class="blk b-post" id="post"><div class="sec-head"><h2>Post this</h2></div><div class="card post">${up}${p.video ? postVideo(p) : ""}${postAnswers(p)}${postHand(p)}</div></div>`;
 }
 async function postCopy(kind) {      // one tap copies; where the phone gives no clipboard the text is shown marked
+  if (/^hand:/.test(kind)) {
+    const [, i, j] = kind.split(":").map(Number), text = S.post.hand[i].steps[j].copy; let ok = false; postShown = null;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
+    if (!ok) { postShown = { id: "hand", text }; render(); const box = $("#post textarea"); if (box) { box.focus(); box.select(); try { ok = document.execCommand("copy"); } catch (e) {} } }
+    return toast(ok ? "Copied" : "Hold the marked text, then tap Copy.", ok ? 2000 : 5000);
+  }
   const n = /^answer:/.test(kind) ? Number(kind.slice(7)) : -1, v = n < 0 ? S.post.video : { id: "answers" };
   const text = n >= 0 ? S.post.answers[n].answer : kind === "title" ? postPick(v).t : kind === "desc" ? v.desc : v.comment;
   let ok = false; postShown = null;
@@ -1561,6 +1574,7 @@ document.addEventListener("click", async ev => {
     const key = t.dataset.post, v = S.post.video;
     setTimeout(() => { postKeep(v.id, { [key]: key === "cover" ? postPick(v).c.key : 1 }); render(); }, 0); return;
   }
+  if (t.dataset.hand) { const [i, j] = t.dataset.hand.split(":").map(Number), key = "hand:" + S.post.hand[i].id, done = postState(key).done || []; postKeep(key, { done: done.includes(j) ? done.filter(x => x !== j) : [...done, j] }); return render(); }
   if (t.dataset.copy) return postCopy(t.dataset.copy);
   if (t.dataset.put) return postPut(t.dataset.put);
   if (t.dataset.cover) { postKeep(S.post.video.id, { c: t.dataset.cover }); return render(); }
