@@ -1,8 +1,9 @@
-"""Painted people who really ACT (2 Jan 2027). The owner of the channel on the sample of 1 January: "such a slideshow (just changing pictures fast)". A scene's person is no longer one still figure: the director says what
-each one does with the body, one painted page holds eight drawings of that person in that action (over the grey guide page of whatifs/actions), and the drawings are played over the painted place, which is painted without
-whoever acts. One page per (person in this outfit, action), bought once and used in every scene, in the phone's upright version too.
-
-Nothing here can stop a film: no library, no money, a page the painter cannot do = the scene is the still painting it is today. ACTING_ON FALSE = no word, no order and no picture differs from before."""
+"""Painted people who really ACT (2 Jan 2027). See docs/CURRENT/SYSTEM.md."""
+# Painted people who really ACT (2 Jan 2027). The owner of the channel on the sample of 1 January: "such a slideshow (just changing pictures fast)". A scene's person is no longer one still figure: the director says what
+# each one does with the body, one painted page holds eight drawings of that person in that action (over the grey guide page of whatifs/actions), and the drawings are played over the painted place, which is painted without
+# whoever acts. One page per (person in this outfit, action), bought once and used in every scene, in the phone's upright version too.
+#
+# Nothing here can stop a film: no library, no money, a page the painter cannot do = the scene is the still painting it is today. ACTING_ON FALSE = no word, no order and no picture differs from before.
 import copy, hashlib, json, math, os, re, subprocess
 
 from whatifs.core import S, log, scrub

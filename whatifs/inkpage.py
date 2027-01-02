@@ -1,5 +1,6 @@
-"""A page of eight painted drawings of one person on one flat ground (2 Jan 2027): the figures are found by themselves, cut out and put on equal squares, so that acting can play them. The painter keeps neither
-a grid nor one exact green: the ground is measured at the edge of each page, the figures are its connected parts, sorted in two rows of four. Pure: a picture in, drawings out; no network, no money, nothing written."""
+"""A page of eight painted drawings of one person on one flat ground (2 Jan 2027). See docs/CURRENT/SYSTEM.md."""
+# A page of eight painted drawings of one person on one flat ground (2 Jan 2027): the figures are found by themselves, cut out and put on equal squares, so that acting can play them. The painter keeps neither
+# a grid nor one exact green: the ground is measured at the edge of each page, the figures are its connected parts, sorted in two rows of four. Pure: a picture in, drawings out; no network, no money, nothing written.
 import cv2, numpy as np
 
 LINE = 473 / 512      # the row of a square on which a figure stands (the same as in the recorded guide pages)

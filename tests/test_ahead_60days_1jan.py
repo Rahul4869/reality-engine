@@ -112,7 +112,7 @@ class Play:
 def laws(p):
     """What holds on every day of every play."""
     world = {r["id"]: CF._world(json.loads(r["json"])) for r in ST.rows(CF.PAPER)}; seq = [world.get(f, "") for _t, f in sorted(p.slots)]
-    assert not [k for k, (a, b) in enumerate(zip(seq, seq[1:])) if a and a == b], seq      # no evening with a film of the world of the evening before
+    assert not [k for k, (a, b) in enumerate(zip(seq, seq[1:])) if a and a == b], " ".join(f"{f}:{w}" for (_t, f), w in zip(sorted(p.slots), seq))      # no evening with a film of the world of the evening before
     days = [t.astimezone(IST).date() for t, _f in sorted(p.slots)]; assert len(days) == len(set(days)) and all((c - a).days >= 3 for a, c in zip(days, days[2:]))      # never two on one evening, at most two in three days
     assert {f"{t:%a}" for t, _f in p.films(2)} <= {"Tue", "Thu", "Sat", "Sun"} and all(18 <= t.hour <= 22 for t, _f in p.films(2))
     assert p.rupees(1) <= 14110 and p.rupees(2) <= 12610, p.told()

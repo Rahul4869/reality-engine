@@ -1,32 +1,32 @@
-"""Painted people who move: guide pages in, painted drawings out, frames at 24 a second.
-
-Pure: numpy and opencv only, no network, no money, nothing written.
-
-  guide(action)                  -> path of the grey guide page
-  cells(page, action)            -> 8 dicts {rgba, ok, wrong, note, foot, index}
-  checks(page, action)           -> dict (figures, height, foot, colours, outline, good, usable)
-  play(place, cells, action, opts, seconds) -> generator of frames (same size as place, BGR)
-
-opts (all optional):
-  size    height of a standing grown-up: a fraction of the frame height (<= 5) or pixels.
-          Default 0.7 for full figures, 1.9 for half figures.
-  from    [x, y] where the feet stand at the start (fractions if both <= 1.5, else pixels)
-  to      [x, y] where he arrives (only for actions that travel)
-  mirror  True: he looks and travels to the left
-  shadow  False for none, or a strength (1.0 = normal)
-  light   [b, g, r] colour of the light of the place, or a brightness factor
-  behind  True: something in front hides a half figure's lower edge, so "from" may lie inside
-          the frame (a table, a counter). Without it a half figure always stands below the edge.
-  lead    seconds the first drawing stands before the action begins
-  fps     pictures a second (24; with 30 the entry's "hold30" is used as written)
-  camera  False: no easing in, no jolt (the caller moves its own camera)
-  smear   False: no stretched in-between picture
-  horizon height of the horizon (part of the frame's height) for actions that come towards us
-
-actions.json: hold = pictures at 24 a second, hold30 at 30; windup/hit = drawing numbers from 0 (-1 in
-loops); depth = body heights come nearer since the drawing before; rounds_most = rounds of a loop in one shot.
-camera(action, line, fps) and smear(before, after) are there for a caller with its own playing.
-"""
+"""Painted people who move. See docs/CURRENT/SYSTEM.md."""
+# Painted people who move: guide pages in, painted drawings out, frames at 24 a second.
+#
+# Pure: numpy and opencv only, no network, no money, nothing written.
+#
+#   guide(action)                  -> path of the grey guide page
+#   cells(page, action)            -> 8 dicts {rgba, ok, wrong, note, foot, index}
+#   checks(page, action)           -> dict (figures, height, foot, colours, outline, good, usable)
+#   play(place, cells, action, opts, seconds) -> generator of frames (same size as place, BGR)
+#
+# opts (all optional):
+#   size    height of a standing grown-up: a fraction of the frame height (<= 5) or pixels.
+#           Default 0.7 for full figures, 1.9 for half figures.
+#   from    [x, y] where the feet stand at the start (fractions if both <= 1.5, else pixels)
+#   to      [x, y] where he arrives (only for actions that travel)
+#   mirror  True: he looks and travels to the left
+#   shadow  False for none, or a strength (1.0 = normal)
+#   light   [b, g, r] colour of the light of the place, or a brightness factor
+#   behind  True: something in front hides a half figure's lower edge, so "from" may lie inside
+#           the frame (a table, a counter). Without it a half figure always stands below the edge.
+#   lead    seconds the first drawing stands before the action begins
+#   fps     pictures a second (24; with 30 the entry's "hold30" is used as written)
+#   camera  False: no easing in, no jolt (the caller moves its own camera)
+#   smear   False: no stretched in-between picture
+#   horizon height of the horizon (part of the frame's height) for actions that come towards us
+#
+# actions.json: hold = pictures at 24 a second, hold30 at 30; windup/hit = drawing numbers from 0 (-1 in
+# loops); depth = body heights come nearer since the drawing before; rounds_most = rounds of a loop in one shot.
+# camera(action, line, fps) and smear(before, after) are there for a caller with its own playing.
 import json
 import os
 

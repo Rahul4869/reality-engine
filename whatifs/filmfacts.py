@@ -1,6 +1,7 @@
-"""THE FACTS OF A FILM (2 Jan 2027, his 2001 and 2002): nothing in a film may contradict itself. The director writes each place once, before its first shot, and in every shot where each one is; code compares
-neighbours, and the words with the pictures, before a picture is paid. What it finds goes into the ONE reading of all scenes that is paid anyway (supervisor); what is still wrong then is taken near, where the spot
-does not show, and the painter gets the facts in the same words in every picture of the place. Pure but for its marks on the scenes: no network, no money."""
+"""THE FACTS OF A FILM (2 Jan 2027, his 2001 and 2002). See docs/CURRENT/SYSTEM.md."""
+# THE FACTS OF A FILM (2 Jan 2027, his 2001 and 2002): nothing in a film may contradict itself. The director writes each place once, before its first shot, and in every shot where each one is; code compares
+# neighbours, and the words with the pictures, before a picture is paid. What it finds goes into the ONE reading of all scenes that is paid anyway (supervisor); what is still wrong then is taken near, where the spot
+# does not show, and the painter gets the facts in the same words in every picture of the place. Pure but for its marks on the scenes: no network, no money.
 from __future__ import annotations
 import re
 
