@@ -9,7 +9,7 @@ DEFAULT = {'walk': 1.3, 'walk_open_hands': 0.9, 'crawl': 0.55, 'scramble': 2.6, 
 TOP = {'title', 'old', 'place', 'cast', 'groups', 'things', 'shots', 'grown', 'climate'}; SHOT = {'n', 'from', 'to', 'who', 'cam', 'leap', 'things', 'light', 'in', 'via'}; AIR = ('float', 'hang', 'swim', 'fall'); BUILT = ('is', 'age', 'build', 'hair', 'beard', 'skin', 'wear', 'eyes', 'lips', 'brow', 'glasses', 'tall', 'head', 'face', 'hide', 'wrinkles', 'stoop', 'worn'); WHO = {'at', 'as', 'do', 'look', 'face', 'scale', 'lift', 'says'}; CAM = {'move', 'on', 'size', 'side', 'high', 'tally', 'at', 'rise', 'carry'}; THING = {'is', 'of', 'on', 'at', 'since', 'until', 'n', 'yaw', 'lying', 'scale', 'lift'}
 norm = lambda s: re.sub(r'[^a-z0-9]', '', str(s).lower()); ls = lambda v: v if isinstance(v, list) else [v]; num = lambda v, k: v[min(k, len(v) - 1)] if isinstance(v, list) else v
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from soften import soften  # noqa: E402
+from soften import _grown, soften  # noqa: E402
 
 class NoWord(Exception): pass
 
@@ -28,7 +28,7 @@ def check(P, WORDS, L):
         E.append('%s: there is no %s "%s".%s' % (where, kind, n, near(n, pool))); return False
     keys = lambda o, ok, where: [E.append('%s: "%s" is not a key here. Allowed: %s.' % (where, k, ', '.join(sorted(ok)))) for k in o if k not in ok]
     # ---- the head
-    keys(P, TOP, 'the head'); places = L['places']
+    L = _grown(P, L); keys(P, TOP, 'the head'); places = L['places']      # the places and things this paper grew count
     if P.get('place') not in places: E.append('the head: there is no place "%s".%s' % (P.get('place'), near(P.get('place'), places))); return E, N
     groups, things, cast = P.get('groups', {}), P.get('things', {}), P.get('cast', {}); mem = lambda n: groups.get(n, [n]); DE = L['deeds']
     for c, v in cast.items():
@@ -47,7 +47,7 @@ def check(P, WORDS, L):
     S, t = [], 0.0
     if not P.get('shots'): return E + ['the paper has no shots.'], N
     for i, s in enumerate(P['shots']):
-        nm = 'shot %d%s ("%s")' % (i + 1, ' ' + s['n'] if 'n' in s else '', s.get('from', '')); keys(s, SHOT, nm); a = 0.0
+        nm = 'shot %d%s ("%s")' % (i + 1, ' %s' % s['n'] if 'n' in s else '', s.get('from', '')); keys(s, SHOT, nm); a = 0.0
         if i:
             try: a = when(s.get('from', ''), t, t + 0.05)
             except NoWord as e: E.append('%s: %s' % (nm, e)); a = t + 3

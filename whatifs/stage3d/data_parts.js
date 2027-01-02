@@ -6,8 +6,9 @@ import { part as mesh, vn, mixc, dim, PI } from './forms.js';
 import { rng, clamp, sst } from './sdf.js';
 import { Sh, rbox, lathe, tube, extrude, ball, lump, blade, drape, flat, puddle, uneven } from './shapes_data.js';
 import { creature } from './creature_data.js';
-import { deed, STANCES as AIR_STANCES, CHAIR } from './data_deeds.js';
-export const DEEDS = {}, INFO = {}, STANCES = { ...AIR_STANCES, chair: CHAIR }, PLACES = {}, THINGS = {}, NOTES = [];
+import { deed, STANCES as AIR_STANCES, CHAIR, STOOL } from './data_deeds.js';
+import { LIB } from './library.js';
+export const DEEDS = {}, INFO = {}, STANCES = { ...AIR_STANCES, chair: CHAIR, stool: STOOL }, PLACES = {}, THINGS = {}, NOTES = [];
 const note = s => { if (NOTES.length < 60 && !NOTES.includes(s)) NOTES.push(s); };
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), D2R = PI / 180;
 export const num = (v, d = 0, a = -1e4, b = 1e4) => Number.isFinite(+v) && v !== null && v !== '' ? clamp(+v, a, b) : d;
@@ -33,7 +34,7 @@ const M = () => new THREE.Matrix4(), T3 = p => M().makeTranslation(p[0], p[1], p
 export const turnOf = t => { const a = Array.isArray(t) ? t : [t || 0]; return M().makeRotationFromEuler(new THREE.Euler(num(a[1], 0) * D2R, num(a[0], 0) * D2R, num(a[2], 0) * D2R, 'YXZ')); };
 export const pts = (v, n = 40) => (Array.isArray(v) ? v : []).slice(0, n).filter(Array.isArray).map(p => [num(p[0], 0, -600, 600), num(p[1], 0, -600, 600), num(p[2], 0, -600, 600)]);
 const dims = (d, def) => { const s = Array.isArray(d.size) ? d.size : d.size === undefined ? [] : [d.size]; return def.map((x, i) => num(s[i], x, 0.002, 400)); };
-export const FXKIND = { fire: 1, smoke: 1, water: 1, wave: 1, splash: 1, burst: 1, sparks: 1, glow: 1, lightning: 1, rain: 1 };
+export const FXKIND = { fire: 1, smoke: 1, water: 1, wave: 1, splash: 1, burst: 1, sparks: 1, glow: 1, lightning: 1, rain: 1, shaft: 1 };
 function emit(out, sh, paint, d, extra = {}) { const o = { sh, paint, id: extra.id, wear: num(d.wear, 0.3, 0, 1), seed: extra.seed || 0, ...extra }; if (paint.name === 'glass' && (!d.tint || lum(paint.c) > 0.55)) o.glass = 1; if (paint.name === 'water') o.water = 1; if (paint.name === 'carpet' || paint.name === 'cloth') o.wear = Math.min(o.wear, 0.5); out.push(o); return o; }
 const GREEN = ['#3f6a34', '#5b8a3c', '#73984a', '#2f5230'].map(hex);
 function foliage(out, d, w, h, depth, kind, seed, id, at = 0) {
@@ -94,7 +95,7 @@ function one(out, d, seed, id) {
   else if (shape === 'screen') { const [w, h] = dims(d, [0.9, 0.55]), c = col(d.tint, hex('#5fd0e0')), r = rng(seed + 51), frame = paintOf(d.paint || 'plastic', d.frame || '#2d2f36'), G = (x, y, ww, hh, cc, z = 0.028) => E(rbox(ww, hh, 0.006, 0.002), { c: cc, kind: 14, edge: 0, name: 'glow' }, { at: [x, y, z], noink: 1 });
     E(rbox(w, h, 0.05, 0.016), frame); G(0, h * 0.06, w * 0.9, h * 0.88, dim(c, 0.22), 0.022); for (let i = 0; i < 5; i++) { const y = h * (0.16 + i * 0.15), n = 2 + (r() * 3 | 0); let x = -w * 0.4; for (let k = 0; k < n && x < w * 0.36; k++) { const ww = w * (0.06 + r() * 0.2); G(x + ww / 2, y, Math.min(ww, w * 0.4 - x), h * 0.045, dim(c, 0.55 + r() * 0.55)); x += ww + w * 0.04; } } G(w * 0.28, h * 0.62, w * 0.22, h * 0.2, dim(c, 0.4)); G(w * 0.28, h * 0.66, w * 0.08, h * 0.1, c, 0.031); }
   else if (shape === 'label' || shape === 'picture') { const [w, h] = dims(d, shape === 'label' ? [0.8, 0.25] : [0.6, 0.8]), frame = paintOf(d.paint || 'wood', d.frame || '#3f2f22'); E(rbox(w + 0.06, h + 0.06, 0.03, 0.01), frame, { at: [0, -0.03, -0.004] }); out.push({ card: { w, h, text: shape === 'label' ? String(d.text || '').slice(0, 40) : null, ink: typeof d.ink === 'string' && /^#[0-9a-f]{6}$/i.test(d.ink) ? d.ink : '#221c18', paper: typeof d.tint === 'string' && /^#[0-9a-f]{6}$/i.test(d.tint) ? d.tint : '#e9dfc4', strokes: shape === 'picture' ? (Array.isArray(d.strokes) ? d.strokes : []).slice(0, 80) : null, glow: d.paint === 'glow' }, at: [0, 0, 0.0135], id }); }
-  else if (shape === 'effect') { const kind = String(d.kind || 'smoke'); if (!FXKIND[kind]) { note(`effect kind "${kind}" is not known`); return; } const s = Array.isArray(d.size) ? d.size : [d.size, d.size, d.size]; out.push({ fx: { kind, w: num(s[0], kind === 'rain' ? 6 : kind === 'water' ? 4 : 0.5, 0.02, 60), h: num(s[1] ?? s[0], kind === 'rain' ? 5 : 0.7, 0.02, 60), d: num(s[2], num(s[0], kind === 'water' ? 4 : 0.5, 0.02, 60), 0.02, 60), tint: d.tint, light: d.light, rise: num(d.rise, 0, -10, 10), delay: num(d.delay, 0, 0, 60), lasts: d.lasts === undefined ? null : num(d.lasts, 2, 0.05, 60), when: d.when }, id, sh: null }); }
+  else if (shape === 'effect') { const kind = String(d.kind || 'smoke'); if (!FXKIND[kind]) { note(`effect kind "${kind}" is not known`); return; } const s = Array.isArray(d.size) ? d.size : [d.size, d.size, d.size]; out.push({ fx: { kind, w: num(s[0], kind === 'rain' ? 6 : kind === 'water' ? 4 : kind === 'shaft' ? 1.2 : 0.5, 0.02, 60), h: num(s[1] ?? s[0], kind === 'rain' ? 5 : kind === 'shaft' ? 7 : 0.7, 0.02, 60), d: num(s[2], num(s[0], kind === 'water' ? 4 : 0.5, 0.02, 60), 0.02, 60), tint: d.tint, light: d.light, rise: num(d.rise, 0, -10, 10), delay: num(d.delay, 0, 0, 60), lasts: d.lasts === undefined ? null : num(d.lasts, 2, 0.05, 60), when: d.when }, id, sh: null }); }
   else { note(`shape "${shape}" is not known; left out`); }
 }
 // what is seen through a window: painted flat, glowing, no light falls on it
@@ -182,6 +183,13 @@ function halo(half, c) {
     fragmentShader: 'precision highp float; layout(location=0) out vec4 oC; layout(location=1) out vec4 oV; in vec3 vL,vE; uniform vec3 uC; void main(){ float b=length(cross(vE,normalize(vL-vE))); float a=pow(clamp(1.-b*b,0.,1.),1.7); oC=vec4(uC*1.15,a*.62); oV=vec4(0.); }' });
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), mat); m.scale.set(...half); m.userData.late = 1; m.frustumCulled = false; return m;
 }
+// a beam of light from above: soft at its edges and at both ends, laid over what is behind it
+function beam(w, h, c) {
+  const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...pick('uVP', 'uEye'), uC: { value: new THREE.Vector3(...c) } }, transparent: true, depthWrite: false, side: THREE.FrontSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'precision highp float; uniform mat4 uVP; uniform vec3 uEye; out vec3 vL,vE; void main(){ vL=position; vE=(inverse(modelMatrix)*vec4(uEye,1.)).xyz; gl_Position=uVP*modelMatrix*vec4(position,1.); }',
+    fragmentShader: 'precision highp float; layout(location=0) out vec4 oC; layout(location=1) out vec4 oV; in vec3 vL,vE; uniform vec3 uC; void main(){ vec3 d=normalize(vL-vE); float l=max(1e-4,dot(d.xz,d.xz)); float b=abs(vE.x*d.z-vE.z*d.x)/sqrt(l); float y=vE.y-dot(vE.xz,d.xz)/l*d.y; float a=pow(clamp(1.-b*b,0.,1.),1.6)*smoothstep(1.,.25,abs(y))*(.75+.25*sin(vL.x*9.+vL.z*5.)); oC=vec4(uC,a*.2); oV=vec4(0.); }' });
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 2, 24, 1, true), mat); m.scale.set(w / 2, h / 2, w / 2); m.userData.late = 1; m.frustumCulled = false; return m;
+}
 function motes(n, colf, o = {}) { // small pointed bits, moved each picture
   const T = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], F = [[0, 2, 4], [4, 2, 1], [1, 2, 5], [5, 2, 0], [0, 4, 3], [4, 1, 3], [1, 5, 3], [5, 0, 3]];
   const list = []; for (let i = 0; i < n; i++) { const s = new Sh(), c = colf(i); for (const t of T) s.v([t[0] * 0.01, t[1] * 0.01, t[2] * 0.01], t, t, 0, [0, 0], c.c); for (const f of F) s.tri(...f); list.push(bake(s, { c: c.c, kind: c.kind, edge: 0 }, { line: 0.4 })); }
@@ -197,13 +205,15 @@ export function effect(f, at, seed, place) {
     const n = clamp(Math.round(w / 0.12) + 2, 3, 14); for (let i = 0; i < n; i++) { const a = r() * 2 * PI, k = i === 0 ? 0 : Math.sqrt(r()) * 0.4, x = Math.cos(a) * w * k, z = Math.sin(a) * (f.d ?? w) * k, s = i === 0 ? 1 : 0.4 + r() * 0.5; const b = flameShape(w * 0.62 * s, h * s, dim(base, 0.9 + r() * 0.2), seed + i, i); for (let j = 0; j < b.P.length; j += 3) { b.P[j] += x; b.P[j + 2] += z; } list.push(b); }
     const inner = flameShape(w * 0.38, h * 0.6, mixc(base, [1, 0.94, 0.55], 0.75), seed + 40, 7); for (let j = 0; j < inner.P.length; j += 3) inner.P[j + 2] += w * 0.14; list.push(inner);
     o.add(mesh(geo(list), m)); const sm = puff(14), em = motes(14, () => ({ c: hex('#ffb040'), kind: 14 })); o.add(em.o);
-    out.set = (s, cam) => { const l = []; for (let i = 0; i < 9; i++) { const u = (s * 0.42 + i / 9 + r0[i] * 0.07) % 1; l.push([...worldOf([Math.sin(i * 2.3 + s) * w * 0.2 * u + u * u * w * 0.5, h * 0.9 + u * (h * 2.4 + 0.5), Math.cos(i * 1.7) * w * 0.15 * u]), w * 0.18 + u * w * 0.55, 0.34 * Math.sin(Math.PI * u), 0.05 + u * 0.2, i * 0.31]); } sm.set(l, cam); for (let i = 0; i < em.n; i++) { const u = (s * (0.5 + r0[i] * 0.5) + i * 0.137) % 1, x = (r0[i] - 0.5) * w + Math.sin(s * 3 + i) * 0.05, y = h * 0.4 + u * h * 2, z = (r0[(i + 5) % 14] - 0.5) * w * 0.6; em.set(i, V(x, y, z), V(Math.cos(s * 3 + i) * 0.3, 1, 0), 0.018 * (1 - u), 0.006 * (1 - u)); } };
+    out.set = (s, cam) => { const l = []; for (let i = 0; i < 9; i++) { const u = (s * 0.42 + i / 9 + r0[i] * 0.07) % 1; l.push([...worldOf([Math.sin(i * 2.3 + s) * w * 0.2 * u + u * u * w * 0.5, h * 0.9 + u * (h * 2.4 + 0.5), Math.cos(i * 1.7) * w * 0.15 * u]), w * 0.18 + u * w * 0.55, 0.34 * Math.sin(Math.PI * u), 0.05 + u * 0.2, i * 0.31]); } sm.set(w < 0.08 ? [] : l, cam); for (let i = 0, k = w < 0.08 ? 0 : Math.min(1, w / 0.4); i < em.n; i++) { const u = (s * (0.5 + r0[i] * 0.5) + i * 0.137) % 1, x = (r0[i] - 0.5) * w + Math.sin(s * 3 + i) * 0.05 * k, y = h * 0.4 + u * h * 2, z = (r0[(i + 5) % 14] - 0.5) * w * 0.6; em.set(i, V(x, y, z), V(Math.cos(s * 3 + i) * 0.3, 1, 0), 0.018 * (1 - u) * k, 0.006 * (1 - u) * k); } };
     const r0 = Array.from({ length: 14 }, () => r()); out.light = lit(base, num(f.light, clamp(2 + w * 7, 2.5, 14) * Math.min(1, w / 0.15), 0.15, 30), h * 0.55, 1.15, 1); } // a candle flame lights like a candle, not like a fire
   else if (K === 'smoke') { const sm = puff(22), grey = f.tint ? lum(col(f.tint, [0.5, 0.5, 0.5])) : 0.35; const m = Math.min(w, 0.7); out.set = (s, cam) => { const l = []; for (let i = 0; i < 20; i++) { const u = (s * 0.22 + i / 20) % 1, off = ((i * 0.618) % 1 - 0.5) * (w - m), born = s * 0.22 + i / 20 >= 1 || s > 20 || u < s * 0.22 + 0.05; if (!born) continue; l.push([...worldOf([off + Math.sin(i * 2.1 + s * 0.6) * m * (0.15 + u * 0.9) + u * u * m, u * h * 3.2, Math.cos(i * 1.3) * m * (0.1 + u * 0.7)]), m * (0.3 + u * 1.1), 0.62 * Math.sin(Math.PI * Math.min(0.96, u + 0.04)), grey + u * 0.2, i * 0.23]); } sm.set(l, cam); }; }
   else if (K === 'glow') { const c = col(f.tint, hex('#9fe8ff')), big = Math.max(w, h, f.d ?? w), solid = big <= 0.04; // a lamp tip is a small hard bead; anything bigger is soft light, never a solid ball
     if (solid) { const m = mesh(geo([bake(ball(w, h, f.d ?? w), { c, kind: 14, edge: 0 })]), mats({}, {}, { noink: true, nosh: true })); m.position.y = -h / 2; o.add(m); } else o.add(halo([w / 2, Math.max(h, 0.12) / 2, Math.max(f.d ?? w, 0.12) / 2], c));
     if (big <= 0.6) { const sp = motes(16, () => ({ c, kind: 14 })); o.add(sp.o); out.set = s => { for (let i = 0; i < sp.n; i++) { const a = i * 0.9 + s * (0.5 + (i % 5) * 0.12), R = w * (0.65 + 0.5 * vn(i, s, 0)), y = Math.sin(i * 2.4 + s * 0.9) * w * 0.6; sp.set(i, V(Math.cos(a) * R, y, Math.sin(a) * R), V(0, 1, 0), Math.min(0.02, w * 0.07), Math.min(0.01, w * 0.035)); } }; }
     out.light = lit(c, num(f.light, clamp(1.5 + w * 8, 2, 14), 0.5, 30), 0, 1.0, 1); }
+  else if (K === 'shaft') { const c = col(f.tint, hex('#fff0c0')), m = beam(w, h, c); m.position.set(h * 0.18, h * 0.47, 0); m.rotation.z = -0.38; o.add(m);   // it falls from up right onto the spot at "at"
+    out.light = lit(c, num(f.light, 3, 0, 20), 0.6, 1.0, 1); }
   else if (K === 'sparks') { const c = col(f.tint, hex('#ffd070')), sp = motes(40, i => ({ c: i % 3 ? c : hex('#fff2c0'), kind: 14 })); o.add(sp.o); const V0 = Array.from({ length: 40 }, () => [(r() - 0.5) * 2, r() * 1.4 + 0.2, (r() - 0.5) * 2, r()]);
     out.set = s => { V0.forEach((v, i) => { const u = (f.repeat ? (s + v[3]) % 1.1 : s - v[3] * 0.25), live = u > 0 && u < 0.7; const k = live ? u : 0, sp0 = V(v[0] * 1.6, v[1] * 2.2 - 9.8 * k, v[2] * 1.6); sp.set(i, V(v[0] * 1.6 * k * w * 2, Math.max(-at[1], v[1] * 2.2 * k - 4.9 * k * k), v[2] * 1.6 * k * w * 2), sp0, live ? 0.06 * (1 - u) + 0.01 : 0, live ? 0.007 : 0); }); };
     out.light = s => { const k = f.repeat ? 0.6 * vn(s * 12, seed, 1) : s > 0 && s < 0.5 ? 1 - s * 2 : 0; return k > 0.05 ? { p: worldOf([0, 0.1, 0]), reach: num(f.light, 3, 0.5, 20), c: dim(c, k) } : null; }; }
@@ -234,7 +244,7 @@ export function weather(kind, size, seed, tint) {
 // ---------- the hour: light, sky, fog
 const HOURS = { dawn: { key: [-0.75, 0.30, 0.50], keyC: '#ffd9b0', hor: '#e8cbb8', zen: '#7a8fb8', fill: '#6a6488', lum: 0.40 }, day: { key: [0.50, 0.62, 0.60], keyC: '#fff2df', hor: '#cfd8da', zen: '#5d84ac', fill: '#56688c', lum: 0.43 }, dusk: { key: [0.78, 0.30, 0.52], keyC: '#ffc080', hor: '#e8bb96', zen: '#55609a', fill: '#5a4e80', lum: 0.38 }, night: { key: [-0.35, 0.66, 0.66], keyC: '#a9c4f0', hor: '#2b3658', zen: '#0d1330', fill: '#33427a', lum: 0.30 }, storm: { key: [0.25, 0.75, 0.60], keyC: '#c9d2da', hor: '#8b959c', zen: '#404a58', fill: '#49566a', lum: 0.38 } };
 export function moodOf(m = {}, inside) {
-  const H = HOURS[m.time] || HOURS.day, keyC = mixc(hex(H.keyC), col(m.key, hex(H.keyC)), 0.75), fill = col(m.fill, hex(H.fill)), k = H.lum / Math.max(0.08, lum(fill)), shC = dim(fill, clamp(k, 0.5, 2.2)).map(v => Math.min(v, 0.75)), skyC = mixc(shC, [1, 1, 1], 0.3), fog = num(m.fog, 0.25, 0, 1), night = m.time === 'night';
+  const H = HOURS[m.time] || HOURS.day, keyC = mixc(hex(H.keyC), col(m.key, hex(H.keyC)), 0.75), fill = col(m.fill, hex(H.fill)), k = H.lum / Math.max(0.08, lum(fill)), sh0 = dim(fill, clamp(k, 0.5, 2.2)), shC = sh0.map(v => Math.min(v + Math.max(0, 0.24 - lum(sh0)), 0.75)), skyC = mixc(shC, [1, 1, 1], 0.3), fog = num(m.fog, 0.25, 0, 1), night = m.time === 'night';
   let hor = hex(H.hor), zen = hex(H.zen); if (m.weather === 'rain' || m.weather === 'fog') { hor = mixc(hor, [0.55, 0.58, 0.6], night ? 0.25 : 0.55); zen = mixc(zen, [0.34, 0.38, 0.43], night ? 0.25 : 0.5); }
   if (inside) { hor = mixc(shC, hor, 0.35); zen = dim(shC, 0.45); }
   return { uKey: H.key, uKeyC: keyC, uShC: shC, uSkyC: skyC, uHor: hor, uZen: zen, uBnc: mixc(keyC, [0.4, 0.3, 0.2], 0.6), uRim: night ? [0.55, 0.68, 0.95] : mixc(keyC, [1, 1, 1], 0.2), uFog: inside ? 0.002 + fog * 0.02 : 0.006 + fog * 0.022 + (m.weather === 'rain' || m.weather === 'fog' ? 0.008 : 0) };
@@ -265,7 +275,7 @@ export function makePlace(def, name = 'place') {
   group.userData.lamps = t => { const out = lights.map(l => ({ p: l.p, reach: l.reach, c: dim(l.c, l.power) })); for (const e of fxs) { const l = e.light?.(t + 5); if (l) out.push(l); } return out; };
   group.userData.tick = (t, cam) => { group.updateMatrixWorld(true); for (const e of fxs) e.set(Math.max(0, t - (e.f.delay || 0)) + (e.f.kind === 'water' ? 0 : 5), cam); };
   const seatAt = (x, z) => items.some(it => { if (!it.sh) return false; const [a, b] = boxOf(it); return b[1] > 0.36 && b[1] < 0.62 && x >= a[0] - 0.05 && x <= b[0] + 0.05 && z >= a[2] - 0.05 && z <= b[2] + 0.05 && Math.min(b[0] - a[0], b[2] - a[2]) > 0.25; });
-  const spots = {}, fits = {}; for (const k in def.spots || {}) { const v = def.spots[k]; if (!Array.isArray(v)) continue; const x = num(v[0], 0, -60, 60), z = num(v[1], 0, -60, 60), st = String(v[3] || 'stand').split(/[ ,|]+/).filter(Boolean).map(s => s === 'sit' && seatAt(x, z) ? 'chair' : s); spots[k] = [x, v[4] !== undefined ? num(v[4], 0, -5, 20) : groundY(x, z), z, num(v[2], 0) * D2R]; fits[k] = st.length ? st : ['stand']; }
+  const spots = {}, fits = {}; for (const k in def.spots || {}) { const v = def.spots[k]; if (!Array.isArray(v)) continue; const x = num(v[0], 0, -60, 60), z = num(v[1], 0, -60, 60), st0 = String(v[3] || 'stand').split(/[ ,|]+/).filter(Boolean), high = st0.includes('sit') && num(v[4], 0, -5, 20) > 0.66 && num(v[4], 0, -5, 20) < 0.96, st = high ? ['stool'] : st0.map(s => s === 'sit' && seatAt(x, z) ? 'chair' : s); spots[k] = [x, high || v[4] === undefined ? groundY(x, z) : num(v[4], 0, -5, 20), z, num(v[2], 0) * D2R]; fits[k] = st.length ? st : ['stand']; }
   if (!Object.keys(spots).length) { spots.middle = [0, groundY(0, 0), 0, 0]; fits.middle = ['stand']; }
   const views = {}; for (const k in def.views || {}) views[k] = v3(def.views[k]);
   const c = def.climate || {}, cold = c.cold === undefined ? def.mood?.weather === 'snow' : !!c.cold, floor = c.floor || (def.ground?.paint === 'tiles' ? 'stone' : ['wood', 'stone', 'metal', 'snow', 'earth', 'water'].includes(def.ground?.paint) ? def.ground.paint : inside ? 'stone' : 'earth');
@@ -316,7 +326,8 @@ export function makeThing(def, name = 'thing') {
             else if (m.path) { const K = pathAt(m.path, Math.max(0, t - delay(m))); out.p = V(...K.at).applyQuaternion(Y).add(V(base[0], y0, base[1])).toArray(); out.q = Y.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(K.turn[1] * D2R, K.turn[0] * D2R, K.turn[2] * D2R, 'YXZ'))).toArray(); }
             else { const p = V(base[0], y0, base[1]); if (m.slide) p.add(V(...v3(m.slide)).applyQuaternion(Y).multiplyScalar(e)); out.p = p.toArray(); if (m.turn !== undefined) { const tv = Array.isArray(m.turn) ? m.turn : [m.turn]; out.q = Y.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(num(tv[1], 0) * D2R * e, num(tv[0], 0) * D2R * e, num(tv[2], 0) * D2R * e, 'YXZ'))).toArray(); } }
           } return out; } }; };
-    return { group, set, DO, wear: def.wear || undefined, mid: [0, (box[0][1] + box[1][1]) / 2, 0], front: true, grip: v3(def.grip, [(box[0][0] + box[1][0]) / 2, (box[0][1] + box[1][1]) / 2, (box[0][2] + box[1][2]) / 2]), box, hold: def.hold || null };
+    const shown = new Set(Object.values(moves).filter(m => m.show).map(idOf)), seen = items.filter(i => i.sh && !shown.has(i.id)).reduce((b, it) => { const [a, c] = boxOf(it); return [b[0].map((v, i) => Math.min(v, a[i])), b[1].map((v, i) => Math.max(v, c[i]))]; }, [[1e9, 1e9, 1e9], [-1e9, -1e9, -1e9]]);
+    return { group, set, seen: seen[0][0] > seen[1][0] ? box : seen, DO, wear: def.wear || undefined, mid: [0, (box[0][1] + box[1][1]) / 2, 0], front: true, grip: v3(def.grip, [(box[0][0] + box[1][0]) / 2, (box[0][1] + box[1][1]) / 2, (box[0][2] + box[1][2]) / 2]), box, hold: def.hold || null };
   };
   mk.box = box; mk.items = items; mk.moves = moves; return mk;
 }
@@ -349,7 +360,8 @@ function bendGeo(q, at, ang) { const P = q.o.geometry.attributes.position, N = q
 export function grow(G = {}) {
   for (const n in G.places || {}) { try { PLACES[n] = () => makePlace(G.places[n], n); } catch (e) { note(`place ${n}: ${e.message}`); } }
   for (const n in G.things || {}) { try { THINGS[n] = makeThing(G.things[n], n); } catch (e) { note(`thing ${n}: ${e.message}`); } }
-  for (const n in G.deeds || {}) { try { const d = deed(G.deeds[n], n, G.things || {}); Object.assign(DEEDS, d.DEEDS); Object.assign(INFO, d.INFO); } catch (e) { note(`deed ${n}: ${e.message}`); } }
+  for (const n in G.deeds || {}) { try { const d = deed(G.deeds[n], n, { ...LIB.things, ...(G.things || {}) }); Object.assign(DEEDS, d.DEEDS); Object.assign(INFO, d.INFO); } catch (e) { note(`deed ${n}: ${e.message}`); } }
   return { PLACES, THINGS, DEEDS, INFO, STANCES };
 }
+grow(LIB);                                          // the kit's own shelf; a film's piece of the same name wins
 grow(globalThis.GROWN || globalThis.PAPER?.grown || {});

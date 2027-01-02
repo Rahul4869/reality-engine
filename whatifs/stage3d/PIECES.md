@@ -15,7 +15,7 @@ window, door: [width,height], "at" near a wall (they fit to it). window "view":"
 tree: [crown width,height]. leaves: [w,h,d], "leaf":"broad|frond|needle". grass: [w,height,d]. vine: "path"
 lamp: [w,h,d], glows and lights ("light": reach m). flame: [w,h] small fire. screen: [w,h] display facing +z
 label: [w,h], "text" (max 40), "ink", tint = paper colour. picture: [w,h], "strokes":[{"c":"#rrggbb","p":[[u,v],..],"w":0.03}] (u,v 0..1)
-effect: "kind":"fire|smoke|water|wave|splash|burst|sparks|glow|lightning|rain", size [w,h,d], "tint", "light". water = flat water at height "at" ("rise": m over "lasts": s). burst = explosion. sparks, burst, splash, wave, lightning start when a move runs; "when": that move's name.
+effect: "kind":"fire|smoke|water|wave|splash|burst|sparks|glow|lightning|rain|shaft", size [w,h,d], "tint", "light". water = flat water at height "at" ("rise": m over "lasts": s). burst = explosion. shaft = a beam of light from above that hits the ground at "at" (size [width, height]); give a forest, a hall or a window two or three, and one strong colour to the whole place. sparks, burst, splash, wave, lightning start when a move runs; "when": that move's name.
 group: "parts":[..], their "at" counted from the group's
 Any part: "turn": degrees round y or [y, tip forward, roll]; "bevel"; "times":{"n":5,"step":[dx,dy,dz]}; "ring":{"n":8,"r":0.3} (round "at", facing out); "mirror":true (twin at -x); "id"; "hang"
 paint: brick stone wood plaster metal gold cloth leather earth snow sand grass water glass paper skin plastic rubber carpet tiles leaf bark rock fire glow. tiles: "tint2" = chequer. glass is see-through.
@@ -37,6 +37,8 @@ inside: back, left, right walls stand on the ground's edge by themselves, front 
 spots: [x,z,yaw,"stances",height]: yaw 0 looks to viewer, 180 away, 90 right. stances: stand kneel sit lie float hang swim fall. Keep 0.5 m round a standing spot clear; "sit" needs a seat 0.46 high there; height only if not on floor or seat.
 weather: clear snow rain fog dust. time: dawn day dusk night storm. Mood fits the story moment.
 climate: cold true = breath shows, people wrap up. floor: snow stone wood metal earth water (step sound).
+The camera looks from +z. Keep the acting spots in a small middle (about 3 x 2.5 m). The near third of a room is never bare floor: at its sides stand one or two things 0.6-1.1 high (a table edge, a post, a chair back, a crate), never between the camera and a spot.
+A bar stool: spot "sit" with the seat's height (0.7-0.95) as the 5th number.
 
 ## THING (0,0,0 = middle of its underside, front +z)
 {"form":"thing","name":"lantern","hold":"handle","grip":[0,0.33,0],
@@ -69,3 +71,9 @@ ease: slow|strike|hold; draw back before a strike, settle after. from/to: stand 
 prop: lies at "rest", taken at "take", follows "hand":"right|left|both", left at "leave" at "to" (a place, or "head" = worn).
 Two people: "partner":{"at":[x,z,yaw],"keys":[..]} (usual [0,0.6,180] = face to face). A hand may be a target: "other.head|chest|shoulder|back|hand_l|hand_r|waist" or "thing.grip", or ["other.shoulder",[dx,dy,dz]].
 faces: calm narrow watch strain fear pain shock shout cold hard smile joy longing shy grief tears anger shame. sounds: breath cloth step lift pat creak steel slide knee blow gasp strain body hit crack.
+More, only when needed: "tool":[yaw,tip,roll] in a key turns what is held (swing a blade; turn a glass over with roll 180, back with 360). prop "grip":[x,y,z] = where the hand holds it; "to":"flipped" = stands on its head; "on_tip":true = balanced on the fingers. "also":[[2.1,"crack"]] runs a move of the held thing. "seated":true = written for "chair", fits a bar stool too. foot_l [x,height,z] = a foot in the air. A deed whose hips end away from 0,0 leaves the person there.
+
+## ON THE SHELF (order by name, never write these again; "on" in brackets; the held thing must be among the film's things)
+blade_to_neck, blade_caught (on the other person; thing long_blade). whisper_in_ear (on the other). step_between, freeze_mid_step.
+crack_egg (egg), light_burner (match), take_plate_down, slide_plate (white_plate), turn_hourglass (running_hourglass), cover_with_glass (glass_cover), hold_on_fingertips (egg), eat_bite (bread_piece): on = that thing, on a counter 1.05 high just in front of the person.
+seated at a chair or bar stool: seat_turn_left, seat_turn_right, seat_lean_in, seat_point, seat_talk, seat_eat_bite, seat_get_up.

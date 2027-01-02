@@ -267,7 +267,7 @@ export function chooseAll(SHOTS, groups = {}) {
 
 // ---------- into the player: the contract of player.js `more(S)`. Only this part knows the world.
 const HIT = { lib_punch: [0.45], lib_jab: [0.30], punch_kick: [0.88, 1.56], fire: [0.02], fall_shot: [0], fall_standing: [0.54] };
-const SIZES = { eyes: 0.46, face: 0.8, bust: 1.05, waist: 1.5, full: 2.8, group: 3.9, wide: 8, house: 40 }, SIDES = { front: 0, front_left: 32, left: 90, back_left: 145, back: 180, back_right: -145, right: -90, front_right: -32 }, HIGH = { low: -7, eye: 3, high: 18, top: 87 };
+const SIZES = { eyes: 0.46, face: 0.8, bust: 1.05, waist: 1.5, full: 2.8, group: 3.9, wide: 5.2, house: 40 }, SIDES = { front: 0, front_left: 32, left: 90, back_left: 145, back: 180, back_right: -145, right: -90, front_right: -32 }, HIGH = { low: -7, eye: 3, high: 18, top: 87 };
 export const SAY = {
   settle: 'arrives, brakes and creeps', dive: 'from high and far down to him', follow: 'behind him on the way he came, through his door', whip: 'snaps from the first face to the second ("on":[a,b]; "at": when)',
   crash: 'into the eyes ("at": when)', blow: 'thrown in as a blow lands, a short jolt', loom: 'sinks to knee height and looks up at him', round: 'once round the face', reveal: 'back and up from the face until all is seen',

@@ -14,7 +14,7 @@ function blocker(w, n) {
   const C = (w.thingWalls ||= {}); if (n in C) return C[n];
   let o; try { o = w.thing(n).group; } catch { return C[n] = null; }
   o.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(o), z = box.getSize(V());
-  if (!Number.isFinite(z.x) || Math.max(z.x, z.y, z.z) < 0.8 || Math.max(z.x, z.z) > 12 || Math.min(z.x, z.z) < 0.35) return C[n] = null;
+  if (!Number.isFinite(z.x) || Math.max(z.x, z.y, z.z) < 0.3 || Math.max(z.x, z.z) > 12) return C[n] = null;   // thin counts too: a frame or a post before a face hides it
   return C[n] = { s: new Solids(o), box, M0: o.matrixWorld.clone(), scale: o.scale.clone() };
 }
 const placed = (w, n, t) => {
@@ -34,12 +34,13 @@ export function safeCam(w, S, cam, members, things) {
   const ways = {}, shots = [];
   for (let i = 0; i <= n; i++) {
     const t = Math.min(S.b - 1 / 30, S.a + i * step + 0.01), u = i / n, o = on.length > 1 ? (u < 0.35 ? on[0] : u > 0.65 ? on[1] : null) : on[0];
-    let tg = null, man = null, thing = null;
-    if (o) { const m = name(members(name(o))[0] ?? o); if (who(m)) { man = m; tg = body(m, t)?.head; } else { thing = name(o); try { tg = (ways[o] ||= w.way(S, o, 'full', 0.3))(t); } catch { tg = null; } } }
+    let tg = null, man = null, thing = null, low = null;
+    if (o) { const m = name(members(name(o))[0] ?? o); if (who(m)) { man = m; const b = body(m, t); tg = b?.head; if (b && S.size >= 1.2) low = b.hip.clone().lerp(b.head, 0.5); } else { thing = name(o); try { tg = (ways[o] ||= w.way(S, o, 'full', 0.3))(t); } catch { tg = null; } } }
     const others = (S.people || []).filter(k => k !== man && who(k)).map(k => body(k, t)).filter(Boolean);
     // a thing that holds his head (the car he sits in, the boat) never counts as standing before him
-    const before = things.filter(k => k !== thing).map(k => placed(w, k, t)).filter(x => x && !(man && tg && x.box.containsPoint(tg)));
-    shots.push({ t, tg, man, others, before });
+    const inHand = k => (w.held || []).some(h => h.n === k && h.t <= t && !(t >= h.end));
+    const before = things.filter(k => k !== thing && !inHand(k)).map(k => placed(w, k, t)).filter(x => x && !(man && tg && x.box.containsPoint(tg)));
+    shots.push({ t, tg, man, low, others, before });
   }
   const look = (q, c, prev) => {
     const p = V(...c.p), seenIn = q.tg ? inFrame(c, q.tg) : false; let hard = 0, hid = 0;
@@ -48,8 +49,10 @@ export function safeCam(w, S, cam, members, things) {
     for (const o of q.others) { const feet = o.hip.clone().add(V(0, -0.85, 0)); if (off(p, feet, o.head)[0] < 0.32) hard += 4; }
     if (q.tg) {
       const skip = q.man ? 0.30 : 0.6;
-      if (!walls.free(q.tg, p, skip) || q.before.some(x => !x.free(q.tg, p, skip))) { hard += 3; hid = 1; }
-      else if (q.man) for (const o of q.others) for (const [x, r] of [[o.head, 0.17], [o.hip.clone().lerp(o.head, 0.5), 0.22]]) { const [d, k] = off(x, p, q.tg); if (k > 0.08 && k < 0.92 && d < r) { hid = 1; break; } }
+      // a face is wide: its middle and a finger's breadth to each side of it
+      const side = q.man ? V().subVectors(p, q.tg).cross(V(0, 1, 0)).normalize().multiplyScalar(0.06) : null, marks = side ? [q.tg, q.tg.clone().add(side), q.tg.clone().sub(side)] : [q.tg];
+      if (marks.some(m => !walls.free(m, p, skip) || q.before.some(x => !x.free(m, p, skip)))) { hard += 3; hid = 1; }
+      else if (q.man) for (const o of q.others) for (const [x, r] of [[o.head, 0.17], [o.hip.clone().lerp(o.head, 0.5), 0.22]]) { const [d, k] = off(x, p, q.tg); if (k > 0.08 && k < 0.92 && d < r) { hid = 1; break; } if (q.low) { const [d2, k2] = off(x, p, q.low); if (k2 > 0.08 && k2 < 0.92 && d2 < r) { hid = 1; break; } } }
     }
     // a way round must not lose out of the picture what the asked-for camera had in it
     if (q.framed && !seenIn) hid = 1;

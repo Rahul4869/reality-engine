@@ -46,9 +46,11 @@ def _grown(P, L):
         spots = {}
         for n, s in ((v or {}).get("spots") or {}).items():
             fits = [s[3]] if isinstance(s, list) and len(s) > 3 else (s.get("fits") if isinstance(s, dict) else None)
-            spots[n] = {"fits": fits or ["stand"]}
-        if not spots: spots = {"middle": {"fits": ["stand"]}}      # what data_world.js gives a place that names none
-        L["places"].setdefault(k, {"spots": spots, "views": {n: {} for n in (v or {}).get("views") or {}}})
+            at = s[:3] if isinstance(s, list) else (s.get("at") if isinstance(s, dict) else None)
+            x, z, yaw = (list(at or []) + [0, 0, 0])[:3]
+            spots[n] = {"fits": fits or ["stand"], "at": [x, 0, z], "yaw": yaw, "room": 0.5}
+        if not spots: spots = {"middle": {"fits": ["stand"], "at": [0, 0, 0], "yaw": 0, "room": 0.5}}      # what data_world.js gives a place that names none
+        L["places"].setdefault(k, {"spots": spots, "views": {n: {"at": a, "yaw": 0} for n, a in ((v or {}).get("views") or {}).items()}})
     for k, v in (g.get("things") or {}).items(): L["things"].setdefault(k, {"do": list((v or {}).get("do") or [])})
     for k, v in (g.get("deeds") or {}).items(): L["deeds"].setdefault(k, {"from": (v or {}).get("from") or ["stand"], "to": (v or {}).get("to") or "same"})
     for k in (g.get("creatures") or {}): L["things"].setdefault(k, {"do": []})
@@ -150,7 +152,10 @@ def soften(paper, lists):
             for m0 in mem(k)[:1]:
                 others = [x for x in cast if x != m0 and (x in W or x in taken)] or [x for x in cast if x != m0]
                 do = []
-                for d in w.get("do") or []:
+                rows = w.get("do") or []
+                if isinstance(rows, str):   # one word is one deed, and a stance is none
+                    filled("do written as one word", m0, rows[:40], no); rows = [] if rows in ("stand", "sit", "kneel", "lie") else [rows]
+                for d in rows:
                     d = list(d) if isinstance(d, list) else [d]
                     if not d or not isinstance(d[0], str): continue
                     have = stance.get(m0)

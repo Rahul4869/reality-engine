@@ -70,7 +70,7 @@ export function extrude(outline, depth, bevel = 0.008) {
     for (const sg of [1, -1]) s.quad(vert(i, o[i], sg * (h - b), sg * 0.9), vert(j, o[j], sg * (h - b), sg * 0.9), vert(j, inset[j], sg * h, sg * 0.9), vert(i, inset[i], sg * h, sg * 0.9)); }
   return s;
 }
-export function ball(w, h, d) { const s = new Sh(), big = Math.max(w, h, d), nu = big < 0.05 ? 8 : big < 0.25 ? 14 : 22, nv = big < 0.05 ? 5 : big < 0.25 ? 9 : 14, at = [];
+export function ball(w, h, d) { const s = new Sh(), big = Math.max(w, h, d), nu = big < 0.02 ? 8 : big < 0.04 ? 14 : 28, nv = big < 0.02 ? 5 : big < 0.04 ? 9 : 18, at = [];
   for (let j = 0; j <= nv; j++) { const a = -PI / 2 + j / nv * PI; for (let i = 0; i <= nu; i++) { const b = i / nu * 2 * PI, x = Math.cos(a) * Math.sin(b), y = Math.sin(a), z = Math.cos(a) * Math.cos(b), n = norm([x / w, y / h, z / d]); at.push(s.v([x * w / 2, y * h / 2 + h / 2, z * d / 2], n, n, 0, [b * w / 2, a * h / 2])); } }
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = j * (nu + 1) + i; s.quad(at[k], at[k + 1], at[k + nu + 2], at[k + nu + 1]); } return s; }
 // a lump: a ball pushed about, its faces partly flat, so that it reads as stone, clod or leaf mass
