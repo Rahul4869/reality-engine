@@ -1,0 +1,46 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf'; pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; WI_FAKE=1 python tools/plan_guard.py > out/r.txt 2>&1; WI_FAKE=1 python -m pytest -q -n 4 --tb=short -p no:cacheprovider tests/test_price_2jan.py tests/test_paintpage_1jan.py tests/test_paintplan2_28dec.py tests/test_k30_faces.py tests/test_k61_31dec.py tests/test_monthmoney_27dec.py tests/test_ownmoney_2jan.py tests/test_k38d_money.py tests/test_filmsfirst_1jan.py tests/test_coverlearn*.py tests/test_k33_wears.py >> out/r.txt 2>&1"
+          - "mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf'; pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; WI_FAKE=1 WI_NO_SKIPS=1 python -m pytest -q -n 4 --tb=short -p no:cacheprovider tests/test_alone60_job89.py tests/test_livesim.py tests/test_patch2_shipped_s1.py > out/r.txt 2>&1"
+          - "mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf'; pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; WI_FAKE=1 python -m pytest -q -n 4 --tb=short -p no:cacheprovider tests/test_v12_opening_e2e.py tests/test_v12_money.py tests/test_v12_floor_his_word.py tests/test_v91_flaky_root.py > out/r.txt 2>&1"
+          - "mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf'; pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; WI_FAKE=1 python -m pytest -q -n 4 --tb=short -p no:cacheprovider tests/test_v12_b10.py tests/test_finish_7dec_b.py tests/test_ships_24dec.py tests/test_k47_makingof.py tests/test_byhand_2jan.py tests/test_longbyhand.py tests/test_minimum_2jan.py tests/test_k25_first_private.py tests/test_handfilm_1jan.py tests/test_job91_firstwait.py tests/test_job104_mends_b.py tests/test_k30_private.py tests/test_k30_public.py tests/test_longcold.py tests/test_guards_29dec.py > out/r.txt 2>&1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
