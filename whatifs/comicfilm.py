@@ -4498,9 +4498,11 @@ def send(row, private, now=None):
     struck = LD.strike_until(now)      # JOB K22: a strike takes no upload until a known day: the film waits, nothing is tried or counted
     if struck and was != SENDING: _try(fid, dict(old, struck=iso(struck)), now); return {"status": was}
     if was != SENDING and (his := _asked_him(row, was)) is not None: return his      # K53 (a SENDING one asks our list of uploads below)
-    if was != SENDING and private and not HB.program():      # 2 Jan 2027: a film meant to stay private, and no program uploads: it lies finished in the store, no card asks anybody to put it up
+    if was != SENDING and private and not HB.program("long", "private"):      # 2 Jan 2027: a film meant to stay private, and no program uploads: it lies finished in the store, no card asks anybody to put it up
         log(f"comic film {fid}: finished and kept, sent nowhere: it is not meant for the public yet and no program uploads", "INFO", fid); return {"status": was}
-    if was != SENDING and not private and (not _handfile(fid) or not HB.program()) and (by := _by_hand_road(row, now)) is not None: return by      # JOB K16: the film is a person's to put up (a handed-in film is the program's)
+    if was != SENDING and not private and (not _handfile(fid) or not HB.program("long")) and (by := _by_hand_road(row, now)) is not None: return by      # JOB K16: the film is a person's to put up (a handed-in film is the program's)
+    draft = HB.is_draft(fid, "long")
+    if draft: private = _kept_private(fid, True); only_first = False
     if was == SENDING:
         try: got = _found(row, private, now, wd)
         except GoogleSignInDead: raise
@@ -4559,7 +4561,7 @@ def send(row, private, now=None):
     _try(fid, {"n": n, "after": later_at, "first": first, "title": title, "sec": sec, "sha": _sha, "private": private, **({"first_only": True} if private and only_first else {}), **({"at": at} if at else {}), **{k: old[k] for k in ("again", "yt_no", "struck") if old.get(k)}}, now)
     store().update("Specials", "id", fid, {"status": SENDING, **({"title": title} if title != row["title"] else {})}); row = dict(row, title=title)
     try:
-        if private: got = {"yt_id": PUB.yt_upload(path, title, desc, tags, privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24"), "status": "PRIVATE (the desk looks at it and opens it)"}
+        if private: got = {"yt_id": PUB.yt_upload(path, title, desc, tags, privacy="private", made_for_kids=False, ai_label=REL.ai_answer({"kind": KIND}), category="24", hd_gate=False), "status": "PRIVATE (draft waiting for you to publish)" if draft else "PRIVATE (the desk looks at it and opens it)"}
         elif hf: got = {"yt_id": PUB.yt_upload(path, title, desc, tags, publish_at=at, privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24"), "status": "POSTED"}      # its hour, and no door of our own films: it was handed in finished
         else: got = SPO._publish_long(path, title, desc, fid, kind=KIND, tags=tags, publish_at=at)
     except GoogleSignInDead: _try(fid, dict(old, first=first), now); store().update("Specials", "id", fid, {"status": was}); raise
@@ -4579,6 +4581,7 @@ def send(row, private, now=None):
         return got or {"status": SENDING}
     if not got.get("yt_id"): return _held_up(row, str(got.get("status") or "no video came back")[:80])
     out = _went(row, got, wd, not private, cover_path)
+    if draft: HB.draft_card(row, got["yt_id"], publish_slot(now, but=fid), now)
     try: _take_up(now)
     except Exception as x: log(f"comic films: a held one was not taken up again: {scrub(x)[:160]}", "WARN")
     return out
@@ -4737,13 +4740,13 @@ def _by_hand_road(row, now):
     """Is this passed film, about to go public, a person's to put up? None = no: the ordinary upload goes on. Else what `send` returns."""
     from whatifs import handback as HB, publicdoor as DOOR, release as REL
     fid = row["id"]; h = _hand(fid)
-    if h.get("state") == "program" and HB.program():      # nobody put it up in time: looked once more right before the upload, never a second copy on a guess
+    if h.get("state") == "program" and HB.program("long"):      # nobody put it up in time: looked once more right before the upload, never a second copy on a guess
         twins = []; vid, doubt = _on_channel_by_hand(row, h, now, twins=twins)
         if vid: return {"yt_id": vid, "status": "POSTED"} if _found_by_hand(row, h, vid, now, twins) else {"status": row["status"]}
         if doubt is not None: return None
         return _unread(row, h, now) or {"status": row["status"]}
-    if HB.program() and not HB.long_word(): return None
-    if HB.long_word() == "public" and not publish_slot(now, but=fid): return None if HB.program() else {"status": row["status"]}      # JOB K30 G3: no hour to name = no "put it up now" card: the ordinary road waits
+    if HB.program("long") and not HB.long_word(): return None
+    if HB.long_word() == "public" and not publish_slot(now, but=fid): return None if HB.program("long") else {"status": row["status"]}      # JOB K30 G3: no hour to name = no "put it up now" card: the ordinary road waits
     path, sha = REL.master(row)
     if not DOOR.may_go_public(fid, "R9", path, KIND)[0] or HB.long_trial(fid): return None      # held at the door: the ordinary road says so
     if len(waiting_by_hand()) >= WAIT_MOST: return {"status": row["status"]}
@@ -4807,7 +4810,8 @@ def card_words(row, h):
 
 def _send_card(row, h):
     from whatifs import handback as HB, notify as NT
-    NT.send("post_film", card_words(row, h), [("Done", "OK")], tier="now", episode=row["id"], default=f"after {HAND_OWN_H} hours without the film the pipeline uploads it itself" if HB.program() else "it waits until somebody puts it up", dedupe_key=f"special|{row['id']}")
+    oh = HB.own_hours("long")
+    NT.send("post_film", card_words(row, h), [("Done", "OK")], tier="now", episode=row["id"], default=f"after {oh} hours without the film the pipeline uploads it itself" if oh else "it waits until somebody puts it up", dedupe_key=f"special|{row['id']}")
 
 def _view(row, h):
     """The row as shorts2 reads a film a person puts up: the file he was given, its length, the moment he was asked."""
@@ -4859,6 +4863,8 @@ def _opened(row, now):
     if sha and not DOOR.sent_digest(fid, vid): DOOR.record_sent(fid, sha, vid)
     _try(fid, {**{k: v for k, v in old.items() if k not in ("looked", "private")}, "at": iso(now), "opened": iso(now)}, now); PUB.seen_public(vid, now)
     store().update("Specials", "id", fid, {"status": "POSTED"}); log(f"long film {fid}: it was opened in Studio: it counts as public from now on", "INFO", fid)
+    from whatifs import handback as HB
+    HB.draft_public(fid, "long", now)
     if CK.on() and not _handfile(fid): CK.posted(fid, vid, now)
     return True
 
@@ -4874,9 +4880,10 @@ def _hand_wait(row, h, now):
         text = NT.no_hour(card_words(row, h) + (f"\n{doubt}" if doubt else ""))
         if c.get("text") != text: store().update("Owner_Actions", "id", c["id"], {"text": text})
     from whatifs import handback as HB
-    SH._hand_again(now, [row], HAND_AGAIN_H, HAND_OWN_H if HB.program() else 0, reopen=True)
+    oh = HB.own_hours("long")
+    SH._hand_again(now, [row], HAND_AGAIN_H, oh, reopen=True)
     since = parse_iso(h.get("since"))
-    if doubt is not None and not paused() and S("COMIC_ON", bool) and since and HB.program() and now - since >= dt.timedelta(hours=HAND_OWN_H): _take_back(row, h, now)
+    if doubt is not None and not paused() and S("COMIC_ON", bool) and since and oh and now - since >= dt.timedelta(hours=oh): _take_back(row, h, now)
     elif doubt is None and not paused(): _unread(row, h, now)
     return 0
 

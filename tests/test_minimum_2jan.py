@@ -15,7 +15,7 @@ def as_it_ships(setting):
     for k in CELLS: setting(k, "FALSE")
 
 
-def test_the_three_cells_ship_off(): assert [core.DEFAULTS[k][0] for k in CELLS] == ["FALSE"] * 3
+def test_the_three_cells_ship_off(): assert [core.DEFAULTS[k][0] for k in CELLS] == ["EARNED", "FALSE", "FALSE"]
 
 
 # ------------------------------------------------------------------ A. nothing goes on YouTube by program

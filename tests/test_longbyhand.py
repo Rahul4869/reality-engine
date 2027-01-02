@@ -386,7 +386,8 @@ def film(i, views, by="person", ago=40, covered=7, form="comic"):
     fid = f"SCf{i}"; up = NOW - dt.timedelta(days=ago)
     core.store().append("Specials", [{"id": fid, "kind": "setfilm", "format": form, "title": f"F{i}", "status": "POSTED", "ts": core.iso(up), "yt_id": f"yt{i}"}])
     if by: SPL._row(CF.SENDS, f"{fid}|send", NOW, json=SPL._js({"hand": {"state": "done" if by == "person" else "program", "by": by}}))
-    core.store().append("Lifetime", [{"yt_id": f"yt{i}", "video_key": fid, "kind": "long", "published": core.iso(up), "days": json.dumps([[0, views - 1, 0], [6, 1, 0], [7, 10**6, 0]]), "covered": covered}])
+    src = json.dumps({"SUBSCRIBER": [[0, views, 0]]}) if views is not None else ""
+    core.store().append("Lifetime", [{"yt_id": f"yt{i}", "video_key": fid, "kind": "long", "published": core.iso(up), "sources": src, "days": json.dumps([[0, (views or 0) - 1, 0], [6, 1, 0], [7, 10**6, 0]]), "covered": covered}])
     return fid
 
 
@@ -397,9 +398,9 @@ def test_four_films_by_hand_with_figures_open_one_trial(setting):
     setting("LONG_BY_HAND", "public")
     for i in range(3): film(i, 100, ago=40 - i)
     film(3, 100, ago=30, covered=6)
-    assert HB.long_daily(NOW) == "" and state().get("mode") != "trial"      # no figure = wait
-    film(4, 100, ago=20); assert HB.long_daily(NOW) == "trial" and state()["mode"] == "trial"
-    assert HB.long_daily(NOW + H(24)) == "trial" and core.S("LONG_BY_HAND") == "public"
+    assert HB.long_daily(NOW) == "" and HB.step("long") == 1      # no figure = wait
+    film(4, 100, ago=20); assert HB.long_daily(NOW) == "draft" and HB.step("long") == 2
+    assert HB.long_daily(NOW + H(24)) == "draft" and core.S("LONG_BY_HAND") == "public"
 
 
 def test_the_trial_film_goes_up_by_the_program_with_no_card(road, channel, setting):
@@ -412,33 +413,40 @@ def test_the_trial_film_goes_up_by_the_program_with_no_card(road, channel, setti
 def judged(views, setting, covered=7):
     setting("LONG_BY_HAND", "public")
     for i, v in enumerate((300, 600, 900, 1200)): film(i, v, ago=60 - i)      # the middle of the four: 750
-    assert HB.long_daily(NOW - dt.timedelta(days=30)) == "trial"
-    st = state(); st["film"] = "SCf9"; st["trials"] = ["SCf9"]; core.set_setting("LONG_BY_HAND_STATE", json.dumps(st))
+    assert HB.long_daily(NOW - dt.timedelta(days=30)) == "draft"
+    if views >= 250:
+        for j in range(2):
+            st = state(); st["film"] = f"SCf{10 + j}"; st["trials"] = (st.get("trials") or []) + [f"SCf{10 + j}"]; core.set_setting("LONG_BY_HAND_STATE", json.dumps(st))
+            film(10 + j, views, by="program", ago=20 - j, covered=7); assert HB.long_daily(NOW - dt.timedelta(days=5)) == "draft"
+    else:
+        st = state(); st["film"] = "SCf10"; st["trials"] = ["SCf10"]; core.set_setting("LONG_BY_HAND_STATE", json.dumps(st))
+        film(10, views, by="program", ago=20, covered=7); assert HB.long_daily(NOW - dt.timedelta(days=5)) == "draft"
+    st = state(); st["film"] = "SCf9"; st["trials"] = (st.get("trials") or []) + ["SCf9"]; core.set_setting("LONG_BY_HAND_STATE", json.dumps(st))
     film(9, views, by="", ago=10, covered=covered)
     return HB.long_daily(NOW)
 
 
 def test_a_third_or_more_empties_the_cell_and_tells_him_in_one_line(setting):
     assert judged(250, setting) == "yes" and core.S("LONG_BY_HAND") == ""
-    c, = said("long film"); assert "\n" not in c["text"]
+    c, = [x for x in said("long film") if "nothing" in str(x.get("text")).lower()]; assert "\n" not in c["text"]
     assert HB.long_daily(NOW + H(24)) == ""
 
 
 def test_less_than_a_third_stays_by_hand_and_is_asked_again_after_30_days(setting):
-    assert judged(249, setting) == "no" and core.S("LONG_BY_HAND") == "public" and len(said("long film")) == 1
-    assert HB.long_daily(NOW + dt.timedelta(days=29)) == "" and HB.long_daily(NOW + dt.timedelta(days=31)) == "trial"
+    assert judged(249, setting) == "no" and core.S("LONG_BY_HAND") == "public" and len(said("long film")) == 2
+    assert HB.long_daily(NOW + dt.timedelta(days=29)) == "" and HB.long_daily(NOW + dt.timedelta(days=31)) == "draft"
 
 
 def test_a_trial_without_seven_days_of_figures_waits(setting):
-    assert judged(5000, setting, covered=6) == "trial" and core.S("LONG_BY_HAND") == "public"
+    assert judged(5000, setting, covered=6) == "wait" and core.S("LONG_BY_HAND") == "public"
 
 
 def test_the_programs_late_upload_is_the_trial_and_no_other_film_is_spent(setting):
     setting("LONG_BY_HAND", "public")
     for i in range(4): film(i, 100, ago=60 - i)
-    assert HB.long_daily(NOW - dt.timedelta(days=30)) == "trial"
-    late = film(7, 500, by="program", ago=20)
-    assert HB.long_daily(NOW) == "yes" and late in (state().get("trials") or []) and core.S("LONG_BY_HAND") == ""
+    assert HB.long_daily(NOW - dt.timedelta(days=30)) == "draft"
+    assert HB.long_trial("SCf7") is True and HB.long_trial("SCf8") is False
+    assert "SCf7" in (state().get("trials") or []) and HB.step("long") == 2
 
 
 def test_a_pause_judges_nothing(setting):
@@ -450,7 +458,7 @@ def test_a_pause_judges_nothing(setting):
 def test_the_shorts_way_back_is_as_it_was_beside_it(setting):
     setting("LONG_BY_HAND", "public"); setting("POST_BY_HAND_ON", "TRUE")
     for i in range(4): film(i, 100, ago=40 - i)
-    HB.long_daily(NOW); assert core.S("POST_BY_HAND_STATE") == "{}" and HB.daily(NOW) == "" and state()["mode"] == "trial"
+    HB.long_daily(NOW); assert core.S("POST_BY_HAND_STATE") == "{}" and HB.daily(NOW) == "" and HB.step("long") == 2
 
 
 def test_a_long_film_put_up_with_title_and_file_name_changed_is_found_and_never_uploaded_twice(road, waiting, channel):
