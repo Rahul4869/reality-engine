@@ -33,6 +33,10 @@ def wanted(p, script):
     if not isinstance(script, dict) or ("kit3d" in script and not is_kit(script)) or not on() or not _room(p): return False
     return bool(_desk_paper(p, script)) or not (isinstance(p, dict) and p.get("desk"))
 
+def only(p, script):
+    """A film of the desk's that brings its own 3D paper: it is drawn by the kit or it waits, and is never painted (2 Jan 2027: a trial of the 3D road must not buy paintings)."""
+    return isinstance(p, dict) and bool(p.get("desk")) and _desk_paper(p, script) is not None
+
 def usual_inr():
     """What a 3D film pays in the place of its painted pages, its action pages and their director: its paper, and one mend of it. What the last films really paid for the two (the first one counts at once), else the estimates above."""
     from whatifs import paintfilm as PF
@@ -192,6 +196,10 @@ def _ask_mend(p, script, v, paper, bad, ask):
     prompt = "WHAT IS WRONG\n" + "\n".join(bad[:60]) + "\n\nTHE HEAD\n" + json.dumps({k: x for k, x in paper.items() if k not in ("shots", *OURS)}) + "\n\nTHE SHOTS\n" + "\n".join(f"{k}: {json.dumps(paper['shots'][k - 1])}" for k in near) + "\n\nTHE STORY\n" + _told(script, v)
     return CW.ask_read(_Purse(p, MEND_INR), ask, "kit_paper_mend", MEND + _rules() + "\n\n" + _names(), prompt, lambda d: _mended(paper, d), role=ASK_ROLE)
 
+def _where(bad):
+    """Which shots the checker named, for the log: it is public, and a fault quotes the story's words."""
+    return ", ".join(dict.fromkeys((m.group(0) if (m := re.match(r"shot \d+", str(x))) else "the paper's head") for x in bad))[:200]
+
 def _written(p, script, v, wd, ask=None):
     """The paper by the film's own writer: asked once and kept at once, so a killed job does not pay it twice; what the checker names is mended once. Raises when it still may not be drawn."""
     from whatifs import comicwrite as CW, setfilm as SF
@@ -203,25 +211,44 @@ def _written(p, script, v, wd, ask=None):
         paper = CW.ask_read(_Purse(p, ASK_INR), ask, "kit_paper", ORDER + _rules() + "\n\nTHE NAMES\n" + _names(), "THE STORY (second | words)\n" + _told(script, v), _read_paper, role=ASK_ROLE)
         _dump(f, paper); SF._store(p, "kitpaper", wd, ["kitpaper.json"])
     if bad := check(paper, words, end):
-        log(f"comic film {p['id']}: its 3D paper is mended once: {len(bad)} faults: {scrub('; '.join(bad[:3]))[:200]}", "INFO", p["id"])
+        log(f"comic film {p['id']}: its 3D paper is mended once: {len(bad)} faults: {_where(bad)}", "INFO", p["id"])
         paper = _ask_mend(p, script, v, paper, bad, ask); _dump(f, paper); SF._store(p, "kitpaper", wd, ["kitpaper.json"])
-        if bad := check(paper, words, end): raise RuntimeError(f"its paper still has {len(bad)} faults: {'; '.join(bad[:3])[:300]}")
+        if bad := check(paper, words, end): raise RuntimeError(f"its paper still has {len(bad)} faults: {_where(bad)}")
     return paper
 
 def take(p, script, v, wd, ask=None):
     """Is this film the kit's? Asked once, after its voice, in the place of the painted plan: its paper brought or written, checked, and laid in the script. False = the painted road, as ever (said in one log line)."""
-    if is_kit(script): return True
-    if not wanted(p, script): return False
-    from whatifs import comicwrite as CW, models as M
+    if is_kit(script) and script.get("drawer") == DRAWER: return True      # taken before (a desk's paper lies in its script from the start and is checked here first)
+    from whatifs import comicwrite as CW, models as M, setfilm as SF
+    if not wanted(p, script):
+        if only(p, script): raise SF.Waits("a film of the desk's that brings its 3D paper waits, it is never painted: KIT3D_ON is FALSE, a file of the kit is missing or its starts are used up")
+        return False
     from whatifs.core import GoogleSignInDead
     try:
         paper = _desk_paper(p, script)
         if paper is None: paper = _written(p, script, v, wd, ask)
-        elif bad := check(paper, words_of(v), float(v["seconds"])): raise RuntimeError(f"the desk's paper has {len(bad)} faults: {'; '.join(bad[:3])[:300]}")
+        else:
+            if bad := check(paper, words_of(v), float(v["seconds"])): raise RuntimeError(f"the desk's paper has {len(bad)} faults: {_where(bad)}")
+            _beside(p, script, v, wd, ask)
     except (GoogleSignInDead, M.BatchLater, CW.Away): raise
     except Exception as x:
+        if only(p, script): raise SF.Waits(f"a film of the desk's that brings its 3D paper waits, it is never painted: {scrub(x)[:300]}")
         back(p, script, scrub(x)[:300]); return False
     script["drawer_was"] = script.get("drawer"); script["drawer"] = DRAWER; script["kit3d"] = paper; return True
+
+TRIAL_ASK_INR = 120.0               # what the one ask of a trial may cost at its most (help desk 6, 2 Jan 2027)
+def _beside(p, script, v, wd, ask=None):
+    """A trial film of the desk's (its paper says "ask_writer"): the film's writer is asked ONCE for the same seconds, and what the checker finds in both papers goes into the log as numbers. The film is drawn from the desk's paper whatever comes. Once in its life; a stop of its own; never raises."""
+    if not script.get("ask_writer") or p.get("kit_asked") or not p.get("trial"): return
+    from whatifs import comicwrite as CW, setfilm as SF, stagejob as SJ
+    p["kit_asked"] = iso(now_utc()); SJ._keep(p)      # before it goes out: a killed job does not ask twice
+    try:
+        system, prompt = ORDER + _rules() + "\n\nTHE NAMES\n" + _names(), "THE STORY (second | words)\n" + _told(script, v); most = CW.most(ASK_ROLE, system, prompt, CW.sized(ASK_ROLE, ASK_INR, system, prompt))
+        if most > TRIAL_ASK_INR: raise CW.Held(f"it may cost Rs {most:.0f}, Rs {TRIAL_ASK_INR:.0f} is the most")
+        got = _Purse(p, ASK_INR).call(ask or CW._door, "kit_paper", system, prompt); _dump(os.path.join(wd, "kitpaper_asked.json"), {"answer": str(got)}); SF._store(p, "kitasked", wd, ["kitpaper_asked.json"])
+        paper = CW._unwrapped(_read_paper, CW._json(got)); bad = check(paper, words_of(v), float(v["seconds"])); own = script.get("kit3d") or _desk_paper(p, script)
+        log(f"comic film {p['id']}: the writer's own 3D paper: {len(paper['shots'])} shots, {len(bad)} faults; the desk's: {len(own.get('shots') or ())} shots, 0 faults. At most Rs {most:.0f}; what it cost stands in the ledger. At: {_where(bad)}", "INFO", p["id"])
+    except Exception as x: log(f"comic film {p['id']}: the writer's own 3D paper could not be compared: {type(x).__name__}: {scrub(x)[:200]}", "WARN", p["id"])
 
 def back(p, script, why):
     """THE WAY BACK: this film is painted, as ever. Said in one log line and on the film's record."""
@@ -447,6 +474,7 @@ def _ask(p, script, wd, left, now):
 def _give_up(p, script, wd, why):
     """The kit did not bring the film: it is painted by its next job, its story, voice and place in the queue untouched."""
     from whatifs import setfilm as SF, stagejob as SJ
+    if only(p, script): p.update(kit_drawing=None); SJ._keep(p); raise SF.Waits(f"a film of the desk's that brings its 3D paper waits, it is never painted: its 3D pictures did not come ({why})")
     back(p, script, why); script.pop("pictures", None); p.update(kit_drawing=None, kit_draws=0)
     _dump(os.path.join(wd, "script.json"), script); SF._store(p, "script", wd, ["script.json"]); SJ._keep(p); raise SF.Waits(f"its 3D pictures did not come ({why}): it is painted from its next job on")
 
@@ -575,7 +603,7 @@ def mend(p, script, ev, wd, ask=None):
     if not _room(p): log(f"comic film {p['id']}: its 3D shots stand as they are: the machines were asked {_ever(p)} times for it, {EVER} are the most", "WARN", p["id"]); return under
     try:
         new = _ask_mend(p, script, v, paper, bad, ask or CW._door)
-        if worse := check(new, words_of(v), float(v["seconds"])): raise RuntimeError(f"the mended paper has faults: {worse[0]}")
+        if worse := check(new, words_of(v), float(v["seconds"])): raise RuntimeError(f"the mended paper has faults: {_where(worse)}")
         script["kit3d_was"], script["kit3d"] = paper, new; _dump(os.path.join(wd, "script.json"), script); SF._store(p, "script", wd, ["script.json"]); log(f"comic film {p['id']}: {len(bad)} 3D shots are written and drawn again", "INFO", p["id"])
     except Exception as x:
         from whatifs import models as M
