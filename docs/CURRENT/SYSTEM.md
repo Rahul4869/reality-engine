@@ -65,9 +65,8 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
   - `RUNTIME_HARD_MAX_SEC`: the ceiling the code enforces is RUNTIME_MAX_SEC (sampler and governor).
   - `PKG_VARIANT_C_IMAGE`: the third packaging pair never gets an image of its own.
   - `PREMISE_BENCH_MAIL_MONTH`: no code writes or reads this bookkeeping cell.
-- Every Sheet tab must be used by code and every function of `whatifs/` must be called by production code. 1 tabs and 1 functions are not (built but never wired); both lists may only shrink and a new one fails the same three guards:
+- Every Sheet tab must be used by code and every function of `whatifs/` must be called by production code. 1 tabs and 0 functions are not (built but never wired); both lists may only shrink and a new one fails the same three guards:
   - `Repairs`: no code writes or reads it: the repair robot counts its repairs from the pull requests on GitHub.
-  - `whatifs/models.py:aligned_effort`: never called (see UNREAD_SETTINGS, CACHE_ALIGN_EFFORT).
 - A short video reaches a platform only through Publishing's own run (`whatifs/release.py`: one master file, three native uploads, a receipt for every row). No older door is left.
 
 ## 5. Contract checks (`whatifs/contract.py` FEATURES)

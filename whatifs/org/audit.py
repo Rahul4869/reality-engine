@@ -19,7 +19,6 @@ FACT_TABS = {
     "Specials": ("id", "kind", "state", "sec", "views", "watched_pct", "subs", "inr"),      # 1 Jan 2027: the films the channel really makes now (the story road); before, the auditor read only the older long videos' tab
 }
 DECISION_COLS = ("key", "old", "new", "state", "effect_before", "effect_after", "observed", "scored")      # K1
-MAX_FINDINGS = 5
 CELL = 80                                                                    # no cell of a fact is longer than this: a fact is a number or a short name
 
 def _cell(v): return str(v if v is not None else "")[:CELL]

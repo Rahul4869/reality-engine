@@ -14,8 +14,6 @@ import re
 from whatifs.core import S, WORK, cost, log, now_utc, scrub, set_setting
 
 STATE_CELL = "NEW_PAINTER_STATE"
-ON_CELL = "NEW_PAINTER_ON"
-CAP_CELL = "NEW_PAINTER_INR"
 
 PRICE_MOST_OVER = 1.10     # candidate price at most 10% above today's
 MIN_MONTH_FILMS = 2.0      # never in a month whose room is under two films

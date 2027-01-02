@@ -509,7 +509,6 @@ def _all_tell(rows, ks, script=None):
     return all(MV.row_moves(rows[k]) for k in ks)
 
 
-_all_move = _all_tell      # the older name, kept for its readers
 
 def _people(r): return {p.get("person") for p in r.get("who") or [] if p.get("person")}
 

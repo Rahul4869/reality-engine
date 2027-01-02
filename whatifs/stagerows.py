@@ -199,7 +199,6 @@ PAINTED_MOVES = ("hold", "push", "pull", "parallax", "shake", "whip")      # "pa
 # map or list onto the thing itself where the scene already has it (a held thing, or a thing of the shot:
 # it carries the insert's text and the camera goes to it, size "thing"), else as a plate too. plates() is
 # the ONE conversion; comicstage.paper applies the same helpers with the film's frames for their windows.
-PLATE_WHATS = ("number", "clock", "dial")
 THING_WHATS = ("note", "sign", "phone", "photo", "map", "list")
 THING_FOR = {"note": ("note", "pad", "booklet", "envelope", "notebook_cover", "paperStack"),
              "sign": ("sign", "stopsign"),

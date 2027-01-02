@@ -215,7 +215,6 @@ def _taken_comment_wishes(ws, film, now):
         d = dict(d, state="taken", film=str(film), used=str(film), taken_at=iso(now))
         SPL._row(WISH, str(row.get("id") or _id("CW", d["wish"])), now, json=json.dumps(d))
 
-from_comments = file_comment_wishes
 
 
 # ------------------------------------------------------------------ part 3: the ideas (the closed words are the INTERFACE of jobs 73, 74 and 75)

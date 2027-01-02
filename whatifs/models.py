@@ -444,7 +444,6 @@ class CacheManager:
     def __init__(self):
         self.lock = threading.Lock()
         self.seen = {}           # prefix hash -> {"sig": params signature, "at": start time, "ttl": ttl, "dur": seconds}
-        self.effort_of = {}      # v9.2: prefix hash -> the effort the first call used
         self.stats = {}          # (episode, job) -> counters
         self.warned = set()
         self.run_id = os.environ.get("GITHUB_RUN_ID") or hashlib.md5(f"{time.time()}{os.getpid()}".encode()).hexdigest()[:10]
@@ -489,18 +488,6 @@ class CacheManager:
             log(f"prompt cache: two calls share a prefix but differ in model parameters ({other} vs {sig}); the second cannot read the first's cache", "WARN")
         return out, info
 
-    def aligned_effort(self, system, model_id, eff):
-        """v9.2: the effort the first call with this cached prefix used (so a second call can read the cache instead of a 'differ in model parameters'
-        miss). Remembered per prefix for the job."""
-        from whatifs.prompts import Packed
-        pk = Packed.of(system)
-        if not (pk.glob or pk.episode): return eff
-        h = hashlib.sha256((model_id + "|" + pk.glob + "|" + pk.episode).encode()).hexdigest()[:16]
-        with self.lock:
-            first = self.effort_of.setdefault(h, eff)
-        if first != eff and (h, "align") not in self.warned:
-            self.warned.add((h, "align")); log(f"prompt cache: effort aligned to '{first or 'default'}' (asked '{eff or 'default'}') so the shared prefix is read from the cache")
-        return first
     def episode_ttl(self, prefix, model_id, sig, answer_room, fanout):
         """5 min by default. CACHE_TTL_AUTO: 1 h when the next use is likely to come after 5 min: a sequential call with a long reply (the lifetime counts
         from the START of the request, so a long reply eats the window), or a prefix whose earlier 5-min entry already expired before it was used again."""

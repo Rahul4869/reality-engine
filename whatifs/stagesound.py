@@ -19,7 +19,6 @@ BUILD_PEAK, BUILD_LOW = 0.30, 0.08               # a build's loudest moment on t
 TOUCH_DB, WEIGHT, WEIGHT_S, WEIGHT_G = 4.0, "thud_soft", 0.010, 0.55      # a touch is so much softer than a blow; a blow's weight: a low soft thump, so long after it, so loud beside it
 BLOWS = r"slap|bang|slam|door|thud|crash|knock|break|brake|stamp|hit|fall|crack|gong|explosion|thunder"
 ROOM_G, STEP_S, STEP_DB = 0.45, 0.013, 1.5       # a room beside the music; sounds that repeat never fall alike
-OPENING_SAME_S = 1.0            # kept name for the hand-typed opening slap; the one list in bed now holds it within SAME_S like every other sound
 SAME_S, HUSH_BLOW_S = 1.2, 0.5  # the same sound within this long is laid once; a deed hit this long before its moment's blow (or inside its deep hush) is the blow
 LAST = {"notes": [], "plan": [], "laid": [], "left_out": [], "blows": [], "hush": None, "quiet_before": []}      # what the last bed() did: one short note per mend, the one list of the sounds laid, the laid seconds returned, and the sounds left out (world sounds in a stopped world)
 STILL_DB, STILL_FALL_S, STILL_RETURN_S = 34.0, 0.05, 0.08      # a stopped world: the room falls this far, this fast, and stays there; the world comes back this long after the hit (between 0.05 and 0.12 s)

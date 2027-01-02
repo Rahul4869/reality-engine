@@ -29,7 +29,6 @@ GOOGLE_SCOPES = ["https://www.googleapis.com/auth/youtube",
       "https://www.googleapis.com/auth/youtube.readonly", "https://www.googleapis.com/auth/yt-analytics-monetary.readonly",      # v9.3.1: no re-consent later
                  "https://www.googleapis.com/auth/spreadsheets",
                  "https://www.googleapis.com/auth/gmail.send"]
-DRIVE_SCOPES = ["https://www.googleapis.com/auth/drive.file"]
 class GoogleSignInDead(RuntimeError):
     """v12 DRIFT S8 step 23: Google answered `invalid_grant` - the saved sign-in (G_REFRESH) is dead: revoked, or the 7-day life of a project still
     in Testing ran out. A RuntimeError, so every existing handler still works; pre-flight sends the alarm that needs no Google (notify.out_of_band)."""

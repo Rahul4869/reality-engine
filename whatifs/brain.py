@@ -254,7 +254,6 @@ def _short_ids():
     return out
 
 LATENCY_DAYS = 3        # YouTube Analytics is 48 to 72 hours late (its Data Model page, Sep 2026): a day that ended this long ago is processed, even when it shows no row
-PACIFIC_H = 8           # the API's days are Pacific days: a Short's first day starts up to this many hours before its UTC date
 def pacific_date(t):
     from zoneinfo import ZoneInfo
     return t.astimezone(ZoneInfo("America/Los_Angeles")).date()

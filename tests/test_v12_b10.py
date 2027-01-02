@@ -190,13 +190,13 @@ def test_no_older_door_is_left(monkeypatch, setting):
 # ------------------------------------------------------------------ step 5b: the three lists end empty of what nobody will ever wire
 def test_the_three_lists_hold_only_what_another_batch_owns():
     v9 = "a buyer's v9 Sheet (test_v91_matrix 91-92)"
-    theirs = {"CACHE_ALIGN_EFFORT", "whatifs/models.py:aligned_effort", "whatifs/show.py:bible_issues"}                  # another batch's name stays with its reason
+    theirs = {"CACHE_ALIGN_EFFORT", "whatifs/show.py:bible_issues"}                  # another batch's name stays with its reason
     kept = {"RUNTIME_HARD_MAX_SEC", "PKG_VARIANT_C_IMAGE", "PREMISE_BENCH_MAIL_MONTH", "Repairs"}                       # a v9 Sheet still names them (test_v91_matrix 91-92)
     listed = {**TRU.UNREAD_SETTINGS, **TRU.UNUSED_TABS, **TRU.UNWIRED_FUNCTIONS}
     assert set(listed) <= theirs | kept, sorted(set(listed) - theirs - kept)
     src = inspect.getsource(TRU).splitlines()                                                                          # the reason stands beside the name on its list (not in the text SYSTEM.md prints)
     assert set(TRU.UNREAD_SETTINGS) | set(TRU.UNUSED_TABS) >= kept and all(any(f'"{k}":' in l and v9 in l for l in src) for k in kept), kept
-    assert len(TRU.UNREAD_SETTINGS) <= TRU.UNREAD_SETTINGS_MAX <= 4 and len(TRU.UNUSED_TABS) <= TRU.UNUSED_TABS_MAX <= 1 and len(TRU.UNWIRED_FUNCTIONS) <= TRU.UNWIRED_FUNCTIONS_MAX <= 1
+    assert len(TRU.UNREAD_SETTINGS) <= TRU.UNREAD_SETTINGS_MAX <= 4 and len(TRU.UNUSED_TABS) <= TRU.UNUSED_TABS_MAX <= 1 and len(TRU.UNWIRED_FUNCTIONS) <= TRU.UNWIRED_FUNCTIONS_MAX <= 0
     TRU.reset(); assert TRU.settings_issues() == [] and TRU.wiring_issues() == []
     assert not {"VIEWER_NAME_ON_SCREEN", "ROOM_VALUE_ON", "ROOM_VALUE_EVERY", "ROOM_MIN_WINRATE"} & set(core.DEFAULTS) and "Room_Value" not in core.TABS
 

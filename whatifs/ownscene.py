@@ -835,8 +835,6 @@ if(!failed&&frames.length>=Math.max(2,total*0.9)){
 console.log(JSON.stringify({faults,avgMs,frames:frames.length}));
 """
 
-_STUB = ("const stub=()=>new Proxy(function(){},{get:(t,k)=>k==='width'?1:k==='height'?1:k==='measureText'?()=>({width:10}):k===Symbol.toPrimitive?()=>0:stub(),set:()=>true,apply:()=>stub()});"
-         "globalThis.document={createElement:()=>({width:2,height:2,getContext:()=>stub(),style:{},addEventListener(){}})};")
 
 
 def _try_context(moment, paper):

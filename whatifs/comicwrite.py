@@ -601,7 +601,6 @@ USES_CROWD_SHARE = 0.5                 # first guess of 27 Dec 2026: at least th
 USES_ONE_MOST = 2                      # first guess of 27 Dec 2026: uses seen by one person alone at most
 USES_GAP_MOST = 2                      # first guess of 27 Dec 2026: scenes in a row without a use before he gives up at most
 USES_SEEN = ("one", "few", "crowd", "city")      # first guess of 27 Dec 2026: who sees a use, from the fewest to the most
-USE_KEYS = ("wish", "does", "result", "scene", "place", "seen_by")
 LOSSES = ("work", "business", "inheritance", "stage", "keepsake", "home", "money", "years", "name")      # 26 Dec: what he gives up for good, one of these kinds; never the last film's
 DESC_HOOK = (60, 150)               # 27 Dec 2026: the two sentences under a film, letters each; never the ending, never the title again
 GONE = re.compile(r"\b(?:no|not|nothing|never|without|gone|lost|sold|gave|given|left|less|had)\b", re.I)      # a "has" that says the thing is not there
@@ -3026,7 +3025,6 @@ def once(rows):
 
 
 GOES = ("walk", "run", "sneak")
-LIVEN_FACES = ("surprised", "happy", "sly", "angry", "scared", "sad")      # counted on 23 films, 27 Dec 2026: no longer handed to a shot the paper gave no feeling; felt_face below is the only source
 FELT_FACES = {"wonder": "surprised", "warm": "happy", "suspense": "scared"}      # a line's "felt" (FELT) carried as a face the drawer has
 
 
