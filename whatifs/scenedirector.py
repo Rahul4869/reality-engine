@@ -25,7 +25,7 @@ def part_inr(strong, scenes):
     """One part of `scenes` scenes at its usual price; its thought was measured on parts of THINK_AT scenes, a smaller part is reckoned to think by its share."""
     from whatifs import comicwrite as CW, paintplan as PP
     from whatifs import acting as AC
-    more_in, more_out = (1600, 190) if AC.on() else (0, 0)      # 2 Jan 2027: the order for acts and facts, and what a scene's answer holds of them (one written out and counted)
+    more_in, more_out = (1800, 90) if AC.on() else (0, 0)      # 2 Jan 2027: the order for acts and facts, and what a scene's answer holds of them, each fact written once (one scene written out and counted)
     return CW.price(role() if strong else PP.PAINT_ROLE, (IN_TOKENS + more_in, PEOPLE_OUT + (SCENE_OUT + more_out) * scenes + round(THINK_USUAL[bool(strong)] * min(1.0, scenes / THINK_AT))))
 
 

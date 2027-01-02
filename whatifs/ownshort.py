@@ -137,7 +137,7 @@ def price_lines():
 def _direct_most():
     """DIRECT_MOST with room for the facts of every picture and for what people do, both in the order and in the answer: without it the order alone would fill the letters and the scenes would be cut off."""
     from whatifs import acting as AC
-    letters, answer, think = DIRECT_MOST; return (letters + len(_acting_say()), answer + 2400, think) if AC.on() else DIRECT_MOST
+    letters, answer, think = DIRECT_MOST; return (letters + len(_acting_say()), answer + 1400, think) if AC.on() else DIRECT_MOST
 
 
 def _acting_say():

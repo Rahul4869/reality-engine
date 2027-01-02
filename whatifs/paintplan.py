@@ -936,9 +936,9 @@ def _room_tokens(role, system, prompt, max_tokens, room):
 
 
 def shots_inr():
-    """What sizes the answer about a part's scenes: with facts and acts (acting.on) a scene's answer is nearly twice as long, and one that is cut off would be paid twice."""
+    """What sizes the answer about a part's scenes: with facts and acts (acting.on) a scene's answer is a good third longer, and one that is cut off would be paid twice."""
     from whatifs import acting as AC
-    return SHOTS_INR + (8 if AC.on() else 0)
+    return SHOTS_INR + (3 if AC.on() else 0)
 
 
 class _PaintPurse:

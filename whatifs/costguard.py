@@ -686,7 +686,7 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
     for x in L: x["inr"] = (x["ahead_most_inr"] if most else x["ahead_usual_inr"]) if ahead else (x["most_inr"] if most else x["usual_inr"])
     if half:
         from whatifs import paintbuy as PB, sellers as SL
-        goes = {"painted_sheets": SL.goes_half(PB.kind_of(None)), "skins": SL.goes_half(CF.SELLER), "loud_covers": SL.goes_half(CF.SELLER)}      # half ONLY for a painter whose order really goes at half price
+        goes = {"painted_sheets": SL.goes_half(PB.kind_of(None)), "action_pages": SL.goes_half(PB.kind_of({"flow": "act"})), "skins": SL.goes_half(CF.SELLER), "loud_covers": SL.goes_half(CF.SELLER)}      # half ONLY for a painter whose order really goes at half price
         for x in L:
             if goes.get(x["key"]):
                 for k in ("unit_inr", "usual_inr", "most_inr", "ahead_usual_inr", "ahead_most_inr"):
