@@ -172,11 +172,11 @@ def _paired(jobs, seconds, lot):
     return out
 
 
-def _fits(a, b):
-    """May the second pose follow the first? The reader says it is the same picture one beat later, and everybody stands about where they stood, as large."""
+def _fits(a, b, falls=False):
+    """May the second pose follow the first? The reader says it is the same picture one beat later, and everybody stands about where they stood, as large; where somebody falls, they may land elsewhere (flowplan.falls)."""
     if not (isinstance(a, dict) and isinstance(b, dict) and a.get("ok") and b.get("ok") and b.get("same") is True): return False
     there = {h["who"]: h for h in b.get("heads") or []}
-    return bool(a.get("heads")) and all(h["who"] in there and .65 < there[h["who"]]["r"] / h["r"] < 1.5 and abs(there[h["who"]]["at"][0] - h["at"][0]) < .22 for h in a["heads"])
+    return bool(a.get("heads")) and all(h["who"] in there and .65 < there[h["who"]]["r"] / h["r"] < 1.5 and abs(there[h["who"]]["at"][0] - h["at"][0]) < (.5 if falls else .22) for h in a["heads"])
 
 
 def _cleaned(j, wd):
@@ -353,7 +353,7 @@ def order(p, script, wd, v=None, ask=None, fits=None, up=False, had=None, here=F
         try: SF._store(p, "looked", wd, [LF.FILE])      # paid: kept before anything is drawn or waited for
         except Exception as e: log(f"what was seen in the paintings of {p['id']} was not kept ({type(e).__name__})", "WARN", p["id"])
     for j in jobs: j["eye"] = eyes.get(j["key"]); _cleaned(j, wd)
-    views, looks = jobs, {}; then = {k: q for k, q in then.items() if _fits(eyes.get(k), eyes.get(k + "t"))}
+    views, looks = jobs, {}; then = {k: q for k, q in then.items() if _fits(eyes.get(k), eyes.get(k + "t"), FP.falls(q["scene"].get("does")))}
     if then: looks = {j["key"]: _poses(j, j["eye"], then[j["key"]]["first"], eyes[j["key"] + "t"]) if j["key"] in then else [j] for j in jobs}; jobs = [q for j in views for q in looks[j["key"]]]; log(f"{len(then)} scenes of {p['id']} have a second pose, and the body changes at the beat of its deed", "INFO", p["id"])
     if up: looks = {j["key"]: _looks(j, j["eye"], wd) for j in jobs}; jobs = [q for j in views for q in looks[j["key"]]]
     for j in jobs:
