@@ -387,8 +387,9 @@ def _hand_in(r, now):
     log(f"Short {r['id']}: nobody put its file up in time: the pipeline uploads it itself", "INFO", r["id"])
 
 def _say_private(r, vid):
-    """QUIET1: what a person put up without an hour and not as Public stays so: no program opens it. He is told once, whether his card is still open or not."""
+    """QUIET1: what a person put up without an hour and not as Public stays so: no program opens it. He is told once a file, whether his card is still open or not."""
     from whatifs import notify as NT
+    if any(x.get("dedupe_key") == f"film_changed|{r['id']}|private" and str(vid) in str(x.get("text")) for x in store().rows("Owner_Actions")): return      # NT.send looks at the open cards alone: after his Seen it came again at every tick
     NT.send("film_changed", f"A {'long film' if r.get('kind') == 'setfilm' else 'Short'} is on the channel and not public: '{_hand_title(r)}'.\nNothing opens it by itself. In Studio set it to Public, or Schedule it: https://studio.youtube.com/video/{vid}/edit",
             [("Seen", "SEEN")], tier="now", episode=r["id"], default="it stays private", expires_h=24 * 7, dedupe_key=f"film_changed|{r['id']}|private")
 
