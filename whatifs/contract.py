@@ -1703,15 +1703,18 @@ def unpost(ep, verdict=True):
     except Exception as x: was = ""; log(f"take-down: YouTube's privacy before it could not be read: {scrub(x)[:120]}", "WARN", ep)
     try: ok = PUB.yt_set_privacy(e["yt_id"], "private")              # it answers False when YouTube refuses the change: a take-down that did not happen is never said as done
     except Exception as x: ok = False; log(f"take-down failed: {scrub(x)[:160]}", "WARN", ep)
+    shut = "" if ok else PUB.not_ours(e["yt_id"])                    # QUIET1: our own door said no, not YouTube: no second tap is offered
     if not ok:
-        NT.send("decided_post", f"{title} could NOT be taken down: YouTube did not accept the change, so it is still scheduled or public there. Tap again, or set it to "
+        if shut: NT.send("uploads_private", f"{title}: your Take it down changed nothing. {shut}", episode=ep, dedupe_key=f"uploads_private|takedown|{ep}")
+        else: NT.send("decided_post", f"{title} could NOT be taken down: YouTube did not accept the change, so it is still scheduled or public there. Tap again, or set it to "
                 f"Private yourself: https://studio.youtube.com/video/{e['yt_id']}/edit", [("Take it down", f"UNPOST {ep}")], tier="week", episode=ep, expires_h=168,
                 dedupe_key=f"decided|{ep}|retry")
-        NT.send("uploads_private", f"{title}: your Take it down did NOT work - YouTube did not accept the change, so the video is still scheduled or public. Set it to "      # v12 B-OWNER (PART F, CF-1): an alarm - at once, both screens
+        if not shut: NT.send("uploads_private", f"{title}: your Take it down did NOT work - YouTube did not accept the change, so the video is still scheduled or public. Set it to "      # v12 B-OWNER (PART F, CF-1): an alarm - at once, both screens
                 f"Private in YouTube Studio: https://studio.youtube.com/video/{e['yt_id']}/edit", episode=ep, dedupe_key=f"uploads_private|takedown|{ep}")
         try:                                                         # R1-153: his word is kept as his verdict "down" (as `hold_review` keeps it), never as a status YouTube does not have
             if verdict: from whatifs.org import verdicts as VER; VER.record(ep, "down", "", via="hold")
         except Exception as x: log(f"his take-down was not kept as a verdict: {scrub(x)[:120]}", "WARN", ep)
+        if shut: return f"{title} was not changed. {shut}"
         return f"{title} could NOT be made private: YouTube did not accept the change, and nothing else was changed. Tap again, or set it to Private in YouTube Studio."
     hold_review(ep, verdict=verdict)
     for r in NT.open_rows():                                         # no open row may still say it goes public, or offer a take-down that is done

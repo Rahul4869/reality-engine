@@ -29,18 +29,28 @@ def is_posted(vid):
     if not got.get("privacy"): raise RuntimeError("YouTube does not show the video")
     due = parse_iso(got.get("publish_at")); return got["privacy"] == "public" or bool(due and due <= now_utc())
 
+def _shut(vid, visibility=False):
+    """Why the door is shut for this video, "" = it is open. Raises when it cannot be settled."""
+    from whatifs import comicfilm as CF, handback as HB, publicdoor as DOOR
+    fid, kind = DOOR.film_of(vid); kind = "short" if kind == "short" else "long"
+    return ("a person put it up" if by_person(vid) or fid and (DOOR.hand_in(fid) == str(vid) or kind == "long" and CF._hand(fid).get("by") == "person")
+            else "a draft is opened by its owner" if visibility and HB.drafted(fid, kind) else "it is posted" if is_posted(vid) else "")
+
+def not_ours(vid):
+    """The true words when OUR door, not YouTube, left a video as it is: a whole sentence with the Studio link. "" = the door is open, the cell is off, or nobody is sure: then the caller's own words stand."""
+    from whatifs import handback as HB
+    try: why = _shut(vid, True) if HB.hands_off() else ""
+    except Exception: return ""
+    return why and ({"it is posted": "It is posted, and the program changes nothing on a posted video"}.get(why, "A person put it up or opens it, and the program changes nothing on such a video")
+                    + f". Set it to Private yourself in YouTube Studio: https://studio.youtube.com/video/{vid}/edit")
+
 def may_send(vid="", what="a change", visibility=False):
     """THE ONE QUESTION at the lowest door (cell POSTED_HANDS_OFF_ON): a program writes only to a video it put up itself and that nobody has seen yet. So its own upload gets its words, cover, captions, list and hour and is opened, whatever step we are
     in; what a person put up, and what is public, is only read. `visibility`: of a private draft of step 2 that is the owner's alone. No vid = the channel's own page: only while the program uploads both kinds itself.
     No, or nobody is sure = nothing is sent and one line is logged: no error, the film goes on."""
-    from whatifs import comicfilm as CF, handback as HB, publicdoor as DOOR
+    from whatifs import handback as HB
     if not HB.hands_off(): return True
-    try:
-        if not vid: why = "" if HB.program("short") and HB.program("long") else "a person posts here, the program only reads"
-        else:
-            fid, kind = DOOR.film_of(vid); kind = "short" if kind == "short" else "long"
-            why = ("a person put it up" if by_person(vid) or fid and (DOOR.hand_in(fid) == str(vid) or kind == "long" and CF._hand(fid).get("by") == "person")
-                   else "a draft is opened by its owner" if visibility and HB.drafted(fid, kind) else "it is posted" if is_posted(vid) else "")
+    try: why = _shut(vid, visibility) if vid else "" if HB.program("short") and HB.program("long") else "a person posts here, the program only reads"
     except Exception as e: why = f"it could not be settled ({scrub(e)[:80]})"
     if why: log(f"YouTube: {what} of {vid or 'the channel'} is not sent: {why}")
     return not why
