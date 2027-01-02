@@ -1,0 +1,42 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "pip install -q pytest-xdist && python -m pytest -q -x --maxfail=60 -p no:cacheprovider -n 4 tests/test_besidehit_28dec.py tests/test_filmsfirst_1jan.py tests/test_freeshorts_1jan.py tests/test_hitlands_1jan.py tests/test_job120_s2_machines.py tests/test_k18_second.py tests/test_k24b_second_30dec.py tests/test_k30_covers.py tests/test_k33_deed.py tests/test_k34c_31dec.py tests/test_k40b_31dec.py tests/test_k44c_31dec.py tests/test_k57_31dec.py tests/test_k88.py tests/test_k98.py tests/test_lessons_2jan.py tests/test_loudcover_27dec.py tests/test_movers_1jan.py tests/test_ownmoney_2jan.py tests/test_paintbuy_27dec.py tests/test_painted_attack_28dec.py tests/test_paintonly_28dec.py tests/test_papermend_1jan.py tests/test_read3_b.py tests/test_safety.py tests/test_secondshort_month_1jan.py tests/test_truecolour_1jan.py tests/test_wordsb_2jan.py  2>&1 | tail -70 | cut -c1-300"
+          - "pip install -q pytest-xdist && python -m pytest -q -x --maxfail=60 -p no:cacheprovider -n 4 tests/test_ahead_1jan.py tests/test_cover_over_k82.py tests/test_firsttry_small_1jan.py tests/test_greatdeed_1jan.py tests/test_job104_mends_b.py tests/test_job120_s2_reading.py tests/test_k18_story.py tests/test_k26_named_30dec.py tests/test_k30_faces.py tests/test_k33_r1.py tests/test_k34d_31dec.py tests/test_k42_craft_31dec.py tests/test_k44d_31dec.py tests/test_k61_31dec.py tests/test_k89.py tests/test_k99_2jan.py tests/test_life_2jan.py tests/test_m0_samples.py tests/test_nearer_1jan.py tests/test_ownred_2jan.py tests/test_paintcam_28dec.py tests/test_painted_audit_3.py tests/test_paintpage_1jan.py tests/test_part2_1jan.py tests/test_read4_31dec.py tests/test_scenemend_1jan.py tests/test_storylength_2jan.py tests/test_uneven_1jan.py  2>&1 | tail -70 | cut -c1-300"
+          - "pip install -q pytest-xdist && python -m pytest -q -x --maxfail=60 -p no:cacheprovider -n 4 tests/test_alarms_24dec.py tests/test_deedlook_1jan.py tests/test_flagged_1jan.py tests/test_greatdeeds_2jan.py tests/test_job115_ownlacks.py tests/test_job120_s2_sheet.py tests/test_k19_voice_sound.py tests/test_k26_picture.py tests/test_k30_letters.py tests/test_k33_r2.py tests/test_k35_faults.py tests/test_k42b_31dec.py tests/test_k46_hidden.py tests/test_k64_31dec.py tests/test_k92.py tests/test_kept_words_31dec.py tests/test_listener_1jan.py tests/test_madegood_30dec.py tests/test_onestart_1jan.py tests/test_paidonce_1jan.py tests/test_paintcut_28dec.py tests/test_paintedcover_27dec.py tests/test_paintplan2_28dec.py tests/test_powerword_1jan.py tests/test_realvoice_2jan.py tests/test_scenerules_1jan.py tests/test_sub_joke_116.py tests/test_walk_30dec.py  2>&1 | tail -70 | cut -c1-300"
+          - "pip install -q pytest-xdist && python -m pytest -q -x --maxfail=60 -p no:cacheprovider -n 4 tests/test_alive_asks_1jan.py tests/test_engine_home_2jan.py tests/test_flowplan_30dec.py tests/test_greatmovers_1jan.py tests/test_job115_tornalarm.py tests/test_job92_own.py tests/test_k20_picture.py tests/test_k26_words.py tests/test_k30_waits.py tests/test_k33_wears.py tests/test_k35b.py tests/test_k43_flow_31dec.py tests/test_k47_makingof.py tests/test_k83_firstgo.py tests/test_k96_a.py tests/test_killed_own_1jan.py tests/test_lock_1jan.py tests/test_marketeye_27dec.py tests/test_order10_1jan.py tests/test_paintact_28dec.py tests/test_paintdeeds_28dec.py tests/test_paintfast_28dec.py tests/test_paintplan_27dec.py tests/test_pr10_machine_time.py tests/test_recheck_e.py tests/test_second_channel_key.py tests/test_supershort_1jan.py tests/test_watchers_1jan.py  2>&1 | tail -70 | cut -c1-300"
+          - "pip install -q pytest-xdist && python -m pytest -q -x --maxfail=60 -p no:cacheprovider -n 4 tests/test_audience_1jan.py tests/test_falbill_1jan.py tests/test_freefirst_1jan.py tests/test_halfdirect_1jan.py tests/test_job115_tornbrake.py tests/test_job_imports.py tests/test_k20_second.py tests/test_k26_years.py tests/test_k30_wears.py tests/test_k34_orders.py tests/test_k38_director.py tests/test_k44_31dec.py tests/test_k49_skills.py tests/test_k86.py tests/test_k96_b.py tests/test_killed_ways_1jan.py tests/test_lookfirst_31dec.py tests/test_minimum_2jan.py tests/test_order31_31dec.py tests/test_paintalive_30dec.py tests/test_painted85_28dec.py tests/test_paintfilm_28dec.py tests/test_paintseat_29dec.py tests/test_price_2jan.py tests/test_recheck_k83.py tests/test_second_pose_2jan.py tests/test_tellkind_30dec.py tests/test_whole_road_31dec.py  2>&1 | tail -70 | cut -c1-300"
+          - "pip install -q pytest-xdist && python -m pytest -q -x --maxfail=60 -p no:cacheprovider -n 4 tests/test_beside_1jan.py tests/test_falls_2jan.py tests/test_freepics.py tests/test_handfilm_1jan.py tests/test_job118_overlap.py tests/test_jobk22_years.py tests/test_k23_second_pass.py tests/test_k27_reach.py tests/test_k31_flow.py tests/test_k34b_orders.py tests/test_k40_31dec.py tests/test_k44b_31dec.py tests/test_k52_31dec.py tests/test_k87.py tests/test_k97.py tests/test_leftover_1jan.py tests/test_lookfirst_seen_1jan.py tests/test_mix_2jan.py tests/test_ownfilm_2jan.py tests/test_paintbuy2_28dec.py tests/test_painted_add_28dec.py tests/test_paintmend_28dec.py tests/test_paintstride_28dec.py tests/test_q1_29dec.py tests/test_rehearse_22dec.py tests/test_secondshort_1jan.py tests/test_tornrow_2jan.py tests/test_wholedraw_2jan.py  2>&1 | tail -70 | cut -c1-300"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2

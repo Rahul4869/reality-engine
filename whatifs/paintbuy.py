@@ -17,7 +17,7 @@ FIGURE_KINDS = ("figure", "faces", "move", "back")   # the kinds whose fields ca
 LAYOUTS = {"row": (4, 1), "row6": (6, 1), "grid": (2, 2), "six": (3, 2), "page6": (3, 2), "page9": (3, 3)}   # (columns, rows) of a sheet's fields, by its "layout"
 REF_SENTENCE = "exactly this character, same face, armour or clothes, colours and proportions"
 STYLE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "style")      # our own picture: how people and places are drawn
-STYLE_SENTENCE = ("The FIRST attached picture is the drawing style and nothing else: the same clean ink line, the same painted colour and light, the same grown-up proportions, faces and small natural eyes, the same muted world with one warm light. "
+STYLE_SENTENCE = ("The FIRST attached picture is the drawing style and nothing else: the same bold black outline, the same flat colours with one hard-edged shadow, the same grown-up proportions, faces and eyes, the same muted world with one warm light. "
                   "Take over only how it is drawn: not its people, not their clothes, not its things, not its poses.")
 FOOD = re.compile(r"\b(?:eats?|eating|ate|bites?|chews?|food|cakes?|pies?|sauce|ketchup|jam|soup|stew|chocolate|pizza|tomato(?:es)?|berr(?:y|ies)|cherr(?:y|ies)|feast|crumbs?|burgers?|noodles|meat|bread)\b", re.I)
 FOOD_SAY = "Food on a face is a pale orange-brown smear, never red, never a drop."      # 1 Jan 2027: a red drop on a cheek was read as blood
@@ -34,7 +34,7 @@ WET = re.compile(r"\bsplash|\b(?:falls?|falling|fell|drops?|plunges?|topples?|tu
 def flow_rules(sheet, text, most):
     """The order of a flowing film's sheet as it leaves, with our rules behind it, each only while it fits in `most` letters: no picture of the order is ever shortened for one."""
     flow = isinstance(sheet, dict) and sheet.get("flow")
-    if not flow or not text: return text
+    if not flow or not text or flow == "act": return text
     say = [LEGS_SAY, SKIN_SAY] if flow == "cast" else ([SPLASH_SAY] if WET.search(text) else []) + [MIDWAY_SAY, LEGS_SAY, OWNER_SAY, SKIN_SAY]
     for line in say:
         if line not in text and len(text) + 1 + len(line) <= most: text = f"{text}\n{line}"
@@ -61,6 +61,7 @@ def _is_moment(sheet):
 
 def style_picture(sheet):
     """Our own style picture for this sheet (flow.jpg, the one look, for every sheet), or None while it is not there or its cell is off."""
+    if isinstance(sheet, dict) and sheet.get("flow") == "act": return None      # its first picture is the guide page, its second the person
     try:
         if not S("PAINT_STYLE_PICTURE_ON", bool): return None
     except Exception: return None
@@ -330,7 +331,11 @@ LARGE = {"page6": "_6", "page9": "_9", "row6": "_6"}      # the pages that only 
 
 def kind_of(sheet):
     """The kind this very sheet is bought with: a larger page, and a page of the finer level, have their own."""
-    base = _seller_kind(); s = sheet if isinstance(sheet, dict) else {}; large = LARGE.get(str(s.get("layout")), ""); fine_ = s.get("level") == "xhigh"
+    s = sheet if isinstance(sheet, dict) else {}
+    if s.get("flow") == "act":      # 2 Jan 2027: the page of somebody who acts has one painter, whatever paints the scenes
+        from whatifs import acting as AC
+        return AC.PAGE_KIND
+    base = _seller_kind(); large = LARGE.get(str(s.get("layout")), ""); fine_ = s.get("level") == "xhigh"
     if not large and not (fine_ and base == FINE_KIND): return base
     from whatifs import samplekinds as SK
     k = FINE_KIND + (large or "_4") + ("x" if fine_ else ""); return k if k in SK.KINDS else FINE_KIND + (large or "")
@@ -609,7 +614,7 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
     from whatifs import samplekinds as SAMPLE
     kind = kind_of(sheet)
     if ordered and SAMPLE.KINDS[kind]["provider"] != "google": kind = KIND      # an order out is read from the painter it went to
-    kinds = [kind] if ordered or sheet.get("layout") in LARGE else [kind, KIND if SAMPLE.KINDS[kind]["provider"] == "fal" else FINE_KIND]      # K30 M1: a seller that is down gives way to the other painter at 2K, never to 1K
+    kinds = [kind] if ordered or sheet.get("layout") in LARGE or sheet.get("flow") == "act" else [kind, KIND if SAMPLE.KINDS[kind]["provider"] == "fal" else FINE_KIND]      # K30 M1: a seller that is down gives way to the other painter at 2K, never to 1K
     if isinstance(p_obj, dict) and (p_obj.get("fine_off") or slot in (p_obj.get("fine_asked") or [])):      # the finer painter is not asked a second time by the back door
         kinds = [k for k in kinds if not k.startswith(FINE_KIND)]
     err = None; sent_words = sent_pics = None
@@ -1706,7 +1711,8 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
     kept in the store: put them in script["skins"]["used"] and skins.lay (comicstage, on the drawing
     machines) lays them in <stage>/painted, as a painted place travels."""
     look = look if look is not None else vision
-    from whatifs import sellers as SL
+    from whatifs import acting as AC, sellers as SL
+    if isinstance(sheet, dict) and sheet.get("flow") == "act": return AC.sheet_ready(fid, sheet, wd, buy, pays, paper, skip_pays, before_full, defer_retry, second, kept, tally)
     ep, sid = _ep(fid), _sid(sheet)
     kind = str(sheet.get("kind") or "") if isinstance(sheet, dict) else ""
     ground = str(sheet.get("ground") or "") if isinstance(sheet, dict) else ""
