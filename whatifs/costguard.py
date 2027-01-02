@@ -636,6 +636,9 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
             from whatifs import paintpage as PG
             n_own = FP.scenes_n(sec); pages = len(PG.sizes(n_own + FP.second_fields(n_own), PG.per())) + 2; usual = FP.pages_inr(n_own, 1.0, True)
             L.append(_step_line("painted_sheets", "painted pages: its people's page, the pages of its scenes and one mending page for the pictures that came out wrong; each looked at once; a page that is not usable whole is ordered once more, three a film at most", pages, usual / pages, "visuals", "sellers.buy+models.ask_vision", most_n=pages + 3, most_unit=unit))
+            from whatifs import acting as AC
+            if AC.on() and (k := AC.most(n_own, sec or CF.ORDER_S[1], FP.second_fields(n_own), 99)):      # 2 Jan 2027: read by code alone, no look
+                act = PB.sheet_inr({"flow": "act"}); L.append(_step_line("action_pages", "action pages: eight drawings of one person in one moment, played over the painted place (ACT_PAGES_MOST); read by code; one that is not usable is painted once more in fewer words, then over a recorded guide page", k, act, "visuals", "sellers.buy", most_n=k + 4, most_unit=act))
         else: L.append(_step_line("painted_sheets", "painted sheets: one wide picture a sheet (PAINT_SHEETS_MAX sheets a film), cut, checked and measured once and one in five again usually, a bad sheet ordered once more with its fault named then given up, all twice at most; kept sheets are never bought again", round(n_sheets * 1.2, 4), PB.sheet_inr() + STR.look_usual(), "visuals", "sellers.buy+models.ask_vision", most_n=2 * n_sheets, most_unit=unit))
     else:
         L.append(_step_line("pictures", "the pictures the film buys, the wide seller at its bound", CF.pictures_most({}) if pictures is None else int(pictures), pic, "visuals", "sellers.buy"))
