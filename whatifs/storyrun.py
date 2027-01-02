@@ -419,6 +419,12 @@ def rest(ep, need):
     ok, why = _pays(ep, need, now_utc()); have = G.trial_left_inr(making=True) if ok else None
     return (False, f"{'the trial' if ep in SH._TRIAL else 'the film'}'s own stop leaves Rs {have:.0f}") if have is not None and need > have else (ok, why)
 
+def opened_by(rec, st):
+    """How this Short opens, on its row, for what our reels teach about openings (breakout.opening_stats). Nothing but words already written."""
+    from whatifs import breakout as BR
+    rec["turns"] = BR.turns_with_open_kind(rec.get("turns"), BR.open_kind((ST.shots(st) or [{}])[0].get("start"), (ST.spoken(st) or [{}])[0]))
+
+
 def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, rehearse=False, own=0.0):
     """shorts2.run for a story, under its own ceiling (governor.film_starts). Returns its record, or {"ok": False, "skipped" or "held" ...}."""
     from whatifs import governor as G
@@ -561,6 +567,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         for s in pl["shots"]: s["had"] = ["picture"] * (s["i"] + 1 in p_) + ["clip"] * (s["i"] + 1 in c_)      # paid for by an earlier try: not counted again
         SF.counted(st, pl, wd); counted = _count_past(name, ep, taken_inr(pl["shots"]), counted)      # what is taken over counts into the ceiling, once
         rec.update(script="\n".join(u["text"] for u in units), sec=pl["seconds"], voice=VO.record(v["timeline"]))      # the words as they were spoken: a line left out for the length is no word of the film
+        opened_by(rec, st)
         if rec["ask"] == "TRUE" and st["ask_line"]["say"] not in rec["script"]: rec["ask"] = "FALSE"      # left out for the length: nobody heard it
         _line_map(rec, units, pl, ep)
         est2 = SH.est_inr(FORM, pl); ok, why = _pays(ep, est2, now) if est2 > est + 0.05 else (True, "")

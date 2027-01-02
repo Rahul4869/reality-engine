@@ -1,6 +1,6 @@
 """Breakout Protocol checks and tools: promise-paid, the aliveness (still-photo) detector, the Breakout Score and the 48-hour breakout monitor. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json, os, statistics, subprocess
+import json, os, re, statistics, subprocess
 import numpy as np
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, scrub
 
@@ -318,6 +318,91 @@ def reels_line():
         return f"OF OUR SHORTS strangers played this one most: it {best[1]}; and this one least: it {worst[1]}." if best[0] > worst[0] else ""
     except Exception as e: log(f"our best and worst Reels were not read: {scrub(str(e))[:100]}", "WARN"); return ""
 
+# ------------------------------------------------------------------ opening kinds (AG7)
+OPEN_KINDS = {"act": "openings where somebody acts", "line": "openings where somebody says something", "wonder": "openings with the impossible picture first",
+              "danger": "openings where something is about to happen to somebody", "question": "openings where the narrator asks", "telling": "openings where the narrator explains first"}
+OPEN_MIN_H, OPEN_MIN_VIEWS, OPEN_MIN_N, OPEN_DIFF, _OPEN_ERR_DAY = 48, 200, 4, 8, {}
+_RX_OPEN = (
+    ("danger", re.compile(r"(?i)\b(about to|collapses?|plunges?|cracks? open|lunges?|snaps? shut|explodes?|drowning|trapped|ambush|too late|watch out|look out|run!|threatens?|closes? in|falling toward)\b")),
+    ("wonder", re.compile(r"(?i)\b(floats?|floating|levitat\w*|hovers?|hovering|frozen in (?:mid-?air|time)|mid-?air|gravity|turns? to (?:glass|gold|dust|stone|ice|shadow)|shrinks?|shrinking|upside[- ]down|in reverse|vanish(?:es|ed|ing)?|disappears? into thin air|impossible|two moons|sky (?:cracks?|splits?|opens?)|time (?:stops?|freezes?))\b")),
+    ("act", re.compile(r"(?i)\b(runs?|ran|jumps?|jumped|leaps?|leapt|grabs?|grabbed|pulls?|pulled|pushes?|pushed|opens?|opened|slams?|slammed|throws?|threw|catches?|caught|drops?|dropped|breaks?|broke|climbs?|climbed|chases?|chased|dives?|dived|lifts?|lifted|strikes?|struck|kicks?|kicked|cuts?|cut|reaches?|reached|steps?|stepped|bolts?|sprints?|hides?|hid|swings?|swung|shoves?|shoved|rips?|ripped|locks?|locked|unlocks?|unlocked)\b")),
+    ("telling", re.compile(r"(?i)\b(because|that'?s why|that is why|the reason|this means|which means|in other words|to explain|you see,|here'?s (?:how|why)|here is (?:how|why)|most people think|the truth is|there is a rule|it all started when|basically,|simply put|scientifically|imagine a world where)\b")),
+)
+_OPEN_RX = dict(_RX_OPEN)
+
+def _warn_once(key, msg, now=None):
+    day = iso(now or now_utc())[:10]
+    if _OPEN_ERR_DAY.get(key) != day: _OPEN_ERR_DAY[key] = day; log(msg, "WARN")
+
+def open_kind(scene, sentence):
+    """Plain-code label from OPEN_KINDS from first scene and first sentence; '' when unsure."""
+    who, text = (str(sentence.get("who") or sentence.get("speaker") or ""), str(sentence.get("say") or sentence.get("line") or sentence.get("text") or "")) if isinstance(sentence, dict) else ("", str(sentence or ""))
+    text = re.split(r"(?<=[.!?])\s+", text.strip(), 1)[0].strip(); who = who.strip().lower()
+    if isinstance(scene, dict):
+        s_who = str(scene.get("who") if isinstance(scene.get("who"), str) else scene.get("speaker") or "").strip().lower()
+        pic = " ".join(str(scene.get(k) or "") for k in ("seen", "start", "act", "picture", "visual", "action") if scene.get(k))
+        d_f = bool(scene.get("danger") or scene.get("hurt") or scene.get("felt") == "suspense" or str(scene.get("tone") or "").lower() in ("panic", "urgent", "scream", "frantic", "tense"))
+        w_f = bool(scene.get("power") or scene.get("strike"))
+        a_f = bool(scene.get("deed") or scene.get("first_deed") or isinstance(scene.get("beats"), list) and any(isinstance(b, dict) and b.get("act") for b in scene["beats"]))
+    else: s_who, pic, d_f, w_f, a_f = "", str(scene or "").strip(), False, False, False
+    narr = who in ("", "narrator", "n", "voice") and s_who in ("", "narrator", "n", "voice")
+    if d_f or _OPEN_RX["danger"].search(pic) or _OPEN_RX["danger"].search(text): return "danger"
+    if (who and who not in ("narrator", "n", "voice")) or (s_who and s_who not in ("narrator", "n", "voice")) or text[:1] in ('"', "\u201c"): return "line"
+    if narr and text.endswith("?"): return "question"
+    if w_f or _OPEN_RX["wonder"].search(pic): return "wonder"
+    if a_f or _OPEN_RX["act"].search(pic): return "act"
+    return "telling" if narr and _OPEN_RX["telling"].search(text) else ""
+
+def turns_with_open_kind(turns, kind):
+    t = str(turns or "")
+    return ";".join([*(p for p in t.split(";") if p and not p.startswith("open_kind=")), f"open_kind={kind}"]) if kind in OPEN_KINDS else t
+
+def open_kind_of(row):
+    k = dict(p.split("=", 1) for p in str((row or {}).get("turns") or "").split(";") if "=" in p).get("open_kind", "").strip()
+    return k if k in OPEN_KINDS else ""
+
+def _num(v):
+    try: return float(v) if v is not None else None
+    except (TypeError, ValueError): return None
+
+def opening_stats(now=None):
+    """Per-kind median skip rate and watch share from pieces >= OPEN_MIN_H old with >= OPEN_MIN_VIEWS views."""
+    now = now or now_utc(); st = store(); sp = {str(r.get("id")): r for r in st.rows("Specials")}
+    skips, watches, all_s, all_w, total = {}, {}, [], [], 0
+    for r in st.rows("Release_Sheet"):
+        row = sp.get(str(r.get("id") or ""))
+        if r.get("platform") != "instagram" or not row or not (k := open_kind_of(row)): continue
+        t, d = parse_iso(r.get("ts") or row.get("made") or row.get("ts")), _plays(r)
+        v = _num(d.get("now") if d.get("now") is not None else d.get("48"))
+        if not t or (now - t).total_seconds() < OPEN_MIN_H * 3600 or v is None or v < OPEN_MIN_VIEWS: continue
+        sig = d.get("sig") if isinstance(d.get("sig"), dict) else {}; sr = _num(sig.get("reels_skip_rate"))
+        sec, aw = _num(row.get("sec")) or 0.0, _num(sig.get("ig_reels_avg_watch_time"))
+        wm = min(100.0, max(0.0, aw / 1000.0 / sec * 100.0)) if aw is not None and sec > 0 else None
+        if sr is None and wm is None: continue
+        total += 1
+        if sr is not None: skips.setdefault(k, []).append(sr); all_s.append(sr)
+        if wm is not None: watches.setdefault(k, []).append(wm); all_w.append(wm)
+    if all_s and statistics.median(all_s) <= 1.0: all_s = [x * 100 for x in all_s]; skips = {k: [x * 100 for x in v] for k, v in skips.items()}      # told as a share of one: Meta does not write the scale of this number
+    as_, aw_ = (statistics.median(all_s) if all_s else None), (statistics.median(all_w) if all_w else None)
+    kinds, speaking = {}, []
+    for k in sorted(set(skips) | set(watches)):
+        sk, wk = skips.get(k, []), watches.get(k, [])
+        ms, mw = (statistics.median(sk) if len(sk) >= OPEN_MIN_N else None), (statistics.median(wk) if len(wk) >= OPEN_MIN_N else None)
+        kinds[k] = {"n": max(len(sk), len(wk)), "skip": ms, "watch": mw}
+        if (ms is not None and as_ is not None and abs(ms - as_) >= OPEN_DIFF) or (mw is not None and aw_ is not None and abs(mw - aw_) >= OPEN_DIFF): speaking.append(k)
+    speaking.sort(key=lambda k: (kinds[k]["skip"] if kinds[k]["skip"] is not None else 999, k))
+    return {"total": total, "all_skip": as_, "all_watch": aw_, "kinds": kinds, "speaking": speaking}
+
+def opening_line(now=None):
+    """ONE plain line for writers; '' under threshold or on error (logged at most once a day)."""
+    try:
+        s = opening_stats(now)
+        if not s["speaking"]: return ""
+        fmt = lambda k, i: f"{OPEN_KINDS[k]} " + (f"were skipped by {round(i['skip'])} in 100 (watched {round(i['watch'])} in 100)" if i["skip"] is not None and i["watch"] is not None else f"were skipped by {round(i['skip'])} in 100" if i["skip"] is not None else f"were watched {round(i['watch'])} in 100")
+        return f"Our last {s['total']} reels: " + ", ".join(fmt(k, s["kinds"][k]) for k in s["speaking"]) + "; other kinds stay welcome."
+    except Exception as e:
+        _warn_once("opening_line", f"opening kinds were not read: {type(e).__name__}: {scrub(e)[:120]}", now); return ""
+
 def reels(now):
     """Row 49 (24 Dec 2026), 1 Jan 2027 Facebook too: the plays of our Reels, kept on their row of tab Release_Sheet (the first count after hour 24 and after hour 48, and the newest; for Instagram also "sig": reach, shares, reposts, saved,
     skip rate). One that reel_hit calls a hit starts its Short's follow-up, one a Short whatever the platform: at HIT_VIEWS as a hit on YouTube does (`hits`), at the two lower lines only inside the month (_has_place); none in a pause.
@@ -332,7 +417,7 @@ def reels(now):
         if n is None and not sig:
             if why != PUB.NOT_YET:
                 st.update_where("Release_Sheet", {"id": key, "platform": p}, {"plays": json.dumps(was | {"at": iso(now), "why": why})})
-                if p not in told: told.add(p); log(f"the plays on {REEL_NAMES[p]} are not known: {why}", "WARN")
+                if p not in told: told.add(p); _warn_once(f"reels:{p}", f"the plays on {REEL_NAMES[p]} are not known: {why}", now)
             continue
         d = _mark(was, int(n), age, now) if n is not None else was | {"at": iso(now)}
         if len(sig) > 1: d["sig"] = {k: v for k, v in sig.items() if k != "views"}

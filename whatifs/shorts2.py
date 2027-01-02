@@ -1376,6 +1376,10 @@ def _company(topic, ep, rs=None):
     def cap(x, n): x = " ".join(str(x or "").split()); return x if len(x) <= n else x[:n - 3].rstrip() + "..."
     out = []
     try:
+        from whatifs import breakout as BR
+        if ol := BR.opening_line(): out.append(ol)
+    except Exception as e: log(f"Short {ep}: opening kinds were not read for its writers ({scrub(e)[:100]})", "WARN", ep)
+    try:
         from whatifs.org import learning as LRN
         st = store(); marked = {str(r.get("yt_id") or "") for r in st.rows(LRN.MARK_TAB)} - {""}
         ys = []
