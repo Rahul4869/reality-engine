@@ -267,7 +267,7 @@ def test_a_new_unused_tab_or_uncalled_function_fails_and_a_wired_one_must_leave_
     assert T.unused(root) == (["Ghost_Tab"], ["whatifs/work.py:ghost_fn"])
     bad = T.wiring_issues(root); assert len(bad) == 2 and any(b.startswith("Ghost_Tab: this Sheet tab is used by no production code") for b in bad)
     assert any(b.startswith("whatifs/work.py:ghost_fn: this function is used by no production code") for b in bad) and len([b for b in T.issues(root) if "used by no production code" in b]) == 2
-    monkeypatch.setattr(T, "UNUSED_TABS", {"Ghost_Tab": "never built"}); monkeypatch.setattr(T, "UNWIRED_FUNCTIONS", {"whatifs/work.py:ghost_fn": "never called"}); T.reset()
+    monkeypatch.setattr(T, "UNUSED_TABS", {"Ghost_Tab": "never built"}); monkeypatch.setattr(T, "UNWIRED_FUNCTIONS", {"whatifs/work.py:ghost_fn": "never called"}); monkeypatch.setattr(T, "UNWIRED_FUNCTIONS_MAX", 1); T.reset()      # the shipped list is empty and its limit 0 since C100 (2 Jan 2027): this invented tree lists one
     assert T.wiring_issues(root) == []                                                                                  # listed with what is true: accepted
     monkeypatch.setattr(T, "UNWIRED_FUNCTIONS_MAX", 0); monkeypatch.setattr(T, "UNUSED_TABS_MAX", 0)
     assert len([b for b in T.wiring_issues(root) if "may only shrink" in b]) == 2                                       # neither list may grow
