@@ -1633,6 +1633,11 @@ def _one_model(p, lines, wd):
         else: now_ = had
     p["voice_model"] = now_
 
+def _call_most(p):
+    """The longest a voice may be with its calls in it: what its own road asks of a voice, never the room a voice that is paid and too long gets (LENGTH_OFF, LONG_MOST_S, ownshort's 2 s). No room = no call."""
+    from whatifs import ownshort as OS
+    return OS.SECONDS[1] if p.get("step") == "own" else length_of(p)[1]
+
 @_by_its_teller
 def speak(p, lines, wd, people=(), now=None, paper=None, pays=None, room=None):
     """Every line spoken by the story road's voices, a piece at a time (pieces), each piece kept at once (voice<k>) and asked for at the money stop; then joined (as setfilm.speak): {"seconds", "units", "clock"}
@@ -1719,7 +1724,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None, room=None):
         RC.speak(p, told, [lines[i] for i in runs[-1]], wd, closing, pays or _pays)
     from whatifs import calls as CALL      # 2 Jan 2027: who calls in the story calls in words of his own
     try:
-        if runs and p.get("step") != "speaking" and p.get("calls_due") and (said_ := CALL.find(lines, told, narrator(p, told))[:1 if p.get("step") == "own" else CALL.MOST]):
+        if runs and p.get("step") != "speaking" and p.get("calls_due") and (said_ := CALL.find(lines, told, narrator(p, told))[:1 if p.get("step") == "own" else CALL.MOST]) and (said_ := CALL.room(said_, at, _call_most(p))):
             def calling(ls, to):
                 used = set(cast.values()); more = {w: v if v not in used else next((x for x in (*VOICES, *CAST_MORE, *KINDS) if KINDS.get(x) == KINDS.get(v) and x not in used), v) for w, v in _cast([*lines, *ls], people, told).items() if w not in cast}
                 with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else LK.voice_pinned(p["voice_model"])):
@@ -1742,7 +1747,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None, room=None):
         except Exception as e: log(f"comic film {p['id']}: its narrator's voice stays as it was joined ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
     called = []
     if (had := CALL.kept(wd))[0]:
-        try: was = len(wave); wave, units, alone, still, called = CALL.lay(wave, units, *had, lines, rate or 48000, alone, still); at += (len(wave) - was) / (rate or 48000)
+        try: was = len(wave); wave, units, alone, still, called = CALL.lay(wave, units, *had, lines, rate or 48000, alone, still, _call_most(p)); at += (len(wave) - was) / (rate or 48000)
         except Exception as e: log(f"comic film {p['id']}: its calls found no place ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
     wave, units, cut = trim_first(wave, units, rate or 48000)      # counted on 23 films, 27 Dec 2026: the first word starts within FIRST_WORD_MAX_S at its full level; the silence before it is cut and the clock moves with it
     sf.write(os.path.join(wd, "voice.wav"), wave, rate or 48000)
