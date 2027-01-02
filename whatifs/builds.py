@@ -163,7 +163,10 @@ def _credit_room(inputs):
     if str(inputs.get("kind")) != "repair" or not (c := FIN.lane()) or G.monthly_cap_reached(maintenance=True): return 0.0
     return max(0.0, min(c["left_inr"] - S("CREDIT_FLOOR_INR", float), S("CREDIT_COVER_MONTH_MAX_INR", float) - FIN.cover()))
 
-def _is_drill(inputs): return "File most likely at fault: tools/drill.py." in str(inputs.get("spec") or "")      # the practice fault, started by hand only (tools/repair.py DRILL)
+def _is_drill(inputs):
+    """The practice fault, started by hand only."""
+    from tools.repair import DRILL
+    return f"File most likely at fault: {DRILL}." in str(inputs.get("spec") or "")
 
 def never_began(bill):
     """Did the build of this bill end without one word of its builder (its settled row says 0)? Then nothing was tried (2 Jan 2027: such a start held the same true fault back for seven days)."""

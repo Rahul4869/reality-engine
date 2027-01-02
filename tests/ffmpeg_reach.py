@@ -5,7 +5,8 @@ import ast, collections, functools, glob, os, re
 import yaml
 
 # reached on purpose, and the function itself asks for ffmpeg before it asks anything else
-GUARDED = {"whatifs.baitclip:tick": "28 Dec 2026: cell BAIT_CLIP_ON (ships FALSE): on a machine without ffmpeg no clip is cut; before the cell is TRUE it needs a job that installs it",
+GUARDED = {"whatifs.carousel:story_tick": "2 Jan 2027: the slides of a picture post are cut only where ffmpeg is; elsewhere judgejob.start sends for the job that has it (carousel.make_owed)",
+           "whatifs.baitclip:tick": "28 Dec 2026: cell BAIT_CLIP_ON (ships FALSE): on a machine without ffmpeg no clip is cut; before the cell is TRUE it needs a job that installs it",
            "whatifs.lastday:_appeal_link": "27 Dec 2026: the appeal film is started only where ffmpeg is; elsewhere nothing is bought and the card says none could be made yet",
            "whatifs.judgejob:tick": "PR 0: on a machine without ffmpeg a film that waits for its looks is only stamped; judgejob.start sends for a job that has it"}
 # reached today without ffmpeg - each told in PR 0's text with its next writer; the list only shrinks

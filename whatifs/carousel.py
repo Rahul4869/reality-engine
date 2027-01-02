@@ -145,22 +145,39 @@ def story_make(row):
         return False
 
 
+def _films(now):
+    from whatifs import shown as SHOWN
+    return {str(r.get("id")): (r, t) for r, t in SHOWN.long_films(now)}
+
+def _own_day(rows, now):
+    """Has no film had its picture post within the last 20 hours?"""
+    return not any((now - t).total_seconds() < 20 * 3600 for r in rows if r.get("status") == "POSTED" and (t := parse_iso(r.get("ts"))))
+
+def owed(now=None):
+    """The newest public film whose slides are due and not made yet (its row), or None. Pays nothing, makes nothing."""
+    from whatifs import publish as PUB
+    if not S("PICTURE_POSTS_ON", bool) or not PUB.meta_ready(): return None
+    now = now or now_utc(); rows = store().rows("Carousels"); films = _films(now); have = {str(r.get("episode_id") or "").split("|")[0] for r in rows}
+    if not _own_day(rows, now) or any(r.get("status") == "READY" and str(r.get("episode_id") or "").split("|")[0] in films for r in rows): return None
+    return next((r for fid, (r, t) in films.items() if fid not in have and 24 * 3600 <= (now - t).total_seconds() <= STORY_DAYS * 86400 and str(r.get("file") or "")), None)      # newest first
+
+def make_owed(now=None):
+    """In a job that has ffmpeg (cli: special --kind judge): the slides that are due are cut; the tick posts them. Never raises. True = made."""
+    from whatifs import judgejob as JJ
+    try: r = owed(now) if JJ.can_look() else None; return bool(r and story_make(r))
+    except Exception as e: log(f"picture post: not made in this job: {scrub(e)[:160]}", "WARN"); return False
+
 def story_tick(now=None):
     """Every tick: at most one film's picture post a day, of the newest public film that has none, from the day after it went public on. Returns the film's id, else None."""
-    from whatifs import publish as PUB, shown as SHOWN, publicdoor as DOOR
+    from whatifs import publish as PUB, publicdoor as DOOR, judgejob as JJ
     if not S("PICTURE_POSTS_ON", bool) or not PUB.meta_ready(): return None
-    now = now or now_utc(); rows = store().rows("Carousels")
-    films = {str(r.get("id")): (r, t) for r, t in SHOWN.long_films(now)}
+    now = now or now_utc(); rows = store().rows("Carousels"); films = _films(now)
     ready = [r for r in rows if r.get("status") == "READY" and str(r.get("episode_id") or "").split("|")[0] in films]      # a story film's rows alone, and only while it is public
-    sent = [t for r in rows if r.get("status") == "POSTED" and (t := parse_iso(r.get("ts")))]
-    if any((now - t).total_seconds() < 20 * 3600 for t in sent): return None      # its own day
+    if not _own_day(rows, now): return None      # its own day
     if not ready:
-        have = {str(r.get("episode_id") or "").split("|")[0] for r in rows}
-        for fid, (r, t) in films.items():      # newest first
-            if fid in have or not 24 * 3600 <= (now - t).total_seconds() <= STORY_DAYS * 86400 or not str(r.get("file") or ""): continue
-            if not story_make(r): return None
-            ready = [x for x in store().rows("Carousels") if x.get("status") == "READY" and str(x.get("episode_id")).split("|")[0] == fid]
-            break
+        if not JJ.can_look() or not (r := owed(now)): return None      # the tick's machine has no ffmpeg to cut the slides with: judgejob.start sends for the job that has it (make_owed), a try here would only write FAILED
+        if not story_make(r): return None
+        ready = [x for x in store().rows("Carousels") if x.get("status") == "READY" and str(x.get("episode_id")).split("|")[0] == str(r.get("id"))]
     if not ready: return None
     fid = str(ready[0]["episode_id"]).split("|")[0]
     ok, why = DOOR.may_go_public(fid, "R11", None, "bait", now)      # the publish door's question for a post that leads to a long film: that film is public, not refused, no sample

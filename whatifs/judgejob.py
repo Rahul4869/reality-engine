@@ -10,15 +10,16 @@ LEFT_MIN = 15            # minutes the making job must still have: a Short's loo
 STARTS = 8               # the jobs one film gets, 1, 2, 4, 8, 16, 24, 24 hours apart; after them its days count again and the door's own end takes it
 TRY_GAP_H = 6            # after a paid try that ended void: one outage of the looks' service never spends all three (as shorts2.RELOOK_GAP_H)
 JUST_SENT_MIN = 50       # a job of that workflow started this recently may not stand in GitHub's list yet
+PICS = "picture_job"     # the same for a public film whose picture post waits for its slides (carousel.owed)
 ASKED = "judge_job"      # the door's ledger (stage public_door): one row a film, {"n": jobs started for it, "at": the last}
 
 
 def can_look(): return bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
 
 
-def _asked(fid):
+def _asked(fid, what=None):
     from whatifs import publicdoor as DOOR
-    rs = DOOR._rows(fid, ASKED); ev = DOOR._ev(rs[-1]) if rs else {}
+    rs = DOOR._rows(fid, what or ASKED); ev = DOOR._ev(rs[-1]) if rs else {}
     return int(ev.get("n") or 0), parse_iso(ev.get("at") or "")
 
 
@@ -70,7 +71,10 @@ def start(now=None):
     from whatifs import smallproof as SMP, judgenext as JN
     proof = SMP.due(now)                                                  # row 25: a judge's model was retired - the same job proves the new one first
     nxt = JN.due(now)                                                     # JOB 66 part 2: the next model of a judge is owed its look (a month; a week near a known end)
-    if not due and not proof and not nxt: return False
+    from whatifs import carousel as CAR
+    pic = str((CAR.owed(now) or {}).get("id") or ""); n, last = _asked(pic, PICS) if pic else (0, None)
+    if pic and (n >= STARTS or last and now - last < dt.timedelta(hours=min(24, 2 ** max(0, n - 1)))): pic = ""      # the slides of a picture post: cut in that job too
+    if not due and not proof and not nxt and not pic: return False
     for cell in ("SHORTS_LAST_DISPATCH", "CASEFILES_LAST_DISPATCH", "COMPILATION_LAST_DISPATCH", "SET_LAST_DISPATCH"):
         t = parse_iso(S(cell))
         if t and now - t < dt.timedelta(minutes=JUST_SENT_MIN): return False
@@ -79,5 +83,6 @@ def start(now=None):
     if not BLD.dispatch("special.yml", {"kind": KIND}): return False
     if proof: set_setting("SMALL_PROOF_AT", proof)
     if nxt: JN.started(now)
+    if pic: DOOR._keep(pic, PICS, {"n": n + 1, "at": iso(now)})
     for fid in films: DOOR._keep(fid, ASKED, {"n": _asked(fid)[0] + 1, "at": iso(now)})
     return True

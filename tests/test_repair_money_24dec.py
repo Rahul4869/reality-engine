@@ -62,9 +62,14 @@ def test_an_open_free_credit_pays_every_repair_and_none_of_the_months_two(tight,
     assert BLD.repair_shut(False)[0] == "" or "money" not in BLD.repair_shut(False)[0]
     assert not BLD.request_build(PLAIN, "feature")      # an order that is no repair keeps its door
 
-@pytest.mark.parametrize("left, cover", [(None, 0.0), (0.0, 0.0), (5.0, 0.0), (5000.0, 10 ** 6)])
-def test_a_closed_an_empty_or_a_fully_used_credit_changes_nothing(tight, monkeypatch, left, cover):
+@pytest.mark.parametrize("left, cover", [(None, 0.0), (0.0, 0.0), (5.0, 0.0)])
+def test_a_closed_or_an_empty_credit_changes_nothing(tight, monkeypatch, left, cover):
     _line(monkeypatch, left, cover); assert not BLD.request_build(PLAIN, "repair") and tight == [] and len(_rows("build_wait")) == 1
+
+def test_past_what_the_credit_may_cover_this_month_it_gives_no_room(monkeypatch):
+    most = core.S("CREDIT_COVER_MONTH_MAX_INR", float); monkeypatch.setattr("whatifs.governor.monthly_cap_reached", lambda **k: False)
+    _line(monkeypatch, 5000.0, most); assert BLD._credit_room({"kind": "repair"}) == 0
+    _line(monkeypatch, 5000.0, most - 100); assert BLD._credit_room({"kind": "repair"}) == 100 and BLD._credit_room({"kind": "feature"}) == 0
 
 def test_a_build_on_the_credit_may_not_run_past_what_the_credit_holds(tight, monkeypatch):
     left = BLD.est_inr() + 1; _line(monkeypatch, left); assert BLD.request_build(PLAIN, "repair") and 0 < float(tight[0][1]["inputs"]["max_usd"]) * core.S("USD_INR", float) <= left

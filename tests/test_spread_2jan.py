@@ -86,8 +86,11 @@ def test_a_public_film_gets_one_picture_post_a_day(setting, monkeypatch):
 
     def make(row):
         core.store().append("Carousels", [{"ts": core.iso(), "episode_id": k, "files": "a,b,c,d", "caption": "q?", "status": "READY", "ig_id": ""} for k in (row["id"], row["id"] + "|fb")]); return True
-    monkeypatch.setattr(CA, "story_make", make)
+    monkeypatch.setattr(CA, "story_make", make); from whatifs import judgejob as JJ
+    monkeypatch.setattr(JJ, "can_look", lambda: False); assert CA.story_tick() is None and not core.store().rows("Carousels") and CA.owed()["id"] == "LF2" and not CA.make_owed()      # the tick's machine has no ffmpeg: no try, no FAILED row
+    monkeypatch.setattr(JJ, "can_look", lambda: True); assert CA.make_owed() and CA.owed() is None; monkeypatch.setattr(JJ, "can_look", lambda: False)
     assert CA.story_tick() == "LF2"
+    monkeypatch.setattr(JJ, "can_look", lambda: True)
     st = {r["episode_id"]: r["status"] for r in core.store().rows("Carousels")}
     assert st == {"LF2": "POSTED", "LF2|fb": "POSTED"}
     assert CA.story_tick() is None                                                          # its own day
@@ -165,3 +168,14 @@ def test_demand_and_the_newest_hit_lift_an_idea(setting):
     CI.rank_up(kept, [{"hit": "v9", "views": 5e6}], lambda q: [2_000_000] if q == "wanted" else [10])
     best = {i["title"]: i["best"] for i in kept}
     assert best == {"plain": 7.0, "wanted": 8.0, "proven": 7.5}
+
+
+def test_the_tick_sends_for_the_job_that_cuts_the_slides_and_not_every_hour(setting, monkeypatch):
+    """2 Jan 2027: the slides were cut by the tick, whose machine has no ffmpeg: every film got one FAILED row and no picture post, for ever."""
+    import datetime as dt
+    from whatifs import builds as BLD, judgejob as JJ, judgenext as JN, manage as MG, shown as SHOWN, smallproof as SMP
+    _public_film(setting); sent = []; now = core.now_utc()
+    monkeypatch.setattr(SHOWN, "public_hours", lambda rows, now: {r["id"]: core.parse_iso(r["ts"]) for r in rows}); monkeypatch.setattr(JJ, "can_look", lambda: False); monkeypatch.setattr(JJ, "open_films", lambda: [])
+    monkeypatch.setattr(SMP, "due", lambda now: ""); monkeypatch.setattr(JN, "due", lambda now: None); monkeypatch.setattr(MG, "paused", lambda *a: False); monkeypatch.setattr(MG, "_gh", lambda *a, **k: {"workflow_runs": []}); monkeypatch.setattr(BLD, "dispatch", lambda w, i: sent.append((w, i)) or True)
+    assert JJ.start(now) and sent == [("special.yml", {"kind": JJ.KIND})] and not JJ.start(now + dt.timedelta(minutes=30)) and JJ.start(now + dt.timedelta(minutes=70)) and not JJ.start(now + dt.timedelta(minutes=150))
+    setting("PICTURE_POSTS_ON", "FALSE"); assert not JJ.start(now + dt.timedelta(hours=9)) and len(sent) == 2
