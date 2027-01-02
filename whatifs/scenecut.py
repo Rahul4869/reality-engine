@@ -1522,15 +1522,18 @@ def painted_cut(script, voice, c, folder=None):
 def cut_sound(src, parts, out, loud=False, slap=False):
     """The named pieces of a recording, one after another, each filled with silence to its length; a short fade at every seam.
     counted on 23 films, 27 Dec 2026: `slap` no longer lays a made-up slap at t=0 (the first piece already begins at the first word, at its full level); loud = brought to the Shorts' loudness (SHORT_LUFS)."""
-    f = []
-    for k, (x, y, n) in enumerate(parts):
-        if y <= x:
+    f = []; files = []
+    for k, part in enumerate(parts):
+        (x, y, n), own = part, getattr(part, "own", {}).get(os.path.basename(str(src)))
+        if own:      # a line the film does not hold (reelclose): its own file
+            files += ["-i", own]; f.append(f"[{len(files) // 2}:a]aresample=48000,aformat=channel_layouts=mono,asetpts=PTS-STARTPTS,apad=whole_dur={n:.4f},atrim=0:{n:.4f}[a{k}]")
+        elif y <= x:
             f.append(f"anullsrc=r=48000:cl=mono,atrim=0:{n:.4f},asetpts=PTS-STARTPTS[a{k}]")
         else:
             f.append(f"[0:a]atrim={x:.4f}:{y:.4f},asetpts=PTS-STARTPTS,afade=t=in:d=0.02,afade=t=out:st={max(0.0, y - x - 0.06):.4f}:d=0.06,apad=whole_dur={n:.4f},atrim=0:{n:.4f}[a{k}]")
     f.append("".join(f"[a{k}]" for k in range(len(parts))) + f"concat=n={len(parts)}:v=0:a=1,aresample=48000[out]")
     raw = out + ".raw.wav" if loud else out
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-filter_complex", ";".join(f), "-map", "[out]", raw], check=True, timeout=600)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, *files, "-filter_complex", ";".join(f), "-map", "[out]", raw], check=True, timeout=600)
     if loud:
         lufs = S("SHORT_LUFS", float) or -14.0
         tp = S("SHORT_TRUE_PEAK_DB", float) or -1.5
@@ -2699,6 +2702,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     from whatifs import scenemend as MEND
     from whatifs import firsttry as FT
     said = units(script, voice, p); said = MEND.captions_anew(said) if p.get("anew") or FT.taught("captions") else said; parts = pieces(voice, p); total = sum(n for _a, _b, n in parts); lead = 0.0
+    from whatifs import reelclose as CLOSE; silent, said, parts, total = CLOSE.lay(lid, p, script, voice, wd, src, silent, said, parts, total)      # 2 Jan 2027: a planned reel ends on the line that closes it
     mix = cut_sound(os.path.join(src, "film.mp4"), parts, os.path.join(wd, "mix.wav"), loud=True)
     voices = cut_sound(os.path.join(src, "voice.wav"), parts, os.path.join(wd, "voice.wav"))
     if (early := hush(mix)):      # JOB 119 (1): as a phone plays it; a hush at the front is cut before anything is timed on the file: the teaser, the captions and the cover stand on the shorter one

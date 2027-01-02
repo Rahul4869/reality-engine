@@ -189,7 +189,7 @@ def again(rec, why, ev=None):
     if bad or lost or SC._shape(out) != f"{SC.SIZE[0]},{SC.SIZE[1]}": return nothing(f"the mended file is not whole ({bad or ('lines ' + str(lost) + ' are not heard' if lost else 'not upright')})")
     new = {k: x for k, x in SH._keep_master(ep, out, None, now_utc()).items() if k in ("file", "sha")}
     if "file" not in new: return nothing("Drive took no copy of the mended file")
-    RMK.note(ep, "; ".join(did)); SH._put({"id": ep, "sec": round(secs(voice, q) + FT.extra(q), 2), "script": text, "line_map": SC._line_map(said), "turns": FT.turns_again(rec.get("turns"), q), **new}); STR._card_shows(ep, rec.get("file"), new["file"])
+    RMK.note(ep, "; ".join(did)); SH._put({"id": ep, "sec": round(secs(voice, q) + float(q.get("close_s") or 0) + FT.extra(q), 2), "script": text, "line_map": SC._line_map(said), "turns": FT.turns_again(rec.get("turns"), q), **new}); STR._card_shows(ep, rec.get("file"), new["file"])
     log(f"Short {ep}: {'; '.join(did)}; the film judge looks once more", "INFO", ep)
     return out
 

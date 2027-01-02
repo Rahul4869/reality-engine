@@ -1626,9 +1626,10 @@ def _one_model(p, lines, wd):
         if FMD.voice_gone(had) and not all(os.path.exists(os.path.join(wd, f"voice{k}.json")) for k in range(n)):
             log(f"comic film {p['id']}: the model that spoke its first pieces was ended: it is spoken anew, whole, by the second", "WARN", p["id"])
             for what in SF._rows(p):
-                if re.fullmatch(r"voice\d+", what): SPL._row(SF.MADE, f"{p['id']}|{what}", short_id="")
+                if re.fullmatch(r"voice(\d+|_reels)", what): SPL._row(SF.MADE, f"{p['id']}|{what}", short_id="")
             for name in os.listdir(wd):
-                if re.fullmatch(r"voice\d+\.(json|wav)", name): os.remove(os.path.join(wd, name))
+                if re.fullmatch(r"voice(\d+|_reels)\.(json|wav)", name): os.remove(os.path.join(wd, name))
+            p.pop("reels_asked", None)
         else: now_ = had
     p["voice_model"] = now_
 
@@ -1639,7 +1640,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None, room=None):
     import numpy as np, soundfile as sf
     from whatifs import looks as LK, steward as STW, storymix as MX, storyvoice as SV, voice as V
     _one_model(p, lines, wd)
-    if not os.path.exists(os.path.join(wd, "voice0.json")): p["hero_new"] = 1; p["ear_due"] = 1; p["uneven"] = int(BR.uneven())      # a film with paid voices from before the ear keeps them unheard; one film, one reading: the pieces already paid and the rest
+    if not os.path.exists(os.path.join(wd, "voice0.json")): p["hero_new"] = 1; p["ear_due"] = 1; p["reels_due"] = 1; p["uneven"] = int(BR.uneven())      # a film with paid voices from before the ear keeps them unheard; one film, one reading: the pieces already paid and the rest
     breath = None
     if os.path.exists(os.path.join(wd, "voice0.json")):      # the pieces already paid stay as they were cut
         with open(os.path.join(wd, "voice0.json"), encoding="utf-8") as f: breath = bool(json.load(f).get("breath"))
@@ -1709,6 +1710,13 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None, room=None):
                           "words": [{"w": w["w"], "s": round(w["s"] + a, 3), "e": round(w["e"] + a, 3)} for w in u["words"]], **({"take": f"{k}.{u['passage']}"} if "passage" in u else {}), **({"lands": True} if u.get("lands") else {})})
             for q in after(i): hush(q, laid[q])
         at = round(at + v["seconds"] + put, 3)
+    if runs and p.get("step") != "speaking":      # 2 Jan 2027: the lines that close its planned reels, one more piece of this sitting and no part of the film
+        from whatifs import reelclose as RC
+        def closing(ls, to):
+            marks = SV.last_marks(dict(_story([lines[i] for i in runs[-1]], people, cast, paper), power=swag, uneven=True, first=len(runs) == 1, before=before, **hum)) if p.get("uneven") else ()
+            with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else LK.voice_pinned(p["voice_model"])):
+                return SV.speak(dict(_story(ls, people, cast, paper, p.get("lift"), p.get("kid")), power=swag, **hum, uneven=bool(p.get("uneven")), first=False, before=marks, room=room or (lambda n: _fits(p, n, "voice"))), p["id"], os.path.join(wd, to))
+        RC.speak(p, told, [lines[i] for i in runs[-1]], wd, closing, pays or _pays)
     if lead: waves.insert(0, np.zeros(int(round(lead * (rate or 48000))), np.float32))
     wave = np.concatenate(waves) if waves else np.zeros(1, np.float32)
     units = heard(units, wave, rate or 48000); wave = _level_join(wave, units, lines, rate or 48000)      # the words as heard, then one level a speaker: both before the clock (and the captions from it) is made
@@ -3564,12 +3572,12 @@ def _length(p, v, wd):
     if p.get("desk"): p["far_off"] = 1; raise Waits(why)      # the desk's words are not told anew by us, and no later job takes them on
     if p.get("retold") or not _retell_fits(p): p["unfit"] = 1; raise GiveWay(why)
     p.update(retold=1, ahead=True, half_only=True, step="script"); p["plan"] = dict(p["plan"], length_note=f"Your last telling of this ran {sec:.0f} s spoken aloud and the film holds {lo:.0f} to {hi:.0f} s: tell it {'longer, with more of its deeds' if sec < lo else 'shorter, leaving out whole deeds'}.")
-    for k in ("seconds", "stock"): p.pop(k, None)
+    for k in ("seconds", "stock", "reels_asked", "reels_due"): p.pop(k, None)
     for what in SF._rows(p):      # the old writing and voices are no longer this film's: the next job makes both anew
-        if re.fullmatch(r"write|script|voice\d*", what): SPL._row(SF.MADE, f"{p['id']}|{what}", short_id="")
+        if re.fullmatch(r"write|script|voice(\d*|_reels)", what): SPL._row(SF.MADE, f"{p['id']}|{what}", short_id="")
     shutil.rmtree(os.path.join(wd, "write"), ignore_errors=True)
     for n in os.listdir(wd):
-        if re.fullmatch(r"script\.json|voice\d*\.(json|wav)", n): os.remove(os.path.join(wd, n))
+        if re.fullmatch(r"script\.json|voice(\d*|_reels)\.(json|wav)", n): os.remove(os.path.join(wd, n))
     _keep(p); raise Waits(f"{why}; the telling is mended")
 
 def _void_rest(p, count):
