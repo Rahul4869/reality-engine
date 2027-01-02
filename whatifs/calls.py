@@ -13,7 +13,9 @@ TAIL_S = 0.55                             # the room that answers it rings so lo
 ECHOES = ((.085, .30, 2200), (.19, .20, 1700), (.34, .12, 1200))      # (seconds later, how loud, nothing above so many Hz): far off, as the sample had it; no band filter on the call itself, it made it thin
 UNDER_DB, QUIET_DB, LOUDER_DB = 3.0, 5.0, 3.0      # so far under the narrator's own level; wind and music step back so much under it; the one mix more where nobody hears its words
 SHUT = 0.12                               # a mouth at rest (paintfilm.mouth_factor)
+BROKEN = "a call is {\"who\", \"say\"}: a name and two to four words that end there"
 ASK = "Where the narrator tells that somebody shouts to be heard and no quoted line says it, that line has \"call\": {\"who\": the name, \"say\": 2 to 4 words of it}; three in a film at most, mostly none.\n"      # into the order that divides the told story (telling.DIVIDE)
+ASK_OWN = ' Only where the narrator tells that somebody shouts to be heard and no line says it, that line also has "call": {"who": the name, "say": 2 to 4 words of it}; one a story at most, mostly none.'      # into the order of our own short stories (ownshort.WRITE)
 
 
 def _t(x): return " ".join(str(x or "").split())
@@ -36,22 +38,44 @@ def read(v):
     return {"who": _t(v.get("who"))[:60], "say": said} if isinstance(v, dict) and _t(v.get("who")) and (said := words(v.get("say") or v.get("words"))) else None
 
 
-def find(lines, paper, narrator=""):
-    """[{"line", "who", "say"}] of the film's calls, MOST at most, by the paper's own field "call" on a narrator's line. Never words the narrator says himself there, in the line before or in the next (they would be heard twice),
-    never the one who tells (his voice is the narrator's), a beast, a crowd or somebody the paper does not know."""
+def _bare(x): return " " + " ".join(re.findall(r"[a-z0-9']+", _low(x).replace("\u2019", "'"))) + " "
+
+
+def _folk(lines, paper, narrator=""):
+    """{name: (his name as the paper has it, why he has no voice for a call, "" = he has one)}, "hero" = the first. Never the one who tells (his voice is the narrator's), a beast or a crowd."""
     from whatifs import comicfilm as CF, flowplan as FP
+    raw = [q for q in paper.get("people") or [] if isinstance(q, dict) and _t(q.get("name"))]; out = {}
+    for c in CF.paper_people(paper, lines, narrator):
+        n = _low(c["name"]); q = next((q for q in raw if _low(q["name"]) == n), {}); told = [n, _t(q.get("looks")), _t(q.get("called"))]
+        none = FP.CROWD.search(n) or FP.OTHERS_VOICE.search(n.replace(" ", "_")) and not c["child"] or any(t and FP.creature(t) for t in told)
+        out[n] = (c["name"], "the one who tells has the narrator's voice" if c["i"] else "a beast, a crowd or a thing calls in no words" if none else "")
+    if raw: out["hero"] = out["the hero"] = out[_low(raw[0]["name"])]
+    return out
+
+
+def fault(lines, i, folk):
+    """Why the call on line i is none, "" = it is one. Never words the narrator says himself there, in the line before or in the next: they would be heard twice."""
+    from whatifs import comicfilm as CF
+    l = lines[i]; got = read(l.get("call"))
+    if not got: return BROKEN
+    if _low(l.get("who")) not in ("", "narrator") or CF.silence(l) is not None: return "the line is not the narrator's: who calls there speaks himself"
+    if _low(got["who"]) not in folk: return "nobody of this film has the caller's name"
+    if why := folk[_low(got["who"])][1]: return why
+    near = _bare(" ".join(str(q.get("say") or "") for q in lines[max(0, i - 1):i + 2] if isinstance(q, dict))); w = _bare(got["say"]).split()
+    return "a line there says the same words: they would be heard twice" if _bare(" ".join(w[:1] if len(set(w)) == 1 else w)) in near else ""
+
+
+def find(lines, paper, narrator="", most=MOST):
+    """[{"line", "who", "say"}] of the film's calls, MOST at most, by the paper's own field "call" on a narrator's line (fault)."""
     if not isinstance(paper, dict) or not any(isinstance(l, dict) and l.get("call") for l in lines or ()): return []
-    raw = [q for q in paper.get("people") or [] if isinstance(q, dict) and _t(q.get("name"))]; folk = {_low(c["name"]): c for c in CF.paper_people(paper, lines, narrator)}; out = []
-    def no_voice(n):
-        q = next((q for q in raw if _low(q["name"]) == n), {}); told = [n, _t(q.get("looks")), _t(q.get("called"))]
-        return bool(folk[n]["i"] or FP.CROWD.search(n) or FP.OTHERS_VOICE.search(n.replace(" ", "_")) and not folk[n]["child"] or any(t and FP.creature(t) for t in told))
-    bare = lambda x: " " + " ".join(re.findall(r"[a-z0-9']+", _low(x).replace("\u2019", "'"))) + " "
-    for i, l in enumerate(lines):
-        if not isinstance(l, dict) or _low(l.get("who")) not in ("", "narrator") or CF.silence(l) is not None or not (got := read(l.get("call"))): continue
-        who = _low(raw[0]["name"]) if raw and _low(got["who"]) in ("hero", "the hero") else _low(got["who"]); near = bare(" ".join(str(q.get("say") or "") for q in lines[max(0, i - 1):i + 2] if isinstance(q, dict))); w = bare(got["say"]).split()
-        if who not in folk or no_voice(who) or bare(" ".join(w[:1] if len(set(w)) == 1 else w)) in near: continue
-        out.append({"line": i, "who": folk[who]["name"], "say": got["say"]})
-    return out[:MOST]
+    folk = _folk(lines, paper, narrator); got = [(i, read(l["call"])) for i, l in enumerate(lines) if isinstance(l, dict) and l.get("call") and not fault(lines, i, folk)]
+    return [{"line": i, "who": folk[_low(c["who"])][0], "say": c["say"]} for i, c in got][:most]
+
+
+def laid(lines, paper, asked, narrator=""):
+    """{line: why} of the calls the desk lays on these lines (papermend) that no film would hold."""
+    folk = _folk(lines, paper, narrator); out = {i: why for i in asked if (why := fault(lines, i, folk))}
+    return out or ({asked[-1]: "the film has three calls already, and more it does not hold"} if len(find(lines, paper, narrator, None)) > MOST and asked else {})
 
 
 def room(calls, have, most):
