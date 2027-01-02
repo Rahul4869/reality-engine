@@ -73,7 +73,7 @@ def ask(monkeypatch, tmp_path):
 
 
 def test_the_call_is_asked_once_shouted_by_the_caller_and_kept(ask):
-    p = {"id": "E1", "calls_due": 1}; asked, (got, x, r) = ask(p); assert [(l["say"], l["who"], l["tone"]) for l in asked[0]] == [("OVER HERE!", "Odd", CALL.TONE)] and SV.TOLD[CALL.TONE] == "[shouting]" and p["calls_asked"] == 1
+    p = {"id": "E1", "calls_due": 1}; asked, (got, x, r) = ask(p); assert [(l["say"], l["who"], l["tone"]) for l in asked[0]] == [("OVER HERE!", "Odd", CALL.TONE)] and SV.TOLD[CALL.TONE] == "[excited]" and p["calls_asked"] == 1
     assert [w for w, *_t in got[0]["words"]] == ["Over", "here!"] and got[0]["secs"] == pytest.approx(.8, abs=.06) and len(x) / r == pytest.approx(got[0]["secs"], abs=.01)
     assert ask(p)[0] == [] and ask({"id": "E2"}, sub="old")[0] == []      # kept; and a film voiced before this was live buys nothing
 
