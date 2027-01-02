@@ -1,0 +1,45 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "python trial/spots.py whatifs/stage3d/lists.json ; node whatifs/stage3d/draw.mjs out=w scene=player paper=trial/cam_doorB.json words=trial/cam_words.json at=1,11,21,31,41,51,61,71,81,91,101,111,121,131,141,151,161,171,181,191,201,211,221,231 procs=2 talk=1 limit=900 w=1280 h=720 up=0 | tail -30 ; python -c \"import glob,subprocess as s;s.run(['python','trial/sheet.py','out/doorB_wide.jpg','4','480',*sorted(glob.glob('w/f*.jpg'))])\""
+          - "python trial/spots.py whatifs/stage3d/lists.json ; node whatifs/stage3d/draw.mjs out=w scene=player paper=trial/cam_doorB.json words=trial/cam_words.json at=1,13,25,37,49,61,73,85,97,109,121,133,145,157,169,181,193,205,217,229 procs=2 talk=1 limit=900 w=720 h=1280 up=1 | tail -30 ; python -c \"import glob,subprocess as s;s.run(['python','trial/sheet.py','out/doorB_up.jpg','5','300',*sorted(glob.glob('w/f*.jpg'))])\""
+          - "python trial/spots.py whatifs/stage3d/lists.json ; node whatifs/stage3d/draw.mjs out=w scene=player paper=trial/cam_tour.json words=trial/cam_words_tour.json at=1,23,45,67,89,111,133,155,177,199,221,243,265,287,309,331,353,375,397,419,441,463,485,507,529,551,573,595,617 procs=2 talk=1 limit=900 w=1280 h=720 up=0 | tail -30 ; python -c \"import glob,subprocess as s;s.run(['python','trial/sheet.py','out/tour_wide.jpg','4','480',*sorted(glob.glob('w/f*.jpg'))])\""
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2

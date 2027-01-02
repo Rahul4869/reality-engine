@@ -16,11 +16,15 @@ export const poly = (x, y, P) => { let d = 1e9, s = 1; for (let i = 0, j = P.len
 export const rng = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 // f(x,y,z) -> distance. bb = [x0,y0,z0,x1,y1,z1]. h = grid step. o: col (rgb 0..1 or function), kind, weights(x,y,z) -> [[bone,weight],...], line (ink width factor), ao (reach in m), proj (steps onto the surface)
+// how fine bodies are cut: k times rougher, big pieces at least b, small ones at least s (crowds)
+export const QUAL = { k: 1, b: 0, s: 0, fast: 0 }; // fast: the surface is found with half the questions (people from words; the older figures keep the slow way, so they stay the same to the last number)
 export function mesh(f, bb, h, o = {}) {
+  if (QUAL.k !== 1) { const big = h > .009; h = Math.max(h * QUAL.k, big ? QUAL.b : QUAL.s); bb = bb.map((v, i) => v + (i < 3 ? -h : h)); }
   const nx = Math.ceil((bb[3] - bb[0]) / h) + 1, ny = Math.ceil((bb[4] - bb[1]) / h) + 1, nz = Math.ceil((bb[5] - bb[2]) / h) + 1, S = 5, G = new Float32Array(nx * ny * nz).fill(1), id = (i, j, k) => i + nx * (j + ny * k), live = [];
   const R = S * h * 0.5 * 1.7321 * 1.5 + h;
   for (let k = 0; k < nz; k += S) for (let j = 0; j < ny; j += S) for (let i = 0; i < nx; i += S) {
     const c = f(bb[0] + (i + S / 2) * h, bb[1] + (j + S / 2) * h, bb[2] + (k + S / 2) * h), near = Math.abs(c) < R; if (near) live.push([i, j, k]);
+    if (QUAL.fast && near) { const e1 = Math.min(i + S, nx); for (let c3 = k; c3 < Math.min(k + S, nz); c3++) for (let c2 = j; c2 < Math.min(j + S, ny); c2++) { let v = 0, sk = 0; for (let c1 = i; c1 < e1; c1++) { if (sk > 0) sk--; else { v = f(bb[0] + c1 * h, bb[1] + c2 * h, bb[2] + c3 * h); sk = Math.floor(Math.abs(v) / (h * 1.4)) - 1; } G[id(c1, c2, c3)] = v; } } continue; } // what is far from the surface is not asked again
     for (let c3 = k; c3 < Math.min(k + S, nz); c3++) for (let c2 = j; c2 < Math.min(j + S, ny); c2++) for (let c1 = i; c1 < Math.min(i + S, nx); c1++) G[id(c1, c2, c3)] = near ? f(bb[0] + c1 * h, bb[1] + c2 * h, bb[2] + c3 * h) : c;
   }
   const V = new Int32Array(nx * ny * nz).fill(-1), P = [], I = [];
@@ -34,12 +38,13 @@ export function mesh(f, bb, h, o = {}) {
     if (q - nx - nx * ny >= 0 && a !== G[q + 1] < 0) quad(V[q - nx - nx * ny], V[q - nx * ny], V[q], V[q - nx], !a);
     if (q - 1 - nx * ny >= 0 && a !== G[q + nx] < 0) quad(V[q - 1 - nx * ny], V[q - 1], V[q], V[q - nx * ny], !a);
     if (q - 1 - nx >= 0 && a !== G[q + nx * ny] < 0) quad(V[q - 1 - nx], V[q - nx], V[q], V[q - 1], !a); }
-  const n = P.length / 3, N = new Float32Array(n * 3), C = new Float32Array(n * 4), e = h * 0.35, W = o.weights ? new Float32Array(n * 4) : null, B = o.weights ? new Float32Array(n * 4) : null, ar = o.ao ?? 0.05, colf = typeof o.col === 'function' ? o.col : null;
-  for (let v = 0; v < n; v++) { let x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], gx, gy, gz, L; for (let s = 0; s <= (o.proj ?? 2); s++) { const d = f(x, y, z); gx = f(x + e, y, z) - f(x - e, y, z); gy = f(x, y + e, z) - f(x, y - e, z); gz = f(x, y, z + e) - f(x, y, z - e); L = Math.hypot(gx, gy, gz) || 1; gx /= L; gy /= L; gz /= L; if (s < (o.proj ?? 2)) { const k = clamp(d / Math.max(L / (2 * e), 0.5), -h * 0.6, h * 0.6); x -= gx * k; y -= gy * k; z -= gz * k; } }
+  if (o.whole) { const U = Array.from({ length: P.length / 3 }, (_, i) => i), top = i => { while (U[i] !== i) i = U[i] = U[U[i]]; return i; }; for (let i = 0; i < I.length; i += 3) { const a = top(I[i]); U[top(I[i + 1])] = a; U[top(I[i + 2])] = a; } const c = new Map(); for (let i = 0; i < U.length; i++) { const r = top(i); c.set(r, (c.get(r) || 0) + 1); } const max = Math.max(...c.values()), keep = I.filter((_, i) => c.get(top(I[i - i % 3])) > max * 0.1); if (keep.length < I.length) { (globalThis.LOOSE ||= []).push({ of: 'the snow', pieces: [...c.values()].filter(x => x <= max * 0.1).length, at: bb.slice(0, 3).map(x => +x.toFixed(1)) }); I.length = 0; for (const x of keep) I.push(x); } } // crumbs that hang free belong to nothing
+  const n = P.length / 3, N = new Float32Array(n * 3), C = new Float32Array(n * 4), e = h * 0.35, W = o.weights ? new Float32Array(n * 4) : null, B = o.weights ? new Float32Array(n * 4) : null, ar = o.ao ?? 0.05, fast = QUAL.fast, pj = o.proj ?? (fast ? 1 : 2), colf = typeof o.col === 'function' ? o.col : null;
+  for (let v = 0; v < n; v++) { let x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], gx, gy, gz, L; for (let s = 0; s <= pj; s++) { const d = s < pj ? f(x, y, z) : 0; if (fast) { const a = f(x + e, y - e, z - e), b = f(x - e, y - e, z + e), c = f(x - e, y + e, z - e), g = f(x + e, y + e, z + e); gx = (a - b - c + g) / 2; gy = (c - a - b + g) / 2; gz = (b - a - c + g) / 2; } else { gx = f(x + e, y, z) - f(x - e, y, z); gy = f(x, y + e, z) - f(x, y - e, z); gz = f(x, y, z + e) - f(x, y, z - e); } L = Math.hypot(gx, gy, gz) || 1; gx /= L; gy /= L; gz /= L; if (s < pj) { const k = clamp(d / Math.max(L / (2 * e), 0.5), -h * 0.6, h * 0.6); x -= gx * k; y -= gy * k; z -= gz * k; } }
     P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z; N[v * 3] = gx; N[v * 3 + 1] = gy; N[v * 3 + 2] = gz;
-    let ao = 0, w = 0.5; const af = o.aof || f; for (let s = 1; s <= 4; s++) { const q = ar * s / 4; ao += w * Math.max(0, q - af(x + gx * q, y + gy * q, z + gz * q)) / q; w *= 0.8; } const c = colf ? colf(x, y, z) : o.col || [0.5, 0.5, 0.5]; C[v * 4] = c[0]; C[v * 4 + 1] = c[1]; C[v * 4 + 2] = c[2]; C[v * 4 + 3] = clamp(1 - ao * 1.15);
+    let ao = 0, w = 0.5; const af = o.aof || f; for (let s = fast ? 2 : 1; s <= 4; s += fast ? 2 : 1) { const q = ar * s / 4; if (fast) w = s === 2 ? 0.9 : 0.58; ao += w * Math.max(0, q - af(x + gx * q, y + gy * q, z + gz * q)) / q; w *= 0.8; } const c = colf ? colf(x, y, z) : o.col || [0.5, 0.5, 0.5]; C[v * 4] = c[0]; C[v * 4 + 1] = c[1]; C[v * 4 + 2] = c[2]; C[v * 4 + 3] = clamp(1 - ao * 1.15);
     if (W) { const ws = o.weights(x, y, z).sort((a, b) => b[1] - a[1]).slice(0, 4), t = ws.reduce((a, b) => a + b[1], 0) || 1; ws.forEach(([b, k], i) => { B[v * 4 + i] = b; W[v * 4 + i] = k / t; }); } }
-  return { P: new Float32Array(P), N, C, I, W, B, kind: o.kind || 0, line: o.line ?? 1 };
+  return { P: new Float32Array(P), N, C, I, W, B, kind: o.kind || 0, line: o.line ?? 1, tag: o.tag || 0, slot: o.slot || 0 };
 }
 // boxes, slabs and other hard things: pieces made by hand, same form as mesh()
 export class Hard { constructor() { this.P = []; this.N = []; this.C = []; this.I = []; this.K = []; this.U = []; }
