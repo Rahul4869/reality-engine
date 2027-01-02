@@ -184,7 +184,7 @@ def check(P, WORDS, L):
         for k, kind in (('size', 'sizes'), ('side', 'sides'), ('high', 'high')):
             for v in ls(c.get(k, [])): name(k if k != 'high' else 'height', v, L['cam'][kind], nm)
         on = ls(c.get('on', seen[0] if seen else P['place']))
-        if c.get('move') == 'travel' and len(on) < 2: E.append('%s: "travel" needs two to go between: "on":["man","eddie"].' % nm)
+        if c.get('move') == 'travel' and len(on) < 2: E.append('%s: "travel" needs two to go between: "on":["man","friend"].' % nm)
         for x in on:
             h, _, part = str(x).partition('.')
             if part and h in people: name('part of a body', part, L['cam']['parts'], nm)

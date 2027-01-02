@@ -112,8 +112,9 @@ def test_a_change_of_the_kit_draws_anew_and_a_long_film_is_shared_evenly(kit):
     s = _kitfilm(); P = KT.pieces(s, V); (kit / "figure.js").write_text("// other\n"); assert all(a["name"] != b["name"] for a, b in zip(P, KT.pieces(s, V)))
     segs = [{"frames": 600 - i} for i in range(33)]; W = KT.shares(segs); assert sorted(x for w in W for x in w) == list(range(33)) and max(sum(segs[i]["frames"] for i in w) for w in W) <= 2400
 
-def test_a_scene_typed_by_hand_is_cut_by_its_seconds():
-    P = KT.pieces(_kitfilm({"scene": "ice"}), {"clock": V["clock"], "seconds": 31.3}); assert [(q["from"], q["to"]) for q in P] == [(0, 600), (600, 939)] and KT.check({"scene": "ice"}, [], 31.3) == [] and KT.check({"scene": "../x"}, [], 1)
+def test_a_scene_typed_by_hand_is_cut_by_its_seconds(kit):      # 2 Jan 2027: none lies in the kit any more (they are stories of ours); the way for one stands
+    (kit / "scene_typed.js").write_text("// a scene\n"); P = KT.pieces(_kitfilm({"scene": "typed"}), {"clock": V["clock"], "seconds": 31.3}); assert [(q["from"], q["to"]) for q in P] == [(0, 600), (600, 939)]
+    assert KT.check({"scene": "typed"}, [], 31.3) == [] and KT.check({"scene": "../x"}, [], 1) and KT.check({"scene": "other"}, [], 1)
 
 
 # ------------------------------------------------------------------ drawn, kept, waited for, joined
@@ -174,7 +175,7 @@ def test_the_drawer_is_told_everything_and_its_no_is_heard(monkeypatch, tmp_path
     got = []; monkeypatch.setattr(CG, "ready", lambda: None); monkeypatch.setattr(KT, "_black", lambda *a: 0); said = {"pictures": 30, "missing": 0, "restarts": 0}
     monkeypatch.setattr(KT.subprocess, "run", lambda cmd, **k: got.append(cmd) or types.SimpleNamespace(stdout="PAGE 0 x\n" + json.dumps(said), stderr=""))
     KT.run_draw(PAPER, KT.words_of(V), str(tmp_path / "o"), 30, 60); c = " ".join(got[0]); assert "draw.mjs" in c and " from=30 to=60 " in c and "scene=player" in c and "w=1920 h=1080" in c and json.load(open(tmp_path / "o" / "paper.json")) == PAPER
-    KT.run_draw({"scene": "ice"}, [], str(tmp_path / "o"), 0, 1); assert "scene=scene_ice" in " ".join(got[1]); said["missing"] = 2
+    KT.run_draw({"scene": "typed"}, [], str(tmp_path / "o"), 0, 1); assert "scene=scene_typed" in " ".join(got[1]); said["missing"] = 2
     with pytest.raises(CG.NotDrawn, match="2 pictures"): KT.run_draw(PAPER, [], str(tmp_path / "o"), 0, 1)
     js = open(os.path.join(ROOT, "whatifs", "stage3d", "draw.mjs"), encoding="utf-8").read(); assert "'/paper.json': a.paper" in js and "'..', 'stage', 'node_modules', 'three'" in js
 
@@ -183,6 +184,11 @@ def test_the_kit_in_the_pipeline_is_whole():
     assert KT.ready(); d = lambda n: open(os.path.join(KT.HERE, n), encoding="utf-8").read(); js, pl = d("draw.mjs"), d("player.js"); assert "q.set('paper', 'paper'); q.set('words', 'words')" in js and "nm(q.paper" in pl and "nm(q.words" in pl
     files = re.search(r"FILES = \[(.*?)\]", d("parts.js")).group(1); assert all(os.path.isfile(os.path.join(KT.HERE, n)) for n in re.findall(r'"([^"]+)"', files)); assert "upright(" in d("main.js") and "sound_list.mjs" in d("walk.mjs") and os.path.isfile(os.path.join(KT.HERE, "sound_list.mjs"))
     assert all("PLACE " in x or x for x in KT._names().split("\n\n")) and "DEEDS" in KT._names()
+
+def test_no_story_of_ours_lies_in_the_public_kit():
+    """Help desk 6, 2 Jan 2027: the repository is public, so the kit holds parts, names and rules, never a scene or a person of one of our films."""
+    names = os.listdir(KT.HERE); assert not [n for n in names if n.startswith("scene_")]
+    assert all('"by"' not in open(os.path.join(KT.HERE, n), encoding="utf-8").read() for n in names if n.endswith(".json")) and "'player'" in open(os.path.join(KT.HERE, "main.js"), encoding="utf-8").read()
 
 def test_why_a_browser_began_again_is_on_the_record(monkeypatch, tmp_path):
     monkeypatch.setattr(CG, "ready", lambda: None); monkeypatch.setattr(KT, "_black", lambda *a: 0)
