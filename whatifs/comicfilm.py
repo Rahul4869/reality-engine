@@ -2475,7 +2475,9 @@ def mend(p, script, ev, wd):
 
 def _named(ev): return [m for m in (ev or {}).get("mend") or [] if isinstance(m, dict) and any(k in m for k in ("scene", "line", "place", "picture"))]
 
-def _more(p, ev): return int(p.get("again") or 0) < AGAINS and bool(_named(ev) or not p.get("anew"))
+def _by_second(p, ev): return [m for m in (ev or {}).get("mend") or [] if isinstance(m, dict) and any(k in m for k in ("second", "t", "row"))] if p.get("kit3d_drawn") and not p.get("kit3d_back") else []      # our own 3D kit finds its shot by the second (kit3d.mend): until 2 Jan 2027 such a no had the whole film written anew once, and the next one held it
+
+def _more(p, ev): return int(p.get("again") or 0) < AGAINS and bool(_named(ev) or _by_second(p, ev) or not p.get("anew"))
 
 def goes_on(fid, ev):
     """Is this film drawn again or covered after the no `ev`? Then nobody is told of the no."""
@@ -2528,6 +2530,7 @@ def _again(p, script, wd, ev, v=None):
         _which_seconds(p, script, v, wd, ev)
         if _coverable(p, ev): return False      # the cover rule (_covered): free, and never a whole film for a small thing
     if not _more(p, ev): return False
+    named = named or _by_second(p, ev)
     if not named: p["anew"] = True; named = [{"scene": g[0]} for g in CS.scenes(script["rows"])]
     p.pop("verdict", None); p["again"], p["door"], p["filmed"] = n + 1, False, -1; _keep(p)
     log(f"comic film {p['id']}: a no ({scrub((ev or {}).get('why') or '')[:120]}): its shots are drawn again, time {n + 1} of {AGAINS}", "INFO", p["id"], public=f"comic film {p['id']}: a no: its shots are drawn again, time {n + 1} of {AGAINS}")
