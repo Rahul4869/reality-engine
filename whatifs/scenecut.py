@@ -199,7 +199,7 @@ def _after_firsts(now):
     from whatifs import flowplan as FP, governor as G, paintalive as PA
     days = calendar.monthrange(now.year, now.month)[1]; n = G.long_kept(now); owed = _first_owed(now); firsts = max(n, int(bool(G._begun_fid()))) + owed
     free, all_ = PA.month_usd_left(); usd = n * PA.FILM_USD + firsts * PA.SHORT_USD; paid = lambda x: max(0.0, x - free) * S("USD_INR", float)
-    over = G.film_room_inr(now=now) - max(0.0, S("MONTH_RESERVE_INR", float)) * (days - now.day + 1) / days - (1 + owed) * FP.short_inr() - (firsts + 1) * G.film_short_inr() - G.long_keep_inr(n) + G.paid_ahead_inr(n, now)
+    over = G.film_room_inr(now=now) - max(0.0, S("MONTH_RESERVE_INR", float)) * (days - now.day + 1) / days - (1 + owed) * G.first_paint_inr() - (firsts + 1) * G.film_short_inr() - G.long_keep_inr(n) + G.paid_ahead_inr(n, now)
     return n, firsts, usd + PA.SHORT_USD <= all_ + 1e-9, paid(usd + PA.SHORT_USD) - paid(n * PA.FILM_USD), over
 
 def carried(lid, now=None):
@@ -212,7 +212,7 @@ def carried(lid, now=None):
         if G.long_first() and free_most() and PA.planned():      # a Short of its film's own paintings asks no dollar and no painting, only its few rupees (governor.SHORT_ASKS_INR): they must be over once every film still to come keeps its whole price, and those without one their first Short
             _n, firsts, _m, _i, over = _after_firsts(now)
             if PA.own_only(): over += (firsts - _first_owed(now)) * G.film_short_inr()      # 1 Jan 2027, seen in a lived week: what was kept for the Shorts of films not even begun held every second Short. The first Shorts owed by films that are made are inside the count of films (governor.film_lacks), one not made yet has its own inside its price (flowplan.usual_inr)
-            if not G.costs_unread() and over + FP.short_inr() >= -1e-9 and CF._had(lid) + G.SHORT_ASKS_INR <= _film_stop(lid) + 1e-9: return True
+            if not G.costs_unread() and over + G.first_paint_inr() >= -1e-9 and CF._had(lid) + G.SHORT_ASKS_INR <= _film_stop(lid) + 1e-9: return True
             if PA.own_only(): return False
         if not (PA.by_machine() and G.long_first()): return True
         left = calendar.monthrange(now.year, now.month)[1] - now.day + 1; n, firsts, moves, inr, over = _after_firsts(now); ways = []

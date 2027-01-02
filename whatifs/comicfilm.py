@@ -1646,7 +1646,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None, room=None):
     import numpy as np, soundfile as sf
     from whatifs import looks as LK, steward as STW, storymix as MX, storyvoice as SV, voice as V
     _one_model(p, lines, wd)
-    if not os.path.exists(os.path.join(wd, "voice0.json")): p["hero_new"] = 1; p["ear_due"] = 1; p["reels_due"] = 1; p["calls_due"] = 1; p["uneven"] = int(BR.uneven())      # a film with paid voices from before the ear keeps them unheard; one film, one reading: the pieces already paid and the rest
+    if not os.path.exists(os.path.join(wd, "voice0.json")): p["hero_new"] = 1; p["ear_due"] = 1; p["reels_due"] = 1; p["calls_due"] = 1; p["uneven"] = int(BR.uneven()); p["plain"] = int(BR.plain())      # a film with paid voices from before the ear keeps them unheard; one film, one reading: the pieces already paid and the rest
     breath = None
     if os.path.exists(os.path.join(wd, "voice0.json")):      # the pieces already paid stay as they were cut
         with open(os.path.join(wd, "voice0.json"), encoding="utf-8") as f: breath = bool(json.load(f).get("breath"))
@@ -1666,7 +1666,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None, room=None):
     lead = at
     before = ()
     for k, run in enumerate(runs):
-        if k and p.get("uneven"): before = SV.last_marks(dict(_story([dict(lines[i], cut=True) if i + 1 in quiet else lines[i] for i in runs[k - 1]], people, cast, paper), power=swag, uneven=True, first=k == 1, before=before, **hum))
+        if k and p.get("uneven"): before = SV.last_marks(dict(_story([dict(lines[i], cut=True) if i + 1 in quiet else lines[i] for i in runs[k - 1]], people, cast, paper), power=swag, uneven=True, plain=bool(p.get("plain")), first=k == 1, before=before, **hum))
         js, wav = (os.path.join(wd, f"voice{k}.{e}") for e in ("json", "wav"))
         if not os.path.exists(js):
             SF._clock(MINUTES["voice"])
@@ -1678,7 +1678,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None, room=None):
             try:
                 from whatifs import eleven as EL
                 with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else LK.voice_pinned(p["voice_model"])):
-                    told_ = _story([dict(lines[i], cut=True) if i + 1 in quiet else lines[i] for i in run], people, cast, paper, p.get("lift"), p.get("kid")); say = lambda to: SV.speak(dict(told_, power=swag, **hum, uneven=bool(p.get("uneven")), first=k == 0, before=before, room=room or (lambda n: _fits(p, n + voice_inr(words(k), (p.get("flags") or {}).get("cheap")), "voice"))), p["id"], os.path.join(wd, to))
+                    told_ = _story([dict(lines[i], cut=True) if i + 1 in quiet else lines[i] for i in run], people, cast, paper, p.get("lift"), p.get("kid")); say = lambda to: SV.speak(dict(told_, power=swag, **hum, uneven=bool(p.get("uneven")), plain=bool(p.get("plain")), first=k == 0, before=before, room=room or (lambda n: _fits(p, n + voice_inr(words(k), (p.get("flags") or {}).get("cheap")), "voice"))), p["id"], os.path.join(wd, to))
                     v = say(f"voice_{k}")
                     if any(not n.startswith(EL.KID_NOTE) for n in v["timeline"].get("eleven_notes") or []): v = _voiced_again(v, lambda: say(f"voice_{k}_again"), len(run))
                 if not _voiced_piece(v["timeline"]["units"], len(run)):
@@ -1719,9 +1719,9 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None, room=None):
     if runs and p.get("step") != "speaking":      # 2 Jan 2027: the lines that close its planned reels, one more piece of this sitting and no part of the film
         from whatifs import reelclose as RC
         def closing(ls, to):
-            marks = SV.last_marks(dict(_story([lines[i] for i in runs[-1]], people, cast, paper), power=swag, uneven=True, first=len(runs) == 1, before=before, **hum)) if p.get("uneven") else ()
+            marks = SV.last_marks(dict(_story([lines[i] for i in runs[-1]], people, cast, paper), power=swag, uneven=True, plain=bool(p.get("plain")), first=len(runs) == 1, before=before, **hum)) if p.get("uneven") else ()
             with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else LK.voice_pinned(p["voice_model"])):
-                return SV.speak(dict(_story(ls, people, cast, paper, p.get("lift"), p.get("kid")), power=swag, **hum, uneven=bool(p.get("uneven")), first=False, before=marks, room=room or (lambda n: _fits(p, n, "voice"))), p["id"], os.path.join(wd, to))
+                return SV.speak(dict(_story(ls, people, cast, paper, p.get("lift"), p.get("kid")), power=swag, **hum, uneven=bool(p.get("uneven")), plain=bool(p.get("plain")), first=False, before=marks, room=room or (lambda n: _fits(p, n, "voice"))), p["id"], os.path.join(wd, to))
         RC.speak(p, told, [lines[i] for i in runs[-1]], wd, closing, pays or _pays)
     from whatifs import calls as CALL      # 2 Jan 2027: who calls in the story calls in words of his own
     try:
@@ -1729,7 +1729,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None, room=None):
             def calling(ls, to):
                 used = set(cast.values()); more = {w: v if v not in used else next((x for x in (*VOICES, *CAST_MORE, *KINDS) if KINDS.get(x) == KINDS.get(v) and x not in used), v) for w, v in _cast([*lines, *ls], people, told).items() if w not in cast}
                 with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else LK.voice_pinned(p["voice_model"])):
-                    return SV.speak(dict(_story(ls, people, {**more, **cast}, told, p.get("lift"), p.get("kid")), as_is=True, room=room or (lambda n: _fits(p, n, "voice"))), p["id"], os.path.join(wd, to))
+                    return SV.speak(dict(_story(ls, people, {**more, **cast}, told, p.get("lift"), p.get("kid")), plain=bool(p.get("plain")), as_is=True, room=room or (lambda n: _fits(p, n, "voice"))), p["id"], os.path.join(wd, to))
             CALL.speak(p, said_, {c["name"].casefold(): c for c in paper_people(told, lines, narrator(p, told))}, wd, calling, pays or _pays, room)
     except Exception as e: log(f"comic film {p['id']}: nobody calls in it ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
     if lead: waves.insert(0, np.zeros(int(round(lead * (rate or 48000))), np.float32))
@@ -1757,7 +1757,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None, room=None):
     if VE.on() and p.get("ear_due") and p.get("step") == "voice" and not p.get("voice_ear"):      # heard once, before a picture is paid; a passage that is spoken again changes its piece, and the joining costs nothing
         def anew(ids, tones, to):
             with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else LK.voice_pinned(p["voice_model"])):
-                return SV.speak(dict(_story([dict(lines[i], **({"cut": True} if i + 1 in quiet else {}), **({"tone": tones[i]} if i in tones else {})) for i in ids], people, cast, paper), power=swag, **hum, uneven=bool(p.get("uneven")), first=0 in ids, as_is=True), p["id"], os.path.join(wd, to), anew=1)
+                return SV.speak(dict(_story([dict(lines[i], **({"cut": True} if i + 1 in quiet else {}), **({"tone": tones[i]} if i in tones else {})) for i in ids], people, cast, paper), power=swag, **hum, uneven=bool(p.get("uneven")), plain=bool(p.get("plain")), first=0 in ids, as_is=True), p["id"], os.path.join(wd, to), anew=1)
         if VE.mend(p, lines, units, wd, anew, people): return speak(p, lines, wd, people, now, told)
     clock = clock_of(units); tell_pace(p, lines, clock)
     if S("ONE_VOICE_ON", bool): _name_far_voices(wave, units, lines, rate or 48000, p["id"])
@@ -3726,7 +3726,7 @@ def make(p, wd, now, have=None):
         v["clock"]["held"] = SO.held(script, v["clock"])
     if "pictures" not in script:
         from whatifs import kit3d as KT, paintfilm as PFm
-        if KT.take(p, script, v, wd): script["pictures"] = []; dump("script.json", script); SF._store(p, "script", wd, ["script.json"])      # drawn by our own 3D kit (cell KIT3D_ON): no picture is bought; where it cannot be, the painted road below as ever
+        if KT.take(p, script, v, wd): script["pictures"] = []; dump("script.json", script); SF._store(p, "script", wd, ["script.json"]); _enough(p, "directed"); _enough(p, "painted")      # (a 3D film of the line ahead is as far as it can be: its paper is its directing, and nothing is painted) drawn by our own 3D kit (cell KIT3D_ON): no picture is bought; where it cannot be, the painted road below as ever
         elif PFm.wanted(p, script):
             p["step"] = "pictures"; SF._clock(MINUTES["pictures"])
             from whatifs import eyemend as EYE, flowplan as FP
@@ -5411,7 +5411,7 @@ def _own_voices(q, p, now):
             if not xs or n in have: continue
             _voices_hold(p, xs, after, people); _sent(p, n)
             from whatifs import looks as LK
-            with EL.told_by(p.get("narrator") or ""), _more_voices(), LK.voice_pinned(p.get("voice_model")): t = SV.speak(dict(_story(xs, people, cast, q.get("paper") or {}, p.get("lift"), p.get("kid")), power=p.get("swagger"), uneven=bool(p.get("uneven"))), p["id"], at(f"{n}_wd"))
+            with EL.told_by(p.get("narrator") or ""), _more_voices(), LK.voice_pinned(p.get("voice_model")): t = SV.speak(dict(_story(xs, people, cast, q.get("paper") or {}, p.get("lift"), p.get("kid")), power=p.get("swagger"), uneven=bool(p.get("uneven")), plain=bool(p.get("plain"))), p["id"], at(f"{n}_wd"))
             os.replace(t["wav"], at(f"{n}.wav"))
             with open(at(f"{n}.json"), "w", encoding="utf-8", newline="\n") as f: json.dump({"lines": of, "seconds": t["seconds"], "units": t["timeline"]["units"]}, f)
             SF._store(p, n, wd, [f"{n}.wav", f"{n}.json"]); _back_in(p)

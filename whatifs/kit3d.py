@@ -33,6 +33,17 @@ def wanted(p, script):
     if not isinstance(script, dict) or ("kit3d" in script and not is_kit(script)) or not on() or not _room(p): return False
     return bool(_desk_paper(p, script)) or not (isinstance(p, dict) and p.get("desk"))
 
+def usual_inr():
+    """What a 3D film pays in the place of its painted pages, its action pages and their director: its paper, and one mend of it. What the last films really paid for the two (the first one counts at once), else the estimates above."""
+    from whatifs import paintfilm as PF
+    return round((PF._paid_before("kit_paper") or ASK_INR) + (PF._paid_before("kit_paper_mend") or MEND_INR), 2)
+
+def most_inr():
+    """The same at its most: the paper and the checker's mend as their asks may cost at their longest, and one mend more for each round of the viewer."""
+    from whatifs import comicfilm as CF, comicwrite as CW
+    told = "x" * 16000; most = lambda head, inr: CW.most(ASK_ROLE, head, told, CW.sized(ASK_ROLE, inr, head, told)); head = _rules() + _names()
+    return round(max(usual_inr(), most(ORDER + head, ASK_INR) + (1 + CF.ROUNDS) * most(MEND + head, MEND_INR)), 2)
+
 def _ever(p): return int((p or {}).get("kit_ever") or 0) if isinstance(p, dict) else 0
 
 def _room(p):
