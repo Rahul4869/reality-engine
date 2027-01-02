@@ -20,6 +20,8 @@ HERE_MOST = 8                      # so few scenes are drawn by the film's own j
 W, H, FPS = 1920, 1080, 24
 MORE_S = 0.08                      # a clip is two pictures longer than its scene: the cut never shows a held picture
 STAND_MOST_S, JUMP, BLACK = 3.0, 40.0, 9.0      # check(): nothing stands longer; one picture to the next changes by less, in mean grey levels, where no cut, blow or flash is planned; and darker than this for long is no picture
+BODY_MOST_S, MOVED = 4.0, 9.0       # so long nobody may stand in a scene that has somebody, the camera's own way taken out of the pictures first (a drift over a held pose is a still being zoomed); and from so many grey levels on a hundredth of the picture counts as moved
+NOBODY = "nobody in it moves"
 CRF = "17"
 STOOD = 7.0                        # one pixel in a hundred must change by so many grey levels within STAND_MOST_S, or nothing moves there (the coder's own noise is about three)
 FILE = "own_ask"                   # the record of what was handed to the machines, and its archive
@@ -409,11 +411,13 @@ def one(d, n, barest=False, draw=None):
         except Exception as e: no = f"{type(e).__name__}: {str(e)[:80]}"; got = {}
         if not no: rep = {**got, **({"plain": why} if now is not plan else {})}; why = ""; break
         why = no; print(f"{n}: {no}", file=sys.stderr, flush=True)
+        if no == NOBODY: shutil.copyfile(raw, raw + ".kept.mp4"); rep = {**got, "plain": no}      # it may be shown, only better is better: the barest telling moves nobody at all
+    if why and os.path.isfile(raw + ".kept.mp4"): os.replace(raw + ".kept.mp4", raw); why = ""
     if why: _bare(os.path.join(d, plan["pic"]), float(plan["secs"]), raw, w, h, plan.get("heads")); rep = {"plain": why, "marks": [], "bare": True}
     from whatifs import truecolour as TC
     out = os.path.join(d, n + ".mp4"); r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", raw, "-an", "-c:v", "libx264", "-preset", "medium", "-crf", CRF, "-pix_fmt", "yuv420p", *TC.TAGS, out], capture_output=True, text=True, timeout=900)
     if r.returncode or not os.path.isfile(out): shutil.copyfile(raw, out)
-    strip(out, os.path.join(d, n + ".jpg"), plan); os.remove(raw)
+    strip(out, os.path.join(d, n + ".jpg"), plan); [os.remove(x) for x in (raw, raw + ".kept.mp4") if os.path.exists(x)]
     rep = {"marks": rep.get("marks") or [], "faces": rep.get("faces") or faces(plan), "left_out": rep.get("left_out") or [], "smaller": rep.get("smaller") or [], "plain": rep.get("plain") or "", "bare": bool(rep.get("bare")), "without": rep.get("without") or [], "draw_s": round(time.time() - t0, 1)}
     with open(os.path.join(d, n + ".report.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(rep, f)
     return rep
@@ -468,6 +472,25 @@ def _loud(plan, rate):
     return at
 
 
+def _beside(a, b):
+    """How much of the picture b differs from a once the camera's way between them is taken out: the grey level one pixel in a hundred exceeds. None = no way was found that lays one on the other (a cut, another painting: something new)."""
+    import cv2, numpy as np
+    x, y = (cv2.GaussianBlur(p, (5, 5), 0) for p in (a, b)); M = np.eye(2, 3, dtype=np.float32)
+    try: _cc, M = cv2.findTransformECC(x, y, M, cv2.MOTION_AFFINE, (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 60, 1e-4), None, 5)
+    except cv2.error: return None
+    h, w = a.shape; to = lambda p: cv2.warpAffine(p, M, (w, h), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP); there = cv2.erode(to(np.ones((h, w), np.float32)), np.ones((7, 7))) > .99
+    return float(np.percentile(np.abs(to(y) - x)[there], 99)) if there.mean() > .3 else None
+
+
+def body_still(P, rate):
+    """The longest time, in seconds, that nobody moves in these pictures, looked for in steps of a second: the camera's way is taken out, a cut or a new view counts as news."""
+    n, step = round(BODY_MOST_S * rate), max(1, round(rate)); most = 0.0
+    for k in range(0, len(P) - step, step):
+        far = next((j for j in range(k + step, len(P), step) if (d := _beside(P[k], P[j])) is None or d >= MOVED), len(P)); most = max(most, (far - k) / rate)
+        if most * rate >= 2 * n: break
+    return most
+
+
 def check(path, plan, rep=None):
     """"" or why this clip may not be shown: not there or too short, black, a jump nobody planned, or nothing that moves for longer than STAND_MOST_S. Folds and faces at the edge are kept out before the drawing (wholemove.safe)."""
     import numpy as np
@@ -477,7 +500,8 @@ def check(path, plan, rep=None):
     step = [float(np.abs(b - a).mean()) for a, b in zip(P, P[1:])]; loud = _loud(plan, rate)
     if not plan.get("act") and any(x > JUMP and k + 1 not in loud and x > 1.6 * max(float(np.median(z)) if z else 0.0 for z in (step[max(0, k - 3):k], step[k + 1:k + 4])) for k, x in enumerate(step)): return "it jumps"      # a jump stands alone among its neighbours; a quick way of the camera does not. Drawings that stand two and three pictures each are jumps by nature: a played scene is not asked
     n = round(STAND_MOST_S * rate); stood = lambda k: max(float(np.percentile(np.abs(P[k + i] - P[k]), 99)) for i in (n // 3, 2 * n // 3, n)) < STOOD
-    return "it stands still" if any(stood(k) for k in range(0, len(P) - n, max(1, n // 4))) else ""
+    if any(stood(k) for k in range(0, len(P) - n, max(1, n // 4))): return "it stands still"
+    return NOBODY if plan.get("heads") and body_still(P, rate) > BODY_MOST_S + 1.0 else ""      # a step of a second may hide the movement inside it
 
 
 def _runs(row):
