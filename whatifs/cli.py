@@ -468,6 +468,10 @@ def main():
             r_ = SJ.done(sys.argv[2]) if what == "done" else SJ.cloud(sys.argv[2]); flush_log(); print(json.dumps(r_, default=str))
         elif cmd == "stagepart":                                         # one machine's scenes of the film in the making (stage.yml, the job that has ffmpeg)
             from whatifs import stagejob as SJ; r_ = SJ.part(sys.argv[2], int(sys.argv[3])); flush_log(); print(json.dumps(r_, default=str))
+        elif cmd == "kit3d":                                             # our own 3D kit (kit3d.yml): one machine's pieces of the film in the making, or "done" after the last of them
+            from whatifs import kit3d as KT; what = sys.argv[3] if len(sys.argv) > 3 else ""
+            if what != "done" and not what.isdigit(): raise SystemExit("kit3d needs a film and a machine's number or done")
+            r_ = KT.done(sys.argv[2]) if what == "done" else KT.part(sys.argv[2], int(what)); flush_log(); print(json.dumps(r_, default=str))
         elif cmd == "ownpart":                                           # one machine's scenes of our own movement (ownmove.yml)
             from whatifs import ownmove as OM; r_ = OM.part(sys.argv[2], int(sys.argv[3])); flush_log(); print(json.dumps(r_, default=str))
         elif cmd == "nativetest":                                        # v9.3.1 (L5): the owner runs YouTube's own Test & Compare; the rescue stands aside
