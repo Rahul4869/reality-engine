@@ -1033,6 +1033,9 @@ class _CFKV:
         return [k["name"] for k in r.json().get("result", [])]
     def get(s, key):
         import requests; from urllib.parse import quote; r = requests.get(s.base + "/values/" + quote(key, safe=""), headers=s.h, timeout=30); return r.text if r.status_code == 200 else None
+    def raw(s, key):
+        """A kept file as it is, in bytes; None = it is not there."""
+        import requests; from urllib.parse import quote; r = requests.get(s.base + "/values/" + quote(key, safe=""), headers=s.h, timeout=120); return r.content if r.status_code == 200 else None
     def put(s, key, data, ctype="text/plain"):
         import requests; from urllib.parse import quote
         return requests.put(s.base + "/values/" + quote(key, safe=""), headers=dict(s.h, **{"Content-Type": ctype}), data=data, timeout=30).status_code
