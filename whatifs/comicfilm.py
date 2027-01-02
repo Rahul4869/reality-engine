@@ -4693,12 +4693,12 @@ def send(row, private, now=None):
 
 def _there_already(row, title, old, now):
     """2 Jan 2027: before the program's FIRST upload of a public long film the channel is asked for its title, as for a Short (release._look_for): a person may have put it up by hand. None = it is not there: the upload goes on. There and public: the
-    row takes it, nothing is sent. There and not public: a person is at it: the film waits, WAIT_D days, then one card. A channel that cannot be read sends nothing: the next job asks again."""
+    row takes it, nothing is sent. There and not public: a person is at it: the film waits, WAIT_D days, then one card. A channel that cannot be read sends nothing: the next job asks again, WAIT_D days, then one card and the next film."""
     from whatifs import notify as NT, publish as PUB
-    fid = row["id"]
+    fid = row["id"]; unread = old.pop("unread", None) or iso(now)
     try: vid = PUB.on_channel(title); public = bool(vid) and PUB.yt_status(vid) == "public"
     except GoogleSignInDead: raise
-    except Exception as x: log(f"comic film {fid}: the channel was not asked whether the film is there, nothing is sent: {scrub(x)[:160]}", "WARN", fid); return {"status": row["status"]}
+    except Exception as x: log(f"comic film {fid}: the channel was not asked whether the film is there, nothing is sent: {scrub(x)[:160]}", "WARN", fid); _try(fid, dict(old, unread=unread), now); return _held_up(row, f"our list of uploads could not be read for {WAIT_D} days") if now - parse_iso(unread) >= dt.timedelta(days=WAIT_D) else {"status": row["status"]}
     if not vid: return None
     if public:
         store().update("Specials", "id", fid, {"yt_id": vid, "status": "POSTED"}); NT.close_key(f"special|{fid}", "the film is on the channel")
