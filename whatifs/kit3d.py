@@ -57,6 +57,19 @@ def _desk_paper(p, script):
     return None
 
 
+# ------------------------------------------------------------------ a name the kit does not know never stops a film
+_TOLD = set()
+
+def soft(paper):
+    """The paper as it is drawn (stage3d/soften.py): unknown names are taken by its fixed table, a missing place, partner or target gets a default; each is logged once."""
+    own = os.path.join(HERE, "soften.py")
+    if not os.path.isfile(own) or not isinstance(paper, dict): return paper
+    spec = importlib.util.spec_from_file_location("kit3d_soften", own); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    with open(os.path.join(HERE, "lists.json"), encoding="utf-8") as f: new, lines = m.soften(paper, json.load(f))
+    for x in lines:
+        if x not in _TOLD: _TOLD.add(x); log(f"kit3d: {scrub(x)[:240]}", "WARN")
+    return new
+
 # ------------------------------------------------------------------ the paper's times
 _TAIL = re.compile(r"^(.*?)\s*([+-]\s*\d+(?:\.\d+)?)?$", re.S)
 def _plain(w): return re.sub(r"[^a-z0-9]+", "", str(w).lower())
@@ -105,7 +118,7 @@ def _groups(paper): return {str(k): [str(x) for x in v] for k, v in (paper.get("
 def check(paper, words, end):
     """[what is wrong, in plain words]: its own times, the kit's names, and the kit's own checker where it lies (stage3d/check.py PAPER WORDS: every line it prints is a fault, when it ends red). [] = it may be drawn."""
     if paper.get("scene"): return [] if re.fullmatch(r"[a-z0-9_]{1,40}", str(paper["scene"])) and os.path.isfile(os.path.join(HERE, f"scene_{paper['scene']}.js")) else [f"there is no scene {str(paper['scene'])[:40]}"]
-    shots, bad = timed(paper, words, end); own = os.path.join(HERE, "check.py")
+    paper = soft(paper); shots, bad = timed(paper, words, end); own = os.path.join(HERE, "check.py")
     with open(os.path.join(HERE, "lists.json"), encoding="utf-8") as f: L = json.load(f)
     known = lambda k: set(L.get(k) or ()); people = {str(k) for k in paper.get("cast") or {}} | set(_groups(paper))
     for q in shots if not os.path.isfile(own) else ():      # the kit's own checker knows more than this
@@ -121,7 +134,7 @@ def check(paper, words, end):
         with tempfile.TemporaryDirectory(prefix="kit_") as d:
             a, b = os.path.join(d, "paper.json"), os.path.join(d, "words.json"); _dump(a, paper); _dump(b, words)
             r = subprocess.run([sys.executable, own, a, b], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, cwd=HERE)
-            if r.returncode: bad += [re.sub(r"^MEND\s+", "", x.strip()) for x in ((r.stdout or "") or (r.stderr or "")).splitlines() if x.strip() and not re.match(r"note |\d+ to mend", x.strip())][:60] or ["its checker said no"]
+            if r.returncode: bad += [re.sub(r"^MEND\s+", "", x.strip()) for x in ((r.stdout or "") or (r.stderr or "")).splitlines() if x.strip() and not re.match(r"note |KIT[A-Z]+ \{|\d+ to mend", x.strip())][:60] or ["its checker said no"]
     return bad
 
 def _dump(path, d):
@@ -338,7 +351,7 @@ def _missing(p, segs):
 def run_draw(paper, words, out, a, b, size=SIZE, procs=BROWSERS, limit=5000, more=()):
     """Pictures a to b of the film into the folder out, by the kit's draw.mjs; its last line says how it went."""
     from whatifs import comicstage as CG
-    CG.ready(); os.makedirs(out, exist_ok=True)
+    CG.ready(); os.makedirs(out, exist_ok=True); paper = soft(paper)
     f, w = os.path.join(out, "paper.json"), os.path.join(out, "words.json"); _dump(f, paper); _dump(w, words)
     cmd = ["node", os.path.join(HERE, "draw.mjs"), f"out={out}", f"from={a}", f"to={b}", f"procs={procs}", f"limit={limit}", f"w={size[0]}", f"h={size[1]}", f"scene={'scene_' + paper['scene'] if paper.get('scene') else PLAYER}", f"paper={f}", f"words={w}", *more]
     try: r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=limit + 120)
@@ -348,7 +361,18 @@ def run_draw(paper, words, out, a, b, size=SIZE, procs=BROWSERS, limit=5000, mor
     except (IndexError, KeyError, TypeError, ValueError): raise CG.NotDrawn(f"the 3D drawer gave no report: {((r.stderr or '').strip() or (lines[-1] if lines else 'it said nothing'))[-600:]}")
     if missing: raise CG.NotDrawn(f"{missing} pictures are missing: {got.get('why') or 'no reason given'}")
     if dark := _black(out, a, b): raise CG.NotDrawn(f"{dark} black pictures")
-    got["again"] = [x[8:200] for x in lines if x.startswith("browser ")][:5]; return got
+    got["again"] = [x[8:200] for x in lines if x.startswith("browser ")][:5]; got["shots"] = shots_left(lines)
+    for x in got["shots"]: log(f"kit3d: KITSHOT {json.dumps(x)[:300]}", "WARN")
+    return got
+
+def shots_left(lines):
+    """[{"shot": n, "why": ...}]: the shots the drawer could not draw as written (it held a picture instead), one line each; only they need to be ordered again, more simply."""
+    out = {}
+    for x in lines:
+        if "KITSHOT {" not in x: continue
+        try: row = json.loads(x.split("KITSHOT ", 1)[1]); out.setdefault(int(row["shot"]), {"shot": int(row["shot"]), "why": str(row.get("why") or "")[:200]})
+        except (ValueError, KeyError, TypeError): continue
+    return [out[n] for n in sorted(out)]
 
 def _black(out, a, b):
     """How many of the pictures are black from edge to edge (a browser that lost its card gives such ones): every tenth is read, all of them once one is."""
@@ -395,7 +419,7 @@ def part(film, k, now=None):
 def closed(paper, v):
     """The paper with its last shot ending with the film, as the player needs it."""
     if paper.get("scene") or not paper.get("shots"): return paper
-    shots, _ = timed(paper, words_of(v), float(v["seconds"])); new = dict(paper, shots=list(paper["shots"]))
+    paper = soft(paper); shots, _ = timed(paper, words_of(v), float(v["seconds"])); new = dict(paper, shots=list(paper["shots"]))
     if shots: new["shots"][-1] = dict(new["shots"][-1], to=f"+{max(0.1, float(v['seconds']) - shots[-1]['a']):.2f}")
     return new
 

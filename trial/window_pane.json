@@ -1,0 +1,5 @@
+{"form":"thing","name":"window_pane",
+"parts":[{"shape":"box","at":[-0.52,0,0],"size":[0.07,1.5,0.09],"paint":"wood","id":"frame"},{"shape":"box","at":[0.52,0,0],"size":[0.07,1.5,0.09],"paint":"wood","id":"frame"},
+ {"shape":"box","at":[0,0,0],"size":[1.11,0.08,0.11],"paint":"wood","id":"frame"},{"shape":"box","at":[0,1.44,0],"size":[1.11,0.07,0.09],"paint":"wood","id":"frame"},
+ {"shape":"box","at":[0,0.08,0],"size":[0.97,1.36,0.012],"paint":"glass","id":"pane"}],
+"moves":{"smash":{"id":"pane","break":{"pieces":16,"speed":2.5}}}}
