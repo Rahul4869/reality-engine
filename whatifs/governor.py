@@ -818,7 +818,8 @@ def stories_free(n, now=None):
 
 def direct_inr():
     """What the scene directing of one long film costs in the plan's own prices: it stands inside long_price, and it is Claude's."""
-    from whatifs import flowplan as FP, paintfilm as PF, paintplan as PP, scenedirector as SD
+    from whatifs import flowplan as FP, kit3d as KT, paintfilm as PF, paintplan as PP, scenedirector as SD
+    if KT.on(): return 0.0      # a 3D film has no scene director; its paper is counted as paid, credit or not
     return round(FP.asks_n(FP.scenes_n()) * PF.ask_usual(PP.SHOTS_STEP) * (SD.ahead_share() if at_half() else 1.0), 2)
 
 def directed_free(n, now=None):
@@ -892,10 +893,22 @@ def film_lacks(now, most):
     usd = PA.month_usd_left()[1] if PA.by_machine() else float("inf"); credit = google_room_inr(now, most); each = credit and google_room_inr(now, 1); owed = firsts_owed_inr(now); each_more, more = furthers_inr(now); owed += more; google = lambda n: min(credit, n * each)      # one film never holds the whole credit
     return lambda n: (round(n * price - min(free, max(0, n - len(had))) * story - min(told, max(0, n - len(had))) * direct + PA.month_inr(n) - google(n) - room - sum(had[:n]) + owed + n * each_more, 2), round(max(0.0, n * PA.FILM_USD - usd), 2), PA.stop_holds(n, price))
 
+def first_paint_inr():
+    """What a film's first Short still pays for paintings of its own: nothing while our own 3D kit stages it anew."""
+    from whatifs import flowplan as FP, kit3d as KT
+    return 0.0 if KT.on() else FP.short_inr()
+
+def of_this_drawer(rows):
+    """Of these film rows those the drawer of today made (our own 3D kit, or the painter): what a painted film cost says nothing about a 3D one."""
+    from whatifs import comicfilm as CF, kit3d as KT
+    kit, by = KT.on(), {}
+    for r in CF.ST.rows(CF.REC): by[str(r.get("id"))] = by.get(str(r.get("id"))) or CF._drawn_by(r)      # who drew it stands in the film's record, not in its row of Specials
+    return [r for r in rows if (by.get(str(r.get("id"))) == KT.DRAWER) == kit]
+
 def firsts_owed_inr(now):
     """What the films made already still pay for their first Short, with our own movement: it always goes, so it stands inside the count of films. A film's price holds it only until the film is made (1 Jan 2027)."""
-    from whatifs import flowplan as FP, paintalive as PA, scenecut as SC
-    return SC._first_owed(now) * (FP.short_inr() + film_short_inr()) if PA.own_only() and SC.on() else 0.0
+    from whatifs import paintalive as PA, scenecut as SC
+    return SC._first_owed(now) * (first_paint_inr() + film_short_inr()) if PA.own_only() and SC.on() else 0.0
 
 def furthers_inr(now):
     """With our own movement a film is counted only where its second and third Short are covered too: (the rupees of those of ONE film still to come, the rupees of those the films made already still wait for). 2 Jan 2027: an 18th film had taken the last rupees of a third Short."""
@@ -933,9 +946,9 @@ def shorts_keep_inr(films):
     return max(films * film_short_inr(), free_shorts(films) * SHORT_ASKS_INR)
 
 def film_short_inr():
-    """What the month counts for the Short of a long film: of a flowing one only what the Short asks under its own name, for its paintings are counted with its film (the keep was Rs 60 a film counted twice)."""
-    from whatifs import flowplan as FP
-    if short_redrawn(): return min(redrawn_inr(), SHORT_ASKS_INR) if FP.on() and S("PAINTED_ON", bool) and not redrawn_shorts() else redrawn_inr()
+    """What the month counts for the Short of a long film: of a flowing one only what the Short asks under its own name, for its paintings are counted with its film (the keep was Rs 60 a film counted twice). One of a 3D film asks no more than that, whatever the painted ones before it cost."""
+    from whatifs import flowplan as FP, kit3d as KT
+    if short_redrawn(): return min(redrawn_inr(), SHORT_ASKS_INR) if KT.on() or FP.on() and S("PAINTED_ON", bool) and not redrawn_shorts() else redrawn_inr()
     return short_inr()
 
 def _begun_fid():
@@ -982,8 +995,8 @@ def fal_short_usd():
 
 def fal_film_usd():
     """(what one long film with its Short pays at fal at its usual price, what its price may go over that)."""
-    from whatifs import costguard as CG
-    L = CG.paid_steps("long"); usual = _fal_usd(L); beside = fal_short_usd() if S("SHORTS_TRACK_ON", bool) and shorts_plan() > 0 else 0.0
+    from whatifs import costguard as CG, kit3d as KT
+    L = CG.paid_steps("long", kit=KT.on()); usual = _fal_usd(L); beside = fal_short_usd() if S("SHORTS_TRACK_ON", bool) and shorts_plan() > 0 else 0.0
     return usual + beside, max(0.0, _fal_usd(L, most=True) - usual)
 
 def purse_left(now=None):
@@ -1059,8 +1072,8 @@ def long_price(margin=False):
     if long_first():
         kept = _kept_inr("COMIC_KEEP_INR", min(road("comicfilm").cap_inr(), _usual_flow_inr()))      # until three have ended: what such a film usually costs, not the stop, which would lock the month and leave no Short
         try:                                            # the month keeps a film at the one list's most, never above what is kept for it
-            from whatifs import costguard as CG
-            return min(kept, round(sum(x["inr"] for x in CG.paid_steps("long", most=True)), 2))
+            from whatifs import costguard as CG, kit3d as KT
+            return min(kept, round(sum(x["inr"] for x in CG.paid_steps("long", most=True, kit=KT.on())), 2))
         except Exception as e:
             log(f"what one long film may cost was not read from the one list ({str(e)[:100]}): the kept figure stands", "WARN"); return kept
     return S("SET_COST_MAX_INR", float) if STY.on() else full_episode_inr() * (S("BUDGET_SAFETY_MARGIN", float) if margin else 1.0)
@@ -1109,7 +1122,7 @@ def films_bare_inr():
         if (item in ("rented_machine", "hero_clip") or item.startswith("clip_")) and x.get("basis") != "summary":
             fid = str(x.get("episode_id") or "").split("|")[0]; apart[fid] = apart.get(fid, 0.0) + float(x.get("inr") or 0)
     got = []
-    for r in sorted((r for r in store().rows("Specials") if r.get("kind") == "setfilm" and r.get("format") == "comic" and r.get("id")), key=lambda r: str(r.get("ts") or ""), reverse=True):
+    for r in sorted((r for r in of_this_drawer(store().rows("Specials")) if r.get("kind") == "setfilm" and r.get("format") == "comic" and r.get("id")), key=lambda r: str(r.get("ts") or ""), reverse=True):
         fid = str(r["id"]); cost = _paid_for({fid}) - apart.get(fid, 0.0) - gave.get(fid, 0.0)
         if cost > 0: got.append(cost)
         if len(got) == 3: return max(got)
@@ -1136,7 +1149,7 @@ def keeps_write():
             if len(got) == n: break
         return got
     keep = lambda got, stop: str(round(min(max(got) * 1.1, stop), 2))
-    films = dearest([r for r in store().rows("Specials") if r.get("kind") == "setfilm" and r.get("format") == "comic"], 3)
+    films = dearest([r for r in of_this_drawer(store().rows("Specials")) if r.get("kind") == "setfilm" and r.get("format") == "comic"], 3)
     shorts = dearest([r for r in redrawn_shorts() if SH._made(r)], 5)
     want = {"COMIC_KEEP_INR": keep(films, road("comicfilm").cap_inr()) if len(films) == 3 else ""}
     if shorts: want["SHORT_KEEP_INR"] = keep(shorts, _short_stop())

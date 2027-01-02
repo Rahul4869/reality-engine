@@ -457,12 +457,12 @@ def _letters_stand(script, clock, rows, spans, fps, a, b):
     """Do letters stand on the picture between seconds a and b, as far as the paper says: a drawn row's words, a painted shot's own letters, the writing over a film's tail."""
     for r, (x, y) in zip(rows or [], spans or []):
         if isinstance(r, dict) and x / fps < b and y / fps > a and _shown(r): return True
-    painted = (script or {}).get("painted")
-    if not isinstance(painted, dict): return False
     from whatifs import paintfilm as PF
+    painted = (script or {}).get("painted")
+    if not isinstance(painted, dict) and not PF.tail_to(script): return False
     said = [float(w["t1"]) for w in (clock or {}).get("words") or [] if isinstance(w.get("t1"), (int, float))]
     if PF.tail_to(script) and said and b > max(said) and any(PF._end_lines(script)): return True
-    plans = painted.get("plans") or []
+    plans = (painted or {}).get("plans") or []
     for k, (x, y) in enumerate(PF.shot_times(script, {"clock": clock})[:len(plans)]):
         if x >= b or y <= a: continue
         for p in plans[k] if isinstance(plans[k], list) else [plans[k]]:
@@ -612,7 +612,7 @@ def code_faults(path, rec):
     """([(fault, mend or None)], what was measured) of a made film and its record, Rs 0. A film that cannot be read raises: never a pass."""
     from whatifs import comicshots as CS, qc as QC, setjudge as SJ
     rows, clock = rec["rows"], rec["clock"]; out = []; add = lambda t, what, mend: out.append((_at(t, what), mend)); stage = rec.get("drawer") == "stage"
-    painted = rec.get("drawer") == "painted" or isinstance(rec.get("painted"), dict)      # a painted film: looked at as at any film, never by the stage's notes, lacks or row laws
+    painted = rec.get("drawer") in ("painted", "kit3d") or isinstance(rec.get("painted"), dict)      # a painted film, or one of our own 3D kit: looked at as at any film, never by the stage's notes, lacks or row laws
     ok, q = QC.check_video(str(path), float(rec.get("seconds") or CS.end(clock))); sec = float(q["duration"][1])
     if sec <= 0: raise RuntimeError("the film has no length")
     lo, hi = length_of(rec)

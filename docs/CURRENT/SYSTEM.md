@@ -309,6 +309,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | free_motion.yml | Free motion proof | - | workflow_dispatch | - |
 | google_signin.yml | Google Sign-in (one time) | - | workflow_dispatch | - |
 | keepalive.yml | Keep Alive | 0 3 1,15 * * | workflow_dispatch | - |
+| kit3d.yml | 3D kit | - | workflow_dispatch | kit3d, kit3dpart |
 | learn.yml | Learning Loop | 41 9 * * * | workflow_dispatch | learn |
 | lookahead.yml | Look Ahead | 40 2 3 * * | workflow_dispatch | rehearsal |
 | merge.yml | Merge change | - | issues | - |
@@ -590,6 +591,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/joinfilm.py | THE JOINED FILM: each time twelve finished story Shorts stand that are in no joined film yet, one wide long film of them, made by code, best first, with an opening, links, chapters, an ending, title and thumbnail of its own. |
 | whatifs/judgejob.py | PR 0: where the film judge is asked - in the job that made the Short, else in one job with ffmpeg that the tick starts. |
 | whatifs/judgenext.py | The next model of each judge sits the small proof while the old one still answers, so the door never shuts when Google ends a model. |
+| whatifs/kit3d.py | OUR OWN 3D KIT AS A FILM'S DRAWER (cell KIT3D_ON, off as it ships): a long film's story becomes a scene paper, the kit in whatifs/stage3d draws it piece by piece over ten machines, and comicfilm joins, sounds and checks it. |
 | whatifs/ladder.py | The ladder (Growth and Learning, D10): every topic starts as a Short - each Short's real numbers are written onto one record, the promote rule picks the long video's topic by code, a long video without a promoted Short is refused unless the owner's override is recorded, and a winner's follow-up Short is ordered with a clock. |
 | whatifs/lastday.py | Cards that know their last day: a claim, a refused or stopped income and a strike, each with its date worked out from YouTube's help pages read 27 Dec 2026. |
 | whatifs/launch.py | Launch checks: the zero-cost upload check, the private-lock detector and the uploads-open rule. |
@@ -865,6 +867,9 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/org/strategy.py | Strategy (D1): the loop - a rule book as data, at most one decision a day, each a ticket told to him with an Undo. |
 | whatifs/org/verdicts.py | His verdict (D13): one row and one tap a release on tab Owner_Verdicts - his tap is the strongest label, the judged floor is scored against it and the videos he approved are its references. |
 | whatifs/org/wraps.py | Department wrappers: what each wrapped production step reports about its own output (measures, lessons, problem memos) when it runs under the department runner. |
+| whatifs/stage3d/check.py | Reads a scene paper of our own 3D kit before anything is drawn and says in plain words what its writer must mend (started by whatifs/kit3d.py). |
+| whatifs/stage3d/sound_paper.py | From the 3D player's list of deeds to the sound list: side, distance, length and the place as the ear has it (started by whatifs/kit3d.py own_sounds). |
+| whatifs/stage3d/sounds.py | What every deed and every place of our own 3D kit sounds like, made by this code alone from noise and sines (started by whatifs/kit3d.py own_sounds). |
 | tools/alone60.py | Job 89: sixty days alone - the painted long films of tools/m7_months.py lived by tools/livesim.py from 2 January 2027 on the desk's January cells, nobody after Resume, then one trouble at a time. |
 | tools/art_in.py | THE HAND-IN: every asset of the repository's DRAFT release named "painted" (seen only with contents: write, never public) is checked (a painted, head, head-list or painted-sheet-field picture, or a handed-in film film_<name>.mp4/.jpg/.srt/.json checked as a film) and put into the pipeline's Drive under its own name, replacing an older one of the same name; one line says how many were new, replaced and refused, with why, and never a word of a film's texts. |
 | tools/atmos_bench.py | Render performance check: times one still shot through the real render path with the atmosphere layer off and on (run: python tools/atmos_bench.py [seconds]). |
@@ -875,7 +880,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/decision_proof.py | One small paid proof (1 Jan 2027): may Google's yes/no model (gemini-decision-2) be the FIRST eye on a painted page, before the long look? |
 | tools/deed_proof.py | The clip judge's small proof: real clips with planted faults beside sound ones, put to him in the very question a film puts (paintalive.look). |
 | tools/demo.py | v12 B10 step 12 (c): `cli demo` - one long video and one Short made offline, with no key, into a folder (demo/ unless --out says another). |
-| tools/drill.py | Counts the letters of one word. Keep Alive runs it by hand to try the road of a failed job; no film, Sheet, money or message uses it. |
+| tools/drill.py | Counts the letters of one word. Keep Alive and the Films job (kind drill) run it by hand to try the road of a failed job; no film, Sheet, money or message uses it. |
 | tools/filmsize.py | SIZE (Job 62 part 7): one whole story film with stand-ins, offline, at the film's own size: its highest memory and its minutes by step. No key, no network, Rs 0. |
 | tools/first_stills.py | Print the sample card of step "stills": one first picture per launch slate row, in the words its Short would buy it with. |
 | tools/gen_docs.py | Generates docs/CURRENT/SYSTEM.md from the live code (run: python tools/gen_docs.py); the test suite fails when the committed file differs. |

@@ -80,6 +80,8 @@ def _units(st):
                     items = [dict(said[i], tone=out[i][0].direction) for i in run]; marks, joined = BR.weighed(items, BR.turns(items)); low = BR.lands(items)
                     for j, i in enumerate(run): u = out[i][0]; u.mark, u.lands, u.sent = marks[j], j == low, u.text.rstrip()[:-1] + "," if j in joined else None
                     out[run[0]][0].mark = BR.fresh(BR.head(items, st.get("power"), bool(st.get("first")) and n == 0, **({"humour": st["humour"]} if st.get("humour") else {})), before); before = (out[run[0]][0].mark, next(u.mark for i in reversed(run) if (u := out[i][0]).mark))
+                if st["plain"] if "plain" in st else BR.plain():      # one steady reading: where he joins and where he rests stays, no word says how
+                    for i in run: out[i][0].mark, out[i][0].stab = "", BR.PLAIN_STABILITY
     return out
 
 def last_marks(st):

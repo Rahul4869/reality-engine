@@ -360,10 +360,17 @@ def part(film, k, now=None):
             SF._store(p, WHAT.format(n), wd, [os.path.join("silent.mp4.scenes", names[n]), os.path.join("silent.mp4.scenes", names[n][:-4] + ".json")], {"file": names[n]}); made += 1
         log(f"stage: {p['id']} machine {k}: {made} scenes drawn, {len(bad)} failed", "INFO", p["id"]); return {"ok": not bad, "made": made, "failed": bad}
 
+def _named(p):
+    """2 Jan 2027: a film of the desk's made by hand while COMIC_ON is FALSE: the cell LONG_ALONE still names it, so the machines start its own job again the same way; else it would lie until a person starts it."""
+    from whatifs import comicfilm as CF
+    try: a = CF.asked()
+    except ValueError: return False
+    return bool(p.get("desk") and a and len(a) == 2 and a[1] is None and a[0] == str(p["desk"]).lower() and not S("COMIC_ON", bool))
+
 def _go_on(p):
     """The pictures are all home: the maker is started again (a film started by hand stays a practice). The one place this is asked, painted film or stage film."""
     from whatifs import builds as BLD
-    return bool(BLD.dispatch("special.yml", {"kind": "set", **({"rehearse": "true"} if _practice(p) else {})}))
+    return bool(BLD.dispatch("special.yml", {"kind": "set", **({"rehearse": "true"} if _practice(p) or _named(p) else {})}))
 
 def done(film, now=None):
     """After the last machine: when every scene is there the film's own job is started at once; what is missing is asked for again at once, as long as the round has a start left."""

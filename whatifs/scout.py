@@ -213,9 +213,10 @@ def bakeoff_refresh(st, n=3, clip_s=5):
 def makers_week(cat=None):
     """JOB 66 part 3 (c, g): both clip makers of the story films looked up on fal's own list, free. An announced end is told once; a maker that answered 'gone'
     and is listed again is forgotten (filmmodels.clip_back), and it is asked again in no other way. A NEWER clip model of either maker on fal's list is one
-    plain line for each version - never used by itself: a clip maker is chosen by looking at its clips. Never raises."""
-    from whatifs import filmmodels as FMD, notify as NT, samplekinds as SK
-    out = {}
+    plain line for each version - never used by itself: a clip maker is chosen by looking at its clips. 2 Jan 2027: no line about any of them while our own movement
+    makes every scene (own). Never raises."""
+    from whatifs import filmmodels as FMD, notify as NT, paintalive as PA, samplekinds as SK
+    out, own = {}, PA.own_only()
     try:
         ids = {SK.KINDS[k]["model"]: k for k in FMD._makers()}; beside = [k for k in FMD.watched() if k not in ids.values()]      # those of MOVERS (whatifs/movers.py): several may be one model
         for mid, s in fal_status(list(dict.fromkeys([*ids, *(SK.KINDS[k]["model"] for k in beside if SK.KINDS[k]["provider"] == "fal")]))).items():
@@ -223,13 +224,13 @@ def makers_week(cat=None):
                 if SK.KINDS[k]["model"] != mid: continue
                 out[k] = s
                 if s == "active": FMD.clip_back(k)
-                elif s != "missing":
+                elif s != "missing" and not own:
                     NT.send("text_model_new", f"fal says the clip maker {FMD._name(k)}, which moves your films' scenes when the film machine cannot, is {s}: the day it stops, the next maker on the list takes over by itself. Nothing for you to do.",
                             default="the next maker on the list", dedupe_key=f"mover_ending|{k}|{s}")
             if mid not in ids: continue
             k = ids[mid]; out[k] = s
             if s == "active": FMD.clip_back(k)
-            elif s != "missing":
+            elif s != "missing" and not own:
                 NT.send("text_model_new", f"fal says the clip maker {FMD._name(k)} is {s}: the day it stops, your films' clips are made by the other maker by themselves. Nothing for you to do.",
                         default="the other maker takes over by itself", dedupe_key=f"clip_ending|{k}|{s}")
         from whatifs import eleven as EL, looks as LK                    # JOB 66 part 4: the pinned voice model of the story films, on the same list
@@ -243,7 +244,7 @@ def makers_week(cat=None):
             mine = dates.get(mid, "")
             for m in cat:
                 e, md = str(m.get("endpoint_id") or ""), m.get("metadata") or {}
-                if e == mid or not e.startswith(mid.split("/")[0] + "/") or str(md.get("status") or "active") != "active" or (mine and str(md.get("date") or "") <= mine): continue
+                if own or e == mid or not e.startswith(mid.split("/")[0] + "/") or str(md.get("status") or "active") != "active" or (mine and str(md.get("date") or "") <= mine): continue
                 NT.send("clip_family_new", f"The clip maker {FMD._name(k)} has a newer clip model on fal ({md.get('display_name') or e}). Nothing changes: your films keep the clips of the model they "
                         "use now, until its clips are looked at. Nothing for you to do.", default="nothing changes", dedupe_key=f"newer_clip|{e}")
                 out.setdefault("newer", []).append(e)

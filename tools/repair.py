@@ -27,7 +27,7 @@ PROTECTED = ("whatifs/acting.py", "whatifs/calls.py", "whatifs/recipes.py", "wha
              "whatifs/anim.py", "whatifs/badrule.py", "whatifs/bakeoff.py", "whatifs/beat.py", "whatifs/beside.py", "whatifs/breakout.py", "whatifs/caretaker.py", "whatifs/carousel.py", "whatifs/cli.py", "whatifs/clickrules.py", "whatifs/clipsound.py",
              "whatifs/cloud_motion.py", "whatifs/cloud_pictures.py", "whatifs/cloud_stage.py",
              # the long film of the stage (26 Dec 2026): who writes, draws, checks and sends it; every file of the drawer (whatifs/stage/) is one of them too: guards() below
-             "whatifs/comiccheck.py", "whatifs/comicfig.py", "whatifs/comicfilm.py", "whatifs/hourfilm.py", "whatifs/ideaproof.py", "whatifs/makingof.py", "whatifs/comicidea.py", "whatifs/comicshots.py", "whatifs/comicstage.py", "whatifs/comicwrite.py", "whatifs/ownscene.py", "whatifs/storylife.py", "whatifs/stagejob.py", "whatifs/stagerows.py", "whatifs/stagewrite.py",
+             "whatifs/comiccheck.py", "whatifs/comicfig.py", "whatifs/comicfilm.py", "whatifs/kit3d.py", "whatifs/hourfilm.py", "whatifs/ideaproof.py", "whatifs/makingof.py", "whatifs/comicidea.py", "whatifs/comicshots.py", "whatifs/comicstage.py", "whatifs/comicwrite.py", "whatifs/ownscene.py", "whatifs/storylife.py", "whatifs/stagejob.py", "whatifs/stagerows.py", "whatifs/stagewrite.py",
              "whatifs/coldstart.py", "whatifs/community.py", "whatifs/dash.py", "whatifs/doctor.py", "whatifs/enforce.py",
              "whatifs/engage.py", "whatifs/facts_watch.py", "whatifs/fakes.py", "whatifs/feeling.py", "whatifs/firstrun.py", "whatifs/format_engine.py", "whatifs/freemotion.py", "whatifs/googleprices.py",
              "whatifs/hooks.py", "whatifs/hours.py", "whatifs/joinfilm.py", "whatifs/judgejob.py", "whatifs/leavelook.py", "whatifs/lifetime.py", "whatifs/living.py", "whatifs/lookfirst.py", "whatifs/looks.py", "whatifs/media.py", "whatifs/notdone.py",
@@ -221,7 +221,7 @@ def _shown(e):
     out[1:1] = [f"A SECOND READER FOUND HARM in its repair #{n}, so that repair was not let in: {why[:300]}. Do not do that again." for n, why in (e.get("harm") or [])[-2:]]      # K1: what the second reader found, before the cut
     return "\n".join(out)[:1900] + "\n"
 
-FILM_JOBS = ("Pipeline", "Films", "Stage", "Own movement")      # 24 Dec 2026: the tick, which starts and posts every film, the job that makes the Shorts, and (K45) the machines that draw them: a crash of one of them stops the films (builds.STOPS_FILMS)
+FILM_JOBS = ("Pipeline", "Films", "Stage", "Own movement", "3D kit")      # 24 Dec 2026: the tick, which starts and posts every film, the job that makes the Shorts, and (K45) the machines that draw them: a crash of one of them stops the films (builds.STOPS_FILMS)
 
 # every other workflow, and why the bot does not hear it (repair.yml's list and this one hold all of them: tests/test_k45_stage_repair.py)
 _BY_HAND = "a person starts it by hand and watches it; no film waits for it"
@@ -329,7 +329,7 @@ def main():
         print("no repair is bought:", ff); return 0
     import hashlib
     sig = "sig" + hashlib.md5(re.sub(r"\d+", "", err[-600:]).encode()).hexdigest()[:10]
-    if os.environ.get("WF_NAME") in ("Stage", "Own movement") and not _stage_calls(sig): print("the film starts its drawing again by itself: a repair is asked when this fault comes again or the film is held for it"); return 0
+    if os.environ.get("WF_NAME") in ("Stage", "Own movement", "3D kit") and not _stage_calls(sig): print("the film starts its drawing again by itself: a repair is asked when this fault comes again or the film is held for it"); return 0
     try: cap = int(float(_setting("MAX_REPAIRS_PER_WEEK", os.environ.get("MAX_REPAIRS", "3"))))
     except Exception: cap = 3
     if _same_error_recently(sig):

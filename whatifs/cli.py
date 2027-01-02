@@ -202,7 +202,9 @@ def main():
     try:                                                       # v10.1b: PAUSED also stops the paid side jobs that run on their own schedule
         from whatifs.manage import paused as _paused           # (hand-started ones still run: cast intro, Script Preview, sheets, upload check)
         if rehearse and not ((trial or lone) and _paused()):
-            _refuse("--rehearse makes one trial Short (special --kind short), the one long film the cell LONG_ALONE names (--kind set) or one own Short (--kind ownshort), and only while the pipeline is paused"); return
+            from whatifs import comicfilm as _CF      # 2 Jan 2027 (desk 6): the one comic film the cell names is made beside the running pipeline too: same queue (special.yml, group film), same money stops, and it goes up private
+            if not (lone and _special_kind(sys.argv) == "set" and _CF.one_named()):
+                _refuse("--rehearse makes one trial Short (special --kind short), the one long film the cell LONG_ALONE names (--kind set) or one own Short (--kind ownshort), and only while the pipeline is paused (a film named as: comic <name>, also while it runs)"); return
         if "--own" in sys.argv:
             from whatifs.governor import STORY_TRIAL_MOST_INR as MOST
             if not (trial and 0 < own <= MOST): _refuse(f"--own goes with --rehearse and needs the rupees the owner said for this film, at most {MOST:.0f}"); return
@@ -468,6 +470,12 @@ def main():
             r_ = SJ.done(sys.argv[2]) if what == "done" else SJ.cloud(sys.argv[2]); flush_log(); print(json.dumps(r_, default=str))
         elif cmd == "stagepart":                                         # one machine's scenes of the film in the making (stage.yml, the job that has ffmpeg)
             from whatifs import stagejob as SJ; r_ = SJ.part(sys.argv[2], int(sys.argv[3])); flush_log(); print(json.dumps(r_, default=str))
+        elif cmd == "kit3d":                                             # our own 3D kit: "done" after the last machine of the film in the making (kit3d.yml)
+            from whatifs import kit3d as KT
+            if sys.argv[3:4] != ["done"]: raise SystemExit("kit3d needs a film and done")
+            r_ = KT.done(sys.argv[2]); flush_log(); print(json.dumps(r_, default=str))
+        elif cmd == "kit3dpart":                                         # one machine's pieces of it (kit3d.yml, the job that has ffmpeg)
+            from whatifs import kit3d as KT; r_ = KT.part(sys.argv[2], int(sys.argv[3])); flush_log(); print(json.dumps(r_, default=str))
         elif cmd == "ownpart":                                           # one machine's scenes of our own movement (ownmove.yml)
             from whatifs import ownmove as OM; r_ = OM.part(sys.argv[2], int(sys.argv[3])); flush_log(); print(json.dumps(r_, default=str))
         elif cmd == "nativetest":                                        # v9.3.1 (L5): the owner runs YouTube's own Test & Compare; the rescue stands aside

@@ -12,7 +12,7 @@ def test_every_workflow_parses():
 def test_jobs_that_run_the_pipeline_can_message_the_owner_and_start_jobs():
     for p in glob.glob(".github/workflows/*.yml"):
         t = open(p, encoding="utf-8").read()
-        if p.replace("\\", "/").endswith("/stage.yml"):      # THE STAGE (26 Dec 2026, a pin moved BY DESIGN): it draws, writes to nobody, holds no seller's key; only its last job may start the film's job
+        if p.replace("\\", "/").endswith(("/stage.yml", "/kit3d.yml")):      # THE STAGE (26 Dec 2026) and OUR OWN 3D KIT (2 Jan 2027, orders 2033 and 2040: the same machines for the kit's pieces), a pin moved BY DESIGN: it draws, writes to nobody, holds no seller's key; only its last job may start the film's job
             assert "WA_TOKEN" not in t and t.count("GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}") == 1 and t.index("GH_MERGE_TOKEN:") > t.index("\n  done:"), p
         elif p.replace("\\", "/").endswith("/art_in.yml"):      # THE PAINTED HAND-IN (27 Dec 2026, a pin moved BY DESIGN): started by hand, it takes handed-in pictures into Drive and writes to nobody; it holds no message or merge key
             assert "WA_TOKEN" not in t and "GH_MERGE_TOKEN" not in t, p
