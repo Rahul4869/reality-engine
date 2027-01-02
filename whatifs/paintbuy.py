@@ -1313,7 +1313,7 @@ def _ask(look, system, prompt, images, episode):
         return None
     from whatifs import models as M
     try:
-        return M.ask_vision(system, prompt, images, episode=episode or None)
+        with M.cost_as(M.FLEX_COUNTED): return M.ask_vision(system, prompt, images, episode=episode or None)
     except Exception as e:
         log(f"the painted sheet points were not asked ({scrub(e)[:120]})", "WARN", str(episode or "")); return None
 
@@ -1534,7 +1534,7 @@ def _check_moment(field_files, sheet, look, episode):
     drawn = (' Also answer "drawn": one true or false for each picture, in order: true when every grown person there has real adult proportions, a jaw, a nose and small, natural eyes with dark irises, all drawn by the same hand'      # K30 L5, in the same paid look
              + (" (the two who love may keep their lids)" if isinstance(sheet.get("grown"), list) else "") + "; true where no person's face shows.") if sheet.get("flow") else ""
     deed = (' Also answer "deed": one true or false for each picture, in order: is what it is meant to show really done in it, seen at one look, whole and unmistakable (whoever hangs has nothing under the feet and is seen '
-            'to be held)? And "missing": for each picture "", or in a few plain words what of it is not seen. And "eyeless": for each picture "", or in a few words who of its people turns the chest to us while the head shows no clear eye '
+            'to be held)? Only the deed counts here, never a colour or a small thing. And "missing": for each picture "", or in a few plain words what of it is not seen. And "eyeless": for each picture "", or in a few words who of its people turns the chest to us while the head shows no clear eye '
             '(whoever the picture is meant to show from behind or with a hidden or faceless head is right so).') if meant and sheet.get("flow") in ("wide", "tall") else ""      # part N, in the same paid look
     from whatifs import scenerules as SR
     odd = SR.on() and sheet.get("flow") in ("wide", "tall"); deed += SR.LOOK if odd else ""
@@ -1598,6 +1598,10 @@ def _check_moment(field_files, sheet, look, episode):
     if bad and any(x is True for x in bad) and sum(x is not True for x in bad) >= 2 and sheet.get("flow") != "cast":      # RULES 66: the wrong pictures go, the right ones stay: no second sheet is bought for one being drawn wrong
         sheet["_wrong"] = [i for i, x in enumerate(bad) if x is True]; return True, str(ans.get("fault") or "").strip()
     if ans["ok"]:
+        return True, ""
+    from whatifs import paintpage as PG
+    if PG.mends(sheet) and isinstance(ans.get("wrong"), list) and len(ans["wrong"]) == n and not any(x is True for x in bad):      # 2 Jan 2027: every picture of it can be used: what it lacks goes to the mending page, the whole page is not bought again for it
+        if not sheet.get("_deed"): log(f"painted sheet {_sid(sheet)}: {str(ans.get('fault') or '')[:160]}: no picture of it is wrong, it is kept, a note", "WARN", episode or "")
         return True, ""
     why = str(ans.get("fault") or "").strip() or f"the named beings ({who}) were missing, or a face or hand was broken."
     return False, why
