@@ -65,24 +65,70 @@ def _mark_open(vid, at=""):
 
 OPEN_MIN = 10      # a video that became public so many minutes from the hour the program gave it was opened by that hour; any other minute is a person's
 
+def _not_by_us(vid):
+    """Did a program put this video up AND open it? "" = yes, by the ledger's mark and by YouTube's own answer: nobody's hand is on it and it is public since the hour the program gave it. Else why not. Raises when it cannot be read."""
+    from whatifs import comicfilm as CF, handback as HB, publicdoor as DOOR
+    r = next((x for x in store().rows(LEDGER) if str(x.get("yt_id") or "") == str(vid) and vid), {}); kind, mark = r.get("kind"), str(r.get("opened") or ""); fid = DOOR.film_of(vid)[0]
+    if kind not in ("short", "long") or not fid: return "no film of ours holds it"
+    if not mark.startswith("program"): return "nothing says that the program opened it"
+    if by_person(vid) or HB.drafted(fid, kind) or DOOR.hand_in(fid) == str(vid) or kind == "long" and CF._hand(fid).get("by") == "person": return "a person put it up or opened it"
+    got = yt_read(vid)
+    if got.get("privacy") != "public": return "it is not public"
+    if " at " in mark:
+        at, was = parse_iso(mark.split(" at ")[1]), parse_iso(got.get("published"))
+        if not at or not was or abs((was - at).total_seconds()) > OPEN_MIN * 60: return "it did not open at the hour the program gave it"
+    return ""
+
 def may_comment(vid, what=""):
     """QUIET1, THE ONE EXCEPTION at the door: the channel's first comment and its answers to viewers, under a video a program put up AND opened (the ledger's mark), and only while its kind stands in step 3 now. Everything else on it stays closed
     (may_send). No mark, a person's hand on it, or not sure = nothing is sent."""
-    from whatifs import comicfilm as CF, handback as HB, publicdoor as DOOR
+    from whatifs import handback as HB
     if not HB.hands_off(): return True
     try:
-        r = next((x for x in store().rows(LEDGER) if str(x.get("yt_id") or "") == str(vid) and vid), {}); kind, mark = r.get("kind"), str(r.get("opened") or ""); fid = DOOR.film_of(vid)[0]
-        why = ("the program does not upload this kind now" if kind not in ("short", "long") or not HB.talks(kind) else "no film of ours holds it" if not fid else "nothing says that the program opened it" if not mark.startswith("program")
-               else "a person put it up or opened it" if by_person(vid) or HB.drafted(fid, kind) or DOOR.hand_in(fid) == str(vid) or kind == "long" and CF._hand(fid).get("by") == "person" else "")
-        if not why:
-            got = yt_read(vid)
-            if got.get("privacy") != "public": why = "it is not public"
-            elif " at " in mark:
-                at, was = parse_iso(mark.split(" at ")[1]), parse_iso(got.get("published"))
-                if not at or not was or abs((was - at).total_seconds()) > OPEN_MIN * 60: why = "it did not open at the hour the program gave it"
+        kind = next((x.get("kind") for x in store().rows(LEDGER) if str(x.get("yt_id") or "") == str(vid) and vid), "")
+        why = "the program does not upload this kind now" if kind not in ("short", "long") or not HB.talks(kind) else _not_by_us(vid)
     except Exception as e: why = f"it could not be settled ({scrub(e)[:80]})"
     if why and what: log(f"YouTube: {what} under {vid or 'a video'} is not sent: {why}")
     return not why
+
+OWNER_TAPS = ("Take it down", "KILL", "Take it down, wrong fact")      # contract.unpost, manage._kill_sent, factafter._answer: nothing else asks (tests/test_quiet2_2jan.py reads the code)
+def take_down(vid, tap):
+    """THE OWNER'S OWN TAP sets a video to Private, never to anything else (help desk 5, 2 Jan 2027). Not public yet = the usual road. Posted = only what the program itself put up AND opened (_not_by_us), in whatever step we are, tried once a tap; what a
+    person put up or opened, and what nobody is sure of, stays as it is. No timer, judge, pause or silence comes here. Returns (private now?, the true words when our own door left it alone, may the same tap be tried again at a later run?)."""
+    from whatifs import handback as HB
+    if tap not in OWNER_TAPS: raise ValueError("only the owner's own tap takes a video down")
+    try: why = _shut(vid, True) if HB.hands_off() else ""
+    except Exception: why = ""      # not settled: the usual road asks for itself, sends nothing, and the caller's old words stand
+    if not why: return yt_set_privacy(vid, "private"), "", True
+    try:
+        if hidden(vid): return _his_act(vid), "", False      # it is private already: nothing is sent
+        other = _not_by_us(vid) if why == "it is posted" else why
+    except Exception as e: other = f"it could not be settled ({scrub(e)[:80]})"
+    if other: log(f"YouTube: {tap} of {vid} is not sent: {other}"); return False, not_ours(vid) or NOT_SURE.format(vid), False
+    fresh(vid)
+    try:
+        if FAKE:
+            if "privacy" in (_fault("youtube", "refuse") or ()): return False, "", False
+            _fake_put("youtube", vid, fixed={**(_fake_get("youtube", vid).get("fixed") or {}), "privacy": "private", "was_public": True})
+        else:
+            r = requests.get(YT + f"videos?part=status&id={vid}", headers=gheaders(), timeout=30).json()
+            if not r.get("items"): return False, "", False
+            stt = r["items"][0]["status"]; stt["privacyStatus"] = "private"; stt.pop("publishAt", None); _yt_count("main", "update")
+            rr = requests.put(YT + "videos?part=status", headers=gheaders(), json={"id": vid, "status": stt}, timeout=30); _yt_seen(rr)
+            if rr.status_code >= 400: log(f"{tap} of {vid}: YouTube said {rr.status_code}: {rr.text[:300]}", "WARN"); return False, "", False
+    except Exception as e: log(f"{tap} of {vid} failed: {scrub(e)[:160]}", "WARN"); return False, "", False
+    log(f"YouTube: {vid} is private now by the owner's own tap ({tap})"); return _his_act(vid), "", False
+
+NOT_SURE = "It could not be settled who opened it, so the program left it alone. Set it to Private yourself in YouTube Studio: https://studio.youtube.com/video/{}/edit"
+def hidden(vid):
+    """Does YouTube show it private, with no hour set?"""
+    fresh(vid); got = yt_read(vid); return got.get("privacy") == "private" and not got.get("publish_at")
+
+def _his_act(vid):
+    """The daily looks know it was the owner's own act (org/risk.py), and do not tell it as YouTube's. Always True."""
+    try: from whatifs.org import risk as RISK; RISK.his_own(vid)
+    except Exception as e: log(f"{vid}: the owner's own take-down was not written down ({scrub(e)[:80]})", "WARN")
+    return True
 
 def _hands_off(no, door=None):
     """Help desk 4, 24 Dec 2026: every function that changes a video asks by_person first; a film posted whole stays as it was posted, and the caller gets `no`, its word for "not done". QUIET1: then the door (may_send)."""

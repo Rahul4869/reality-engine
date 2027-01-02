@@ -329,6 +329,6 @@ def test_every_writing_request_to_youtube_asks_the_door():
                 urls = [ast.unparse(c.args[0]) for c in ast.walk(fn) if isinstance(c, ast.Call) and c.args and re.fullmatch(r"requests\.(post|put|delete|patch|request)", ast.unparse(c.func))]
                 if not any(re.search(r"\b(PUB\.)?(YT|UP)\b|youtube/v3", u) for u in urls): continue
                 found.add(fn.name)
-                asks = any(isinstance(c, ast.Call) and ast.unparse(c.func).split(".")[-1] in ("may_send", "may_comment") for c in ast.walk(fn)) or any(ast.unparse(d).startswith("_hands_off(") for d in fn.decorator_list)
+                asks = any(isinstance(c, ast.Call) and ast.unparse(c.func).split(".")[-1] in ("may_send", "may_comment") for c in ast.walk(fn)) or any(ast.unparse(d).startswith("_hands_off(") for d in fn.decorator_list) or fn.name == "take_down"      # the owner's own tap (help desk 5's ruling, 2 Jan 2027): its own door, read in test_quiet2_2jan
                 if not asks: open_.append(f"{name}:{fn.name}")
     assert not open_ and {"yt_upload", "yt_set_title", "yt_thumbnail", "yt_set_privacy", "yt_reply", "apply", "channel_film", "channel_words"} <= found, (open_, found)

@@ -95,6 +95,24 @@ def _note(e, add):
     n = str(e.get("notes") or "")
     return (n + " | " + add).strip(" |")[:400] if add not in n else n
 
+def _kill_sent(e):
+    """His KILL at YouTube: is the film private now? If not he is told here, whichever step asked. On a posted film it is tried once: the cell then says "KILL tried <hour>" and only YouTube's answer is read from there on; KILL typed anew is a new one.
+    A film that is not public yet is asked again at every run, as ever."""
+    vid, ep_ = e["yt_id"], e["episode_id"]; name = e.get("title") or ep_
+    if "TRIED" in str(e.get("kill")).upper():
+        try: return PUB.hidden(vid)
+        except Exception as x: log(f"{ep_}: YouTube could not be asked whether his KILL is done ({scrub(x)[:120]})", "WARN", ep_); return False
+    try: ok, shut, again = PUB.take_down(vid, "KILL")
+    except Exception as x: ok, shut, again = False, "", True; log(f"{ep_}: his KILL could not make it private ({scrub(x)[:120]})", "WARN", ep_)
+    if ok is not False: return True      # False = YouTube refused, or (shut) our own door left it alone
+    if not again:
+        try: store().update("Episodes", "episode_id", ep_, {"kill": f"KILL tried {iso()}"})
+        except Exception as x: log(f"{ep_}: that his KILL was tried was not written down ({scrub(x)[:120]})", "WARN", ep_)
+    NT.send("uploads_private", f"{name}: your KILL changed nothing. {shut}" if shut else f"{name}: your KILL did NOT work - YouTube did not accept the change, so the video is still scheduled or public. "
+            f"Set it to Private in YouTube Studio: https://studio.youtube.com/video/{vid}/edit ({'the KILL is tried again at the next run' if again else 'it was tried once; type KILL anew for one more try'})", episode=ep_,
+            dedupe_key=f"uploads_private|kill|{ep_}")
+    return False
+
 def kill_check():
     """Owner typed KILL: the video goes private and is never released. Runs even while paused. v12 B-OWNER (PART F, CF-7 (b)): KILLED only when YouTube
     agreed - a refusal raises the alarm and his KILL stays for the next run; a video YouTube kept on its schedule (CF-1b's open hold) is reached whatever its status."""
@@ -103,15 +121,7 @@ def kill_check():
     for e in st.rows("Episodes"):
         if (e.get("status") in ("SCHEDULED", "HELD", "UPLOADED") or e.get("episode_id") in kept) and str(e.get("kill", "")).upper().startswith("KILL") and e.get("yt_id"):
             ep_ = e["episode_id"]
-            try: ok = PUB.yt_set_privacy(e["yt_id"], "private") is not False      # False or a raise = YouTube refused
-            except Exception as x: ok = False; log(f"{ep_}: his KILL could not make it private ({scrub(x)[:120]})", "WARN", ep_)
-            if not ok and (shut := PUB.not_ours(e["yt_id"])):      # QUIET1: our own door, not YouTube: no further try is promised
-                NT.send("uploads_private", f"{e.get('title') or ep_}: your KILL changed nothing. {shut}", episode=ep_, dedupe_key=f"uploads_private|kill|{ep_}"); continue
-            if not ok:
-                NT.send("uploads_private", f"{e.get('title') or ep_}: your KILL did NOT work - YouTube did not accept the change, so the video is still scheduled or public. "
-                        f"Set it to Private in YouTube Studio: https://studio.youtube.com/video/{e['yt_id']}/edit (the KILL is tried again at the next run)", episode=ep_,
-                        dedupe_key=f"uploads_private|kill|{ep_}")
-                continue
+            if not _kill_sent(e): continue
             st.update("Episodes", "episode_id", ep_, {"status": "KILLED", "updated": iso()})
             log(f"{e['episode_id']} killed by owner before release")
             for r in NT.open_rows():
@@ -971,7 +981,7 @@ def release(ep_id, which="release1"):
     st = store(); e = next(x for x in st.rows("Episodes") if x["episode_id"] == ep_id)
     if e.get("status") != "SCHEDULED": log(f"{which} skipped: status is {e.get('status')} (already done or closed)"); return
     if S("KILL_CHECK", bool) and str(e.get("kill", "")).upper().startswith("KILL"):
-        if PUB.yt_set_privacy(e["yt_id"], "private") is False: return      # never said as done when nothing was sent: kill_check tells him to do it in Studio
+        if not _kill_sent(e): return      # never said as done when nothing was sent: he is told to do it in Studio
         st.update("Episodes", "episode_id", ep_id, {"status": "KILLED", "updated": iso()}); log("killed by owner"); return
     try: seen = PUB.yt_status(e["yt_id"])
     except Exception as x:                                       # JOB 19 (12, desk 8): YouTube's answer unreadable (an HTML error page) - the release waits, the tick goes on

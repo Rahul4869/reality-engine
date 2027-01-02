@@ -1701,9 +1701,11 @@ def unpost(ep, verdict=True):
     title = e.get("title") or ep; was_sched = e.get("status") == "SCHEDULED"
     try: was = str((PUB.yt_status_full(e["yt_id"]) or {}).get("privacyStatus") or "")      # U1 J 239: YouTube's own word BEFORE the take-down; a raise or an empty answer = unknown
     except Exception as x: was = ""; log(f"take-down: YouTube's privacy before it could not be read: {scrub(x)[:120]}", "WARN", ep)
-    try: ok = PUB.yt_set_privacy(e["yt_id"], "private")              # it answers False when YouTube refuses the change: a take-down that did not happen is never said as done
+    shut, never_out = "", True                                       # never_out: no one has seen it yet. QUIET1: the true words when our own door said no, not YouTube: no second tap is offered
+    try:
+        if verdict: ok, shut, never_out = PUB.take_down(e["yt_id"], "Take it down")      # his own tap: also what the program itself opened; the appetite's Undo is another tap and keeps the usual road
+        else: ok = PUB.yt_set_privacy(e["yt_id"], "private"); shut = "" if ok else PUB.not_ours(e["yt_id"])      # it answers False when YouTube refuses the change: a take-down that did not happen is never said as done
     except Exception as x: ok = False; log(f"take-down failed: {scrub(x)[:160]}", "WARN", ep)
-    shut = "" if ok else PUB.not_ours(e["yt_id"])                    # QUIET1: our own door said no, not YouTube: no second tap is offered
     if not ok:
         if shut: NT.send("uploads_private", f"{title}: your Take it down changed nothing. {shut}", episode=ep, dedupe_key=f"uploads_private|takedown|{ep}")
         else: NT.send("decided_post", f"{title} could NOT be taken down: YouTube did not accept the change, so it is still scheduled or public there. Tap again, or set it to "
@@ -1719,7 +1721,7 @@ def unpost(ep, verdict=True):
     hold_review(ep, verdict=verdict)
     for r in NT.open_rows():                                         # no open row may still say it goes public, or offer a take-down that is done
         if (r.get("kind") == "decided_post" and r.get("episode_id") == ep) or r.get("dedupe_key") == f"uploads_private|takedown|{ep}": st.update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": "taken down"})
-    if was == "private" and was_sched:                               # U1 J 239: never public (a film stopped before its slot) - YouTube takes a time again, so his Approve can put it back
+    if was == "private" and was_sched and never_out:                               # U1 J 239: never public (a film stopped before its slot) - YouTube takes a time again, so his Approve can put it back
         n = 1 + sum(1 for r in st.rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith(f"decided|{ep}|down|"))      # each take-down its own row: a second one is never swallowed
         NT.send("decided_post", f"{title} is private again. Nothing was deleted. Changed your mind? Approve puts it back on the schedule: at its own time if that is still 30 minutes or more ahead and free, otherwise at the next free slot. After 7 days: "
                 "YouTube Studio, Visibility.", [("Approve", f"APPROVE {ep}")], tier="week", episode=ep, expires_h=168, dedupe_key=f"decided|{ep}|down|{n}")
@@ -1984,7 +1986,7 @@ def hold_review(ep, verdict=True):
     if un:                                                        # his Hold asks YouTube once more; False or a raise = refused
         from whatifs import publish as PUB
         e = next((r for r in st.rows("Episodes") if r.get("episode_id") == ep), {}); vid = str(e.get("yt_id") or ""); title = e.get("title") or ep
-        try: off = bool(vid) and PUB.yt_set_privacy(vid, "private") is not False
+        try: off = bool(vid) and (PUB.yt_set_privacy(vid, "private") is not False or bool(PUB.not_ours(vid)) and PUB.hidden(vid))      # taken down a moment ago (unpost): it is private already
         except Exception as x: off = False; log(f"his hold could not take {vid} off YouTube's schedule: {scrub(x)[:120]}", "WARN", ep)
     if not un or off: st.update("Episodes", "episode_id", ep, {"status": "HELD_BY_OWNER", "updated": iso()})      # R1-153: never a status YouTube does not have
     try:                                                          # v12 V1c: his Hold is a verdict - "I will not publish this" (D13's label)
