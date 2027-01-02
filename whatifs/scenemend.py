@@ -134,6 +134,8 @@ def where(silent, seconds, said, ep, room):
 def other_view(lid, script, voice, p, src, wd, seconds, silent):
     """The Short's picture drawn again with the views at these seconds shown another way: the film's own wide scene where nobody is lost in it, else the views beside it tell their words. Nothing is bought. False = neither can be."""
     from whatifs import flowplan as FP, paintalive as PA, paintcut as PC, scenecut as SC
+    from whatifs import kit3d as KT
+    if KT.is_kit(script): return KT.other_camera(script, voice, SC.pieces(voice, p), seconds, silent, act=not p.get("pre"))      # a 3D Short: the same deeds from another place
     if not SC._painted(script): return False
     ups, lost = SC._upright_views(lid, script, voice, p, src); ups, lost = FP.short(lid, script, p, ups, src, lost, lambda: None, lambda inr: False)
     if lost: return False
@@ -158,6 +160,10 @@ def fitted(silent, skip, seconds, out):
     """The picture from its second `skip` on, `seconds` long: its last frame is held where it ends sooner."""
     from whatifs import truecolour as TC      # job 117 lesson 7
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{max(0.0, skip):.3f}", "-i", silent, "-vf", TC.lead(silent) + "," + f"tpad=stop_mode=clone:stop_duration={SEEK_S + AFTER_S + 1:.2f}", "-t", f"{seconds:.3f}", "-an", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], check=True, timeout=600)
+    from whatifs import facewhole as FW
+    if os.path.exists(silent + FW.SEEN):      # where its faces stand goes along, moved as the picture is
+        with open(silent + FW.SEEN, encoding="utf-8") as f: got = json.load(f)
+        with open(out + FW.SEEN, "w", encoding="utf-8", newline="\n") as f: json.dump([[t - skip, *q] for t, *q in got if 0 <= t - skip <= seconds], f)
     return out
 
 def again(rec, why, ev=None):
