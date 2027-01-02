@@ -3,7 +3,7 @@
 # takes it. THE NET: whatever fails before or while it is drawn gives the film back to the painted road (back), never to a hold. Every piece is named by what it shows: the same name = the same pictures, on every machine.
 # The kit's own pages give the pictures of the WHOLE film by their number (the player finds the shot by the time), so a piece is only a run of numbers.
 from __future__ import annotations
-import copy, datetime as dt, hashlib, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, time
+import copy, datetime as dt, hashlib, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, time, zipfile
 
 from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, scrub, set_setting
 
@@ -115,6 +115,7 @@ def timed(paper, words, end):
         if not isinstance(s, dict): bad.append(f"shot {n + 1}: it is no shot"); continue
         first = i if not out else i + 1
         t, j = _at(s.get("from", "+0" if not out else ""), base, words, first)
+        if t is not None and t >= end: bad.append(f"shot {n + 1}: it begins after the film has ended"); continue      # its piece would have less than no picture
         if t is None or (out and t <= base): bad.append(f"shot {n + 1}: its beginning '{s.get('from')}' is {'not in the text after the shot before' if t is None else 'not after the shot before'}"); continue
         if re.match(r"^\s*[+-]", str(s.get("from", "+0"))): j = next((k for k in range(i, len(words)) if words[k][0] >= t), len(words)) - (1 if out else 0)
         base, i = (0.0 if not out else t), max(j, 0); out.append({"n": n, "a": base, "b": end, "shot": s, "do": [], "i": next((k for k in range(len(words)) if words[k][0] >= base - .05), len(words))})
@@ -819,7 +820,7 @@ def _as_it_was(p, script, wd):
 
 def scenes(p, script, v, wd, now=None):
     """The film without sound, joined from its pieces, or Waits while the machines draw them; asked again when WAIT_H brought no end; after STARTS the painted road takes it."""
-    from whatifs import comicstage as CG, filefix as FIX, setfilm as SF, stagejob as SJ
+    from whatifs import comicstage as CG, filefix as FIX, publish as PUB, setfilm as SF, stagejob as SJ
     now = now or now_utc(); segs = pieces(script, v); left = _missing(p, segs); d = os.path.join(wd, "silent.mp4.scenes"); rnd = f"{int(p.get('rounds') or 0)}.{int(p.get('again') or 0)}.{hashlib.md5(''.join(s['name'] for s in segs).encode()).hexdigest()[:8]}"
     if left:
         if p.get("kit_round") != rnd: p.update(kit_round=rnd, kit_draws=0, kit_drawing=None)
@@ -827,9 +828,14 @@ def scenes(p, script, v, wd, now=None):
         if out and now - out < dt.timedelta(hours=LAST_H if last else WAIT_H): raise SF.Waits(f"its 3D pictures are being drawn: {len(left)} pieces are still to come")
         if last: _give_up(p, script, wd, f"{draws} starts of the machines ({_ever(p)} in its whole life) left {len(left)} of {len(segs)} pieces missing")
         _ask(p, script, wd, left, now)
-    os.makedirs(d, exist_ok=True)
+    os.makedirs(d, exist_ok=True); lost = []
     for i, s in enumerate(segs):
-        if not os.path.isfile(os.path.join(d, s["name"])): SF._back(p, wd, WHAT.format(i))
+        x = os.path.join(d, s["name"])
+        if not os.path.isfile(x):
+            try: SF._back(p, wd, WHAT.format(i))
+            except (PUB.DriveGone, zipfile.BadZipFile) as e: log(f"kit3d: {p['id']} piece {i}: {type(e).__name__}", "WARN", p["id"])      # gone or broken for good; any other failure is Drive's own moment and goes up as ever
+        if not os.path.isfile(x): SF.SPL._row(SF.MADE, f"{p['id']}|{WHAT.format(i)}", json="{}"); lost.append(i)
+    if lost: p.update(kit_drawing=None); SJ._keep(p); raise SF.Waits(f"{len(lost)} of its kept pieces are gone or broken: drawn again")
     p.update(kit_drawing=None); paths = [os.path.join(d, s["name"]) for s in segs]; out = os.path.join(wd, "silent.mp4"); lst = out + ".list.txt"; said = writing(script, v)
     wrong = []      # all of them are looked at before the machines are asked: one at a time, three wrong pieces used up three starts
     for s, x in zip(segs, paths):
@@ -863,7 +869,7 @@ def done(film, now=None):
         try: _ask(p, script, wd, left, now)
         except SF.Waits as x: log(f"kit3d: {p['id']}: {x}", "INFO", p["id"])
         return False
-    return SJ._go_on(p)      # the film's own job takes the way back (scenes)
+    p.update(kit_drawing=None); SJ._keep(p); return SJ._go_on(p)      # no machine draws any more (the stamp would hold the film LAST_H longer): its own job takes the way back (scenes)
 
 
 # ------------------------------------------------------------------ its sound, as comicfilm.bed asks a painted film's (hits, huge, strikes, breaths)

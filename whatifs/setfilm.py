@@ -217,8 +217,13 @@ def _back(p, wd, only=""):
     out = {}
     for what, r in sorted(_rows(p).items(), key=lambda x: x[0] != "rec"):      # the small record first: it holds a second copy of the paper and of comic.json, older than the ones a mend kept since (26 Dec 2026)
         if only and what != only or not r.get("short_id"): continue      # swept (sweep_old)
-        z = os.path.join(wd, "back.zip"); PUB.drive_download(r["short_id"], z)
-        with zipfile.ZipFile(z) as f: f.extractall(wd)
+        z = os.path.join(wd, "back.zip")
+        try:
+            PUB.drive_download(r["short_id"], z)
+            with zipfile.ZipFile(z) as f: f.extractall(wd)
+        except (PUB.DriveGone, zipfile.BadZipFile):
+            if only or not what.startswith("kscene"): raise
+            continue      # a 3D piece that is gone or broken is drawn again for nothing (kit3d.scenes): it never stops the film's job
         os.remove(z); out[what] = json.loads(r.get("json") or "{}")
     return out
 

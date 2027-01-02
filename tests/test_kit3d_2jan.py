@@ -23,6 +23,8 @@ PAPER = {"place": "road", "cast": {"ann": {}, "ben": {}}, "groups": {"both": ["a
     {"from": "Nobody ever", "who": {"both": {}}}]}
 def _script(paper=PAPER): return {"rows": [{"line": i, "word": 0, "kind": "scene", "place": "ice"} for i in range(len(SAY))], "lines": [{"say": s} for s in SAY], "drawer": "stage", **({"kit3d": copy.deepcopy(paper)} if paper else {})}
 
+REAL_BACK = SF._back
+
 @pytest.fixture
 def kit(monkeypatch, tmp_path, setting):
     """The kit with a player in it, and the cell on."""
@@ -342,3 +344,56 @@ def test_a_passing_error_waits_and_the_paper_that_was_paid_is_not_bought_twice(k
         with pytest.raises(SF.Waits): KT.take(p, s, V, wd, ask=ask)
     assert p.get("after") and "kit3d_back" not in p and asked.count("kit_paper") == 1
     assert KT.take(p, s, V, wd, ask=ask) is False and "kit3d_back" in p and asked.count("kit_paper") == 1      # the third time in a row it is no passing one
+
+
+# ------------------------------------------------------------------ the road's last three holes (2 January, read by an outside helper, mended here)
+def test_a_kept_piece_that_is_gone_or_broken_is_drawn_again_and_a_moment_of_drives_is_not(film, monkeypatch):
+    import zipfile
+    from whatifs import publish as PUB
+    [KT.part("SC1", k, NOW) for k in range(KT.MACHINES)]; back, lost = SF._back, []; monkeypatch.setattr(SF.SPL, "_row", lambda *a, **k: lost.append((a[1], k)))
+    def at(bad):
+        def f(p, wd, only=""):
+            if only in bad: raise bad[only]
+            return back(p, wd, only)
+        return f
+    monkeypatch.setattr(SF, "_back", at({"kscene001": PUB.DriveGone("404"), "kscene002": zipfile.BadZipFile("x")}))
+    with pytest.raises(SF.Waits, match="2 of its kept pieces"): KT.scenes(film.p, _kitfilm(), V, film.wd("g1"), NOW)
+    assert lost == [("SC1|kscene001", {"json": "{}"}), ("SC1|kscene002", {"json": "{}"})] and not film.p.get("kit_drawing"); lost.clear()
+    monkeypatch.setattr(SF, "_back", at({"kscene001": ConnectionError("away")}))
+    with pytest.raises(ConnectionError): KT.scenes(film.p, _kitfilm(), V, film.wd("g2"), NOW)
+    assert lost == []
+
+def test_when_no_start_is_left_the_film_goes_on_at_once_and_not_hours_later(film):
+    film.broken = {(465, 1050)}; s = _kitfilm()
+    with pytest.raises(SF.Waits): KT.scenes(film.p, s, V, film.wd("h"), NOW)
+    film.p["kit_draws"] = KT.STARTS; t = NOW + dt.timedelta(minutes=20)
+    assert KT.done("SC1", t) is True and film.p["kit_drawing"] is None
+    os.makedirs(film.wd("h"), exist_ok=True)
+    with pytest.raises(SF.Waits, match="did not come|as it was"): KT.scenes(film.p, s, V, film.wd("h"), t)
+
+def test_a_mend_whose_order_is_still_out_gives_its_round_back(monkeypatch):
+    from whatifs import models as M
+    kept, p = [], {"id": "SC1", "rounds": 1}; monkeypatch.setattr(CF, "_keep", lambda p: kept.append(p["rounds"]))
+    monkeypatch.setattr(CF, "mend", lambda *a: (_ for _ in ()).throw(M.BatchLater("out")))
+    with pytest.raises(M.BatchLater): CF._mend_round(p, {}, {}, "", 0)
+    assert p["rounds"] == 1 and kept == [2, 1]
+    monkeypatch.setattr(CF, "mend", lambda *a: 3); assert CF._mend_round(p, {}, {}, "", 1) == 3 and p["rounds"] == 2 and p["under"] == 3
+
+def test_a_shot_that_begins_after_the_end_is_named_and_makes_no_piece():
+    w = [[0.0, .5, "go"]]; got, bad = KT.timed({"shots": [{"from": "+0"}, {"from": "+20"}]}, w, 10.0); assert len(got) == 1 and got[0]["b"] == 10.0 and "after the film has ended" in bad[0]
+
+def test_a_lost_piece_does_not_stop_the_job_before_it_can_be_drawn_again(film, monkeypatch, tmp_path):
+    """The film's job brings everything back first: one lost piece ended it there, every hour, and the kit never heard of it."""
+    from whatifs import publish as PUB
+    wd = str(tmp_path / "all"); os.makedirs(wd); rows = {"kscene001": {"short_id": "x"}, "voice": {"short_id": "y"}}
+    monkeypatch.setattr(SF, "_back", REAL_BACK); monkeypatch.setattr(SF, "_rows", lambda p: rows); monkeypatch.setattr(PUB, "drive_download", lambda i, z: (_ for _ in ()).throw(PUB.DriveGone(i)) if i == "x" else shutil.copyfile(_zip(tmp_path), z))
+    assert SF._back({"id": "SC1"}, wd) == {"voice": {}}
+    with pytest.raises(PUB.DriveGone): SF._back({"id": "SC1"}, wd, "kscene001")
+    rows["voice"]["short_id"] = "x"
+    with pytest.raises(PUB.DriveGone): SF._back({"id": "SC1"}, wd)
+
+def _zip(d):
+    import zipfile
+    z = str(d / "one.zip")
+    with zipfile.ZipFile(z, "w") as f: f.writestr("voice.json", "{}")
+    return z

@@ -3679,6 +3679,14 @@ def _record_kept(p, now):
         except (OSError, ValueError): return {}
     FR.keep_record(p, load("script.json"), load("voice.json"), wd, now)
 
+def _mend_round(p, script, ev, wd, under):
+    """One round of mends, counted before it is paid. A step still out at half price (BatchLater) gives the round back: the next job takes it, and the film is not passed unmended."""
+    from whatifs import models as M
+    was = int(p.get("rounds") or 0); p["rounds"] = was + 1; _keep(p)
+    try: under = p["under"] = max(under, mend(p, script, ev, wd))
+    except M.BatchLater: p["rounds"] = was; _keep(p); raise
+    _keep(p); return under
+
 @_told_by_its_own
 def make(p, wd, now, have=None):
     """The film as far as this job carries it. Each step is kept before the next is paid. Returns the finished row; raises Waits (the next job goes on) or Held (there will be none)."""
@@ -3846,18 +3854,18 @@ def make(p, wd, now, have=None):
         if status == "pass" and ev.get("advice_mend") and int(p.get("rounds") or 0) < mend_rounds(p, v["seconds"]):      # a look that only advises still has its moments redrawn, where the money holds the mend and the look after it
             from whatifs import paintfilm as PF, paintplan as PP
             if _fits(p, PF._ask_most(PP.SHOTS_STEP, ()) + CC.stills_inr(first=True), "check"):
-                p["rounds"] = int(p.get("rounds") or 0) + 1; _keep(p); under = p["under"] = max(under, mend(p, script, {"mend": ev["advice_mend"]}, wd)); _keep(p); continue
+                under = _mend_round(p, script, {"mend": ev["advice_mend"]}, wd, under); continue
         if status == "fail" and ev.get("mend") and int(p.get("rounds") or 0) < mend_rounds(p, v["seconds"]) + bool(p.get("viewer_mend")):      # the viewer's round is never taken from the check's
             from whatifs import firsttry as FT
             FT.refused("join", "the check of the finished film sent it back to be mended", p["id"])
-            p["rounds"] = int(p.get("rounds") or 0) + 1; _keep(p); under = p["under"] = max(under, mend(p, script, ev, wd)); _keep(p); continue      # kept: the next job may be the one that mixes
+            under = _mend_round(p, script, ev, wd, under); continue      # kept: the next job may be the one that mixes
         if status == "pass":
             his = _one_viewer(p, dict(rec, misfits=ev.get("misfits") or []), made, v)      # V1
             if his:
                 if len(his) > 1: p["misfit_redrawn"] = True      # they go in this round: not drawn a second time
                 from whatifs import firsttry as FT
                 FT.refused("shots", "the viewer found a moment weak, and its shots were made again", p["id"])
-                p["rounds"] = int(p.get("rounds") or 0) + 1; _keep(p); under = p["under"] = max(under, mend(p, script, {"mend": his}, wd)); _keep(p); continue
+                under = _mend_round(p, script, {"mend": his}, wd, under); continue
         p["verdict"] = [status, {k: ev.get(k) for k in ("why", "faults", "mend", "not_checked", "digest", "misfits", "mends", "watched")}]; _back_in(p)
     def film_again():
         """The film made from its kept parts, with no check of its own (K95: also the one free rejoining of _covered)."""
