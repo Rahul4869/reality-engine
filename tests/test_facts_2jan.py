@@ -189,3 +189,8 @@ def test_a_thing_the_story_lives_by_is_painted_as_that_thing_and_the_square_as_w
     got = F.findings(made, [], {}); assert any(k == "thing" and "no wall" in t and "kerb" in t for _n, k, t in got) and any(k == "size" and "narrow" in t for _n, k, t in got)
     f = F.settled(made, [], {})["scenes"][0]["facts"]; assert "painted as a kerb; there is no wall" in F.place_words(f)
     good = film_of({"facts": {**STREET, "is": "a huge square of ice", "size": "a hundred yards from kerb to kerb", "near": "the kerb with a high ridge of snow"}, "first": "Jack kneels behind the kerb.", "at": {"Jack": at("middle", "kneeling")}, "says": told[0]}); assert not [k for _n, k, _t in F.findings(good, [], {}) if k in ("thing", "size")]
+
+
+def test_a_kind_without_blood_gets_none_from_the_facts():
+    hit = {"facts": STREET, "who": ["Jack"], "at": {"Jack": at("middle")}, "first": "Jack is hit, a dark red patch spreads on his coat, he falls in pain.", "marks": {"Jack": "a dark red patch on his coat"}}
+    made = film_of(hit); assert F.bloodless(made, {"tell_kind": "LOVE"}) is made; assert F.BLOOD in F.shot_words(made["scenes"][0], made["people"]); w = F.shot_words(F.bloodless(made)["scenes"][0], made["people"]); assert F.BLOOD not in w and "red" not in w and "a tear in the cloth" in w and "red" not in made["scenes"][0]["first"]

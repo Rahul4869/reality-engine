@@ -1300,7 +1300,7 @@ def begin(p, script, v, wd, paper, ask=None):
         made = SUP.supervise(p, script, wd, made, paper, clock, ask or CW._door, turn_of(p["id"]), doubts)      # K52: all scenes read one after the other, before any sheet is ordered
         made = SR.checked(p, made, (painted.get("supervisor") or {}).get("facts"), paper, clock)      # the viewers' rules, by code, before a picture is ordered
         made, doubts = clothed(made)      # his mends read by the same check
-        if AC.on(): made = FA.settled(made, paper, clock, lambda text, level: log(f"comic film {p['id']}: {text}", level, p["id"]))      # what is still wrong is taken near, or settled by the voice's own words
+        if AC.on(): made = FA.settled(made, paper, clock, lambda text, level: log(f"comic film {p['id']}: {text}", level, p["id"])); made = FA.bloodless(made, paper)      # what is still wrong is taken near, or settled by the voice's own words
         if doubts: log(f"comic film {p['id']}: clothes or things that nobody could settle: " + "; ".join(f"scene {n}: {d}" for n, d in doubts)[:300], "WARN", p["id"])
         cast, buys = cast_with(felt(made["people"], paper, cast_of, script.get("paper")), made["scenes"], part1); most = room(len(made["scenes"]) + second_fields(len(made["scenes"])), buys); own = painted_ones(made["scenes"], each * (most - buys), paper)
         if part1: painted.setdefault("fields", {}).update({f["name"]: part1["fields"][f["name"]] for s in cast if s.get("part1") for f in s["fields"] if f["name"] in part1["fields"]})
