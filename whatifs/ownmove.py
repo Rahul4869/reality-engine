@@ -129,7 +129,7 @@ def planned(jobs, folder, fid=""):
             try: plan = R.plan(sc, None if j.get("plainly") else j.get("eye"), last, ways, row)
             except Exception as e: log(f"a scene's telling could not be planned ({type(e).__name__}: {scrub(e)[:80]}): it gets the plain one", "WARN"); plan = R.plan(sc, None, last, ways, row)
             if j.get("near"): nearer(plan)
-            plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"], **({"cut": True} if j.get("cut") else {})); unlit(plan, (j.get("eye") or {}).get("lights")); (j.get("eye") or {}).get("leftover") and kept_off(plan, j["eye"]["leftover"]); mended(plan, wide); _L = lines(os.path.join(folder, pic)); steady(plan, _L); from whatifs import moverules as MR; MR.apply_all(plan, j.get("eye"), _L)
+            plan.update(pic=pic, pic2=plan.get("pic2") or None, secs=sc["secs"], tall=sc["tall"], scene=j["key"], **({"cut": True} if j.get("cut") else {})); unlit(plan, (j.get("eye") or {}).get("lights")); (j.get("eye") or {}).get("leftover") and kept_off(plan, j["eye"]["leftover"]); mended(plan, wide); _L = lines(os.path.join(folder, pic)); steady(plan, _L); from whatifs import moverules as MR; MR.apply_all(plan, j.get("eye"), _L); R.calls_seen(plan)      # the mends above move the camera too
             if j.get("after") in out: plan["same_view"] = _same_view(out[j["after"]], plan)
             row = [*row, *(R.shot_look(s, plan.get("heads") or [], H / W if plan["tall"] else W / H, sc.get("view")) for s in plan["shots"])][-4:]; ways = [R.cam_direction(s["cam"]) for s in plan["shots"]][-2:]; last = (last + [plan.get("recipe") or ""])[-2:]
             great = _scene_key(j) if sc.get("power") == "great" else None if great != _scene_key(j) else great      # right after the greatest moment one picture stands
@@ -404,7 +404,7 @@ def one(d, n, barest=False, draw=None):
     acts = bool(plan.get("act"))
     if acts and not barest: from whatifs import acting as AC; draw = AC.draw
     if draw is None and not barest: from whatifs import wholemove as WM; draw = WM.draw
-    for go in ((lambda: plan), (lambda: {**plan, "plainly": True})) if acts and not barest else ((lambda: plan), (lambda: {**R.plan({"scene": plan["scene"], "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"], "heads": plan.get("heads") or [], "image": os.path.join(d, plan["pic"]), "pic_w": SHARPER * _wide(os.path.join(d, plan["pic"]))}, None, []), "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"]})) if not barest else ():
+    for go in ((lambda: plan), (lambda: {**plan, "plainly": True})) if acts and not barest else ((lambda: plan), (lambda: {**R.plan({"scene": plan["scene"], "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"], "heads": plan.get("heads") or [], "image": os.path.join(d, plan["pic"]), "pic_w": SHARPER * _wide(os.path.join(d, plan["pic"])), **({"calls": plan["calls"]} if plan.get("calls") else {})}, None, []), "pic": plan["pic"], "secs": plan["secs"], "tall": plan["tall"]})) if not barest else ():
         try: now = go(); got = draw(now, d, raw, w, h, FPS) or {}; no = check(raw, now, got)
         except Exception as e: no = f"{type(e).__name__}: {str(e)[:80]}"; got = {}
         if not no: rep = {**got, **({"plain": why} if now is not plan else {})}; why = ""; break
