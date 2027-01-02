@@ -379,12 +379,22 @@ def salvo_walk(core, ep):
     pr = APP.plan_row(ep, core.store()) or {}; acts = APP.acts(pr) or acts; link = f"Part 2: https://youtu.be/{vp}"; orders = [x for x in core.store().rows(LAD.QUEUE) if x.get("video_key") == ep]
     if (PUB.yt_read(vp) or {}).get("privacy") != "public" or not str(acts.get("a") or "").startswith("made"):                                # 6. Part 2 through the door, the comment, the description, one order, one row
         return broke("the fire (act a)", f"Part 2 reads {(PUB.yt_read(vp) or {}).get('privacy') or 'nothing'}, act a says '{acts.get('a')}'")
-    if not re.match(r"made: comment \S+ kept by YouTube", str(acts.get("b") or "")): return broke("the fire (act b)", f"act b says '{acts.get('b')}', expected a made comment with its id")
-    if not str((PUB.yt_read(vf) or {}).get("description") or "").startswith(link): return broke("the fire (act c)", f"the flagship's description does not start with '{link}' (act c says '{acts.get('c')}')")
+    from whatifs import handback as HB
+    hands = HB.hands_off()      # QUIET1 (2 Jan 2027, cell POSTED_HANDS_OFF_ON): a posted film is touched by nobody but a person: no comment, no description, no Undo by a program
+    if hands:
+        for k in ("b", "c"):
+            if not str(acts.get(k) or "").startswith("not made: the film is posted"): return broke(f"the fire (act {k})", f"act {k} says '{acts.get(k)}', expected nothing written to the posted flagship")
+        if "Part 2: " in str((PUB.yt_read(vf) or {}).get("description") or ""): return broke("the fire (act c)", "the posted flagship's description was changed")
+    elif not re.match(r"made: comment \S+ kept by YouTube", str(acts.get("b") or "")): return broke("the fire (act b)", f"act b says '{acts.get('b')}', expected a made comment with its id")
+    if not hands and not str((PUB.yt_read(vf) or {}).get("description") or "").startswith(link): return broke("the fire (act c)", f"the flagship's description does not start with '{link}' (act c says '{acts.get('c')}')")
     if len(orders) != 1 or len(appetite_rows()) != 1: return broke("the fire (acts d, e and the row to him)", f"{len(orders)} order row(s) and {len(appetite_rows())} appetite row(s), expected one each")
     for h in (10, 11):                                                                                                                    # 7. two more ticks
         SAL.pair(now=t0 + H(h))
         if (PUB.yt_read(vp) or {}).get("privacy") != "public" or len(appetite_rows()) != 1: return broke(f"the tick at S+{h} h", f"Part 2 reads {(PUB.yt_read(vp) or {}).get('privacy') or 'nothing'} and {len(appetite_rows())} appetite row(s), expected public and one")
+    if hands:      # 8. his Undo leaves a posted Part 2 as it is and says so in true words
+        said = APP.undo(p2, now=t0 + H(12))
+        if (PUB.yt_read(vp) or {}).get("privacy") != "public" or APP.undone(p2, core.store()) is not None or "was not changed" not in str(said): return broke("undo", f"Part 2 reads {(PUB.yt_read(vp) or {}).get('privacy') or 'nothing'}: {str(said)[:200]}")
+        return True, f"the salvo held: {ep} flagship, Part 2 {p2}, the planted hours; nothing was written to a posted film"
     said = APP.undo(p2, now=t0 + H(12)); e2 = row(p2)                                                                                     # 8. Undo
     if (PUB.yt_read(vp) or {}).get("privacy") != "private" or (PUB.yt_read(vp) or {}).get("publish_at") or APP.undone(p2, core.store()) is None:
         return broke("undo", f"Part 2 reads {(PUB.yt_read(vp) or {}).get('privacy') or 'nothing'} (status {e2.get('status')}), its undone_at is {'set' if APP.undone(p2, core.store()) else 'empty'}: {str(said)[:140]}")
