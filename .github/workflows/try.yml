@@ -1,0 +1,85 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "pip install -q numpy opencv-python-headless soundfile scipy pillow \"onnxruntime>=1.20,<=1.32.0\" && pip install -q torch --index-url https://download.pytorch.org/whl/cpu && cd private && curl -sSLo font.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf && python up.py A 26.8 36.45 ../out/A0.mp4"
+          - "pip install -q numpy opencv-python-headless soundfile scipy pillow \"onnxruntime>=1.20,<=1.32.0\" && pip install -q torch --index-url https://download.pytorch.org/whl/cpu && cd private && curl -sSLo font.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf && python up.py A 36.45 45.65 ../out/A1.mp4"
+          - "pip install -q numpy opencv-python-headless soundfile scipy pillow \"onnxruntime>=1.20,<=1.32.0\" && pip install -q torch --index-url https://download.pytorch.org/whl/cpu && cd private && curl -sSLo font.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf && python up.py A 45.65 55.8 ../out/A2.mp4"
+          - "pip install -q numpy opencv-python-headless soundfile scipy pillow \"onnxruntime>=1.20,<=1.32.0\" && pip install -q torch --index-url https://download.pytorch.org/whl/cpu && cd private && curl -sSLo font.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf && python up.py B 0 12.05 ../out/B0.mp4"
+          - "pip install -q numpy opencv-python-headless soundfile scipy pillow \"onnxruntime>=1.20,<=1.32.0\" && pip install -q torch --index-url https://download.pytorch.org/whl/cpu && cd private && curl -sSLo font.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf && python up.py B 12.05 20.95 ../out/B1.mp4"
+          - "pip install -q numpy opencv-python-headless soundfile scipy pillow \"onnxruntime>=1.20,<=1.32.0\" && pip install -q torch --index-url https://download.pytorch.org/whl/cpu && cd private && curl -sSLo font.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf && python up.py B 20.95 34.4 ../out/B2.mp4"
+          - "pip install -q numpy soundfile scipy && cd private && python snd.py sounds music ../out/snd.wav && cp only_sounds.wav ../out/"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir -p "$RUNNER_TEMP/k" "$RUNNER_TEMP/pub"; openssl req -x509 -newkey rsa:3072 -nodes -days 2 -subj /CN=try -keyout "$RUNNER_TEMP/k/key.pem" -out "$RUNNER_TEMP/pub/pub.pem" 2>/dev/null
+      - uses: actions/upload-artifact@v6
+        with:
+          name: pub-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/pub
+          retention-days: 1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+          BOX: refs/heads/try/reels1-02024243-box${{ strategy.job-index }}
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out private; K="$RUNNER_TEMP/k"
+          for t in $(seq 120); do git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$BOX" 2>/dev/null && break; sleep 10; done
+          git show FETCH_HEAD:box.bin > "$K/box.bin" 2>/dev/null && git show FETCH_HEAD:box.key > "$K/box.key" 2>/dev/null || { echo no parcel came; exit 9; }
+          openssl cms -decrypt -inform DER -in "$K/box.key" -inkey "$K/key.pem" -recip "$RUNNER_TEMP/pub/pub.pem" -out "$K/k" 2>/dev/null
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "$K/box.bin" -pass "file:$K/k" 2>/dev/null | tar x -C private 2>/dev/null || { echo parcel not opened; exit 9; }
+          rm -f "$K"/*; bash -c "$CMD" > out/log.txt 2>&1; X=$?; echo "exit $X"; exit $X
+      - if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/back"; cat > "$RUNNER_TEMP/pc.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIID+zCCAmOgAwIBAgIUCIvwOgn3EKoGu1EbnzKP3s8rP5cwDQYJKoZIhvcNAQEL
+          BQAwDTELMAkGA1UEAwwCcGMwHhcNMjcwMTAyMDI0MjQzWhcNMjcwMTA1MDI0MjQz
+          WjANMQswCQYDVQQDDAJwYzCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGB
+          AMsOHxHGeu1HbRUUvrgxOU6oprPQ8W4QyhfQfCROm7O7+7+o8wZDdKbIMvUL2214
+          MI826erthqDyfnXuAdduxehv5Y240h3TSIslCrsD3p8bE04eqDC10IPMnZbFScRq
+          SDKL/8K3aAl+Z9Y8GRAWqZ0ZA3QXxdCLLyyVDLKzUAz+jog1u/kJx6dglfpGM8Eg
+          PXGGQJWY1Re0/dWdAtBg1vjuMuWSKlopQUvCUb25ZfnpsH/wfvn3pST6An3PPjGw
+          ECHXyrp5ah9BP9C1dfdei/5SfB6RNziyMrh35kijn4jS2RKSmA0/1EoH/n2szaZU
+          EHxGVCWGweeZ6/c+ocmInWQKb9gHZs1SeaPs3fHL/HPQpK8TN2kA89kBx50sLONp
+          A6l4ECaG5H64PRq2Xgc+cCdD+sL+V4ivbMB5OAk9uCU+jDmgNnx6IEdr3dxuTLVE
+          g6CxIkkcq9kSRZa2eyykpPwtw3TLbe4hi9oTQPZA/3r3U4vqK7a5jMbEu4882QCB
+          MQIDAQABo1MwUTAdBgNVHQ4EFgQUZX3ko7ncjc28abC8y2BskfV98PwwHwYDVR0j
+          BBgwFoAUZX3ko7ncjc28abC8y2BskfV98PwwDwYDVR0TAQH/BAUwAwEB/zANBgkq
+          hkiG9w0BAQsFAAOCAYEAl45llK0Z3nsDeraRzI9idaKOCWAbeAf2YBdyH+CwGIMR
+          xE2+uHeaTnlBnPC7Xn0ZVoRf+7SCGq6lUzRoeQkPCDPOkYm1d14upsMuct0ZW+hk
+          QYkD7wOIs4klbYCCwyeL7BC8KkgdfAlt34w00xYBxToV/atd3K3SJ2TtOntXEHFe
+          2ma1rlZ4Z/Fvvax7d9qPNotWF6MeUmfoqGPsSS7wCl3pxl8L6O+ucrpGQ840s87q
+          tj/2+EqPB5ILLTeC1716FixSjMBm2EUdKbxQ91Kn6WDZrOylkelTdbr1Yxvi8wu4
+          KvLMLmPSujeqaDQcxlXRWF3o6zUojCZ6CnKfH+cAg9yBgWKGfYcqC8uYhm+wQZGD
+          HDB6+HXAG7kXI8baSmmN70bnmg4IRdLuJJcffUsuhlc/c+npJnefCTGd6/GXB/uE
+          A+h0U3puz92mTkJEg49Ro7g9Aqq1/TuR7TPNfPTIGrHnnMUWjTTQsY5Q+5pqmURf
+          Bob8n4HYAgLtgoWHtsiR
+          -----END CERTIFICATE-----
+          PEM
+          openssl rand -hex 32 > "$RUNNER_TEMP/k2"; tar c out 2>/dev/null | openssl enc -aes-256-cbc -pbkdf2 -pass "file:$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.bin"
+          openssl cms -encrypt -aes256 -binary -outform DER -in "$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.key" "$RUNNER_TEMP/pc.pem"; rm -f "$RUNNER_TEMP/k2"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/back
+          retention-days: 2
