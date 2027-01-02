@@ -19,7 +19,10 @@ MOST_SHARE = 0.9      # of the film's longest voice (comicwrite.seconds) the wor
 TELL = """STEP: THE STORY TOLD. Tell the whole story, exactly as the narrator will say it aloud, with the figures' few spoken lines inside it in quotes. So that the film can be made: it runs %d to %d words, is told without blood or gore and with nothing a viewer could copy to get hurt, holds no real person or brand, asks nobody to follow, like or comment, and only places that can be drawn. A joke of one kind comes at most twice.
 It is one telling, not a list of sentences. Where the teller would stop for the listener, write "...".
 Told as "I": one word inside a deed shows who the I is (man, woman), never "I'm the man who" or "I'm a man who".
-Answer ONLY with this JSON: {"telling": "the whole story as one text", "teller": "who tells it, in at most six words"}"""
+Answer ONLY with this JSON: {"telling": "the whole story as one text"}"""
+TELLER = '"telling": "the whole story as one text", "teller": "who tells it, in at most six words"'      # read by the next stories' teller (storymix.said)
+PAID = ("The win is paid for: something he had at the start is gone at the end and stays gone, each story in its own coin; no luck, no stranger and no new rule takes the bill away in the last minute. "
+        "At the height of a danger nothing silly saves him: the joke is in how somebody says it, never in what stops the danger. A pure joke story may end clean.")      # 2 Jan 2027: what made eight of nine of our stories childish; the stand-in reads the same order
 READER = """You know nothing of this story. Somebody tells it to you; read it once, as heard. Where did you want to stop? What do you have to know now? Could you tell it on to a friend? Would you have stayed to the end if nobody had asked you to?
 Answer ONLY with this JSON: {"stop": "the words of the ONE place where you wanted to stop, copied exactly; empty when you did not", "why": "why there, else empty", "know": "what you have to know now", "clear": true or false, true when you could tell a friend who wanted what, what was possible and what was not, and why it ended so, "stay": true or false, true when you would have stayed to its end of your own will}"""
 MEND = """STEP: ONE PLACE TOLD ANEW. A story told aloud, and one thing about one place in it. Tell that one place anew, better than a listener would guess, in the same voice; change nothing else. First ask what already runs that could get in his way: a clash beats a better sentence, and an earlier event called back may beat finer words. Keep the rule, and no machine's turns.
@@ -153,11 +156,13 @@ ME_ASK = '"me": null when it was you to the end, else {"place": "the ONE place w
 TITLE_ASKS = ', "promise": the number of the stretch by whose end the title had come true and you knew what he may lose, null when that never came, "turn": the number of the stretch with the greatest turn, the thing you did not see coming, null when there was none}'
 # 1 Jan 2027, mend 1 of WHO CHECKS WHOM: he judged the heart of every film without a measure. Now our best told story lies beside it, and where a place was told anew he hears both ways of it in the whole story, without being told which is the new one
 MEASURE = "THE MEASURE (another story of ours, told as well as we can; you judge nothing of it, it only shows how strong each minute can be)"
-FINE_ASK = '"Nothing to change" is a full answer: then "stop" is empty and "me", "weak", "opens" and "told_early" are null. Name a place only when it took something from you, and say what; a sentence you would merely have put another way is no fault.\n'      # asked for a weakest place every listener found one, also in our best story
+FINE_ASK = '"Nothing to change" is a full answer: then "stop" is empty and "me", "cheap", "weak", "opens" and "told_early" are null. Name a place only when it took something from you, and say what; a sentence you would merely have put another way is no fault.\n'      # asked for a weakest place every listener found one, also in our best story
 WEAK_ASK = '"weak": null when THE STORY holds you as THE MEASURE does, else {"place": "the ONE place where it held you far less, one or two sentences copied exactly", "why": "what the measure does there and this does not, at most 20 words", ' + COSTS + ', '
 OPENS_ASK = '"opens": null, or when its first sentences promise another story than the one that follows {"place": "those sentences copied exactly", ' + COSTS + ', '
 EARLY_ASK = '"told_early": null, or when you knew before the last third how it ends {"place": "the ONE place after which you knew, copied exactly", ' + COSTS + ', '
 PULL_ASK = '"pull": 0 to 10, how badly you must hear the next one (10 = as at the best place of THE MEASURE, 5 = you would look at your messages), '
+CHEAP = ("the win cost him nothing", "something silly stopped the danger")
+CHEAP_ASK = f'"cheap": null, or when {CHEAP[0]} (a pure joke story may end clean) or {CHEAP[1]} {{"place": "the ONE place where it does, copied exactly", "fault": "{CHEAP[0]}" or "{CHEAP[1]}", ' + COSTS + ', '
 ME_SAID = "Here it stopped being the listener's own story: {} Tell it so that he does it, wants it or loses it himself."
 def _stretch_no(v): v = str(v if v is not None else "").strip().strip("[]"); return int(v) if v.isdigit() and int(v) else None
 def _read_reader(d): return dict({k: _unmarked(d.get(k)) for k in ("stop", "why", "know")}, **{k: _stretch_no(d[k]) for k in ("promise", "turn") if k in d}, **{k: str(d[k]).strip().lower() not in ("false", "no") for k in ("clear", "stay") if k in d}, **({"kids": _unmarked(d["kids"])} if "kids" in d else {}), **({"stretches": _read_stretches(d["stretches"])} if isinstance(d.get("stretches"), list) else {}), **_read_beside(d))
@@ -168,6 +173,7 @@ def _read_beside(d):
     for k in ("me", "opens", "told_early"):      # a place counts when he says what it took from him; an answer from before that was asked is a bare line and counts as it did
         if k in d: v = d[k]; out[k] = (_unmarked(v.get("place")) if cost(v) else "") if isinstance(v, dict) else _unmarked(v); costs.update({k: cost(v)} if isinstance(v, dict) and out[k] else {})
     if isinstance(w := d.get("weak"), dict): out["weak"] = {"place": _unmarked(w.get("place")), "why": _unmarked(w.get("why"))[:200], "felt": bool(cost(w)) if "costs" in w else yes(w.get("felt"))}; costs.update({"weak": cost(w)} if cost(w) else {})
+    if isinstance(c := d.get("cheap"), dict) and cost(c) and _unmarked(c.get("place")) and (fault := next((x for x in CHEAP if x in _unmarked(c.get("fault")).lower()), "")): out["cheap"] = {"place": _unmarked(c["place"]), "fault": fault}; costs["cheap"] = cost(c)
     if costs: out["costs"] = costs
     if isinstance(d.get("stretches"), list) and (pulls := {str(int(x["n"])): p for x in d["stretches"] if isinstance(x, dict) and str(x.get("n") or "").strip().isdigit() and (p := _pull(x)) is not None}): out["pulls"] = pulls
     return out
@@ -209,6 +215,7 @@ def _named(read, text):
     parts = _stretches(text); n = len(parts); lines, named = [], {}; read = _backed(read, parts); empty = {k: v for k, v in (read.get("stretches") or {}).items() if int(k) <= n}
     places = [(k, said, read[k]) for k, said in (("me", ME_SAID if _ends(read.get("me") or "") else ME_SAID.replace("{}", "{}.")), ("stop", "A listener who knows nothing wanted to stop at: {}"), ("kids", "A listener of 25 finds this made for children, or somebody under 18 is in danger or in love there: {}"), ("opens", "These first sentences promise another story than the one that follows; begin the one that is told: {}"), ("told_early", "Here the end is given away, and a listener knew it from then on. Keep back what gives it away: {}")) if read.get(k)]
     if (weak := read.get("weak") or {}).get("felt") and weak.get("place"): places.append(("weak", "Beside the best story we have told, this is the weakest place (" + weak["why"].rstrip(".").replace("{", "(").replace("}", ")") + "). Make it as strong: {}", weak["place"]))
+    if c := read.get("cheap"): places.append(("cheap", f"A listener says {c['fault']} here. Let it cost him something that stays gone, or let a real deed stop the danger: {{}}", c["place"]))
     lines += [f"A listener who knows nothing {NOES[k]}." for k in _noes(read)]
     for i, (key, said, place) in enumerate(places):
         said = said.format(place) + (f" What it took from him: {cost.rstrip('.')}." if (cost := (read.get("costs") or {}).get(key)) else "")
@@ -226,14 +233,14 @@ def _named(read, text):
 
 def _one_passage(read, parts):
     """Of an answer about a story that came ready only the ONE passage that weighs most: one he would leave at or that is not for grown-ups, else the half minute that held him least, else one he named, else the first or the last ones."""
-    of = _backed(read, parts); said = {k: of.get(k) for k in ("stop", "kids", "told_early", "opens", "me") if of.get(k)}; weak = (of.get("weak") or {}) if (of.get("weak") or {}).get("felt") else {}
-    bare = {k: v for k, v in of.items() if k not in ("stop", "kids", "told_early", "opens", "me", "weak", "stretches", "promise", "turn")}; keep = {"stop": "", **bare}
+    of = _backed(read, parts); said = {k: of.get(k) for k in ("stop", "kids", "told_early", "opens", "me", "cheap") if of.get(k)}; weak = (of.get("weak") or {}) if (of.get("weak") or {}).get("felt") else {}
+    bare = {k: v for k, v in of.items() if k not in ("stop", "kids", "told_early", "opens", "me", "cheap", "weak", "stretches", "promise", "turn")}; keep = {"stop": "", **bare}
     if "opens" in said and "stop" in said and _at(said["stop"], parts) == _at(said["opens"], parts): return dict(keep, opens=said["opens"])      # a strange beginning sent him away at once: the beginning is mended, not the sentence he tripped over
     for k in ("stop", "kids"):
         if k in said and (at := str(_at(said[k], parts))) in (of.get("stretches") or {}): return dict(keep, stretches={at: of["stretches"][at]})      # the whole half minute is empty: it is told anew, not its one sentence
         if k in said: return dict(keep, **{k: said[k]})
     if empty := of.get("stretches"): k = min(empty, key=lambda k: ((of.get("pulls") or {}).get(k, 10), int(k))); return dict(keep, stretches={k: empty[k]})
-    for k in ("opens", "told_early", "me"):
+    for k in ("opens", "told_early", "me", "cheap"):
         if k in said: return dict(keep, **{k: said[k]})
     if weak: return dict(keep, weak=weak)
     if _late(of): return dict(keep, promise=of["promise"])
@@ -513,9 +520,9 @@ def _orders(idea, spine, words="middle"):
     head = CW.DIR.for_kind(_file(DIRECTION), TK.of(spine) or TK.of(idea))
     film = spine if TK.of(spine) else idea; kind, guide = {}, TK.told_lines(film) if spine else TK.guide(film)      # a film whose kind is known reads its own lines; else the call that tells the story names it, out of all of them
     power = CW.power_law().strip() if not spine and CW.power_on() and (CW.is_power(idea) or str(idea.get("form") or "") == "power") and TK.takes_power_law(idea) else ""
-    lo, hi, aim = length(words); order = CW.as_painted(TELL % (lo, hi)) + f"\nAim at about {aim} words."
+    lo, hi, aim = length(words); order = CW.as_painted(TELL % (lo, hi)) + f"\n{PAID}\nAim at about {aim} words."
     if guide and not TK.of(film): order = order.replace('{"telling"', "{" + TK.asked(idea) + '"telling"')
-    order = MX.asked(order)
+    order = MX.asked(order).replace(MX.TELLING, TELLER, 1)
     system = "\n\n".join(x for x in (head, law(), guide, TK.hook(film), "" if spine else CW.plot_law(bool(TK.own_plot(film))).strip(), power, order, TK.first(film)) if x)
     return film, kind, guide, power, system
 
@@ -592,7 +599,7 @@ def listen(idea, spine, text, purse, ask, book, eid="", given=False, second=None
     best = EX.measure(eid) if who and early else ""
     def prompt():
         if not who: return READER
-        out = READER.replace("nothing of this story.", "nothing of this story but its title.", 1).replace('"know": "what', KIDS_ASK + ME_ASK + (WEAK_ASK + OPENS_ASK + EARLY_ASK if best else "") + '"know": "what', 1)
+        out = READER.replace("nothing of this story.", "nothing of this story but its title.", 1).replace('"know": "what', KIDS_ASK + ME_ASK + CHEAP_ASK + (WEAK_ASK + OPENS_ASK + EARLY_ASK if best else "") + '"know": "what', 1)
         out = out.replace("Answer ONLY", ASK_STRETCHES + (FINE_ASK if best else "") + "Answer ONLY", 1).replace('of your own will}', 'of your own will, "stretches": [{"n": 1, "got": "at most six words", "want": "at most six words", ' + (PULL_ASK if best else "") + '"new": true or false}, one for each number]' + TITLE_ASKS, 1)
         return CW._prompt(who, out)
     heard = "\n\n".join(x for x in (f"{MEASURE}\n{best}" if best else "", (f"ITS TITLE\n{title}\n\nTHE STORY\n" if title else "") + (_marked(text) if who else str(text))) if x)
@@ -602,7 +609,7 @@ def listen(idea, spine, text, purse, ask, book, eid="", given=False, second=None
         read = ""; log(f"comic writing: nobody listens to the story that came ready ({scrub(e)[:80]}): it stands", "WARN", purse.ep)
     no = _noes(read); _counted(book, purse, "judged_listener", read)
     if who and read and "stretches" not in read: log("comic writing: the listener said nothing of the stretches of the story: his other answers decide", "WARN", purse.ep)
-    one = _one_passage(read, _stretches(text)) if given and read else read; spots = [x for x in (*(one.get(k) for k in ("stop", "kids", "told_early", "opens", "me")), (one.get("weak") or {}).get("place")) if x] if given and read else []
+    one = _one_passage(read, _stretches(text)) if given and read else read; spots = [x for x in (*(one.get(k) for k in ("stop", "kids", "told_early", "opens", "me")), (one.get("weak") or {}).get("place"), (one.get("cheap") or {}).get("place")) if x] if given and read else []
     lines, named, free = _named(one, text) if read else ([], {}, [])
     if given and not (spots or named or free): lines = []      # he named no place: not a letter is changed
     def anew(key, by, said, named, free):
@@ -624,7 +631,7 @@ def listen(idea, spine, text, purse, ask, book, eid="", given=False, second=None
     if n_heard := len(_machine(text)): log(f"comic writing: {n_heard} turn(s) of the told story sound like a machine", "INFO", purse.ep)
     if lines:
         of = _backed(read, _stretches(text))
-        FT.refused("telling", f"a listener wanted to stop there: {of['why']}" if of["stop"] else "a listener " + NOES[no[0]] if no else "a listener of 25 found it made for children" if of.get("kids") else "it stopped being the listener's own story" if of.get("me") else f"{len(of['stretches'])} stretch(es) of half a minute did not hold a listener" if of.get("stretches") else "the title had not come true in the first half minute" if _late(of) else "a place was weaker than our best story" if (of.get("weak") or {}).get("felt") else "the opening or the end gave a listener the wrong thing" if of.get("opens") or of.get("told_early") else "no great turn surprised the listener", purse.ep)
+        FT.refused("telling", f"a listener wanted to stop there: {of['why']}" if of["stop"] else "a listener " + NOES[no[0]] if no else "a listener of 25 found it made for children" if of.get("kids") else "it stopped being the listener's own story" if of.get("me") else f"{len(of['stretches'])} stretch(es) of half a minute did not hold a listener" if of.get("stretches") else "the title had not come true in the first half minute" if _late(of) else "a place was weaker than our best story" if (of.get("weak") or {}).get("felt") else "the opening or the end gave a listener the wrong thing" if of.get("opens") or of.get("told_early") else of["cheap"]["fault"] if of.get("cheap") else "no great turn surprised the listener", purse.ep)
         try: text = anew("telling_anew", read, lines, named, free)
         except CW.Held as e:
             if not given: raise
