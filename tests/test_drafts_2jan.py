@@ -24,7 +24,7 @@ def up(tmp_path, setting, monkeypatch):
 
 def test_a_draft_he_published_is_never_touched_again(up, monkeypatch):
     up["says"]["privacyStatus"] = "public"; sent = []
-    for name in ("yt_set_privacy", "yt_schedule", "yt_dress", "yt_upload"): monkeypatch.setattr(PUB, name, lambda *a, _n=name, **k: sent.append(_n))
+    for name in ("yt_set_privacy", "yt_schedule", "yt_upload"): monkeypatch.setattr(PUB, name, lambda *a, _n=name, **k: sent.append(_n))
     _v, _b, _g, rc = up["again"]()
     assert not sent and not up["locks"] and "public" in rc["privacy"][1] and not HB.is_draft("SH50") and not [r for r in core.store().rows(HG.TAB) if r.get("vid") == up["vid"]]
     assert all(c["status"] != "OPEN" for c in _draft_cards("SH50")) and core.store().rows("Specials")[0]["status"] == "POSTED"

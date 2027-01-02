@@ -19,7 +19,7 @@ def steps(setting, short="hand", long="hand", **more):
 
 @pytest.fixture
 def sends(quick, judge, monkeypatch, setting):      # noqa: F811
-    setting("QUIET_HOURS_IST", "00:00-00:00"); monkeypatch.setattr(PUB, "uploads", lambda *a, **k: []); sent = []; real = PUB.yt_upload
+    setting("QUIET_HOURS_IST", "00:00-00:00"); setting("HD_GATE_ON", "TRUE"); setting("PAUSED", "FALSE"); monkeypatch.setattr(PUB, "story_waits", lambda: ""); monkeypatch.setattr(PUB, "uploads", lambda *a, **k: []); sent = []; real = PUB.yt_upload
     monkeypatch.setattr(PUB, "yt_upload", lambda *a, **k: sent.append(k.get("privacy")) or real(*a, **k)); return sent
 
 

@@ -39,7 +39,9 @@ def long_state(): return _load("LONG_BY_HAND_STATE")
 def _bad_day():
     """The newest day on which YouTube sent a strike, refused an upload or removed a film (not one the owner says is his own doing), or None."""
     from whatifs import lastday as LD
-    day = str(S("YT_REFUSED_ON") or "").strip(); got = [parse_iso(f"{day}T00:00:00+05:30")] if day else []      # a day of India
+    day = str(S("YT_REFUSED_ON") or "").strip(); got = []
+    try: got.append(dt.datetime.fromisoformat(f"{day}T00:00:00+05:30")) if day else None      # a day of India
+    except ValueError: log(f"YT_REFUSED_ON holds no day: {day[:20]}", "WARN")
     got += [parse_iso(x.get("at")) for k, x in LD._matters().items() if str(k).startswith("strike|") and isinstance(x, dict)]
     for r in store().rows("Owner_Actions"):
         k = str(r.get("dedupe_key") or "")
