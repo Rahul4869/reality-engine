@@ -1,0 +1,86 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "cp private/*.json kit3d/; node kit3d/draw.mjs out=w scene=player paper=paper_sniper words=words w=640 h=360 aa=2 shadow=1024 procs=3 limit=200 at=1371,1398,1896,1945,2006,2083,2147,2211,2279,2352,2438,2488,2525,2570,2616,2668,2711,2780,2828,2912,2960,2997,3063,3124,3160,3250,3314,3351,3394,3434,3489,3527,3597,3683,3757,3832,3908,3962,4019,4062,4116,4180,4243,4279,4321,4415,4465,4507,4555,4592,4664,4702,4785,4881,4929,5014,5072,5136,5201,5264,5323,5359,5421,5489,5567,5597,5660,5699,5729,5766,5820,5921,6010,6065,6110,6188,6218,6273,6310,6378,6419,6479,6530,6576,6629,6704,6771,6815,6873,6916,6984,7074,7130,7180,7238,7290,7357,7435,7475,7526,7568,7606,7649,7690,7748,7797,7890,7984,8037,8087,8152,8214,8257,8316,8423,8472,8510; python kit3d/one.py"
+          - "cp private/*.json kit3d/; node kit3d/draw.mjs out=w scene=player paper=paper_sniper words=words w=640 h=360 aa=2 shadow=1024 procs=3 limit=200 at=8544,8597,8650,8715,8775,8816,8855,8916,8960,9004,9052,9112,9179,9244,9275,9334,9392,9455,9508,9580,9623,9659,9718,9757,9846,9896,9940,10003,10066,10121,10194,10281,10324,10400,10444,10484,10533,10568,10614,10655,10696,10756,10817,10882,10945,10984,11032,11106,11199,11247,11303,11363,11471,11566,11652,11691,11739,11810,11846,11900,12024,12077,12121,12164,12208,12299,12382,12429,12483,12517,12544,12586,12605,12655,12694,12727,12789,12848,12895,12968,13038,13092,13169,13231,13264,13355,13413,13458,13529,13592,13670,13706,13756,13816,13918,13953,13982,14012,14047,14107,14178,14214,14253,14337,14412,14449,14491,14528,14613,14679,14754,14842,14916,14986,15023,15092,15134,15166; python kit3d/one.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir -p "$RUNNER_TEMP/k" "$RUNNER_TEMP/pub"; openssl req -x509 -newkey rsa:3072 -nodes -days 2 -subj /CN=try -keyout "$RUNNER_TEMP/k/key.pem" -out "$RUNNER_TEMP/pub/pub.pem" 2>/dev/null
+      - uses: actions/upload-artifact@v6
+        with:
+          name: pub-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/pub
+          retention-days: 1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+          BOX: refs/heads/try/kitfilm-02075539-box${{ strategy.job-index }}
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out private; K="$RUNNER_TEMP/k"
+          for t in $(seq 120); do git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$BOX" 2>/dev/null && break; sleep 10; done
+          git show FETCH_HEAD:box.bin > "$K/box.bin" 2>/dev/null && git show FETCH_HEAD:box.key > "$K/box.key" 2>/dev/null || { echo no parcel came; exit 9; }
+          openssl cms -decrypt -inform DER -in "$K/box.key" -inkey "$K/key.pem" -recip "$RUNNER_TEMP/pub/pub.pem" -out "$K/k" 2>/dev/null
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "$K/box.bin" -pass "file:$K/k" 2>/dev/null | tar x -C private 2>/dev/null || { echo parcel not opened; exit 9; }
+          rm -f "$K"/*; bash -c "$CMD" > out/log.txt 2>&1; X=$?; echo "exit $X"; exit $X
+      - if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/back"; cat > "$RUNNER_TEMP/pc.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIID+zCCAmOgAwIBAgIUQXNyPLkX2MiCJheYxu952qJHo78wDQYJKoZIhvcNAQEL
+          BQAwDTELMAkGA1UEAwwCcGMwHhcNMjcwMTAyMDc1NTM5WhcNMjcwMTA1MDc1NTM5
+          WjANMQswCQYDVQQDDAJwYzCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGB
+          ALt48Pk6wViCW2cnlMrsSVBmu14rlNN6MhQVliKFdJs97e8yg6fPuCcvP9AsHM9Y
+          DzOT60Jh9fGcnZW53rVwOIxfm/+50lS9GKkxIPuSGfQxPKJ15yOFHueklZxHts6/
+          6hktHyXfoigs5VepuYhlr2e37ywx593AD7j07W5D/pLaOHoCFFx63JDGuj0BLjR9
+          /HulmcAKiA2UJCW7zaCmgx1MAd2JgEzIs+BbucCgP0yUIk0NXVlm8wlvoKozdmxw
+          muKGqTbhLpYlLBxdJI4RZBMkG9Atpd0iiq/k/8wqvH8z7oTADVb9sGW7sXLZxas0
+          b94pyjnBuZk+z3B6iDn3oFe6LAfRWqOnJvdexUF7PzSZxV9F4nUHTXMBijtYz98R
+          atS7umlJm1MEtygNJpbaCuuAGm8IOX4OEaU9By0Qy9CecwTLio5ikEyoW66E/MKw
+          Sg/q1pcIO9eu6AHQXZElZw9prMEJ0rnjxLoKj9lBVT9CfKeGY/PeEtOR8H5dxYoj
+          LQIDAQABo1MwUTAdBgNVHQ4EFgQUu0hHiRfU2Uou6mQROnPSl/zVhtYwHwYDVR0j
+          BBgwFoAUu0hHiRfU2Uou6mQROnPSl/zVhtYwDwYDVR0TAQH/BAUwAwEB/zANBgkq
+          hkiG9w0BAQsFAAOCAYEAYzXBi95wI20AaYNx0j2rmSCPx67FQghfkx5M+GxgfTyY
+          +MU5yKR4Ykps3JY8gt+Q/to/fBi/yMoewaQGUIr3hc8N2QgKp5SrcCLKTjzAtwzz
+          rOGpQo9dR/VF4jWkXMgbs+PRXX7oB4Ttb/SgnGdILWTaYpSALZA/QRYI6gLPHVIV
+          ngSmaDT4anglryyIqxhRp91YNsyoyHRPfHJm30AyHKxuCWlgB5cx5lGWw3B1/c0R
+          zGx5pzR5Uejm9fCku60i3Ddg1Gd6cQISz9+aqCwjg/3Dj8zCai9HHEZ740M5UXkf
+          +v5edBJkZ6fTlwvKyCncpecPp4nkDk+Qze8UrpPgn2jXh1mdeY5YCJLkWo2flYzE
+          OIZZYi0Yl7tLbwFys6dNZK6ZILD1DMQoZvPWXKgtK+bdHpcFb+qKHdXqC74nqA+F
+          G56/xztgfrBMyA+LJbvefdiDM3HBTdBbWTDj9lNOcut18cTSnNQREjo8Wfx506tT
+          e48JeDoolsAAMNdm9lZx
+          -----END CERTIFICATE-----
+          PEM
+          openssl rand -hex 32 > "$RUNNER_TEMP/k2"; tar c out 2>/dev/null | openssl enc -aes-256-cbc -pbkdf2 -pass "file:$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.bin"
+          openssl cms -encrypt -aes256 -binary -outform DER -in "$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.key" "$RUNNER_TEMP/pc.pem"; rm -f "$RUNNER_TEMP/k2"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/back
+          retention-days: 2
