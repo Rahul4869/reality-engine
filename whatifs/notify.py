@@ -1286,7 +1286,8 @@ def _deliver_now(row):
     if way == BOARD: st.update("Owner_Actions", "id", row["id"], {"status": "OPEN", "channel": "dashboard"}); return False      # the law of his messages
     rows = st.rows("Owner_Actions")
     if not urgent and (in_quiet_hours() or not hit and _sent_today(rows) >= S("NOTIFY_NOW_MAX_PER_DAY", int)):
-        st.update("Owner_Actions", "id", row["id"], {"status": "QUEUED"}); log(f"owner message queued ({row['kind']}): quiet hours or daily cap"); return False
+        if row.get("status") != "QUEUED": st.update("Owner_Actions", "id", row["id"], {"status": "QUEUED"})      # one that waits already is not written again at every tick
+        log(f"owner message queued ({row['kind']}): quiet hours or daily cap"); return False
     sent = pushed = False
     if way == ONE:                                                # WhatsApp first: what it took is not mailed too
         try:
