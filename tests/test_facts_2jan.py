@@ -43,7 +43,9 @@ def test_3_nobody_stands_somewhere_else_in_the_next_picture(told):
     a, b = {"facts": STREET, "at": {"Jack": at("middle")}}, {"at": {"Jack": at("near left")}}
     x, = told(a, b); assert x[0] == 2 and x[1] == "spot" and "middle when scene 1 ends and near left here" in x[2]
     assert not told({**a, "moves": {"Jack": ["near left", "standing"]}}, b) and not told(a, {}) and told.made["scenes"][1]["at"]["Jack"]["spot"] == "middle"      # not said = where he was
-    told(a, b); made = F.settled(told.made, [], {}); s = made["scenes"][1]; assert s["cam"] == "near" and s["view"] == F.NEAR_VIEW and s["at"]["Jack"]["spot"] == "middle" and not F.neighbours(made["scenes"], made["people"], {})
+    told(a, b); s = F.settled(told.made, [], {})["scenes"][1]; assert s.get("cam") != "near" and s["at"]["Jack"]["spot"] == "middle" and not F.neighbours(told.made["scenes"], told.made["people"], {})      # the words do not say left: he stands where he was, and the picture stays whole
+    told({**a, "cam": "from the left side"}, {"at": {"Jack": at("middle")}, "cam": "from the right side"}); assert F.settled(told.made, [], {})["scenes"][1]["cam"] == "from the front"
+    told(a, {**b, "first": "He stands by the left wall."}); made = F.settled(told.made, [], {}); s = made["scenes"][1]; assert s["cam"] == "near" and s["view"] == F.NEAR_VIEW and s["at"]["Jack"]["spot"] == "middle" and not F.neighbours(made["scenes"], made["people"], {})
 
 
 def test_4_what_he_sits_on_is_painted_in_the_place_never_round_him(told, monkeypatch):
@@ -67,7 +69,7 @@ def test_6_third_floor_second_window_from_the_left(told):
 
 def test_7_far_away_he_has_the_same_hair(told):
     assert "white hair" in told({"facts": STREET, "who": ["Sniper"], "first": "Far off a man with dark hair waits."}, kinds=["hair"])[0][2]
-    told({"facts": STREET, "who": ["Sniper"], "cam": "from the front", "at": {"Sniper": at("far left")}}); assert "also so small with the same white hair" in F.shot_words(told.made["scenes"][0], told.made["people"]) and "near or far" in FP.ORDER
+    told({"facts": STREET, "who": ["Sniper"], "cam": "from the front", "at": {"Sniper": at("far left")}}); assert "also so small with the same white hair" in F.shot_words(told.made["scenes"][0], told.made["people"]) and 'stands in "who" too' in F.say()
 
 
 def test_8_six_men_are_six_and_nobody_is_there_twice(told):

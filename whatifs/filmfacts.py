@@ -55,7 +55,7 @@ The FIRST scene in each place has "facts": {"is": what the place is, "size": how
 EVERY scene has "cam": one of """ + ", ".join(f'"{c}"' for c in CAMS) + """, and "at": {name: [spot, body, hands, to]} of everybody in it as the picture BEGINS. spot = one of """ + ", ".join(SPOTS) + """, in the place as seen from the front, whatever the camera does; body = standing, sitting, lying, kneeling, leaning, hanging, running ...; hands = what they hold and in which hand, or ""; to = whom or what they face.
 "moves": {name: [spot, body]} only for whoever the picture SHOWS going there, where he ends. The next scene in that place begins exactly where this one left everybody: same spot, body, hands, hour, weather. Nobody changes place between two pictures.
 "from": [who, whom] where somebody shoots, throws, strikes, calls or looks across the place: the two face each other, and whoever is hit falls AWAY from there.
-What somebody sits, leans or lies on belongs to the place and is named in its facts. Counted people are counted: "six men and you" are seven, each another person. A floor, a number, a colour, a distance, left and right stand in "first" as the voice says them. Who is far and small has the same hair and clothes as near.
+What somebody sits, leans or lies on belongs to the place and is named in its facts. Counted people are counted: "six men and you" are seven, each another person. A floor, a number, a colour, a distance, left and right stand in "first" as the voice says them. Who is far and small stands in "who" too and has the same hair and clothes as near.
 EVENTS. Whatever happens to somebody or something, told or shown, is SEEN whole: "event" in each scene that shows a part of it: {"name": the same few words in all its scenes, "shows": [out of "cause", "moment", "effect", "reaction"], "cause": who or what and from which side, "stays": what is seen on the body or thing from then on}. Moment: the very instant, never skipped between two pictures. Effect: the jerk away from the cause, the knees give way, a dark red patch spreads on the cloth, the fall, he lies still; the glass breaks; the door stands open. Reaction: pain or horror in his own face, then in somebody else's. One scene may show two or three of them, but no event lacks moment, effect or reaction. The force fits the cause: a rifle shot is no stumble, a slap no knock-out; whoever is shot is thrown AWAY from the shot, goes down and lies still, and as an act that is "to": struck and thrown, "then": down, lying still. Blood is a dark red patch on cloth and a few drops, never an open wound, never a spray. What stays is seen in every later picture until a scene has "ends": [the event's name].
 THE WONDER of the film is the event named "wonder": its "shows" are "happens" (it happens), "empty" (the place without it, or the body lying dead) and "impossible" (it stands there, whole and unhurt, with the face of who cannot believe it): three pictures, and all three within the first thirty seconds.""")
 
@@ -327,10 +327,35 @@ MEND = ("\nFACTS of each scene: \"cam\" the camera, \"at\" where everybody begin
 def rows_of(s): return {k: s[k] if k != "at" else {n: [v.get(q) or "" for q in ("spot", "body", "hands", "to")] for n, v in s["at"].items()} for k in ("facts", "cam", "at", "moves", "hour", "from", "event", "ends") if s.get(k)}
 
 
+def _put_right(scenes, left):
+    """What code can set right without losing the picture: whoever stands on another spot, or holds something else, than the picture before left him is put where he was; a camera that crossed over comes to the front; who runs on runs on the same way.
+    Only where the picture's own words do not say the other thing. True = something was set right."""
+    by = {s["n"]: k for k, s in enumerate(scenes)}; done = False
+    for n, kind, _text in left:
+        k = by[n]; s = scenes[k]; was = scenes[k - 1] if k else {}; first = str(s.get("first") or "")
+        if s.get("cam") == "near" and kind != "way" or kind == "cam" and not s.get("cam"): continue
+        if kind in ("spot", "hands"):
+            for who, v in (s.get("at") or {}).items():
+                old = (_end(was, who) if who in (was.get("at") or {}) else {}).get(kind) or ""
+                if not old or not v.get(kind) or old == v[kind] or (kind == "hands" and set(_w(old)) & set(_w(v[kind]))): continue
+                if re.search(r"\b(left|right|far|near|behind|middle)\b", first, re.I) if kind == "spot" else any(re.search(rf"\b{re.escape(w)}", first, re.I) for w in _w(v[kind])): continue
+                v[kind] = old; done = True
+        elif kind == "cam": s["cam"] = "from the front"; done = True
+        elif kind == "way":
+            ways = {a["who"]: a["goes"] for a in was.get("acts") or [] if a.get("goes") in ("left", "right")}
+            for a in s.get("acts") or []:
+                if a.get("goes") in ("left", "right") and ways.get(a["who"], a["goes"]) != a["goes"]: a["goes"] = ways[a["who"]]; done = True
+    return done
+
+
 def settled(made, rows, clock, log=None):
     """After the one reading. What is still wrong with a spot, a body, a hand or a side is taken near, where it does not show; what is wrong with hour, size, number or colour is settled by the voice's own words in the order's facts."""
     from whatifs import flowplan as FP
-    left = findings(made, rows, clock); by = {s["n"]: s for s in made["scenes"]}; near, P = [], plans(made["scenes"])
+    told_ = findings(made, rows, clock); left = told_
+    for _again in range(len(made["scenes"]) + 2):      # setting one picture right can leave the next one wrong
+        if not _put_right(made["scenes"], left): break
+        left = findings(made, rows, clock)
+    by = {s["n"]: s for s in made["scenes"]}; near, P = [], plans(made["scenes"])
     for n, kind, _text in left:
         s = by[n]
         if kind in ("spot", "body", "hands", "cam", "way", "aim") and n not in near:

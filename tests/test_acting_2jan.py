@@ -265,3 +265,31 @@ def test_a_person_painted_with_ground_under_him_is_refused():
         x, y = k % 4 * 512 + 256, k // 4 * 512; cv2.rectangle(page, (x - 50, y + 80), (x + 50, y + 440), (30, 30, 200), -1)
         if k == 2: cv2.rectangle(page, (x - 120, y + 425), (x + 120, y + 440), (240, 240, 240), -1)
     cut, wrong = IP.drawings(page); assert [c is None for c in cut] == [False, False, True] + [False] * 5 and "ground" in wrong[2]
+
+
+def test_an_own_short_has_its_acts_its_facts_and_room_for_the_whole_order(tmp_path, monkeypatch, setting):
+    """The own Short's one director's order: with the words for acts and facts it is longer than the letters it was allowed, and the scenes themselves fell off its end."""
+    from tests import test_k92 as K
+    from whatifs import comicfilm as CF, comicwrite as CW, ownshort as OWN, sellers as SL
+    desk = K.world(tmp_path, monkeypatch, setting); [setting(k, x) for k, x in {"ACTING_ON": "TRUE", "MOVERS": "own", "ACT_PAGES_MOST": "16", "OWN_MOVE_ON": "TRUE"}.items()]; assert AC.on(); door, real, seen, flows = CW._door, OWN._asked, {}, []
+    def told(role, prompt, *a, **k):
+        got = door(role, prompt, *a, **k)
+        if k.get("step") != OWN.DIRECT_STEP: return got
+        d = json.loads(got) if isinstance(got, str) else got
+        for q, s in enumerate(d["scenes"]):
+            s.update(cam="from the front", at={s["who"][0]: ["far left" if q == 1 else "middle", "standing", "", "us"]}, place="a wide hall")
+            if not q: s["facts"] = {"is": "a wide hall", "size": "thirty metres", "left": "a grey wall", "right": "tall windows", "far": "a door", "hour": "dusk", "light": "the windows"}
+            if q == 1: s["acts"] = [{"who": s["who"][0], "goes": "right", "from": "standing, arm drawn back", "to": "the arm swings round and he is struck back", "like": "slip_fall"}]; s["empty"] = "The bare wide hall."
+        return json.dumps(d)
+    def asked(ep, ask, step, role, system, prompt, most): seen[step] = (len(system) + len(prompt), most[0]); return real(ep, ask, step, role, system, prompt, most)
+    short = AC.for_short; monkeypatch.setattr(AC, "for_short", lambda ep, flow, pages, *a: (flows.append(flow), short(ep, flow, pages, *a))[1])
+    buy = SL.buy
+    def painted(kind, text, ep, path, refs=(), **k):
+        got = buy(kind, text, ep, path, refs, **k)
+        if "_act_" in os.path.basename(path): cv2.imwrite(path, words_page())
+        return got
+    monkeypatch.setattr(SL, "buy", painted); monkeypatch.setattr(CW, "_door", told); monkeypatch.setattr(OWN, "_asked", asked); out = K.visit(); scenes = flows[0]["scenes"]
+    assert seen[OWN.DIRECT_STEP][0] <= seen[OWN.DIRECT_STEP][1] and seen[OWN.DIRECT_STEP][0] > OWN.DIRECT_MOST[0] and "waits" in out, (seen, out)
+    assert [s["at"]["Lead"]["spot"] for s in scenes][:3] == ["middle", "middle", "right"] and scenes[1]["acts"] and scenes[1].get("cam") == "from the front" and "dusk" in scenes[4]["place_said"]      # set right by code: the acts stay
+    played = [j for j in desk.jobs if j.get("act")]; assert len(played) == 1 and played[0]["tall"] and len([b for b in desk.bought if "_act_" in b["file"]]) == 1, [sorted(j) for j in desk.jobs]
+    assert any("people who act" in w for w, _x in OWN.price_lines()) and CF._spent(out["id"]) <= OWN.stop_inr()
