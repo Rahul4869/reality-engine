@@ -87,3 +87,18 @@ def test_the_proof_says_what_really_drew_the_film(tmp_path, setting, kind):
     who = man["who_drew"]; assert who["drawer"] == kind and "seller" not in who["by"] and "the stage" not in who["by"] and "own drawing program" not in who["by"]      # the appeal's stage claim is not made of it
     assert ("3D" in who["by"]) if kind == "kit3d" else ("painted" in who["by"])
     assert not man.get("triplets")
+
+
+@pytest.mark.parametrize("three", [True, False])
+def test_the_covers_two_halves_are_both_filled(tmp_path, monkeypatch, three):
+    import numpy as np
+    from PIL import Image
+    from whatifs import makingof as MK
+    class Film:
+        seconds = 4.0
+        def __init__(self, path): pass
+        def at(self, t): return np.full((90, 160, 3), (200, 30, 30), np.uint8)
+    monkeypatch.setattr(MK, "Reel", Film); mat = {"shot": {"t0": 0, "t1": 2}, "film": "x"}
+    for name, colour in (("painting", (30, 200, 30)), ("left", (30, 30, 200))): mat[name] = str(tmp_path / (name + ".png")); Image.new("RGB", (160, 90), colour).save(mat[name])
+    if not three: mat.pop("left")
+    im = np.asarray(Image.open(MK.thumbnail(mat, str(tmp_path)))); assert im[300, 300, 2 if three else 1] > 150 and im[300, 1000, 0] > 150 and im[300, 1000, 1] < 90, "the moment stands on the right (2 Jan 2027: a comment had swallowed it)"
