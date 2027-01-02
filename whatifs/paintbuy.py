@@ -97,7 +97,9 @@ def order_key(sheet, refs=()):
     named, or a refusal said in other words) is that order's."""
     if sheet.get("order_key"): return str(sheet["order_key"])
     from whatifs import firsttry as FT, flowplan as FP
-    h = hashlib.md5(re.sub(rf"\n{re.escape(FT.SEE)}[^\n]*", "", str(sheet.get("text") or "").split(AGAIN_SAY)[0]).replace(FP.NONE, FP.NONE_KEY).strip().encode("utf-8"))
+    text = str(sheet.get("text") or "").split(AGAIN_SAY)[0]; said = re.sub(rf"\n(?:{re.escape(FT.SEE)}|{re.escape(FP.SHOWS)}|{re.escape(FP.CHANGED)})[^\n]*", "", text)
+    said = FP.unshortened(sheet, said)      # a sheet painted before its fields began with their deed, or before they gave the last line room, is still the same sheet
+    h = hashlib.md5(said.replace(FP.NONE, FP.NONE_KEY).strip().encode("utf-8"))
     for v in (refs, sheet.get("ref"), sheet.get("reference"), sheet.get("refs")):
         for x in v if isinstance(v, (list, tuple)) else [v]:
             x = x[1] if isinstance(x, (list, tuple)) and len(x) == 2 else x
@@ -576,7 +578,7 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
     if force:
         try:
             from whatifs import setplan as SPL
-            SPL._row("sheetagain", f"{ep}|{sid}", None, json=SPL._js({"inr": sheet_inr(sheet)}))
+            SPL._row("sheetagain", f"{ep}|{sid}", None, json=SPL._js({"inr": sheet_inr(sheet), "why": scrub(" ".join((text.partition(AGAIN_SAY)[2] or ("its maker refused the first order" if REFUSED_SAY in text else "")).split()))[:160].strip()}))
         except Exception as e: log(f"second sheet not counted ({scrub(e)[:80]})", "WARN", ep)
     bare = bool(sheet.get("bare"))
     style = None if bare and not sheet.get("flow") else style_picture(sheet)      # our own drawing goes with a flowing sheet even when its maker refused the first order
