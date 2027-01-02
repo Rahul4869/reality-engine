@@ -1,0 +1,9 @@
+{"form":"thing","name":"frying_pan","wear":null,"hold":"handle","grip":[0,0.068,0.3],
+"parts":[
+{"shape":"lathe","at":[0,0,0],"profile":[[0,0],[0.115,0],[0.14,0.05]],"wall":0.006,"paint":"metal","tint":"#3a3836","wear":0.7},
+{"shape":"tube","at":[0,0,0],"path":[[0,0.04,0.128],[0,0.062,0.19],[0,0.066,0.23]],"thick":0.018,"paint":"metal","tint":"#3a3836"},
+{"shape":"tube","at":[0,0,0],"path":[[0,0.066,0.22],[0,0.07,0.38]],"thick":0.03,"paint":"wood","tint":"#5a3a24"},
+{"shape":"ball","at":[0.014,0.04,0.13],"size":[0.012,0.012,0.012],"paint":"metal","mirror":true},
+{"shape":"tube","at":[0,0,0],"path":[[-0.012,0.07,0.38],[0,0.07,0.4],[0.012,0.07,0.38]],"thick":0.006,"paint":"metal"},
+{"shape":"lathe","at":[-0.02,0.006,-0.01],"profile":[[0.06,0],[0.05,0.006],[0,0.008]],"paint":"plaster","tint":"#efe9da","wear":0},
+{"shape":"ball","at":[-0.01,0.012,-0.015],"size":[0.034,0.018,0.034],"paint":"plastic","tint":"#e8a321","wear":0}]}

@@ -1,0 +1,4 @@
+{"form":"deed","name":"raise_torch","from":"stand","to":"stand","len":3,"face":"watch","say":"lifts the torch high",
+"prop":{"thing":"burning_torch","hand":"right","rest":[-0.3,0.9,0.42],"take":0.8},
+"keys":[{"t":0},{"t":0.8,"chest":[8,0,0],"head":[20,-15],"hand_r":[-0.3,1.12,0.42]},{"t":1.7,"chest":[-3,0,0],"head":[-8,0],"hand_r":[-0.3,1.72,0.36],"ease":"slow"},{"t":3,"hand_r":[-0.32,1.68,0.36]}],
+"sound":[["cloth",0.9]]}
