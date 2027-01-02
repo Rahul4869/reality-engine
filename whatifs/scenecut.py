@@ -913,7 +913,8 @@ def mark_faults(script, voice, m, kept=()):
     if str(m.get("end_kind") or "").strip().lower() not in MARK_ENDS: out.append(f"its end is none of {', '.join(MARK_ENDS)}")
     if i not in at or j not in at: out.append("its first or last line is not spoken")
     else:
-        dur = at[j][1] - at[i][0]
+        from whatifs import calls as CALL
+        dur = at[j][1] - at[i][0] - CALL.added(voice, at[i][0], at[j][1])      # the silence a call lies in is no length of the telling
         if not PIECE_S[0] <= dur <= PIECE_S[1]: out.append(f"it lasts {dur:.1f} s, not {PIECE_S[0]:g} to {PIECE_S[1]:g}")
     before = lines[i - 1] if i > 0 else None; same = lambda a, b: str(a.get("place") or "") == str(b.get("place") or "")
     if JOIN_RX.match(_said(lines[i])): out.append("it starts in the middle of an event: its first line goes on from the one before")
