@@ -82,6 +82,8 @@ LOOPS = {"run": ("One full running stride in eight even steps, {way}, {even}: le
          "crawl": ("One full round of crawling on hands and knees in eight even steps, {way}, {even}: left hand forward, the weight on it, right knee drawn up, it sets down, right hand forward, the weight on it, left knee drawn up, it sets down; the head low, the eyes ahead", 8, .5)}
 LANDS = (1.0, .5, .17)               # the last drawing of a movement comes a little too large and settles in three pictures: by so much of OVER
 OVER = {True: .012, False: .035}     # near, whole
+NEAR_FLOOR = .55                      # the camera goes along with a runner: the ground nearer to us than his feet passes by so much faster, darker and a little soft; nothing is cut out, so nothing is missing behind it
+BREAKS = re.compile(r"\b(break\w*|broke\w*|shatter\w*|smash\w*|splinter\w*|crash\w*|bursts?|cracks?|burst\w* through|kicks? (?:in|open|down))\b", re.I); DUSTS = re.compile(r"\b(falls?|fell|fallen|lands?|landing|thrown|knocked|slams?|jumps?|leaps?|drops?|dives?|skids?|slides?|down on|to the ground|on the ground|on the floor)\b", re.I)
 BEHIND = (.006, .84)                 # the place behind somebody near: so soft (of the height) and so much darker
 TRAVELS = ("run", "walk", "crawl", "back_away", "stop_dead", "slip_fall")      # recorded actions that go across the picture: only the second way, by their own names
 
@@ -542,8 +544,9 @@ def stage(plan, folder, w, h, fps):
     lib = library(); n = max(2, math.ceil(float(plan["secs"]) * fps)); pic = cv2.imread(os.path.join(folder, plan["pic"])); tall = h > w; part = int(plan["act"][0].get("part") or 0)
     if part: q = round(.76 * pic.shape[1]); x = (0, pic.shape[1] - q, (pic.shape[1] - q) // 2)[(part - 1) % 3]; pic = pic[pic.shape[0] - round(.76 * pic.shape[0]):, x:x + q]      # another part of the same place
     k = max(w / pic.shape[1], h / pic.shape[0]); place = cv2.resize(pic, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC); W0 = place.shape[1]
-    acts = sorted((_as_painted(a, folder) for a in plan["act"]), key=lambda a: a["t0"]); names = list(dict.fromkeys(a["who"] for a in acts)); close = any(entry(a).get("crop") == "half" for a in acts); actors, marks, knocks, plain = [], [], [], plan.get("plainly")
-    near = plan.get("near") and not close; z0 = 1.34 if close and not tall else 1.12
+    acts = sorted((_as_painted(a, folder) for a in plan["act"]), key=lambda a: a["t0"]); names = list(dict.fromkeys(a["who"] for a in acts)); close = any(entry(a).get("crop") == "half" for a in acts); actors, marks, knocks, flies, plain = [], [], [], [], plan.get("plainly")
+    near = plan.get("near") and not close; goes_by = [who for who in names if all(entry(a).get("own") and a.get("loop") and a.get("goes") in ("left", "right") for a in acts if a["who"] == who)] if not (close or near or plain) else []
+    along = bool(goes_by) and (len(names) == 1 or not tall); z0 = 1.34 if close and not tall else 1.3 if along and not tall else 1.12      # room for the camera to go along
     for i, who in enumerate(names):
         mine = [a for a in acts if a["who"] == who]; side = mine[0].get("at") or ("middle" if len(names) == 1 else "left" if i == 0 else "right"); spot = W0 / 2 + ((AT[side] if not part else (AT[side] - (0, .24, .12)[(part - 1) % 3]) / .76) - .5) * w * (.7 if tall else 1.0) / z0; rows = []      # in a part of the place he stands on the same spot of it
         main = next((a for a in mine if not entry(a).get("loop")), mine[0]); size = SIZES[main["size"]] * (TALL if tall else 1.0)
@@ -555,6 +558,7 @@ def stage(plan, folder, w, h, fps):
                 from whatifs import inkpage as IP
                 T, B = IP.tallest(cut), IP.widest(cut); seen_, far_, hit = _own_track(a, good, n, fps)
                 if plain: seen_, far_, hit = [seen_[0]] * n, [0.0] * n, None
+                if hit is not None: words = " ".join(str(b["do"]) for b in a["beats"]); flies.append((hit, i, "breaks" if BREAKS.search(words) else "dust" if DUSTS.search(words) and not entry(a).get("crop") == "half" else "", {"left": -1, "right": 1}.get(a.get("goes"), 0)))
                 side_ = {"left": -1, "right": 1}.get(a.get("goes"), 0) if not plain else 0; dist = LOOPS[a["beats"][0]["do"]][2] * n * LOOPS[a["beats"][0]["do"]][1] / (8 * fps) if a.get("loop") else ASIDE; dist = min(dist, ACROSS * w / (size * h)) if a.get("loop") else dist; moved = np.array(far_) * dist * side_ * to
             light = .45 + .55 * light if own else light; cut = [None if c is None else _lit(c, light, to < 0) for c in cut]
             begin, track, hit = (0, list(zip(seen_, moved)), hit) if own else (0, [(next(q for q in range(len(good)) if good[q]), 0.0)], None) if plain else _track(a["does"], e, good, a["t0"], a["t1"], n, fps, mine[j + 1]["t0"] if j + 1 < len(mine) else None)
@@ -586,7 +590,9 @@ def stage(plan, folder, w, h, fps):
     if knocks: q = np.clip((np.arange(n) - (knocks[0] - .45 * fps)) / (.4 * fps), 0, 1); z = z * (1 + .035 * q * q * (3 - 2 * q))      # the camera eases in while the body winds up
     who = [next((i for i in range(len(names)) if any(a["who"] == names[i] and a["t0"] <= f / fps <= a["t1"] for a in acts)), None) for f in range(n)]; now = next((q for q in who if q is not None), 0); cx = []
     for q in who: now = now if q is None else q; x = actors[now]["spots"][len(cx)]; cx.append(x if tall else W0 / 2 + .35 * (x - W0 / 2))
-    cx = _smooth(cx, max(1, int((.2 if tall else .6) * fps))); edge = w / (2 * z); cx = np.minimum(W0 - edge, np.maximum(edge, cx)); dy = np.zeros(n)
+    if along: a = actors[names.index(goes_by[0])]; late = round(.25 * fps); cx = [W0 / 2 + (.9 if tall else .6) * (a["seen"][max(0, f - late)][2] - W0 / 2) for f in range(n)]      # the camera eases after the one who runs
+    cx = _smooth(cx, max(1, int((.5 if along else .2 if tall else .6) * fps))); edge = w / (2 * z); room = (W0 / 2 - edge) / (1 + NEAR_FLOOR if along else 1); cx = np.minimum(W0 / 2 + room, np.maximum(W0 / 2 - room, cx)); dy = np.zeros(n)
+    for i, a in enumerate(actors): a["flies"] = [(f, what, way) for f, who_, what, way in flies if who_ == i]; a["along"] = along
     for hit in knocks:
         for q, v in enumerate((.011, -.007, .003)):
             if hit + q < n: dy[hit + q] += v * h
@@ -644,6 +650,32 @@ def _lay(frame, cut, x, y, sx, sy, shade=False):
     q = cv2.warpAffine(cut, M, (b - a, d - t), flags=cv2.INTER_CUBIC if sx > 1 else cv2.INTER_AREA); m = q[:, :, 3].astype("float32") / 255; part[:] = cv2.blendLinear(part, q[:, :, :3], 1 - m, m)
 
 
+def _near_floor(place, h):
+    """The place with the ground before his feet darker and a little soft: what is nearest to us."""
+    import cv2, numpy as np
+    H = place.shape[0]; m = np.clip((np.arange(H) / H - GROUND) / (1 - GROUND), 0, 1)[:, None, None]; soft = cv2.GaussianBlur(place, (0, 0), max(.5, .004 * h)).astype("float32") * .62; return np.clip(place * (1 - m) + soft * m, 0, 255).astype("uint8")
+
+
+def _smeared(cut, way):
+    """A drawing drawn out along its way, thin: what is left in the eye."""
+    import cv2, numpy as np
+    n = max(3, int(.16 * cut.shape[0])); m = cut[:, :, 3:].astype("float32") / 255; size = (n, 1) if way else (1, n); a = cv2.blur(m, size)[:, :, None]; c = cv2.blur(cut[:, :, :3].astype("float32") * m, size) / np.maximum(a, 1e-3); return np.dstack([np.clip(c, 0, 255), a * 255 * .5]).astype("uint8")
+
+
+def _fly(frame, place, what, way, t, at, to, s, seed):
+    """What breaks flies on falling arcs and stays lying; where a body comes down, dust goes along the ground. In the place's own colours; no ring, no star, no glow."""
+    import cv2, numpy as np
+    rnd = np.random.default_rng(seed + 11); x0, ground, body = at; H, W = place.shape[:2]; px = lambda x, y: place[int(np.clip(y, 0, H - 1)), int(np.clip(x, 0, W - 1))].astype(float); g = 2.9 * body
+    if t < .9:
+        for _ in range(9):
+            go, up, r = rnd.uniform(-1, 1) + .5 * way, rnd.uniform(.02, .1), rnd.uniform(.05, .11) * body; q = 1 - (1 - t / .9) ** 2; x, y = to(x0 + go * body * (.2 + .4 * q), ground - up * body * q); r = r * (.5 + .9 * q) * s; c = .5 * px(x0 + go * body, ground) + .5 * np.array([196, 204, 208.]); pad = int(r * 1.3) + 2; x, y = int(x), int(y); a, b, e, d = max(0, x - pad), min(frame.shape[1], x + pad), max(0, y - pad), min(frame.shape[0], y + pad)
+            if b > a and d > e: part = frame[e:d, a:b]; m = np.zeros(part.shape[:2], "float32"); cv2.ellipse(m, (x - a, y - e), (max(1, int(r)), max(1, int(r * .55))), 0, 0, 360, 1.0, -1); m = (cv2.GaussianBlur(m, (0, 0), max(.5, .22 * r)) * .5 * (1 - t / .9))[:, :, None]; part[:] = (part * (1 - m) + c * m).astype("uint8")
+    if what != "breaks": return
+    for _ in range(18):
+        vx, vy, high, r = (rnd.uniform(-.7, .7) + .7 * way) * body, rnd.uniform(.2, 1.5) * body, rnd.uniform(.25, .75) * body, rnd.uniform(.012, .04) * body * s; turn, spin = rnd.uniform(0, 6.3), rnd.uniform(-9, 9); floor = ground + rnd.uniform(-.03, .06) * body; from_ = x0 + (.42 * way if way else .42 * math.copysign(1, vx)) * body + rnd.uniform(-.14, .14) * body; c = px(x0 + rnd.uniform(-.8, .8) * body, ground - rnd.uniform(.2, .9) * body); form = [(q + rnd.uniform(-.5, .5), rnd.uniform(.6, 1.3)) for q in np.linspace(0, 6.28, int(rnd.integers(3, 6)), endpoint=False)]
+        down = (vy + math.sqrt(vy * vy + 2 * g * max(0.0, floor - (ground - high)))) / g; u = min(t, down); x, y = to(from_ + vx * u, ground - high - vy * u + g * u * u / 2); flat = .45 if t >= down else 1.0; pts = np.array([[x + r * l * math.cos(q + turn + spin * u), y + r * l * flat * math.sin(q + turn + spin * u)] for q, l in form]); cv2.fillPoly(frame, [pts.round().astype("int32")], tuple(float(v) for v in np.clip(c * .9, 0, 255)), cv2.LINE_AA); cv2.polylines(frame, [pts.round().astype("int32")], True, (34, 26, 22), max(1, round(.0016 * frame.shape[0])), cv2.LINE_AA)
+
+
 def frames(plan, folder, w, h, fps, out=None):
     """Every frame of a played scene, in order (out = the dict that gets its marks)."""
     import cv2, numpy as np
@@ -651,11 +683,17 @@ def frames(plan, folder, w, h, fps, out=None):
     if out is not None: out["marks"] = marks; out["faces"] = []
     for f in range(len(z)):
         s = z[f]; low = GROUND * H0 - (GROUND - .5) * h / s; cy = min(H0 - h / (2 * s), max(h / (2 * s), low if near[f] != near[f] else near[f])) + dy[f] / s; M = np.float32([[s, 0, w / 2 - s * cx[f]], [0, s, h / 2 - s * cy]])
-        frame = cv2.warpAffine(place, M, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+        if actors[0]["along"]:
+            if not f: place = _near_floor(place, h)
+            rows = (np.arange(h, dtype="float32") - M[1, 2]) / s; deep = np.clip((rows / H0 - GROUND) / (1 - GROUND), 0, 1) * NEAR_FLOOR * (cx[f] - place.shape[1] / 2); frame = cv2.remap(place, ((np.arange(w, dtype="float32") - M[0, 2]) / s + deep[:, None]).astype("float32"), np.repeat(rows[:, None], w, 1).astype("float32"), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+        else: frame = cv2.warpAffine(place, M, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
         for a in actors:
             i, c, x, g = a["seen"][f]; r = a["rows"][i]; k = r["scale"] * s / z0 * g; new = None if a["seen"][min(f + 4, len(z) - 1)][:2] != a["seen"][f][:2] else next((q for q in range(3) if f > q and a["seen"][f - q][:2] != a["seen"][f - q - 1][:2]), None); k *= 1 + (r["over"] * LANDS[new] if new is not None else 0); foot = HORIZON + (GROUND - HORIZON) * g if r["deep"] else GROUND; sx = (x - cx[f]) * s + w / 2; sy = h * 1.02 - dy[f] if r["half"] else (foot * H0 - cy) * s + h / 2; breath = 1 + .0035 * math.sin(2 * math.pi * f / fps / 3.4)
             if not r["half"]: _lay(frame, r["cut"][c], sx, sy, k, k, True)
+            if new == 0 and (way := next((q[2] for q in a["flies"] if 0 <= q[0] - f <= STEP * fps / 30 + 1), None)) is not None: _lay(frame, _smeared(r["cut"][c], way), sx - way * .05 * h, sy - (0 if way else .03 * h), k, k)      # the last one or two drawings before it lands leave a smear of themselves
             _lay(frame, r["cut"][c], sx, sy, k, k * breath)
+            for hit, what, way in a["flies"]:
+                if what and f >= hit: _fly(frame, place, what, way, (f - hit) / fps, (a["seen"][hit][2], GROUND * H0, abs(r["body"]) or .5 * h), lambda x_, y_: ((x_ - cx[f]) * s + w / 2, (y_ - cy) * s + h / 2), s, hit)
             if out is not None and w > h and not f % max(1, round(fps / 4)):      # where the head stands, so that no letter of ours lies on it
                 top, mid = r["top"][c]; r_ = .075 * BODY * 512 * k * (2.1 if r["half"] else 1.0) * r["cut"][c].shape[0] / 512; hx = sx + (mid - r["cut"][c].shape[1] / 2) * k; hy = sy + (top - r["cut"][c].shape[0] * GUIDE_LINE) * k + r_; box = [round(v, 3) for v in ((hx - r_) / w, (hy - r_) / h, (hx + r_) / w, (hy + r_) / h)]
                 if box[2] > 0 and box[0] < 1:

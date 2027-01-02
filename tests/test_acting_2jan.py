@@ -244,7 +244,7 @@ def test_a_run_to_a_side_is_in_the_picture_from_first_to_last_and_goes_that_way(
     wd = str(tmp_path); cv2.imwrite(os.path.join(wd, "place.png"), np.full((540, 960, 3), (150, 170, 160), np.uint8)); cv2.imwrite(os.path.join(wd, "own.png"), words_page())
     a = {"who": "Nora", "does": "own", "how": "strong", "goes": goes, "at": "middle", "looks": goes, "size": "whole", "page": "own.png", "t0": 0, "t1": 4, "loop": "run", "beats": [{"do": "run", "t": 0}]}
     F = list(AC.frames({"pic": "place.png", "act": [a], "secs": 4.0, "shots": [], "recipe": "act"}, wd, 640, 360, 30)); q = [red(F[k]) for k in (2, 60, 117)]; mid = [(x[0] + x[2]) / 2 for x in q]
-    assert all(x[0] >= 0 and x[2] < 640 and x[2] - x[0] > 30 for x in q) and sign * (mid[1] - mid[0]) > 100 and sign * (mid[2] - mid[1]) > 100 and q[2][3] > q[0][3] + 20      # out of the depth, and across
+    assert all(x[0] >= 0 and x[2] < 640 and x[2] - x[0] > 30 for x in q) and sign * (mid[1] - mid[0]) > 75 and sign * (mid[2] - mid[1]) > 75 and q[2][3] > q[0][3] + 20      # out of the depth, and across; the camera goes along, so a part of his way is seen in the ground
 
 
 def test_the_library_is_whole_and_every_action_has_its_page(ours):
@@ -300,3 +300,19 @@ def test_the_films_director_has_room_for_facts_and_acts_and_the_price_says_so(se
     setting("MOVERS", "own"); setting("ACTING_ON", "TRUE"); system = "x" * (FP.ORDER_MOST + len(F.say()) + len(AC.say())); room = CW.sized(PP.PAINT_ROLE, PP.shots_inr(), system, "y" * 16000); on = SD.part_inr(True, 32)
     assert room > 1.5 * (700 + 32 * (230 + 90)), room      # one that is cut off is asked, and paid, a second time
     setting("ACTING_ON", "FALSE"); assert PP.shots_inr() == PP.SHOTS_INR and SD.part_inr(True, 32) < on
+
+
+@pytest.mark.parametrize("w,h", [(640, 360), (360, 640)])
+def test_the_camera_goes_along_with_a_runner_and_the_near_ground_passes_faster(tmp_path, ours, w, h):
+    wd = str(tmp_path); pic = np.full((540, 960, 3), (150, 170, 160), np.uint8); pic[:, 470:490] = (30, 30, 30); cv2.imwrite(os.path.join(wd, "place.png"), pic); cv2.imwrite(os.path.join(wd, "own.png"), words_page())
+    a = {"who": "Nora", "does": "own", "how": "strong", "goes": "right", "at": "middle", "looks": "right", "size": "small", "page": "own.png", "t0": 0, "t1": 4, "loop": "run", "beats": [{"do": "run", "t": 0}]}
+    F = list(AC.frames({"pic": "place.png", "act": [a], "secs": 4.0, "shots": [], "recipe": "act"}, wd, w, h, 30)); post = lambda im, y: np.nonzero(im[y].mean(1) < .6 * np.median(im[y].mean(1)))[0].mean()
+    far, near = [post(F[k], 8) for k in (3, 116)], [post(F[k], h - 2) for k in (3, 116)]; assert far[1] < far[0] - 8 and near[0] - near[1] > 1.25 * (far[0] - far[1]) and F[60][h - 2].mean() < .8 * F[60][8].mean()
+
+
+def test_what_breaks_flies_falls_and_stays_and_a_fall_raises_dust(tmp_path, ours):
+    wd = str(tmp_path); cv2.imwrite(os.path.join(wd, "place.png"), np.full((540, 960, 3), (150, 170, 160), np.uint8)); cv2.imwrite(os.path.join(wd, "own.png"), words_page())
+    def film(do): return list(AC.frames({"pic": "place.png", "act": [{"who": "Nora", "does": "own", "how": "strong", "goes": "stays", "at": "middle", "looks": "right", "size": "whole", "page": "own.png", "t0": 0, "t1": 4, "from": FROM, "beats": [{"do": do, "t": 1.5}]}], "secs": 4.0, "shots": [], "recipe": "act"}, wd, 640, 360, 30))
+    calm, broke, fell = film("The fist stands before his face"), film("The fist smashes the window"), film("He falls on his back"); differ = lambda a, b, k: int((np.abs(a[k].astype(int) - b[k]).max(2) > 12).sum())
+    assert not differ(broke, calm, 30) and not differ(fell, calm, 30) and differ(broke, calm, 50) > 150 and differ(fell, calm, 50) > 150      # nothing flies before it lands
+    assert differ(broke, calm, 75) > 60 and not differ(fell, calm, 90) and not differ(broke, broke, 75)      # the pieces lie, the dust is gone
