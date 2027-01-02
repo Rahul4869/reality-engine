@@ -50,3 +50,33 @@ def test_a_start_github_refused_is_not_counted(tight, monkeypatch):
 def test_the_repair_bot_says_which_fault_stops_the_films(monkeypatch, tmp_path, job, stops):
     RP, _calls, sent = _bench(monkeypatch, tmp_path); monkeypatch.setenv("WF_NAME", job); _fail("boom"); assert RP.main() == 0
     assert len(sent) == 1 and sent[0].startswith("REPAIR.") and sent[0].startswith(STOPS) is stops and "The workflow failed with this traceback" in sent[0]
+
+# ------------------------------------------------------------------ 2 Jan 2027: an open free credit pays a repair first; a drill takes no place; a builder that never began is no try
+PLAIN = "REPAIR. The workflow failed with this traceback"
+def _line(monkeypatch, left, cover=0.0):
+    from whatifs.org import finance as FIN
+    monkeypatch.setattr(FIN, "lane", lambda now=None: None if left is None else {"open": True, "left_inr": core.S("CREDIT_FLOOR_INR", float) + left}); monkeypatch.setattr(FIN, "cover", lambda now=None: cover)
+
+def test_an_open_free_credit_pays_every_repair_and_none_of_the_months_two(tight, monkeypatch):
+    _line(monkeypatch, 5000.0); assert BLD.request_build(PLAIN, "repair") and BLD.request_build(STOPPED, "repair") and len(tight) == 2 and BLD._month_repairs() == 0 and not _rows("build_wait") and not _rows("repair_back")
+    assert BLD.repair_shut(False)[0] == "" or "money" not in BLD.repair_shut(False)[0]
+    assert not BLD.request_build(PLAIN, "feature")      # an order that is no repair keeps its door
+
+@pytest.mark.parametrize("left, cover", [(None, 0.0), (0.0, 0.0), (5.0, 0.0), (5000.0, 10 ** 6)])
+def test_a_closed_an_empty_or_a_fully_used_credit_changes_nothing(tight, monkeypatch, left, cover):
+    _line(monkeypatch, left, cover); assert not BLD.request_build(PLAIN, "repair") and tight == [] and len(_rows("build_wait")) == 1
+
+def test_a_build_on_the_credit_may_not_run_past_what_the_credit_holds(tight, monkeypatch):
+    left = BLD.est_inr() + 1; _line(monkeypatch, left); assert BLD.request_build(PLAIN, "repair") and 0 < float(tight[0][1]["inputs"]["max_usd"]) * core.S("USD_INR", float) <= left
+
+def test_a_drill_takes_no_place_of_the_months_two(tight, monkeypatch):
+    _line(monkeypatch, None); assert BLD.request_build(STOPPED + "\nFile most likely at fault: tools/drill.py. Fix the root cause", "repair") and len(tight) == 1 and BLD._month_repairs() == 0 and not _rows("repair_back")
+    assert BLD.request_build(STOPPED, "repair") and BLD._month_repairs() == 1
+
+@pytest.mark.parametrize("usd, again", [("0", True), ("0.4", False), (None, False)])
+def test_a_builder_that_never_said_a_word_is_no_try_of_the_week(monkeypatch, tmp_path, usd, again):
+    RP, _calls, sent = _bench(monkeypatch, tmp_path); bill = "ab" * 8
+    def build(spec, kind="tweak", **k): sent.append(spec); BLD.LAST["bill"] = bill; core.cost(G.BUILD_ITEM, "anthropic", 1, 1.5, "build", role=G.BUILD_ITEM, basis="estimate", cid=bill); core.flush_costs(); return True
+    monkeypatch.setattr(BLD, "request_build", build); _fail("boom"); assert RP.main() == 0 and len(sent) == 1
+    if usd is not None: assert "settled" in BLD.build_paid(bill, usd)
+    _fail("boom"); assert RP.main() == 0 and len(sent) == (2 if again else 1)

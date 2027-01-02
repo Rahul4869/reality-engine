@@ -155,6 +155,22 @@ def _month_room(inputs):
     if str(inputs.get("kind")) != "repair" or not str(inputs.get("spec") or "").startswith(STOPS_FILMS) or _month_repairs() >= MONTH_REPAIRS or G.monthly_cap_reached(maintenance=True): return 0.0
     return max(0.0, G.production_room_inr() + G.maint_inr() - G.build_reserve_used_inr())
 
+def _credit_room(inputs):
+    """2 Jan 2027: what a repair may take of an OPEN free Claude credit: its rest above CREDIT_FLOOR_INR, inside what the credit may cover this month (past that its rupees are the month's own again). 0.0 for every other build,
+    with no open line, or with the month's money at its end: then every rule is as it was, to the rupee."""
+    from whatifs import governor as G
+    from whatifs.org import finance as FIN
+    if str(inputs.get("kind")) != "repair" or not (c := FIN.lane()) or G.monthly_cap_reached(maintenance=True): return 0.0
+    return max(0.0, min(c["left_inr"] - S("CREDIT_FLOOR_INR", float), S("CREDIT_COVER_MONTH_MAX_INR", float) - FIN.cover()))
+
+def _is_drill(inputs): return "File most likely at fault: tools/drill.py." in str(inputs.get("spec") or "")      # the practice fault, started by hand only (tools/repair.py DRILL)
+
+def never_began(bill):
+    """Did the build of this bill end without one word of its builder (its settled row says 0)? Then nothing was tried (2 Jan 2027: such a start held the same true fault back for seven days)."""
+    from whatifs.core import row_usd
+    r = next((r for r in store().rows("Cost_Log") if str(r.get("cid") or "") == bill and r.get("item") == "build_claude"), None) if bill else None
+    return bool(r) and r.get("basis") == PAID and row_usd(r) == 0
+
 def _key(inputs):
     """A build's one key (its waiting entry, its card, the machine-time hold). JOINB J7 (TO-a): every repair of a FAILED RUN has one key - while one
     waits, a later failure (another traceback, other numbers in it) takes its place with the newest traceback: never a second entry, a second card
@@ -170,6 +186,7 @@ def _priced(inputs):
     try:
         from whatifs import governor as G
         est = est_inr(); room = G.build_room_inr(repair=str(inputs.get("kind")) == "repair"); LAST["month"] = False
+        if est > room and est <= (more := _credit_room(inputs)): room = more      # the free credit first: it lapses on its last day
         if est > room and est <= (more := _month_room(inputs)): room = more; LAST["month"] = True
     except Exception as x:
         log(f"the build money door could not read the month ({scrub(x)[:160]}): the build waits for the 1st", "WARN"); est, room = None, 0.0
@@ -190,7 +207,8 @@ def _book(inputs, est):
         flush_costs()
     except Exception as x: log(f"the build's cost row was not written ({scrub(x)[:160]})", "WARN")
     _drop(_key(inputs))
-    if LAST.get("month"): _month_told(est)
+    LAST["bill"] = str(inputs.get("bill") or "")
+    if LAST.get("month"): _month_told(est) if not _is_drill(inputs) else LAST.update(month=False)      # a drill takes no place of the month's two
 
 PAID = "measured"       # basis of a build's row once it stands at what Claude Code said it cost
 def build_paid(bill, usd, attempt="1"):
@@ -393,7 +411,8 @@ def repair_shut(films=False):
     if not ok: return f"the month's machine time at GitHub does not carry it ({why})", "Raise the limit in GitHub's settings, or wait for the day named", False
     if str(S("REPAIR_ENGINE")).strip().lower() == "claude_code" and S("BUILDS_ON", bool):
         est = est_inr()
-        if est > G.build_room_inr(repair=True) and est > _month_room({"kind": "repair", "spec": STOPS_FILMS if films else REPAIR_SPEC}): return "this month's money for repairs is used up", "Its own card lets you start it sooner", True
+        what = {"kind": "repair", "spec": STOPS_FILMS if films else REPAIR_SPEC}
+        if est > G.build_room_inr(repair=True) and est > _credit_room(what) and est > _month_room(what): return "this month's money for repairs is used up", "Its own card lets you start it sooner", True
     return "", "", False
 
 SUITE_SHARDS = 32

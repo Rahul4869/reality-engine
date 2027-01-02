@@ -167,12 +167,14 @@ def _recent_prs(days=7):
         return sum(1 for x in json.loads(out or "[]") if BOT_TITLE.match(str(x.get("title") or "")) and dt.datetime.strptime(x["createdAt"][:19], "%Y-%m-%dT%H:%M:%S") > cut)
     except Exception: return 0
 
-def _recent_attempts(days=7, sig=""):
+def _recent_attempts(days=7, sig="", began=False):
+    """Run_Log's ATTEMPT rows; began=True: without those whose builder never said a word (builds.never_began, by the bill the row ends with)."""
     try:
         from whatifs import core
         import datetime as dt
         cut = core.iso(core.now_utc() - dt.timedelta(days=days))
-        return sum(1 for r in core.store().rows("Run_Log") if str(r.get("message", "")).startswith(ATTEMPT + sig) and str(r.get("ts", "")) > cut)
+        from whatifs.builds import never_began
+        return sum(1 for r in core.store().rows("Run_Log") if str(r.get("message", "")).startswith(ATTEMPT + sig) and str(r.get("ts", "")) > cut and not (began and never_began(str(r["message"]).partition(" bill ")[2])))
     except Exception: return 0
 
 BACK_MOST, BACK_DAYS = 3, 90          # L66 (25 Dec 2026): so often the same fault may be repaired within so many days (builds.py holds the same two)
@@ -183,7 +185,7 @@ def _earlier(sig):
     from whatifs import core
     now = core.now_utc(); tries = fresh = 0; prs = []
     try:
-        core.store().rows("Run_Log"); tries, fresh = _recent_attempts(BACK_DAYS, sig), _recent_attempts(7, sig)          # desk I1: a repair already started for it - its pull request may be an hour away, or never come
+        core.store().rows("Run_Log"); tries, fresh = _recent_attempts(BACK_DAYS, sig), _recent_attempts(7, sig, began=True)          # desk I1: a repair already started for it - its pull request may be an hour away, or never come
     except Exception as e: print("the repairs started before were not read:", str(e)[:120])
     try:
         out = subprocess.run(["gh", "pr", "list", "--state", "all", "--search", sig + " in:body", "--json", "number,url,state,title,mergedAt,createdAt", "--limit", "5"], capture_output=True, text=True).stdout
@@ -364,7 +366,8 @@ def main():
                 f"K-rule, add a test that would have caught it. Put this tag in the pull request body so that this fault is known again: {sig}")
         if request_build(spec, "repair"):
             from whatifs.core import log, flush_log
-            log(ATTEMPT + sig + " " + rel); flush_log()          # desk I1: paid from here on, whether or not a pull request comes of it: it counts toward the week and is never started twice
+            from whatifs.builds import LAST; bill = LAST.get("bill") or ""
+            log(ATTEMPT + sig + " " + rel + (" bill " + bill if bill else "")); flush_log()          # desk I1: paid from here on, whether or not a pull request comes of it: it counts toward the week and is never started twice
             from whatifs.repairread import FAULT; log(FAULT + sig + ": " + err[-1300:]); flush_log()          # K1: the error its repair answers, for the second reader (repairread.fault)
             print("repair handed to Claude Code (claude-build.yml)"); return 0
         from whatifs import builds as BLD
