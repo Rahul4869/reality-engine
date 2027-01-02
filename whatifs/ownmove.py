@@ -123,7 +123,7 @@ def planned(jobs, folder, fid=""):
     for j in jobs:
         try:
             if j.get("act"):      # 2 Jan 2027: its people act (acting.draw): the empty place and the pages of their drawings
-                out[j["key"]] = {"pic": _pic(j["first"], folder), "act": [{**a, "page": _pic(a["page"], folder)} for a in j["act"]], "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall")), "scene": j["key"], "recipe": "act", "shots": [], **({"near": True} if j.get("near") else {}), **({"plainly": True} if j.get("plainly") else {})}; continue
+                out[j["key"]] = {"pic": _pic(j["first"], folder), "act": [{**a, "page": _pic(a["page"], folder)} for a in j["act"]], "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall")), "scene": j["key"], "recipe": "act", "shots": [], "heads": found_heads(j["first"]), **({"near": True} if j.get("near") else {}), **({"plainly": True} if j.get("plainly") else {})}; continue
             pic = _pic(j["first"], folder); sc = {**(j.get("scene") or {}), "scene": j["key"], "pic": pic, "secs": round(float(j["secs"]) + MORE_S, 3), "tall": bool(j.get("tall")), **({"after_great": True} if great not in (None, _scene_key(j)) else {})}; wide = _wide(os.path.join(folder, pic)); sc.update(pic_w=SHARPER * wide, image=os.path.join(folder, pic), dull=FT.dull(FT.scene_kind(sc), fid))
             if not (j.get("eye") or {}).get("heads") and not sc.get("heads"): sc["heads"] = found_heads(sc["image"])
             try: plan = R.plan(sc, None if j.get("plainly") else j.get("eye"), last, ways, row)

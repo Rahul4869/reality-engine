@@ -12,7 +12,7 @@ def _key(page):
     e = np.concatenate([page[:12].reshape(-1, 3), page[-12:].reshape(-1, 3), page[:, :12].reshape(-1, 3), page[:, -12:].reshape(-1, 3)]).astype(np.float32); g = np.median(e, axis=0); p = page.astype(np.float32)
     f = cv2.cvtColor(p / 255, cv2.COLOR_BGR2LAB); gl = cv2.cvtColor((g / 255).reshape(1, 1, 3).astype(np.float32), cv2.COLOR_BGR2LAB)[0, 0]
     d = np.sqrt(((f[..., 0] - gl[0]) * .55) ** 2 + (f[..., 1] - gl[1]) ** 2 + (f[..., 2] - gl[2]) ** 2); a = np.clip((d - 7) / 11, 0, 1)
-    col = np.clip((p - g * (1 - a[..., None])) / np.maximum(a[..., None], .15), 0, 255); soft = (a < .98) | (cv2.erode(a, np.ones((5, 5))) < .5)
+    col = np.clip((p - g * (1 - a[..., None])) / np.maximum(a[..., None], .15), 0, 255); soft = (a < .98) | (cv2.erode(a, np.ones((9, 9))) < .5)
     if g[1] >= max(g[0], g[2]): col[..., 1] = np.where(soft, np.minimum(col[..., 1], np.maximum(col[..., 0], col[..., 2]) + 4), col[..., 1])      # a green ground
     elif min(g[0], g[2]) > g[1] + 20:      # a magenta one, for whoever wears green
         over = np.maximum(0, np.minimum(col[..., 0], col[..., 2]) - col[..., 1] - 4)
@@ -53,8 +53,8 @@ def drawings(page, near=False):
     figs = {}
     for k, i in at.items():
         x, y, w, h = st[i, :4]; own = lab == i
-        for j in range(1, n):      # a loose end beside it: a scarf, a strap, dust of the blow
-            if j not in big and st[j, 4] > 60 and x - 20 < cen[j][0] < x + w + 20 and y - 20 < cen[j][1] < y + h + 20: own = own | (lab == j)
+        for j in range(1, n):      # a loose end beside it: a scarf, a strap; a scrap of less than a hundredth of him is no part of him
+            if j not in big and st[j, 4] > max(60, .01 * st[i, 4]) and x - 20 < cen[j][0] < x + w + 20 and y - 20 < cen[j][1] < y + h + 20: own = own | (lab == j)
         x0, y0, x1, y1 = max(0, x - 6), max(0, y - 6), min(W, x + w + 6), min(H, y + h + 6); al = (a * cv2.dilate(own.astype(np.uint8), np.ones((3, 3), np.uint8)))[y0:y1, x0:x1]; m = al > .5; ys, xs = np.nonzero(m)
         if even: figs[k] = (np.dstack([col[y0:y1, x0:x1], (al * 255).astype(np.uint8)]), (k % COLS + .5) * W / COLS - x0, int(round(under + k // COLS * H / ROWS)) - y0); continue
         low = int(ys.max()) + 1; mid = float(xs[ys > ys.max() - .3 * (y1 - y0)].mean()) if near else float(xs.mean()); figs[k] = (np.dstack([col[y0:y1, x0:x1], (al * 255).astype(np.uint8)]), mid, low)
