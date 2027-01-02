@@ -15,6 +15,7 @@ MOVES = ("v810_upgrade", "v931_upgrade", "v94a_upgrade", "v10_upgrade", "v101_up
 OLD_STANDARDS = {
     "BESIDE_HIT_ON": ("TRUE",),      # 2 Jan 2027: fewer paid looks at a finished film
     "BOARD_MAX_MEMOS": ("6",),
+    # 2 Jan 2027: the number of new pieces follows the story, the stop is money (Rs 120 a story off the free credit)
     "COMIC_FILMS_MONTH": ("12", "20", "14"),      # 2 Jan 2027: 25 films a month, six to seven a week, three Shorts each (the month's money still counts them)
     "COMIC_WEEK_FIRST": ("3",),
     "COMIC_LINE_CREDIT": ("5",),
