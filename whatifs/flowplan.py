@@ -1241,7 +1241,7 @@ def greats_inr(k, long):
 def pages_inr(n, half=1.0, usual=False):
     """The usual rupees of the paintings of a film of n scenes, looks included: the people's page and the scenes' (paintpage.inr), with the second poses it reserves, never more pages than its cell allows."""
     from whatifs import falbill as FB, paintbuy as PB, paintpage as PG, paintplan as PP, storyrun as STR
-    return PG.inr(min(n + second_fields(n), PG.per() * max(0, max(1, int(1.5 * PP._max())) - 1)), half, usual) + (1.0 if S("PAINT_MEND_PAGE", bool) else 1.2) * (PB.sheet_inr() * half * (FB.share() if usual else 1.0) + float(STR.look_usual() if usual else STR.look_inr()))
+    return PG.inr(min(n + second_fields(n), PG.per() * max(0, max(1, int(1.5 * PP._max())) - 1)), half, usual) + (1.0 if S("PAINT_MEND_PAGE", bool) else 1.2) * (PB.sheet_inr() * half * (FB.share() if usual else 1.0) + STR.page_look_inr(None, usual))
 
 
 def usual_usd(sec=None):
@@ -1272,7 +1272,7 @@ def carries(p, n, asks_inr):
 def sheets_room(p, want, first=0.0):
     """How many painter sheets the film's own stop still carries, its Short's two or three kept free, and what is asked before them (first); never more than are wanted."""
     from whatifs import comicfilm as CF, paintbuy as PB, paintpage as PG, storyrun as STR
-    one = PB.sheet_inr({"layout": PG.SIZES[PG.per()]}) * CF.sheet_half(p, {"layout": PG.SIZES[PG.per()]}) + float(STR.look_inr())
+    one = PB.sheet_inr({"layout": PG.SIZES[PG.per()]}) * CF.sheet_half(p, {"layout": PG.SIZES[PG.per()]}) + STR.page_look_inr({"layout": PG.SIZES[PG.per()]})
     while want > 0 and not CF._fits(p, first + want * one + short_inr(), "pictures"): want -= 1
     return want
 
@@ -1727,7 +1727,7 @@ SHORT_OWN_S = 40.0        # the seconds of pictures of a usual Short (scenecut.R
 def short_inr(usual=False):
     """What a film's Short still needs under its film's stop: three upright sheets, one in five made again, and the look at its clips. usual = with that look as it is billed, for the plan."""
     from whatifs import paintalive as PA, paintbuy as PB, storyrun as STR
-    if PA.own_only(): return math.ceil(SHORT_OWN_S / best_s() / 4) * (1.0 if usual else 1.5) * (PB.sheet_inr() + float(STR.look_usual() if usual else STR.look_inr()))      # one painting carries 5 to 6.5 of its seconds: two sheets; at most one of them is painted once more
+    if PA.own_only(): return math.ceil(SHORT_OWN_S / best_s() / 4) * (1.0 if usual else 1.5) * (PB.sheet_inr() + STR.page_look_inr(None, usual))      # one painting carries 5 to 6.5 of its seconds: two sheets; at most one of them is painted once more
     return 3 * 1.2 * (PB.sheet_inr() + float(STR.look_usual() if usual else STR.look_inr())) + PA.looks_inr(1, True, usual)
 
 
