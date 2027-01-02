@@ -4,6 +4,9 @@
 # PLACES = { place: what is always there (wind, room) and how the walls answer }.
 # film(cues, stretches, seconds) -> stereo sound;  lay(voice, sound) -> the finished mix and a report. mix_film.py is the command.
 # The voice is never touched. While it speaks everything else lies at least UNDER decibels below it; that is measured at the end, not hoped for.
+import importlib.util
+import os
+
 import numpy as np
 
 SR, UNDER, GAP = 48000, 16.0, -3.0        # UNDER: below the voice while it speaks; GAP: how loud a shot may be in a pause, against the voice
@@ -528,10 +531,45 @@ SOUNDS = {
 # other builders' names for the same deed
 SAME = {}
 
+# ---------- the newer sounds and the rooms of other places: sounds_more.py beside this file (SOUNDS and BEDS, each name -> function(seconds, strength, seed) -> mono 48 kHz)
+def _more_file():
+    f = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sounds_more.py')
+    if not os.path.isfile(f):
+        return None
+    spec = importlib.util.spec_from_file_location('kit3d_sounds_more', f)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+MORE = _more_file()
+AIR_OF = {'crowd': 'stadium', 'traffic': 'city'}      # a bed by another name; rain and fire have no room of their own there: their sound is the room
+
+
+def _made_by(f):
+    return lambda m, d, k: np.asarray(f(d or 2.5, min(1.0, k), int(m.r.integers(1 << 30))), np.float64)
+
+
+for _n, _f in (getattr(MORE, 'SOUNDS', None) or {}).items():      # loudness and echo of each; one not named here is a middling one
+    _big, _wet = {'rain': (-24, .1), 'sea': (-24, .1), 'water_splash': (-16, .25), 'fire': (-22, .1), 'crowd_murmur': (-24, .15), 'crowd_roar': (-12, .3), 'glass_breaking': (-10, .35), 'door': (-16, .3),
+                  'engine': (-18, .15), 'thunder': (-8, .5), 'dog': (-14, .35), 'horse': (-15, .3), 'bird': (-22, .3), 'desert_wind': (-24, .05), 'machine_hall': (-22, .3), 'heartbeat': (-18, 0)}.get(_n, (-18, .2))
+    MAKE.setdefault(_n, (_made_by(_f), _big, _wet))
+
+
+def air_of(name):
+    """the function of sounds_more.py that plays as this place's room, or None"""
+    name = AIR_OF.get(name, name)
+    return (getattr(MORE, 'BEDS', None) or {}).get(name) or (getattr(MORE, 'SOUNDS', None) or {}).get(name)
+
+
 # ---------- places: wind = decibels under the voice, tone = (lowest, highest pitch), wall = how the place answers
 PLACES = {
     'street': dict(wind=-27, tone=(160, 950), whistle=-43, wall='street'), 'behind_kerb': dict(wind=-31, tone=(140, 700), whistle=-50, wall='street'), 'window': dict(wind=-36, tone=(70, 330), whistle=-60, wall='room'),
     'scope': dict(wind=-42, tone=(60, 240), whistle=-70, wall='room'), 'boat': dict(wind=-36, tone=(80, 380), whistle=-52, wall='steel'), 'silence': dict(wind=-52, tone=(80, 400), whistle=-80, wall='street')}
+# other places: `air` = the room of sounds_more.py that plays there, at `wind` decibels; while it is not there only a very soft air, never the street
+for _n, _db, _wall in (('room', -44, 'room'), ('hall', -38, 'room'), ('kitchen', -38, 'room'), ('forest', -32, 'street'), ('sea', -28, 'street'), ('city', -30, 'street'), ('traffic', -30, 'street'), ('desert', -32, 'street'),
+                       ('cave', -38, 'room'), ('ship', -34, 'steel'), ('stadium', -27, 'street'), ('crowd', -28, 'street'), ('rain', -28, 'street'), ('fire', -30, 'room')):
+    PLACES[_n] = dict(wind=-54, tone=(80, 320), whistle=-90, wall=_wall, air=_n, air_db=_db)
 WALLS = {'street': ([(.13, .22, 1400, -.7), (.24, .17, 1100, .7), (.41, .13, 850, -.4), (.63, .09, 650, .5), (.95, .05, 480, 0)], .55, .05), 'room': ([(.011, .30, 3500, -.5), (.019, .24, 3000, .5), (.033, .16, 2400, -.2)], .14, .16),
          'steel': ([(.006, .40, 3000, -.3), (.012, .32, 2600, .3), (.021, .25, 2000, 0)], .30, .18)}
 _IR = {}
@@ -584,7 +622,7 @@ def expand(cues):
                 rows += SOUNDS[d]
             elif c.get('own'):                                 # a deed that was ordered as data says itself what is heard
                 rows += [(float(a), {'steel': 'steel_hit', 'knee': 'body_soft', 'strain': 'gasp'}.get(n, n), 1) for n, a in c['own'] if isinstance(a, (int, float))]
-            else:
+            elif not c.get('sound'):
                 dumb.add(d)
         ln = c.get('len') or 0
         for r in rows:
@@ -606,6 +644,23 @@ def bed(out, stretches, seconds, seed):
     Made with a sixth of the points (it is low), then brought to full length: quick enough for a long film"""
     by = 6
     sr, M0 = SR // by, len(out) // by + 2
+    rest = []
+    for s in stretches:                                        # a place with a room of its own: that is laid, and no wind
+        p = PLACES[s['place']]
+        f = air_of(p['air']) if p.get('air') else None
+        if not f:
+            rest.append(s)
+            continue
+        a, b = int(s['a'] * SR), min(len(out), int(s['b'] * SR))
+        if b - a < SR // 20:
+            continue
+        x = np.asarray(f((b - a) / SR, 1.0, seed + a % 100003), np.float64)
+        x = np.resize(x, b - a) * db(p['air_db']) / max(1e-9, float(np.sqrt(np.mean(x ** 2))))
+        e = min(SR // 50, (b - a) // 2)
+        x[:e] *= np.linspace(0, 1, e)
+        x[-e:] *= np.linspace(1, 0, e)
+        out[a:b] += x.astype(F4)[:, None]
+    stretches = rest
     tones = sorted({PLACES[s['place']]['tone'] for s in stretches})
     block = 30 * sr
     for i0 in range(0, M0, block):
@@ -679,7 +734,7 @@ def film(cues, stretches, seconds, seed=5):
         p = float(np.clip(c['pan'], -.8, .8))
         y = np.stack([x * np.sqrt((1 - p) / 2) * 1.414, x * np.sqrt((1 + p) / 2) * 1.414], 1)
         if wet:
-            a = conv(x, wall(PLACES.get(where(c['t']) or c['place'], PLACES['street'])['wall'])) * wet * .8
+            a = conv(x, wall(PLACES.get(where(c['t']) or c['place'], PLACES['room'])['wall'])) * wet * .8
             a[:len(y)] += y
             y = a
         j = int(c['t'] * SR)
