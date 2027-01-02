@@ -1,0 +1,90 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "cp private/*.json kit3d/; mkdir -p out; node kit3d/draw.mjs out=F scene=player paper=paper_sniper words=words_film from=3593 to=3897 procs=3 w=960 h=540 | tee out/p00.txt; ffmpeg -loglevel error -y -framerate 30 -start_number 3593 -i F/f%05d.jpg -c:v libx264 -preset medium -crf 16 -pix_fmt yuv420p -r 30 -video_track_timescale 15360 out/p00.mp4; mkdir -p G; for f in F/f*.jpg; do k=$(basename $f .jpg); k=$((10#${k#f})); [ $((k%15)) -eq 0 ] && cp $f G/; done; python kit3d/sheet.py out/p00.jpg 6 400 G ; python -m pip -q install soundfile scipy numpy; cd kit3d; python mix_film.py ../private/sound.json ../private/voice.wav ../mix.wav --report ../out/mix.json; cd ..; ffmpeg -loglevel error -y -i mix.wav -af volume=5.9dB,alimiter=limit=0.84:level=disabled -ar 48000 -c:a aac -b:a 192k out/mix.m4a; ffmpeg -hide_banner -i out/mix.m4a -af ebur128=peak=true -f null - 2>&1 | tail -12 | tee out/loud.txt"
+          - "cp private/*.json kit3d/; mkdir -p out; node kit3d/draw.mjs out=F scene=player paper=paper_sniper words=words_film from=3897 to=4201 procs=3 w=960 h=540 | tee out/p01.txt; ffmpeg -loglevel error -y -framerate 30 -start_number 3897 -i F/f%05d.jpg -c:v libx264 -preset medium -crf 16 -pix_fmt yuv420p -r 30 -video_track_timescale 15360 out/p01.mp4; mkdir -p G; for f in F/f*.jpg; do k=$(basename $f .jpg); k=$((10#${k#f})); [ $((k%15)) -eq 0 ] && cp $f G/; done; python kit3d/sheet.py out/p01.jpg 6 400 G"
+          - "cp private/*.json kit3d/; mkdir -p out; node kit3d/draw.mjs out=F scene=player paper=paper_sniper words=words_film from=4201 to=4505 procs=3 w=960 h=540 | tee out/p02.txt; ffmpeg -loglevel error -y -framerate 30 -start_number 4201 -i F/f%05d.jpg -c:v libx264 -preset medium -crf 16 -pix_fmt yuv420p -r 30 -video_track_timescale 15360 out/p02.mp4; mkdir -p G; for f in F/f*.jpg; do k=$(basename $f .jpg); k=$((10#${k#f})); [ $((k%15)) -eq 0 ] && cp $f G/; done; python kit3d/sheet.py out/p02.jpg 6 400 G"
+          - "cp private/*.json kit3d/; mkdir -p out; node kit3d/draw.mjs out=F scene=player paper=paper_sniper words=words_film from=4505 to=4809 procs=3 w=960 h=540 | tee out/p03.txt; ffmpeg -loglevel error -y -framerate 30 -start_number 4505 -i F/f%05d.jpg -c:v libx264 -preset medium -crf 16 -pix_fmt yuv420p -r 30 -video_track_timescale 15360 out/p03.mp4; mkdir -p G; for f in F/f*.jpg; do k=$(basename $f .jpg); k=$((10#${k#f})); [ $((k%15)) -eq 0 ] && cp $f G/; done; python kit3d/sheet.py out/p03.jpg 6 400 G"
+          - "cp private/*.json kit3d/; mkdir -p out; node kit3d/draw.mjs out=F scene=player paper=paper_sniper words=words_film from=4809 to=5113 procs=3 w=960 h=540 | tee out/p04.txt; ffmpeg -loglevel error -y -framerate 30 -start_number 4809 -i F/f%05d.jpg -c:v libx264 -preset medium -crf 16 -pix_fmt yuv420p -r 30 -video_track_timescale 15360 out/p04.mp4; mkdir -p G; for f in F/f*.jpg; do k=$(basename $f .jpg); k=$((10#${k#f})); [ $((k%15)) -eq 0 ] && cp $f G/; done; python kit3d/sheet.py out/p04.jpg 6 400 G"
+          - "cp private/*.json kit3d/; mkdir -p out; node kit3d/draw.mjs out=F scene=player paper=paper_sniper words=words_film from=5113 to=5417 procs=3 w=960 h=540 | tee out/p05.txt; ffmpeg -loglevel error -y -framerate 30 -start_number 5113 -i F/f%05d.jpg -c:v libx264 -preset medium -crf 16 -pix_fmt yuv420p -r 30 -video_track_timescale 15360 out/p05.mp4; mkdir -p G; for f in F/f*.jpg; do k=$(basename $f .jpg); k=$((10#${k#f})); [ $((k%15)) -eq 0 ] && cp $f G/; done; python kit3d/sheet.py out/p05.jpg 6 400 G"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir -p "$RUNNER_TEMP/k" "$RUNNER_TEMP/pub"; openssl req -x509 -newkey rsa:3072 -nodes -days 2 -subj /CN=try -keyout "$RUNNER_TEMP/k/key.pem" -out "$RUNNER_TEMP/pub/pub.pem" 2>/dev/null
+      - uses: actions/upload-artifact@v6
+        with:
+          name: pub-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/pub
+          retention-days: 1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+          BOX: refs/heads/try/m3-02094021-box${{ strategy.job-index }}
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out private; K="$RUNNER_TEMP/k"
+          for t in $(seq 120); do git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$BOX" 2>/dev/null && break; sleep 10; done
+          git show FETCH_HEAD:box.bin > "$K/box.bin" 2>/dev/null && git show FETCH_HEAD:box.key > "$K/box.key" 2>/dev/null || { echo no parcel came; exit 9; }
+          openssl cms -decrypt -inform DER -in "$K/box.key" -inkey "$K/key.pem" -recip "$RUNNER_TEMP/pub/pub.pem" -out "$K/k" 2>/dev/null
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "$K/box.bin" -pass "file:$K/k" 2>/dev/null | tar x -C private 2>/dev/null || { echo parcel not opened; exit 9; }
+          rm -f "$K"/*; bash -c "$CMD" > out/log.txt 2>&1; X=$?; echo "exit $X"; exit $X
+      - if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/back"; cat > "$RUNNER_TEMP/pc.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIID+zCCAmOgAwIBAgIUVwYO0Bpn7U5+j91b05tJuGG4K94wDQYJKoZIhvcNAQEL
+          BQAwDTELMAkGA1UEAwwCcGMwHhcNMjcwMTAyMDk0MDIxWhcNMjcwMTA1MDk0MDIx
+          WjANMQswCQYDVQQDDAJwYzCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGB
+          APtM6oDVQ1ATMLjh5wk+I3ecTlG3r2lx4nJnvjVB1CiG7WQq4oliBykUwNPAKcg8
+          LTtbrE1ypRn7KejF8CkUZ6/P7a1i1sguNO+ZxXlrI/+sotTs8sKpCNQ/EPIzLrle
+          w/2Fz2Qoj5TreXLyjdC48J4dF1aok7TUzh1yZKenhtVbrcvGpC69My1kTOYnyDEt
+          gRyOCuvz7ICyHqgExtG7vrf5EFr9zR1VviNA47K3F31G/Bj9alZfZ5N1LSbiR+Xi
+          DMNMFMt4iErCfffhXUyiUTNPN21n62Dg3qJnUNGwWDxZ11droOVYttE0qT3Dlkm3
+          4Duuw3jswnKVqTyGYMQyJsHawFpiSelMToCajEXRQ530E0MoE7X02S29KKQyu9Yc
+          cPCzLvM/bErwJbfbjeh64iBULqgjNLZ4PHrlMbB/Ar6FlR9UeTnl6BoneRqgJ7MB
+          +SueXbAad9Tju2B5QNue3GewBcMoXVioAwR7qhkuNWTl3yPV32ojzGKQgTUb9uB4
+          0QIDAQABo1MwUTAdBgNVHQ4EFgQUM3xCqPGKct9lUx8mEcEziaV2RL0wHwYDVR0j
+          BBgwFoAUM3xCqPGKct9lUx8mEcEziaV2RL0wDwYDVR0TAQH/BAUwAwEB/zANBgkq
+          hkiG9w0BAQsFAAOCAYEAdmajU6EWMH+iuTM5oFoCgfRVMCLfn3JlOwG2wRJ+sBch
+          oS8gRqr+EC8PzbIcK7nmIRqiedHiGhvofRJVJy5VAnkc3Sewwv3mIhPKeqCd65qO
+          n4ZcaxkjqrIv4cttppQ0xlCr5qiEWbUc4xbproCqMLxMtv+A6vh1jMxDa7CJ13P8
+          2gbEuuvzy26bLQczh9z0mRccHmk15dxrU3CazlKmwNUIT8ZtkE/LStu1IR1RznND
+          OHXoZRV+6nblwwJ/1Ao6CKQ8KwpYXbJOTwWHvy1egxsAX6ez32QYKI//nDuugHd7
+          N/lP0/uCjXA/DCWRtpmxQpAU13aGOfakLug8lD6uO1qf5B9Yp12ro71ixMYGMZRk
+          FmPTG0kfbWRekf/NaDQhzc1IskK3W9sagLSigNRrWmk93KztsmwNKjQ9Z6h1D02C
+          fIuroMNOJEAoXfgvQND3qWXq3mTtRA1Qh3LNdWiL9ABKns1ED9tCJPRWz9oWLo3X
+          mBibAWhCfG9n70gmgzpD
+          -----END CERTIFICATE-----
+          PEM
+          openssl rand -hex 32 > "$RUNNER_TEMP/k2"; tar c out 2>/dev/null | openssl enc -aes-256-cbc -pbkdf2 -pass "file:$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.bin"
+          openssl cms -encrypt -aes256 -binary -outform DER -in "$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.key" "$RUNNER_TEMP/pc.pem"; rm -f "$RUNNER_TEMP/k2"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/back
+          retention-days: 2
