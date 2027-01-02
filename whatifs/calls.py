@@ -202,7 +202,7 @@ def shift(c, at):
     d = round(at(c["t0"]) - c["t0"], 3); c.update(t0=round(c["t0"] + d, 3), t1=round(c["t1"] + d, 3), words=[[w, round(s + d, 3), round(e + d, 3)] for w, s, e in c["words"]])
 
 
-def of(v): return [c for c in ((v or {}).get("clock") or {}).get("calls") or [] if isinstance(c, dict)] if isinstance(v, dict) else []
+def of(v): return [c for c in v["clock"].get("calls") or [] if isinstance(c, dict)] if isinstance(v, dict) and isinstance(v.get("clock"), dict) else []
 
 
 # ------------------------------------------------------------------ its sound
