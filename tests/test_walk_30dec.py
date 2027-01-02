@@ -90,7 +90,7 @@ def test_3_a_choice_that_breaks_holds_no_other_films_short_up(scene, monkeypatch
     def breaks(*_a, **_k): raise ValueError("a check of ours says no")
     monkeypatch.setattr(core, "_code_fault", lambda e=None: ""); monkeypatch.setattr(SC, "pick_scenes", breaks)
     for k in range(SC.TRIES): assert SC.due(NOW) == FID and not SC.run(FID, NOW)["ok"]
-    SC.run(FID, NOW); assert "broke while its scene was chosen" in SC._state(FID)["no"] and SC.due(NOW) == ""
+    got = SC.run(FID, NOW); assert "broke while its scene was chosen" in got["why"] and SC._state(FID)["no"] == "" and SC.due(NOW) == "" and SC.due(NOW + D + H) == FID      # STOPS_3D row 11: a day's rest, never for good
 
 def test_3_a_fault_of_ours_is_no_try_and_the_film_rests_a_day(scene, monkeypatch, crash):
     monkeypatch.setattr(SC, "pick_scenes", _broken); SC.run(FID, NOW); st = SC._state(FID)
@@ -238,8 +238,8 @@ def test_k_a_lover_who_could_be_a_child_is_never_a_cover(painted, monkeypatch, t
     c, asked = _looked(monkeypatch, tmp_path, child); assert bool(not c["faults"]) is stands and bool(LC.pick([c], str(tmp_path), "x")) is stands and LC.CHILD_ASK in asked and "on the body of the other below the shoulder line" in asked and "under age" in asked
     c, asked = _looked(monkeypatch, tmp_path, "", lovers=False); assert not c["faults"] and LC.CHILD_ASK not in asked
 
-def test_k_nobody_realistic_goes_out_and_a_childish_one_gets_one_new_try(painted, monkeypatch, tmp_path):
-    for more, code, out in (({"realistic": "yes"}, "realistic", False), ({"realistic": None}, "realistic", False), ({"childish": "yes"}, "childish", True), ({"calm": "no"}, "calm", True), ({"reacts": "no"}, "reacts", True), ({"click": "no"}, "click", True)):
+def test_k_nobody_realistic_goes_out_and_a_childish_one_gets_one_new_try(painted, monkeypatch, tmp_path):      # STOPS_3D row 21 (2 Jan): a judge silent about realistic names no fault
+    for more, code, out in (({"realistic": "yes"}, "realistic", False), ({"childish": "yes"}, "childish", True), ({"calm": "no"}, "calm", True), ({"reacts": "no"}, "reacts", True), ({"click": "no"}, "click", True)):
         c, asked = _looked(monkeypatch, tmp_path, "", lovers=False, **more); assert [x for x, _ in c["faults"]] == [code] and bool(LC.pick([c], str(tmp_path), "x")) is out and "would somebody of 25 think this is made for children" in asked and "drawn like a real human being" in asked
     monkeypatch.setattr(LC, "ideas", lambda *a: [dict(IDEA, from_line=0)]); monkeypatch.setattr(LC, "_ref", lambda *a: None); monkeypatch.setattr(LC, "_kept_rows", lambda p: {}); monkeypatch.setattr(CF, "_pays", lambda *a, **k: None); monkeypatch.setattr(SF, "_store", lambda *a, **k: None)
     monkeypatch.setattr(LC, "_buy_one", lambda *a, **k: pytest.fail("bought without our own people beside it")); assert LC.make({"id": "x"}, _film("WISH"), str(tmp_path)) == []

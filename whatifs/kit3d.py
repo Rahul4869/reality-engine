@@ -377,7 +377,12 @@ def run_draw(paper, words, out, a, b, size=SIZE, procs=BROWSERS, limit=5000, mor
     except (IndexError, KeyError, TypeError, ValueError): raise CG.NotDrawn(f"the 3D drawer gave no report: {((r.stderr or '').strip() or (lines[-1] if lines else 'it said nothing'))[-600:]}")
     if missing: raise CG.NotDrawn(f"{missing} pictures are missing: {got.get('why') or 'no reason given'}")
     if dark := _black(out, a, b): raise CG.NotDrawn(f"{dark} black pictures")
-    got["again"] = [x[8:200] for x in lines if x.startswith("browser ")][:5]; return got
+    got["again"] = [x[8:200] for x in lines if x.startswith("browser ")][:5]
+    got["lost"] = sorted({int(m[1]) for x in lines if (m := LOST.match(x))})      # shots (from 1) the phone planner found no clean place for
+    f = os.path.join(out, "faces.json"); got["faces"] = []
+    if os.path.isfile(f):
+        with open(f, encoding="utf-8") as h: got["faces"] = json.load(h)
+    return got
 
 def _black(out, a, b):
     """How many of the pictures are black from edge to edge (a browser that lost its card gives such ones): every tenth is read, all of them once one is."""
@@ -536,11 +541,14 @@ def own_sounds(path, script, v, spoken):
         g = VH._voice_gain(VH._mono(y), va, VH.spans_of(v["units"]), r)
         if g <= 0: raise ValueError("the narrator is not found in the mix")
         key = hashlib.sha256(json.dumps([script["kit3d"], words_of(v), n / r], sort_keys=True).encode()).hexdigest()
-        if key not in _MADE: c = sp.convert(_walked(script, v), lists); _MADE.clear(); _MADE[key] = m.film(c["cues"], c["stretches"], n / r)
-        wind, deeds, names, dumb = _MADE[key]; N = len(deeds)
+        if key not in _MADE: c = sp.convert(_walked(script, v), lists); _MADE.clear(); _MADE[key] = (*m.film(c["cues"], c["stretches"], n / r), c["stretches"])
+        wind, deeds, names, dumb, stretches = _MADE[key]; N = len(deeds)
+        own_air = np.zeros((N, 1), np.float32)      # a place with a room of its own (not the winter streets, whose air the pipeline lays): the kit's is heard
+        for s in stretches:
+            if S("KIT_SOUNDS_ON", bool) and getattr(m, "PLACES", {}).get(s["place"], {}).get("air"): own_air[int(s["a"] * m.SR):int(s["b"] * m.SR)] = 1
         at = lambda x, have, want: x if have == want else np.interp(np.arange(int(round(len(x) * want / have))) * have / want, np.arange(len(x)), x)
         voice = (at(va * g, r, m.SR)[:N]).astype(np.float32); voice = np.pad(voice, (0, N - len(voice)))
-        mix, _rep = m.lay(voice, np.zeros_like(wind), deeds)      # the place's air is laid by the pipeline's own rooms (bed)
+        mix, _rep = m.lay(voice, wind * own_air, deeds)      # the streets' air is laid by the pipeline's own rooms (bed)
         own = np.stack([at((mix[:, k] - voice).astype(np.float64), m.SR, r) for k in (0, 1)], 1)[:n]; own = np.pad(own, ((0, n - len(own)), (0, 0)))
         sf.write(path, np.clip((y if y.shape[1] == 2 else y.repeat(2, 1)) + own, -1, 1).astype(np.float32), r, subtype=sf.info(path).subtype)
         if dumb: log(f"kit3d: no sound for {', '.join(map(str, dumb))[:200]}", "WARN")
@@ -587,6 +595,9 @@ def mend(p, script, ev, wd, ask=None):
 
 # ------------------------------------------------------------------ its covers and its Shorts
 NEAR = ("eyes", "face", "bust", "waist")
+LOST = re.compile(r"^PAGE \d+ upright shot(\d+): .*(?:NO FREE PLACE FOUND|SOMETHING STILL IN FRONT)")
+SHORT_PIECE_S = 8.0      # a Short is drawn in runs of so many seconds
+STRONG = ("fall_shot", "fire", "fall_standing", "legs_fail", "tip_over", "throw_weight", "grab", "drop_back", "scramble", "climb_out", "call", "run")      # the deeds worth opening with, the strongest first
 def strong(script, v, n=2):
     """The n seconds that make the best still: a near shot in which somebody does something, out of the first two thirds (no end is told), far from each other."""
     end = float(v["seconds"])
@@ -615,31 +626,181 @@ def face_still(script, wd, out):
     if not best: return None
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{min(best)[2]:.3f}", "-i", film, "-frames:v", "1", out], check=True, timeout=300); return out if os.path.isfile(out) else None
 
+
+def _shots(script, v): return [] if script["kit3d"].get("scene") else timed(script["kit3d"], words_of(v), float(v["seconds"]))[0]
+
+def _people_in(paper, shot):
+    G = _groups(paper); who = shot.get("who") if isinstance(shot.get("who"), dict) else {}
+    return list(dict.fromkeys(x for n in who for x in G.get(n, [n]) if x in (paper.get("cast") or {})))
+
+def seen_people(script, v, c):
+    """scenecut._seen_people for a film of the kit: (what is seen in the Short's first two seconds, its people, its deeds), out of the paper's shots and not out of the stand-in rows."""
+    a, b = float(c.get("t0") or 0), float(c.get("t1") or v["seconds"]); parts, people, deeds = [], set(), set()
+    for q in _shots(script, v):
+        if q["b"] <= a or q["a"] >= b: continue
+        here = _people_in(script["kit3d"], q["shot"]); people |= {x.lower() for x in here}; deeds |= {x[2].lower() for x in q["do"] if x[1] in here}
+        if q["a"] >= a + 2: continue
+        for who in here:
+            face = str(((q["shot"].get("who") or {}).get(who) or {}).get("face") or "")
+            parts.append(" ".join([who] + [x[2].replace("_", " ") for x in q["do"] if x[1] == who and x[0] < a + 2]) + (f", face {face}" if face else ""))
+        parts += [str(x) for x in (q["shot"].get("things") or {})]
+    return "; ".join(dict.fromkeys(parts)), people, deeds
+
+def faces_seen(script, v, me):
+    """filmteaser.hearer for a film of the kit: the seconds at which a shot shows somebody who is not the speaker."""
+    return [round(q["a"], 3) for q in _shots(script, v) if any(x.casefold() != me for x in _people_in(script["kit3d"], q["shot"]))]
+
+
+# the cover: the film's own figures, near, drawn for it; the words laid by code; nothing is painted or bought
+def _down(paper, n):
+    """who lies at shot n of the paper (a face of somebody lying is no cover: the near eye would be in his body), from the spots' stances and the deeds' ends"""
+    with open(os.path.join(HERE, "lists.json"), encoding="utf-8") as f: L = json.load(f)
+    G = _groups(paper); now = {}
+    for shot in paper["shots"][:n + 1]:
+        for name, w in (shot.get("who") or {}).items():
+            if not isinstance(w, dict): continue
+            fits = (((L["places"].get(shot.get("in") or paper.get("place")) or {}).get("spots") or {}).get(str(w.get("at"))) or {}).get("fits")
+            for who in G.get(name, [name]):
+                if w.get("as") or fits: now[who] = w.get("as") or fits[0]
+                for d in w.get("do") or []:
+                    to = (L["deeds"].get(str(d[0] if isinstance(d, list) else d)) or {}).get("to")
+                    if to and to != "any": now[who] = to
+    return {who for who, stance in now.items() if stance in ("lie", "prone")}
+
+def faces_at(script, v, t):
+    """[(who, second, the shot's number)], two at most: whom the camera is on at second t, then the other, out of the shot nearest in time."""
+    out = []
+    for q in sorted(_shots(script, v), key=lambda q: 0 if q["a"] <= t < q["b"] else min(abs(q["a"] - t), abs(q["b"] - t))):
+        on = (q["shot"].get("cam") or {}).get("on"); on = str((on[0] if isinstance(on, (list, tuple)) and on else on) or "").split(".")[0]
+        for who in sorted(_people_in(script["kit3d"], q["shot"]), key=lambda x: x != on):
+            if who in _down(script["kit3d"], q["n"]): continue
+            if len(out) < 2 and who not in [x[0] for x in out]: out.append((who, t if q["a"] <= t < q["b"] else round((q["a"] + q["b"]) / 2, 2), q["n"]))
+        if len(out) == 2: break
+    return out
+
+def open_eyes(name, t):
+    """the second at or just after t at which `name` does not blink (stage3d/player.js mood: a blink of 0.11 s every 2.6 to 3.8 s, by the letters of the name)"""
+    h = 3
+    for c in name: h = (h * 17 + ord(c)) % 997
+    every = 2.6 + (h % 13) / 10; into = (t + h * 0.131) % every
+    return t + (0.15 - into) if into < 0.15 else (t + every - into + 0.15 if into > every - 0.05 else t)
+
+def _lit(im):
+    """a face standing against the light is lifted until it is read on a phone"""
+    from PIL import ImageStat
+    w, h = im.size; mid = ImageStat.Stat(im.crop((w * 3 // 8, h // 4, w * 5 // 8, h * 3 // 4)).convert("L")).mean[0]
+    return im.point([round(255 * (i / 255) ** 0.72) for i in range(256)] * 3) if mid < 110 else im
+
+def cover(script, v, t, words, path):
+    """One 1280 x 720 cover of the moment t: the face the moment is about, large, the other face beside it, the words in the films' own lettering, the lower right corner left alone."""
+    from PIL import Image, ImageDraw, ImageEnhance, ImageOps
+    from whatifs import hourfilm as HF
+    who = faces_at(script, v, t)
+    if not who: raise ValueError("nobody is seen in this film's paper")
+    d = tempfile.mkdtemp(prefix="kit3d_cover_")
+    try:
+        paper = closed(script["kit3d"], v); faces = []
+        for k, (name, at, n) in enumerate(who):
+            seen = dict(paper["shots"][n].get("who") or {}); seen[name] = dict(seen.get(name) or {}, look="camera")      # the same face, turned to the viewer
+            new = dict(paper, shots=list(paper["shots"])); new["shots"][n] = dict(new["shots"][n], who=seen, cam={"move": "still", "on": name + ".head", "size": "eyes" if not k else "face", "side": "front_left" if not k else "front"})
+            a = min(int(-(-open_eyes(name, at) * FPS // 1)), int(round(float(v["seconds"]) * FPS)) - 1); one = os.path.join(d, str(k))
+            run_draw(new, words_of(v), one, a, a + 1, procs=1, limit=900)
+            with Image.open(os.path.join(one, f"f{a:05d}.jpg")) as im:
+                z = 0.18 if not k else 0.28; w, h = im.size      # nearer still: the head stands in the middle
+                faces.append(ImageEnhance.Contrast(ImageEnhance.Color(_lit(im.convert("RGB").crop((int(w * z / 2), int(h * z / 2), int(w * (1 - z / 2)), int(h * (1 - z / 2)))))).enhance(1.25)).enhance(1.08))
+    finally: shutil.rmtree(d, ignore_errors=True)
+    W, H = 1280, 720
+    if len(faces) == 1: sheet = ImageOps.fit(faces[0], (W, H), Image.LANCZOS)
+    else:
+        big = ImageOps.fit(faces[0], (820, H), Image.LANCZOS, centering=(0.5, 0.45)); small = ImageOps.fit(faces[1], (560, H), Image.LANCZOS, centering=(0.5, 0.45))
+        sheet = Image.new("RGB", (W, H)); sheet.paste(small, (0, 0)); mask = Image.new("L", (820, H), 0); ImageDraw.Draw(mask).polygon([(70, 0), (820, 0), (820, H), (0, H)], fill=255)
+        sheet.paste(big, (W - 820, 0), mask); ImageDraw.Draw(sheet).line([(W - 820 + 70, 0), (W - 820, H)], fill=(255, 255, 255), width=12)
+    if words:
+        top = HF.lettered((W, H), str(words).upper(), tall=0.34, wide=0.56, at=(0.31, 0.82), ink=(255, 222, 33), most=0.22); sheet.paste(top, (0, 0), top)
+    sheet.save(path, quality=92); return path
+
 def covers(p, script, wd, n=2):
-    """Stills of the finished film, without letters: only the way back behind the loud covers."""
+    """The way back behind the loud covers: the film's two strongest moments as covers of its own figures with the title's words; where they cannot be drawn, stills of the finished film."""
     from PIL import Image
+    from whatifs import comicfilm as CF
     with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f: v = json.load(f)
     out = []
     for k, t in enumerate(strong(script, v, n)):
         path = os.path.join(wd, f"cover{k + 1}.jpg"); shot = path + ".png"
+        try:
+            if not S("KIT_COVER_ON", bool): raise ValueError("KIT_COVER_ON is FALSE")
+            out.append(cover(script, v, t, CF._title_words(str(p.get("title") or "")), path)); continue
+        except Exception as x: log(f"kit3d: {p.get('id')}: its cover was not drawn ({scrub(x)[:160]}): a frame of the film serves", "WARN", p.get("id"))
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t:.3f}", "-i", os.path.join(wd, "film.mp4"), "-frames:v", "1", shot], check=True, timeout=300)
         with Image.open(shot) as im: im.convert("RGB").resize((1280, 720), Image.LANCZOS).save(path, quality=92)
         os.remove(shot); out.append(path)
     return out
 
-def short(script, v, cuts, out):
-    """The Short's silent film: the same deeds staged anew for the phone (1080 x 1920, the page is told up=1), cut = [(from, to, seconds it fills)] of the film (scenecut.pieces); a cut that fills more holds its last picture."""
+
+# ------------------------------------------------------------------ the Shorts
+def _strongest(script, v, a, b):
+    """The film's second of the strongest deed seen between a and b, None = none worth opening with."""
+    got = []
+    for q in _shots(script, v):
+        here = _people_in(script["kit3d"], q["shot"])
+        for t, who, deed, _to, _s in q["do"]:
+            at = max(t, q["a"]) + 0.2
+            if deed in STRONG and who in here and a <= at <= b and at < q["b"]: got.append((STRONG.index(deed), at))
+    return min(got)[1] if got else None
+
+def _run_of(script, v, cuts, act):
+    """The Short's cuts as they are drawn: with act, its strongest deed stands before everything for its first second and the picture then goes on from its beginning (scenecut._act_first's way; the sound is not touched)."""
+    from whatifs import acting as AC
+    cuts = [tuple(map(float, c)) for c in cuts]; d = AC.FIRST_ACT_S
+    if act and S("KIT_ACT_ON", bool) and cuts and cuts[0][2] > d + 0.5:
+        a, b, fills = cuts[0]; t = _strongest(script, v, a + d, b - d)
+        if t is not None: return [(t, t + d, d), (min(a + d, b - 1 / FPS), b, fills - d)] + cuts[1:]
+    return cuts
+
+def _short_piece(script, v, a, b, path):
+    """Pictures a to b upright: where the faces are, [[picture of the film, x, y, half width]]. A shot where somebody is lost or hidden is staged again, first searched all round, then from the film's own angle."""
+    paper = closed(script["kit3d"], v); lost = []
+    for up in (None, {"swing": 180}, {"keep": 1, "thing": False}):
+        if up: paper = dict(paper, shots=[dict(s, up=up) if i + 1 in lost else s for i, s in enumerate(paper["shots"])])
+        got = draw(paper, words_of(v), a, b, path, size=UPRIGHT); got = got if isinstance(got, dict) else {}; lost = sorted(set(got.get("lost") or ())) if S("KIT_LOST_ON", bool) else []
+        if not lost: break
+        log(f"kit3d: a Short: no clean place for the phone in shot(s) {lost}: {'staged again' if not up or 'swing' in up else 'posted from the film angle'}", "WARN")
+    return got.get("faces") or []
+
+def short(script, v, cuts, out, act=False):
+    """The Short's silent film: the same deeds staged anew for the phone (1080 x 1920, the page is told up=1), cut = [(from, to, seconds it fills)] of the film (scenecut.pieces); a cut that fills more holds its last picture.
+    Drawn in runs of SHORT_PIECE_S, so that a shot staged again costs its run only. Beside `out`: out + ".faces.json" (facewhole.SEEN)."""
     from whatifs import comicstage as CG, filefix as FIX
-    parts = []; lst = out + ".list.txt"
+    parts = []; faces = []; lst = out + ".list.txt"; done_s = 0.0
     try:
-        for i, (a, b, fills) in enumerate(cuts):
-            a, b = int(round(a * FPS)), max(int(round(a * FPS)) + 1, int(round(b * FPS))); want = int(round(fills * FPS)); one = out + f".{i}.mp4"
-            b = min(b, a + want); draw(closed(script["kit3d"], v), words_of(v), a, b, one, size=UPRIGHT); parts.append(one)
-            if want > b - a:
-                held = one + ".held.mp4"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", one, *CG.code_words(FPS, UPRIGHT)[:1], f"tpad=stop_mode=clone:stop_duration={(want - b + a) / FPS + 1:.3f}," + CG.code_words(FPS, UPRIGHT)[1], "-frames:v", str(want), *CG.code_words(FPS, UPRIGHT)[2:], held], check=True, timeout=900); os.replace(held, one)
-        if len(parts) == 1: os.replace(parts[0], out); return out
-        with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write(CG.joined_list(parts))
-        FIX.join(parts, out, lst); return out
+        for a, b, fills in _run_of(script, v, cuts, act):
+            a = int(round(a * FPS)); b = max(a + 1, int(round(b * FPS))); want = int(round(fills * FPS)); b = min(b, a + max(1, want)); step = int(SHORT_PIECE_S * FPS)
+            for x in range(a, b, step):
+                y = min(b, x + step); more = max(0, want - (b - a)) if y == b else 0; one = out + f".{len(parts)}.mp4"; parts.append(one)
+                faces += [[round(done_s + (g[0] - x) / FPS, 3), *g[1:]] for g in _short_piece(script, v, x, y, one)]
+                if more:
+                    held = one + ".held.mp4"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", one, *CG.code_words(FPS, UPRIGHT)[:1], f"tpad=stop_mode=clone:stop_duration={more / FPS + 1:.3f}," + CG.code_words(FPS, UPRIGHT)[1], "-frames:v", str(y - x + more), *CG.code_words(FPS, UPRIGHT)[2:], held], check=True, timeout=900); os.replace(held, one)
+                done_s += (y - x + more) / FPS
+        if len(parts) == 1: os.replace(parts[0], out)
+        else:
+            with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write(CG.joined_list(parts))
+            FIX.join(parts, out, lst)
+        if S("KIT_FACES_ON", bool):
+            from whatifs import facewhole as FW
+            _dump(out + FW.SEEN, faces)
+        return out
     finally:
         for x in parts + [lst]:
             if os.path.exists(x): os.remove(x)
+
+def other_camera(script, v, cuts, seconds, out, act=False):
+    """The film judge named seconds of a 3D Short whose picture is not clean: the shots seen then are staged another way and the Short is drawn again. False = no shot is seen then."""
+    runs = _run_of(script, v, cuts, act); hit = set(); t = 0.0
+    for a, b, fills in runs:
+        for s in seconds:
+            if t <= s < t + fills:
+                x = a + min(s - t, b - a - 1 / FPS); hit |= {q["n"] for q in _shots(script, v) if q["a"] <= x < q["b"]}
+        t += fills
+    if not hit: return False
+    paper = script["kit3d"]; shots = [dict(q, up={"swing": 180} if not q.get("up") else {"keep": 1, "thing": False}) if i in hit else q for i, q in enumerate(paper["shots"])]
+    short(dict(script, kit3d=dict(paper, shots=shots)), v, cuts, out, act=act); return True
