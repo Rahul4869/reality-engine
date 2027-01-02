@@ -32,7 +32,7 @@ def test_a_new_plot_that_could_not_be_read_is_not_asked_again_at_the_next_visit(
     from tests.test_comicwrite import IDEA, Writer, steps
     setting("COMIC_DRAWER", "cutout"); setting("SAME_STORY_ON", "TRUE")
     put("F1", story())
-    monkeypatch.setattr(TL, "shortest_words", lambda: 0)
+    monkeypatch.setattr(TL, "least_words", lambda: 0)
     monkeypatch.setattr(TL, "first", lambda idea, lost, purse, ask, book: TOLD)
     monkeypatch.setattr(TL, "paper", lambda text, spine, purse, ask, book: (TL.fit(text, [{"say": "A boy had one night.", "who": "", "place": "river", "seen": "water"}]), []))
     new = ("A girl sailed away. " * 12).strip()
