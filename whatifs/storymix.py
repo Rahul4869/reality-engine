@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from whatifs.core import S, log, scrub
 
-LAST, NEW_EVERY, MADE_MOST = 8, 5, 20      # so many of our last films are shown; every fifth film tries a mix we never made; so many mixes made already are named to it
+LAST, TOLD, NEW_EVERY, MADE_MOST = 8, 5, 5, 20      # so many of our last films are shown, the newest so many with who told them, their first and their last sentence; every fifth film tries a mix we never made; so many mixes made already are named to it
 FIELDS = ("feeling", "truth", "used", "humour", "ends", "differs")
 LETTERS = {"feeling": 40, "humour": 4}; LONGEST = 120      # of one field
 HUMOUR, ENDS = ("none", "dry", "warm"), ("deed", "turn", "question")
@@ -43,6 +43,16 @@ def number(ep):
     ids = [str(r.get("id")) for r, _d in CF.papers()]; return ids.index(str(ep)) if str(ep) in ids else len(ids)
 
 
+def _tales(films):
+    """{id: who told it, its first and its last sentence} of films; an older one's last sentence comes from its idea's row, where that holds the story."""
+    from whatifs import comicidea as CI, telling as TL
+    ideas = {str(r.get("id")): d.get("told") for r, d in CI.newest(CI.IDEA) if d.get("told")} if any(not d.get("ended") and d.get("idea") for _i, d in films) else {}; out = {}
+    for i, d in films:
+        ended = d.get("ended") or (TL._sentences(str(ideas.get(str(d.get("idea") or "")) or "")) or [""])[-1]; cut = lambda t: TL._cut(" ".join(str(t).split()), TL.OPENED_MOST)
+        out[i] = (f" Told by {d['teller']}." if d.get("teller") else "") + (f' It began: "{cut(d["opened"])}"' if d.get("opened") else "") + (f' It ended: "{cut(ended)}"' if ended else "")
+    return out
+
+
 def _three(d):
     """(first feeling, opening, ending) of a paper's row; "" where nobody wrote it down."""
     m, plan = d.get("mix") if isinstance(d.get("mix"), dict) else {}, d.get("plan") if isinstance(d.get("plan"), dict) else {}
@@ -55,16 +65,16 @@ def end_of(m): return next((w for w in _words((m or {}).get("ends")) if w in END
 
 
 def said(ep, idea=None):
-    """What the writer hears before the first line: our last films' mixes, each with what viewers did where it is known, the three that may not all come again, and every fifth film's own order. Never raises, never pays."""
-    if not on(): return ""
+    """What the writer hears before the first line, in one block: who told the newest five films, how they began and ended (also while the mix is off); our last films' mixes, each with what viewers did where it is known, the three that may not all come again, and every fifth film's own order. Never raises, never pays."""
     try:
-        from whatifs import comicfilm as CF, longlearn as LL, telling as TL
-        films = [(str(r.get("id")), d) for r, d in reversed(CF.papers()) if str(r.get("id")) != str(ep) and (d.get("opened") or isinstance(d.get("mix"), dict))]; seen = LL.mix_numbers(); rows = []
+        from whatifs import longlearn as LL, telling as TL
+        films = [(i, d) for i, d in TL.filmed(ep) if d.get("opened") or isinstance(d.get("mix"), dict)]; seen = LL.mix_numbers() if on() else {}; rows = []; tales = _tales(films[:TOLD])
+        if not on(): return "HOW OUR NEWEST FILMS WERE TOLD, the newest first. This one has another teller, another first and another last sentence than each of them:\n" + "\n".join(f"- {TL._cut(TL.short(d.get('title')), 50)}:{tales[i]}" for i, d in films[:TOLD] if tales[i]) if any(tales.values()) else ""
         for fid, d in films[:LAST]:
             feel, opens, ends = _three(d)
             rows.append(f"- {TL._cut(TL.short(d.get('title')), 50)}: " + (told(d["mix"]) if isinstance(d.get("mix"), dict) else "its mix was not written down" + (f", it ended on a {ends}" if ends else ""))
-                        + (f"; it opened on a {opens}" if opens else "") + (f". VIEWERS: {seen[fid]}" if fid in seen else ""))
-        out = ["THE MIX OF OUR LAST FILMS, the newest first (first feeling | truth shown | true thing used | humour | how it ended):\n" + "\n".join(rows)] if rows else []
+                        + (f"; it opened on a {opens}" if opens else "") + (f". VIEWERS: {seen[fid]}" if fid in seen else "") + ("." + t if (t := tales.get(fid)) else ""))
+        out = ["THE MIX OF OUR LAST FILMS, the newest first (first feeling | truth shown | true thing used | humour | how it ended). This one has another teller, another first and another last sentence than each of the newest:\n" + "\n".join(rows)] if rows else []
         if two := ["(" + ", ".join(x or "not known" for x in _three(d)) + ")" for _i, d in films[:2] if any(_three(d))]:
             own = str((idea or {}).get("opening") or "")
             out.append("FIRST FEELING, OPENING AND ENDING: never all three the same as in one of the last two films: " + " ".join(two) + "." + (f" This one opens on a {own}." if own else ""))
@@ -95,15 +105,16 @@ def _read_reels(rows):
 
 def read(d):
     """{"mix", "reels"} of the writer's answer, each empty where it is missing or cannot be read: one log line, and the story goes on. Never raises."""
+    who = {"teller": t} if (t := _some(_one(d.get("teller"), 60))) else {}
+    if not on(): return who
     try: got = {"mix": _read_mix(d.get("mix")), "reels": _read_reels(d.get("reels"))}
     except Exception: got = {"mix": {}, "reels": []}
     if gone := [k for k in got if not got[k]]: log(f"the mix: the writer gave no readable {' and no '.join(gone)}: the story goes on without", "INFO")
-    return got
+    return {**got, **who}
 
 
 def keep(book, purse, key, find):
-    """One telling and, beside it in the Book, its mix. find(box) tells the story and lays what it read of the two fields into the box; off = find(None), as before."""
-    if not on(): return book.get(key, purse, lambda: find(None))
+    """One telling and, beside it in the Book, its mix. find(box) tells the story and lays what it read of the two fields into the box; off = the teller alone."""
     box = {}; text = book.get(key, purse, lambda: find(box))
     if text and box: book.get(f"mix_{key}", purse, lambda: box)
     return text
@@ -118,11 +129,12 @@ def _find(words, said_, back=False, start=0):
 
 def on_paper(book, text, ep):
     """{"mix", "reels"} for the film's paper: of the telling whose reels stand in the story as it is now; {} = off, or the story came without them."""
-    if not on(): return {}
     words = _words(text); boxes = [book.get(f"mix_{k}", None, None) for k in ("telling", "telling_again", "telling_long", "telling_short", "same_telling") if book.has(f"mix_{k}")]
     if not boxes: return {}
-    got = max(reversed(boxes), key=lambda b: sum(_find(words, r["first"]) is not None and _find(words, r["last"], True) is not None for r in b["reels"]))
-    return {**({"mix": dict(got["mix"], n=number(ep))} if got["mix"] else {}), **({"reels": got["reels"]} if got["reels"] else {})}
+    got = max(reversed(boxes), key=lambda b: sum(_find(words, r["first"]) is not None and _find(words, r["last"], True) is not None for r in b.get("reels") or ()))
+    who = {"teller": got["teller"]} if got.get("teller") else {}
+    if not on(): return who
+    return {**who, **({"mix": dict(got["mix"], n=number(ep))} if got.get("mix") else {}), **({"reels": got["reels"]} if got.get("reels") else {})}
 
 
 # ------------------------------------------------------------------ who comes after reads it, in an order that goes out anyway
