@@ -7,8 +7,8 @@ from whatifs import breath as BR, core, facewhole as FW, flowplan as FP, paintbu
 
 
 def test_the_scene_order_says_the_six_rules_and_stays_in_its_length():
-    for said in ("A wonder: it happens, the empty place, the impossible.", "Told distances look the same everywhere.", "painted stopped in mid-air, thrown or hanging", "the named seen on their word, that very thing painted", "A posture holds through a scene till its words move it.",
-                 "Explaining never stays on one face.", "No lettering but one rule of the story", "three words at most, 'IN CAPITALS'"):
+    for said in ("A wonder: it happens, the empty place, the impossible.", "Told distances never change.", "painted stopped in mid-air, thrown or hanging", "the named seen on their word, that very thing painted", "A posture holds till words move it.",
+                 'has its own picture, as "seen" plans it: a new angle, a deed; never one face.', "No lettering but one rule of the story", "three words at most, 'IN CAPITALS'"):
         assert said in FP.ORDER, said
     assert len(FP.ORDER) <= 4900 and "full to its own edges" in FP.order({"flow": True, "layout": "grid", "fields": [{"name": "flow_s001", "text": "A gate."}]})      # the opening pictures are painted whole
 
