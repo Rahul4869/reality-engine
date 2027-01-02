@@ -22,7 +22,7 @@ def _look(**said):
 def _page(**x): return {"id": "flow_01", "flow": "wide", "beings": ["Nora"], "fields": [{"name": f"flow_{k}", "shows": "she lifts the gate"} for k in range(1, 5)], **x}
 
 def test_a_page_whose_pictures_can_all_be_used_is_kept_and_its_missing_deeds_go_to_the_mending_page(setting):
-    setting("PAINT_MEND_PAGE", "TRUE"); files = list("abcd"); s = _page()
+    setting("PAINTED_ON", "TRUE"); setting("PAINT_MEND_PAGE", "TRUE"); files = list("abcd"); s = _page()
     assert PB._check_moment(files, s, _look(wrong=[False] * 4), "x") == (True, "") and not s.get("_wrong")
     s = _page(); assert PB._check_moment(files, s, _look(wrong=[True, True, True, False]), "x")[0] is False      # fewer than two can be used: the page is painted once more
     s = _page(); assert PB._check_moment(files, s, _look(wrong=[True, False, False, True]), "x")[0] is True and s["_wrong"] == [0, 3]
@@ -70,7 +70,8 @@ def test_of_a_long_line_only_the_next_films_are_painted(quick, setting, monkeypa
 
 # 6. the plan goes by what Google really charged, the money doors by the bound
 def _google(n, usd, basis="", model="gemini-nano-banana-3"):
-    for k in range(n): core.store().append("Cost_Log", [{"ts": core.iso(NOW - dt.timedelta(hours=40 - k)), "episode_id": "T", "item": "image", "provider": "google", "model": model, "units": 1, "usd": usd, "inr": round(usd * 118.7, 2), "basis": basis}])
+    was = len(core.store().rows("Cost_Log"))      # each row later than the one before, as the books have them
+    for k in range(n): core.store().append("Cost_Log", [{"ts": core.iso(NOW - dt.timedelta(hours=90 - was - k)), "episode_id": "T", "item": "image", "provider": "google", "model": model, "units": 1, "usd": usd, "inr": round(usd * 118.7, 2), "basis": basis}])
 
 def test_googles_page_is_planned_at_its_last_bills_and_held_at_its_bound(setting, monkeypatch):
     monkeypatch.setattr(RP, "_now", lambda: NOW); setting("PAINT_SHEET_KIND", "pic_google_wide2k"); bound = SL.usd("pic_google_wide2k"); RP.CACHE.clear(); door = FP.pages_inr(100)
@@ -144,6 +145,6 @@ def test_up_to_three_mending_pages_and_none_for_a_single_picture(made, bad, page
     at = {FP.field(s["n"]): s["n"] for s in painted["flow"]["scenes"]}; assert all(at[x] < at[y] for x in told[:4] for y in told[4:])
 
 
-def test_the_look_counts_a_deed_as_missing_only_for_the_deed(monkeypatch):
-    asked = []; PB._check_moment(list("abcd"), _page(), lambda s, p, *a, **k: asked.append(p) or {"ok": True, "wrong": [False] * 4}, "x")
+def test_the_look_counts_a_deed_as_missing_only_for_the_deed(monkeypatch, setting):
+    setting("PAINTED_ON", "TRUE"); asked = []; PB._check_moment(list("abcd"), _page(), lambda s, p, *a, **k: asked.append(p) or {"ok": True, "wrong": [False] * 4}, "x")
     assert "never a colour or a small thing" in asked[0]
