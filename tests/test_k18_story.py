@@ -42,7 +42,7 @@ def test_the_teller_hears_how_our_last_films_began_and_is_asked_for_another_one(
     for n in range(12): _film(f"SC{n:02d}", f"2026-11-{n + 1:02d}T00:00:00Z", f"What If You Lived Film {n:02d}", opened=f"I woke up on the roof of day {n:02d}.")
     _film("E1", "2026-12-20T00:00:00Z", "What If This Very Film", opened="Never me.")
     got, ask = _first(tmp_path, "B1"); prompt = ask.log[0]["prompt"]
-    assert got == TELL and "Lived Film 11, which began: I woke up on the roof of day 11." in prompt and "Lived Film 02" in prompt
+    assert got == TELL and all((f'It began: "I woke up on the roof of day {n:02d}."' in prompt) == (n > 6) for n in range(12)) and "Never me" not in prompt and "Lived Film 11" in prompt and "Lived Film 02" in prompt
     assert "Film 01" not in prompt and "This Very Film" not in prompt and prompt.index("Film 11") < prompt.index("Film 02")
     assert "unlike every one of them" in prompt
 

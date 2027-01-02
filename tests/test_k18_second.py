@@ -37,7 +37,7 @@ def test_a_story_written_ahead_is_remembered_by_the_next_one(tmp_path):
     CF._keep({"id": "SC-W1", "title": "What If The Stored Story", "step": "ready", "opened": "The bridge sang my name."})
     CF._keep({"id": "SC-X1", "title": "What If The Refused One", "step": "script", "opened": "Never filmed."}); CF._close({"id": "SC-X1", "title": "What If The Refused One"}, "refused: no")
     prompt = _first(tmp_path, "W1")[1].log[0]["prompt"]
-    assert "The Stored Story, which began: The bridge sang my name." in prompt and "Refused One" not in prompt
+    assert 'The Stored Story: It began: "The bridge sang my name."' in prompt and "Refused One" not in prompt
 
 
 def test_a_story_told_after_its_plot_is_not_asked_for_another_place_than_its_deeds(tmp_path):
