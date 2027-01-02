@@ -2884,6 +2884,7 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed
         if isinstance(mx := (w.get("paper") or {}).get("mix"), dict): p["mix"] = dict(mx)      # what the next stories' writer is shown (storymix.said)
         from whatifs import telling as TL
         if began := TL.opened(w.get("lines") or []): p["opened"] = began      # the next films may not begin like this one
+        p.update(TL.row_of(w.get("paper")))      # ... nor end like it, have its teller or its length
     except Exception: pass
     try:
         from whatifs import eleven as EL

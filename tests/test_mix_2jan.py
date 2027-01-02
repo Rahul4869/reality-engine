@@ -43,8 +43,8 @@ def test_the_order_carries_eight_lines_and_both_fields_and_asks_nothing_more(tmp
     setting("MIX_ON", "FALSE"); off = Ask({}); told(tmp_path, off, "M2"); assert off.steps() == ask.steps() and not any(w in order(off) for w in ('"mix"', '"reels"', "THE MIX", "dread9"))
 
 
-def test_off_is_letter_for_letter_the_order_without_this_file(tmp_path, setting, monkeypatch):
-    films(3); setting("MIX_ON", "FALSE"); a = Ask({}); told(tmp_path, a, "A")
+def test_off_is_letter_for_letter_the_order_without_this_file(tmp_path, setting, monkeypatch):      # who told the newest films and how they began and ended is no part of the mix: it stands also while the cell is off (test_storylength_2jan)
+    setting("MIX_ON", "FALSE"); a = Ask({}); told(tmp_path, a, "A")
     monkeypatch.setattr(MX, "asked", lambda o: o); monkeypatch.setattr(MX, "said", lambda *x: ""); b = Ask({}); told(tmp_path, b, "B"); assert a.log == b.log
 
 
