@@ -1580,7 +1580,7 @@ def _release(sid, path, cov, now):
         why = rule(sid)                                                    # (a Short already up somewhere went out under the rule: finishing it sends no new Short)
         if why: _refuse(sid, why, now, word=str(row.get("checks") or "").strip().lower().startswith(WORD)); return {"id": sid, "refused": why, "states": {}}
     from whatifs import handback as HB, publicdoor as DOOR, shorts2 as SH
-    if not HB.program() and not _out(recs.get("youtube")) and not DOOR.hand_vid(sid) and not str(row.get("yt_id") or "").strip():      # 2 Jan 2027: whoever would upload and may not hands over, whatever kind it is and whoever let it out (a tap of his, the queue, a hand-over): its card comes with the film judge's yes (shorts2.hand_cards)
+    if not HB.program("short", "private" if HB.drafted(sid) else None) and not _out(recs.get("youtube")) and not DOOR.hand_vid(sid) and not str(row.get("yt_id") or "").strip():      # 2 Jan 2027: whoever would upload and may not hands over, whatever kind it is and whoever let it out (a tap of his, the queue, a hand-over): its card comes with the film judge's yes (shorts2.hand_cards)
         st.update("Specials", "id", sid, {"status": SH.HAND_WAITS}); log(f"Short {sid}: a person puts it up, no program uploads", "INFO", sid)
         return {"id": sid, "waiting": "a person puts it up: its card comes when the film judge has passed it", "states": {}}
     queue(sid, now)

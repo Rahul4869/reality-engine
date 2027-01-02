@@ -34,6 +34,7 @@ def _long(i, at, src_views=(40, 30, 30), covered=7, sources=True, by="person", e
     if extra: src.update(extra)
     core.store().append("Specials", [{"id": k, "kind": "setfilm", "format": "comic", "title": f"Long {i}", "status": "POSTED", "ts": core.iso(at), "yt_id": y}])
     from whatifs import setplan as SPL
+    if by != "person": core.store().append("Upload_Hashes", [{"ts": core.iso(at), "yt_id": y, "kind": "long", "file_sha": "x", "script_sha": "y", "public_at": ""}])      # every upload of ours has its line
     if by: SPL._row(CF.SENDS, f"{k}|send", at, json=SPL._js({"hand": {"state": "done" if by == "person" else "program", "by": by}}))
     core.store().append("Lifetime", [{"yt_id": y, "video_key": k, "kind": "long", "published": core.iso(at),
                                       "sources": json.dumps(src) if sources else "", "days": json.dumps([[0, 999, 0]]), "covered": covered}])

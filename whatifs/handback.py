@@ -112,13 +112,20 @@ def is_draft(fid, kind="short"):
     """True while such a film was not yet seen public."""
     return drafted(fid, kind) and str(fid) not in ((long_state() if kind == "long" else state()).get("opened") or [])
 
+def opened_at(vid, now):
+    """The hour a person made this video public, as YouTube says it (publishedAt); `now`, the hour of our look, where it does not answer. Never raises."""
+    from whatifs import shown as SHOWN
+    try: at = parse_iso((((SHOWN._ask([vid]) or {}).get(vid) or {}).get("snippet") or {}).get("publishedAt"))
+    except Exception as e: at = None; log(f"{vid}: its public hour was not read ({type(e).__name__}): the hour of this look stands", "WARN")
+    return min(at, now) if at else now
+
 def draft_public(fid, kind="short", now=None):
-    """Code SAW a draft public: the owner published it. Its card closes and its first days count from now. Once."""
+    """Code SAW a draft public: the owner published it. Its card closes and its first days count from the hour he published it. Once."""
     if not is_draft(fid, kind): return False
     from whatifs import ladder as LAD, notify as NT, publish as PUB
     now = now or now_utc(); cell = LONG_CELL if kind == "long" else CELL; st = _load(cell); st["opened"] = (st.get("opened") or []) + [str(fid)]; _save(cell, st)
     NT.close_key(f"draft|{fid}", "it is public"); vid = str((next((r for r in store().rows("Specials") if str(r.get("id")) == str(fid)), None) or {}).get("yt_id") or "")
-    if kind != "long" and vid: LAD.went_public(fid, vid, now)
+    if kind != "long" and vid: LAD.went_public(fid, vid, opened_at(vid, now))
     from whatifs import postpage as PP
     if vid: PP.found(fid, vid, now)      # HAND1: the page says "It is up"
     PUB.seen_public(vid, now); log(f"draft {fid}: the owner published it", "INFO", fid); return True
@@ -349,4 +356,5 @@ def long_daily(now=None):
     now = now or now_utc(); draft_remind(now); pairs = _long_rows()
     rows = [r for r, _h in pairs]; by_map = {str(r.get("video_key")): h.get("by") for r, h in pairs}
     hand = [r for r in rows if by_map.get(str(r.get("video_key"))) == "person" and _read(r, LONG_DAYS)]
-    return _step_road("long", LONG_CELL, rows, hand, lambda r: by_map.get(str(r.get("video_key"))) == "program", now)
+    ledger = _ledger()      # a film sent the ordinary way in step 3 has no hand record: what no person put up and our ledger holds is the program's
+    return _step_road("long", LONG_CELL, rows, hand, lambda r: by_map.get(str(r.get("video_key"))) != "person" and str(r.get("yt_id") or "") in ledger, now)
