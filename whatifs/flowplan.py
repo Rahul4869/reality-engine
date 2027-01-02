@@ -918,9 +918,9 @@ def strongest(scenes):
 
 # 2 Jan 2027: our own movement cuts hard from one painted pose to the next on a sound, and that reads as drawn animation: some second poses are painted on purpose
 EARLY_S = 30.0      # two of them lie in the film's first so many seconds, where its scenes can take one
-ELSEWHERE = re.compile(r"\b(?:runs?|running|sprints?|dashes|races|rushes|charges|flees|marches|walks|strides|leaps|jumps|dives|flies|soars|swoops|climbs|crawls|tumbles|stumbles|falls|collapses|staggers|vanishes|disappears|"
+FACE = "".join(rf"(?<!\b{x} )" for x in ("face", "smile", "grin", "frown", "jaw", "tears", "eyes"))      # a smile that falls carries nobody elsewhere: a changed face is a deed for a second pose
+ELSEWHERE = re.compile(FACE + r"\b(?:runs?|running|sprints?|dashes|races|rushes|charges|flees|marches|walks|strides|leaps|jumps|dives|flies|soars|swoops|climbs|crawls|tumbles|stumbles|falls|collapses|staggers|vanishes|disappears|"
                        r"backs? away|steps? (?:back|away|aside|out)|turns? (?:away|around|round)|leaves (?:the|them|him|her)|goes (?:off|away|out)|(?:is|are|gets) (?:thrown|flung|hurled|knocked|carried))\b", re.I)      # a deed that carries somebody elsewhere
-FACE_FALLS = re.compile(r"\b(?:face|smiles?|grins?|jaws?|mouths?|brows?|eyes?|eyelids|frowns?|tears?|calm|laugh(?:ter)?|colou?r)\s+(?:\w+ly\s+)?(?:falls|collapses|vanishes|disappears|runs?|leaps|jumps|crawls|flies)\b", re.I)      # a face that changes (a smile falls) carries nobody elsewhere: it is a deed for a second pose
 
 
 def second_poses():
@@ -941,7 +941,7 @@ def holds(s):
     it is long enough for two poses, and no deed of it carries anybody elsewhere."""
     from whatifs import ownfilm as OF
     does = " ".join(str(g.get("does") or "") for g in s.get("goes") or () if isinstance(g, dict)).strip()
-    return bool(s.get("who") and does and float(s.get("secs") or 0) >= 2 * OF.POSE_S and not ELSEWHERE.search(FACE_FALLS.sub("", does)))
+    return bool(s.get("who") and does and float(s.get("secs") or 0) >= 2 * OF.POSE_S and not ELSEWHERE.search(does))
 
 
 def _apart(n, taken): return not {n - 1, n, n + 1} & taken
