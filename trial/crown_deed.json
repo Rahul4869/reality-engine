@@ -1,0 +1,10 @@
+{"form":"deed","name":"crown_himself","from":"stand","to":"stand","len":6,"face":"strain","say":"lifts the crown with both hands and puts it on",
+"prop":{"thing":"crown","hand":"both","rest":[0,1.03,0.48],"take":1.2,"leave":4.2,"to":"head"},
+"keys":[{"t":0},
+{"t":1.2,"chest":[14,0,0],"head":[32,0],"hand_r":[-0.11,1.09,0.48],"hand_l":[0.11,1.09,0.48],"ease":"slow"},
+{"t":2.2,"chest":[0,0,0],"head":[6,0],"hand_r":[-0.11,1.48,0.36],"hand_l":[0.11,1.48,0.36],"ease":"slow"},
+{"t":3.3,"head":[-8,0],"hand_r":[-0.11,1.92,0.08],"hand_l":[0.11,1.92,0.08],"ease":"slow"},
+{"t":4.2,"head":[0,0],"hand_r":[-0.11,1.76,0],"hand_l":[0.11,1.76,0],"ease":"slow"},
+{"t":5.2,"hand_r":"down","hand_l":"down","ease":"slow"},
+{"t":6,"chest":[-3,0,0],"head":[-6,0],"ease":"slow"}],
+"sound":[["cloth",0.2],["lift",1.2],["breath",3.0],["steel",4.2]]}
