@@ -102,17 +102,41 @@ def _cuts(eye, ww, secs, scene=None):
         lights = sorted((q for q in eye.get("lights") or [] if isinstance(q, (list, tuple)) and len(q) > 2), key=lambda q: -q[2]); x = lights[0][0] if lights else .5; looks = [left(x, x)]
     scene = scene or {}; words = sorted((w for w in scene.get("words") or [] if isinstance(w, dict) and isinstance(w.get("t"), (int, float))), key=lambda w: w["t"]); said = str(eye.get("land") or "").strip().casefold()
     lands = next((w["t"] for w in words if said and str(w.get("w")).strip(" .,!?;:").casefold() == said), next((h["t"] for h in scene.get("hits") or []), secs * .7)); n = len(looks)
-    if n == 1: return [(looks[0], secs)]
+    calls = _called(scene, 0.0, secs).get("calls") or []; spans = [c[1:] for c in calls]
+    if n == 1: return _calling([(looks[0], secs)], heads, calls, scene, ww, left)
     late = lands >= LOOK_S * (n - 1)
     if late: looks = looks[1:] + looks[:1]      # the deed has the last look; where it lands early it has the first, and the others answer it
     small = [[.35], [.25, .30]][n - 2][::-1 if int(scene.get("n") or 0) % 2 else 1]; shares = small + [1 - sum(small)] if late else [1 - sum(small)] + small      # the look of the deed is the long one
-    free = secs - LOOK_S * n; over = [max(0.0, secs * q - LOOK_S) for q in shares]; long = [LOOK_S + free * q / (sum(over) or 1) for q in over] if free > 0 and sum(over) else [secs / n] * n; starts = RC._starts(words); at = [0.0]
+    free = secs - LOOK_S * n; over = [max(0.0, secs * q - LOOK_S) for q in shares]; long = [LOOK_S + free * q / (sum(over) or 1) for q in over] if free > 0 and sum(over) else [secs / n] * n; starts = RC._starts(words); at = [0.0]; kept = looks[:1]
     for k in range(n - 1):      # each cut falls before the word nearest to it that follows a pause
         lo, hi = at[-1] + LOOK_S, secs - LOOK_S * (n - 1 - k)
         if late and k == n - 2 and lo <= lands <= hi: hi = lands      # the deed is seen in its own look
         elif not late and not k and lo <= lands + .3 <= hi: lo = lands + .3
-        at.append(RC._parted(0, 0, min(hi, max(lo, sum(long[:k + 1]))), lo, max(lo, hi), starts))
-    return list(zip(looks, (b - a for a, b in zip(at, [*at[1:], secs]))))
+        t = RC._parted(0, 0, min(hi, max(lo, sum(long[:k + 1]))), lo, max(lo, hi), starts, spans)
+        if t is not None: at.append(t); kept.append(looks[k + 1])      # None: somebody calls all that time, and one look stands through it
+    return _calling(list(zip(kept, (b - a for a, b in zip(at, [*at[1:], secs])))), heads, calls, scene, ww, left)
+
+
+def _called(scene, t, secs):
+    """The calls of a scene on the clock of its piece that begins at t; {} where nobody calls in the scene."""
+    return {"calls": [[n, round(max(0.0, a - t), 3), round(min(secs, b - t), 3)] for n, a, b in scene["calls"] if b - t > .04 and a - t < secs - .04]} if (scene or {}).get("calls") else {}
+
+
+def _calling(parts, heads, calls, scene, ww, left):
+    """The looks at a wide painting, the one that stands while somebody calls on HIM, his whole head with room; two alike beside each other are one. The very same looks where nobody calls or nobody knows where he stands."""
+    from whatifs import recipes as RC
+    sits = []
+    for n, a, b in calls:
+        h = RC.caller(heads, n, (scene or {}).get("who")) if n else None; t = 0.0
+        if h is None: continue
+        x, r = h["at"][0], h["r"] * RC.CALL_ROOM
+        for i, (at, secs) in enumerate(parts):
+            if min(b, t + secs) - max(a, t) > .04 and not at <= x - r + 1e-6 < x + r - 1e-6 <= at + ww: parts[i] = (left(x - r, x + r), secs); sits.append(i)
+            t += secs
+    if not sits: return parts
+    out = parts[:1]
+    for at, secs in parts[1:]: out[-1:] = [(out[-1][0], out[-1][1] + secs)] if abs(out[-1][0] - at) < .02 else [out[-1], (at, secs)]
+    return out
 
 
 def _looks(j, eye, wd):
@@ -140,7 +164,7 @@ def _looks(j, eye, wd):
                 if r - l > ww * .08: seen["water"].append([X((l + r) / 2), q[1], round((r - l) / 2 / ww, 4), *q[3:]])
             seen["does"] = [{**d, "hand": [X(d["hand"][0]), d["hand"][1], round(d["hand"][2] / ww, 4)] if d.get("hand") and inside(d["hand"][0]) else None, "joint": [X(d["joint"][0]), d["joint"][1]] if d.get("joint") and d.get("hand") and inside(d["hand"][0]) else None} for d in eye.get("does") or [] if any(d.get("who") == q.get("who") for q in seen["heads"])]
         words = [{**q, "t": round(q["t"] - t, 2), "e": round(q["e"] - t, 2)} for q in j["scene"].get("words") or [] if t - .05 <= q["t"] < t + secs]; hits = [{**q, "t": round(q["t"] - t, 2)} for q in j["scene"].get("hits") or [] if t <= q["t"] < t + secs]
-        out.append({**j, "key": j["key"] + "abc"[n], "first": os.path.join(wd, pic), "secs": round(secs, 4), "from": round(t, 4), "cut": True, "eye": {**seen, "speaks": _from(seen.get("speaks"), t, secs), **CALL.piece(seen, j["scene"], lambda q: _from(q, t, secs))} if isinstance(seen, dict) else seen, "scene": {**j["scene"], **({"voice": j["scene"]["voice"][round(t * 24):round((t + secs) * 24) + 2]} if j["scene"].get("voice") else {}), "words": words, "hits": hits, "said": " ".join(q["w"] for q in words) or j["scene"].get("said", "")}}); t += secs
+        out.append({**j, "key": j["key"] + "abc"[n], "first": os.path.join(wd, pic), "secs": round(secs, 4), "from": round(t, 4), "cut": True, "eye": {**seen, "speaks": _from(seen.get("speaks"), t, secs), **CALL.piece(seen, j["scene"], lambda q: _from(q, t, secs))} if isinstance(seen, dict) else seen, "scene": {**j["scene"], **({"voice": j["scene"]["voice"][round(t * 24):round((t + secs) * 24) + 2]} if j["scene"].get("voice") else {}), "words": words, "hits": hits, "said": " ".join(q["w"] for q in words) or j["scene"].get("said", ""), **_called(j["scene"], t, secs)}}); t += secs
     return out
 
 
@@ -153,9 +177,10 @@ def _poses(j, eye, then, eye2):
     if j["secs"] < 2 * POSE_S: return [{**j, "eye": eye}]
     from whatifs import calls as CALL, ownmove as OM
     at = round(min(j["secs"] - POSE_S, max(POSE_S, at)) * OM.FPS) / OM.FPS; out = []
+    if j["scene"].get("calls"): from whatifs import recipes as RC; at = RC.outside(at, [c[1:] for c in _called(j["scene"], 0.0, j["secs"])["calls"]], POSE_S, j["secs"] - POSE_S) or at      # the body changes before the call or after it
     for n, (t, secs, first, seen) in enumerate(((0.0, at, j["first"], eye), (at, j["secs"] - at, then, eye2))):
         cut = lambda q: {**q, "t": round(q["t"] - t, 3), **({"e": round(q["e"] - t, 3)} if "e" in q else {})}
-        scene = {**j["scene"], "words": [cut(q) for q in words if t - .05 <= q["t"] < t + secs - .05], "hits": [cut(q) for q in j["scene"].get("hits") or [] if t <= q["t"] < t + secs], **({"voice": j["scene"]["voice"][round(t * 24):round((t + secs) * 24) + 2]} if j["scene"].get("voice") else {}), **({"lands": .05} if n else {})}
+        scene = {**j["scene"], "words": [cut(q) for q in words if t - .05 <= q["t"] < t + secs - .05], "hits": [cut(q) for q in j["scene"].get("hits") or [] if t <= q["t"] < t + secs], **({"voice": j["scene"]["voice"][round(t * 24):round((t + secs) * 24) + 2]} if j["scene"].get("voice") else {}), **({"lands": .05} if n else {}), **_called(j["scene"], t, secs)}
         out.append({**j, "key": j["key"] + "ab"[n], "first": first, "secs": round(secs, 4), "from": round(t, 4), "cut": True, "eye": {**seen, "speaks": _from(seen.get("speaks"), t, secs), **CALL.piece(seen, j["scene"], lambda q: _from(q, t, secs))} if isinstance(seen, dict) else seen, "scene": scene, **({"after": j["key"] + "a"} if n else {})})
     return out
 
