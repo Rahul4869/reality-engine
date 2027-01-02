@@ -1205,6 +1205,8 @@ def learn():
     except Exception as x: log(f"could not refresh Sheet tabs: {scrub(x)}", "WARN")
     try: from whatifs import caretaker as CTK27; CTK27.auto_restore(st=st)      # the daily look at every page (the tick looks only at what it reads anyway)
     except Exception as x: log(f"lost tab check skipped: {scrub(x)[:160]}", "WARN")
+    try: from whatifs import caretaker as CTK27; CTK27.copy_outside()           # P25: the newest weekly backup lies outside Google too
+    except Exception as x: log(f"the copy outside Google skipped: {scrub(x)[:120]}", "WARN")
     _top_up(st)                                                 # v8.7: new strategies (rhythm, sound) and the playbook seed reach older Sheets by themselves
     try: v810_upgrade(st)
     except Exception as x: log(f"v8.10 top-up skipped: {scrub(x)}", "WARN")

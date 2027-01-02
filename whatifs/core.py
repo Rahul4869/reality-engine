@@ -1128,6 +1128,8 @@ DEFAULTS = {
  "SHEET_BACKUP_ON": ("TRUE", "v10 (K140): every Sunday all Sheet tabs go to one private zip on Drive (the private chat and other channels' figures excluded)"),
  "BACKUP_PROOF_ON": ("TRUE", "The open rows, row 17 (23 Dec 2026): TRUE = once a month the newest weekly backup is read back from Drive, rebuilt into an empty store and counted against what was written; a difference = one card, and the next backup is proven a week later. The Sheet is not touched. Rs 0"),
  "BACKUP_PROVEN": ("", "auto - the last proof of a backup: month | backup | whole or not (whatifs/caretaker.py)"),
+ "SHEET_COPY_OUT": ("FALSE", "P25 (2 Jan 2027): TRUE = the newest weekly backup of the Sheet also goes, locked, into his own Cloudflare store (where the dashboard lies), read back, the newest 8 kept; a Sheet that is lost together with its Drive is brought back from there. Free"),
+ "SHEET_COPY_SAID": ("", "auto - the last copy outside Google: backup | when (whatifs/caretaker.py)"),
  "BACKUP_KEEP": ("8", "v10: newest backups kept (older ones deleted)"),
  "TAB_LOST_SEEN": ("{}", "auto - 27 Dec 2026: JSON of missing/headerless/recreated tabs first-seen time and last auto-restore day (two checks >= 30 min apart, at most once a day)"),
  "RESTORE_RUNNING": ("", "auto - 27 Dec 2026: timestamp while a manual cli restore runs so daily auto-restore stands aside"),
