@@ -1,15 +1,18 @@
 """THE KIT GROWS FROM DATA (2 Jan 2027, orders 2033/2034): places, things, deeds, animals and effects written as plain data are built by the kit's own reader.
-No key, no network, no browser. The shapes need node and whatifs/stage's three (npm ci); without them these tests are skipped by name, never passed."""
-import json, os, shutil, subprocess, sys
-
-import pytest
+No key, no network, no browser. The shapes need node and whatifs/stage's three (npm ci); without them these tests are red by name."""
+import functools, json, os, shutil, subprocess, sys
 
 from whatifs import kit3d as KT
 
 HERE = KT.HERE
 NODE = shutil.which("node")
 THREE = os.path.join(HERE, "..", "stage", "node_modules", "three", "build", "three.module.js")
-needs_node = pytest.mark.skipif(not NODE or not os.path.exists(THREE), reason="node and whatifs/stage/node_modules/three are not on this machine")
+def needs_node(test):      # every test machine installs both (npm ci in whatifs/stage): a missing one is red by name, never skipped
+    @functools.wraps(test)
+    def run(*a, **k):
+        assert not (not NODE or not os.path.exists(THREE)), "node or three.js is missing: npm ci in whatifs/stage"
+        return test(*a, **k)
+    return run
 
 
 def js(tmp_path, body):

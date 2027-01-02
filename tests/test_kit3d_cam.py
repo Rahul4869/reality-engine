@@ -1,4 +1,5 @@
 """THE CAMERA'S MENDS (2 January): never behind a wall, a thing or a body; a hidden person is refused; a puff without a place stops nothing; great moves stay rare. The drawing itself is seen on the draw machines."""
+import functools
 import json
 import os
 import shutil
@@ -8,7 +9,12 @@ import pytest
 
 HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "whatifs", "stage3d")
 NODE = shutil.which("node")
-needs_node = pytest.mark.skipif(not NODE or not os.path.isfile(os.path.join(HERE, "..", "stage", "node_modules", "three", "build", "three.module.js")), reason="node and the stage's three.js are not here")
+def needs_node(test):      # every test machine installs both (npm ci in whatifs/stage): a missing one is red by name, never skipped
+    @functools.wraps(test)
+    def run(*a, **k):
+        assert not (not NODE or not os.path.isfile(os.path.join(HERE, "..", "stage", "node_modules", "three", "build", "three.module.js"))), "node or three.js is missing: npm ci in whatifs/stage"
+        return test(*a, **k)
+    return run
 
 # a hall with a pillar as thick as two men right where the camera of a still shot would stand
 ROOM = """const room = (parts) => ({ form: 'place', name: 'hall', kind: 'inside', ground: { size: [10, 10] }, walls: { height: 4 }, parts, spots: { mid: [0, 0, 0, 'stand'], back: [0, -2, 0, 'stand'] } });

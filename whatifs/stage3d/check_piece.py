@@ -1,5 +1,6 @@
-"""Reads one grown piece (a place, thing, deed or person as plain data) before anything is drawn: python check_piece.py PIECE.json
-Exit 0 = sound. Else each line "MEND ..." says in plain words what its writer must change. The shapes are built by check_piece.mjs."""
+"""Reads one grown piece of the 3D kit (a place, thing, deed or person as plain data) before anything is drawn. See docs/CURRENT/SYSTEM.md."""
+# Reads one grown piece (a place, thing, deed or person as plain data) before anything is drawn: python check_piece.py PIECE.json
+# Exit 0 = sound. Else each line "MEND ..." says in plain words what its writer must change. The shapes are built by check_piece.mjs.
 import json, os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))

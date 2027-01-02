@@ -451,7 +451,7 @@ def take(p, script, v, wd, ask=None):
         if paper is None: paper = _written(p, script, v, wd, ask)
         else:
             if bad := broken(paper, words_of(v), float(v["seconds"])): raise RuntimeError(f"the desk's paper has {len(bad)} faults: {_where(bad)}")      # it waits and says so (brought, below): a paper of the desk's is never changed unseen
-            _beside(p, script, v, wd, ask)
+            _asked_beside(p, script, v, wd, ask)
     except (GoogleSignInDead, M.BatchLater, CW.Away, SF.Waits): raise      # Waits: the stills of its new pieces are being drawn
     except Exception as x:
         if brought(p, script): raise SF.Waits(f"a film of the desk's that brings its 3D paper waits, it is never painted: {scrub(x)[:300]}")
@@ -466,7 +466,7 @@ def take(p, script, v, wd, ask=None):
     script["drawer_was"] = script.get("drawer"); script["drawer"] = DRAWER; script["kit3d"] = paper; return True
 
 TRIAL_ASK_INR = 92.0                # what the one ask of a trial may cost at its most: with its voice (Rs 28) Rs 120 in all (help desk 6, 2 Jan 2027)
-def _beside(p, script, v, wd, ask=None):
+def _asked_beside(p, script, v, wd, ask=None):
     """A trial film of the desk's (its paper says "ask_writer"): the film's writer is asked ONCE for the same seconds, and what the checker finds in both papers goes into the log as numbers. The film is drawn from the desk's paper whatever comes. Once in its life; a stop of its own; never raises."""
     if not script.get("ask_writer") or p.get("kit_asked") or not p.get("trial"): return
     from whatifs import comicwrite as CW, setfilm as SF, stagejob as SJ

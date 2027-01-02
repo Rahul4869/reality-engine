@@ -1,10 +1,14 @@
 """3D only, no way back to painting: an unknown name never stops a piece, nothing left out crashes it, and a shot that cannot be drawn says so in one line."""
-import json, os, shutil, subprocess, sys
-import pytest
+import functools, json, os, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); STAGE = os.path.join(HERE, "..", "whatifs", "stage3d")
 sys.path.insert(0, STAGE)
 import soften as SO      # noqa: E402
-needs_node = pytest.mark.skipif(not shutil.which("node") or not os.path.isfile(os.path.join(STAGE, "..", "stage", "node_modules", "three", "build", "three.module.js")), reason="no node")
+def needs_node(test):      # every test machine installs both (npm ci in whatifs/stage): a missing one is red by name, never skipped
+    @functools.wraps(test)
+    def run(*a, **k):
+        assert not (not shutil.which("node") or not os.path.isfile(os.path.join(STAGE, "..", "stage", "node_modules", "three", "build", "three.module.js"))), "node or three.js is missing: npm ci in whatifs/stage"
+        return test(*a, **k)
+    return run
 with open(os.path.join(STAGE, "lists.json"), encoding="utf-8") as f: L = json.load(f)
 WORDS = [[i * 0.5, w] for i, w in enumerate("the night was long and he did not sleep until the morning came over the city and the river again".split())]
 

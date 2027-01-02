@@ -81,8 +81,8 @@ def director(p):
     """The lines for the director of this film ("" when there is nothing yet)."""
     out = []
     if S("KIT_FRESH_ON", bool): out.append(LOOKS)
-    for cell, head, fn in (("KIT_LESSONS_ON", "WHERE OUR LAST FILMS LOST VIEWERS (film differently at such places: pace, camera, something happening):", _lost), ("KIT_FRESH_ON", "NOT AGAIN, our last films showed these already; choose other places, light, colours, looks and another opening:", _again)):
-        if not S(cell, bool): continue
+    for on, head, fn in ((S("KIT_LESSONS_ON", bool), "WHERE OUR LAST FILMS LOST VIEWERS (film differently at such places: pace, camera, something happening):", _lost), (S("KIT_FRESH_ON", bool), "NOT AGAIN, our last films showed these already; choose other places, light, colours, looks and another opening:", _again)):
+        if not on: continue
         try:
             got = fn()
             if got: out.append(head + "\n" + "\n".join(got))
