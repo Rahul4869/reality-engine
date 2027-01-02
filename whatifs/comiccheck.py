@@ -567,9 +567,12 @@ def mend_of_row(rows, i, what=""):
     if 0 <= i < len(rows) and isinstance(rows[i], dict) and rows[i].get("kind") == "picture": return {"picture": i}
     return {"scene": next((g[0] for g in CS.scenes(rows) if i in g), max(0, i))}
 
-def _mend(rec, rows, i):
-    """mend_of_row, and for a film of our stage the shot itself: drawn again from the same paper it comes out the same, so its maker draws that shot from a plainer one."""
-    m = mend_of_row(rows, i); return dict(m, row=i) if rec.get("drawer") == "stage" and "scene" in m and 0 <= i < len(rows) else m
+def _mend(rec, rows, i, t=None, why=""):
+    """mend_of_row, and for a film of our stage the shot itself: drawn again from the same paper it comes out the same, so its maker draws that shot from a plainer one. A film of our own 3D kit has shots that are no rows: the second and what is wrong
+    go with it (kit3d.mend), beside the scene that the count of mends reads."""
+    m = mend_of_row(rows, i)
+    if rec.get("drawer") == "kit3d" and t is not None: return dict(m, second=float(t), **({"why": str(why)[:200]} if why else {}))
+    return dict(m, row=i) if rec.get("drawer") == "stage" and "scene" in m and 0 <= i < len(rows) else m
 
 def lack_faults(rec):
     """[(fault, None)] of a film of the stage: a scene whose room or spot the drawer lacked is drawn as something else. No mend: drawn again it comes out the same."""
@@ -625,7 +628,7 @@ def code_faults(path, rec):
     nb = SJ.bars(path)
     if nb >= 2: add(0, f"bars: {nb} s of the film stand between black bars", None)
     if not q["no_long_black"][0]:
-        for t in QC.scan_times(str(path))["black"] or [0.0]: add(t, "black: the picture is black", _mend(rec, rows, _row_at(rows, clock, t)))
+        for t in QC.scan_times(str(path))["black"] or [0.0]: add(t, "black: the picture is black", _mend(rec, rows, _row_at(rows, clock, t), t, "the picture is black"))
     if not q["has_audio"][0]: add(0, "silent: there is no sound", None)
     else:
         if not q["loudness"][0]: add(0, f"loudness: {q['loudness'][1]} LUFS", None)
@@ -653,7 +656,7 @@ def code_faults(path, rec):
         if painted: fr = dict(fr, runs=[r if r[1] > FROZEN_S else u for r, u in zip(fr["runs"], unheld(fr["runs"], clock)) if r[1] > FROZEN_S or u[1] > 1e-6])      # JOB K17 C: a held breath is no frozen picture; K46b: none lasts over FROZEN_S
         for t, what in picture_faults(fr, sec):
             if painted and " picture changes in " in what: soft.append(_at(t, what)); continue      # 1 Jan 2027: its scenes run about 4.7 s on purpose (flowplan), 13 a minute: a measure, no fault, and no scene is painted anew for it
-            add(t, what, mend_of_row(rows, _row_at(rows, clock, t)))
+            add(t, what, _mend(rec, rows, _row_at(rows, clock, t), t, what) if rec.get("drawer") == "kit3d" else mend_of_row(rows, _row_at(rows, clock, t)))
     if hole_soft: soft = list(soft) + hole_soft
     live = {}
     if painted:
@@ -957,7 +960,7 @@ def looks(p, rec, fid, seconds, see=None, watch=None, only=""):
             a = (see or (_see_other if OTHER else _see))(page(p, seconds, os.path.join(d, "page.jpg")), _still_prompt(rec, seconds), fid)
             marks, lie = [], []; broken = read_look(a, "still", STILLS, marks)
             if broken is None: raise Void("the look at its stills could not be read")
-            for (k, what), of in zip(broken, marks): t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), _lies(_mend(rec, rows, _row_at(rows, clock, t)), of, what)))
+            for (k, what), of in zip(broken, marks): t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), _lies(_mend(rec, rows, _row_at(rows, clock, t), t, what), of, what)))
             misfits += _misfit_rows(rec, rows, clock, "still", read_misfit(a, "still", STILLS, lie) or [], seconds, lie)
         if out or only == "stills": return _Looked(out, misfits, watched=False)
         have = float(G.production_room_inr())
@@ -972,7 +975,7 @@ def looks(p, rec, fid, seconds, see=None, watch=None, only=""):
         VFT.note(fid, a, seconds)
         loud = [x for x, of in zip(broken, marks) if of == "sound"]      # a voice or a sound that breaks off holds no film and buys no picture: it goes to the sound mend beside the misfits
         for (t, what), of in zip(broken, marks):
-            if of != "sound": out.append((_at(t, f"{what} (a look)"), _lies(_mend(rec, rows, _row_at(rows, clock, t)), of, what)))
+            if of != "sound": out.append((_at(t, f"{what} (a look)"), _lies(_mend(rec, rows, _row_at(rows, clock, t), t, what), of, what)))
         misfits += _misfit_rows(rec, rows, clock, "second", loud, seconds, ["sound"] * len(loud)) + _misfit_rows(rec, rows, clock, "second", read_misfit(a, "second", seconds, lie) or [], seconds, lie)
     return _Looked(out, misfits, stills=only != "watch")
 
@@ -1045,7 +1048,7 @@ def viewer_mend(rec, answer):
     if not thing or not rows or not isinstance(rec.get("clock"), dict): return []
     t = answer.get("thing_at")
     if t is None: t = next((x["second"] for x in answer.get("leave") or []), 0)
-    m = _mend(rec, rows, _row_at(rows, rec["clock"], float(t)))
+    m = _mend(rec, rows, _row_at(rows, rec["clock"], float(t)), float(t))
     return [dict(m, why=f"the viewer: {thing}", at=float(t))] if m is not None else []
 
 
