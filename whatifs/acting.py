@@ -319,6 +319,23 @@ def staged(painted):
         if keys and len(keys) == len(s.get("acts") or []) and (fields.get(home) or {}).get("pic") and all((fields.get(k) or {}).get("pic") for k in keys): s["stage"] = [{**a, "page": fields[k]["pic"], **({"part": s["part"]} if s.get("floor") and s.get("part") else {})} for a, k in zip(s["acts"], keys)]
 
 
+FIRST_ACT_S, FIRST_BEFORE_S = 1.2, .75      # the strongest act at the head of a reel: so long, and so long before it lands
+
+
+def strongest_act(shots, seen):
+    """P28: which act a reel out of the film begins with: [(from, to, shot)] are its pictures in the film's seconds -> (the picture, the second it is shown from) or None = nobody acts strongly in it, or its first picture already does.
+    Only what the reel itself tells later: nothing is promised that does not come, and no word and no sound is added."""
+    got = []
+    for k, (a, b, n) in enumerate(seen):
+        f = (shots[n].get("flow") or {}) if 0 <= n < len(shots) and isinstance(shots[n], dict) else {}
+        for x in f.get("stage") or []:
+            if x.get("does") != OWN or x.get("loop") or x.get("how") == "near": continue
+            t = float(x["beats"][0]["t"]); go = max(a, t - FIRST_BEFORE_S)
+            if t < b and go + FIRST_ACT_S <= b: got.append(((bool((f.get("event") or {}).get("name")) + bool(x.get("turn")), x.get("goes") == "us", -k), k, go))
+    if not got: return None
+    _r, k, go = max(got); return None if not k and go - seen[0][0] < .8 else (k, go)
+
+
 def told(p, painted):
     """The film's mark for the list of what was decided: somebody acts in it, or its story gave nobody anything to do."""
     if not on(): return

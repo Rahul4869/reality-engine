@@ -1479,6 +1479,13 @@ def units(script, voice, c):
         out.append({"line": k, "who": by[k].get("who") or "", "text": str(script["lines"][k]["say"]), "start": words[0]["s"], "end": words[-1]["e"], "words": words})
     return out
 
+def _act_first(shots, hit, a, b):
+    """(the view, the film's second, how long) of the act a reel begins with, None = as it is cut."""
+    from whatifs import acting as AC
+    if not AC.on(): return None
+    got = AC.strongest_act(shots, [(max(a, v[0]), min(b, v[1]), v[2]) for v in hit]); return got and (*got, AC.FIRST_ACT_S)
+
+
 def painted_cut(script, voice, c, folder=None):
     """The upright painted views under the Short's own sound (pieces): each view cut to the seconds its sound covers; under "What if ..." the strongest shot stands, as in paper()."""
     from whatifs import paintalive as PA, paintcut as PC, paintfilm as PF
@@ -1515,6 +1522,8 @@ def painted_cut(script, voice, c, folder=None):
         s = c.get("s"); t = max(a, sp[s][0] / FPS) + .05 if isinstance(s, int) and 0 <= s < len(sp) else a
         v = next((v for v in views if v[0] <= t < v[1]), hit[0])
         out.append(piece(v, v[0], cut[0][2], mouth=False))
+    if not c.get("pre") and (first := _act_first(shots, hit, a, b)) and (edges[1] - edges[0]) / fps > first[2] + .5:      # 2 Jan 2027 (P28): its strongest act in its first second, over the words it begins with; then it goes on from its beginning
+        P = piece(hit[first[0]], first[1], first[2], mouth=False); P["layers"][0]["first_act"] = True; out.append(P); edges[0] += round(first[2] * fps)
     for v, x, y in zip(hit, edges, edges[1:]): out.append(piece(v, max(v[0], x / fps), (y - x) / fps))
     return out
 
