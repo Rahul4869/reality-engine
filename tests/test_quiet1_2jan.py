@@ -286,7 +286,7 @@ def test_the_answers_are_sent_in_step_three_and_kept_ready_before(setting, monke
     words = ("That baker owes the bell a very long apology", "An empty ferry still steers better than my uncle", "Somebody climbs those tower stairs every single night", "Nobody ever checks the bread for brass keys")
     monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: asked.append(1) or {"answers": [{"n": n, "text": next(w for w, c in zip(words, cs) if c["text"] in line)} for n, line in enumerate(prompt.split("THE COMMENTS:")[1].strip().split("\n")[:4], 1)]})
     monkeypatch.setattr(PUB, "yt_reply", lambda cid, t: sent.append(cid) or reply(cid, t))
-    n = COM.answer_viewers(start + H(1)); ready = REL.kit("SH77").get("answers") or []
+    n = COM.answer_viewers(start + H(1)); ready = PP.kept("SH77").get("answers") or []
     if mode == "program": assert n == len(sent) == 4 and not ready
     else: assert n == 0 and not sent and [(a["who"], a["said"], a["answer"]) for a in ready] == [(f"v{i}", cs[i]["text"], words[i]) for i in (3, 2, 1)]
     assert len(asked) == 1 and COM.answer_viewers(start + H(20)) == 0 and len(asked) == 1      # no new comment: nobody is paid
