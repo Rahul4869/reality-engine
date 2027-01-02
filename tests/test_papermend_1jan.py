@@ -1,6 +1,7 @@
 """THE MEND OF A WRITTEN PAPER (1 Jan 2027, whatifs/papermend.py): picture orders of the desk on tab Stories take the place of the written ones before a film's voices are ordered. Every word here is invented."""
 import copy, json, os
 import pytest
+from whatifs import papermend as PMD
 from whatifs import comicfilm as CF, comicwrite as CW, core, publish as PUB, setfilm as SF, setplan as SPL, storyshort as ST
 
 NOW = core.parse_iso("2027-01-01T03:00:00Z")
@@ -257,3 +258,44 @@ def test_a_speaker_the_writer_never_listed_is_he_or_she_by_the_name_or_the_pictu
     assert {n: by[n]["sex"] for n in ("piper", "old woman", "miller")} == {"piper": "she", "old woman": "she", "miller": "he"} and by["voice"]["sex"] in ("he", "she")      # two answers are none: the free voice says it, as before
     assert all(CF.KINDS[q["voice"]] == q["sex"] for q in paper["people"]) and [q["name"] for q in paper["people"]][0] == "Baker" and by["piper"]["child"] is False
     was = json.dumps(paper); CF.settle_people(paper, lines, "Darian"); assert json.dumps(paper) == was
+
+
+def named(): return dict(script_of(), chapters=[{"name": "Door Trouble", "line": 0}, {"name": "Beak First", "line": 2}], paper={"people": [], "moments": [
+    {"line": 1, "hit_sound": "balloon_squeak", "build": []}, {"line": 2, "hit_sound": "snap", "build": [{"from": -1, "to": 0, "sound": "balloon_squeak"}, {"from": -1, "to": 0, "sound": "sigh"}]}]},
+    rows=[dict(r, sound="balloon_squeak" if r["line"] == 2 else "") for r in script_of()["rows"]])
+
+
+def put(d, row, script=None):
+    with open(os.path.join(d.wd, "script.json"), "w", encoding="utf-8") as f: json.dump(script or named(), f)
+    SF._store(d.p, "script", d.wd, ["script.json"]); lay(None, raw=json.dumps(row))
+
+
+def test_a_chapter_gets_its_new_name_and_nothing_else_changes(desk):
+    put(desk, {"chapters": {"2": "Goose Inside"}}); got = PMD.at_film(desk.p, named(), desk.wd, {"script": {}}, NOW); want = named(); want["chapters"][1]["name"] = "Goose Inside"
+    assert json.dumps(got) == json.dumps(want) and kept(desk.dir) == want
+    r, = rows(); assert r["note"].startswith("done 2027-01-01: chapter 2 changed") and json.loads(r["json"])["done"]["changed"]["chapter 2"] == {"was": {"name": "Beak First"}}
+
+
+def test_a_line_where_no_chapter_begins_refuses_the_whole_row(desk):
+    put(desk, {"chapters": {"0": "Goose Inside", "1": "No Such"}}); assert PMD.at_film(desk.p, named(), desk.wd, {"script": {}}, NOW) == named() and kept(desk.dir) == named()
+    assert rows()[0]["note"].startswith("refused") and "no chapter begins at this line" in rows()[0]["note"]
+
+
+def test_chapters_alone_are_taken_after_the_voices_but_not_with_lines_and_not_for_a_made_film(desk):
+    put(desk, {"chapters": {"2": "Goose Inside"}}); lay(None, raw=json.dumps({"chapters": {"0": "Open Up"}, "lines": {"2": {"seen": NEW}}}))
+    got = PMD.at_film(desk.p, named(), desk.wd, {"script": {}, "voice": {}}, NOW)
+    assert [c["name"] for c in got["chapters"]] == ["Door Trouble", "Goose Inside"] and got["lines"] == named()["lines"] and rows()[1]["note"].startswith("too late")
+    lay(None, "SCOLD", json.dumps({"chapters": {"0": "Open Up"}})); CF._keep(dict(desk.p, id="SCOLD"), NOW)
+    core.store().update_where(ST.TAB, {"kind": CF.PAPER, "id": "SCOLD"}, {"short_id": "v1"}); PMD.visit(NOW)
+    assert "made or closed" in rows("SCOLD")[0]["note"]
+
+
+def test_a_sound_leaves_the_moments_their_build_and_their_hit(desk):
+    put(desk, {"sounds_off": ["balloon_squeak"]}); got = PMD.at_film(desk.p, named(), desk.wd, {"script": {}}, NOW); m = got["paper"]["moments"]
+    assert "balloon_squeak" not in json.dumps(got) and [x["sound"] for x in m[1]["build"]] == ["sigh"] and m[0]["hit_sound"] == "" and m[1]["hit_sound"] == "snap" and got["lines"] == named()["lines"]
+    assert "sound balloon_squeak changed" in rows()[0]["note"] and PMD.again(named(), json.loads(rows()[0]["json"]))[0] == got
+
+
+def test_a_sound_the_paper_does_not_hold_is_refused(desk):
+    put(desk, {"sounds_off": ["toy_squeak"]}); assert PMD.at_film(desk.p, named(), desk.wd, {"script": {}}, NOW) == named()
+    assert rows()[0]["note"].startswith("refused") and "does not hold this sound" in rows()[0]["note"]
