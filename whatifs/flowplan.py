@@ -1087,6 +1087,11 @@ def great_sheets(sheets, scenes, rows):
     return [str(sh.get("id")) for sh in sheets if any((m := re.search(r"_s(\d+)$", str(f.get("name")))) and int(m[1]) in big for f in sh.get("fields") or ())]
 
 
+def _spots(sheet):
+    from whatifs import paintpage as PG
+    return (SPOTS["row6"] if sheet.get("layout") == "row6" else SPOTS["row"]) if sheet.get("flow") == "tall" else PG.SPOTS.get(sheet.get("layout"), SPOTS["grid"])
+
+
 def order(sheet, cast=()):
     """The whole order for one sheet in plain words: how it is drawn, who is in it and how they are dressed, and its four pictures. cast = the sheets of the people that go with it as pictures."""
     from whatifs import acting as AC, firsttry as FT, paintbuy as PB, paintpage as PG, scenerules as SR, tellkind as TK
@@ -1098,7 +1103,7 @@ def order(sheet, cast=()):
     more = [x for x in (TK.grown("pictures"), "" if beasts else TK.people(sheet)) if x] + more
     if lit := only_here(sheet.get("film_light"), sheet.get("away")): more.append(f"THE LIGHT of this film: {lit}")
     six = sheet.get("layout") == "row6"      # K97: the own Short's upright page of six
-    spots = (SPOTS["row6"] if six else SPOTS["row"]) if sheet.get("flow") == "tall" else PG.SPOTS.get(sheet.get("layout"), SPOTS["grid"]); people = sheet.get("people") or []; face = sheet.get("flow") == "cast"      # the cast sheet says what each face shows; a scene's words say it for itself
+    spots = _spots(sheet); people = sheet.get("people") or []; face = sheet.get("flow") == "cast"      # the cast sheet says what each face shows; a scene's words say it for itself
     who = "\n".join(f"{x['name']}: {x['called']}. {x['look']}. Wears at first {x['clothes']}." + (f" Face: {x['feels']}." if face and x.get("feels") else "") for x in people)
     four = f"one picture of {'six' if six else 'four'} equal tall fields side by side" if sheet.get("flow") == "tall" else PG.SAYS.get(sheet.get("layout"), PG.SAYS["grid"])
     kin = sheet.get("series") or "animated action"

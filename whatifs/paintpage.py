@@ -12,8 +12,9 @@ SAYS = {"grid": "one picture of four equal fields, two above and two below", "pa
 SPOTS = {"page6": ("top left", "top middle", "top right", "bottom left", "bottom middle", "bottom right"),
          "page9": ("top left", "top middle", "top right", "middle left", "in the very middle", "middle right", "bottom left", "bottom middle", "bottom right")}
 FINE_PAGES = 2            # so many pages at the film's start are painted at the finer level: the first minute decides
-TRIAL_BAD_MOST = 1        # of the trial page's pictures so many may go to the mending page, as many as on a page of four as a rule; none may miss for a whole page
+TRIAL_BAD_MOST = 1        # so many of the trial page's pictures may be wrong (gone), as many as on a page of four as a rule; none may miss for a whole page
 BAD_MOST = 1 / 3          # a film whose large pages have more wrong pictures than this takes the later ones back to four
+WRONG = lambda s: sum(1 for m in s.get("mend") or () if m.get("lost"))      # a picture that only lacks a part of its deed says nothing of the size of a page (2 Jan 2027: pages of four miss as many): it is mended, and not counted here
 SAID = "PAINT_PAGE_SAID"
 NO_DAYS = 7               # so long a no stands; then the next film tries one larger page again, and nobody has to empty the cell
 
@@ -142,11 +143,11 @@ def settle(p, script):
     painted = script["painted"]; sheets = painted["sheets"]; t = next((s for s in sheets if s.get("trial") and not s.get("judged")), None); fresh = False
     missed = lambda s: s.get("ready") is False and "was not bought" in str(s.get("fault"))
     if t and ("ready" in t or str(t.get("id")) in (p.get("painted_lost") or ())):
-        n, bad = int(t["trial"]), len(t.get("mend") or ()); t["judged"] = True; rest = [s for s in sheets if s.get("waits")]
+        n, bad = int(t["trial"]), WRONG(t); t["judged"] = True; rest = [s for s in sheets if s.get("waits")]
         known = "ready" in t and not missed(t) and not t.get("unlooked"); right = known and bool(t.get("ready")) and bad <= TRIAL_BAD_MOST
         if known and (right or not said(n)):      # nobody saw it, or it never came: no answer, and the next film tries; one page's no does not take back another film's yes (a whole bad film does: mend)
             set_setting(SAID, f"{n} {'yes' if right else 'no'} {p['id']} {iso(now_utc())}")
-            log(f"comic film {p['id']}: the first page of {n} pictures was looked at: " + (f"right, {bad} of them for the mending page: the film goes on with {n}" if right else f"not right ({bad} wrong pictures{'' if t['ready'] else ', the page cannot be used'}): this film and the next ones stay with four"), "INFO" if right else "WARN", p["id"])
+            log(f"comic film {p['id']}: the first page of {n} pictures was looked at: " + (f"right, {bad} wrong, {len(t.get('mend') or ())} of them for the mending page: the film goes on with {n}" if right else f"not right ({bad} wrong pictures{'' if t['ready'] else ', the page cannot be used'}): this film and the next ones stay with four"), "INFO" if right else "WARN", p["id"])
         for s in rest: s.pop("waits", None)
         if rest and not right: _again_in_four(p, script, rest)
         fresh = bool(rest)
@@ -163,7 +164,7 @@ def mend(p, script, great=()):
     from whatifs.core import set_setting
     painted = script["painted"]; sheets = painted["sheets"]
     if "mended" in painted or not S("PAINT_MEND_PAGE", bool) or any(s.get("waits") for s in sheets): return False
-    big = [s for s in sheets if s.get("layout") in SPOTS and s.get("ready") and not s.get("mends")]; n = sum(len(s.get("fields") or ()) + sum(1 for m in s.get("mend") or () if m.get("lost")) for s in big); bad = sum(len(s.get("mend") or ()) for s in big)
+    big = [s for s in sheets if s.get("layout") in SPOTS and s.get("ready") and not s.get("mends")]; n = sum(len(s.get("fields") or ()) + WRONG(s) for s in big); bad = sum(map(WRONG, big))
     if n >= 12 and bad > BAD_MOST * n and said(want()):
         set_setting(SAID, f"{want()} no {p['id']} {iso(now_utc())}"); log(f"comic film {p['id']}: {bad} of the {n} pictures on its large pages were wrong: the next films stay with four", "WARN", p["id"])
     by = {FP.field(s["n"]): s for s in painted["flow"].get("scenes") or []}; rows = {}; seen = set()      # seen = what an eye found wrong; the rest were only cut off by their fields
