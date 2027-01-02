@@ -4377,7 +4377,7 @@ def _first_painted(fid):
     Job 91 (2): only a painted film on the ordinary road (POSTED, the film judge's pass) uses that guard up - one private because it hardly moves, or kept by hand, does not.
     (Job 89's reading, the earliest made is the first one, gives way to this: a second one made while the first waits waits too, PAINT_FIRST_WAIT_H at most.)"""
     from whatifs import handback as HB
-    if not S("PAINT_FIRST_PRIVATE", bool) or not HB.program(): return False      # 2 Jan 2027: where a person puts every film up, a person sees the first one too: it gets its card like any other
+    if not S("PAINT_FIRST_PRIVATE", bool) or not HB.program("long"): return False      # 2 Jan 2027: where a person puts every film up, a person sees the first one too: it gets its card like any other
     painted = {str(r.get("id")) for r in ST.rows(REC) if '"painted"' in str(r.get("json") or "")}
     if str(fid) not in painted: return False
     from whatifs import publicdoor as DOOR
@@ -4918,9 +4918,9 @@ def _opened(row, now):
     if (PUB.yt_status_full(vid) or {}).get("privacyStatus") != "public": _try(fid, dict(old, looked=iso(now)), now); return False
     sha = str(old.get("sha") or row.get("sha") or "")
     if sha and not DOOR.sent_digest(fid, vid): DOOR.record_sent(fid, sha, vid)
-    _try(fid, {**{k: v for k, v in old.items() if k not in ("looked", "private")}, "at": iso(now), "opened": iso(now)}, now); PUB.seen_public(vid, now)
-    store().update("Specials", "id", fid, {"status": "POSTED"}); log(f"long film {fid}: it was opened in Studio: it counts as public from now on", "INFO", fid)
     from whatifs import handback as HB
+    at = HB.opened_at(vid, now); _try(fid, {**{k: v for k, v in old.items() if k not in ("looked", "private")}, "at": iso(at), "opened": iso(at)}, now); PUB.seen_public(vid, now)
+    store().update("Specials", "id", fid, {"status": "POSTED"}); log(f"long film {fid}: it was opened in Studio: it counts as public from {iso(at)} on", "INFO", fid)
     HB.draft_public(fid, "long", now)
     if CK.on() and not _handfile(fid): CK.posted(fid, vid, now)
     return True

@@ -15,7 +15,13 @@ def closes(paper):
     """The closing lines this film buys: of its planned reels, where its Shorts are cut from them (storymix.turn); else none."""
     from whatifs import storymix as MX
     if not isinstance(paper, dict) or not MX.turn(paper): return []
-    return list(dict.fromkeys(c for r in paper.get("reels") or () if isinstance(r, dict) and (c := " ".join(str(r.get("close") or "").split()))))[:LINES]
+    return [c for c in dict.fromkeys(" ".join(str(r.get("close") or "").split()) for r in paper.get("reels") or () if isinstance(r, dict)) if c and _clean(c)][:LINES]
+
+
+def _clean(line):
+    """May it be said? The telling's own word check (wordcheck.hard) and the words no text of ours bears: a line that fails is never voiced, and its Short ends as before."""
+    from whatifs import community as COM, wordcheck as WC
+    return not WC.hard({"title": "", "beats": [{"line": line}]}) and not COM.BAD.search(line)
 
 
 def secs(said=None, most=False):

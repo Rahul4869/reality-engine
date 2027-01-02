@@ -256,7 +256,7 @@ def test_c_a_voice_five_per_cent_off_is_a_film_and_far_off_is_still_held(tmp_pat
     shutil.copytree(wd, wd + ".kept")      # K30 G5: far off, the telling is mended once (the film stays open); a film that was told anew already gives way
     for lo, hi in ((v["seconds"] / 0.90, 900.0), (1.0, v["seconds"] / 1.10)):
         for q, stop, said in ((copy.deepcopy(p), CF.Waits, "held before any picture; the telling is mended"), (dict(copy.deepcopy(p), retold=1), CF.Held, "held before any picture")):
-            shutil.rmtree(wd); shutil.copytree(wd + ".kept", wd); monkeypatch.setattr(CF, "SECONDS", (lo, hi))
+            shutil.rmtree(wd); shutil.copytree(wd + ".kept", wd); monkeypatch.setattr(CF, "SECONDS", (lo, hi)); monkeypatch.setattr(CF, "LONG_MOST_S", hi)      # a film of these few seconds has its last second here, not at 750 (2 Jan 2027: test_longvoice_2jan)
             with pytest.raises(stop, match=said): CF.make(q, wd, dt.datetime(2026, 12, 30, 9, tzinfo=dt.timezone.utc), {"script": {}})
 
 
