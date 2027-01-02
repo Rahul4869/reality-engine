@@ -935,6 +935,12 @@ def _room_tokens(role, system, prompt, max_tokens, room):
     return tk if tk >= CW.MIN_TOKENS else None
 
 
+def shots_inr():
+    """What sizes the answer about a part's scenes: with facts and acts (acting.on) a scene's answer is nearly twice as long, and one that is cut off would be paid twice."""
+    from whatifs import acting as AC
+    return SHOTS_INR + (8 if AC.on() else 0)
+
+
 class _PaintPurse:
     """The film's money stop for a step comicwrite's price table does not hold (stagewrite._Small's way): sized at its rupees, refused before the ask when the film's stop has no room."""
     def __init__(self, purse, order=None):
@@ -980,7 +986,7 @@ class _PaintPurse:
             if getattr(p, "_paint_at", None) is not p.at: p._paint_at, p.n = p.at, 0
             else: p.n += 1
             return p.call(ask, step, system, prompt, role)
-        amount = SHEETS_INR if step == SHEETS_STEP else SHOTS_INR
+        amount = SHEETS_INR if step == SHEETS_STEP else shots_inr()
         mt = CW.sized(PAINT_ROLE, amount, system, prompt); share = CW.batch_disc() if slot else 1.0; need = CW.most(role, system, prompt, mt) * share      # the answer's room is the same whoever is asked (scenedirector); the dearer mind's price is in `need`
         spent = getattr(p, "spent", None); had = float(spent(p.ep) or 0) if callable(spent) else 0.0
         keep, stop = float(getattr(p, "keep", 0.0) or 0), float(getattr(p, "stop", float("inf")) or float("inf"))
@@ -2671,7 +2677,7 @@ def prices(n_lines=150, paper=None, sheets_list=None):
         prompt = "THE SCRIPT LINES\n" + json.dumps(chunk)
         if prev: prompt += "\nTHE LAST TWO SHOTS BEFORE\n" + json.dumps(prev[-2:])
         prompt += "\nTHE SHEETS\n" + json.dumps(sheets_list or [])
-        mt2 = CW.sized(PAINT_ROLE, SHOTS_INR, sys2, prompt)
+        mt2 = CW.sized(PAINT_ROLE, shots_inr(), sys2, prompt)
         sh_usual += float(CW.price(PAINT_ROLE, (CW._in(sys2, prompt), mt2))); sh_most += float(CW.most(PAINT_ROLE, sys2, prompt, mt2))
         prev = [_safe_shot({"n": r.get("n"), "who": _speaker(r), "place": r.get("place"), "secs": 3}, sheets_list or []) for r in chunk]
     return {"lines": len(rows), "parts": len(chunks),
