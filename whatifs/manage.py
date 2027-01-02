@@ -105,6 +105,8 @@ def kill_check():
             ep_ = e["episode_id"]
             try: ok = PUB.yt_set_privacy(e["yt_id"], "private") is not False      # False or a raise = YouTube refused
             except Exception as x: ok = False; log(f"{ep_}: his KILL could not make it private ({scrub(x)[:120]})", "WARN", ep_)
+            if not ok and (shut := PUB.not_ours(e["yt_id"])):      # QUIET1: our own door, not YouTube: no further try is promised
+                NT.send("uploads_private", f"{e.get('title') or ep_}: your KILL changed nothing. {shut}", episode=ep_, dedupe_key=f"uploads_private|kill|{ep_}"); continue
             if not ok:
                 NT.send("uploads_private", f"{e.get('title') or ep_}: your KILL did NOT work - YouTube did not accept the change, so the video is still scheduled or public. "
                         f"Set it to Private in YouTube Studio: https://studio.youtube.com/video/{e['yt_id']}/edit (the KILL is tried again at the next run)", episode=ep_,

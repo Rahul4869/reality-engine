@@ -40,6 +40,7 @@ def _answer(row, choice):
     if p[1] != "DOWN": return "it stays public"
     try: ok = PUB.yt_set_privacy(p[2], "private") is not False
     except Exception as e: log(f"a Short was not made private: {scrub(e)[:120]}", "WARN"); ok = False
+    if not ok and (shut := PUB.not_ours(p[2])): return NT.UNDONE + shut      # QUIET1: our own door, not YouTube
     if not ok: return NT.UNDONE + "YouTube did not make it private - tap again, or do it in YouTube Studio"
     from whatifs.org import risk as RISK
     RISK.his_own(p[2]); return "done: it is private on YouTube; nothing was deleted"
