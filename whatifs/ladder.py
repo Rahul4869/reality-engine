@@ -644,7 +644,7 @@ def first_comment(now=None):
     pub = sorted(((parse_iso(r.get("posted")), r) for r in rows() if r.get("yt_id") and not str(r.get("id") or "").startswith("BRK") and parse_iso(r.get("posted"))), key=lambda x: x[0])
     pub = [(t, r) for t, r in pub if t.strftime("%Y-%m") == mk]
     for k, (t, r) in enumerate(pub, 1):
-        if k % every or r["id"] in done or (now - t).total_seconds() > ASK_HOURS * 3600: continue
+        if k % every or r["id"] in done or (now - t).total_seconds() > ASK_HOURS * 3600 or not PUB.may_comment(r["yt_id"]): continue      # QUIET1: only under what the program opened itself
         got = ask_text(r["id"], [a.get("text") for a in asks])
         if not got: log(f"ladder: no fair either/or for Short {r['id']} (fewer than two open topics, or each pair too near the last asks): no comment", "INFO"); continue
         cid = PUB.yt_comment(r["yt_id"], got[0])
@@ -892,7 +892,7 @@ def own_comment(now=None):
     from whatifs import shown as SHOWN, names as NM, longlearn as LL
     for r, film in [(r, False) for r in rows()] + [(dict(f, posted=iso(t)), True) for f, t in SHOWN.long_films(now) if LL._mine(f.get("format"))]:      # a film joined of others asks nothing of its own
         t = parse_iso(r.get("posted")); sid = str(r.get("id") or "")
-        if not sid or not r.get("yt_id") or not t or sid in done or (now - t).total_seconds() > OWN_HOURS * 3600: continue
+        if not sid or not r.get("yt_id") or not t or sid in done or (now - t).total_seconds() > OWN_HOURS * 3600 or not PUB.may_comment(r["yt_id"]): continue      # QUIET1: only under what the program opened itself; asked before a word is made or a try counted
         deal = film and _deal(_rec_of(sid)); nxt = _coming(r, now) if film and not deal else {}
         link, word = ("", "") if film else _long_link(r, st, now); told = []
         if film: turn = turn_of_film(sid); invite_line(sid); state = _own_state()      # settled where its words were made (with_wish_ask), else here; K88: its invitation too, before the state is read again

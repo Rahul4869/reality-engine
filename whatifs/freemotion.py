@@ -15,9 +15,9 @@ LIMIT_MIN = 20                      # the longest a Short ever waits for its fre
 BUSY_S = 300                        # no machine by then: today's maker
 PROOF_USD, PROOF_MIN = 1.50, 40     # the proof's own stop, and its own time (the weights may have to be brought first)
 PROOF_FELT_USD = 0.95               # the stop of the felt film's proof: two scenes, one edit, one clip and one that goes on from it
-PROOF_STILLS = (("data/story/style/flow.jpg", "The woman with the long braid leans back and pulls the rope hard, the man in the long dark coat throws his head round. The camera stands still."),      # the machine gets the upright middle of it: these are the people who stand there
-                ("data/story/style/flow.jpg", "Wind blows along the quay, the man's red scarf and the woman's braid stir in it, the water behind them rises and falls. The camera moves slowly closer."),
-                ("data/story/style/flow.jpg", "The man in the long dark coat takes one step closer and looks aside; the woman holds the rope and raises her eyes to him. The camera moves slowly closer."))
+PROOF_STILLS = (("data/story/style/flow_until_2jan_0930.jpg", "The woman with the long braid leans back and pulls the rope hard, the man in the long dark coat throws his head round. The camera stands still."),      # the machine gets the upright middle of it: these are the people who stand there
+                ("data/story/style/flow_until_2jan_0930.jpg", "Wind blows along the quay, the man's red scarf and the woman's braid stir in it, the water behind them rises and falls. The camera moves slowly closer."),
+                ("data/story/style/flow_until_2jan_0930.jpg", "The man in the long dark coat takes one step closer and looks aside; the woman holds the rope and raises her eyes to him. The camera moves slowly closer."))
 
 
 def month(): return now_utc().strftime("%Y-%m")            # Modal's billing month is the calendar month in UTC
@@ -702,7 +702,7 @@ FELT_MOVE = "From the very first frame the storm hits him violently: his head je
 def proof_felt():
     """The felt film's machines once each, through the same road (`takes`), at most PROOF_FELT_USD inside the month's stop: two scenes, one edit of the first with our own man in it, a clip of that, and
     one that goes on from it. Pass = all five came home; it writes FREE_MOTION_PROOF and switches nothing on. The files are left in out/free_motion/."""
-    here = os.path.dirname(os.path.abspath(__file__)); out = os.path.join("out", "free_motion"); os.makedirs(out, exist_ok=True); ep = f"proof {iso()}"; own = os.path.join(here, "data", "story", "style", "flow.jpg")
+    here = os.path.dirname(os.path.abspath(__file__)); out = os.path.join("out", "free_motion"); os.makedirs(out, exist_ok=True); ep = f"proof {iso()}"; own = os.path.join(here, "data", "story", "style", "flow_until_2jan_0930.jpg")
     scene = lambda key, words: {"key": key, "make": "scene", "words": words + " A painted picture of an animated film, one man only, no lettering.", "refs": [], "seeds": 1, "w": 1152, "h": 2048}
     a = takes("scene", [scene("face", "Extreme close-up of a man's face, tilted, filling the frame, his eyes wide, his brows high, his jaw open, the cords of his neck tight, white frost on his brows, his hair flung one way by a snowstorm."),
                         scene("lake", "A tiny man stands alone on a vast frozen lake seen from high above, dark clear ice under him, a storm front of snow comes at him.")], ep, proof=True)

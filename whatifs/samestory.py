@@ -155,19 +155,13 @@ def keep(p, written):
 
 
 # ------------------------------------------------------------------ 3. where it acts
-def _given():
-    """The ideas whose story came told (the desk's own): their papers stand in the order the desk gave them."""
-    from whatifs import comicfilm as CF, storyshort as ST
-    return {str(r.get("id")) for r in ST.rows(CF.IDEA) if str(CF._js(r).get("told") or "").strip()}
+def _exempt(d): return bool(d.get("first") or d.get("told") or d.get("goes_on") or d.get("sister") or (d.get("plan") or {}).get("goes_on") or d.get("source") == "owner")
 
 
-def _exempt(d, given=()): return bool(d.get("first") or d.get("told") or str(d.get("idea") or "") in given or d.get("goes_on") or d.get("sister") or (d.get("plan") or {}).get("goes_on") or d.get("source") == "owner")
-
-
-def _order(items, shape_of, dict_of, last, given=()):
+def _order(items, shape_of, dict_of, last):
     """Those that are not alike first, in their own order; then the alike ones, the least alike first. None is dropped: production never stands still."""
     def key(it):
-        w = (0, 0) if _exempt(dict_of(it), given) else _weight(shape_of(it), last)
+        w = (0, 0) if _exempt(dict_of(it)) else _weight(shape_of(it), last)
         return (1, w) if w[0] else (0, (0, 0))
     return sorted(items, key=key)
 
@@ -175,7 +169,7 @@ def _order(items, shape_of, dict_of, last, given=()):
 def order_papers(papers):
     """The papers written ahead, in the order they may be filmed. Never raises."""
     if not on() or len(papers) < 2: return list(papers)
-    try: return _order(papers, lambda d: d.get("shape") or shape(d), lambda d: d, history(waiting=False), _given())
+    try: return _order(papers, lambda d: d.get("shape") or shape(d), lambda d: {k: v for k, v in d.items() if k != "told"}, history(waiting=False))      # 2 Jan 2027: a story the desk gave is set beside the films begun like any other
     except Exception as e: log(f"same story: the papers keep their order ({scrub(e)[:100]})", "WARN"); return list(papers)
 
 
@@ -215,11 +209,11 @@ def line(idea, spine, purse, book):
 def told_anew(idea, spine, told, purse, ask, book, lost=()):
     """A story told before its plot was read off it: told once more and its plot read again, both by the steps that book them ("telling", "spine"). (the story, its plot): the old pair where no new one
     can be had: no film is thrown away, nothing stops. A story that came told (its idea's "told") is its writer's and stands."""
-    from whatifs import comicwrite as CW, telling as TL
+    from whatifs import comicwrite as CW, storymix as MX, telling as TL
     order = "" if TL.ready(idea) else line(idea, spine, purse, book)
     if not order or book.has("same_no"): return told, spine      # same_no: the first pair went on at an earlier visit: it stands
     try:
-        new = book.get("same_telling", purse, lambda: TL.anew(idea, told, order, purse, ask))
+        new = MX.keep(book, purse, "same_telling", lambda box: TL.anew(idea, told, order, purse, ask, **({} if box is None else {"box": box})))
         if not new: return told, spine
         plot = CW.spine_step(dict(idea, told_now=new), purse, ask, book, lost, "anew", ())
         return new, plot

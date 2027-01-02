@@ -28,6 +28,7 @@ TITLE_ASK = """These titles of our story films break a rule, each for the reason
 # the forms a title may take, and how many of the last films may share one (the count is asked only while the cell TITLE_FORM_QUOTA_ON stands)
 FORM_SAID = {"what-if": "a what-if", "confession": "the teller's confession", "two beats": "two short beats", "number": "a number"}
 FILMS_COUNTED, SAME_FORM_MOST = 5, 2
+FORMS_SAID = ('"What If You ..."', 'the teller\'s confession "I ... You"', 'two short beats "X did this. Y answered."', "one with a number")      # as they are ordered (2 Jan 2027: the idea step too)
 MINE = frozenset("i i'm i've i'd i'll".split())
 TELLER = MINE | frozenset("me my mine we we're our us".split())
 NUMBERS = frozenset("two three four five six seven eight nine ten eleven twelve twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion".split())
@@ -55,6 +56,11 @@ def recent_forms(title=""):
             if form: out.append(form)
     except Exception as e: log(f"click rules: the last titles' forms could not be read ({scrub(e)[:100]})", "WARN"); return []
     return out[-(FILMS_COUNTED - 1):]
+
+
+def you_missing(title):
+    """Does nobody speak to YOU where a title of its form has to?"""
+    w = _words(title); return (title_form(title) not in ("two beats", "number") or bool(TELLER & set(w))) and not YOU & set(w)
 
 
 def _form_counted():
@@ -86,7 +92,7 @@ def title_faults(title, words="", taken=(), recent=None):
     """[why] of a long film's title ([] = it keeps the rules). words = the text on its covers; taken = the titles of films we made or posted; recent = the forms of the last films' titles (None = read from their rows)."""
     t = " ".join(str(title or "").split()); w = _words(t); F = []; form = title_form(t)
     if not form: F.append("it has none of the forms: 'What If You ...', the teller's 'I ... You', two short beats, or a number")
-    if (form not in ("two beats", "number") or TELLER & set(w)) and not YOU & set(w): F.append("it does not speak to YOU")
+    if you_missing(t): F.append("it does not speak to YOU")
     if form and _form_counted():
         last = (recent_forms(t) if recent is None else list(recent))[-(FILMS_COUNTED - 1):]
         if last.count(form) >= SAME_FORM_MOST: F.append(f"{last.count(form)} of the last {len(last)} films' titles are already {FORM_SAID[form]}: write it in another form")
@@ -473,7 +479,7 @@ COVER_TEMPLATES = {
 STYLES = tuple(COVER_TEMPLATES)
 NO_KIND_STYLE = "scale"      # a film without one of the thirteen kinds goes as a power film does (tellkind.takes_power_law)
 CHILD_SAFE = ("scale", "twist")      # the styles whose second person is not a main face: for a film whose only other person is a child
-PAINTED_KEEP = "Whoever of the drawing is shown keeps the same face, hair and clothes; clean dark ink lines, a muted painted world, one warm accent light. Large heavy letters, readable on a phone thumbnail, standing on no face. Every hand has five fingers. No logo, no signature."
+PAINTED_KEEP = "Whoever of the drawing is shown keeps the same face, hair and clothes; bold confident black outline, a muted world, one warm accent light. Large heavy letters, readable on a phone thumbnail, standing on no face. Every hand has five fingers. No logo, no signature."
 PAINTED_LOOK_SYSTEM = "You compare a drawing with the painted cover made from it. Answer with JSON only."
 PAINTED_LOOK_Q = """PAINTED COVER LOOK. Picture 1 is our stage drawing, picture 2 is the painted cover made from it, each as small as a phone shows it ({small}). The note's words are: {words}. Answer ONLY with this JSON: {"people": "yes or no: whoever of picture 1's people picture 2 shows has the same face and hair", "clothes": "yes or no: they keep the same clothes", "sides": "yes or no: {A} is not to the right of {B} in picture 2 (yes when only one of them is shown)", "words": "exactly the words you can read in picture 2, or empty", "only_words": "yes or no: no other writing anywhere in picture 2", "readable": "yes or no: the words are readable at {small}", "on_face": "yes or no: any of the words stands on a face", "corner": "yes or no: any of the words is in the bottom right corner, where YouTube lays its clock", "hands": "yes or no: every hand in picture 2 has five fingers", "feelings": "yes or no: one strong feeling is seen in picture 2 at one look", "child": "yes or no: a child is the main face of picture 2", "mark": "yes or no: a maker's mark or signature shows in picture 2"}"""
 
@@ -649,7 +655,7 @@ def painted_faults(drawn, painted, o, ep, aspect="16:9", said=None, look=None):
 
 
 def paint_cover(drawn, o, script, ep, out, aspect="16:9", budget=None, pays=None, done=None, keep=None, style=None):
-    """One painted cover over its drawing: bought through the sellers door (refs = the drawing), looked at once beside it and measured; a no gets one second try with the fault named while the film's budget of tries lasts. pays() is asked before each picture, keep(path) is called on a passing picture before done(). -> (the painted file or None, faults, tries). A seller that is away, a money stop that says no, or a second no: None, and the drawn cover goes."""
+    """One painted cover over its drawing: bought through the sellers door (refs = the drawing), looked at once beside it and measured; a no gets one second try with the fault named while the film's budget of tries lasts. pays() is asked before each picture, keep(path) is called on a passing picture before done(). -> (the painted file or None, faults, tries). A seller that is away, a money stop that says no, or a second no: None, and a picture of the film goes (covers)."""
     from whatifs import sellers as SL
     aspect = aspect if aspect in PAINTED_KINDS else "16:9"; budget = [1] if budget is None else budget
     faults, tries = [], 0
@@ -710,7 +716,12 @@ def covers(p, script, wd, n=2, run=None, aspect="16:9", pays=None, done=None, ke
             if got:
                 try: Image.open(got).convert("RGB").save(f, quality=93)
                 except Exception as e: feat.update(painted=False); log(f"comic film {p['id']}: its painted cover {key} could not be kept as the cover ({scrub(e)[:120]})", "WARN", p["id"])
-            elif pfaults: log(f"comic film {p['id']}: cover {key} stays drawn, painted over it failed: " + "; ".join(w for _, w in pfaults), "WARN", p["id"])
+            elif pfaults: log(f"comic film {p['id']}: cover {key} was not painted: " + "; ".join(w for _, w in pfaults), "WARN", p["id"])
+        if painted_on() and not feat["painted"]:      # 47: no drawn stand-in; the film's best picture without letters
+            try:
+                from whatifs import comicfilm as CF
+                CF.plain_cover(script, wd, k, f); feat["still"] = True
+            except Exception as e: log(f"comic film {p['id']}: no picture of the film could be taken for cover {key}, the drawing stays ({scrub(e)[:120]})", "WARN", p["id"])
         if styles.get(key): feat["style"] = styles[key]
         feats[key] = feat
         if faults: log(f"comic film {p['id']}: cover {key} is not wholly by the rules: " + "; ".join(w for _, w in faults), "WARN", p["id"])
@@ -821,13 +832,13 @@ def _both_covers(fid):
 
 
 def _thumb_links(fid):
-    """The film's two thumbnails as links he can open (private files in his Drive, put there when a card needs them; the kept copies lie in one archive); None when they could not be put."""
+    """The film's thumbnails (two, or three when a third differs) as links he can open (private files in his Drive, put there when a card needs them; the kept copies lie in one archive); None when they could not be put."""
     from whatifs import publish as PUB
     try:
         wd = _covers(fid)
-        return ["https://drive.google.com/file/d/%s/view" % PUB.drive_upload(os.path.join(wd, f"cover{n}.jpg"), f"{fid}_thumbnail_{n}.jpg")[0] for n in (1, 2)]
+        return ["https://drive.google.com/file/d/%s/view" % PUB.drive_upload(os.path.join(wd, f"cover{n}.jpg"), f"{fid}_thumbnail_{n}.jpg")[0] for n in (1, 2, 3) if n < 3 or os.path.isfile(os.path.join(wd, f"cover{n}.jpg"))]
     except Exception as x:
-        log(f"long film {fid}: its two thumbnails could not be put into the Drive for the card: {scrub(x)[:120]}", "WARN", fid)
+        log(f"long film {fid}: its thumbnails could not be put into the Drive for the card: {scrub(x)[:120]}", "WARN", fid)
 
 
 TITLES_HEAD = "To test titles too, choose title and thumbnail there and add these beside the film's own title:"
@@ -857,8 +868,8 @@ def _test_card(fid, vid, now):
     if any(r.get("dedupe_key") == f"ab_ready|{fid}" for r in store().rows("Owner_Actions")) or _test_offered(fid) or not _both_covers(fid): return
     links = _thumb_links(fid)
     if not links: return
-    NT.send("ab_ready", f"Optional, about one minute: YouTube can show both thumbnails of '{_title(fid)}' to viewers and keep the one they watch more: https://studio.youtube.com/video/{vid}/edit , then A/B Testing (Chrome with Desktop site, or a computer). "
-            f"The two thumbnails: {links[0]} and {links[1]} . " + (f"\n{more}" if (more := titles_lines(fid)) else "") +
+    NT.send("ab_ready", f"Optional, about one minute: YouTube can show the thumbnails of '{_title(fid)}' to viewers and keep the one they watch more: https://studio.youtube.com/video/{vid}/edit , then A/B Testing (Chrome with Desktop site, or a computer). "
+            f"The thumbnails: {' and '.join(links)} . " + (f"\n{more}" if (more := titles_lines(fid)) else "") +
             "Tap 'I started it', else the pipeline may change the thumbnail later and that ends YouTube's test. Doing nothing is fine.",
             [("I started it", f"NATIVETEST {fid}"), ("Leave it", "OK")], episode=fid, dedupe_key=f"ab_ready|{fid}")
     note(fid, now, test_told=iso(now))
@@ -893,7 +904,8 @@ def after_posting(now=None):
     """Once a day: each posted comic film's cover is judged by YouTube's own numbers and changed at most once (and back once). -> [(film, what)]."""
     from whatifs import lifetime as LIFE, publish as PUB, reach as RCH
     from whatifs import ypp as YPP
-    if not on() or YPP.in_review(now): return []      # 1 Jan 2027: no cover is changed while YouTube may be reading the channel
+    from whatifs import handback as HB
+    if not on() or YPP.in_review(now) or HB.hands_off(): return []      # 1 Jan 2027: no cover is changed while YouTube may be reading the channel; QUIET1: nor ever once it is posted
     now = now or now_utc(); done = []
     for fid, d in list(_rows()):
         vid, swap = d.get("vid"), d.get("swap") or {}

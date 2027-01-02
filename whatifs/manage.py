@@ -95,6 +95,24 @@ def _note(e, add):
     n = str(e.get("notes") or "")
     return (n + " | " + add).strip(" |")[:400] if add not in n else n
 
+def _kill_sent(e):
+    """His KILL at YouTube: is the film private now? If not he is told here, whichever step asked. On a posted film it is tried once: the cell then says "KILL tried <hour>" and only YouTube's answer is read from there on; KILL typed anew is a new one.
+    A film that is not public yet is asked again at every run, as ever."""
+    vid, ep_ = e["yt_id"], e["episode_id"]; name = e.get("title") or ep_
+    if "TRIED" in str(e.get("kill")).upper():
+        try: return PUB.hidden(vid)
+        except Exception as x: log(f"{ep_}: YouTube could not be asked whether his KILL is done ({scrub(x)[:120]})", "WARN", ep_); return False
+    try: ok, shut, again = PUB.take_down(vid, "KILL")
+    except Exception as x: ok, shut, again = False, "", True; log(f"{ep_}: his KILL could not make it private ({scrub(x)[:120]})", "WARN", ep_)
+    if ok is not False: return True      # False = YouTube refused, or (shut) our own door left it alone
+    if not again:
+        try: store().update("Episodes", "episode_id", ep_, {"kill": f"KILL tried {iso()}"})
+        except Exception as x: log(f"{ep_}: that his KILL was tried was not written down ({scrub(x)[:120]})", "WARN", ep_)
+    NT.send("uploads_private", f"{name}: your KILL changed nothing. {shut}" if shut else f"{name}: your KILL did NOT work - YouTube did not accept the change, so the video is still scheduled or public. "
+            f"Set it to Private in YouTube Studio: https://studio.youtube.com/video/{vid}/edit ({'the KILL is tried again at the next run' if again else 'it was tried once; type KILL anew for one more try'})", episode=ep_,
+            dedupe_key=f"uploads_private|kill|{ep_}")
+    return False
+
 def kill_check():
     """Owner typed KILL: the video goes private and is never released. Runs even while paused. v12 B-OWNER (PART F, CF-7 (b)): KILLED only when YouTube
     agreed - a refusal raises the alarm and his KILL stays for the next run; a video YouTube kept on its schedule (CF-1b's open hold) is reached whatever its status."""
@@ -103,13 +121,7 @@ def kill_check():
     for e in st.rows("Episodes"):
         if (e.get("status") in ("SCHEDULED", "HELD", "UPLOADED") or e.get("episode_id") in kept) and str(e.get("kill", "")).upper().startswith("KILL") and e.get("yt_id"):
             ep_ = e["episode_id"]
-            try: ok = PUB.yt_set_privacy(e["yt_id"], "private") is not False      # False or a raise = YouTube refused
-            except Exception as x: ok = False; log(f"{ep_}: his KILL could not make it private ({scrub(x)[:120]})", "WARN", ep_)
-            if not ok:
-                NT.send("uploads_private", f"{e.get('title') or ep_}: your KILL did NOT work - YouTube did not accept the change, so the video is still scheduled or public. "
-                        f"Set it to Private in YouTube Studio: https://studio.youtube.com/video/{e['yt_id']}/edit (the KILL is tried again at the next run)", episode=ep_,
-                        dedupe_key=f"uploads_private|kill|{ep_}")
-                continue
+            if not _kill_sent(e): continue
             st.update("Episodes", "episode_id", ep_, {"status": "KILLED", "updated": iso()})
             log(f"{e['episode_id']} killed by owner before release")
             for r in NT.open_rows():
@@ -969,7 +981,8 @@ def release(ep_id, which="release1"):
     st = store(); e = next(x for x in st.rows("Episodes") if x["episode_id"] == ep_id)
     if e.get("status") != "SCHEDULED": log(f"{which} skipped: status is {e.get('status')} (already done or closed)"); return
     if S("KILL_CHECK", bool) and str(e.get("kill", "")).upper().startswith("KILL"):
-        PUB.yt_set_privacy(e["yt_id"], "private"); st.update("Episodes", "episode_id", ep_id, {"status": "KILLED", "updated": iso()}); log("killed by owner"); return
+        if not _kill_sent(e): return      # never said as done when nothing was sent: he is told to do it in Studio
+        st.update("Episodes", "episode_id", ep_id, {"status": "KILLED", "updated": iso()}); log("killed by owner"); return
     try: seen = PUB.yt_status(e["yt_id"])
     except Exception as x:                                       # JOB 19 (12, desk 8): YouTube's answer unreadable (an HTML error page) - the release waits, the tick goes on
         log(f"{which}: YouTube's answer about the video could not be read ({type(x).__name__}) - waiting", "WARN"); return
@@ -1991,7 +2004,6 @@ def stage1_form_d(st):
     return ["SHORT_SHARE_" + k for k in STAGE1_SHARES]
 
 UPDATE1_CELLS = ("SMALL_WATCH_ON", "SMALL_WATCH_LIST")      # UPDATE 1 U2: the watch's switch and list, put on his Sheet as rows of their own
-UPDATE1_LAB_LEFT = "what if"                                  # UPDATE 1 U3: OUTLIER_LAB_QUERY's old default (the lab is ended; its search moves only while the cell holds this)
 UPDATE1_FLIPS = (("OUTLIER_LAB_QUERY", ("what if",)), ("SHORT_BED_UNDER_DB", ("14", "14.0")), ("SHORT_VOICE_BY_S", ("1.0", "1")))      # UPDATE 1 U3, U13, U16: moved only while left at the old default
 
 
@@ -2506,7 +2518,7 @@ def pkg_rescue(now=None):
     Packager's runner-up (2nd title + the B thumbnail made with the video). No history, a missing runner-up or an unreadable count = no swap, never a guess.
     Results go to the Episodes 'pkg_check' cell and, for a swap, to Lessons (private), so the Packager learns which promise failed."""
     if not S("PKG_RESCUE_ON", bool): return []
-    from whatifs import ypp as YPPR
+    from whatifs import ypp as YPPR, handback as HB
     st = store(); eps = st.rows("Episodes"); now = now or now_utc(); done = []
     if eps and "pkg_check" not in eps[0]: log("packaging rescue waits: the Sheet does not have the v8.5 columns yet (the daily learning job adds them by itself)", "WARN"); return []
     hrs = S("PKG_RESCUE_HOURS", float); doors = S("ANTI_MYTH_ON", bool)
@@ -2534,7 +2546,7 @@ def pkg_rescue(now=None):
             if ratio >= S("PKG_RESCUE_RATIO", float): rec["action"] = "kept: on pace"
             elif S("PKG_DIP_GUARD_ON", bool) and len(recent) == 3 and all(p < S("PKG_RESCUE_RATIO", float) * med for p in recent):
                 rec["action"] = "kept: channel-wide dip (the last 3 videos were all behind too), not a packaging problem"
-            elif paused() or YPPR.in_review(now): continue         # (1 Jan 2027: nor while YouTube may be reading the channel) 24 Dec 2026: nothing on YouTube is changed in a pause, and the one check is not used up: asked again tomorrow, inside its window
+            elif paused() or YPPR.in_review(now) or HB.hands_off(): continue         # (1 Jan 2027: nor while YouTube may be reading the channel) 24 Dec 2026: nothing on YouTube is changed in a pause, and the one check is not used up: asked again tomorrow, inside its window
             else: rec["action"] = _swap(st, e, rec)
         allhist.append((pace, src, rec["age_h"]))
         st.update("Episodes", "episode_id", e["episode_id"], {"pkg_check": rec, "updated": iso()}); done.append((e["episode_id"], rec["action"]))
@@ -2566,8 +2578,8 @@ def _judge_swaps(st, now):
         hrs = (now - t).total_seconds() / 3600; after = max(0.0, (v - float(rec.get("views") or 0)) / max(1.0, hrs))
         rec["after"] = {"views": v, "pace": round(after, 3), "hours": round(hrs, 1), "verdict": "helped" if after > float(rec.get("pace") or 0) else "unclear"}
         if S("ANTI_MYTH_ON", bool) and rec["after"]["verdict"] == "unclear" and rec.get("var") == "title" and "second" not in rec:      # v12 V4b step 2: THE SECOND MOVE, once
-            from whatifs import packaging as PK, ypp as YPPR
-            if paused() or YPPR.in_review(now): continue           # ... nor a picture: judged after the pause
+            from whatifs import packaging as PK, ypp as YPPR, handback as HB
+            if paused() or YPPR.in_review(now) or HB.hands_off(): continue           # ... nor a picture: judged after the pause
             ok, _why = PK.may_edit(e, now); thumb_b = _runner_up(e)[1] if ok else None
             if thumb_b and PUB.yt_thumbnail(e["yt_id"], thumb_b): rec["second"] = {"var": "thumbnail", "at": iso(now)}
             else: log(f"{e['episode_id']}: the new title's effect is unclear and the second move (its runner-up thumbnail) is not made: "      # JOINB J8 (D-e): one plain line, never a silent skip

@@ -65,9 +65,8 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
   - `RUNTIME_HARD_MAX_SEC`: the ceiling the code enforces is RUNTIME_MAX_SEC (sampler and governor).
   - `PKG_VARIANT_C_IMAGE`: the third packaging pair never gets an image of its own.
   - `PREMISE_BENCH_MAIL_MONTH`: no code writes or reads this bookkeeping cell.
-- Every Sheet tab must be used by code and every function of `whatifs/` must be called by production code. 1 tabs and 1 functions are not (built but never wired); both lists may only shrink and a new one fails the same three guards:
+- Every Sheet tab must be used by code and every function of `whatifs/` must be called by production code. 1 tabs and 0 functions are not (built but never wired); both lists may only shrink and a new one fails the same three guards:
   - `Repairs`: no code writes or reads it: the repair robot counts its repairs from the pull requests on GitHub.
-  - `whatifs/models.py:aligned_effort`: never called (see UNREAD_SETTINGS, CACHE_ALIGN_EFFORT).
 - A short video reaches a platform only through Publishing's own run (`whatifs/release.py`: one master file, three native uploads, a receipt for every row). No older door is left.
 
 ## 5. Contract checks (`whatifs/contract.py` FEATURES)
@@ -454,7 +453,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Owner_Desk | 16 | n, ts, sha, verbatim, verdict, how ... |  |
 | HD_Wait | 10 | vid, kind, uploaded, cap_min, ai, state ... |  |
 | Text_Batches | 9 | ts, key, batch_id, episode_id, role, family ... |  |
-| Upload_Hashes | 6 | ts, yt_id, kind, file_sha, script_sha, public_at |  |
+| Upload_Hashes | 7 | ts, yt_id, kind, file_sha, script_sha, public_at ... |  |
 | Appetite_Plans | 12 | ts, ep, role, yt_id, plan, sha ... |  |
 | Appetite | 10 | ts, ep, yt_id, h, views, likes ... |  |
 | Contests | 7 | ts, card, video_key, n, k, won ... |  |
@@ -469,6 +468,8 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | module | purpose |
 |---|---|
 | whatifs/__init__.py | Reality Engine: the automated pipeline behind one YouTube channel (its name: the cell CHANNEL_NAME). |
+| whatifs/acting.py | Painted people who really ACT (2 Jan 2027). |
+| whatifs/actpage.py | Painted people who move. |
 | whatifs/allin.py | His one tap "Set Rs 20,000 a month" (T27 of job 26, his items 795, 826-830): one card, one tap of his on the dashboard writes six cells, and after it no month's cap is above its figure. JOB 34A A1 (the desk, 19 Dec 2026; his item 830: "his ONE tap"): there is no second tap - the Claude credit's floor and month cover are written by this one tap while the credit's lane is open, and no cover is held out of a month's cap. |
 | whatifs/anim.py | Animation director: places the animated (Kling) scenes of a long video at the retention cliffs and writes their motion prompts. |
 | whatifs/art.py | Thumbnails and reel covers: premium key art, cinematic grade, bold type, phone-size readability check, brand mark. |
@@ -487,6 +488,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/breath.py | THE BREATH (T1, 29 Dec 2026): a passage is one take and is laid as one piece, only its silence is touched, and the shots take their length from it. |
 | whatifs/builds.py | Owner builds and repairs through Claude Code in GitHub Actions (claude-build workflow) and the Merge / Reject / auto-merge rules. |
 | whatifs/buyer.py | v12 B10 step 12 (d): `cli setup --ask` - the settings a buyer must give, asked one by one (whatifs/org/seed/buyer.json). |
+| whatifs/calls.py | WHO CALLS IN A STORY CALLS IN WORDS (2 January 2027): where the story has somebody shout to be heard, the film holds the call itself, in the caller's own voice, in the gap after the narrator's sentence, and his painted mouth moves on it. |
 | whatifs/caretaker.py | Keeps the channel safe and the owner informed without noise (policy rescue and related watch duties). |
 | whatifs/carousel.py | Instagram 'Case Files' carousel per long episode: six slides from the episode's own stills and show plan. |
 | whatifs/cast.py | The Cast tab: recurring experts and rotating guests, no-repeat guest rotation, and the cast brief for the writer. |
@@ -550,6 +552,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/families.py | A maker's model families by what they are: a new name is a candidate by its price, by what its maker says it reads and by its place on the maker's page. |
 | whatifs/feeling.py | The dead-film floor: does a stranger, sound off, see something done to a body that grows worse; its bars, its set and its exam, not run. |
 | whatifs/filefix.py | Free checks and mends of a finished film or Short by code: edge strips, a flash at a cut, stream headers, the loop's end. |
+| whatifs/filmfacts.py | THE FACTS OF A FILM (2 Jan 2027, his 2001 and 2002). |
 | whatifs/filmjudge.py | The film judge: the code half and the model half of one judge of a finished Short, and the run that proves it on named top Shorts. |
 | whatifs/filmlaws.py | THE TEN LAWS OF A FILM'S PAPER (26 Dec 2026): faults(paper, kind) says what a paper breaks, one plain sentence each. |
 | whatifs/filmmodels.py | Every paid model a story film cannot be made without, and what the pipeline does the day its maker ends one. |
@@ -570,7 +573,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/governor.py | The money governor: hard monthly cap with a pre-flight gate, per-episode estimates, the extras guard and the breakout fund. |
 | whatifs/greatdeeds.py | Three deeds our own movement draws over a painting (1 January 2027): the thing the voice names changes (a number, a level, the hand of a clock), a force runs round somebody or along a way, and a great thing leaves the picture or comes into it, with the ground behind it filled. |
 | whatifs/growth.py | The click-through and retention layer of the learning loop: routed lessons, title choice, cold-open and retention rules (no model calls). |
-| whatifs/handback.py | The way back to uploading by program: while the cell POST_BY_HAND_ON is TRUE a person puts each film up; this finds out by itself, from YouTube's views from the Shorts feed, when the pipeline may upload them again; the long films' cell LONG_BY_HAND is read and given back by the same rule. |
+| whatifs/handback.py | The way back to uploading by program, in three steps per kind (Shorts and long films apart), at the latest HAND_DAYS_MOST days after a person began to post by hand, and back to a person when reach drops or YouTube strikes, refuses or removes a film. |
 | whatifs/handfilm.py | A long film a person made and put on YouTube by hand, entered in the pipeline's own memory: it is followed, linked, learned from and goes on in a second part like every other film of ours. |
 | whatifs/hdgate.py | The HD gate (Publishing, D9): an upload that would go public at once goes up private, and code makes it public when YouTube shows it processed and in HD, or at its cap - never past a policy read that failed; a long video's public time is moved in steps while YouTube does not show it in HD, and his window is one card on its day. |
 | whatifs/headseen.py | headseen.py - where our own people have their faces in a painted moving picture. |
@@ -581,6 +584,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/hours.py | Hours engine: more watch hours without new videos (localised titles and descriptions, and related helpers). |
 | whatifs/ideaproof.py | The judge of ideas proves itself: the topic gate's hits, flops and refused lines, asked blind once for each model and wording, for Rs 15 at most; under the line a stronger model judges. |
 | whatifs/immersion.py | First-person immersion: the Immersion Director maps the script to a viewer-inside-the-scene vantage, sensation and camera effects. |
+| whatifs/inkpage.py | A page of eight painted drawings of one person on one flat ground (2 Jan 2027). |
 | whatifs/inserts.py | The drawn moment of a form-D Short: one distance its sentence says, painted by code on the scene's own bought picture ("1 MILE"). Ships off (SHORT_INSERT_ON). |
 | whatifs/insights.py | Flag-gated learning and community extras (retention map and others), each fail-safe and bounded. |
 | whatifs/joinfilm.py | THE JOINED FILM: each time twelve finished story Shorts stand that are in no joined film yet, one wide long film of them, made by code, best first, with an opening, links, chapters, an ending, title and thumbnail of its own. |
@@ -653,7 +657,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/paintplan.py | FROM A FINISHED SCRIPT TO PAINTINGS AND SHOTS: painter sheets, painted shots and one plan a shot, all written by code and the shot writer's model, buying and drawing nothing. |
 | whatifs/paintseat.py | SEATING A BEING IN ITS PLACE: the place's light and rim on the figure, and a soft ground shadow or water entry with moving mirror and foam where it stands. |
 | whatifs/paintshot.py | ONE SMALL LIBRARY FOR EVERY PAINTED SHOT: place, living, poses and the pieces of the sky, all by the second t, joined to one plan. |
-| whatifs/papermend.py | THE MEND OF A WRITTEN PAPER (1 Jan 2027): picture orders, and words with their speaker and place, laid by the desk on tab Stories replace the written ones before a film's voices are ordered; asks no model, costs nothing, stops no film. |
+| whatifs/papermend.py | THE MEND OF A WRITTEN PAPER (1 Jan 2027): picture orders, words with their speaker and place, and who calls in it, laid by the desk on tab Stories replace the written ones before a film's voices are ordered; asks no model, costs nothing, stops no film. |
 | whatifs/path.py | The camera path (Visual Production, D6): one place per act seen from where the viewer stands, one direction of travel inside an act, no picture of another act. |
 | whatifs/phonesound.py | THE GREAT BLOW ON A PHONE: a great blow that a phone speaker would not play gets a body it can play. |
 | whatifs/pilots.py | Pilot Shorts' measurement: `measure` scores the rows of tab Pilots that were posted before; no pilot Short is made any more. |
@@ -661,6 +665,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/playbook.py | The research-based rulebook: weekly proposed practices, vetted by code (source, evidence label) and trialled on half the episodes. |
 | whatifs/poses.py | A DEED IN PAINTED POSES: one being goes from pose to pose as drawn figures do: wind-up, stretch, an ink smear, a landing with weight, loose parts later. |
 | whatifs/postlist.py | THE POST LIST: one strict list for every post of ours, read before its hour and again 2, 24 and 72 hours after it is public; what the code can make is made, what it cannot is named. |
+| whatifs/postpage.py | The owner's part of putting a video on YouTube, in one place: which video waits for him, what the page's "Post this" shows of it (the snapshot's key `post`) and the words his message carries. |
 | whatifs/preflight.py | Free health checks before any paid step; a red critical check stops the run before money is spent. |
 | whatifs/premise.py | Premise quality: the generated premise bank, scoring and the Premise_Bench that ships the best premise; the judges and the makers of ideas work to rules measured on 15 Dec 2026 (prompts.IDEA_EVIDENCE: 465 Shorts of 40 channels, winners against the same channels' low performers). |
 | whatifs/preprod.py | Pre-production: the writers' room for a future slot runs early through the Message Batches API and saves an approved draft. |
@@ -678,6 +683,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/realbill.py | The real bill: on day 3 the month before's Cost_Log is laid beside a seller's own meter, and its plan factor is kept in a cell. |
 | whatifs/realprice.py | The pipeline corrects its own prices from the real bills (the Cost_Log rows of the real calls). |
 | whatifs/recipes.py | Our own movement: the reader names places and a recipe in a finished painting, this code makes its shots (ownmove.planned). |
+| whatifs/reelclose.py | THE REELS' CLOSING LINES (2 January 2027): one more piece of the film's own voice sitting speaks the line that closes each planned reel where it stands alone; the Short cut from that reel ends on it. |
 | whatifs/release.py | The release sheet (Publishing, D9): every setting of every platform as data - who sets it, what it must be, how it is proven - one master file sent natively to YouTube Shorts, Instagram Reels and Facebook Reels, and a receipt for every row read back from the platform. |
 | whatifs/remake.py | A film a judge refuses is made again, once: cut again from what is paid, or its topic told once more with the reason. |
 | whatifs/render.py | The renderer: segments (parallax stills, crops, clips, graphics, particles) piped into FFmpeg, frame-accurate against the narration clock, with score and effects. |
@@ -760,6 +766,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/storylift.py | THE STORY ROAD, the lifted things of a shot: cut out of an earlier picture, laid on this one, each coming in from its side and moving its own way. |
 | whatifs/storymarks.py | The story road: the finished film marked phrase by phrase from its own stills, as a note: has every phrase its picture, is it concrete, where does one smile; it holds nothing and orders nothing. |
 | whatifs/storymask.py | THE STORY ROAD, a figure or a thing cut out of one of the film's own pictures, clean enough to lie on another of them. |
+| whatifs/storymix.py | THE MIX (2 January 2027, his 1986): what each story is made of, chosen before its first line beside our last films, and its reels planned with it. |
 | whatifs/storypics.py | THE STORY ROAD, its people, pictures and clips: every person a real clip, every picture and clip asked for hands, ears, arms and faces, made again or held. |
 | whatifs/storypiece.py | THE STORY ROAD, the loose pieces a shot is laid together from: which pictures are ordered and in which words, how they are cut from their flat ground, what is looked at, and where each piece stands. |
 | whatifs/storyplace.py | THE STORY ROAD, where the two kinds of words of a film stand on its picture: the opening's large ones and the small line of its search words. |

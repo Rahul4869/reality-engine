@@ -332,7 +332,6 @@ POV_ANCHORS = ((r"helmet|astronaut|space|orbit|planet|moon|saturn|ring", "the ri
                (r"fire|lava|volcan|heat|burn", "heat shimmer and your hands shielding your face"), (r"water|ocean|flood|wave|rain", "water droplets on the lens"),
                (r"car|road|drive|street|city", "a windshield edge and dashboard"), (r"hair|skin|body|hand|bone", "your own hands in the lower frame"))
 POV_ANCHOR_DEFAULT = "your own hands in the lower frame"
-VANTAGES = ("eyes", "object", "hands", "helmet", "vehicle", "ground")
 # Delivery curve vocabulary the writer may put in {braces} after the tags. Never spoken. Gemini acts all of it; Kokoro uses the pace words only.
 CURVE_WORDS = {"slow": "speaking slowly", "fast": "speaking quickly", "low": "low pitch", "high": "higher pitch", "soft": "soft, quiet", "loud": "louder, projecting",
                "whisper": "whispering", "hushed": "hushed, close to the mic", "rising": "energy rising through the line", "falling": "energy falling away",
@@ -343,5 +342,3 @@ TAG_STYLE = {"calm": ("calm, unhurried", ""), "tension": ("tense, low and urgent
              "aside": ("wry, lighter aside", ""), "callback": ("knowing, warm callback", ""), "close": ("hushed, intimate, close to the mic", ""),
              "wow": ("bright, amazed", ""), "gasp": ("shocked", "<gasp>"), "awe": ("awed, breathy and slow", "<breath>"), "laugh": ("laughing", "<laugh>"),
              "doubt": ("doubtful, sceptical", ""), "patient": ("patient, reassuring", ""), "none": ("", "")}
-# The impact recipe (sound + camera locked together): rumble+riser -> 1-2 beats of near-silence -> boom + sub drop -> ringing + muffled heartbeat/breath -> recovery.
-IMPACT_RECIPE = (("rumble_riser", -3.0, 3.0), ("near_silence", 0.0, 0.0), ("boom_sub", 0.0, 2.2), ("ring_heartbeat", 0.15, 4.0), ("recovery", 4.0, 3.0))

@@ -7,13 +7,16 @@ from whatifs.core import S
 
 # ------------------------------------------------------------------ THE ONE LOOK (2 January 2027): how everybody is drawn, in every kind of film, on every page, cover and check. Whoever needs it reads it here (flowplan, loudcover, paintbuy, paintplan, lookfirst, newpainter).
 # The words are those of a page that was painted right at the first try: grown-up people with a jaw, a nose and small eyes, a muted painted world. Round heads with dots for eyes, a coloured rim light and colours at full strength were childish.
-EYES = "small, narrow, natural grown-up eyes with dark irises"
-DRAWN = "clean dark ink line, painted colour and light, real grown-up proportions, the head about one seventh of the height"
-WORLD = "a muted painted world in the colours of its place, deep shadows, one warm accent light"
-LOOK = (f"A grown-up 2D animated adventure drama, all drawn by one hand: {DRAWN}, with a neck, shoulders, long legs and real hands with five fingers. Faces with a clear jaw, ears and a nose made of one short ink line with a small shadow, "
-        f"stubble or beard where named, thick brows that do the acting. Eyes: {EYES}, drawn in exactly the same way for everybody, women too; never big, round, shining or anime. Nobody is round-headed, big-headed, cute or childlike; only the very young have the proportions of their age; "
-        f"whoever is no human keeps its own shape. {WORLD[0].upper() + WORLD[1:]}; a real place with depth; every face can be read, at night too.")
-LOOK_LOVE = LOOK.replace(EYES, EYES + " under heavy lids for the two who love")      # no word of has_child stands in it: a sheet carries it, and would count as one with a child (then nobody on it is ordered attractive)
+EYES = "eyes of natural size with visible whites"
+DRAWN = "bold confident black outline, thinner lines inside, angular clear jaws, real shoulders, seven heads tall, flat muted colours with one hard-edged shadow shape"
+WORLD = "The place behind is painted richer and darker than the people, in the muted colours of its place, with deep shadows and one warm accent light; one strong colour belongs to the hero"
+# 2 January 2027, the owner on a large painted face: "ultra realistic". A large face is drawn by the same few lines as a whole body: PERSON is the one text of it, on the people's pages, the scenes, the large faces and the pages of whoever acts.
+# The words are those of the picture test of that morning: an inked graphic novel holds men of 18 to 34; a soft painted face is uncanny, and a dot-eyed one is a children's film.
+PERSON = ("Inked graphic novel for grown-ups: bold confident black outline, thinner lines inside, angular clear jaws, real shoulders, seven heads tall. " + EYES[0].upper() + EYES[1:] + ", strong brows; brows and mouth carry the feeling and read on a phone. Flat muted colours with one hard-edged shadow shape; folds of clothes drawn in ink. "
+          "Never a photographic face: no skin texture, no pores, no single hairs, no soft skin light. Every face, near or far, is drawn in this same hand.")
+LOOK = (f"{PERSON} The same eyes for everybody, women too, never big, round or anime; real hands with five fingers. Nobody is round-headed, big-headed, cute or childlike; only the very young have the proportions of their age; whoever is no human keeps its own shape. "
+        f"{WORLD}. A real place with depth; every face can be read, at night too.")
+LOOK_LOVE = LOOK.replace(EYES[1:], EYES[1:] + " under heavy lids for the two who love")      # no word of has_child stands in it: a sheet carries it, and would count as one with a child (then nobody on it is ordered attractive)
 
 FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "crafts", "KINDS.md")
 MARKS = {"WISH": "confident, dry, mischievous", "DANGER": "confident, steady, urgent", "LOVE": "confident, light, gently amused", "MYSTERY": "confident, curious, intrigued", "NATURE": "confident, dry, full of wonder", "ESCAPE": "confident, quick, conspiratorial", "DETECTIVE": "confident, sharp, knowing",
@@ -144,7 +147,8 @@ def note(d):
     if not k: return ""
     lines = blocks().get(k) or f"{ANY}\n{_own_said(k)}"      # a kind of its own has no viewer of its own: the channel's
     if own := viewer(d).removeprefix("THE VIEWER YOU ARE. "): lines = lines.replace(own, f"{own} {MOST_OFTEN}", 1)
-    return f"THIS FILM'S KIND: {k}. Everything serves its one viewer.\n{lines}"
+    from whatifs import storymix as MX
+    return f"THIS FILM'S KIND: {k}. Everything serves its one viewer.\n{lines}" + (f"\n{mx}" if (mx := MX.note(d)) else "")
 
 def viewer(d):
     """Who reads or judges this film: its own viewer; "" without a kind."""
@@ -233,7 +237,8 @@ def line(d, word):
 
 def craft(d, word):
     """What one craft's own question gets of the kind, as keywords: {} without one."""
-    said = line(d, word); return {"kind": f" This is a film of the kind {of(d)}; its {word}: {said}"} if said else {}
+    from whatifs import storymix as MX
+    said = line(d, word); return {"kind": f" This is a film of the kind {of(d)}; its {word}: {said}" + (f" And {mx}." if (mx := MX.feeling(d)) else "")} if said else {}
 
 MOOD = {"POWER": "EPIC", "WISH": "PLAYFUL", "DANGER": "EPIC", "LOVE": "TENDER", "MYSTERY": "MYSTERY", "NATURE": "EPIC", "ESCAPE": "MYSTERY", "DETECTIVE": "MYSTERY", "TIME": "MYSTERY", "MIND": "MYSTERY", "THRONE": "EPIC", "RISE": "PLAYFUL", "UNCANNY": "MYSTERY"}      # the music a kind leans to where a part's own faces and deeds leave it nearly open (score.py)
 
@@ -285,7 +290,8 @@ def eye(names=(), each=True):
 def on_sheets(sheets, paper):
     """Every painter's sheet of a film of a kind carries the kind's light, and of a love story whom the eye must see as grown-ups. A film without a kind: as it was."""
     from whatifs import flowplan as FP
-    light = line(paper, "LIGHT")
+    from whatifs import storymix as MX
+    light = line(paper, "LIGHT"); mx = MX.feeling(paper); light = f"{light.rstrip(' .')}. And {mx}." if light and mx else light
     for s in sheets or []:
         if not isinstance(s, dict) or not of(paper): continue
         if light: s["film_light"] = " ".join(x for x in (light, HARD.get(of(paper))) if x)

@@ -27,7 +27,7 @@ SECOND_BY_S = 2.0                      # a second person or creature is in the p
 AGAIN_VIEWS = 1500                     # the first scene of a film passed: a second one may be cut early (lifetime.STEP_PASSED)
 LEARN_MIN, LEARN_SIDE, FREE_EVERY = 6, 3, 4      # shown scene Shorts before the choice leans, Shorts a side a lean needs, every fourth pick stays free
 TURN_N, TURN_MAX_S = 5, 32.0                     # five shown and none passed: the next five cut the other way, the consequence way at most so many seconds
-FIRST_AFTER_D, SECOND_AFTER_D, THIRD_AFTER_D = 0, 2, 4   # posting schedule after the long film goes public (1 Jan 2027, before: 1, 3, 5): the first on its own day, LONG_SHORT_GAP_H hours after it at the earliest (release.gap_to), the second +2 days, the third +4
+FIRST_AFTER_D, SECOND_AFTER_D, THIRD_AFTER_D = 1, 3, 5   # 2 Jan 2027: days after the long film goes public (never nearer to it than LONG_SHORT_GAP_H)
 AFTER_D = (FIRST_AFTER_D, SECOND_AFTER_D, THIRD_AFTER_D)      # where the cell SCENE_AFTER_D cannot be read
 MOST = 3                               # Job 88: so many pieces a film at most (SCENE_SHORTS 0 to 3)
 YT_PIECES = 2                          # Job 88: YouTube gets the best so many of a film's pieces, Instagram and Facebook all of them
@@ -254,7 +254,9 @@ def no_youtube(row):
 
 def turns_of(lid, p):
     """The turns cell of a piece's row: its film and scene, an ordered follow-up, and Job 88's mark when it goes to Instagram and Facebook only."""
-    return f"story_scene_of={lid};story_scene={p['scene']}" + (f";follow_up={p['follow_up']}" if p.get("follow_up") else "") + (f";{NO_YT}" if p.get("yt") is False else "")
+    from whatifs import breakout as BR
+    raw = f"story_scene_of={lid};story_scene={p['scene']}" + (f";follow_up={p['follow_up']}" if p.get("follow_up") else "") + (f";{NO_YT}" if p.get("yt") is False else "")
+    return BR.turns_with_open_kind(raw, p.get("open_kind") or (p.get("about") or {}).get("open_kind") or "")
 
 def with_yt(picked, good_n=0):
     """Job 88: the picks in the look's order (best first) with "yt": the best YT_PIECES of the film (counting the good_n made already) go to YouTube too; those first."""
@@ -507,7 +509,6 @@ def _all_tell(rows, ks, script=None):
     return all(MV.row_moves(rows[k]) for k in ks)
 
 
-_all_move = _all_tell      # the older name, kept for its readers
 
 def _people(r): return {p.get("person") for p in r.get("who") or [] if p.get("person")}
 
@@ -911,7 +912,8 @@ def mark_faults(script, voice, m, kept=()):
     if str(m.get("end_kind") or "").strip().lower() not in MARK_ENDS: out.append(f"its end is none of {', '.join(MARK_ENDS)}")
     if i not in at or j not in at: out.append("its first or last line is not spoken")
     else:
-        dur = at[j][1] - at[i][0]
+        from whatifs import calls as CALL
+        dur = at[j][1] - at[i][0] - CALL.added(voice, at[i][0], at[j][1])      # the silence a call lies in is no length of the telling
         if not PIECE_S[0] <= dur <= PIECE_S[1]: out.append(f"it lasts {dur:.1f} s, not {PIECE_S[0]:g} to {PIECE_S[1]:g}")
     before = lines[i - 1] if i > 0 else None; same = lambda a, b: str(a.get("place") or "") == str(b.get("place") or "")
     if JOIN_RX.match(_said(lines[i])): out.append("it starts in the middle of an event: its first line goes on from the one before")
@@ -946,6 +948,8 @@ def marks_of(script, voice, lid, long_title="", ask=None):
     on an unreadable reply, its fake); each refused mark is logged with its reason. [] = none stand, or the switch is off: the present search cuts. None = no answer (the film's stop refused
     the call, or it failed): the present search cuts this time and the film is asked again (Job 105, MARKS_TRIES)."""
     if not marks_on(): return []
+    from whatifs import storymix as MX
+    if planned := MX.marks(script, voice): return planned      # 2 Jan 2027: this film's turn to be cut from the reels its writer planned with the story; no call
     lines = script.get("lines") or []; at = times(voice)
     have = _paper_marks(script); by = "paper"
     if have is None:
@@ -1004,7 +1008,8 @@ def scene_about(script, voice, c):
     except Exception: at = {}
     tail = round(float(c["t1"]) - at[j][1], 3) if j in at and c.get("t1") is not None else 0.0
     sec = round(float(c.get("seconds") or 0), 2); hook = str(c.get("hook") or "")
-    return {"opens": "consequence" if trouble else "deed" if deed else "talk",
+    from whatifs import breakout as BR
+    return {"opens": "consequence" if trouble else "deed" if deed else "talk", "open_kind": BR.open_kind(dict(first, deed=bool(deed)), first),
             "first_tone": str(first.get("tone") or "").strip().lower(), "seconds": sec,
             "length": "short" if sec <= TURN_MAX_S else "long", "people": len(people),
             "place": pl[0] if pl else "", "places": pl, "ends": ends, "hook": hook, "hook_words": hook.split(),
@@ -1017,7 +1022,7 @@ LEARN_DIMS = ("opens", "length", "ends", "opener", "end_kind")      # Job 88: wh
 def piece_kinds(c):
     """Job 88: what a piece's row keeps for the learning: "piece" (a writer's little story, "mark", or the search's run), "opener" (the film's What-if line before it, or its own first line), "end_kind" (the mark's laugh, shock or reversal; "" = not marked)."""
     mk = c.get("mark") if isinstance(c.get("mark"), dict) else {}
-    return {"piece": "mark" if mk else "search", "opener": "whatif" if c.get("pre") else "own_line", "end_kind": str(mk.get("end_kind") or "")}
+    return {"piece": ("reel" if mk.get("by") == "reel" else "mark") if mk else "search", "opener": "whatif" if c.get("pre") else "own_line", "end_kind": str(mk.get("end_kind") or "")}
 
 def _dim(about, dim):
     if dim == "length": return str((about or {}).get("length") or ("short" if float((about or {}).get("seconds") or 0) <= TURN_MAX_S else "long"))
@@ -1139,7 +1144,7 @@ def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None, marks=None
     next five are cut the other way when a scene that way passes. `learned` = the shown history ([] = the plain choice, as before).
     Job 88: `marks` = the film's lawful little stories (mark_faults): then only they are candidates, each whole as its writer marked it (no start, end or rise law of the
     search; the drawing's laws stand), and each carries its mark."""
-    from whatifs import viewer as VW
+    from whatifs import calls as CALL, viewer as VW
     lines, rows = script["lines"], script["rows"]
     at = times(voice); sp = _spans(script, voice); big = moments(script); scene = places(lines)
     w_idx = what_if(lines, at)
@@ -1164,7 +1169,7 @@ def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None, marks=None
         if any(sc in taken_scenes for sc in sc_set): return None
         t0, end = at[i][0], at[j][1]
         after = min((v[0] for k, v in at.items() if k > j), default=end + TAIL_S)
-        t1 = end + min(TAIL_S, max(0.0, after - 0.05 - end))
+        t1 = CALL.last(voice, end, end + min(TAIL_S, max(0.0, after - 0.05 - end)), after)
         dur = t1 - t0
         ts = [_line_tension(lines[k], [rows[r] for r in by_line.get(k, ())], any(r in push_rows for r in by_line.get(k, ())), k in big) for k in range(i, j + 1)]
         mid = max(1, len(ts) // 2)
@@ -1276,6 +1281,8 @@ def look_pick(script, voice, cands, lid, limit=2, ask=None, long_title="", film=
         seen = _seen(script, c)
         items.append(f"[{idx}] places={','.join(c.get('places') or [])} sec={c['seconds']}s: {excerpt[:1400]}" + (f" SEEN: {seen[:900]}" if seen else ""))
     prompt = f"Long film title: {long_title or 'untitled'}\nPick up to {limit} scenes:\n" + "\n".join(items) + MEND.TELL
+    from whatifs import breakout as BR
+    if open_note := BR.opening_line(): prompt += "\n" + open_note
     from whatifs import tellkind as TK
     system = DIR.head(TK.at_head(LOOK_SYS, script.get("paper"), be=True))
     try: need = CW.most(LOOK_ROLE, system, prompt, LOOK_TOKENS)
@@ -1370,7 +1377,7 @@ def _later(cands, want=1):
 
 def candidates(script, voice, taken=()):
     """Every run of lines that may be a Short, each {"i", "j", "scene", "t0", "t1", "pre", "s", "seconds", "question", "score"}. taken = the numbers of the film's scenes a Short was cut from already (places)."""
-    from whatifs import viewer as VW
+    from whatifs import calls as CALL, viewer as VW
     lines, rows = script["lines"], script["rows"]; at = times(voice); sp = _spans(script, voice); big = moments(script); w = what_if(lines, at)
     wlen = at[w][1] - at[w][0] + WHATIF_PAUSE if w in at else 0.0
     kept = {k for k, l in enumerate(lines) if l.get("answer")} | {len(lines) - 1}      # the film's answer and its end stay for the long film
@@ -1382,7 +1389,7 @@ def candidates(script, voice, taken=()):
             if j in kept or lines[j].get("place") != lines[i].get("place"): break
             if j not in at: continue
             t0, end = at[i][0], at[j][1]; after = min((v[0] for k, v in at.items() if k > j), default=end + TAIL_S)
-            t1 = end + min(TAIL_S, max(0.0, after - 0.05 - end))
+            t1 = CALL.last(voice, end, end + min(TAIL_S, max(0.0, after - 0.05 - end)), after)
             if t1 - t0 > RUN_S[1]: break
             ask = _answer(lines, i, j)
             if t1 - t0 < RUN_S[0] or not ask: continue
@@ -1473,9 +1480,16 @@ def units(script, voice, c):
         out.append({"line": k, "who": by[k].get("who") or "", "text": str(script["lines"][k]["say"]), "start": words[0]["s"], "end": words[-1]["e"], "words": words})
     return out
 
+def _act_first(shots, hit, a, b):
+    """(the view, the film's second, how long) of the act a reel begins with, None = as it is cut."""
+    from whatifs import acting as AC
+    if not AC.on(): return None
+    got = AC.strongest_act(shots, [(max(a, v[0]), min(b, v[1]), v[2]) for v in hit]); return got and (*got, AC.FIRST_ACT_S)
+
+
 def painted_cut(script, voice, c, folder=None):
     """The upright painted views under the Short's own sound (pieces): each view cut to the seconds its sound covers; under "What if ..." the strongest shot stands, as in paper()."""
-    from whatifs import paintalive as PA, paintcut as PC, paintfilm as PF
+    from whatifs import calls as CALL, paintalive as PA, paintcut as PC, paintfilm as PF
     painted = script.get("painted") or {}; shots = painted.get("shots") or []; plans = painted.get("plans"); fields = painted.get("fields") or {}
     ts = PF.shot_times(script, voice)
     if shots and all(isinstance(s, dict) and s.get("t0") is None and isinstance(s.get("start"), (int, float)) for s in shots):      # the older form of a shot's time
@@ -1494,7 +1508,7 @@ def painted_cut(script, voice, c, folder=None):
         return copy.deepcopy(made[k][min(n, len(made[k]) - 1)])
     def piece(v, x, length, mouth=True):
         P = up(v[2], v[3]); n = max(1, round(length * fps))
-        P["trim"] = {"skip": round(x - v[0], 4), "whole": float(P.get("secs") or 0) if x - v[0] + n / fps <= float(P.get("secs") or 0) + .1 else round(x - v[0] + n / fps, 4), **({"at": round(x, 4)} if mouth else {})}
+        P["trim"] = {"skip": round(x - v[0], 4), "whole": float(P.get("secs") or 0) if x - v[0] + n / fps <= float(P.get("secs") or 0) + .1 else round(x - v[0] + n / fps, 4), **({"at": round(x, 4)} if mouth else {}), **({"calls": said_} if mouth and (said_ := CALL.over(voice, x, x + length, shots[v[2]], PF._row_for_shot(script, script.get("lines") or [], v[2]))) else {})}
         P["secs"] = n / fps; return P
     hit = [v for v in views if v[1] > a and v[0] < b]
     if not hit:      # nothing of the painted film meets this window: as slice_for_window answers
@@ -1509,21 +1523,26 @@ def painted_cut(script, voice, c, folder=None):
         s = c.get("s"); t = max(a, sp[s][0] / FPS) + .05 if isinstance(s, int) and 0 <= s < len(sp) else a
         v = next((v for v in views if v[0] <= t < v[1]), hit[0])
         out.append(piece(v, v[0], cut[0][2], mouth=False))
+    if not c.get("pre") and (first := _act_first(shots, hit, a, b)) and (edges[1] - edges[0]) / fps > first[2] + .5:      # 2 Jan 2027 (P28): its strongest act in its first second, over the words it begins with; then it goes on from its beginning
+        P = piece(hit[first[0]], first[1], first[2], mouth=False); P["layers"][0]["first_act"] = True; out.append(P); edges[0] += round(first[2] * fps)
     for v, x, y in zip(hit, edges, edges[1:]): out.append(piece(v, max(v[0], x / fps), (y - x) / fps))
     return out
 
 def cut_sound(src, parts, out, loud=False, slap=False):
     """The named pieces of a recording, one after another, each filled with silence to its length; a short fade at every seam.
     counted on 23 films, 27 Dec 2026: `slap` no longer lays a made-up slap at t=0 (the first piece already begins at the first word, at its full level); loud = brought to the Shorts' loudness (SHORT_LUFS)."""
-    f = []
-    for k, (x, y, n) in enumerate(parts):
-        if y <= x:
+    f = []; files = []
+    for k, part in enumerate(parts):
+        (x, y, n), own = part, getattr(part, "own", {}).get(os.path.basename(str(src)))
+        if own:      # a line the film does not hold (reelclose): its own file
+            files += ["-i", own]; f.append(f"[{len(files) // 2}:a]aresample=48000,aformat=channel_layouts=mono,asetpts=PTS-STARTPTS,apad=whole_dur={n:.4f},atrim=0:{n:.4f}[a{k}]")
+        elif y <= x:
             f.append(f"anullsrc=r=48000:cl=mono,atrim=0:{n:.4f},asetpts=PTS-STARTPTS[a{k}]")
         else:
             f.append(f"[0:a]atrim={x:.4f}:{y:.4f},asetpts=PTS-STARTPTS,afade=t=in:d=0.02,afade=t=out:st={max(0.0, y - x - 0.06):.4f}:d=0.06,apad=whole_dur={n:.4f},atrim=0:{n:.4f}[a{k}]")
     f.append("".join(f"[a{k}]" for k in range(len(parts))) + f"concat=n={len(parts)}:v=0:a=1,aresample=48000[out]")
     raw = out + ".raw.wav" if loud else out
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-filter_complex", ";".join(f), "-map", "[out]", raw], check=True, timeout=600)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, *files, "-filter_complex", ";".join(f), "-map", "[out]", raw], check=True, timeout=600)
     if loud:
         lufs = S("SHORT_LUFS", float) or -14.0
         tp = S("SHORT_TRUE_PEAK_DB", float) or -1.5
@@ -1802,7 +1821,7 @@ def _boxes_hit(a, b):
 
 
 def cover(frame, title, path, said=None, hero=(), names=(), eyes=(), at=None):
-    """The strongest frame with the strongest short spoken line (in quotes, lower case, key word yellow) or two/three title words,
+    """The strongest frame with the strongest short spoken line (capitals, no quotation marks, key word yellow) or two/three title words,
     between row 260 and row 1660 and inside the free width, avoiding known eyes."""
     from PIL import Image, ImageDraw, ImageEnhance
     from whatifs import clickrules as CK, coverquiet as CQ, drawn as DR, loudcover as LC
@@ -1825,12 +1844,10 @@ def cover(frame, title, path, said=None, hero=(), names=(), eyes=(), at=None):
         for x in w:
             dr.text(((W - dr.textlength(x, font=font)) / 2, y), x, font=font, fill=(255, 210, 63), stroke_width=size // 14, stroke_fill=(23, 15, 28)); y += step
         im.save(path, quality=92); return path
-    # Spoken line: quoted, lower case, key word yellow, rest white, thick black edge.
-    raw_ws = spoken.lower().split()
+    # Spoken line: capitals, no quotation marks, key word yellow, rest white, thick black edge.
+    raw_ws = re.sub("[\"\u201c\u201d]", "", spoken).upper().split()
     key_i = _cover_key_word(raw_ws)
     tokens = [(tok, i == key_i) for i, tok in enumerate(raw_ws)]
-    tokens[0] = ('"' + tokens[0][0], tokens[0][1])
-    tokens[-1] = (tokens[-1][0] + '"', tokens[-1][1])
     if len(tokens) > 4:      # two even rows
         split = min(range(1, len(tokens)), key=lambda k: max(len(" ".join(t[0] for t in tokens[:k])), len(" ".join(t[0] for t in tokens[k:])))); lines = [tokens[:split], tokens[split:]]
     elif len(tokens) > 2:
@@ -2027,7 +2044,7 @@ def out_from(pub, nth):
     return pub + max(dt.timedelta(days=after_d(nth)), dt.timedelta(hours=S("LONG_SHORT_GAP_H", float)))
 
 def post_wait(row, now=None):
-    """'' when a scene Short may post now, else why it waits: long film must be public on YouTube; the 1st Short goes out on the film's own day, LONG_SHORT_GAP_H hours after it (out_from), the 2nd 2 days after it, the 3rd 4 (AFTER_D); never views."""
+    """'' when a scene Short may post now, else why it waits: long film must be public on YouTube; the 1st, 2nd and 3rd Short go out 1, 3 and 5 days after it (AFTER_D, out_from); never views."""
     lid = scene_of(row)
     if not lid: return ""
     from whatifs import publish as PUB, shown as SHOWN
@@ -2076,7 +2093,7 @@ def _last_post_is_sibling(lid, sibs, now):
 
 def due(now=None, but=()):
     """The long film a scene job would work on now, "" = none. Respects SCENE_SHORTS (0..3).
-    1st Short when public; the 2nd and 3rd when SCENE_SHORTS allows them and their posting day has come (AFTER_D: 2 and 4 days after the film went public), OR the 1st passed AGAIN_VIEWS. A further Short by any way only while the next long film is paid for (carried)."""
+    1st Short when public; the 2nd and 3rd when SCENE_SHORTS allows them and their posting day has come (AFTER_D: 3 and 5 days after the film went public), OR the 1st passed AGAIN_VIEWS. A further Short by any way only while the next long film is paid for (carried)."""
     if not on(): return ""
     from whatifs import manage as MG, shown as SHOWN
     if MG.paused(): return ""
@@ -2568,17 +2585,28 @@ def strong_seconds(silent, total, wd, n=COVER_TRIES):
         got.append((np.abs(np.diff(a.mean(2), axis=0)).mean() + np.abs(np.diff(a.mean(2), axis=1)).mean() + 0.1 * a.std(2).mean(), t))
     return [t for _v, t in sorted(got, key=lambda x: -x[0])]
 
-def cover_frame(silent, total, wd, at, shot):
+def child_seen(script, said, t):
+    """45, the long cover's rule: is a child the main face at second t of the Short? The one the camera is on, else who speaks there, by the paper's ages (clickrules.children_of)."""
+    from whatifs import clickrules as CK, paintfilm as PF
+    if not said: return False
+    k = min(said, key=lambda u: max(u["start"] - t, t - u["end"], 0.0))["line"]; lines = script.get("lines") or []; row = PF._row_for_line(script, k)
+    who = [str(w.get("person") if isinstance(w, dict) else w) for w in row.get("who") or ()]; on = str((row.get("camera") or {}).get("on") or "")
+    main = on if on in who else str((lines[k] if 0 <= k < len(lines) else {}).get("who") or ""); kids = CK.children_of(script.get("paper"))
+    return CK.is_child(main, kids) if main else bool(who) and all(CK.is_child(w, kids) for w in who)
+
+
+def cover_frame(silent, total, wd, at, shot, child=lambda t: False):
     """JOB 119 (2): the cover frame of a scene Short, written to `shot`: the frame at `at`, unless it is dark, empty or unreadable on a phone - then the next strong frame that reads. (second, why the first was replaced or "")."""
     def grab(t): subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t:.3f}", "-i", silent, "-frames:v", "1", shot], check=True, timeout=300)
     grab(at); first = readable(shot)
-    if first["ok"]: return at, ""
-    for t in strong_seconds(silent, total, wd):      # total = where the Short's own story ends
-        if abs(t - at) < 0.05: continue
+    why = "a child is its main face" if child(at) else "" if first["ok"] else first["why"]
+    if not why: return at, ""
+    for t in [*strong_seconds(silent, total, wd), *(k + 0.5 for k in range(int(total)) if child(at))]:      # total = where the Short's own story ends
+        if abs(t - at) < 0.05 or child(t): continue
         grab(t)
         if readable(shot)["ok"]:
-            log(f"scene Short: its cover frame at {at:g} s was replaced by the frame at {t:g} s ({first['why']})", "INFO"); return t, first["why"]
-    grab(at); return at, first["why"] + " (no other frame reads better: the first stays)"
+            log(f"scene Short: its cover frame at {at:g} s was replaced by the frame at {t:g} s ({why})", "INFO"); return t, why
+    grab(at); return at, why + " (no other frame reads better: the first stays)"
 
 
 CHOSEN = "cover_second.txt"      # beside the silent file: what _clothes chose, for cover_second
@@ -2683,6 +2711,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     from whatifs import scenemend as MEND
     from whatifs import firsttry as FT
     said = units(script, voice, p); said = MEND.captions_anew(said) if p.get("anew") or FT.taught("captions") else said; parts = pieces(voice, p); total = sum(n for _a, _b, n in parts); lead = 0.0
+    from whatifs import calls as CALL, reelclose as CLOSE; silent, said, parts, total = CLOSE.lay(lid, p, script, voice, wd, src, silent, said, parts, total)      # 2 Jan 2027: a planned reel ends on the line that closes it
     mix = cut_sound(os.path.join(src, "film.mp4"), parts, os.path.join(wd, "mix.wav"), loud=True)
     voices = cut_sound(os.path.join(src, "voice.wav"), parts, os.path.join(wd, "voice.wav"))
     if (early := hush(mix)):      # JOB 119 (1): as a phone plays it; a hush at the front is cut before anything is timed on the file: the teaser, the captions and the cover stand on the shorter one
@@ -2735,7 +2764,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
             if got: stand_png = os.path.join(wd, "stand.png"); stood = [(HOOK_S + t / 2, box) for t in range(int(max(0.0, told - HOOK_S) * 2) + 1)]; break
     def letters(place="youtube"):      # K85: YouTube's file and Meta's (Instagram, Facebook) differ in the letters of the last seconds alone; Meta's true row is never the film's name instead
         low = TEASE.small(p, place); low = low if low or place == "meta" else small_writing(script, ep, str(long_.get("title") or ""), silent, total, MEND.last_words(script, p, long_.get("title")), standing=bool(stand_png))
-        return captions(said, os.path.join(wd, "captions.ass" if place == "youtube" else "captions_meta.ass"), small=low, hero=hero_names(script), hook=p.get("hook") or "", eyes=eyes and eyes + stood, hook_box=hook_box)
+        return captions(CALL.captions(said, voice, parts, lead), os.path.join(wd, "captions.ass" if place == "youtube" else "captions_meta.ass"), small=low, hero=hero_names(script), hook=p.get("hook") or "", eyes=eyes and eyes + stood, hook_box=hook_box)
     ass = letters()
     if not joined: FT.captioned(ep)      # K96: counted, so that the captions' lesson can leave again
     joins = lambda place="youtube": join(silent, mix, ass if place == "youtube" else letters(place), os.path.join(wd, f"{ep}.mp4" if place == "youtube" else f"{ep}_meta.mp4"), total, hook_png=hook_png, back=not p.get("loops"), stand_png=stand_png, stand_to=film_line[0][0] if film_line else None,
@@ -2761,7 +2790,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now, joined=False
     title = own_title(title_of(long_["title"], p), lid, ep); shot = os.path.join(wd, "cover.png")
     if not _painted(script): sheet = paper(script, voice, p); k = next((k for k, r in enumerate(sheet["shots"]) if r["row"] == p["s"]), 0); mid = (sheet["shots"][k]["from"] + sheet["shots"][k]["to"]) / 2 / FPS      # the middle of the strongest shot
     else: mid = cover_second(silent, total, wd)      # the painted file is not timed by the stage paper
-    mid, _dark = cover_frame(silent, told, wd, mid, shot)      # JOB 119 (2): a dark, empty or unreadable frame gives way to the next strong one, never one of the teaser
+    kid = lambda t: child_seen(script, said, t); mid, _dark = cover_frame(silent, told, wd, mid, shot, **({"child": kid} if any(kid(u["start"]) for u in said) else {}))      # JOB 119 (2): a dark, empty or unreadable frame gives way to the next strong one, never one of the teaser
     names = [str(q.get("name")) for q in ((script.get("paper") or {}).get("people") or []) if isinstance(q, dict) and q.get("name")]
     cover_eyes = [b for t, b in (eyes or ()) if abs(t - mid) <= 0.6]
     cov = cover(shot, p.get("hook") or long_["title"], os.path.join(wd, "cover.jpg"), said=said, hero=hero_names(script), names=names, eyes=cover_eyes, at=mid)

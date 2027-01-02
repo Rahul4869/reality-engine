@@ -126,24 +126,24 @@ def test_public_no_upload_one_card_one_mail(road, waiting, channel):
     assert channel.renamed == [(r["file"][6:], SH.file_name(TITLE))] and hand(fid)["file"] == r["file"]      # the master itself serves
     c, = cards(); t = c["text"]; at = core.parse_iso(rec(fid)["at"])
     assert c["episode_id"] == fid and c["status"] == "OPEN" and len(t) <= 1500
-    assert 1 <= len(steps(t)) <= 7 and [s[0] for s in steps(t)] == [str(i + 1) for i in range(len(steps(t)))]
-    assert f"https://drive.google.com/file/d/{r['file'][6:]}/view" in t and core.channel_name() in t and "+" in t
-    assert "Public" in t and f"{NT.his_time(at)} (India time)" in t and "ot made for kids" in t and "(older apps: Altered content): No" in t and "change nothing in it" in t and "Done" in t
+    assert steps(t) == []      # HAND1: no numbered steps
+    assert f"https://drive.google.com/file/d/{r['file'][6:]}/view" in t and f"Channel: {core.channel_name()}, Not for kids, AI: no, " in t
+    assert ("Schedule " in t or t.count("Public") == 2) and f"{NT.his_time(at)} (India time)" in t and "Done" in t
     assert TITLE in t.split("\n")      # alone on its line, to be copied
     assert [v for _l, v in json.loads(c["buttons"])] == ["OK"]
     mail, = channel.mails; body = mail[1]
-    assert f"<br>{TITLE}<br>" in body and all(s[:12] in body for s in steps(t)) and "whole text" not in body
+    assert f"<br>{TITLE}<br>" in body and all(s in body for s in t.split("\n")[-2:]) and "whole text" not in body
 
 
-def test_private_the_card_names_private_and_no_hour(road, waiting, channel):
+def test_the_word_private_gives_the_same_card_since_no_program_opens_what_he_put_up(road, waiting, channel):
     waiting("private"); c, = cards(); t = c["text"]
-    assert road.up == [] and "Private" in t and "India time" not in t and "Public" not in t and TITLE in t.split("\n") and len(steps(t)) <= 7
+    assert road.up == [] and "AI: no, Schedule " in t and "Never leave it Private." in t.split("\n") and TITLE in t.split("\n") and steps(t) == []
 
 
 def test_the_card_stays_whole_on_whatsapp_and_the_dashboard(road, waiting, channel):
     from whatifs import dash, plain
     waiting(); c, = cards()
-    for shown in (NT.phone(c), dash._text(c)): assert TITLE in shown.split("\n") and all(s[:12] in shown for s in steps(c["text"]))
+    for shown in (NT.phone(c), dash._text(c)): assert TITLE in shown.split("\n") and all(s in shown for s in c["text"].split("\n")[-3:])
     assert "private" not in plain.words(c)["tap"]
 
 
@@ -182,18 +182,14 @@ def test_a_copy_that_fails_leaves_the_master_to_serve(road, waiting, channel, mo
 
 
 # ------------------------------------------------------------------ point 3: found
-def test_found_as_public_the_pipeline_sets_what_is_missing_and_keeps_his_hour(road, waiting, channel):
-    fid = waiting(); post(channel, "HANDpub0001", at=NOW + H(3))
+def test_found_as_public_nothing_is_written_to_it_and_his_hour_stands(road, waiting, channel):
+    """QUIET1: before, the pipeline wrote its words, tags, cover and captions afterwards."""
+    fid = waiting(); post(channel, "HANDpub0001", at=NOW + H(3)); was = PUB._fake_get("youtube", "HANDpub0001")
     CF.by_hand_tick(NOW + H(4)); r = row(fid)
     assert (r["status"], r["yt_id"]) == ("POSTED", "HANDpub0001") and cards()[0]["status"] != "OPEN" and road.up == []
-    got = PUB.yt_read("HANDpub0001"); plat = PUB._fake_get("youtube", "HANDpub0001")
-    # RULES.md, first14 F9: chapters under 10 s after the one before are dropped, down to three
-    assert got["description"].count("part ") == 3 and core.channel_name() in got["tags"] and got["category"] == "24" and got["language"] == "en"
-    assert got["title"] == TITLE and got["privacy"] == "public" and plat["captions"] == "words.srt"
-    assert [w for w in channel.writes if w[0] == "yt_thumbnail"] == [("yt_thumbnail", "HANDpub0001", "thumb_up.jpg")]
-    assert not [w for w in channel.writes if w[0] in ("yt_schedule", "yt_set_privacy")]      # his hour
+    assert channel.writes == [] and PUB._fake_get("youtube", "HANDpub0001") == was
     assert core.parse_iso(rec(fid)["at"]) == NOW + H(3) and CF.hours()[fid] == rec(fid)["at"] and hand(fid)["state"] == "done"
-    n = len(channel.writes); CF.by_hand_tick(NOW + H(5)); assert len(channel.writes) == n
+    CF.by_hand_tick(NOW + H(5)); assert channel.writes == []
 
 
 def test_nothing_he_typed_is_overwritten(road, waiting, channel):
@@ -203,18 +199,13 @@ def test_nothing_he_typed_is_overwritten(road, waiting, channel):
     assert not [w for w in channel.writes if w[0] == "yt_thumbnail"]
 
 
-def test_found_as_private_it_is_opened_at_its_hour(road, waiting, channel):
-    fid = waiting("private"); at = rec(fid)["at"]
-    post(channel, "HANDprv0001", title="a name the app made", privacy="private", name=SH.file_name(TITLE))      # found by the file's name
-    CF.by_hand_tick(NOW + H(1)); r = row(fid); fixed = PUB._fake_get("youtube", "HANDprv0001")["fixed"]
-    assert (r["status"], r["yt_id"]) == ("POSTED", "HANDprv0001") and fixed["publish_at"] == at and fixed["privacy"] == "private"
-    assert PUB.yt_read("HANDprv0001")["description"] and rec(fid)["at"] == at and cards()[0]["status"] != "OPEN" and road.up == []
-
-
-def test_a_private_one_found_after_its_hour_gets_the_next_hour(road, waiting, channel):
-    fid = waiting("private"); at = core.parse_iso(rec(fid)["at"]); late = at + H(1); post(channel, "HANDprv0002", privacy="private", at=late - H(1))
-    CF.by_hand_tick(late); new = core.parse_iso(PUB._fake_get("youtube", "HANDprv0002")["fixed"]["publish_at"])
-    assert new > late and core.parse_iso(rec(fid)["at"]) == new
+def test_found_as_private_it_is_not_opened_and_he_is_told_once(road, waiting, channel):
+    """QUIET1: before, the pipeline wrote to it and opened it at its hour."""
+    fid = waiting(); post(channel, "HANDprv0001", title="a name the app made", privacy="private", name=SH.file_name(TITLE)); was = PUB._fake_get("youtube", "HANDprv0001")      # found by the file's name
+    for h in (1, 2, 30): CF.by_hand_tick(NOW + H(h))
+    assert row(fid)["status"] == SH.HAND_WAITS and row(fid)["yt_id"] == "HANDprv0001" and channel.writes == [] and PUB._fake_get("youtube", "HANDprv0001") == was and road.up == []
+    c, = cards("film_changed"); assert "studio.youtube.com/video/HANDprv0001" in c["text"] and cards()[0]["status"] != "OPEN"
+    PUB._fake_put("youtube", "HANDprv0001", fixed={"privacy": "public"}); CF.by_hand_tick(NOW + H(31)); assert row(fid)["status"] == "POSTED" and channel.writes == []
 
 
 def test_his_typed_address_is_the_second_way(road, waiting, channel, monkeypatch):
@@ -285,7 +276,7 @@ def test_his_public_one_beside_our_still_hidden_one_stays_and_ours_never_opens(r
     PUB._fake_put("youtube", "vidPUB", sent={"snippet": {"title": TITLE}, "status": {"privacyStatus": "private", "publishAt": core.iso(NOW + H(200))}})
     post(channel, "HANDdup0002", at=NOW + H(100)); CF.by_hand_tick(NOW + H(101))
     c, = cards("film_changed"); assert "stays: https://youtu.be/HANDdup0002" in c["text"] and "studio.youtube.com/video/vidPUB" in c["text"]
-    assert row(fid)["yt_id"] == "HANDdup0002" and ("yt_set_privacy", "vidPUB") in channel.writes and PUB.yt_read("HANDdup0002")["description"]
+    assert row(fid)["yt_id"] == "HANDdup0002" and ("yt_set_privacy", "vidPUB") in channel.writes and not [w for w in channel.writes if w[1] == "HANDdup0002"]      # QUIET1: his is only read
 
 
 def test_found_twice_one_stays_and_one_card_says_which(road, waiting, channel):
@@ -355,7 +346,7 @@ def test_in_a_pause_found_but_nothing_written_and_nothing_uploaded(road, waiting
     post(channel, "HANDpau0001", privacy="private"); CF.by_hand_tick(NOW + H(101))
     assert row(fid)["yt_id"] == "HANDpau0001" and cards()[0]["status"] != "OPEN" and channel.writes == []
     setting("PAUSED", "FALSE"); CF.by_hand_tick(NOW + H(102))
-    assert row(fid)["status"] == "POSTED" and PUB._fake_get("youtube", "HANDpau0001")["fixed"]["publish_at"]
+    assert row(fid)["status"] == SH.HAND_WAITS and channel.writes == [] and len(cards("film_changed")) == 1      # QUIET1: he is told to open it, no program does
 
 
 def test_a_private_one_he_opens_himself_before_the_pipeline_could_has_his_hour(road, waiting, channel, setting):
@@ -386,7 +377,8 @@ def film(i, views, by="person", ago=40, covered=7, form="comic"):
     fid = f"SCf{i}"; up = NOW - dt.timedelta(days=ago)
     core.store().append("Specials", [{"id": fid, "kind": "setfilm", "format": form, "title": f"F{i}", "status": "POSTED", "ts": core.iso(up), "yt_id": f"yt{i}"}])
     if by: SPL._row(CF.SENDS, f"{fid}|send", NOW, json=SPL._js({"hand": {"state": "done" if by == "person" else "program", "by": by}}))
-    core.store().append("Lifetime", [{"yt_id": f"yt{i}", "video_key": fid, "kind": "long", "published": core.iso(up), "days": json.dumps([[0, views - 1, 0], [6, 1, 0], [7, 10**6, 0]]), "covered": covered}])
+    src = json.dumps({"SUBSCRIBER": [[0, views, 0]]}) if views is not None else ""
+    core.store().append("Lifetime", [{"yt_id": f"yt{i}", "video_key": fid, "kind": "long", "published": core.iso(up), "sources": src, "days": json.dumps([[0, (views or 0) - 1, 0], [6, 1, 0], [7, 10**6, 0]]), "covered": covered}])
     return fid
 
 
@@ -397,48 +389,56 @@ def test_four_films_by_hand_with_figures_open_one_trial(setting):
     setting("LONG_BY_HAND", "public")
     for i in range(3): film(i, 100, ago=40 - i)
     film(3, 100, ago=30, covered=6)
-    assert HB.long_daily(NOW) == "" and state().get("mode") != "trial"      # no figure = wait
-    film(4, 100, ago=20); assert HB.long_daily(NOW) == "trial" and state()["mode"] == "trial"
-    assert HB.long_daily(NOW + H(24)) == "trial" and core.S("LONG_BY_HAND") == "public"
+    assert HB.long_daily(NOW) == "" and HB.step("long") == 1      # no figure = wait
+    film(4, 100, ago=20); assert HB.long_daily(NOW) == "draft" and HB.step("long") == 2
+    assert HB.long_daily(NOW + H(24)) == "draft" and core.S("LONG_BY_HAND") == "public"
 
 
-def test_the_trial_film_goes_up_by_the_program_with_no_card(road, channel, setting):
+def test_the_trial_film_goes_up_as_a_private_draft_and_a_card_asks_a_person_to_publish_it(road, channel, setting):      # AG8 (2 Jan 2027): between by hand and by program stands the draft
     setting("LONG_BY_HAND", "public")
     for i in range(4): film(i, 100, ago=40 - i)
     HB.long_daily(NOW); r = CF.run(NOW); fid = r["id"]
-    assert [u[0] for u in road.up] == ["public"] and row(fid)["status"] == "POSTED" and cards() == [] and state()["film"] == fid
+    assert [u[0] for u in road.up] == ["private"] and row(fid)["status"].startswith("PRIVATE (draft") and state()["film"] == fid
+    assert len(cards()) == 1 and "set Visibility to Public" in cards()[0]["text"]
 
 
 def judged(views, setting, covered=7):
     setting("LONG_BY_HAND", "public")
     for i, v in enumerate((300, 600, 900, 1200)): film(i, v, ago=60 - i)      # the middle of the four: 750
-    assert HB.long_daily(NOW - dt.timedelta(days=30)) == "trial"
-    st = state(); st["film"] = "SCf9"; st["trials"] = ["SCf9"]; core.set_setting("LONG_BY_HAND_STATE", json.dumps(st))
+    assert HB.long_daily(NOW - dt.timedelta(days=30)) == "draft"
+    if views >= 250:
+        for j in range(2):
+            st = state(); st["film"] = f"SCf{10 + j}"; st["trials"] = (st.get("trials") or []) + [f"SCf{10 + j}"]; core.set_setting("LONG_BY_HAND_STATE", json.dumps(st))
+            film(10 + j, views, by="program", ago=20 - j, covered=7); assert HB.long_daily(NOW - dt.timedelta(days=5)) == "draft"
+    else:
+        st = state(); st["film"] = "SCf10"; st["trials"] = ["SCf10"]; core.set_setting("LONG_BY_HAND_STATE", json.dumps(st))
+        film(10, views, by="program", ago=20, covered=7); assert HB.long_daily(NOW - dt.timedelta(days=5)) == "draft"
+    st = state(); st["film"] = "SCf9"; st["trials"] = (st.get("trials") or []) + ["SCf9"]; core.set_setting("LONG_BY_HAND_STATE", json.dumps(st))
     film(9, views, by="", ago=10, covered=covered)
     return HB.long_daily(NOW)
 
 
 def test_a_third_or_more_empties_the_cell_and_tells_him_in_one_line(setting):
     assert judged(250, setting) == "yes" and core.S("LONG_BY_HAND") == ""
-    c, = said("long film"); assert "\n" not in c["text"]
+    c, = [x for x in said("long film") if "nothing" in str(x.get("text")).lower()]; assert "\n" not in c["text"]
     assert HB.long_daily(NOW + H(24)) == ""
 
 
 def test_less_than_a_third_stays_by_hand_and_is_asked_again_after_30_days(setting):
-    assert judged(249, setting) == "no" and core.S("LONG_BY_HAND") == "public" and len(said("long film")) == 1
-    assert HB.long_daily(NOW + dt.timedelta(days=29)) == "" and HB.long_daily(NOW + dt.timedelta(days=31)) == "trial"
+    assert judged(249, setting) == "no" and core.S("LONG_BY_HAND") == "public" and len(said("long film")) == 2
+    assert HB.long_daily(NOW + dt.timedelta(days=29)) == "" and HB.long_daily(NOW + dt.timedelta(days=31)) == "draft"
 
 
 def test_a_trial_without_seven_days_of_figures_waits(setting):
-    assert judged(5000, setting, covered=6) == "trial" and core.S("LONG_BY_HAND") == "public"
+    assert judged(5000, setting, covered=6) == "wait" and core.S("LONG_BY_HAND") == "public"
 
 
 def test_the_programs_late_upload_is_the_trial_and_no_other_film_is_spent(setting):
     setting("LONG_BY_HAND", "public")
     for i in range(4): film(i, 100, ago=60 - i)
-    assert HB.long_daily(NOW - dt.timedelta(days=30)) == "trial"
-    late = film(7, 500, by="program", ago=20)
-    assert HB.long_daily(NOW) == "yes" and late in (state().get("trials") or []) and core.S("LONG_BY_HAND") == ""
+    assert HB.long_daily(NOW - dt.timedelta(days=30)) == "draft"
+    assert HB.long_trial("SCf7") is True and HB.long_trial("SCf8") is False
+    assert "SCf7" in (state().get("trials") or []) and HB.step("long") == 2
 
 
 def test_a_pause_judges_nothing(setting):
@@ -450,7 +450,7 @@ def test_a_pause_judges_nothing(setting):
 def test_the_shorts_way_back_is_as_it_was_beside_it(setting):
     setting("LONG_BY_HAND", "public"); setting("POST_BY_HAND_ON", "TRUE")
     for i in range(4): film(i, 100, ago=40 - i)
-    HB.long_daily(NOW); assert core.S("POST_BY_HAND_STATE") == "{}" and HB.daily(NOW) == "" and state()["mode"] == "trial"
+    HB.long_daily(NOW); assert core.S("POST_BY_HAND_STATE") == "{}" and HB.daily(NOW) == "" and HB.step("long") == 2
 
 
 def test_a_long_film_put_up_with_title_and_file_name_changed_is_found_and_never_uploaded_twice(road, waiting, channel):

@@ -579,8 +579,8 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
         L.append(_step_line(f"writing_{k}", f"the writer's step {k}: {n} call(s)", n, unit, "ai_writing", "models.ask",
                             most_unit=CW.most(role, system, "", CW.sized(role, unit, system, "")), claude=CW.answers(role)[0] == "c", role=role, ahead=_factor(k, role)))
     from whatifs import realprice
-    if told:      # the told road's own steps (telling.tell): one telling, told again once at most for its length and once for its gate; a listener, usually twice, three times at most; what they name told anew, three times at most with a mend for safety
-        for k, n, most_n in (("telling", 1, 3), ("telling_reader", 2, 3), ("telling_mend", 1, 3)) + ((("openings", 1, 1), ("openings_pick", 1, 1)) if S("OPENINGS_ON", bool) else ()):
+    if told:      # the told road's own steps (telling.tell): one telling, told again once at most for its length and once for its gate; one listener; what he names told anew once, and a mend for safety at most
+        for k, n, most_n in (("telling", 1, 3), ("telling_reader", 1, 1), ("telling_mend", 1, 2)) + ((("openings", 1, 1), ("openings_pick", 1, 1)) if S("OPENINGS_ON", bool) else ()):
             role = CW.ROLE[k][0]; unit = CW.inr(realprice.usual(k, CW.MORE_INR[k]))
             L.append(_step_line(f"writing_{k}", f"the told road's step {k}: {n} call, {most_n} at most" if k != "openings_pick" else f"the told road's step {k}: two hearings, in opposite orders", n, unit, "ai_writing", "models.ask", most_n=most_n,
                                 claude=CW.answers(role)[0] == "c", role=role, ahead=_factor(k, role)))
@@ -606,7 +606,10 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
                             most_unit=CW.inr(CW.usual("moments")), claude=CW.answers(CW.ROLE["moments"][0])[0] == "c", role=CW.ROLE["moments"][0]))
     L.append(_step_line("voices", "the voices, by the second", 1, CF.voice_inr(sec - float(silent_s or 0), voice_cheap), "tts", "storyvoice.speak",
                         most_unit=CF.voice_inr(sec - float(silent_s or 0), voice_cheap, most=True)))
-    from whatifs import voiceear as EAR
+    from whatifs import reelclose as RC, storymix as MX
+    if MX.on(): L.append(_step_line("voice_reels", "the lines that close its planned reels, spoken after the film's last piece: four lines of 8 to 14 words, for every second film", 1, CF.voice_inr(RC.secs(), voice_cheap), "tts", "storyvoice.speak", most_unit=CF.voice_inr(RC.secs(most=True), voice_cheap, most=True)))
+    from whatifs import calls as CALL, voiceear as EAR
+    L.append(_step_line("voice_calls", "who calls in the story, in words and in a voice of his own: one call of two to four words in a usual film, three at most, none where nobody calls", 1, CF.voice_inr(CALL.secs(), voice_cheap), "tts", "storyvoice.speak", most_unit=CF.voice_inr(CALL.secs(most=True), voice_cheap, most=True)))
     if EAR.on(): L.append(_step_line("voice_ear", "one ear hears the whole voice beside its lines before a picture is paid; at most three passages are spoken once more and both takes compared", 1, min(EAR.most_inr(), EAR.hearing_inr(sec, int(sec * EAR.LETTERS_S))),
                                      "ai_writing", "models.ask_video", most_unit=EAR.most_inr()))      # 1 Jan 2027: it was bought and stood in no estimate
     pic = CF.picture_inr()
@@ -634,6 +637,9 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
             from whatifs import paintpage as PG
             n_own = FP.scenes_n(sec); pages = len(PG.sizes(n_own + FP.second_fields(n_own), PG.per())) + 2; usual = FP.pages_inr(n_own, 1.0, True)
             L.append(_step_line("painted_sheets", "painted pages: its people's page, the pages of its scenes and one mending page for the pictures that came out wrong; each looked at once; a page that is not usable whole is ordered once more, three a film at most", pages, usual / pages, "visuals", "sellers.buy+models.ask_vision", most_n=pages + 3, most_unit=unit))
+            from whatifs import acting as AC
+            if AC.on() and (k := AC.most(n_own, sec or CF.ORDER_S[1], FP.second_fields(n_own), 99)):      # 2 Jan 2027: read by code alone, no look
+                act = PB.sheet_inr({"flow": "act"}); L.append(_step_line("action_pages", "action pages: eight drawings of one person in one moment, played over the painted place (ACT_PAGES_MOST); read by code; one that is not usable is painted once more in fewer words, then over a recorded guide page", k, act, "visuals", "sellers.buy", most_n=k + 4, most_unit=act))
         else: L.append(_step_line("painted_sheets", "painted sheets: one wide picture a sheet (PAINT_SHEETS_MAX sheets a film), cut, checked and measured once and one in five again usually, a bad sheet ordered once more with its fault named then given up, all twice at most; kept sheets are never bought again", round(n_sheets * 1.2, 4), PB.sheet_inr() + STR.look_usual(), "visuals", "sellers.buy+models.ask_vision", most_n=2 * n_sheets, most_unit=unit))
     else:
         L.append(_step_line("pictures", "the pictures the film buys, the wide seller at its bound", CF.pictures_most({}) if pictures is None else int(pictures), pic, "visuals", "sellers.buy"))
@@ -681,7 +687,7 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
     for x in L: x["inr"] = (x["ahead_most_inr"] if most else x["ahead_usual_inr"]) if ahead else (x["most_inr"] if most else x["usual_inr"])
     if half:
         from whatifs import paintbuy as PB, sellers as SL
-        goes = {"painted_sheets": SL.goes_half(PB.kind_of(None)), "skins": SL.goes_half(CF.SELLER), "loud_covers": SL.goes_half(CF.SELLER)}      # half ONLY for a painter whose order really goes at half price
+        goes = {"painted_sheets": SL.goes_half(PB.kind_of(None)), "action_pages": SL.goes_half(PB.kind_of({"flow": "act"})), "skins": SL.goes_half(CF.SELLER), "loud_covers": SL.goes_half(CF.SELLER)}      # half ONLY for a painter whose order really goes at half price
         for x in L:
             if goes.get(x["key"]):
                 for k in ("unit_inr", "usual_inr", "most_inr", "ahead_usual_inr", "ahead_most_inr"):

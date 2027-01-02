@@ -9,7 +9,6 @@ NAMES = {PAGE: "Facebook and Instagram", WA: "WhatsApp"}
 APP_ACCESS = {PAGE: "META_PAGE_APP_ACCESS", WA: "WA_APP_ACCESS"}
 ITEMS = {PAGE: "Meta Page key (META_PAGE_KEY)", WA: "Meta WhatsApp token (WA_TOKEN)"}
 EXPLORER = "https://developers.facebook.com/tools/explorer/"
-DEBUGGER = "https://developers.facebook.com/tools/debug/accesstoken/"
 BUSINESS = "https://business.facebook.com/latest/settings"
 STEPS = {      # job 97 (2): the Page key is taught the way that never ends
     PAGE: f"The way that lasts: open Meta Business Settings ({BUSINESS}). Tap Users > System users and choose your system user (or tap Add and make one with the Admin role). "

@@ -301,7 +301,7 @@ def test_a_film_that_left_the_beside_hit_look_out_is_not_in_name_only(setting):
     from whatifs import decided as D
     e = next(x for x in D.load() if x.get("id") == "BESIDE_HIT_ON")
     film = {"id": "A", "left_out": ["beside-hit look"], "_has_record": True}
-    snap = {"settings": [], "films": [{"id": "A"}], "by_id": {"A": film}, "trace": [], "rows": {}, "errors": set()}
+    snap = {"settings": [{"key": "BESIDE_HIT_ON", "value": "TRUE"}], "films": [{"id": "A"}], "by_id": {"A": film}, "trace": [], "rows": {}, "errors": set()}
     assert D._answer_switch(e, snap) == (D.THERE, {"left_out": True})
     film["left_out"] = ["misfit redraw"]
     assert D._answer_switch(e, snap)[0] == D.IN_NAME_ONLY

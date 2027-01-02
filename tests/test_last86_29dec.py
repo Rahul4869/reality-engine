@@ -70,7 +70,7 @@ def _tiny(**k): return dict({"w": 32, "h": 32, "fps": 10, "secs": .3, "layers": 
 def test_a_trimmed_shot_keeps_its_own_clock_and_its_mouth_follows_the_voice(tmp_path, monkeypatch):
     from whatifs import paintfilm as PF
     drawn = _fake_live(monkeypatch); mouth = []
-    monkeypatch.setattr(PF, "_apply_mouth", lambda layers, voice, t: mouth.append(round(t, 2)))
+    monkeypatch.setattr(PF, "_apply_mouth", lambda layers, voice, t, calls=(): mouth.append(round(t, 2)))
     monkeypatch.setattr(PF, "_voice_data", lambda wd, v: {"wave": [0.1]})
     d = str(tmp_path)
     PC.draw([_tiny(mark=1, trim={"skip": .5, "whole": 2.0, "at": 40.0})], d, d + "/w", d + "/o.mp4")
@@ -218,7 +218,7 @@ def test_the_pinned_comment_of_the_hand_card_leads_to_the_long_film():
 
 def test_a_title_with_pin_inside_keeps_the_comment_line():
     rec = {"id": "SHH2", "kind": "short", "title": "The spinning pink kettle", "premise": "What if kettles spun?", "file": "drive:F"}
-    assert "First comment:" in SH.hand_text(rec)
+    assert "First comment, then pin it:" in SH.hand_text(rec).split("\n")
 
 
 # ------------------------------------------------------------------ Meta

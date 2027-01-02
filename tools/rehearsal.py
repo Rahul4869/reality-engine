@@ -844,6 +844,7 @@ def run(ep_id=None):
         def row(i): return next(x for x in st.rows("Episodes") if x["episode_id"] == i)
         fut = (now_utc() + dt.timedelta(hours=20)).strftime("%Y-%m-%dT%H:%M:%SZ")
         st.append("Episodes", [{"episode_id": "EPHOLD", "slot_et": fut, "status": "SCHEDULED", "yt_id": "FAKE_HOLD", "updated": iso_now()}])
+        from whatifs import publish as PUB73; PUB73._fake_put("youtube", "FAKE_HOLD", sent={"snippet": {"title": "Planted"}, "status": {"privacyStatus": "private", "publishAt": fut}})      # QUIET1 (2 Jan 2027): a video YouTube does not show is left alone, so the stand-in YouTube knows this planted one, as the real one would
         from whatifs import publicdoor as PD73
         PD73.record_sent("EPHOLD", "planted", "FAKE_HOLD"); PD73.record("EPHOLD", "pass", {"judge": "stand-in"}, "planted", "stand-in")      # JOB 30 E10 (on job 26's T11): a scheduled video is a cut that was sent and that the film judge passed - with no pass the DOOR takes this planted one off the clock first (R10), and the pause and the re-schedule after it are never tried
         set_setting("PAUSED", "TRUE"); assert MG.tick()["action"] == "paused"
@@ -853,7 +854,7 @@ def run(ep_id=None):
         st.update("Episodes", "episode_id", "EPHOLD", {"kill": "KILL"}); set_setting("PAUSED", "TRUE"); MG.tick(); set_setting("PAUSED", "FALSE")
         assert row("EPHOLD")["status"] == "KILLED", "KILL ignored while paused"
         old2 = (now_utc() - dt.timedelta(hours=40)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        st.append("Episodes", [{"episode_id": "EPSTUCK", "slot_et": old2, "status": "LIVE1", "yt_id": "FAKE_STUCK", "updated": iso_now()}])
+        st.append("Episodes", [{"episode_id": "EPSTUCK", "slot_et": old2, "status": "LIVE1", "yt_id": "FAKE_STUCK", "updated": iso_now()}]); PUB73._fake_put("youtube", "FAKE_STUCK", sent={"snippet": {"title": "Planted"}, "status": {"privacyStatus": "public"}})
         a = MG.tick(); assert a.get("episode") != "EPSTUCK", a
         assert row("EPSTUCK")["status"] == "LIVE", "stuck release not closed"
         MG.release(e["episode_id"], "release1"); assert row(e["episode_id"])["status"] == "LIVE", "release1 ran twice"

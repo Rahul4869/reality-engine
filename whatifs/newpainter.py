@@ -14,8 +14,6 @@ import re
 from whatifs.core import S, WORK, cost, log, now_utc, scrub, set_setting
 
 STATE_CELL = "NEW_PAINTER_STATE"
-ON_CELL = "NEW_PAINTER_ON"
-CAP_CELL = "NEW_PAINTER_INR"
 
 PRICE_MOST_OVER = 1.10     # candidate price at most 10% above today's
 MIN_MONTH_FILMS = 2.0      # never in a month whose room is under two films
@@ -656,7 +654,7 @@ _JUDGE_SYSTEM = (
 )
 _JUDGE_PROMPT = (
     "Judge Image A vs Image B on four looks:\n"
-    "1. people: same people as in our films (grown-up proportions, a jaw, a nose, small natural eyes)\n"
+    "1. people: same people as in our films (grown-up proportions, a jaw, a nose, eyes of natural size)\n"
     "2. deed: the deed read at one look\n"
     "3. depth: depth, light and glow\n"
     "4. hands_letters: hands and letters right\n"

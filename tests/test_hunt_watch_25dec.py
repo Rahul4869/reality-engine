@@ -5,7 +5,7 @@ import pytest
 from whatifs import builds as BLD, core, drift as DR, governor as G, hdgate as HG, makeup as MU, notify as NT, publish as PUB, release as REL, shorts2 as SH, shown as SHOWN, storypics as SP, storytries as TRY, unwatched as UW
 from whatifs.org import finance as FIN
 from tests import test_story_run as TR
-from tests.test_ownhand_24dec import cards as post_cards, film, judge, private, ready, row, title, LATER, VID      # noqa: F401 - fixtures
+from tests.test_ownhand_24dec import cards as post_cards, film, judge, put_up, ready, row, title, LATER, VID      # noqa: F401 - fixtures
 from tests.test_steady2_24dec import HEYGEN, day, fal, price_cards      # noqa: F401 - fixture
 from tests.test_stock_24dec import T, _film, january      # noqa: F401 - fixture
 from tests.test_story_run import quick, road      # noqa: F401 - fixtures
@@ -99,29 +99,14 @@ def test_a_long_film_answers_by_its_look_at_the_door_and_after(long_, setting, s
 
 
 # ------------------------------------------------------------------ 6: the words of an upload are written once, and one refused field stops no film
-def test_the_pipelines_own_late_upload_is_not_dressed_again(ready, setting, monkeypatch):
-    sid, _c, sent = ready; dressed = []; real = PUB.yt_dress; monkeypatch.setattr(PUB, "yt_dress", lambda vid, body: dressed.append(vid) or real(vid, body)); SH.posted_by_hand(TR.NOW + TR.H(25)); REL.settle(TR.NOW + TR.H(25))
-    assert sent.count("yt_upload") == 1 and row(sid)["status"] == "POSTED" and dressed == []
+def test_the_pipelines_own_late_upload_goes_up_once_with_its_words(ready, setting, monkeypatch):
+    sid, _c, sent = ready; SH.posted_by_hand(TR.NOW + TR.H(25)); REL.settle(TR.NOW + TR.H(25))
+    assert sent.count("yt_upload") == 1 and row(sid)["status"] == "POSTED"
 
-@pytest.fixture
-def wire(monkeypatch):
-    """YouTube's videos.update; wire.no = the words of the fields it refuses."""
-    w = types.SimpleNamespace(no=[], put=[], counted=[]); monkeypatch.setattr(PUB, "FAKE", False); monkeypatch.setattr(PUB, "gheaders", lambda *a, **k: {}); monkeypatch.setattr(PUB, "_yt_count", lambda b, what: w.counted.append(what)); monkeypatch.setattr(core, "WRITES_OFF", False, raising=False)
-    def put(url, headers=None, json=None, timeout=0):
-        w.put.append((url, __import__("copy").deepcopy(json))); bad = next((x for x in w.no if x in str(json)), None); return Said(400, {"error": f"{bad} rejected"}) if bad else Said(200, {})
-    monkeypatch.setattr(PUB.requests, "put", put); w.set = []; monkeypatch.setattr(PUB, "yt_set_label", lambda v, on=True: w.set.append(("label", on)) or True); monkeypatch.setattr(PUB, "yt_set_paid", lambda v, on=None: w.set.append(("paid", on)) or False)
-    monkeypatch.setattr(PUB, "_paid_unset", lambda v: w.set.append(("told", v))); return w
+def test_no_road_writes_words_on_a_video_a_person_put_up():
+    """Until 2 Jan 2027 publish.yt_dress wrote title, text and answers on it while it was private. By the owner's order (QUIET1) nothing of ours writes to it: the door is gone, and its two tests with it."""
+    assert not hasattr(PUB, "yt_dress") and "yt_dress" not in open(REL.__file__, encoding="utf-8").read()
 
-BODY = {"snippet": {"title": "t"}, "status": {"privacyStatus": "public", "containsSyntheticMedia": False}, "paidProductPlacementDetails": {"hasPaidProductPlacement": False}}
-
-def test_a_refused_field_is_left_out_and_set_right_after(wire):
-    wire.no = ["paidProductPlacementDetails", "containsSyntheticMedia"]; PUB.yt_dress("v1", json.loads(json.dumps(BODY))); url, last = wire.put[-1]
-    assert len(wire.put) == 3 == len(wire.counted) and "paidProductPlacementDetails" not in url and last["snippet"] == {"title": "t"} and last["status"] == {"privacyStatus": "private"} and wire.set == [("label", False), ("paid", None), ("told", "v1")]
-
-def test_any_other_refusal_still_leaves_it_private(wire):
-    wire.no = ["snippet"]
-    with pytest.raises(RuntimeError, match="did not take the words"): PUB.yt_dress("v1", json.loads(json.dumps(BODY)))
-    assert len(wire.put) == 1 and wire.set == []
 
 
 # ------------------------------------------------------------------ 9: a film past the window in which films are sent
@@ -130,10 +115,10 @@ def test_a_film_too_old_to_be_sent_is_not_taken_from_the_person(ready, setting):
     assert row(sid)["status"] == SH.HAND_WAITS and post_cards(sid)[0]["status"] == "OPEN" and "yt_upload" not in sent
 
 def test_the_card_of_a_film_too_old_to_be_sent_does_not_say_that_the_pipeline_puts_it_up(ready):
-    """Row L82: after its 30 days it still said so. What it says of a file a person puts up stays true: the pipeline writes its words and opens it, also then."""
+    """Row L82: after its 30 days it still said so. A file a person puts up is found and only read, also then (QUIET1)."""
     sid, channel, sent = ready; c, = post_cards(sid); assert "the pipeline puts it up itself" in c["default_action"]; late = TR.NOW + TR.H(24 * 40); SH.posted_by_hand(late); c, = post_cards(sid)
-    assert c["status"] == "OPEN" and "waits until somebody puts it up" in c["default_action"] and "after this card" not in c["default_action"] and "PRIVATE" in c["text"]; r = row(sid); assert SH.hand_words(r, late) == c["default_action"] and "itself" in SH.hand_words(r, LATER)
-    private(channel, title(sid), at=late); assert SH.posted_by_hand(late + TR.H(1)) == 1; REL.settle(late + TR.H(1)); assert (row(sid)["status"], PUB.yt_read(VID)["privacy"]) == ("POSTED", "public") and PUB.yt_read(VID)["description"] and "yt_upload" not in sent
+    assert c["status"] == "OPEN" and "waits until somebody puts it up" in c["default_action"] and "after this card" not in c["default_action"] and "Never leave it Private" in c["text"]; r = row(sid); assert SH.hand_words(r, late) == c["default_action"] and "itself" in SH.hand_words(r, LATER)
+    put_up(channel, title(sid), at=late); assert SH.posted_by_hand(late + TR.H(1)) == 1; REL.settle(late + TR.H(1)); assert (row(sid)["status"], PUB.yt_read(VID)["privacy"]) == ("POSTED", "public") and "yt_upload" not in sent
 
 def test_a_younger_film_behind_it_still_goes(ready, setting):
     sid, _c, _s = ready; old = dict(row(sid), id="SHOLD", made=core.iso(LATER - dt.timedelta(days=40))); core.store().append("Specials", [old]); from whatifs import publicdoor as PD

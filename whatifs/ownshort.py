@@ -8,6 +8,7 @@
 from __future__ import annotations
 import calendar, copy, datetime as dt, json, math, os, re
 
+from whatifs import calls as CALL
 from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, scrub, store
 
 
@@ -48,7 +49,7 @@ LAW = ("THE LAW OF THE SHORT. Second 0: the impossible thing is already happenin
 WRITE = (LAW + "\nWrite THREE whole stories of 22 to 40 seconds spoken (55 to 100 words each) about the TOPIC below, each a different idea. "
          'Answer ONLY with this JSON: {"stories": [{"title": "at most 60 letters", "hook": "2 to 6 big words: the question or promise", "power": "the one power or rule", "want": "who wants what now", '
          '"risk": "what it costs", "people": [{"name": "a first name", "called": "how he or she looks in four words", "sex": "he or she"}], '
-         '"lines": [{"who": "narrator or a name", "say": "what is spoken", "seen": "what the picture shows", "place": "where", "hit": "the word the power works on, or empty"}]}]}')
+         '"lines": [{"who": "narrator or a name", "say": "what is spoken", "seen": "what the picture shows", "place": "where", "hit": "the word the power works on, or empty"}]}]}' + CALL.ASK_OWN)
 PICK = ("You scroll Shorts at night. Of the stories below, numbered from 0, which one would you send to a friend? Judge only the story as it would play on a phone, the first second above all. "
         'Answer ONLY with this JSON: {"pick": 0, "why": "a few words"}.')
 WRITE_SIX = (LAW + "\nWrite SIX whole stories, one about each numbered TOPIC below in their order, each 22 to 40 seconds spoken (55 to 100 words) and each a different idea. "
@@ -124,13 +125,30 @@ def price_lines():
     from whatifs import comicfilm as CF, paintbuy as PB, storyrun as STR
     return [("the writer: a sixth of one call that writes six stories", round(_cap(WRITE_ROLE, WRITE_MOST) / SIX, 2)),
             ("the judge: a sixth of one call that orders the six", round(_cap(JUDGE_ROLE, PICK_MOST) / SIX, 2)),
-            ("the scenes' director: one short order", _cap(PICK_ROLE, DIRECT_MOST)),
+            ("the scenes' director: one short order", _cap(PICK_ROLE, _direct_most())),
             (f"the voices, {SECONDS[1]:g} s at most with their re-takes", round(CF.voice_inr(SECONDS[1], most=True), 2)),
             ("two upright pages (six pictures; four more only over six scenes)", round(PB.sheet_inr({"layout": "row6"}) + PB.sheet_inr({"layout": "row"}), 2)),
+            *_acting_lines(),
             ("one look a page, for its faults and for the movement", round(2 * _look_inr(), 2)),
             *_moving_lines(),
             ("the viewer's look and its one mend", round(2 * float(STR.look_inr()), 2)),
             ("the end: one look at the newest film's lines", END_INR)]
+
+
+def _direct_most():
+    """DIRECT_MOST with room for the facts of every picture and for what people do, both in the order and in the answer: without it the order alone would fill the letters and the scenes would be cut off."""
+    from whatifs import acting as AC
+    letters, answer, think = DIRECT_MOST; return (letters + len(_acting_say()), answer + 1400, think) if AC.on() else DIRECT_MOST
+
+
+def _acting_say():
+    from whatifs import acting as AC, filmfacts as FA
+    return f"\n{FA.say()}\n{AC.say()}" if AC.on() else ""
+
+
+def _acting_lines():
+    from whatifs import acting as AC, paintbuy as PB
+    return [(f"at most {AC.SHORT_PAGES} pages of people who act", round(AC.SHORT_PAGES * PB.sheet_inr({"flow": "act", "layout": "act"}), 2))] if AC.on() else []
 
 
 def _moving_lines():
@@ -435,7 +453,7 @@ def lines_of(story):
     out = []
     for l in story["lines"]:
         who = str(l.get("who") or "").strip(); who = "" if who.lower() in ("narrator", "") else who.lower()
-        out.append({"who": who, "say": " ".join(str(l["say"]).split()), "seen": str(l.get("seen") or ""), "place": str(l.get("place") or "the place"), **({"hit": str(l["hit"])} if l.get("hit") else {})})
+        out.append({"who": who, "say": " ".join(str(l["say"]).split()), "seen": str(l.get("seen") or ""), "place": str(l.get("place") or "the place"), **({"hit": str(l["hit"])} if l.get("hit") else {}), **({"call": c} if (c := CALL.read(l.get("call"))) else {})})      # who calls there in words of his own (calls.py); a broken one is none
     return out
 
 
@@ -482,15 +500,16 @@ def _times(clock):
 
 def scenes_of(ep, script, v, wd, ask=None):
     """The flowing scenes of the voices, ordered by ONE short order of its own (K97: only what an upright Short needs, the cheap reader, a bounded call): {"people", "scenes"}."""
-    from whatifs import comicfilm as CF, comicwrite as CW, flowplan as FP, paintplan as PP
+    from whatifs import acting as AC, comicfilm as CF, comicwrite as CW, filmfacts as FA, flowplan as FP, paintplan as PP
     clock = v["clock"]; rows = script["rows"]; T = _times(clock); scenes = cut(rows, T, clock)
     if not SCENES[0] <= len(scenes) <= SCENES[1]: raise CW.Held(f"its voices make {len(scenes)} scenes, {SCENES[0]} to {SCENES[1]}")
     cast = CF.paper_people(script.get("paper"), script.get("lines"), "")
-    told = [{"n": s["n"], "secs": round(s["secs"], 2), "words": " ".join(w for w, _t0 in FP.said(s, rows, clock)), "seen": " ".join(rows[i - 1].get("seen") or "" for i in s["lines"] if i <= len(rows))[:160]} for s in scenes]
+    told = [{"n": s["n"], "secs": round(s["secs"], 2), "words": " ".join(w for w, _t0 in FP.said(s, rows, clock)), "seen": " ".join(rows[i - 1].get("seen") or "" for i in s["lines"] if i <= len(rows))[:160], **CALL.ordered(s, v)} for s in scenes]
     prompt = "PEOPLE " + json.dumps([{k: c.get(k) for k in ("name", "sex", "child")} for c in cast])[:600] + "\nSCENES\n" + "\n".join(json.dumps(x) for x in told)
-    d = _asked(ep, ask, DIRECT_STEP, PICK_ROLE, DIRECT + "\nSOUNDS: " + ", ".join(PP.hit_names()), prompt, DIRECT_MOST)
+    d = _asked(ep, ask, DIRECT_STEP, PICK_ROLE, DIRECT + _acting_say() + "\nSOUNDS: " + ", ".join(PP.hit_names()), prompt, _direct_most())
     people, got = FP.read(d, scenes, rows, clock, cast=cast)
-    return {"people": people, "scenes": FP.sides(got, FP.turn_of(ep))}
+    flow = {"people": people, "scenes": FP.sides(got, FP.turn_of(ep))}
+    return FA.bloodless(FA.settled(flow, rows, clock, lambda text, level: log(f"own Short {ep}: {text}", level, ep)), script.get("paper") or {}) if AC.on() else flow      # one short order and no second: what does not fit together is settled by code
 
 
 def pages(flow, paper=None):
@@ -527,9 +546,9 @@ def _seen_keep(wd, painted, answers):
 
 def paint(ep, script, wd, st, keep, buy=None, look=None):
     """Its upright pages, each bought inside its own stop (paintbuy.buy_sheet: kept in the store, never bought twice), cut, and looked at once. A page is painted again only when it is broken or dangerous: {field: {"pic": its file}}."""
-    from whatifs import flowplan as FP, paintbuy as PB, sellers as SL
+    from whatifs import acting as AC, flowplan as FP, paintbuy as PB, sellers as SL
     flow = script["painted"]["flow"]; up = st.setdefault("flow_up", {"fields": {}, "tried": {}})
-    sheets = pages(flow, script.get("paper")); by_field = {f["name"]: s for sh in sheets for f in sh["fields"] for s in flow["scenes"] if f["name"] == FP.field(s["n"])}
+    sheets = pages(flow, script.get("paper")); acts = AC.for_short(ep, flow, sheets) if AC.on() else []; by_field = {f["name"]: s for sh in sheets for f in sh["fields"] for s in flow["scenes"] if f["name"] == FP.field(s["n"])}
     pay = buy or (lambda kind, text, _ep, path, refs=(): SL.buy(kind, text, ep, path, refs=refs))      # booked on its own id
     for sh in sheets:
         sid = sh["id"]; why = ""
@@ -548,8 +567,19 @@ def paint(ep, script, wd, st, keep, buy=None, look=None):
             _seen_keep(wd, [s["first"][:300] for _n, s in mine], answers)
             up.setdefault("ready", []).append(sid); up["fields"].update({n: os.path.relpath(x, wd).replace(os.sep, "/") for n, x in files.items()}); keep()
         if why and sid not in up.get("ready", []): raise Spoiled(f"its page {sid} was {why} twice")
-    script["painted"]["sheets"] = sheets
-    return {k: {"pic": v} for k, v in up["fields"].items()}
+        sh["ready"] = sid in up.get("ready", [])
+    for sh in acts:      # 2 Jan 2027: whoever acts, from the picture of that one on the page that is home now; a page that fails takes its scene's empty place with it, and the scene shows its neighbour's painting
+        pics = {k: {"pic": v} for k, v in up["fields"].items()}; two = AC.refs(sh, pics, wd); home = up["fields"].get(sh["id"])
+        if home and os.path.isfile(os.path.join(wd, home)): sh["ready"] = True; continue
+        room = two and (sh["id"] in up["tried"] or fits(ep, PB.sheet_inr(sh))); up["tried"][sh["id"]] = up["tried"].get(sh["id"], 0) + 1; keep()
+        try: got = AC.sheet_ready(ep, dict(sh, text=FP.order(sh), refs=two), wd, buy=pay, pays=lambda need: fits(ep, need), tally=(up, keep)) if room else {}
+        except Exception as e: log(f"own Short {ep}: the page of somebody who acts did not come ({type(e).__name__}: {scrub(e)[:80]})", "WARN", ep); got = {}
+        sh["ready"] = bool(got.get("ready"))
+        if sh["ready"]: up["fields"][sh["id"]] = os.path.relpath(got["fields"][0]["file"], wd).replace(os.sep, "/"); keep()
+    bad = {sh["id"] for sh in acts if not sh["ready"]}; gone = {f["name"] for sh in sheets for f in sh["fields"] if bad & set(f.get("plays") or [])}
+    script["painted"]["sheets"] = sheets + acts; fields = {k: {"pic": v} for k, v in up["fields"].items() if k not in gone}
+    AC.staged({"flow": flow, "sheets": script["painted"]["sheets"], "fields": fields})
+    return fields
 
 
 def plans(script, wd):
@@ -557,6 +587,7 @@ def plans(script, wd):
     from whatifs import flowplan as FP, paintshot as PS
     painted = script["painted"]; shots = FP.shots(painted["flow"], painted["fields"]); out = []
     for k, s in enumerate(shots):
+        if k in (painted.get("near") or ()): s["flow"]["nearer"] = True      # something in it did not fit together: shown near (facts.near_in)
         pic = painted["fields"][s["layers"][0]["place"]]["pic"]
         Q = PS.film([PS.place(pic)], secs=s["secs"], camera={"push": [1, 1]}, w=1080, h=1920, fps=30); Q["layers"][0]["shift"] = [0, FP._lower(os.path.join(wd, pic))]
         FP.marked(Q, s); Q["at"] = k; out.append(Q)
@@ -567,8 +598,8 @@ def plans(script, wd):
 # ------------------------------------------------------------------ the finished file
 def said_of(v):
     """The spoken lines on the Short's clock, as scenecut.captions reads them."""
-    return [{"line": u["line"], "who": u.get("who") or "", "text": " ".join(w["w"] for w in u["words"] if w["w"]), "start": u["words"][0]["s"], "end": u["words"][-1]["e"], "words": u["words"]}
-            for u in v["units"] if any(w["w"] for w in u.get("words") or [])]
+    return CALL.captions([{"line": u["line"], "who": u.get("who") or "", "text": " ".join(w["w"] for w in u["words"] if w["w"]), "start": u["words"][0]["s"], "end": u["words"][-1]["e"], "words": u["words"]}
+                          for u in v["units"] if any(w["w"] for w in u.get("words") or [])], v, [(0.0, 1e9, 0.0)])
 
 
 def detail(path, t):
@@ -602,7 +633,8 @@ def viewer(ep, out, said, total, wd, ask=None):
         f = os.path.join(wd, f"look_{k}.jpg"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{total * (k + .5) / LOOK_PICS:.3f}", "-i", out, "-frames:v", "1", "-vf", "scale=360:640", f], timeout=120)
         if os.path.isfile(f): pics.append(f)
     try:
-        d = (ask or M.ask_vision)(LOOK, "THE WORDS: " + " / ".join(u["text"] for u in said), pics, episode=ep)
+        from whatifs import filmfacts as FA
+        d = (ask or M.ask_vision)(LOOK if not FA.on() else LOOK.replace(' Answer ONLY', f" {FA.UNFIT_Q.replace('the second', 'the frame')} Answer ONLY", 1).replace('"broken": false', '"unfit": [{"frame": 1, "what": "a few words"}], "broken": false', 1), "THE WORDS: " + " / ".join(u["text"] for u in said), pics, episode=ep)
         d = M.parse_json(d) if isinstance(d, str) else d
         return d if isinstance(d, dict) else {}
     except Exception as e: log(f"own Short {ep}: nobody looked at it ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep); return {}
@@ -650,6 +682,7 @@ def _make(st, p, now, ask, take, buy, look, vision):
     painted = script["painted"]
     painted["flow"] = p.get("flow") or scenes_of(ep, script, v, wd, ask); p["flow"] = painted["flow"]; keep()
     painted["fields"] = paint(ep, script, wd, p, _keeper(p, wd, keep) if how == "own" else keep, buy, look)
+    if p.get("near"): painted["near"] = p["near"]
     ups = plans(script, wd)
     if len(ups) < min(SCENES[0], len(painted["flow"].get("scenes") or ups)): raise RuntimeError(f"{len(ups)} scenes have their painting")
     if any(not os.path.isfile(os.path.join(wd, u["layers"][0]["pic"])) for u in ups): raise RuntimeError("a painting is not there")
@@ -683,7 +716,12 @@ def _make(st, p, now, ask, take, buy, look, vision):
     picture, sound, voices, said, total, small = _ending(p, wd, silent, made["path"], said, total, now); keep()      # K97 (4): to our newest public film, else the channel's name
     ass = SC.captions(said, os.path.join(wd, "captions.ass"), small=small)
     out = SC.join(picture, sound, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=png, back=True)
-    eye = viewer(ep, out, said, total, wd, vision)
+    eye = p.get("eye_said") or viewer(ep, out, said, total, wd, vision)
+    from whatifs import filmfacts as FA
+    if how == "own" and FA.on() and "near" not in p and (unfit := FA.read_unfit([{**x, "second": x.get("frame")} for x in eye.get("unfit") or [] if isinstance(x, dict)], LOOK_PICS)):      # once, nothing bought and no second look: those scenes are drawn near by the next visit
+        ends = [sum(float(s["secs"]) for s in script["painted"]["shots"][:k + 1]) for k in range(len(script["painted"]["shots"]))]
+        p["near"] = sorted({next((k for k, e in enumerate(ends) if total * (x["second"] - .5) / LOOK_PICS < e), len(ends) - 1) for x in unfit}); p["eye_said"] = eye; p["tries"] = before - 1; keep()
+        log(f"own Short {ep}: {len(unfit)} things do not fit together ({'; '.join(x['what'] for x in unfit)[:160]}): {len(p['near'])} scenes are shown near", "INFO", ep); return {"ok": False, "id": ep, "waits": "scenes that did not fit together are drawn near"}
     if eye.get("weak") and not p.get("mended"):      # ONE mend of the weak place, nothing bought: words over a face are taken off it; any other weakness goes on its record and stops nothing
         p["mended"] = True; keep(); weak = " ".join(str(w.get("why") or "") for w in eye["weak"] if isinstance(w, dict))
         log(f"own Short {ep}: the viewer found it weak ({scrub(weak)[:160]}): it is mended once", "INFO", ep)
@@ -879,8 +917,10 @@ def _finish(st, p, now, script, v, wd, out, silent, said, total, made, eye, firs
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{SC.cover_second(silent, v['seconds'], wd):.3f}", "-i", silent, "-frames:v", "1", shot], check=True, timeout=300)
     cov = SC.cover(shot, story["hook"], os.path.join(wd, "cover.jpg"))
     title = SC._fit60(story["title"]) or "A story of its own"
+    from whatifs import breakout as BR
+    ok_ = BR.open_kind((script.get("lines") or [{}])[0], said[0]["text"] if said else "")
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": title, "format": STR.FORM, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "", "premise": str(story.get("power") or "")[:300], "hook": "story",
-           "script": text, "sec": round(total, 2), "slate": f"{ST.MARK}{ep}", "turns": f"{MARK}={ep}" + _tease_turns(p),
+           "script": text, "sec": round(total, 2), "slate": f"{ST.MARK}{ep}", "turns": BR.turns_with_open_kind(f"{MARK}={ep}" + _tease_turns(p), ok_),
            "line_map": json.dumps([[round(u["start"], 2), round(u["end"], 2), u["line"], "", False, u["text"][:40]] for u in said], separators=(",", ":"))}
     g = STR.gate(ep, "short", [("story_script", "; ".join(story_faults(story, _films_told())), "a story of its own, written for a phone", "a whole story of its own, never a cut of a film")])
     bad, found = STR.seen({"path": out}, text, ep)

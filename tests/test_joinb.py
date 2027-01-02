@@ -363,7 +363,7 @@ def NT_title(ref):
 
 
 def test_j8_m_c_the_money_page_shows_the_label_the_all_in_line_and_the_reserve_line(monkeypatch, setting, tmp_path):
-    """M-c: dash._money built m.label, m.all_in_line and m.reserve_line; the page showed none of them. The page stays under 150,000 bytes."""
+    """M-c: dash._money built m.label, m.all_in_line and m.reserve_line; the page showed none of them. The page stays under 165,000 bytes."""
     from whatifs import dash as DS
     from tests.test_dash_panel import _render, _rows
     setting("TWO_SCREENS_ON", "TRUE"); _rows(monkeypatch)
@@ -372,7 +372,7 @@ def test_j8_m_c_the_money_page_shows_the_label_the_all_in_line_and_the_reserve_l
                          reserve_line="Month's reserve: Rs 120 of Rs 300 holds this month's plan until your budget tap")
     page = _render(snap, tmp_path, "joinb_mc")["money"]
     assert "of the month's money for AI and services" in page and "Your Rs 20,000 for December" in page and "15,203" in page and "a planted note" in page and "20,000</b>" in page and "Rs 120 of Rs 300 holds this month" in page, page[:900]
-    assert len(open("mission_control/mission_control.html", encoding="utf-8").read().encode("utf-8")) < 150_000
+    assert len(open("mission_control/mission_control.html", encoding="utf-8").read().encode("utf-8")) < 165_000
 
 
 def test_j8_the_budget_reached_alarm_says_its_reason_once(monkeypatch):

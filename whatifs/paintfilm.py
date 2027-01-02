@@ -125,7 +125,7 @@ def _ask_most(step, sheets=()):
     from whatifs import comicwrite as CW, paintplan as PP
     if step == PP.SHEETS_STEP:
         return CW.most(PP.PAINT_ROLE, PP.sheets_system(), "", CW.sized(PP.PAINT_ROLE, PP.SHEETS_INR, PP.sheets_system(), ""))
-    return CW.most(PP.PAINT_ROLE, PP.shots_system(list(sheets or ())), "", CW.sized(PP.PAINT_ROLE, PP.SHOTS_INR, PP.shots_system(list(sheets or ())), ""))
+    return CW.most(PP.PAINT_ROLE, PP.shots_system(list(sheets or ())), "", CW.sized(PP.PAINT_ROLE, PP.shots_inr(), PP.shots_system(list(sheets or ())), ""))
 
 
 def _fps(script=None):
@@ -873,7 +873,7 @@ def _sheets_again(p, sheets, wd, keep, lost=(), cause="", ref=None, buy=None, lo
     if p.get("sheets_again"): return
     twice = {str(k).split("|")[0] for k in p.get("painted_twice") or ()}
     may = lambda sh: isinstance(sh, dict) and str(sh.get("id") or "") not in {cause, str(p.get("cause_sheet_left") or ""), *lost, *twice} and not PB.refused_now(p["id"], sh)
-    missed = lambda sh: sh.get("ready") is False and "was not bought" in str(sh.get("fault"))
+    missed = lambda sh: sh.get("ready") is False and sh.get("flow") != "act" and "was not bought" in str(sh.get("fault"))
     if not any(may(sh) and missed(sh) for sh in sheets): return
     again = [sh for sh in sheets if may(sh) and (missed(sh) or "ready" not in sh)]      # and the pages that waited for one of them (no reference yet); sheets stand in their order of buying
     p["sheets_again"] = True; CF._keep(p)
@@ -977,7 +977,9 @@ def _behind_first(p, sheets, lost=()):
     except Exception: return set()
     if w.upper() != "TRUE" and w != str(p.get("id")): return set()
     pages = [str(s.get("id")) for s in sheets if isinstance(s, dict) and s.get("flow") == "wide" and str(s.get("id") or "").startswith("flow_") and str(s.get("id")) not in lost]
-    return set(pages[1:])
+    first = next((s for s in sheets if isinstance(s, dict) and pages and str(s.get("id")) == pages[0]), {})
+    acts = {str(s.get("id")) for s in sheets if isinstance(s, dict) and s.get("flow") == "act" and not s.get("ready") and str(s.get("id")) not in lost} if len(pages) > 1 else set()
+    return set(pages[1:]) | (acts - set(first.get("plays") or ()))      # of the action pages only those the first page of scenes is played from
 
 
 def prepare(p, script, v, wd, ask=None, buy=None, look=None):
@@ -1001,7 +1003,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     clock = _clock_of(v)
     _not_yet(p)
     lost = set(str(x) for x in (p.get("painted_lost") or ()))
-    from whatifs import flowplan as FP, masters as MA, paintpage as PG, tellkind as TK
+    from whatifs import acting as AC, flowplan as FP, masters as MA, paintpage as PG, tellkind as TK
     FP.begin(p, script, v, wd, paper, ask)      # one painting a scene, played on in one go; whatever cannot be read of it: the road below, as before
     CF._enough(p, "directed")      # a film of the line ahead waits here for its turn
     flow = isinstance(painted.get("flow"), dict)
@@ -1062,7 +1064,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         if isinstance(sh, dict) and sh.get("kind") in PB.FIGURE_KINDS and PB._of(sh).casefold() in beings and not gone(sh):
             front.setdefault(PB._of(sh).casefold(), sh)
     cause = _cause_sheet(sheets, painted.get("power_look"))
-    ordered = sorted(sheets, key=lambda sh: 3 if cause and str(sh.get("id") or "") == cause else 0 if sh.get("flow") == "cast" else 2 if PP._is_moment(sh) else (0 if front.get(PB._of(sh).casefold()) is sh else 1))
+    ordered = sorted(sheets, key=lambda sh: 3 if cause and str(sh.get("id") or "") == cause else 0 if sh.get("flow") == "cast" else 1 if sh.get("flow") == "act" else 2 if PP._is_moment(sh) else (0 if front.get(PB._of(sh).casefold()) is sh else 1))
     behind = _behind_first(p, ordered, lost) if flow else set()      # the pages nobody paints before the first one was looked at
     ordered = [sh for sh in ordered if str(sh.get("id") or "") not in behind]
     fields_fetched = False
@@ -1071,10 +1073,15 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         nonlocal fields_fetched
         if sh.get("flow"):
             if sh["flow"] == "cast": return trial
+            if sh["flow"] == "act":      # 2 Jan 2027: over the guide page, with the person's own picture
+                two = AC.refs(sh, fields, wd); return dict(trial, refs=two) if two else None
+            if not AC.may_paint(sh, sheets, lost): return None      # its people act, and their pages are still out
             need = [c for c in cast if set(c.get("beings") or []) & set(sh.get("beings") or [])]
             if sh.get("waits"): return None      # behind the trial of the larger page (paintpage.settle)
             if any(not c.get("ready") and not (isinstance(c.get("grown"), list) and gone(c)) for c in need): return None      # nobody is painted before the picture of the people is there
-            shown = FP.refs(p["id"], wd, sh, cast); return dict(trial, text=FP.order(sh, [c for c, _f in shown]), refs=[("", f) for _c, f in shown])
+            if any(x is not sh and not x.get("ready") and not gone(x) and any(f.get("name") in {n for n, _a in sh.get("seen_whole") or ()} for f in x.get("fields") or ()) for x in sheets if isinstance(x, dict)): return None      # the picture of its whole place is still out
+            if sh.get("seen_whole") and not fields_fetched and any((q := (fields.get(n) or {}).get("pic")) and not os.path.isfile(os.path.join(wd, q)) for n, _a in sh["seen_whole"]): fetch_fields(script, wd, p); fields_fetched = True
+            shown = FP.refs(p["id"], wd, sh, cast, fields=fields); return dict(trial, text=FP.order(sh, [c for c, _f in shown]), refs=[("", f) for _c, f in shown])
         if PP._is_moment(sh):
             if batch_SL is not None:
                 for b in (sh.get("beings") or [])[:3]:
@@ -1198,7 +1205,8 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     if batch_SL is not None:
         SL = batch_SL
         waiting, to_order, by_sid = [], [], {}
-        held, had = [], sum(1 for x in sheets if isinstance(x, dict) and x.get("ready"))
+        known_ = lambda: sum(1 for x in sheets if isinstance(x, dict) and (x.get("ready") or x.get("flow") == "act" and AC.settled(x)))      # an action page that was given up lets its scenes go too
+        held, had = [], known_()
         for sh in ordered:
             if not isinstance(sh, dict):
                 continue
@@ -1241,7 +1249,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         if to_order:
             def pay(items):
                 need = sum(PB.sheet_inr(x[0]) * CF.sheet_half(p, x[0]) for x in items)
-                figures = sum(1 for x in items if x[0].get("kind") in PB.FIGURE_KINDS or PP._is_moment(x[0]))      # the sheets that are looked at
+                figures = sum(1 for x in items if x[0].get("kind") in PB.FIGURE_KINDS or PP._is_moment(x[0]) and x[0].get("flow") != "act")      # the sheets that are looked at
                 if figures:
                     try:
                         from whatifs import storyrun as STR
@@ -1273,6 +1281,8 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 log(f"comic film {p['id']}: no room for {len(to_order)} painted sheets ({scrub(e)[:120]}): none is ordered", "WARN", p["id"])
                 if flow: left |= {str(x[0].get("id") or "") for x in to_order}
                 to_order = []
+            for sh in sheets if left else ():      # an action page the money does not carry is given up: its scenes are painted with their people
+                if isinstance(sh, dict) and sh.get("flow") == "act" and str(sh.get("id")) in left: sh.update(ready=False, fault="money: no room for this action page"); left.discard(str(sh["id"]))
             for k_now, (item_sh, trial, attempt, _fault) in enumerate(to_order):
                 p["sheets_left"] = len(to_order) - k_now - 1 + len(held)      # what the finer painter must leave money for (paintbuy._fine_fits)
                 sid = str(item_sh.get("id") or "")
@@ -1310,7 +1320,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                         CF._back_in(p)
         if waiting:
             raise SL.PictureLater(f"{len(waiting)} painted sheet orders out: {waiting[0]}")
-        if held and sum(1 for x in sheets if isinstance(x, dict) and x.get("ready")) > had:      # a first sheet came in this visit: those that waited for it go now, before the shots are asked
+        if held and known_() > had:      # a first sheet came in this visit: those that waited for it go now, before the shots are asked
             return prepare(p, script, v, wd, ask, buy, look)
     else:
         for sh in ordered:
@@ -1328,7 +1338,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 continue
             p["sheets_left"] = sum(1 for x in ordered if isinstance(x, dict) and x is not sh and not x.get("ready") and str(x.get("id") or "") not in lost)
             need = PB.sheet_inr(sh)
-            if sh.get("kind") in PB.FIGURE_KINDS or PP._is_moment(sh):
+            if (sh.get("kind") in PB.FIGURE_KINDS or PP._is_moment(sh)) and sh.get("flow") != "act":
                 try:
                     from whatifs import storyrun as STR
                     need += float(STR.look_inr())
@@ -1339,6 +1349,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             except CF.Held as e:
                 short = "money: "
                 if sid == cause: _leave_sheet(p, sh); continue
+                if sh.get("flow") == "act": sh.update(ready=False, fault="money: no room for this action page"); continue
                 log(f"comic film {p['id']}: no room for painted sheet {sid} ({scrub(e)[:120]}): stopping sheet buys", "WARN", p["id"])
                 if flow: left |= {str(x.get("id") or "") for x in ordered[ordered.index(sh):] if isinstance(x, dict) and not x.get("ready")}
                 break
@@ -1358,7 +1369,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         return _fallback(p, script, wd, short + "the picture of its people is not usable")
     if main and not flow and not any(str(s.get("kind") or "") == "figure" and str(s.get("of") or "").lower() == main.lower() for s in ready):
         return _fallback(p, script, wd, short + f"its main being {main} has no figure sheet")
-    counted = [s for s in sheets if not s.get("mends") and (str(s.get("id") or "") not in left if flow else not ((PP._is_moment(s) or str(s.get("id") or "") == p.get("cause_sheet_left")) and not s.get("ready")))]      # a moment, or a sheet the money left out, costs the film nothing but itself
+    counted = [s for s in sheets if not s.get("mends") and s.get("flow") != "act" and (str(s.get("id") or "") not in left if flow else not ((PP._is_moment(s) or str(s.get("id") or "") == p.get("cause_sheet_left")) and not s.get("ready")))]      # a moment, or a sheet the money left out, costs the film nothing but itself
     have = sum(1 for s in counted if isinstance(s, dict) and s.get("ready"))
     if have * 4 < len(counted) * 3:
         return _fallback(p, script, wd, short + f"only {have} of {len(counted)} painter sheets are usable")
@@ -1373,6 +1384,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     script["out_fps"] = fps
     files = _files(fields, sheets, wd)
     if flow and not painted.get("shots"):
+        AC.staged(painted); AC.told(p, painted)
         painted["shots"] = FP.shots(painted["flow"], fields)
         if not painted["shots"]: return _fallback(p, script, wd, "no scene of it has a painting")
         _dump(p, script, wd)
@@ -1916,6 +1928,12 @@ def segments(script, v=None):
     from whatifs import finish as FIN
     from whatifs import facewhole as FW
     out = [{**g, "plan": P} for g, P in zip(out, FW.known([g["plan"] for g in out], [g["shot"] for g in out], script))]
+    from whatifs import calls as CALL
+    if CALL.of(v):      # whose picture each call sounds in
+        paper = (script or {}).get("lines") or []
+        for g in out:
+            i = g["shot"]; shot = shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}
+            if got := CALL.over(v, g["from"] / fps, g["to"] / fps, shot, _row_for_shot(script, paper, i)): g["calls"] = got
     return [{**g, "plan": P} for g, P in zip(out, FIN.first_light([g["plan"] for g in out], [g["from"] / fps for g in out], script))]
 
 
@@ -2143,7 +2161,7 @@ def segment_name(seg, idx):
     plan = seg.get("plan") or {}
     payload = {"plan": {k: plan.get(k) for k in ("layers", "cam", "sweep", "sparks", "shut", "rain", "shade", "w", "h", "secs", "bridge", "bridge_out", "letters", "sweep_under")},
                "fps": seg.get("fps"), "frames": seg.get("frames"), "at": seg.get("from", 0) - seg.get("shot_from", 0),
-               "pics": _pics_of(plan), "drawer": _drawer_fp(), **({"finish": FIN.version()} if FIN.on() else {}), **({"breath": plan["breath"]} if plan.get("breath") else {}), **{k: plan[k] for k in ("light", "faces", "edge") if plan.get(k)}}
+               "pics": _pics_of(plan), "drawer": _drawer_fp(), **({"finish": FIN.version()} if FIN.on() else {}), **({"breath": plan["breath"]} if plan.get("breath") else {}), **{k: plan[k] for k in ("light", "faces", "edge") if plan.get(k)}, **({"calls": seg["calls"]} if seg.get("calls") else {})}
     return f"pscene{idx:03d}_" + hashlib.md5(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()[:12] + ".mp4"
 
 
@@ -2233,11 +2251,17 @@ def _walk_layers(layer):
                 yield sub
 
 
-def _apply_mouth(layers, voice, t):
+def mouth_at(voice, t, calls=()):
+    """The mouths of a picture at film second t: by the call that sounds in it (calls.over, calls.mouth), else by the film's voice."""
+    from whatifs import calls as CALL
+    f = CALL.mouth(calls, t) if calls else None
+    return mouth_factor((voice or {}).get("wave"), (voice or {}).get("rate") or 0, t, (voice or {}).get("ref"), (voice or {}).get("words") or ()) if f is None else f
+
+
+def _apply_mouth(layers, voice, t, calls=()):
     if not layers:
         return
-    factor = mouth_factor(voice.get("wave") if voice else None, (voice or {}).get("rate") or 0, t,
-                          (voice or {}).get("ref"), (voice or {}).get("words") or ())
+    factor = mouth_at(voice, t, calls)
     for layer in (x for y in layers for x in (y if isinstance(y, list) else [y])):
         for one in _walk_layers(layer):
             for g in getattr(one, "F", []) or []:
@@ -2294,7 +2318,7 @@ def _draw_raw(seg, dest, wd, voice=None, cube="", plain=False):
     try:
         for n in range(int(seg["frames"])):
             t = (int(seg.get("from", 0)) + n) / fps
-            _apply_mouth(layers, voice, t)
+            _apply_mouth(layers, voice, t, seg.get("calls"))
             proc.stdin.write(PL.draw(plan, layers, base + n))
         proc.stdin.close(); proc.wait()
         if proc.returncode:
@@ -2712,33 +2736,9 @@ def _main_face_ref(script, wd):
     return None
 
 
-def _faces_of(script, i, second=None):
-    """The faces the first look named in the painting of shot i: [[x, y, r]], r in parts of its height; with `second` (into the shot) also the face its own moving clip shows then (near_marks), which a moved camera has taken elsewhere."""
-    painted = script.get("painted") or {}; shots = painted.get("shots") or []; s = shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}; fields = painted.get("fields") or {}
-    at = [fields.get(str(l.get("place"))) for l in s.get("layers") or [] if isinstance(l, dict) and l.get("place")]; out = [[float(v) for v in q[:3]] for f in at if isinstance(f, dict) for q in f.get("eyes") or f.get("faces") or [f.get("face"), f.get("face2")] if isinstance(q, (list, tuple)) and len(q) >= 2]
-    plans = painted.get("plans") or []; x = plans[i] if second is not None and i < len(plans) and isinstance(plans[i], dict) else {}; L = (x.get("layers") or [{}])[0] if isinstance(x.get("layers"), list) and x["layers"] else {}
-    clip = L.get("film") if isinstance(L, dict) and isinstance(L.get("film"), dict) else None
-    if clip and not (x.get("cam") or {}).get("keys"):      # Job 122: a clip seen whole (no near cut): its picture is the frame's
-        t = float(clip.get("skip") or 0) + (float(second) - float(clip.get("t0") or 0)) * float(clip.get("speed") or 1)
-        seen = [q for q in (painted.get("faces") or {}).get(clip.get("pic")) or [] if isinstance(q, (list, tuple)) and len(q) >= 4 and abs(float(q[0]) - t) <= .5]
-        if seen: out.append([float(v) for v in min(seen, key=lambda q: abs(float(q[0]) - t))[1:4]])
-    return out
-
-def still_words(p, script, wd):
-    """The words a still cover of a painted film carries: out of the story (comicfilm._cover_words), else the title's number or words."""
-    from whatifs import comicfilm as CF
-    num = re.search(r"\d[\d,]*", str(p.get("title") or ""))
-    try:
-        words = CF._cover_words(p, script, wd)
-    except Exception:
-        words = ""
-    return words or CF._title_words(str(p.get("title") or ""), num)
-
-def still_cover(p, script, wd, k, words=None):
-    """A painted film's k-th still cover (k from 0): the middle frame of its k-th strongest shot (shot_times, _shot_scores), the film's cover words upon it - left on the first, right on the
-    others - as cover{k + 1}.jpg. JOB 119 (4): one function, so that the shelf can be shown the next strong still when it taps neither of the first two."""
-    from PIL import Image, ImageDraw, ImageEnhance
-    from whatifs import wordplace as WP
+def still_cover(p, script, wd, k):
+    """A painted film's k-th still cover (k from 0), no letters (47): the middle frame of its k-th strongest shot (shot_times, _shot_scores), as cover{k + 1}.jpg. JOB 119 (4): one function, so that the shelf can be shown the next strong still when it taps neither of the first two."""
+    from PIL import Image, ImageEnhance
     try:
         with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f:
             v = json.load(f)
@@ -2746,8 +2746,6 @@ def still_cover(p, script, wd, k, words=None):
         v = {"clock": {}, "seconds": 0}
     times = shot_times(script, v)
     ranked = sorted(range(len(times)), key=lambda i: -_shot_scores(script, v)[i]) if times else [0]
-    if words is None:
-        words = still_words(p, script, wd)
     i = ranked[min(k, len(ranked) - 1)] if ranked else 0
     a, b = times[i] if i < len(times) else (0.0, 2.0)
     shot = os.path.join(wd, f"cover{k + 1}.png")
@@ -2757,10 +2755,6 @@ def still_cover(p, script, wd, k, words=None):
         im = ImageEnhance.Color(src.convert("RGB")).enhance(1.15)
     if im.size != (1920, 1080):
         im = im.resize((1920, 1080), Image.LANCZOS)
-    dr = ImageDraw.Draw(im)
-    x, y, font = WP.on_cover(im, words, 190, 1780, bool(k), _faces_of(script, i, (b - a) / 2))      # never on anybody's eyes, where the painting had them nor where its clip shows them now
-    dr.text((x, y), words, font=font,
-            fill=(255, 210, 63), stroke_width=12, stroke_fill=(23, 15, 28))
     os.remove(shot)
     f = os.path.join(wd, f"cover{k + 1}.jpg")
     im.save(f, quality=92)
@@ -2768,8 +2762,7 @@ def still_cover(p, script, wd, k, words=None):
 
 def covers(p, script, wd):
     """The covers of a painted film: BOUGHT loud through the road that stands (LOUD_COVER_ON, the story writer's COVER_IDEAS, inside the film's purse, with the main being's own face sheet as the reference picture). A still of a strongest shot at full size, never a stage drawing, is only the way back when the purse or the seller refuses - and the log says so."""
-    from PIL import Image, ImageDraw, ImageEnhance
-    from whatifs import comicfilm as CF, growth as GR, loudcover as LC, models as M, wordplace as WP
+    from whatifs import comicfilm as CF, loudcover as LC, models as M
     loud_one, why = None, ""
     if on() and LC.on():
         def loud():
@@ -2799,8 +2792,7 @@ def covers(p, script, wd):
     if on():
         p["cover_stills"] = True
         log(f"comic film {p.get('id')}: a painted film's covers fall back to stills, the way back: {why}", "WARN", p.get("id"))
-    words = still_words(p, script, wd)
-    out = [still_cover(p, script, wd, k, words) for k in range(int(getattr(CF, "COVERS", 2)))]
+    out = [still_cover(p, script, wd, k) for k in range(int(getattr(CF, "COVERS", 2)))]
     if loud_one and out:
         shutil.copyfile(loud_one, out[0])
     return out

@@ -7,7 +7,7 @@ from whatifs import flowplan as FP, loudcover as LC, paintbuy as PB, samplekinds
 @pytest.fixture(autouse=True)
 def as_before(setting): setting("PAINT_MEND_PAGE", "FALSE")      # 1 Jan 2027: these tests pin the second painting of a whole page; the one mending page has its own (tests/test_paintpage_1jan.py)
 
-APPROVED = (TK.DRAWN, TK.EYES, "a nose made of one short ink line", "thick brows that do the acting", "drawn in exactly the same way for everybody", "a real place with depth")      # since 2 Jan 2027: the one grown-up look (the owner's item 1966)
+APPROVED = (*TK.DRAWN.split(", "), TK.EYES, "strong brows", "the same eyes for everybody", "no skin texture", "a real place with depth")      # since 2 Jan 2027: the one grown-up look (the owner's item 1966)
 LOVERS_WORDS = re.compile(r"\blids?\b|half-closed|\blash|full lips|dark lips", re.I)
 
 

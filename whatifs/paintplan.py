@@ -11,7 +11,7 @@ from whatifs import paintlive as PL
 from whatifs.core import S, log, scrub, store
 from whatifs.skyfx import PIECES
 
-PAINT_STYLE = "Drawn like an animated adventure drama for grown-ups: clean dark ink line, painted colour and light, real grown-up proportions, small natural eyes, a muted world with deep shadows and one warm accent light, hair and cloth in motion, faces with their whole feeling. Original, not resembling any known film, comic, game or anime. No text, no watermark, no frame lines."
+PAINT_STYLE = "Drawn like an animated adventure drama for grown-ups: an inked graphic novel, bold confident black outline, flat muted colours with one hard-edged shadow shape, real grown-up proportions, eyes of natural size with visible whites, no skin texture, a muted world with deep shadows and one warm accent light, hair and cloth in motion, faces with their whole feeling. Original, not resembling any known film, comic, game or anime. No text, no watermark, no frame lines."
 PAINT_ROLE, SHEETS_INR, SHOTS_INR = "story_reader", 18, 18
 SHEETS_STEP, SHOTS_STEP = "paint_sheets", "paint_shots"
 KINDS = ("figure", "faces", "place", "things", "move", "force")
@@ -26,7 +26,6 @@ FORCE_BODY = "a long band of the same matter from the left border to the right b
 FORCE_CLOSE = "the same matter so near that it fills the whole field to every border, no ground to be seen: folds, light and torn pieces rushing from the upper right to the lower left"
 FORCE_WORD = "the letters {word} and nothing else, huge, leaning, made of the same matter with a clean bright outline, readable at once"
 FORCE_PIECES = "six torn pieces of the same matter, well apart"
-FORCE_ROLES = ("front", "body", "close", "word")
 FORCE_EXAMPLE = {"force": "<force sheet id>", "path": [[.12, .5, .18], [.5, .32, .26], [.88, .5, .40]], "go": [0.2, 2.0], "end": "hit", "say": False}
 MOVE_STAGES = ("begins", "a third", "two thirds", "just before the end", "the end", "after")
 FEELS = ("dread", "fear", "shock", "rage", "awe", "triumph", "calm power", "wonder", "tender", "playful", "grief", "mockery")
@@ -215,9 +214,7 @@ BEHIND = re.compile(r"(from behind|seen from behind|walking away|walks away|walk
 FRONT_BAD = re.compile(r"\b(from behind|back view|seen from behind)\b", re.I)
 # NO CATALOGUE POSES (28 Dec 2026): the first sheet this plan ordered alone came back as four men standing about; what made the difference was a deed at its peak in every field and a named camera
 POSE_RESTS = re.compile(r"\b(stand(?:s|ing)? (?:still|tall|upright|quietly|there)|at rest|neutral|idle|relaxed|motionless|unmoving|waiting|arms? at (?:his|her|its|the) sides?)\b", re.I)
-SOFT_FAULT = re.compile(r"no catalogue poses|says where the camera stands")
 CAUSE_NOTE = "(cause)"      # a shot fault of this law is asked about once and is then a note: it never makes the deed a safe shot (R-K8)
-CAUSE_FAULT = re.compile(r"expects|power_look")      # what the cause-is-seen law asks: asked once more, then a note (R-K8)
 FIELD_CAMERA = re.compile(r"\b(from (?:low|far |high )?(?:below|down|above|up|the side|the front)|seen from (?:low|below|above|the side|the front)|low angle|high angle|side view|three-quarter|straight at us|into the lens|toward us|close to us)\b", re.I)
 _hits_cache = None
 
@@ -938,6 +935,12 @@ def _room_tokens(role, system, prompt, max_tokens, room):
     return tk if tk >= CW.MIN_TOKENS else None
 
 
+def shots_inr():
+    """What sizes the answer about a part's scenes: with facts and acts (acting.on) a scene's answer is a good third longer, and one that is cut off would be paid twice."""
+    from whatifs import acting as AC
+    return SHOTS_INR + (3 if AC.on() else 0)
+
+
 class _PaintPurse:
     """The film's money stop for a step comicwrite's price table does not hold (stagewrite._Small's way): sized at its rupees, refused before the ask when the film's stop has no room."""
     def __init__(self, purse, order=None):
@@ -983,7 +986,7 @@ class _PaintPurse:
             if getattr(p, "_paint_at", None) is not p.at: p._paint_at, p.n = p.at, 0
             else: p.n += 1
             return p.call(ask, step, system, prompt, role)
-        amount = SHEETS_INR if step == SHEETS_STEP else SHOTS_INR
+        amount = SHEETS_INR if step == SHEETS_STEP else shots_inr()
         mt = CW.sized(PAINT_ROLE, amount, system, prompt); share = CW.batch_disc() if slot else 1.0; need = CW.most(role, system, prompt, mt) * share      # the answer's room is the same whoever is asked (scenedirector); the dearer mind's price is in `need`
         spent = getattr(p, "spent", None); had = float(spent(p.ep) or 0) if callable(spent) else 0.0
         keep, stop = float(getattr(p, "keep", 0.0) or 0), float(getattr(p, "stop", float("inf")) or float("inf"))
@@ -2399,7 +2402,6 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
     return F
 
 
-shot_clock_faults = clock_shot_faults
 
 
 def _clock_system(sheets_list, notes=None):
@@ -2675,7 +2677,7 @@ def prices(n_lines=150, paper=None, sheets_list=None):
         prompt = "THE SCRIPT LINES\n" + json.dumps(chunk)
         if prev: prompt += "\nTHE LAST TWO SHOTS BEFORE\n" + json.dumps(prev[-2:])
         prompt += "\nTHE SHEETS\n" + json.dumps(sheets_list or [])
-        mt2 = CW.sized(PAINT_ROLE, SHOTS_INR, sys2, prompt)
+        mt2 = CW.sized(PAINT_ROLE, shots_inr(), sys2, prompt)
         sh_usual += float(CW.price(PAINT_ROLE, (CW._in(sys2, prompt), mt2))); sh_most += float(CW.most(PAINT_ROLE, sys2, prompt, mt2))
         prev = [_safe_shot({"n": r.get("n"), "who": _speaker(r), "place": r.get("place"), "secs": 3}, sheets_list or []) for r in chunk]
     return {"lines": len(rows), "parts": len(chunks),
@@ -2685,7 +2687,6 @@ def prices(n_lines=150, paper=None, sheets_list=None):
             "shots_usual": round(sh_usual, 2), "shots_most": round(sh_most, 2)}
 
 
-ask_prices = prices
 
 
 def _from_acting(shots_list, notes):
@@ -3057,7 +3058,7 @@ def order(sheet):
                 fword = m.group(1).strip() if m else (re.findall(r"\b[A-Z]{1,6}\b", str(text or "")) or [""])[0]
             text = _force_sentence(role, fword)
         lines.append(f"field {i + 1} ({spot}): {nm} - {text}")
-    lines.append(PAINT_STYLE if (is_moment or kind not in ("place", "things")) else PAINT_STYLE.replace(", real grown-up proportions, small natural eyes", "").replace(", hair and cloth in motion, faces with their whole feeling", ""))      # nobody lives in a place: a word of faces there paints one
+    lines.append(PAINT_STYLE if (is_moment or kind not in ("place", "things")) else PAINT_STYLE.replace(", real grown-up proportions, eyes of natural size with visible whites, no skin texture", "").replace(", hair and cloth in motion, faces with their whole feeling", ""))      # nobody lives in a place: a word of faces there paints one
     return "\n".join(lines)
 
 

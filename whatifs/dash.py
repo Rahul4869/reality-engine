@@ -811,13 +811,15 @@ def build_snapshot():
     snap.update({"needs": needs, "info": info or [], "settled": (_settled_list(on, older) if needs is not None else None) or []})      # off: needs is null and the page draws the older Home; every field the page reads exists (test_v94b)
     opt = _section(_optional_list, on); snap["optional"] = opt if isinstance(opt, list) else []      # CARDS 6
     snap.update(panel(snap))                                                                 # the phone panel's sections (dashboard redesign)
+    from whatifs import postpage as PP
+    post = _section(PP.snapshot); post = post if isinstance(post, dict) and "empty" not in post else None      # HAND1: "Post this"; a part that fails is not there
     snap["home"] = {}
-    if not on: return snap
+    if not on: return {**snap, "post": post}
     from whatifs import face; snap["home"] = face.home(snap.get("videos"))                    # 1 Jan 2027 (his item 1882): the first screen's answers
     bad = unsourced(snap)
     if bad:                                                                                  # a number without its source never reaches the page
         log(f"dashboard: {len(bad)} number(s) without a source were left out of the snapshot", "ERROR"); snap = _without(snap, bad)
-    return _scrubbed(snap)
+    return {**_scrubbed(snap), "post": post}                                                 # HAND1: attached after the scrub: the words he copies go out exactly (postpage._clean)
 
 def publish():
     """Write the snapshot to Cloudflare KV. Quiet no-op until the dashboard is set up (no CF secrets) or DASH_ON is off."""

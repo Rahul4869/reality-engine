@@ -601,7 +601,6 @@ USES_CROWD_SHARE = 0.5                 # first guess of 27 Dec 2026: at least th
 USES_ONE_MOST = 2                      # first guess of 27 Dec 2026: uses seen by one person alone at most
 USES_GAP_MOST = 2                      # first guess of 27 Dec 2026: scenes in a row without a use before he gives up at most
 USES_SEEN = ("one", "few", "crowd", "city")      # first guess of 27 Dec 2026: who sees a use, from the fewest to the most
-USE_KEYS = ("wish", "does", "result", "scene", "place", "seen_by")
 LOSSES = ("work", "business", "inheritance", "stage", "keepsake", "home", "money", "years", "name")      # 26 Dec: what he gives up for good, one of these kinds; never the last film's
 DESC_HOOK = (60, 150)               # 27 Dec 2026: the two sentences under a film, letters each; never the ending, never the title again
 GONE = re.compile(r"\b(?:no|not|nothing|never|without|gone|lost|sold|gave|given|left|less|had)\b", re.I)      # a "has" that says the thing is not there
@@ -1554,6 +1553,8 @@ def read_line(d):
     if d.get("stake") and str(d["stake"]).lower() not in ("false", "0", "no"): l["stake"] = True      # K2 D: only where given
     if isinstance(d.get("make"), dict): l["make"] = {k: d["make"][k] for k in ("what", "place", "people") if k in d["make"]}      # SAID IS SEEN: only where given, so an old line keeps its shape
     elif str(d.get("make") or "").strip(): l["make"] = " ".join(str(d["make"]).split())
+    from whatifs import calls as CALL
+    if got := CALL.read(d.get("call")): l["call"] = got      # 2 Jan 2027: who calls there, in words; missing or broken, it stops nothing
     if str(d.get("goes_on") or "").lower() in ("true", "yes", "1"): l["goes_on"] = True      # T1: the line ends inside its sentence: spoken without a seam
     if isinstance(d.get("piece"), int) and not isinstance(d.get("piece"), bool) and 1 <= d["piece"] <= PIECES_MOST: l["piece"] = d["piece"]      # Job 94 (c): only where given
     return l
@@ -2612,7 +2613,8 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
     if not told and _S("PAINTED_ON", bool) and not book.has("act1"):      # NO OLD METHOD WHILE PAINTED: words already written stand (comicfilm drops them from a paper no film has begun)
         raise NotTold("telling: the reply could not be read twice (no story was told): while films are painted no paper is written line by line")
     if told:      # T1: the words are final; the paper divides them and nothing after rewrites them
-        spine = dict(spine, telling=told); lines, chapters = TL.paper(told, spine, purse, ask, book); lines = one_place(lines); said, found, yard = [], {}, None
+        from whatifs import storymix as MX
+        spine = dict(spine, telling=told, **MX.on_paper(book, told, ep)); lines, chapters = TL.paper(told, spine, purse, ask, book); lines = one_place(lines); said, found, yard = [], {}, None
         if not anew and (heard := TL.listened(book)) is not None: spine["listener"] = heard      # 1 Jan 2027: his score of the telling that was kept, 0 to 10, whole: which waiting story is filmed next; missing where nobody listened, never a 0
         if not anew and (said := TL.unjudged(book)): spine["unjudged"] = said      # no answer is never read as good: it is written on the film
     else:
@@ -3025,7 +3027,6 @@ def once(rows):
 
 
 GOES = ("walk", "run", "sneak")
-LIVEN_FACES = ("surprised", "happy", "sly", "angry", "scared", "sad")      # counted on 23 films, 27 Dec 2026: no longer handed to a shot the paper gave no feeling; felt_face below is the only source
 FELT_FACES = {"wonder": "surprised", "warm": "happy", "suspense": "scared"}      # a line's "felt" (FELT) carried as a face the drawer has
 
 

@@ -10,7 +10,6 @@ GUIDES = {"ACTING": "ACTING.md", "LIGHT": "LIGHT.md", "CAMERA": "CAMERA.md",
           "MOTION": "MOTION.md", "SOUND": "SOUND.md", "VOICE": "VOICE.md"}
 STEP = {"ACTING": "master_acting", "LIGHT": "master_light", "SOUND": "master_sound"}
 PARTS = ("feel", "whose", "eyes", "mouth", "body")
-SCENE_KEYS = ("main", "against", "sky", "changes_at_line", "changes_to")
 CRAFT_WORDS = {
     "acting": ("face", "faces", "eyes", "eye", "mouth", "brow", "expression", "emotion", "feel", "body", "bodies", "hand", "hands", "shoulder", "hair", "acting", "actor", "gesture", "tear", "smile"),
     "light": ("light", "sky", "colour", "color", "dark", "bright", "shadow", "shade", "glow", "sun", "sunset", "dawn", "dusk", "night", "weather", "storm", "cloud", "fill", "contrast", "lamp", "lit"),

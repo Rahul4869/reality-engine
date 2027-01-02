@@ -140,7 +140,7 @@ def test_what_youtube_answers_is_read_as_it_is(monkeypatch):
 
 def test_a_short_held_by_the_guard_keeps_its_tries(monkeypatch):
     """release.py: a held upload is no failed try; three of them would throw a finished Short away."""
-    src = open(REL.__file__, encoding="utf-8").read(); assert re.search(r'type\(e\)\.__name__ in \("QuotaHeld", "WrongChannel"\)', src)
+    src = open(REL.__file__, encoding="utf-8").read(); assert re.search(r'type\(e\)\.__name__ in \("QuotaHeld", "WrongChannel", "ByHand"\)', src)      # 2 Jan 2027: nor is one refused because a person puts it up
 
 
 # ------------------------------------------------------------------ where the key is known

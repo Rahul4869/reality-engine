@@ -4,7 +4,7 @@
 from __future__ import annotations
 import contextlib
 import difflib, hashlib, json, os, re
-from whatifs import badrule as BR, comicwrite as CW, firsttry as FT, tellkind as TK, wordcheck as WC
+from whatifs import badrule as BR, calls as CALL, comicwrite as CW, firsttry as FT, storymix as MX, tellkind as TK, wordcheck as WC
 from whatifs.core import S, log, scrub
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
@@ -12,7 +12,7 @@ LAW = os.path.join(HERE, "crafts", "TELLING.md")
 DIRECTION = os.path.join(HERE, "DIRECTION.md")      # V1's direction: at the head of the telling when the file is there
 LEAST_SHARE = 1.05      # ... and of the shortest it needs so much more: a passage told in one breath is spoken faster
 OPENED_KEPT = 90      # the letters of a film's first sentence its paper's row keeps
-BEFORE_N, OPENINGS_N, OPENED_MOST, BEFORE_MOST = 10, 2, 60, 708      # so many stories the teller hears of, the newest so many with their first sentence cut to so many letters; all in so many letters
+BEFORE_N, OPENED_MOST, BEFORE_MOST = 10, 60, 708      # so many stories the teller hears of; a first or last sentence cut to so many letters (storymix.said); all in so many letters
 ANOTHER_TELLER = " Another teller too: when the last two were told by somebody who had hurt the hero or come for him, this one is not. No number of theirs comes back."
 MOST_SHARE = 0.9      # of the film's longest voice (comicwrite.seconds) the words may fill at comicwrite.WPS: its holds and pauses need the rest
 
@@ -20,6 +20,9 @@ TELL = """STEP: THE STORY TOLD. Tell the whole story, exactly as the narrator wi
 It is one telling, not a list of sentences. Where the teller would stop for the listener, write "...".
 Told as "I": one word inside a deed shows who the I is (man, woman), never "I'm the man who" or "I'm a man who".
 Answer ONLY with this JSON: {"telling": "the whole story as one text"}"""
+TELLER = '"telling": "the whole story as one text", "teller": "who tells it, in at most six words"'      # read by the next stories' teller (storymix.said)
+PAID = ("The win is paid for: something he had at the start is gone at the end and stays gone, each story in its own coin; no luck, no stranger and no new rule takes the bill away in the last minute. "
+        "At the height of a danger nothing silly saves him: the joke is in how somebody says it, never in what stops the danger. A pure joke story may end clean.")      # 2 Jan 2027: what made eight of nine of our stories childish; the stand-in reads the same order
 READER = """You know nothing of this story. Somebody tells it to you; read it once, as heard. Where did you want to stop? What do you have to know now? Could you tell it on to a friend? Would you have stayed to the end if nobody had asked you to?
 Answer ONLY with this JSON: {"stop": "the words of the ONE place where you wanted to stop, copied exactly; empty when you did not", "why": "why there, else empty", "know": "what you have to know now", "clear": true or false, true when you could tell a friend who wanted what, what was possible and what was not, and why it ended so, "stay": true or false, true when you would have stayed to its end of your own will}"""
 MEND = """STEP: ONE PLACE TOLD ANEW. A story told aloud, and one thing about one place in it. Tell that one place anew, better than a listener would guess, in the same voice; change nothing else. First ask what already runs that could get in his way: a clash beats a better sentence, and an earlier event called back may beat finer words. Keep the rule, and no machine's turns.
@@ -45,7 +48,7 @@ The narrator was there and lives it again: the line where his feeling turns says
 The greatest deed of this act lands alone: the line that leads up to it has "hold": 0.7, the line it lands on "strike": true; two or three in an act, where the telling itself takes breath, never more.
 Every line has its place, and one stretch of 20 to 45 seconds stays in at most two places, opens strong and ends on a turn.
 A line that states a true fact of the real world (a number, a date, a law of nature), never what the story itself invents, has "fact": true and "source": where it is written.
-Answer ONLY with this JSON: {"lines": [lines in THE FORM OF A LINE, each also with "goes_on" where it is so], "chapters": [{"name": "a joke that never tells the end", "line": index of its first line in THIS act}, three or four]}
+""" + CALL.ASK + """Answer ONLY with this JSON: {"lines": [lines in THE FORM OF A LINE, each also with "goes_on" where it is so], "chapters": [{"name": "a joke that never tells the end", "line": index of its first line in THIS act}, three or four]}
 """
 
 def on(): return S("TELLING_ON", bool)
@@ -85,9 +88,11 @@ def _sentences(text):
         else: out.append(s)
     return [s.strip() for s in out if s.strip()]
 
-def _read_tell(d, kind=None):
+def _read_tell(d, kind=None, box=None):
     if kind is not None and TK.name(d.get("kind")): kind["kind"] = TK.name(d["kind"])
-    return CW._text(d["telling"], "the telling")
+    text = CW._text(d["telling"], "the telling")
+    if box is not None: box.update(MX.read(d))      # its mix and its planned reels; a fault in them is no fault of the story
+    return text
 STRETCH_S = 30      # his 1703: at the end of every stretch of about half a minute the listener has got something and wants the next thing more
 ASK_STRETCHES = ('The numbers in brackets count stretches of about half a minute; nobody says them aloud. For each: what did you get in it (a deed, a laugh, a shock, an answer), what do you want next, and did it give you anything new, more than every such film gives?\n')
 def _unmarked(t): return " ".join(re.sub(r"\[\d+\]", " ", str(t or "")).split())
@@ -125,16 +130,18 @@ def _read_anew(d):
     """The one mend's answer when stretches are told anew too: a place, and each stretch by its number."""
     new = {str(x["n"]).strip(): " ".join(str(x.get("new") or "").split()) for x in d.get("stretches") or [] if isinstance(x, dict) and str(x.get("n") or "").strip().isdigit()}
     return dict({"old": " ".join(str(d.get("old") or "").split()), "new": " ".join(str(d.get("new") or "").split())}, stretches={k: v for k, v in new.items() if v}, **_read_plain(d)) if new else _read_mend(d)
+def _room_most(text): return length("long")[1] if band_of(len(text.split())) == "long" else too_long_words()      # a story of the long band may stay as long as it is
+
 def _room(text):
     """JOB 100: how much longer (or by how much shorter) the story may be after its mend; both numbers are counted, never typed in."""
-    n, m = len(text.split()), too_long_words(); head = f"HOW MUCH ROOM IS LEFT. The story has {n} words, the film holds at most {m}. All you tell anew "
+    n, m = len(text.split()), _room_most(text); head = f"HOW MUCH ROOM IS LEFT. The story has {n} words, the film holds at most {m}. All you tell anew "
     return head + (f"may together be at most {m - n} words longer than it was." if n < m else f"must together be at least {n - m} words shorter than it was." if n > m else "must together be no longer than it was.")
 
 def _anew(text, got, empty):
     """The story with its named stretches told anew; the old one where a stretch did not come back. Where the whole would no longer fit the film, the new stretches are taken one by one from the first as long as the length holds (JOB 100)."""
     parts = _stretches(text); new = {int(k): s for k, s in (got.get("stretches") or {}).items() if str(k) in empty and 1 <= int(k) <= len(parts)}; n = len(text.split())
     told = lambda some: " ".join(new[k] if k in some else s for k, s in enumerate(parts, 1))
-    fits = lambda t: not (n >= least_words() > len(t.split()) or len(t.split()) > max(n, too_long_words()))
+    fits = lambda t: not (n >= least_words() > len(t.split()) or len(t.split()) > max(n, _room_most(text)))
     if fits(told(new)): return told(new)
     took = set()
     for k in sorted(new):
@@ -149,13 +156,13 @@ ME_ASK = '"me": null when it was you to the end, else {"place": "the ONE place w
 TITLE_ASKS = ', "promise": the number of the stretch by whose end the title had come true and you knew what he may lose, null when that never came, "turn": the number of the stretch with the greatest turn, the thing you did not see coming, null when there was none}'
 # 1 Jan 2027, mend 1 of WHO CHECKS WHOM: he judged the heart of every film without a measure. Now our best told story lies beside it, and where a place was told anew he hears both ways of it in the whole story, without being told which is the new one
 MEASURE = "THE MEASURE (another story of ours, told as well as we can; you judge nothing of it, it only shows how strong each minute can be)"
-FINE_ASK = '"Nothing to change" is a full answer: then "stop" is empty and "me", "weak", "opens" and "told_early" are null. Name a place only when it took something from you, and say what; a sentence you would merely have put another way is no fault.\n'      # asked for a weakest place every listener found one, also in our best story
+FINE_ASK = '"Nothing to change" is a full answer: then "stop" is empty and "me", "cheap", "weak", "opens" and "told_early" are null. Name a place only when it took something from you, and say what; a sentence you would merely have put another way is no fault.\n'      # asked for a weakest place every listener found one, also in our best story
 WEAK_ASK = '"weak": null when THE STORY holds you as THE MEASURE does, else {"place": "the ONE place where it held you far less, one or two sentences copied exactly", "why": "what the measure does there and this does not, at most 20 words", ' + COSTS + ', '
 OPENS_ASK = '"opens": null, or when its first sentences promise another story than the one that follows {"place": "those sentences copied exactly", ' + COSTS + ', '
 EARLY_ASK = '"told_early": null, or when you knew before the last third how it ends {"place": "the ONE place after which you knew, copied exactly", ' + COSTS + ', '
 PULL_ASK = '"pull": 0 to 10, how badly you must hear the next one (10 = as at the best place of THE MEASURE, 5 = you would look at your messages), '
-WAYS_ASK = 'In some places the story goes two ways, {PLACE 1. A: ... B: ...}. Take at each the way that holds you more and hear all the rest with it; every other answer is about the story with the ways you took.\n'
-WAYS_FIELD = ', "ways": [{"place": 1, "take": "A" or "B", or "same" when you feel no difference}, one for each place]}'
+CHEAP = ("the win cost him nothing", "something silly stopped the danger")
+CHEAP_ASK = f'"cheap": null, or when {CHEAP[0]} (a pure joke story may end clean) or {CHEAP[1]} {{"place": "the ONE place where it does, copied exactly", "fault": "{CHEAP[0]}" or "{CHEAP[1]}", ' + COSTS + ', '
 ME_SAID = "Here it stopped being the listener's own story: {} Tell it so that he does it, wants it or loses it himself."
 def _stretch_no(v): v = str(v if v is not None else "").strip().strip("[]"); return int(v) if v.isdigit() and int(v) else None
 def _read_reader(d): return dict({k: _unmarked(d.get(k)) for k in ("stop", "why", "know")}, **{k: _stretch_no(d[k]) for k in ("promise", "turn") if k in d}, **{k: str(d[k]).strip().lower() not in ("false", "no") for k in ("clear", "stay") if k in d}, **({"kids": _unmarked(d["kids"])} if "kids" in d else {}), **({"stretches": _read_stretches(d["stretches"])} if isinstance(d.get("stretches"), list) else {}), **_read_beside(d))
@@ -166,9 +173,9 @@ def _read_beside(d):
     for k in ("me", "opens", "told_early"):      # a place counts when he says what it took from him; an answer from before that was asked is a bare line and counts as it did
         if k in d: v = d[k]; out[k] = (_unmarked(v.get("place")) if cost(v) else "") if isinstance(v, dict) else _unmarked(v); costs.update({k: cost(v)} if isinstance(v, dict) and out[k] else {})
     if isinstance(w := d.get("weak"), dict): out["weak"] = {"place": _unmarked(w.get("place")), "why": _unmarked(w.get("why"))[:200], "felt": bool(cost(w)) if "costs" in w else yes(w.get("felt"))}; costs.update({"weak": cost(w)} if cost(w) else {})
+    if isinstance(c := d.get("cheap"), dict) and cost(c) and _unmarked(c.get("place")) and (fault := next((x for x in CHEAP if x in _unmarked(c.get("fault")).lower()), "")): out["cheap"] = {"place": _unmarked(c["place"]), "fault": fault}; costs["cheap"] = cost(c)
     if costs: out["costs"] = costs
     if isinstance(d.get("stretches"), list) and (pulls := {str(int(x["n"])): p for x in d["stretches"] if isinstance(x, dict) and str(x.get("n") or "").strip().isdigit() and (p := _pull(x)) is not None}): out["pulls"] = pulls
-    if isinstance(d.get("ways"), list): out["ways"] = {str(x["place"]).strip(): str(x.get("take") or "").strip().upper() for x in d["ways"] if isinstance(x, dict) and str(x.get("place") or "").strip().isdigit()}
     return out
 def _noes(read): return [k for k in ("clear", "stay") if isinstance(read, dict) and read.get(k) is False]
 def _late(read): return isinstance(read, dict) and "promise" in read and read["promise"] != 1
@@ -208,6 +215,7 @@ def _named(read, text):
     parts = _stretches(text); n = len(parts); lines, named = [], {}; read = _backed(read, parts); empty = {k: v for k, v in (read.get("stretches") or {}).items() if int(k) <= n}
     places = [(k, said, read[k]) for k, said in (("me", ME_SAID if _ends(read.get("me") or "") else ME_SAID.replace("{}", "{}.")), ("stop", "A listener who knows nothing wanted to stop at: {}"), ("kids", "A listener of 25 finds this made for children, or somebody under 18 is in danger or in love there: {}"), ("opens", "These first sentences promise another story than the one that follows; begin the one that is told: {}"), ("told_early", "Here the end is given away, and a listener knew it from then on. Keep back what gives it away: {}")) if read.get(k)]
     if (weak := read.get("weak") or {}).get("felt") and weak.get("place"): places.append(("weak", "Beside the best story we have told, this is the weakest place (" + weak["why"].rstrip(".").replace("{", "(").replace("}", ")") + "). Make it as strong: {}", weak["place"]))
+    if c := read.get("cheap"): places.append(("cheap", f"A listener says {c['fault']} here. Let it cost him something that stays gone, or let a real deed stop the danger: {{}}", c["place"]))
     lines += [f"A listener who knows nothing {NOES[k]}." for k in _noes(read)]
     for i, (key, said, place) in enumerate(places):
         said = said.format(place) + (f" What it took from him: {cost.rstrip('.')}." if (cost := (read.get("costs") or {}).get(key)) else "")
@@ -225,14 +233,14 @@ def _named(read, text):
 
 def _one_passage(read, parts):
     """Of an answer about a story that came ready only the ONE passage that weighs most: one he would leave at or that is not for grown-ups, else the half minute that held him least, else one he named, else the first or the last ones."""
-    of = _backed(read, parts); said = {k: of.get(k) for k in ("stop", "kids", "told_early", "opens", "me") if of.get(k)}; weak = (of.get("weak") or {}) if (of.get("weak") or {}).get("felt") else {}
-    bare = {k: v for k, v in of.items() if k not in ("stop", "kids", "told_early", "opens", "me", "weak", "stretches", "promise", "turn")}; keep = {"stop": "", **bare}
+    of = _backed(read, parts); said = {k: of.get(k) for k in ("stop", "kids", "told_early", "opens", "me", "cheap") if of.get(k)}; weak = (of.get("weak") or {}) if (of.get("weak") or {}).get("felt") else {}
+    bare = {k: v for k, v in of.items() if k not in ("stop", "kids", "told_early", "opens", "me", "cheap", "weak", "stretches", "promise", "turn")}; keep = {"stop": "", **bare}
     if "opens" in said and "stop" in said and _at(said["stop"], parts) == _at(said["opens"], parts): return dict(keep, opens=said["opens"])      # a strange beginning sent him away at once: the beginning is mended, not the sentence he tripped over
     for k in ("stop", "kids"):
         if k in said and (at := str(_at(said[k], parts))) in (of.get("stretches") or {}): return dict(keep, stretches={at: of["stretches"][at]})      # the whole half minute is empty: it is told anew, not its one sentence
         if k in said: return dict(keep, **{k: said[k]})
     if empty := of.get("stretches"): k = min(empty, key=lambda k: ((of.get("pulls") or {}).get(k, 10), int(k))); return dict(keep, stretches={k: empty[k]})
-    for k in ("opens", "told_early", "me"):
+    for k in ("opens", "told_early", "me", "cheap"):
         if k in said: return dict(keep, **{k: said[k]})
     if weak: return dict(keep, weak=weak)
     if _late(of): return dict(keep, promise=of["promise"])
@@ -242,54 +250,6 @@ def _one_free(got, named, free):
     """The answer with the named stretches and at most one of the free ones."""
     new = (got or {}).get("stretches") or {}; k = next((k for k in new if k in free and k not in named), None)
     return set(named) | ({k} if k else set())
-
-def _segments(old, new):
-    """[(as it was, as it is now)] sentence by sentence; what did not change stands on both sides, and two changes with one short sentence between them are one place."""
-    import difflib
-    cut = lambda t: re.split(r"(?<=[.!?\"'])\s+", " ".join(t.split())); a, b = cut(old), cut(new); out = []
-    for what, i, j, k, m in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
-        was, now = " ".join(a[i:j]), " ".join(b[k:m])
-        if what != "equal" and len(out) > 1 and out[-1][0] == out[-1][1] and len(out[-1][0].split()) <= 12 and out[-2][0] != out[-2][1]: x = out.pop(); y = out.pop(); was, now = (" ".join(t for t in (y[n], x[n], z) if t) for n, z in enumerate((was, now)))
-        out.append((was, now))
-    return out
-
-def _way_letters(old, new): return "AB" if int(hashlib.sha1(f"{old}|{new}".encode()).hexdigest(), 16) % 2 else "BA"      # (the old one's letter, the new one's): mixed, and the same again for a job that comes back
-
-def _two_ways(old, new):
-    """(the story whole with both ways of each changed place, how many places), marked in the stretches of the new one; ("", 0) where nothing changed."""
-    segs = _segments(old, new); starts, at = [], 0
-    for p in _stretches(new): starts.append(at); at += len(p.split())
-    out, n, at, k = [], 0, 0, 0
-    def mark(upto):
-        nonlocal k; was = k
-        while k < len(starts) and starts[k] <= upto: k += 1
-        return f"\n[{k}]" if k > was else ""
-    for was, now in segs:
-        if was != now:
-            n += 1; a, b = _way_letters(was, now); ways = {a: was, b: now}; out.append(mark(at) + f" {{PLACE {n}. A: {ways['A'] or '(nothing is said here)'} B: {ways['B'] or '(nothing is said here)'}}}"); at += len(now.split()); continue
-        words = now.split(); i = 0
-        while i < len(words):
-            head = mark(at); stop = min(len(words), i + (starts[k] - at if k < len(starts) else len(words))); out.append(head + " " + " ".join(words[i:stop])); at += stop - i; i = stop
-    return (" ".join(" ".join(out).split(" ")).strip(), n) if n else ("", 0)
-
-def _taken_ways(old, new, ways, tie_old=False):
-    """(the story with the way he took at each place, how many he kept as they were, how many he did not answer). No difference = the one told anew, for it answers something a listener said; tie_old: a story that came ready keeps its own words then."""
-    out, n, kept, mute = [], 0, 0, 0
-    for was, now in _segments(old, new):
-        if was == now: out.append(now); continue
-        n += 1; a, b = _way_letters(was, now); said = (ways or {}).get(str(n), ""); old_ = said == a or said not in (a, b) and tie_old; kept += old_; mute += said not in ("A", "B", "SAME"); out.append(was if old_ else now)
-    return " ".join(" ".join(out).split()), kept, mute
-
-def _same_place(read, was, now):
-    """His stretch numbers, given on `was`, as the numbers of the same places in `now`."""
-    if was == now or not isinstance(read, dict): return read
-    a, b = _stretches(was), _stretches(now); ends, at = [], 0; total = len(was.split()); there = len(now.split())
-    for p in b: at += len(p.split()); ends.append(at / max(1, there))
-    def to(k):
-        k = int(k)
-        if not 1 <= k <= len(a): return k
-        mid = (sum(len(p.split()) for p in a[:k - 1]) + len(a[k - 1].split()) / 2) / max(1, total); return next((n for n, e in enumerate(ends, 1) if mid <= e), len(b))
-    return dict(read, **{k: to(read[k]) for k in ("promise", "turn") if read.get(k)}, **({"stretches": {str(to(k)): v for k, v in read["stretches"].items()}} if read.get("stretches") else {}))
 
 NOES = {"clear": "could not tell it on: who wants what, what is possible, why it ends so", "stay": "would not have stayed to its end"}
 def _read_plain(d):
@@ -370,13 +330,12 @@ def _before(ep, but=""):
     """Our last films, the newest first: what the next story must be unlike; "" = none is on record."""
     try:
         from whatifs import comicfilm as CF, comicidea as CI
-        papers = CF.papers(); began = {str(r.get("id")): d.get("opened") for r, d in papers}
-        stock = [(r, d) for r, d in reversed(papers) if d.get("opened") and not str(r.get("short_id") or "").strip()]      # told and not yet filmed (COMIC_PAPERS_ON writes many ahead)
+        stock = [(r, d) for r, d in reversed(CF.papers()) if d.get("opened") and not str(r.get("short_id") or "").strip()]      # told and not yet filmed (COMIC_PAPERS_ON writes many ahead)
         got = list({i: dict(d, id=i) for r, d in stock + CI.newest(CI.REC) if d.get("title") and (i := str(r.get("id"))) not in (str(ep), but or str(ep))}.values())[:BEFORE_N]
     except Exception as e: log(f"comic writing: our last films could not be read ({scrub(e)[:80]})", "WARN", ep); return ""
-    out = "OUR LAST FILMS, the newest first. Tell one unlike every one of them: another first sentence, place and greatest moment." + ANOTHER_TELLER
-    for n, d in enumerate(got):
-        line = f"\n- {short(d['title'])}" + (f", which began: {_cut(began[d['id']], OPENED_MOST)}" if n < OPENINGS_N and began.get(d["id"]) else "")
+    out = "OUR LAST FILMS, the newest first. Tell one unlike every one of them: another place and greatest moment." + ANOTHER_TELLER
+    for d in got:
+        line = f"\n- {short(d['title'])}"
         if len(out + line) > BEFORE_MOST: break
         out += line
     return out if got else ""
@@ -404,6 +363,35 @@ def least_words():
 def ceiling():
     """The words of the film's full length: only past this is a long telling told again. Between the aim (MOST_SHARE) and this, comicfilm.LENGTH_OFF still holds a slow voice."""
     return int(CW.seconds()[1] * CW.WPS)
+
+# 2 Jan 2027: a story is as long as IT needs. Three bands of words; the kind says which comes first, and the length of the film before never comes again
+BANDS = {"short": (1100, 1350), "middle": (1450, 1650), "long": (1750, 2000)}
+BAND_OF_KIND = {**dict.fromkeys(("UNCANNY", "DANGER", "NATURE", "WISH"), ("short", "middle", "long")), **dict.fromkeys(("POWER", "LOVE", "MYSTERY", "TIME"), ("middle", "long", "short")), "MIND": ("middle", "short", "long"),
+                **dict.fromkeys(("DETECTIVE", "ESCAPE", "THRONE", "RISE"), ("long", "middle", "short"))}
+
+def length(name):
+    """(fewest, most, the aim) of a band's words, cut to what the film's length carries (least_words, ceiling). A band that is cut is aimed at the edge that still has room, so that no story is told twice for a few words."""
+    lo, hi = BANDS[name]; a, b = max(lo, -(-least_words() // 10) * 10), min(hi, ceiling() // 10 * 10)
+    return a, b, hi if a > lo else lo if b < hi else (a + b) // 2
+
+def band_of(words): return min(BANDS, key=lambda k: max(BANDS[k][0] - words, words - BANDS[k][1]))
+
+def filmed(ep):
+    """[(id, row)] of the films told before this one, the newest first; what was refused or given up is none."""
+    from whatifs import comicfilm as CF
+    return [(str(r.get("id")), d) for r, d in reversed(CF.papers()) if str(r.get("id")) != str(ep) and not str(r.get("short_id") or "").startswith(("refused", "gaveway", "anew", "broken"))]
+
+def band(idea, ep=""):
+    """The band of the next story: its kind's first one that the film before did not have. A story told again for its length takes the middle."""
+    if (idea or {}).get("length_note"): return "middle"
+    try: n = next((n for _i, d in filmed(ep) if (n := int(d.get("told_words") or float(d.get("seconds") or 0) * CW.WPS))), 0)
+    except Exception as e: log(f"comic writing: the last film's length was not read ({scrub(e)[:80]})", "WARN", ep or None); n = 0
+    return next(b for b in BAND_OF_KIND.get(TK.of(idea), ("middle", "long", "short")) if not n or b != band_of(n))
+
+def row_of(paper):
+    """What the next stories' teller reads of this one, for the film's row (storymix.said): its last sentence, its words, who told it."""
+    text = str((paper or {}).get("telling") or "") if isinstance(paper, dict) else ""
+    return {**({"ended": _cut(_sentences(text)[-1], OPENED_KEPT), "told_words": len(text.split())} if _sentences(text) else {}), **({"teller": paper["teller"]} if text and paper.get("teller") else {})}
 
 def _bad(telling):
     """What may ask the telling anew: a forbidden word of the platform, or more words than the film's length holds. "" = nothing."""
@@ -457,7 +445,7 @@ def ready(idea):
     """RULES 83: a telling that came WITH its idea (a good writer told it before the film began), when it may stand as it is: it holds the film and no forbidden word is in it. "" = the pipeline tells the story itself."""
     text = str((idea or {}).get("told") or "").strip()
     if not text or not on() or idea.get("length_note"): return ""      # a telling that ran far off the length is not taken again
-    n = len(text.split()); why = f"{n} words" if not shortest_words() <= n <= int(CW.seconds()[1] * CW.WPS) else _bad(text)
+    n = len(text.split()); why = f"{n} words" if not least_words() <= n <= ceiling() else _bad(text)
     if why: log(f"comic writing: the telling that came with the idea is not used ({why}): the story is told here", "WARN")
     return "" if why else text
 
@@ -527,31 +515,33 @@ def _counted(book, purse, key, read):
     """JOB K17 D: each listener's answer counted once a paper, a no with the film it refused."""
     if read: book.get(key, purse, lambda: BR.judged_all([(f"listener:{k}", read.get(k) is False, purse.ep) for k in NOES if k in read]) or True)
 
-def _orders(idea, spine):
+def _orders(idea, spine, words="middle"):
     """The teller's order: (the film whose kind is read, the field the kind is read into, the kind's lines, a power film's law, the system prompt)."""
     head = CW.DIR.for_kind(_file(DIRECTION), TK.of(spine) or TK.of(idea))
     film = spine if TK.of(spine) else idea; kind, guide = {}, TK.told_lines(film) if spine else TK.guide(film)      # a film whose kind is known reads its own lines; else the call that tells the story names it, out of all of them
     power = CW.power_law().strip() if not spine and CW.power_on() and (CW.is_power(idea) or str(idea.get("form") or "") == "power") and TK.takes_power_law(idea) else ""
-    order = CW.as_painted(TELL % (shortest_words(), too_long_words())) + f"\nAim at about {(shortest_words() + too_long_words()) // 2} words."
+    lo, hi, aim = length(words); order = CW.as_painted(TELL % (lo, hi)) + f"\n{PAID}\nAim at about {aim} words."
     if guide and not TK.of(film): order = order.replace('{"telling"', "{" + TK.asked(idea) + '"telling"')
+    order = MX.asked(order).replace(MX.TELLING, TELLER, 1)
     system = "\n\n".join(x for x in (head, law(), guide, TK.hook(film), "" if spine else CW.plot_law(bool(TK.own_plot(film))).strip(), power, order, TK.first(film)) if x)
     return film, kind, guide, power, system
 
-def anew(idea, told, line, purse, ask):
+def anew(idea, told, line, purse, ask, box=None):
     """K80: the story told once more in the teller's own order, with what it must do otherwise; "" = none that may stand (unread, a forbidden word, a wrong length)."""
-    system = _orders(idea, {})[4]
-    text = _ask(purse, ask, "telling", system, "\n\n".join(x for x in (_brief(idea, {}), _cards(idea), f"{line}\n\nTHE STORY YOU TOLD\n{told}") if x), _read_tell)
-    return text if text and not _bad(text) and shortest_words() <= len(text.split()) <= too_long_words() else ""
+    system = _orders(idea, {}, band_of(len(told.split())))[4]
+    text = _ask(purse, ask, "telling", system, "\n\n".join(x for x in (_brief(idea, {}), _cards(idea), MX.said(getattr(purse, "ep", ""), idea), f"{line}\n\nTHE STORY YOU TOLD\n{told}") if x), lambda d: _read_tell(d, None, box))
+    return text if text and not _bad(text) and len(text.split()) >= least_words() else ""
 
 def tell(idea, spine, purse, ask, book, more="", second=None):
     """The story as prose, final. "" = no telling could be read: the paper is written as before. Each call is kept in the Book."""
     from whatifs import comicfilm as CF
-    film, kind, guide, power, system = _orders(idea, spine)
-    brief = "\n\n".join(x for x in (_brief(idea, spine), _cards(idea), more, _before(getattr(purse, "ep", "")) if spine and not _happens(spine) else "", _our_ends(getattr(purse, "ep", ""))) if x)      # where a plot's deeds stand, no other place is asked for
+    words = book.get("told_band", purse, lambda: band(idea, getattr(purse, "ep", ""))); lo, hi, _aim = length(words)
+    film, kind, guide, power, system = _orders(idea, spine, words)
+    brief = "\n\n".join(x for x in (_brief(idea, spine), _cards(idea), more, _before(getattr(purse, "ep", "")) if spine and not _happens(spine) else "", _our_ends(getattr(purse, "ep", "")), MX.said(getattr(purse, "ep", ""), idea)) if x)      # where a plot's deeds stand, no other place is asked for
     from whatifs import tellexample as EX
     eid = "" if book.has("telling") and not book.has("example") else book.get("example", purse, lambda: EX.pick(idea, spine, purse.ep))      # K41c: a story told before this gets none afterwards
     asked = "\n\n".join(x for x in (brief, EX.shown(eid)) if x)      # one telling of ours, after everything else; the telling call alone reads it
-    get = lambda key: book.get(key, purse, lambda: _ask(purse, ask, "telling", system, asked, lambda d: _read_tell(d, kind)))
+    get = lambda key: MX.keep(book, purse, key, lambda box: _ask(purse, ask, "telling", system, asked, lambda d: _read_tell(d, kind, box)))
     text = get("telling")
     if not text and spine and not book.has("told_act1"):      # the story told from its idea could not be read: once more with the plot in hand, else the film is written line by line
         try: text = get("telling_again")
@@ -560,8 +550,8 @@ def tell(idea, spine, purse, ask, book, more="", second=None):
     if guide: idea = dict(idea, tell_kind=book.get("told_kind", purse, lambda: kind.get("kind") or TK.of(film) or ("POWER" if power else "")))
     if TK.of(idea): purse.film = {"tell_kind": TK.of(idea)}
     if (n := len(text.split())) < least_words() and (book.has("telling_long") or not book.has("told_act1")):      # K83: short of the aim but long enough for a film is a note      # words already divided stay; the telling they were divided FROM is taken again too, else act 2 came out of another story (30 Dec 2026)
-        why = f"too short: {n} words, and the film needs {shortest_words()} or more"; FT.refused("telling", why, purse.ep)
-        try: again = book.get("telling_long", purse, lambda: _ask(purse, ask, "telling", system, f"{brief}\n\nYOUR TELLING WAS TOO SHORT. Tell the whole story again in {shortest_words()} to {too_long_words()} words, with more of its deeds.\n\nTHE TELLING\n{text}", _read_tell))
+        why = f"too short: {n} words, and the film needs {lo} or more"; FT.refused("telling", why, purse.ep)
+        try: again = MX.keep(book, purse, "telling_long", lambda box: _ask(purse, ask, "telling", system, f"{brief}\n\nYOUR TELLING WAS TOO SHORT. Tell the whole story again in {lo} to {hi} words, with more of its deeds.\n\nTHE TELLING\n{text}", lambda d: _read_tell(d, None, box)))
         except CW.Held as e: again, no_more = "", e; log(f"comic writing: no longer telling ({scrub(e)[:80]})", "WARN", purse.ep)
         else: no_more = None
         if len(again.split()) > n: text = again
@@ -569,12 +559,12 @@ def tell(idea, spine, purse, ask, book, more="", second=None):
             FT.refused("telling", f"still too short: {n} words", purse.ep, "fallback"); raise no_more or CW.Held(f"the telling has {n} words after it was told again, and the shortest film needs {least_words()}: held before any voice is bought")
     for key in ("telling_long", "telling_long2"):      # job 120: a book begun on the version before, which told longer under shortest_words: the longer telling it paid for, and divided its words from, is taken again
         if book.has(key) and len(str(was := book.get(key, purse, None) or "").split()) > len(text.split()): text = was
-    if least_words() <= (n := len(text.split())) < shortest_words(): log(f"comic writing: the telling is short of the aim ({n} words): a note, the film goes on", "WARN", purse.ep)
+    if least_words() <= (n := len(text.split())) < lo: log(f"comic writing: the telling is short of the aim ({n} words): a note, the film goes on", "WARN", purse.ep)
     if (n := len(text.split())) > ceiling() and (book.has("telling_short") or not book.has("told_act1")):      # RULES 47: one place told anew cannot make a whole story shorter: it is told again, with whole deeds left out
-        FT.refused("telling", f"too long: {n} words, and the film's length holds {too_long_words()}", purse.ep)
-        try: again = book.get("telling_short", purse, lambda: _ask(purse, ask, "telling", system, f"{brief}\n\nYOUR TELLING BELOW IS GOOD AND TOO LONG. Tell the whole story again in {shortest_words()} to {too_long_words()} words. Keep its voice, its best moments and its last lines; leave out one or two whole deeds, and what only leads to them, instead of squeezing every sentence.\n\nTHE TELLING\n{text}", _read_tell))
+        FT.refused("telling", f"too long: {n} words, and the film's length holds {hi}", purse.ep)
+        try: again = MX.keep(book, purse, "telling_short", lambda box: _ask(purse, ask, "telling", system, f"{brief}\n\nYOUR TELLING BELOW IS GOOD AND TOO LONG. Tell the whole story again in {lo} to {hi} words. Keep its voice, its best moments and its last lines; leave out one or two whole deeds, and what only leads to them, instead of squeezing every sentence.\n\nTHE TELLING\n{text}", lambda d: _read_tell(d, None, box)))
         except CW.Held as e: again = ""; log(f"comic writing: no shorter telling ({scrub(e)[:80]}): the long one goes on", "WARN", purse.ep)      # this call is an extra: it stops no film
-        if shortest_words() <= len(again.split()) < n: text = again
+        if least_words() <= len(again.split()) < n: text = again
     bad, took = _bad(text), EX.taken(text, eid, idea, spine) if eid else []
     if bad or took:      # one new telling of the place, for a forbidden word, the length, or what was taken from the example; a copy alone never holds a film
         FT.refused("telling", bad or "it took from the story shown as the measure", purse.ep)
@@ -590,7 +580,7 @@ def tell(idea, spine, purse, ask, book, more="", second=None):
         if still and not bad: text, still = before, []
         if still: FT.refused("telling", still[0][1], purse.ep, "fallback")
         if still: raise CW.Held(f"the telling still holds {still[0][0]} after one new telling of the place")
-        if len(text.split()) > too_long_words(): log(f"comic writing: the telling is still long ({len(text.split())} words): a note, the film goes on", "WARN", purse.ep)
+        if len(text.split()) > hi: log(f"comic writing: the telling is still long ({len(text.split())} words): a note, the film goes on", "WARN", purse.ep)
     from whatifs import comicfilm as CF
     if len(text.split()) > CW.seconds()[1] * CW.WPS * (1 + CF.LENGTH_OFF) and not book.has("told_act1"): raise CW.Held(f"the telling has {len(text.split())} words after it was told again, more than the film's longest voice can say: held before any voice is bought")
     return listen(idea, spine, text, purse, ask, book, eid, second=second)
@@ -600,40 +590,32 @@ def unjudged(book):
     return book.get("unjudged", None, None) if book.has("unjudged") else None
 
 def listen(idea, spine, text, purse, ask, book, eid="", given=False, second=None):
-    """THE LISTENER'S ROAD (mend 1, 1 Jan 2027): the opening is chosen; he hears the whole story under its title with our best told story as the measure; what he names is told anew once; a second one hears it whole with both ways of each changed place and the better stays; what he names is mended once more and heard once more the same way. Nobody mends after that.
-    given: the story came ready. It keeps its own opening (a good writer chose it, the owner saw it), wins where he feels no difference, and no answer ever holds it."""
-    who = TK.one(idea, be=True); title = " ".join(str(idea.get("title") or "").split()); stumbled = second      # below, second is what the second listener said
+    """THE LISTENER'S ROAD (mend 1, 1 Jan 2027): the opening is chosen; he hears the whole story under its title with our best told story as the measure; what he names is told anew once, and that stands (2 Jan 2027, row 93: no second and no third hearing).
+    given: the story came ready. It keeps its own opening (a good writer chose it, the owner saw it), and no answer ever holds it."""
+    who = TK.one(idea, be=True); title = " ".join(str(idea.get("title") or "").split())
     from whatifs import tellexample as EX
     early = given or book.get("openings_early", purse, lambda: not book.has("telling_read"))      # a story whose listener has already heard it keeps the order it was begun in (its key is its own: as "openings_first" it was read as the first hearing of the openings, and none was ever heard)
     if early and not given: text = openings(idea, spine, text, purse, ask, book, eid)
     best = EX.measure(eid) if who and early else ""
-    def prompt(two=False):
+    def prompt():
         if not who: return READER
-        out = READER.replace("nothing of this story.", "nothing of this story but its title.", 1).replace('"know": "what', KIDS_ASK + ME_ASK + (WEAK_ASK + OPENS_ASK + EARLY_ASK if best else "") + '"know": "what', 1)
-        out = out.replace("Answer ONLY", ASK_STRETCHES + (FINE_ASK if best else "") + (WAYS_ASK if two else "") + "Answer ONLY", 1).replace('of your own will}', 'of your own will, "stretches": [{"n": 1, "got": "at most six words", "want": "at most six words", ' + (PULL_ASK if best else "") + '"new": true or false}, one for each number]' + TITLE_ASKS, 1)
-        return CW._prompt(who, out[:-1] + WAYS_FIELD if two else out)
-    def heard(marked, two=False): return "\n\n".join(x for x in (f"{MEASURE}\n{best}" if best else "", (f"ITS TITLE\n{title}\n\nTHE STORY\n" if title else "") + marked) if x)
-    def hear(key, was=""):
-        """One listener: (his answer, the story with the ways he took)."""
-        ways, n = _two_ways(was, text) if who and was and was != text else ("", 0)
-        read = book.get(key, purse, lambda: _ask(purse, ask, "telling_reader", prompt(bool(n)), heard(ways or (_marked(text) if who else str(text)), bool(n)), _read_reader))
-        if not read or not n or "ways" not in read: return read, text, False
-        took, kept_old, mute = _taken_ways(was, text, read["ways"], given)
-        log(f"comic writing: of {n} place(s) told anew a listener who was not told which is which kept {n - kept_old}" + (f"; {mute} not answered" if mute else ""), "INFO", purse.ep)
-        return _same_place(read, text, took), took, True
-    try: read, text, _w = hear("telling_read")
+        out = READER.replace("nothing of this story.", "nothing of this story but its title.", 1).replace('"know": "what', KIDS_ASK + ME_ASK + CHEAP_ASK + (WEAK_ASK + OPENS_ASK + EARLY_ASK if best else "") + '"know": "what', 1)
+        out = out.replace("Answer ONLY", ASK_STRETCHES + (FINE_ASK if best else "") + "Answer ONLY", 1).replace('of your own will}', 'of your own will, "stretches": [{"n": 1, "got": "at most six words", "want": "at most six words", ' + (PULL_ASK if best else "") + '"new": true or false}, one for each number]' + TITLE_ASKS, 1)
+        return CW._prompt(who, out)
+    heard = "\n\n".join(x for x in (f"{MEASURE}\n{best}" if best else "", (f"ITS TITLE\n{title}\n\nTHE STORY\n" if title else "") + (_marked(text) if who else str(text))) if x)
+    try: read = book.get("telling_read", purse, lambda: _ask(purse, ask, "telling_reader", prompt(), heard, _read_reader))
     except CW.Held as e:
         if not given: raise
         read = ""; log(f"comic writing: nobody listens to the story that came ready ({scrub(e)[:80]}): it stands", "WARN", purse.ep)
     no = _noes(read); _counted(book, purse, "judged_listener", read)
     if who and read and "stretches" not in read: log("comic writing: the listener said nothing of the stretches of the story: his other answers decide", "WARN", purse.ep)
-    one = _one_passage(read, _stretches(text)) if given and read else read; spots = [x for x in (*(one.get(k) for k in ("stop", "kids", "told_early", "opens", "me")), (one.get("weak") or {}).get("place")) if x] if given and read else []
-    lines, named, free = _named(one, text) if read else ([], {}, []); before, kept = "", read
+    one = _one_passage(read, _stretches(text)) if given and read else read; spots = [x for x in (*(one.get(k) for k in ("stop", "kids", "told_early", "opens", "me")), (one.get("weak") or {}).get("place"), (one.get("cheap") or {}).get("place")) if x] if given and read else []
+    lines, named, free = _named(one, text) if read else ([], {}, [])
     if given and not (spots or named or free): lines = []      # he named no place: not a letter is changed
     def anew(key, by, said, named, free):
         """One mend of the places the listener `by` named; the story as it was where nothing of the answer can stand."""
         wide = bool(named or free); past = _past(getattr(purse, "ep", "")) if S("SPOKEN_SLOP_ON", bool) and not book.has(key) else []; heard_ = [] if given else (_again(text, past) + _machine(text))[:MACHINE_MOST]      # K40: named to a mend that runs anyway; never a call of their own, never a refusal
-        if stumbled and not (book.has("telling_anew") or book.has("telling_anew2")) and (noted := stumbled()): said = [*said, STUMBLED, *(f"- {x}" for x in noted)]      # K84: into the first mend bought, no call of its own for the teller
+        if second and not book.has("telling_anew") and (noted := second()): said = [*said, STUMBLED, *(f"- {x}" for x in noted)]      # K84: into the first mend bought, no call of its own for the teller
         said = "\n".join(said) + f"\nBecause: {by['why']}\nWhat he has to know now: {by['know']}\n\n{_room(text)}" + ("\n\n" + "\n".join([MACHINE_SAID, *(f"- '{what}' in: {sentence}" for what, sentence in heard_)]) if heard_ else "") + _endings(past)
         book.get(key + "_heard", purse, lambda: [list(x) for x in heard_]); heard_ = [tuple(x) for x in book.get(key + "_heard", purse, None)]
         got = book.get(key, purse, lambda: _ask(purse, ask, "telling_mend", MEND + MEND_STRETCHES if wide else MEND, f"{said}\n\nTHE STORY\n{text}", _read_anew if wide else _read_mend))
@@ -649,34 +631,12 @@ def listen(idea, spine, text, purse, ask, book, eid="", given=False, second=None
     if n_heard := len(_machine(text)): log(f"comic writing: {n_heard} turn(s) of the told story sound like a machine", "INFO", purse.ep)
     if lines:
         of = _backed(read, _stretches(text))
-        FT.refused("telling", f"a listener wanted to stop there: {of['why']}" if of["stop"] else "a listener " + NOES[no[0]] if no else "a listener of 25 found it made for children" if of.get("kids") else "it stopped being the listener's own story" if of.get("me") else f"{len(of['stretches'])} stretch(es) of half a minute did not hold a listener" if of.get("stretches") else "the title had not come true in the first half minute" if _late(of) else "a place was weaker than our best story" if (of.get("weak") or {}).get("felt") else "the opening or the end gave a listener the wrong thing" if of.get("opens") or of.get("told_early") else "no great turn surprised the listener", purse.ep)
-        before = text
+        FT.refused("telling", f"a listener wanted to stop there: {of['why']}" if of["stop"] else "a listener " + NOES[no[0]] if no else "a listener of 25 found it made for children" if of.get("kids") else "it stopped being the listener's own story" if of.get("me") else f"{len(of['stretches'])} stretch(es) of half a minute did not hold a listener" if of.get("stretches") else "the title had not come true in the first half minute" if _late(of) else "a place was weaker than our best story" if (of.get("weak") or {}).get("felt") else "the opening or the end gave a listener the wrong thing" if of.get("opens") or of.get("told_early") else of["cheap"]["fault"] if of.get("cheap") else "no great turn surprised the listener", purse.ep)
         try: text = anew("telling_anew", read, lines, named, free)
         except CW.Held as e:
             if not given: raise
             log(f"comic writing: what the listener named in the story that came ready is not told anew ({scrub(e)[:80]}): it stands", "WARN", purse.ep)
-        if before == text: before = ""
-    if (who and before or no or named or free or (_backed(read, _stretches(text)) or {}).get("me")) and (not given or before) and (book.has("telling_read2") or not book.has("told_act1")):      # RULES 49, THE GATE OF THE STORY: a second listener, who knows nothing of the first
-        try: second, text2, chose = hear("telling_read2", before)
-        except CW.Held as e: second, text2, chose = "", text, False; log(f"comic writing: no second listener ({scrub(e)[:80]}): the film goes on", "WARN", purse.ep)
-        _counted(book, purse, "judged_listener2", second)
-        if not given and "clear" in no and "clear" in _noes(second) and not book.has("told_act1") and not BR.advice("listener:clear"):      # nobody can follow it, also after its mend: the one no that lays a story aside; an opinion (he would not stay, a stretch gave him nothing new, it was not his story) never does
-            FT.refused("telling", "two listeners: " + NOES["clear"], purse.ep, "fallback"); raise CW.Held(f"the story does not hold its listener: two in a row {NOES['clear']} ({second['why'][:120]})")
-        short = lambda d: ("clear" in _noes(d), "stay" in _noes(d), len(d.get("stretches") or {}) + _late(d))
-        if not second and before: book.get("unjudged", purse, lambda: "the mended story: no second listener answered"); text = before if given else text
-        elif second and before and not chose and (given or short(second) > short(read)):      # he did not say which way he took: the better of the two tellings is kept by the listeners' own answers, else the new one; of a story that came ready its own
-            text = before; log("comic writing: the listener held on to the first telling better than to the one told anew: the first is kept", "WARN", purse.ep)
-        elif second:
-            text, kept = text2, second; lines, named, free = _named(second, text); last = text
-            if lines and not given and (book.has("telling_anew2") or not book.has("told_act1")):      # 1 Jan 2027: what the second one names is mended too, once
-                try: text = anew("telling_anew2", second, lines, named, free)
-                except CW.Held as e: log(f"comic writing: what the second listener named is not told anew ({scrub(e)[:80]}): the story stands", "WARN", purse.ep)      # an extra: it stops no film
-            if text != last and who and (book.has("telling_read3") or not book.has("told_act1")):      # ... and heard once more, both ways, so that somebody has heard the whole story that is filmed. He mends nothing any more
-                try: third, text, chose = hear("telling_read3", last)
-                except CW.Held as e: third, chose = "", False; log(f"comic writing: nobody hears the last mend ({scrub(e)[:80]})", "WARN", purse.ep)
-                if third and (chose or short(third) <= short(second)): kept = third
-                else: text = last; log("comic writing: the last mend was not heard to be better: the story before it is kept", "WARN", purse.ep)
-    if (n := score(kept)) is not None: book.get("listener", purse, lambda: n)
+    if (n := score(read)) is not None: book.get("listener", purse, lambda: n)
     elif who: book.get("unjudged", purse, lambda: "the told story: no listener answered")
     if not early: text = openings(idea, spine, text, purse, ask, book, eid)
     CW._quiet(text)
@@ -867,7 +827,7 @@ def paper(telling, spine, purse, ask, book):
         except Exception: pass
         if kind := TK.note(spine) or TK.one(spine): step = CW._prompt(kind, step)
         before = CW._prompt("THE ACT BEFORE\n" + json.dumps([{k: l[k] for k in ("say", "who", "seen", "place") if k in l} for l in prev]), "PLANTED, NOT YET PAID: " + (", ".join(CW.open_plants(lines)) or "none")) if prev else ""
-        prompt = CW._prompt("THE SPINE\n" + json.dumps({k: v for k, v in spine.items() if k != "telling"}), before, "THE WORDS OF THIS ACT\n" + words, "Divide exactly these words.")
+        prompt = CW._prompt("THE SPINE\n" + json.dumps({k: v for k, v in spine.items() if k not in ("telling", "reels")}), before, "THE WORDS OF THIS ACT\n" + words, "Divide exactly these words.")
         got = book.get(f"told_act{a + 1}", purse, lambda: CW.ask_read(purse, ask, "words", CW._system(step, power=CW._power_film(spine)), prompt, _read_divided))
         for f in faults(words, got["lines"])[:3]: log(f"comic writing: act {a + 1}: {f[:80]}: code puts the telling's words back", "WARN", purse.ep)
         mine, was = _fit(words, got["lines"])

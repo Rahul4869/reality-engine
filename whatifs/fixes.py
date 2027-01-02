@@ -2,7 +2,6 @@
 from __future__ import annotations
 from whatifs.core import log, scrub
 
-FREE_CODES = {"loudness", "true_peak", "no_audio", "captions", "black", "frozen", "duration_mismatch", "frame_count", "av_offset"}
 PAID_CODES = {"kling_short", "asset_missing", "vision_mismatch", "vision_artifact", "reuse_run"}
 
 def auto_fix(job, chk, paid_cap_inr, recheck, rounds=2):

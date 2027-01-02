@@ -217,7 +217,7 @@ def test_the_next_films_plans_are_made_with_the_dull_recipes_named(monkeypatch, 
     from PIL import Image
     from whatifs import ownmove as OM, recipes as R
     FT.moved("F1", "v1", "stare", "one, quiet", "it is black"); seen = []
-    def plan(sc, answer, last=(), ways=()):
+    def plan(sc, answer, last=(), ways=(), row=()):
         seen.append(sc["dull"]); raise RuntimeError("enough")
     monkeypatch.setattr(R, "plan", plan)
     pic = str(tmp_path / "p.png"); Image.new("RGB", (64, 36)).save(pic)

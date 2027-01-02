@@ -319,11 +319,13 @@ def act(ep, now=None):
     except Exception: p = {}
     eps = {e.get("episode_id"): e for e in st.rows("Episodes")}
     def todo(k): return str(done.get(k) or "pending").startswith("pending")
+    from whatifs import handback as HB
     if todo("a"): done["a"] = _act_a(r, p if isinstance(p, dict) else {}, eps, st, now)    # a - FIRST: b and c read Part 2 public in the same call
     if todo("c"):
         held = str((p if isinstance(p, dict) else {}).get("held") or ""); e2 = eps.get(held) or {}; fl = eps.get(r.get("ep")) or {}
         fv = str(r.get("yt_id") or fl.get("yt_id") or "")
         if not held: done["c"] = "not made: no held Part 2 - nothing to link"
+        elif HB.hands_off(): done["c"] = "not made: the film is posted, and the program writes nothing to it"
         elif not e2.get("yt_id") or not fv: done["c"] = "pending: " + ("Part 2 has no yt_id" if not e2.get("yt_id") else "the flagship has no yt_id")
         else:
             g2 = PUB.yt_read(e2["yt_id"]) or {}; link = f"Part 2: https://youtu.be/{e2['yt_id']}"
@@ -342,6 +344,7 @@ def act(ep, now=None):
         held = str((p if isinstance(p, dict) else {}).get("held") or ""); e2 = eps.get(held) or {}; fl = eps.get(r.get("ep")) or {}
         fv = str(r.get("yt_id") or fl.get("yt_id") or ""); ln = str((p if isinstance(p, dict) else {}).get("line") or "").strip()
         if not held: done["b"] = "not made: no held Part 2 - nothing to link"
+        elif HB.hands_off(): done["b"] = "not made: the film is posted, and the program writes nothing to it"
         elif not e2.get("yt_id") or not fv: done["b"] = "pending: " + ("Part 2 has no yt_id" if not e2.get("yt_id") else "the flagship has no yt_id")
         else:
             g2 = PUB.yt_read(e2["yt_id"]) or {}

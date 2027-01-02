@@ -1,6 +1,7 @@
 """THE MEND OF A WRITTEN PAPER (1 Jan 2027, whatifs/papermend.py): picture orders of the desk on tab Stories take the place of the written ones before a film's voices are ordered. Every word here is invented."""
 import copy, json, os
 import pytest
+from whatifs import papermend as PMD
 from whatifs import comicfilm as CF, comicwrite as CW, core, publish as PUB, setfilm as SF, setplan as SPL, storyshort as ST
 
 NOW = core.parse_iso("2027-01-01T03:00:00Z")
@@ -257,3 +258,72 @@ def test_a_speaker_the_writer_never_listed_is_he_or_she_by_the_name_or_the_pictu
     assert {n: by[n]["sex"] for n in ("piper", "old woman", "miller")} == {"piper": "she", "old woman": "she", "miller": "he"} and by["voice"]["sex"] in ("he", "she")      # two answers are none: the free voice says it, as before
     assert all(CF.KINDS[q["voice"]] == q["sex"] for q in paper["people"]) and [q["name"] for q in paper["people"]][0] == "Baker" and by["piper"]["child"] is False
     was = json.dumps(paper); CF.settle_people(paper, lines, "Darian"); assert json.dumps(paper) == was
+
+
+def named(): return dict(script_of(), chapters=[{"name": "Door Trouble", "line": 0}, {"name": "Beak First", "line": 2}], paper={"people": [], "moments": [
+    {"line": 1, "hit_sound": "balloon_squeak", "build": []}, {"line": 2, "hit_sound": "snap", "build": [{"from": -1, "to": 0, "sound": "balloon_squeak"}, {"from": -1, "to": 0, "sound": "sigh"}]}]},
+    rows=[dict(r, sound="balloon_squeak" if r["line"] == 2 else "") for r in script_of()["rows"]])
+
+
+def put(d, row, script=None):
+    with open(os.path.join(d.wd, "script.json"), "w", encoding="utf-8") as f: json.dump(script or named(), f)
+    SF._store(d.p, "script", d.wd, ["script.json"]); lay(None, raw=json.dumps(row))
+
+
+def test_a_chapter_gets_its_new_name_and_nothing_else_changes(desk):
+    put(desk, {"chapters": {"2": "Goose Inside"}}); got = PMD.at_film(desk.p, named(), desk.wd, {"script": {}}, NOW); want = named(); want["chapters"][1]["name"] = "Goose Inside"
+    assert json.dumps(got) == json.dumps(want) and kept(desk.dir) == want
+    r, = rows(); assert r["note"].startswith("done 2027-01-01: chapter 2 changed") and json.loads(r["json"])["done"]["changed"]["chapter 2"] == {"was": {"name": "Beak First"}}
+
+
+def test_a_line_where_no_chapter_begins_refuses_the_whole_row(desk):
+    put(desk, {"chapters": {"0": "Goose Inside", "1": "No Such"}}); assert PMD.at_film(desk.p, named(), desk.wd, {"script": {}}, NOW) == named() and kept(desk.dir) == named()
+    assert rows()[0]["note"].startswith("refused") and "no chapter begins at this line" in rows()[0]["note"]
+
+
+def test_chapters_alone_are_taken_after_the_voices_but_not_with_lines_and_not_for_a_made_film(desk):
+    put(desk, {"chapters": {"2": "Goose Inside"}}); lay(None, raw=json.dumps({"chapters": {"0": "Open Up"}, "lines": {"2": {"seen": NEW}}}))
+    got = PMD.at_film(desk.p, named(), desk.wd, {"script": {}, "voice": {}}, NOW)
+    assert [c["name"] for c in got["chapters"]] == ["Door Trouble", "Goose Inside"] and got["lines"] == named()["lines"] and rows()[1]["note"].startswith("too late")
+    lay(None, "SCOLD", json.dumps({"chapters": {"0": "Open Up"}})); CF._keep(dict(desk.p, id="SCOLD"), NOW)
+    core.store().update_where(ST.TAB, {"kind": CF.PAPER, "id": "SCOLD"}, {"short_id": "v1"}); PMD.visit(NOW)
+    assert "made or closed" in rows("SCOLD")[0]["note"]
+
+
+def test_a_sound_leaves_the_moments_their_build_and_their_hit(desk):
+    put(desk, {"sounds_off": ["balloon_squeak"]}); got = PMD.at_film(desk.p, named(), desk.wd, {"script": {}}, NOW); m = got["paper"]["moments"]
+    assert "balloon_squeak" not in json.dumps(got) and [x["sound"] for x in m[1]["build"]] == ["sigh"] and m[0]["hit_sound"] == "" and m[1]["hit_sound"] == "snap" and got["lines"] == named()["lines"]
+    assert "sound balloon_squeak changed" in rows()[0]["note"] and PMD.again(named(), json.loads(rows()[0]["json"]))[0] == got
+
+
+def test_a_sound_the_paper_does_not_hold_is_refused(desk):
+    put(desk, {"sounds_off": ["toy_squeak"]}); assert PMD.at_film(desk.p, named(), desk.wd, {"script": {}}, NOW) == named()
+    assert rows()[0]["note"].startswith("refused") and "does not hold this sound" in rows()[0]["note"]
+
+
+# ------------------------------------------------------------------ 2 Jan 2027: a call in words, laid by the desk into a paper written before the field
+CALL_ = {"who": "baker", "say": "come back here"}
+
+
+def test_a_call_is_laid_on_a_line_of_the_narrator_and_taken_off_again(told, monkeypatch):
+    from whatifs import calls as CALL
+    lay({"2": {"call": CALL_}}); got = film(told, monkeypatch); was = told_script(); c = {"who": "baker", "say": "come back here!"}
+    assert got["lines"][2] == dict(was["lines"][2], call=c) and got["rows"] == was["rows"] and got["paper"] == was["paper"] and [got["lines"][i] for i in (0, 1, 3, 4, 5, 6)] == [was["lines"][i] for i in (0, 1, 3, 4, 5, 6)]
+    assert CALL.find(got["lines"], got["paper"]) == [{"line": 2, "who": "Baker", "say": "come back here!"}]
+    r, = rows(); d = json.loads(r["json"]); assert r["note"].startswith("done 2027-01-01: 1 line changed (line 2)") and d["done"]["changed"]["2"]["was"] == {"call": ""}
+    told.lay(); assert film(told, monkeypatch) == got      # a paper made anew from its older writing gets it again
+    lay({"2": d["done"]["changed"]["2"]["was"]}); assert film(told, monkeypatch) == was
+
+
+@pytest.mark.parametrize("bad, why", [
+    ({"2": {"call": "come back"}}, "two to four words"), ({"2": {"call": {"who": "Baker"}}}, "two to four words"), ({"2": {"call": {"who": "Baker", "say": "come back here to me now"}}}, "two to four words"), ({"2": {"call": dict(CALL_, loud=1)}}, "two to four words"),
+    ({"2": {"call": dict(CALL_, who="Swan")}}, "nobody of this film"), ({"2": {"call": dict(CALL_, who="Goose")}}, "a beast, a crowd"), ({"2": {"call": dict(CALL_, who="The Crowd")}}, "a beast, a crowd"), ({"3": {"call": CALL_}}, "not the narrator's"),
+    ({"2": {"call": CALL_, "who": "Goose"}}, "not the narrator's"), ({"5": {"call": {"who": "Baker", "say": "the last loaf"}}}, "says the same words"), ({"4": {"call": {"who": "Baker", "say": "any bread left"}}}, "says the same words"),
+    ({"2": {"call": CALL_}, "4": {"say": "it says, come back here."}, "3": {"call": ""}, "5": {"call": {"who": "Baker", "say": "come back here"}}}, "says the same words"),
+    ({str(i): {"call": {"who": "Baker", "say": f"{w} now"}} for i, w in ((0, "wait"), (2, "stop"), (4, "run"), (6, "jump"))}, "three calls")])
+def test_a_bad_call_refuses_the_row_with_its_reason(told, bad, why):
+    s = told_script(); s["paper"]["people"].append({"name": "The Crowd"}); out, changed, no = PMD.mended(s, bad); assert out is s and not changed and any(why in x for x in no.values()), no
+
+
+def test_a_call_after_the_voices_is_too_late(told):
+    lay({"2": {"call": CALL_}}); s = told_script(); assert PMD.at_film(told.p, s, told.wd, {"script": {}, "voice": {}}, NOW) is s and rows()[0]["note"].startswith("too late")

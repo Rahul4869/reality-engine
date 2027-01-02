@@ -52,6 +52,24 @@ def test_the_parts_are_a_partition_every_test_in_exactly_one():
                                                                                                         # seeded hash(): the same part on every machine
 
 
+def test_the_slow_tests_are_dealt_by_their_seconds_and_no_part_is_over_45_minutes():
+    """2 Jan 2027: 18 parts by a hash alone took 26 to 79 minutes, so the whole suite waited for one machine. The slow tests are dealt by what they were measured to take."""
+    import json
+    d = json.load(open(SH.SECONDS, encoding="utf-8")); n = len(_guard_job()["strategy"]["matrix"]["shard"]); slow = d["slow"]; assert len(slow) > 200
+    whose, minutes = SH.deal(slow, d["rest"], n)
+    for x in list(slow) + IDS: assert [i for i in range(1, n + 1) if SH.in_shard(x, i, n)] == [whose.get(x) or SH.zlib.crc32(x.encode()) % n + 1], x
+    assert len(minutes) == n and max(minutes) < 41, minutes          # 4 minutes more: the machine is set up and Plan Guard runs
+    assert SH.deal(dict(reversed(list(slow.items()))), d["rest"], n)[0] == whose, "the order of the list moves no test"
+    was = SH.deal({"tests/a.py::one": 3000.0, "tests/a.py::two": 3000.0, "tests/b.py::three": 10.0}, 0, 3)[0]
+    assert was["tests/a.py::one"] != was["tests/a.py::two"], "two long tests of one file never wait for each other"
+
+
+def test_the_list_of_seconds_is_made_from_the_reports_of_a_run(tmp_path):
+    (tmp_path / "a.xml").write_text('<testsuites><testsuite><testcase classname="tests.test_x" name="test_a[1]" time="9.04"/><testcase classname="tests.test_x" name="test_b" time="1.5"/></testsuite></testsuites>')
+    (tmp_path / "b.xml").write_text('<testsuites><testsuite><testcase classname="tests.test_x" name="test_a[1]" time="3"/></testsuite></testsuites>')
+    assert SH.measured(str(tmp_path)) == {"rest": 2, "slow": {"tests/test_x.py::test_a[1]": 9.0}}
+
+
 def test_a_shard_value_is_i_of_n_or_the_run_stops():
     assert SH.parse_shard("1/6") == (1, 6) and SH.parse_shard("6/6") == (6, 6) and SH.parse_shard("1/1") == (1, 1) and SH.parse_shard("32/32") == (32, 32)
     for bad in ("0/6", "7/6", "a/b", "3", "", "1/0", "1/33", " 1/6x", "1/6 ", "-1/6", "1/6/6", None):

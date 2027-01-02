@@ -24,7 +24,9 @@ def role():
 def part_inr(strong, scenes):
     """One part of `scenes` scenes at its usual price; its thought was measured on parts of THINK_AT scenes, a smaller part is reckoned to think by its share."""
     from whatifs import comicwrite as CW, paintplan as PP
-    return CW.price(role() if strong else PP.PAINT_ROLE, (IN_TOKENS, PEOPLE_OUT + SCENE_OUT * scenes + round(THINK_USUAL[bool(strong)] * min(1.0, scenes / THINK_AT))))
+    from whatifs import acting as AC
+    more_in, more_out = (1800, 90) if AC.on() else (0, 0)      # 2 Jan 2027: the order for acts and facts, and what a scene's answer holds of them, each fact written once (one scene written out and counted)
+    return CW.price(role() if strong else PP.PAINT_ROLE, (IN_TOKENS + more_in, PEOPLE_OUT + (SCENE_OUT + more_out) * scenes + round(THINK_USUAL[bool(strong)] * min(1.0, scenes / THINK_AT))))
 
 
 def prices(film=None):
@@ -87,7 +89,7 @@ def most_more_inr(asks, film=None):
     if not _counts(film): return 0.0
     from whatifs import comicwrite as CW, flowplan as FP, models as M, paintplan as PP
     n = _scenes(film); share = strong_asks(n, FP.part_n()) / max(1, len(_asks(n, FP.part_n())))
-    system = PP.shots_system([]); room = CW.sized(PP.PAINT_ROLE, PP.SHOTS_INR, system, "")
+    system = PP.shots_system([]); room = CW.sized(PP.PAINT_ROLE, PP.shots_inr(), system, "")
     more = CW.price(role(), (IN_TOKENS, room + M.THINK_ROOM_BY_EFFORT[EFFORT])) - CW.price(PP.PAINT_ROLE, (IN_TOKENS, room + CW.think(PP.PAINT_ROLE)))
     return round(more * math.ceil(asks * share), 2)
 

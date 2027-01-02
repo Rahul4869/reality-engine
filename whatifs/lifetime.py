@@ -26,11 +26,12 @@ def _n(v):
 
 def _public():
     """(video_key, yt_id, published, kind) of every video that is really public: the long videos by the dashboard's own rule, the Shorts by the learning's own list."""
-    from whatifs import brain as BR, dash as DS
+    from whatifs import brain as BR, dash as DS, handback as HB
     sp = {str(r.get("id")): r for r in store().rows("Specials")}; out = []
     for e in store().rows("Episodes"):
         if e.get("yt_id") and str(e.get("status") or "").upper() in DS.PUBLIC_LONG: out.append((e.get("episode_id"), e["yt_id"], e.get("slot_et"), "long"))
     for key, y, pub, _t, _p in BR._short_ids():
+        if HB.is_draft(key) or HB.is_draft(key, "long"): continue      # a private draft: its first days begin when the owner publishes it
         s = sp.get(str(key)) or {}
         if s and not str(s.get("status") or "").upper().startswith("POSTED"): continue      # held or private: nobody could see it, so it was never refused a push
         out.append((key, y, pub, "long" if s.get("kind") in LONG_KINDS else "short"))

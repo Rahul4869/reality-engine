@@ -23,11 +23,6 @@ SLOT_TO_ROLE = {
     "gem_pro": "film_judge",
     "gem_flash": "film_judge",
 }
-ROLE_SLOTS = {
-    "story_writer": ("opus", "fable"),
-    "story_reader": ("sonnet",),
-    "film_judge": ("gem_pro", "gem_flash"),
-}
 FALLBACK_VENDORS = {
     "story_writer": (("g", "gem_pro"), ("g", "gem_flash")),
     "story_reader": (("g", "gem_pro"), ("g", "gem_flash")),

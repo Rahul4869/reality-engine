@@ -619,7 +619,8 @@ def code_faults(path, rec):
     from whatifs import comicfilm as CF
     floor = lo if not rec.get("desk") and lo == CF.VOICE_LEAST_S - 2.0 else CF.least_of(lo)      # a paid voice counts from VOICE_LEAST_S, no share under it (length_of's 2 s are the film's frames against its voice)
     told = sec - float(rec.get("tail") or 0)      # what lives on after the last word is counted apart (paintfilm.END_TAIL_S)
-    if not floor <= told <= hi * (1 + CF.LENGTH_OFF): add(0, f"length: {sec:.0f} s, a comic film runs {lo:.0f} to {hi:.0f} s", None)
+    if not floor <= told <= max(hi * (1 + CF.LENGTH_OFF), CF.LONG_MOST_S + 2.0):      # what the voice's own gate let go on is not held once its pictures are paid
+        add(0, f"length: {sec:.0f} s, a comic film runs {lo:.0f} to {hi:.0f} s", None)
     if q["has_video"][1] != SIZE: add(0, f"size: {q['has_video'][1]}, not {SIZE}", None)
     nb = SJ.bars(path)
     if nb >= 2: add(0, f"bars: {nb} s of the film stand between black bars", None)
@@ -884,7 +885,6 @@ def read_misfit(a, key, most, marks=None):
     return None if malformed and not out else out[:5]
 
 
-read_misfits = read_misfit
 
 
 def _still_prompt(rec, seconds):
@@ -999,6 +999,8 @@ def viewer_question(hit="", who=""):
                            "Is this viral-worthy: would a million people who have never heard of this channel stay to its end and send it on: yes or no, and the one thing that decides it, with the second where it shows. "
                            "Which second would you send to a friend? ")
     if who := who or (TK.one(be=True) and f"{TK.one(be=True)}\n{TK.hook()}\n"): q = f"{who} " + q.replace("You are a stranger who found this video by chance; you watch it once", "You found this video by chance; you watch it once", 1).replace("Then the second at which you would leave", "Would somebody of 25 think this is made for children? Every such place is one of these moments, named before all others. Then the second at which you would leave", 1).replace("Which second would you send to a friend? ", f"Which second would you send to a friend? {TK.HE_IS_IN_IT['he_viewer']} In every stretch of half a minute: did you get something, and want the next thing more than before? Name the second of each stretch that gave you nothing new, or only what every such film gives. ", 1)
+    from whatifs import filmfacts as FA
+    if FA.on(): q = q.replace("Answer ONLY with this JSON: ", FA.UNFIT_Q + " Answer ONLY with this JSON: ", 1).replace('"gone": <the second or null>}', '"unfit": [{"second": <the second>, "what": "<a few words>"}], "gone": <the second or null>}', 1)
     return DIR.head(q.replace('"gone": <the second or null>}', '"gone": <the second or null>, "viral": "yes" or "no", "thing": "<the one thing>", "thing_at": <its second>, "send": <the second you would send>' + (', "me": "yes" or "no", "me_from": <the second or null>, "others_from": <the second or null>, "empty": [{"second": <the second>, "why": "<a few words>"}]' if who else "") + "}"))
 
 
@@ -1058,6 +1060,8 @@ def stranger(p, fid, seconds, watch=None, hit="", who="", again=()):
         spots = lambda k: [{"second": int(float(x["second"])), "why": scrub(str(x.get("why") or ""))[:60]} for x in (a.get(k) or [])[:3] if 0 <= float(x["second"]) <= seconds]
         out = {"about": about, "leave": spots("leave"), "lost": spots("lost"), **read_viewer(a, seconds)}      # V1
         if "moments" in a: out["moments"] = read_moments(a["moments"], seconds)
+        from whatifs import filmfacts as FA
+        if FA.on() and (unfit := FA.read_unfit(a.get("unfit"), seconds)): out["unfit"] = unfit
         if "gone" in a:
             try: g = None if a["gone"] is None else float(a["gone"]); out.update(gone=g) if g is None or 0 <= g <= seconds else None
             except (TypeError, ValueError): pass

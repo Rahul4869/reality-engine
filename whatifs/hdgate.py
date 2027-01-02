@@ -111,6 +111,8 @@ def go_public(vid, now=None, why="public"):
     now = now or now_utc(); r = row(vid)
     from whatifs import publicdoor as DOOR
     fid, fkind = DOOR.film_of(vid)                                                  # T11 of job 26 (R4): THE door asks the film judge's door first
+    from whatifs import handback as HB
+    if fid and HB.is_draft(fid, "long" if fkind in ("long", "setfilm", "making") else "short"): return False, "held: private draft waits for the owner"
     ok, held = DOOR.may_go_public(fid, "R4", None, fkind if fkind in ("long", "setfilm", "making") else "short", now, vid=vid) if fid else (False, "no film holds this video")
     if not ok: return False, "held: " + held                                       # (job 26: its own name - `why` is the caller's reason, "cap" makes the state CAP)
     if fkind == "setfilm":                                                         # row 68: two long films keep the plan's distance - it stays private and is opened on a later day
@@ -128,6 +130,11 @@ def go_public(vid, now=None, why="public"):
         if not sec: _unread(vid, now); return False, "not read"
         if not SH._as_long(next((x for x in store().rows("Specials") if str(x.get("id")) == fid), {}), sec): return False, "blocked: " + block(vid, "it is not as long as the film any more", got, now)
     _read_ok(vid)
+    posted = HB.hands_off() and got.get("privacy") == "public"                      # QUIET1: a person opened it meanwhile: written down below as ever, nothing is sent
+    if not posted and not PUB.may_send(vid, "its opening", visibility=True):      # no call, so no refusal is counted towards the lock
+        if DOOR.hand_in(fid) == vid and not ((due := parse_iso(got.get("publish_at"))) and due > now):      # a person's private file taken up before QUIET1, when this gate still opened it: he is told once, as for a new one (shorts2.posted_by_hand)
+            if r_ := next((x for x in store().rows("Specials") if str(x.get("id")) == fid), None): SH._say_private(r_, vid)
+        return False, "held: the program writes nothing to it now"
     if got.get("kids") is True:                                                     # R17 (1 b): the policy reads at EVERY door
         try: NT.send("kids_flag", f"YouTube marked video {vid} as made for kids: it stays private and is not published. Check the audience setting in Studio; appeal if wrong.",
                      tier="now", urgent=True, dedupe_key=f"kids|{vid}")
@@ -139,15 +146,17 @@ def go_public(vid, now=None, why="public"):
     from whatifs import release as REL
     drawn = REL.drawn_id(fid); asked = not drawn and ((str(r.get("ai") or "").upper() == "TRUE") if r else S("AI_LABEL_DEFAULT", bool))
     stuck = False
-    if got.get("ai") is (False if asked else True) and (asked or drawn):            # None = YouTube left the field out: no failure (as verify_upload reads it); row L52: a drawn film answers no
+    if not posted and HB.hands_off() and fkind == "short" and (up0 := parse_iso((r or {}).get("uploaded"))) and _mins(up0, now) < float(r.get("cap_min") or S("HD_SHORT_CAP_MIN", float)) and (owed := REL.owed(fid)):
+        return False, f"held: {', '.join(owed)} still to be laid on it"      # QUIET1: once it is public nothing is added: until its cap it waits for what must stand on it
+    if not posted and got.get("ai") is (False if asked else True) and (asked or drawn):            # None = YouTube left the field out: no failure (as verify_upload reads it); row L52: a drawn film answers no
         PUB.yt_set_label(vid, asked); again = PUB.yt_read(vid)
         if not again: _unread(vid, now); return False, "not read"
         if again.get("ai") is got["ai"]:
             if asked: return False, "blocked: " + block(vid, "the AI label did not hold", got, now)
             if r and _answer_waits(vid, r, now): return False, "YouTube still keeps a yes on its AI question"
             stuck = True
-    took = False
-    try: took = bool(PUB.yt_set_privacy(vid, "public"))                            # it answers False when YouTube refuses the change or the call fails (a used-up quota, a 5xx)
+    took = posted
+    try: took = posted or bool(PUB.yt_set_privacy(vid, "public"))                            # it answers False when YouTube refuses the change or the call fails (a used-up quota, a 5xx)
     except Exception as e: log(f"HD gate: the change of {vid} to public failed: {scrub(e)[:120]}", "WARN")
     back = PUB.yt_read(vid)
     if not back: _unread(vid, now); return False, "not read"
@@ -308,7 +317,7 @@ FILM_CARD_DAYS = 30      # how long after its row a long film is still looked fo
 def film_cards(now):
     """26 December 2026: a long film is a row of Specials and has no slot: at the first tick YouTube shows it public he gets ONE card with its Studio page (the end screen: the next film), once, and the film
     is put into the long films' one list (seo.LONG_LIST). Never raises."""
-    from whatifs import publish as PUB, notify as NT, seo as SEO, setfilm as SF
+    from whatifs import publish as PUB, notify as NT, seo as SEO, setfilm as SF, handback as HB
     END_THREE = f"the three choices that keep themselves up to date: the video 'best for viewer', our playlist '{SEO.LONG_LIST[0]}' (if it is there already) and Subscribe"      # 1 Jan 2027: one fixed film grows old, and nobody changes it later
     try: films = [r for r in store().rows("Specials") if r.get("kind") == SF.KIND and r.get("yt_id") and (parse_iso(str(r.get("ts"))) or now) >= now - dt.timedelta(days=FILM_CARD_DAYS)]
     except Exception: return
@@ -325,7 +334,7 @@ def film_cards(now):
             if links:
                 text = (f"'{r.get('title') or fid}' is public. Optional, about two minutes in YouTube Studio: https://studio.youtube.com/video/{vid}/edit\n"
                         f"1. Add an end screen with {END_THREE}.\n"
-                        f"2. On a computer, under the thumbnail, open A/B Testing and add the two thumbnails: {links[0]} and {links[1]} ; if A/B Testing is not shown there yet, leave it out.\n"
+                        f"2. On a computer, under the thumbnail, open A/B Testing and add these thumbnails: {' and '.join(links)} ; if A/B Testing is not shown there yet, leave it out.\n"
                         f"{CK.titles_lines(fid)}"
                         "3. Pin the channel's own comment if there is one.\n"
                         "Tap All done when finished so the end screen is marked done and the pipeline leaves the A/B test alone, or Only the end screen if you did only step 1. Doing nothing is fine.")
@@ -337,7 +346,7 @@ def film_cards(now):
             if (hit := LL.answered(fid)) and (old := LL.films()[hit]).get("yt_id"):      # JOB K21: the end screen of the film that broke out leads here
                 text += f"\nMost of all: '{old.get('title') or hit}' broke out and this film follows it. Set that film's end screen to this one: https://studio.youtube.com/video/{old['yt_id']}/edit"
             NT.send("end_screen", text, buttons, episode=fid, default=default, expires_h=168, dedupe_key=key)
-            if _told(key) and not any(x.get("stage") == SEO.LONG_STAGE and str(x.get("episode_id")) == fid and x.get("status") == "added" for x in store().rows("Feature_Ledger")):      # only once the card is on record
+            if _told(key) and not HB.hands_off() and not any(x.get("stage") == SEO.LONG_STAGE and str(x.get("episode_id")) == fid and x.get("status") == "added" for x in store().rows("Feature_Ledger")):      # only once the card is on record
                 ok = PUB.yt_playlist(vid, *SEO.LONG_LIST)      # written where seo.long_list reads it: a film stands once in the list, and a refused one is asked again
                 store().append("Feature_Ledger", [{"ts": iso(now), "episode_id": fid, "stage": SEO.LONG_STAGE, "feature": "playlist", "status": "added" if ok else "refused", "evidence": vid, "promise": ""}])
                 if not ok: log(f"long film {fid}: it could not be put into the long films' list", "WARN", fid)

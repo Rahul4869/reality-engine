@@ -15,7 +15,7 @@ def as_it_ships(setting):
     for k in CELLS: setting(k, "FALSE")
 
 
-def test_the_three_cells_ship_off(): assert [core.DEFAULTS[k][0] for k in CELLS] == ["FALSE"] * 3
+def test_the_three_cells_ship_off(): assert [core.DEFAULTS[k][0] for k in CELLS] == ["EARNED", "FALSE", "FALSE"]
 
 
 # ------------------------------------------------------------------ A. nothing goes on YouTube by program
@@ -140,8 +140,8 @@ def test_nobody_orders_or_asks_for_the_old_look():
 
 def test_the_look_is_said_once_and_read_everywhere():
     from whatifs import flowplan as FP, loudcover as LC, tellkind as TK
-    assert FP.LOOK is TK.LOOK and FP.LOOK_LOVE is TK.LOOK_LOVE and TK.EYES in FP.LOOK and TK.EYES in LC.OURS and TK.DRAWN in FP.LOOK and TK.DRAWN in LC.OURS and TK.LOOK_LOVE != TK.LOOK
-    for w in ("one seventh", "jaw", "nose", "neck", "dark irises", "muted", "one warm accent light"): assert w in TK.LOOK
+    assert FP.LOOK is TK.LOOK and FP.LOOK_LOVE is TK.LOOK_LOVE and TK.EYES[1:] in FP.LOOK and TK.PERSON in FP.LOOK and TK.EYES in LC.OURS and all(x in FP.LOOK.casefold() for x in TK.DRAWN.split(", ")) and TK.DRAWN in LC.OURS and TK.LOOK_LOVE != TK.LOOK
+    for w in ("seven heads tall", "jaw", "shoulders", "visible whites", "no skin texture", "muted", "one warm accent light"): assert w in TK.LOOK
     assert TK.LOOK.isascii() and len(TK.LOOK) < 1000
 
 

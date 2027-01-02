@@ -120,10 +120,10 @@ def test_a_third_of_one_form_in_five_is_asked_anew(setting, form, title):
     assert CK.title_faults(next(t for f, t in TITLES.items() if CK.title_form(t) not in (form, CK.title_form(other)))) == []
 
 
-def test_only_the_last_films_count_old_rows_count_as_what_if_and_the_count_ships_off(setting):
+def test_only_the_last_films_count_old_rows_count_as_what_if_and_the_count_ships_on(setting):
     from whatifs import clickrules as CK
     CK.note("O1", title={"what_if": True}); CK.note("O2", title={"what_if": True})
-    assert core.DEFAULTS["TITLE_FORM_QUOTA_ON"][0] == "FALSE" and CK.title_faults(TITLES["what-if"]) == []
+    assert core.DEFAULTS["TITLE_FORM_QUOTA_ON"][0] == "TRUE" and CK.title_faults(TITLES["what-if"]) == []
     setting("TITLE_FORM_QUOTA_ON", "TRUE")
     assert any("another form" in f for f in CK.title_faults(TITLES["what-if"]))
     for n in range(3): CK.note(f"N{n}", title=CK.title_features(TITLES["number"]))

@@ -88,7 +88,12 @@ def _switch(name, cell, n, now, text):
     _keep(name, now.date().isoformat())
     return "" if was else _tell(name, text, n)
 
-def _answers(now): return _switch("answers", "SHORT_ANSWERS_ON", ANSWERS_N, now, f"{ANSWERS_N} of our stories are public. From now on the channel writes back to at most five real viewers on each new Short, in its first two days. You need do nothing.")
+def _answers(now):
+    """Who sends them: the program in step 3 alone (publish.may_comment); before it they lie ready on the person's page (community.answer_viewers, postpage). With the cell off as before QUIET1."""
+    from whatifs import handback as HB, postpage as PP
+    does = ("the channel writes back to at most five real viewers on each new Short, in its first two days. You need do nothing." if HB.talks("short") or not HB.hands_off()
+            else f"answers to real viewers of our new videos stand ready to copy on your posting page, the newest {PP.ANSWERS_MOST} at a time. Nothing is sent by itself: copy the ones you like.")
+    return _switch("answers", "SHORT_ANSWERS_ON", ANSWERS_N, now, f"{ANSWERS_N} of our stories are public. From now on {does}")
 
 def _words(now):
     done = _switch("words", "CHANNEL_WORDS_ON", WORDS_N, now, f"{WORDS_N} of our stories are public. From today the channel's description and search words are our own text. You need do nothing.")

@@ -33,13 +33,13 @@ CHANNEL_DESCRIPTION = """You'd never dare.
 We show you what happens if you do.
 
 Subscribe if you would."""
-KEYWORD_PHRASES = ("what if", "what if you", "what if animation", "what if stories", "what if stories animated", "what if you had powers", "what if you were a god", "what if you could stop time",
-                   "what if love story", "superpower animation", "hypothetical scenarios")
+KEYWORD_PHRASES = ()            # 2 Jan 2027: no stuffed words: the channel's own name alone
 KEYWORDS_MAX = 500
+TYPED_KIND = {"story", "stories", "animation", "animated", "superpower", "scenarios", "hypothetical"}      # words of our kind a typed search term may hold; none is ever added by us
 
 
 def channel_keywords():
-    """The channel's search keywords: the channel's name from the cell CHANNEL_NAME and the same in one lower-case word, then KEYWORD_PHRASES. Words of several parts stand in double quotes; at most 500 letters."""
+    """The channel's search keywords: the channel's name from the cell CHANNEL_NAME and the same in one lower-case word, no other word. Words of several parts stand in double quotes; at most 500 letters."""
     name = " ".join(channel_name().replace('"', " ").split())
     out = ""
     for w in dict.fromkeys(x for x in (name, "".join(c for c in name.lower() if c.isalnum()), *KEYWORD_PHRASES) if x):
@@ -49,7 +49,7 @@ def channel_keywords():
 
 
 TERMS_DAYS, EVERY_D = 28, 7
-TERMS_MAX, TAGS_MAX = 5, 500
+TERMS_MAX, TAGS_MAX = 5, 200      # 2 Jan 2027: tags stay short
 
 def is_story(row):
     """THE ONE PLACE that says whether a Short is a story: the story road (branch desk/storyroad-23dec) writes "story:<id>" in its row's column "slate"."""
@@ -103,7 +103,7 @@ def terms_for(row, title=None, hook=None, words=None, n=TERMS_MAX):
         own = _term_words(" ".join([str(title or ""), str(hook or "")] + list(words or ())))
         real = {w for w in own if len(w) >= 4 and w not in stop}
         if not real: return []
-        allowed = own | _term_words(channel_keywords()) | REL.TOPIC_STOP
+        allowed = own | TYPED_KIND | _term_words(channel_keywords()) | REL.TOPIC_STOP
         out, seen = [], set()
         for r in sorted((x for x in rows if isinstance(x, dict)), key=_views, reverse=True):
             t = _plain(r.get("term"))
@@ -132,23 +132,18 @@ def texts(row, title, hook, two):
     """release.texts for a story: no science word, no line about a law of nature, category 24, the typed twin once."""
     from whatifs import release as REL
     words = story_words(row); typed, said = twin(row)
-    def marks(n):
-        have = [t for t in REL.hashtags(n) if t.lower() != "#science"]
-        for w in words if REL.hashtags(n) else ():               # his empty cell stays empty
-            if len(have) >= min(3, n): break
-            if (h := "#" + re.sub(r"[^a-z0-9]", "", w)) not in [x.lower() for x in have]: have.append(h)      # a hashtag has no space: #stoptime
-        return have
+    def marks(n):      # at most three, all the story's own words, none fixed; his empty cell stays empty
+        return list(dict.fromkeys("#" + re.sub(r"[^a-z0-9]", "", w) for w in words))[:min(3, n)] if REL.hashtags(1) else []      # a hashtag has no space: #stoptime
     if typed and typed in _plain(" ".join((title, hook, two))): said = ""      # it stands there already: never twice
-    how = f"Original story and characters by {channel_name()}."      # row L109: the line about AI tools stands once, on the channel's own page
     said = said or None; yt = " ".join(marks(REL.LIMITS["youtube"]))
-    tags = ([typed] if typed else []) + [t.lstrip("#") for t in marks(8)] + ["what if"] + REL.search_phrases({"title": title, "subject": (words or [""])[0]}) + words
+    tags = ([typed] if typed else []) + words
     from whatifs import scenecut as SC
     vid = SC.long_of(row); named = (long_named(vid) or None) if vid else None      # a scene of a long film leads to it, never to another; on YouTube by its name: an address in a Short's description is dead there
     fb_full = film_line(row)      # K65: Facebook never carries a YouTube link
     ig_line = None
     try: ig_line = SC.ig_search_line(row) or None      # 28 Dec 2026: Instagram has no link in a caption, so one scene in two names the long film to search for, only while search really finds it
     except Exception as e: log(f"the Instagram search line was not read ({scrub(e)[:100]}): no line", "WARN"); ig_line = None
-    desc = "\n".join(x for x in (hook, said, two or None, named, "", how, yt) if x is not None).strip()
+    desc = "\n".join(x for x in (hook, said, two or None, named, "", yt) if x is not None).strip()
     yt_tags = list(dict.fromkeys(t for t in tags if len(t) <= REL.TAG_MAX))
     terms = terms_for(row, title, hook, words)
     if terms:      # in the tags alone: a list of them in the description is spam by YouTube's own page; the twin above is its one sentence
@@ -160,8 +155,8 @@ def texts(row, title, hook, two):
                 yt_tags.append(t); seen.add(t.lower()); cost += add
     again = None if _plain(title) == _plain(hook) else title      # with no hook of its own the hook IS the title: said once
     return {"youtube": {"title": core.whole_words(title, 100), "description": desc, "tags": yt_tags, "category": CATEGORY},
-            "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, ig_line, "", again, how, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
-            "facebook": {"description": under(row, "\n".join(x for x in (title, hook if again else None, fb_full, how, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
+            "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, ig_line, "", again, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
+            "facebook": {"description": under(row, "\n".join(x for x in (title, hook if again else None, fb_full, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
 
 def line_verdict(rows, now=None):
     """The Instagram search line's verdict (scenecut.line_verdict): True = it stops."""
@@ -231,6 +226,8 @@ def long_list(now=None):
     at most. Kept on tab Feature_Ledger. Returns the film added, "" = none."""
     from whatifs import shown as SHOWN, publish as PUB, drift as DR, longlearn as LL
     from whatifs.manage import paused
+    from whatifs import handback as HB
+    if HB.hands_off(): return ""
     now = now or now_utc(); films = [(r, t) for r, t in SHOWN.long_films(now) if LL._mine(r.get("format"))]      # a film joined of others in the list would play the same stories twice
     if not films or paused() or not DR.yt_allowed("playlist"): return ""
     kept = [x for x in store().rows("Feature_Ledger") if x.get("stage") == LONG_STAGE]; part2 = LL.second_parts()
@@ -358,6 +355,8 @@ def link_next(now=None):
     st, n = _next_state(), 0
     by = {f["id"]: f for f in films}; part2 = {a: by[b] for a, b in LL.second_parts().items() if a in by and b in by and by[b]["when"] > by[a]["when"]}      # 1 Jan 2027: part 1 leads to its Part 2 for good: one change, and no later film takes the line
     targets = [by[a] for a, b in part2.items() if (st.get(by[a]["yt"]) or {}).get("to") != b["yt"] or not (st.get(by[a]["yt"]) or {}).get("ok", True)] + [f for f in targets if f["id"] not in part2]
+    from whatifs import handback as HB
+    if HB.hands_off(): targets = []      # QUIET1: no line is written to a posted film: nothing is read for it either
     for t in PUB.owed_first(targets, lambda t: t["yt"]):
         best = part2.get(t["id"]) or (sib if hit and t["id"] == hit else best_next(t, [f for f in films if f["when"] > t["when"]]))
         if not best or PUB.resting(t["yt"], best["yt"]) or PUB.look_later(t["yt"]): continue
@@ -437,7 +436,7 @@ def channel_film(now=None):
     if FAKE or not S("CHANNEL_PAGE_ON", bool): return False
     from whatifs import lifetime as LIFE, publish as PUB
     from whatifs.manage import paused
-    if paused() or not PUB.ours(): return False
+    if paused() or not PUB.ours() or not PUB.may_send("", "the channel page"): return False      # QUIET1: asked before a film is written down as tried
     try: have = json.loads(S("CHANNEL_PAGE_FILMS") or "{}")
     except ValueError: have = {}
     day = iso(now or now_utc())[:10]; ours = {str(r.get("yt_id")): LIFE.counted(r) for r in store().rows(LIFE.TAB) if LIFE.judged(LIFE.counted(r), r.get("published")) != "old"}
@@ -463,7 +462,7 @@ def channel_words():
     empty description, the known old one or ours is written over; any other text is the owner's own: nothing is written and he is told once."""
     if not S("CHANNEL_WORDS_ON", bool): return False
     from whatifs import publish as PUB
-    if not PUB.ours(): return False
+    if not PUB.ours() or not PUB.may_send("", "the channel's words"): return False
     it = requests.get(PUB.YT + "channels?part=brandingSettings&mine=true", headers=PUB.gheaders(), timeout=30).json()["items"][0]
     bs = it["brandingSettings"]; ch = bs.get("channel") or {}
     cur = _norm(ch.get("description"))

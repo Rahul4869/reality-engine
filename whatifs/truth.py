@@ -327,10 +327,8 @@ def settings_issues(root=None):
 UNUSED_TABS = {
     "Repairs": "no code writes or reads it: the repair robot counts its repairs from the pull requests on GitHub",      # kept: a buyer's v9 Sheet (test_v91_matrix 91-92)
 }
-UNWIRED_FUNCTIONS = {
-    "whatifs/models.py:aligned_effort": "never called (see UNREAD_SETTINGS, CACHE_ALIGN_EFFORT)",
-}
-UNUSED_TABS_MAX, UNWIRED_FUNCTIONS_MAX = 1, 1          # ratchets: lower them with every entry that is wired or removed, never raise them
+UNWIRED_FUNCTIONS = {}
+UNUSED_TABS_MAX, UNWIRED_FUNCTIONS_MAX = 1, 0          # ratchets: lower them with every entry that is wired or removed, never raise them
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _LISTS = {"whatifs/core.py": ("DEFAULTS", "TABS", "NEVER_READ", "OLDER_ROAD"), "whatifs/truth.py": ("UNREAD_SETTINGS", "UNUSED_TABS", "UNWIRED_FUNCTIONS", "OLD_DOORS", "NAMED_ONLY_SETTINGS", "NAMED_ONLY_FUNCTIONS")}      # tables that LIST names: being listed is not being used
 

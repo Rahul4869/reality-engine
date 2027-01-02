@@ -89,7 +89,7 @@ DOOR_MAP = {
     ("comiccheck", "_see"): "looks", ("comiccheck", "_watch"): "looks",
     ("comicfilm", "_own_voices"): "voices", ("comicfilm", "ask"): "writing_moments", ("comicfilm", "buy"): "pictures",
     ("comicfilm", "look"): "writing_moments", ("comicfilm", "_more_titles"): "more_titles", ("comicfilm", "make"): "voices", ("comicfilm", "anew"): "voices", ("comicfilm", "mend"): "pictures",
-    ("comicfilm", "speak"): "voices", ("comicfilm", "write_ahead"): "writing_spine", ("comicfilm", "_viewer_back"): "writing_reshoot",
+    ("comicfilm", "speak"): "voices", ("comicfilm", "closing"): "voices", ("comicfilm", "calling"): "voices", ("comicfilm", "write_ahead"): "writing_spine", ("comicfilm", "_viewer_back"): "writing_reshoot",
     ("comicwrite", "_asked"): "writing_spine", ("comicwrite", "_door"): "writing_spine", ("comicwrite", "_later"): "writing_spine",
     ("comicwrite", "guarded"): "writing_spine", ("comicwrite", "ring"): "writing_promise",
     ("community", "answer_viewers"): "answers",
@@ -207,7 +207,7 @@ def test_the_table_in_docs_is_made_by_the_code(setting, monkeypatch):
     assert os.path.exists(path)
     text = open(path, encoding="utf-8").read()
     assert text == GEN.render_month_money()                                                         # stale by one rupee in code = red here
-    for must in ("14,750", "16 long films", "Shorts, each staged anew", "painted", "WhatsApp"):      # K38d: the page counts the plan that runs
+    for must in ("14,750", "15 long films", "Shorts, each staged anew", "painted", "WhatsApp"):      # K38d: the page counts the plan that runs      # 2 Jan 2027: 16 before people acted: the page counts every picture at its full price; one ordered ahead costs half, and after three films the month counts what they really cost
         assert must in text, must
 
 

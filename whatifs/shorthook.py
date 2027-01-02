@@ -58,6 +58,9 @@ def before_spend(sc, fmt, ep, hist, rec, wait=None):
     """The one call of shorts2.run, right after the script is written and before its voice: the script to make (the best-scoring first line).
     A kept script of a second try (wait) is never scored again: its row's score and tries are carried. Never raises."""
     turns = str((wait or {}).get("turns") or "") or (FMT.turns_text(sc, fmt) if isinstance(sc, dict) else "")      # DESK B3+: its row says the stake and the count it had, for the next Short to keep away from
+    if isinstance(sc, dict) and "open_kind=" not in turns:
+        from whatifs import breakout as BR
+        b0 = (sc.get("beats") or [{}])[0]; turns = BR.turns_with_open_kind(turns, BR.open_kind(b0.get("picture") if isinstance(b0, dict) else "", _first(sc)))
     if turns: rec["turns"] = turns
     if not on() or not isinstance(sc, dict): return sc
     if wait:

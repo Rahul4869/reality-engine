@@ -1,14 +1,14 @@
-"""THE MEND OF A WRITTEN PAPER (1 Jan 2027): picture orders, and words with their speaker and place, laid by the desk on tab Stories replace the written ones before a film's voices are ordered; asks no model, costs nothing, stops no film. See docs/CURRENT/SYSTEM.md."""
+"""THE MEND OF A WRITTEN PAPER (1 Jan 2027): picture orders, words with their speaker and place, and who calls in it, laid by the desk on tab Stories replace the written ones before a film's voices are ordered; asks no model, costs nothing, stops no film. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import copy, datetime as dt, hashlib, json, os, re, tempfile
 from collections import Counter
 
 from whatifs.core import S, log, now_utc, parse_iso, quiet, scrub, store
 
-KIND = "papermend"      # tab Stories: id = the film's, json = {"lines": {"246": {"seen": "..."}}} (also "say", "who", "place", "tone", "felt"; beside "lines" also "people": {"Name": {"voice": "MAN2", "sex": "he"}}), the lines counted from 0 as in the paper; an empty note = not done yet
+KIND = "papermend"      # tab Stories: id = the film's, json = {"lines": {"246": {"seen": "..."}}} (also "say", "who", "place", "tone", "felt", and "call": {"who": "Name", "say": "2 to 4 words"} on a line of the narrator, "" takes it off; beside "lines" also "people": {"Name": {"voice": "MAN2", "sex": "he"}}), the lines counted from 0 as in the paper; an empty note = not done yet. Also {"chapters": {"116": "New name"}} (alone: until the film is made) and {"sounds_off": ["name"]}
 SEEN_LETTERS = 200      # the director hears so many letters of an order (flowplan._facts): the rest would be lost without a word
 WORDS_LEAST = 4
-FIELDS = ("seen", "say", "who", "place", "tone", "felt")
+FIELDS = ("seen", "say", "who", "place", "tone", "felt", "call")
 LINE_WORDS = 20         # a spoken line is one picture: so many words at most, or as many as the paper's own longest line has
 NEGATIVE = re.compile(r"\b(?:no|not|nobody|nothing|never|none|without|neither|nor|cannot|\w+n['\u2019]t)\b", re.I)      # the film model paints whatever is named, also after these (flowplan.ORDER)
 BEHIND = re.compile(r"\bfrom behind\b(?!\s+(?:the|a|an|his|her|its|their|\w+['\u2019]s)\b)", re.I)      # a person seen so has no face (flowplan.ORDER); "from behind the wall" is a way he comes
@@ -19,6 +19,9 @@ CELL = 48000            # setplan._row's own limit
 def on():
     try: return bool(S("PAPERMEND_ON", bool))
     except Exception: return False
+
+
+def _had(line, f): return line[f] if f == "call" and line.get(f) else str(line.get(f) or "")
 
 
 def _say(line): return hashlib.sha256(" ".join(str(line.get("say") or "").split()).encode()).hexdigest()[:12]
@@ -77,8 +80,8 @@ def _fresh(before, after): return sorted(_kinds(after.get("lines") or [], after.
 def worded(script, asked, people_=None):
     """(script, changed, refused) of a row that changes words, a speaker or a place: the whole row or nothing. Whatever the paper carries about these lines is made anew: the telling, the plain row of the shot table,
     whether a sentence runs on, who is in the picture. What cannot be made anew by code refuses the row."""
-    from whatifs import comicwrite as CW, saidseen as SSD, stagewrite as STW, telling as TL
-    out = copy.deepcopy(script); lines, old = out.get("lines") or [], script.get("lines") or []; paper = out.get("paper") if isinstance(out.get("paper"), dict) else {}
+    from whatifs import calls as CALL, comicfilm as CF, comicwrite as CW, saidseen as SSD, stagewrite as STW, telling as TL
+    calls = []; out = copy.deepcopy(script); lines, old = out.get("lines") or [], script.get("lines") or []; paper = out.get("paper") if isinstance(out.get("paper"), dict) else {}
     no = {}; changed = {}; people = [str(q.get("name") or "").strip() for q in paper.get("people") or [] if isinstance(q, dict)]
     speakers = {w.lower(): w for w in [*people, "hero", *(str(l.get("who") or "").strip() for l in old)] if w}
     if any(str(l.get("who") or "").strip().lower() == "hero" for l in old) and people: speakers[people[0].lower()] = "hero"
@@ -91,8 +94,8 @@ def worded(script, asked, people_=None):
         if not re.fullmatch(r"[0-9]{1,4}", k) or int(k) >= len(lines): no[k[:12]] = "the paper has no such line"; continue
         k = str(int(k)); line = lines[int(k)]; was = old[int(k)]; new = {}
         if not isinstance(x, dict) or not x or set(x) - set(FIELDS): no[k] = f"only {', '.join(FIELDS)} of a line may change"; continue
-        if any(not isinstance(v, str) for v in x.values()): no[k] = "it is no text"; continue
-        new = {f: " ".join(v.split()) for f, v in x.items()}; F = faults(new["seen"], old) if "seen" in new else []
+        if any(not isinstance(v, str) for f, v in x.items() if f != "call"): no[k] = "it is no text"; continue
+        new = {f: " ".join(v.split()) for f, v in x.items() if f != "call"}; F = faults(new["seen"], old) if "seen" in new else []
         if ("say" in new or "who" in new) and was.get("voices"): F.append("a crowd says it: its words and voices stay")
         if "say" in new:
             if not TL._n(new["say"]) or CW.silent_s(was) is not None or CW.silent_s(new) is not None: F.append("no words, or a silent line")
@@ -109,9 +112,13 @@ def worded(script, asked, people_=None):
             else: new["place"] = at
         if new.get("tone") and not _tone(new["tone"]): F.append("the voice knows no such tone")
         if new.get("felt") and new["felt"] not in CW.FELT: F.append("no such feeling")
+        if "call" in x:      # who calls there in words (calls.py): judged below, when every line has its new words
+            new["call"] = (CALL.read(x["call"]) if isinstance(x["call"], dict) and set(x["call"]) == {"who", "say"} else None) if x["call"] else ""
+            if new["call"] is None: F.append(CALL.BROKEN)
         if F: no[k] = "; ".join(F); continue
-        diff = {f: v for f, v in new.items() if v != str(was.get(f) or "")}; changed[k] = {"was": {f: str(was.get(f) or "") for f in diff}, "say": _say(was)} if diff else {"say": _say(was)}
+        diff = {f: v for f, v in new.items() if v != _had(was, f)}; changed[k] = {"was": {f: _had(was, f) for f in diff}, "say": _say(was)} if diff else {"say": _say(was)}
         line.update(diff)
+        if "call" in diff: calls.append(int(k)); line.get("call") or line.pop("call")
         if "say" in diff:
             says[int(k)] = diff["say"]; line.pop("goes_on", None)
             if not TL._ends(diff["say"]): line["goes_on"] = True
@@ -121,7 +128,6 @@ def worded(script, asked, people_=None):
             try: CW.read_line(dict(line))
             except (ValueError, KeyError, TypeError) as e: no[k] = f"the paper's own form refuses it: {str(e)[:80]}"
     for name, x in (people_ if isinstance(people_, dict) else {"": None} if people_ else {}).items():
-        from whatifs import comicfilm as CF
         q = next((q for q in paper.get("people") or [] if isinstance(q, dict) and str(q.get("name") or "").strip().lower() == str(name).strip().lower() != ""), None); x = x if isinstance(x, dict) and x and not set(x) - {"voice", "sex"} else None
         if q is None or x is None: no["voice of " + str(name)[:20]] = "nobody of this film has this name, or only voice and sex of a person may change"; continue
         sex, v = str(x.get("sex") or "").strip().lower(), str(x.get("voice") or "").strip().upper()
@@ -129,6 +135,7 @@ def worded(script, asked, people_=None):
         if "voice" in x and CF.KINDS.get(v) not in (({"he": ("he",), "she": ("she",)}.get(sex or CF.said_sex(q.get("sex"))) or ("he", "she")) if not q.get("child") else ("child",)): no["voice of " + str(name)[:20]] = "no such voice fits"; continue
         for f, n in (("sex", sex), ("voice", v)):      # the sex alone: the cast gives a voice that fits it (comicfilm.cast_voices)
             if f in x and n != str(q.get(f) or ""): changed[f"{f} of {q['name']}"] = {"was": {f: str(q.get(f) or "")}}; q[f] = n
+    no.update({str(i): why for i, why in CALL.laid(lines, paper, [i for i in calls if lines[i].get("call")], CF.narrator(None, paper)).items()})
     if no: return script, {}, no
     if says:
         paper["telling"] = _retell(paper["telling"], old, says)
@@ -142,7 +149,7 @@ def worded(script, asked, people_=None):
     if bad := [x for x in _fresh(script, out) if "unsafe" in x]: return script, {}, {"": f"its words: {'; '.join(bad)[:240]}"}      # of a told story no other count or law holds anything (comicwrite.run): the others are a note on the row
     for r in range(len(out.get("rows") or [])):
         i = out["rows"][r].get("line"); k = str(i)
-        if set((changed.get(k) or {}).get("was") or {}) - {"seen"}:
+        if set((changed.get(k) or {}).get("was") or {}) - {"seen", "call"}:
             if out["rows"][r].get("word") or out["rows"][r].get("own"): return script, {}, {"": f"the shot of line {k} is not a plain one"}
             row = STW.stand_in(i, 0, lines, out.get("rooms") or []); row["wants"] = lines[i].get("seen") or lines[i]["say"]
             if lines[i].get("who"): row["camera"]["size"] = "face"
@@ -164,9 +171,48 @@ def _pictured(line, people):
 def _words_row(asked, people=None): return bool(people) or isinstance(asked, dict) and any(isinstance(x, dict) and set(x) & (set(FIELDS) - {"seen"}) for x in asked.values())
 
 
-def mended(script, asked, people=None):
+def _extras(d): return bool(d.get("chapters") or d.get("sounds_off"))
+
+
+def _names_only(d): return bool(d and d.get("chapters")) and not (d.get("lines") or d.get("people") or d.get("sounds_off"))      # a name needs no voice
+
+
+def _renamed(script, chapters, sounds):
+    """(the script with these chapter names and without these sounds, {what: {"was"}}, {what: why refused})."""
+    from whatifs import comicwrite as CW
+    out = copy.deepcopy(script); changed, no = {}, {}; paper = out.get("paper") if isinstance(out.get("paper"), dict) else {}; lines = out.get("lines") or []
+    if chapters and not isinstance(chapters, dict) or sounds and not (isinstance(sounds, list) and all(isinstance(x, str) and x.strip() for x in sounds)): return script, {}, {"": "chapters is {line: name}, sounds_off a list of names"}
+    title = str((script.get("plan") or {}).get("title") or script.get("title") or ""); faults_ = lambda: CW.chapter_faults(lines, out.get("chapters") or [], title)
+    for k, v in (chapters or {}).items():
+        key = f"chapter {str(k)[:12]}"; name = " ".join(v.split()) if isinstance(v, str) else ""
+        c = next((c for c in out.get("chapters") or [] if str(c.get("line")) == str(k).strip()), None)
+        if c is None: no[key] = "no chapter begins at this line"; continue
+        if not name or re.search("[<>]", name): no[key] = "it is no name"; continue
+        before = faults_(); was = c.get("name"); c["name"] = name
+        if new := [f for f in faults_() if f not in before]: no[key] = "; ".join(new)
+        elif name != was: changed[key] = {"was": {"name": was}}
+    moments = [m for m in [*(out.get("moments") or []), *(paper.get("moments") or []), *(l.get("moment") for l in lines)] if isinstance(m, dict)]
+    rows_ = [r for r in out.get("rows") or [] if isinstance(r, dict)]
+    for x in sounds or []:
+        x = x.strip(); was = {}
+        for m in moments:
+            if cut := [b for b in m.get("build") or [] if isinstance(b, dict) and b.get("sound") == x]: was.setdefault("build", []).extend(cut); m["build"] = [b for b in m["build"] if b not in cut]
+            if m.get("hit_sound") == x: was.setdefault("hit_sound", []).append(m.get("line")); m["hit_sound"] = ""
+        for r in rows_:
+            if r.get("sound") == x: was.setdefault("rows", []).append(r.get("line")); r["sound"] = ""
+        if was: changed[f"sound {x}"] = {"was": was}
+        else: no[f"sound {x[:30]}"] = "the paper does not hold this sound"
+    return (script, {}, no) if no else (out, changed, {})
+
+
+def mended(script, asked, people=None, chapters=None, sounds=None):
     """(the script with its new orders, {line: {"was", "say"}} changed, {line: why} refused); the script given stays as it is. A row of pictures alone: a bad order is refused, the others stand. A row that also changes
     words, a speaker or a place is taken whole or not at all (worded)."""
+    if chapters or sounds:      # the whole row or nothing
+        out, changed, no = _renamed(script, chapters, sounds)
+        if no or not (asked or people): return out, changed, no
+        out, more, no = mended(out, asked, people)
+        return (script, {}, no) if no else (out, {**more, **changed}, {})
     if _words_row(asked, people): return worded(script, asked if isinstance(asked, dict) else {}, people)
     out = copy.deepcopy(script); lines = out.get("lines") or []; changed, refused = {}, {}
     if not isinstance(asked, dict) or not asked: return out, changed, {"": 'the row has no {"lines": {"0": {"seen": "..."}}}'}
@@ -183,9 +229,20 @@ def mended(script, asked, people=None):
 
 
 def again(script, d):
+    out, n = _lines_again(script, d); done = (d.get("done") or {}).get("changed") if isinstance(d.get("done"), dict) else None
+    for k, x in (done or {}).items():      # a name or a sound that stands again as it was
+        kind, _, what = k.partition(" "); was = x.get("was") if isinstance(x, dict) else None
+        if kind == "chapter" and was and any(str(c.get("line")) == what and c.get("name") == was.get("name") for c in out.get("chapters") or []): new, got, _no = _renamed(out, {what: d["chapters"][what]}, None)
+        elif kind == "sound" and was: new, got, _no = _renamed(out, None, [what])
+        else: continue
+        out, n = new, n + len(got)
+    return out, n
+
+
+def _lines_again(script, d):
     """A row that is done, put into a paper that was made anew from its older writing since (comicfilm._relaw): (script, how many lines). Only where the very same old line stands again; a row with words whole or not at all."""
     done = (d.get("done") or {}).get("changed") if isinstance(d.get("done"), dict) else None; lines = script.get("lines") or []; asked = d.get("lines") if isinstance(d.get("lines"), dict) else {}
-    stands = lambda k, x: isinstance(x.get("was"), dict) and str(k).isdigit() and int(k) < len(lines) and _say(lines[int(k)]) == x.get("say") and all(str(lines[int(k)].get(f) or "") == v for f, v in x["was"].items())
+    stands = lambda k, x: isinstance(x.get("was"), dict) and str(k).isdigit() and int(k) < len(lines) and _say(lines[int(k)]) == x.get("say") and all(_had(lines[int(k)], f) == v for f, v in x["was"].items())
     # a row of pictures alone that a later job marked (the first was killed before it could) has no "was": the same words with another picture are the line it meant
     bare = lambda k, x: not _words_row(asked, d.get("people")) and "was" not in x and str(k).isdigit() and int(k) < len(lines) and _say(lines[int(k)]) == x.get("say") and " ".join(str((asked.get(k) or {}).get("seen") or "").split()) != str(lines[int(k)].get("seen") or "")
     todo = {k: asked[k] for k, x in (done if isinstance(done, dict) else {}).items() if isinstance(x, dict) and k in asked and (stands(k, x) or bare(k, x))}
@@ -224,6 +281,9 @@ def _late(r, now, why): _mark(r, f"too late {now:%Y-%m-%d}: {why}. Nothing was c
 def _told(now, changed, refused, words=False):
     by = lambda ks: ", ".join(sorted(ks, key=lambda k: (len(k), k)))
     if refused and not changed and words: return f"refused {now:%Y-%m-%d}, nothing was changed: " + "; ".join((f"{'line ' * k.isdigit()}{k}: " if k else "") + refused[k] for k in sorted(refused, key=lambda k: (len(k), k)))
+    if named := [k for k in changed if k.startswith(("chapter ", "sound "))]:
+        rest = {k: x for k, x in changed.items() if k not in named}
+        return f"done {now:%Y-%m-%d}: {', '.join(named)} changed" + (f"; {len(rest)} lines changed (lines {by(rest)})" if rest else "")
     out = f"done {now:%Y-%m-%d}: " + (f"{len(changed)} {'line' if words else 'picture order'}{'s' if len(changed) != 1 else ''} changed (line{'s' if len(changed) != 1 else ''} {by(changed)})" if changed else "nothing was changed")
     return out + "".join(f"; line {k} refused, its old order stays: {refused[k]}" if k else f"; refused: {refused[k]}" for k in sorted(refused, key=lambda k: (len(k), k)))
 
@@ -242,10 +302,10 @@ def _apply(p, script, wd, now, may=lambda: True):
     for r, d in rows:
         if not _open(r): continue
         if d is None: marks.append((r, f"refused {now:%Y-%m-%d}: its json cannot be read. Nothing was changed.", None)); continue
-        before = new; new, changed, refused = mended(new, d.get("lines"), d.get("people"))
+        before = new; new, changed, refused = mended(new, d.get("lines"), d.get("people"), d.get("chapters"), d.get("sounds_off"))
         if changed and _words_row(d.get("lines"), d.get("people")) and len(json.dumps([d, changed])) > CELL - 1000: new, changed, refused = before, {}, {"": "it is too long for its cell to keep the old words: lay it as two rows"}
         said = _fresh(before, new) if changed and _words_row(d.get("lines"), d.get("people")) else []
-        marks.append((r, _told(now, changed, refused, _words_row(d.get("lines"), d.get("people"))) + (f". A note, it holds nothing: {'; '.join(said)[:400]}" if said else ""), dict(d, done={"day": f"{now:%Y-%m-%d}", "changed": changed, "refused": refused})))
+        marks.append((r, _told(now, changed, refused, _words_row(d.get("lines"), d.get("people")) or _extras(d)) + (f". A note, it holds nothing: {'; '.join(said)[:400]}" if said else ""), dict(d, done={"day": f"{now:%Y-%m-%d}", "changed": changed, "refused": refused})))
     n = sum(a != b for a, b in zip(new.get("lines") or [], script.get("lines") or []))
     if new != script:
         if not may(): return script
@@ -271,8 +331,8 @@ def at_film(p, script, wd, have, now=None):
         now = now or now_utc()
         if _voiced(have):
             for r in _rows(p["id"]):
-                if _open(r): _late(r, now, "the voices of this film are ordered already")
-            return script
+                if _open(r) and not _names_only(_read(r)): _late(r, now, "the voices of this film are ordered already")
+            return _apply(p, script, wd, now) if any(_open(r) for r in _rows(p["id"])) else script
         return _apply(p, script, wd, now) if _rows(p["id"]) else script
     except Exception as x:
         log(f"comic film {p.get('id')}: the mend of its paper was not done, it goes on as it is written ({type(x).__name__}: {scrub(x)[:120]})", "WARN", p.get("id")); return script
@@ -299,7 +359,10 @@ def visit(now=None):
                 rows = [r for r in _rows(fid) if _open(r)]; row, p = papers.get(fid, (None, None)); had = SF._rows(p) if p and p.get("id") else {}
                 if row is None: why = "no paper has this id"
                 elif str(row.get("short_id") or "").strip(): why = "this film is made or closed"
-                elif _voiced(had): why = "the voices of this film are ordered already"
+                elif _voiced(had):
+                    for r in rows:
+                        if not _names_only(_read(r)): _late(r, now, "the voices of this film are ordered already")
+                    continue      # a row of names alone waits for the film's own job
                 else: why = ""
                 if why:
                     for r in rows: _late(r, now, why) if row is not None else _mark(r, f"refused {now:%Y-%m-%d}: {why}. Nothing was changed.")

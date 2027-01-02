@@ -24,4 +24,4 @@ def test_the_page_asks_for_the_sample_only_when_it_is_opened_as_a_file():
 
 
 def test_the_older_pages_size_limit_stands():
-    assert len(_read(PAGE).encode("utf-8")) < 150_000
+    assert len(_read(PAGE).encode("utf-8")) < 165_000

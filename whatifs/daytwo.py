@@ -356,7 +356,7 @@ def _cover_text(cc):
 def _lawful(t, words=""):
     """The day-two title keeps the title rules (clickrules), as the first one had to."""
     from whatifs import clickrules as CKR
-    return not CKR.on() or not CKR.title_faults(t, words, taken=[r.get("title") for r in store().rows("Specials")])
+    return not CKR.on() or not CKR.title_faults(t, words, taken=[r.get("title") for r in store().rows("Specials")], recent=())      # the same film's title: the forms take turns from film to film
 
 
 def _second_title(row_s, cc, old_title, tried=()):
@@ -657,7 +657,8 @@ def _held(now):
 
 def read(now=None):
     """Judge the changes made, read each young long film once, on the first day its first full day is reported, and give a film that is still not shown or not clicked its second step. Never raises."""
-    if not on():
+    from whatifs import handback as HB
+    if not on() or HB.hands_off():      # QUIET1: no title and no cover is changed, so no step is taken or counted
         return []
     now = now or now_utc()
     done = []

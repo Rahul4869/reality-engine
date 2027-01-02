@@ -15,18 +15,128 @@ def gv(): return f"https://graph.facebook.com/{graph_version()}/"
 
 # ---------------- YouTube ----------------
 def by_person(vid):
-    """Did a person post this film whole, as public (shorts2.posted_by_hand)? Then nothing of ours is written to it, ever. One a person put up as private is the pipeline's to finish."""
+    """Did a person post this film whole, as public (shorts2.posted_by_hand)? Then nothing of ours is written to it, ever."""
     from whatifs import release as REL, storyshort as STY
     recs = [r for r in store().rows(REL.TAB) if str(r.get("native_id") or "") == str(vid)]
     if recs: return any(r.get("note") == REL.PUT_UP for r in recs)
     return any(str(r.get("yt_id") or "") == str(vid) and r.get("status") == "POSTED" and STY.told(r) for r in store().rows("Specials"))
 
-def _hands_off(no):
-    """Help desk 4, 24 Dec 2026: every function that changes a video asks by_person first; a film posted whole stays as it was posted, and the caller gets `no`, its word for "not done"."""
+# QUIET1 (2 January 2027): a posted video is touched by nobody but a person. Every request that WRITES to YouTube asks may_send right where it leaves (tests/test_quiet1_2jan.py reads the code for it).
+def is_posted(vid):
+    """Can everyone see this video, now or earlier, whoever put it up? By the upload ledger (public_at), else by YouTube's own answer of this moment. Raises when YouTube does not show it: nobody is sure then."""
+    if any(r.get("public_at") for r in store().rows(LEDGER) if str(r.get("yt_id") or "") == str(vid)): return True
+    fresh(vid); got = yt_read(vid)
+    if not got.get("privacy"): raise RuntimeError("YouTube does not show the video")
+    due = parse_iso(got.get("publish_at")); return got["privacy"] == "public" or bool(due and due <= now_utc())
+
+def _shut(vid, visibility=False):
+    """Why the door is shut for this video, "" = it is open. Raises when it cannot be settled."""
+    from whatifs import comicfilm as CF, handback as HB, publicdoor as DOOR
+    fid, kind = DOOR.film_of(vid); kind = "short" if kind == "short" else "long"
+    return ("a person put it up" if by_person(vid) or fid and (DOOR.hand_in(fid) == str(vid) or kind == "long" and CF._hand(fid).get("by") == "person")
+            else "a draft is opened by its owner" if visibility and HB.drafted(fid, kind) else "it is posted" if is_posted(vid) else "")
+
+def not_ours(vid):
+    """The true words when OUR door, not YouTube, left a video as it is: a whole sentence with the Studio link. "" = the door is open, the cell is off, or nobody is sure: then the caller's own words stand."""
+    from whatifs import handback as HB
+    try: why = _shut(vid, True) if HB.hands_off() else ""
+    except Exception: return ""
+    return why and ({"it is posted": "It is posted, and the program changes nothing on a posted video"}.get(why, "A person put it up or opens it, and the program changes nothing on such a video")
+                    + f". Set it to Private yourself in YouTube Studio: https://studio.youtube.com/video/{vid}/edit")
+
+def may_send(vid="", what="a change", visibility=False):
+    """THE ONE QUESTION at the lowest door (cell POSTED_HANDS_OFF_ON): a program writes only to a video it put up itself and that nobody has seen yet. So its own upload gets its words, cover, captions, list and hour and is opened, whatever step we are
+    in; what a person put up, and what is public, is only read. `visibility`: of a private draft of step 2 that is the owner's alone. No vid = the channel's own page: only while the program uploads both kinds itself.
+    No, or nobody is sure = nothing is sent and one line is logged: no error, the film goes on."""
+    from whatifs import handback as HB
+    if not HB.hands_off(): return True
+    try: why = _shut(vid, visibility) if vid else "" if HB.program("short") and HB.program("long") else "a person posts here, the program only reads"
+    except Exception as e: why = f"it could not be settled ({scrub(e)[:80]})"
+    if why: log(f"YouTube: {what} of {vid or 'the channel'} is not sent: {why}")
+    return not why
+
+def _mark_open(vid, at=""):
+    """A program puts a video it uploaded itself on view, now or at the hour `at`, while its kind stands in step 3: written on its ledger row (`opened`). "" on every other way. Never raises: without the mark no comment is sent, and that is the safe side."""
+    from whatifs import handback as HB
+    try:
+        r = next((x for x in store().rows(LEDGER) if str(x.get("yt_id") or "") == str(vid)), None)
+        if r is not None: store().update(LEDGER, "yt_id", vid, {"opened": (f"program at {iso(parse_iso(at))}" if at else "program") if r.get("kind") in ("short", "long") and HB.talks(r["kind"]) else ""})
+    except Exception as e: log(f"{vid}: who opened it was not written down ({scrub(e)[:80]}): it gets no comment of ours", "WARN")
+
+OPEN_MIN = 10      # a video that became public so many minutes from the hour the program gave it was opened by that hour; any other minute is a person's
+
+def _not_by_us(vid):
+    """Did a program put this video up AND open it? "" = yes, by the ledger's mark and by YouTube's own answer: nobody's hand is on it and it is public since the hour the program gave it. Else why not. Raises when it cannot be read."""
+    from whatifs import comicfilm as CF, handback as HB, publicdoor as DOOR
+    r = next((x for x in store().rows(LEDGER) if str(x.get("yt_id") or "") == str(vid) and vid), {}); kind, mark = r.get("kind"), str(r.get("opened") or ""); fid = DOOR.film_of(vid)[0]
+    if kind not in ("short", "long") or not fid: return "no film of ours holds it"
+    if not mark.startswith("program"): return "nothing says that the program opened it"
+    if by_person(vid) or HB.drafted(fid, kind) or DOOR.hand_in(fid) == str(vid) or kind == "long" and CF._hand(fid).get("by") == "person": return "a person put it up or opened it"
+    got = yt_read(vid)
+    if got.get("privacy") != "public": return "it is not public"
+    if " at " in mark:
+        at, was = parse_iso(mark.split(" at ")[1]), parse_iso(got.get("published"))
+        if not at or not was or abs((was - at).total_seconds()) > OPEN_MIN * 60: return "it did not open at the hour the program gave it"
+    return ""
+
+def may_comment(vid, what=""):
+    """QUIET1, THE ONE EXCEPTION at the door: the channel's first comment and its answers to viewers, under a video a program put up AND opened (the ledger's mark), and only while its kind stands in step 3 now. Everything else on it stays closed
+    (may_send). No mark, a person's hand on it, or not sure = nothing is sent."""
+    from whatifs import handback as HB
+    if not HB.hands_off(): return True
+    try:
+        kind = next((x.get("kind") for x in store().rows(LEDGER) if str(x.get("yt_id") or "") == str(vid) and vid), "")
+        why = "the program does not upload this kind now" if kind not in ("short", "long") or not HB.talks(kind) else _not_by_us(vid)
+    except Exception as e: why = f"it could not be settled ({scrub(e)[:80]})"
+    if why and what: log(f"YouTube: {what} under {vid or 'a video'} is not sent: {why}")
+    return not why
+
+OWNER_TAPS = ("Take it down", "KILL", "Take it down, wrong fact")      # contract.unpost, manage._kill_sent, factafter._answer: nothing else asks (tests/test_quiet2_2jan.py reads the code)
+def take_down(vid, tap):
+    """THE OWNER'S OWN TAP sets a video to Private, never to anything else (help desk 5, 2 Jan 2027). Not public yet = the usual road. Posted = only what the program itself put up AND opened (_not_by_us), in whatever step we are, tried once a tap; what a
+    person put up or opened, and what nobody is sure of, stays as it is. No timer, judge, pause or silence comes here. Returns (private now?, the true words when our own door left it alone, may the same tap be tried again at a later run?)."""
+    from whatifs import handback as HB
+    if tap not in OWNER_TAPS: raise ValueError("only the owner's own tap takes a video down")
+    try: why = _shut(vid, True) if HB.hands_off() else ""
+    except Exception: why = ""      # not settled: the usual road asks for itself, sends nothing, and the caller's old words stand
+    if not why: return yt_set_privacy(vid, "private"), "", True
+    try:
+        if hidden(vid): return _his_act(vid), "", False      # it is private already: nothing is sent
+        other = _not_by_us(vid) if why == "it is posted" else why
+    except Exception as e: other = f"it could not be settled ({scrub(e)[:80]})"
+    if other: log(f"YouTube: {tap} of {vid} is not sent: {other}"); return False, not_ours(vid) or NOT_SURE.format(vid), False
+    fresh(vid)
+    try:
+        if FAKE:
+            if "privacy" in (_fault("youtube", "refuse") or ()): return False, "", False
+            _fake_put("youtube", vid, fixed={**(_fake_get("youtube", vid).get("fixed") or {}), "privacy": "private", "was_public": True})
+        else:
+            r = requests.get(YT + f"videos?part=status&id={vid}", headers=gheaders(), timeout=30).json()
+            if not r.get("items"): return False, "", False
+            stt = r["items"][0]["status"]; stt["privacyStatus"] = "private"; stt.pop("publishAt", None); _yt_count("main", "update")
+            rr = requests.put(YT + "videos?part=status", headers=gheaders(), json={"id": vid, "status": stt}, timeout=30); _yt_seen(rr)
+            if rr.status_code >= 400: log(f"{tap} of {vid}: YouTube said {rr.status_code}: {rr.text[:300]}", "WARN"); return False, "", False
+    except Exception as e: log(f"{tap} of {vid} failed: {scrub(e)[:160]}", "WARN"); return False, "", False
+    log(f"YouTube: {vid} is private now by the owner's own tap ({tap})"); return _his_act(vid), "", False
+
+NOT_SURE = "It could not be settled who opened it, so the program left it alone. Set it to Private yourself in YouTube Studio: https://studio.youtube.com/video/{}/edit"
+def hidden(vid):
+    """Does YouTube show it private, with no hour set?"""
+    fresh(vid); got = yt_read(vid); return got.get("privacy") == "private" and not got.get("publish_at")
+
+def _his_act(vid):
+    """The daily looks know it was the owner's own act (org/risk.py), and do not tell it as YouTube's. Always True."""
+    try: from whatifs.org import risk as RISK; RISK.his_own(vid)
+    except Exception as e: log(f"{vid}: the owner's own take-down was not written down ({scrub(e)[:80]})", "WARN")
+    return True
+
+def _hands_off(no, door=None):
+    """Help desk 4, 24 Dec 2026: every function that changes a video asks by_person first; a film posted whole stays as it was posted, and the caller gets `no`, its word for "not done". QUIET1: then the door (may_send)."""
     def wrap(f):
         @functools.wraps(f)
         def ask(vid, *a, **k):
             if by_person(vid): log(f"{vid}: a person posted this film whole: {f.__name__} writes nothing to it"); return no
+            if not (door or may_send)(vid, f.__name__): return no
             fresh(vid)      # it writes: this round's shared answer is old from here on
             return f(vid, *a, **k)
         return ask
@@ -602,7 +712,10 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
     script_sha / ledger: v12 V4b step 2 (ANTI_MYTH_ON) - a file or spoken script already seen public is refused BEFORE any request (ReUpload); every
     upload writes its row on tab Upload_Hashes (ledger=False: none)."""
     from whatifs import handback as HB
-    if not HB.program(): raise ByHand("upload refused: PROGRAM_UPLOADS_ON is FALSE, a person puts every film up - nothing was sent")      # the lowest door of all roads, the upload check's dark clip too: one switch
+    kind_ = "short" if short else "long"; priv_ = "private" if privacy == "private" and not publish_at else "public"
+    if not HB.program(kind_, priv_):
+        um = HB.upload_mode()
+        raise ByHand(f"upload refused: PROGRAM_UPLOADS_ON is {'FALSE' if um == 'FALSE' else 'EARNED and trust is not earned yet'}, a person puts every film up - nothing was sent")      # the lowest door of all roads, the upload check's dark clip too: one switch
     led = bool(ledger) and S("ANTI_MYTH_ON", bool); fsha = _file_sha(path) if led else ""
     if led and not fsha: raise RuntimeError(f"upload refused: {os.path.basename(str(path))} could not be read to take its hash (ANTI_MYTH_ON) - nothing was sent")      # RUL-U1c C3: an empty hash matches nothing - never an unguarded upload
     if led: _published(fsha, script_sha)                     # v12 V4b step 2: the ledger is read first - before the body, the offline stand-in and every request
@@ -622,6 +735,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
         vid = "FAKE_" + os.path.basename(path); mark = _ledger_open("short" if short else "long", fsha, script_sha, os.path.getsize(path), FAKE_SESSION + vid, now) if led else ""
         _fake_put("youtube", vid, sent=body, url=UP + "videos?uploadType=resumable&part=" + yt_parts(body) + quiet, at=iso(now or now_utc()))
         if led: _ledger_done(mark, vid, "short" if short else "long", fsha, script_sha, now)
+        if publish_at or body["status"]["privacyStatus"] == "public": _mark_open(vid, publish_at)
         if later and not (yt_set_paid(vid) and yt_read(vid).get("paid") is S("YT_PAID_PLACEMENT", bool)): _paid_unset(vid)      # RUL-U3B 3: a set is believed only on its read-back (as release.py:246)
         if gate:
             from whatifs import hdgate as HG; HG.enter(vid, "short" if short else "video", now, ai=bool(ai_label))      # as soon as the id is known
@@ -693,6 +807,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
         raise
     _yt_took()
     if led: _ledger_done(session.get("row"), vid, "short" if short else "long", fsha, script_sha, now)      # v12 V4b step 2: as soon as the id is known
+    if publish_at or body["status"]["privacyStatus"] == "public": _mark_open(vid, publish_at)
     if later.get("paid") and not (yt_set_paid(vid) and yt_read(vid).get("paid") is S("YT_PAID_PLACEMENT", bool)): _paid_unset(vid)      # RUL-U3B 3: a set is believed only on its read-back (as release.py:246) - one videos.list, only on this rare path
     if later.get("label"):                                                                                    # AF-L6 (M8): set after a refused insert; videos.list often omits the field (verify_upload), so only a failed set or an explicit False is "did not hold"
         ai_ok = yt_set_label(vid, True); ai_back = yt_read(vid).get("ai") if ai_ok else None
@@ -1000,7 +1115,7 @@ def yt_read(vid):
         if not it: return {}
         sn, stt = it.get("snippet") or {}, it.get("status") or {}
         return {"title": sn.get("title"), "description": sn.get("description"), "tags": list(sn.get("tags") or []), "category": sn.get("categoryId"),
-                "language": sn.get("defaultLanguage"), "audio_language": sn.get("defaultAudioLanguage"), "privacy": stt.get("privacyStatus"), "publish_at": stt.get("publishAt") or "",
+                "language": sn.get("defaultLanguage"), "audio_language": sn.get("defaultAudioLanguage"), "privacy": stt.get("privacyStatus"), "publish_at": stt.get("publishAt") or "", "published": sn.get("publishedAt") or "",      # the minute it became public
                 "kids": bool(stt.get("selfDeclaredMadeForKids") or stt.get("madeForKids")), "ai": stt.get("containsSyntheticMedia"),
                 "processed": (it.get("processingDetails") or {}).get("processingStatus") == "succeeded",
                 "hd": (it.get("contentDetails") or {}).get("definition") == "hd",
@@ -1191,23 +1306,7 @@ def yt_finish(vid, want, category=""):
         return sorted(todo)
     except Exception as e: log(f"finishing {vid} failed: {scrub(e)[:160]}", "WARN"); return None
 
-def yt_dress(vid, body):
-    """Row L36 (24 Dec 2026): the words and the answers of an upload (`body` = yt_body's) written on a video a person put up as private, in ONE videos.update (50 quota units); it stays private. A refusal raises: nothing of it is opened, the next tick writes again."""
-    body = {**body, "status": {**body["status"], "privacyStatus": "private"}}; body["status"].pop("publishAt", None)
-    fresh(vid)
-    if FAKE:
-        if "dress" in (_fault("youtube", "refuse") or ()): raise RuntimeError(f"YouTube did not take the words of {vid}")
-        return _fake_put("youtube", vid, sent=body)
-    def put(): _yt_count("main", "update"); return _yt_seen(requests.put(YT + f"videos?part={yt_parts(body)}", headers=gheaders(), json={"id": vid, **body}, timeout=30))
-    r = put(); label = paid = None
-    for _ in range(2):      # as at the upload: a field YouTube does not take holds no film, it is set right after
-        if r.status_code == 400 and "containsSyntheticMedia" in r.text and "containsSyntheticMedia" in body["status"]: label = body["status"].pop("containsSyntheticMedia"); r = put()
-        elif r.status_code == 400 and "paidProductPlacement" in r.text and "paidProductPlacementDetails" in body: paid = body.pop("paidProductPlacementDetails"); r = put()
-    if r.status_code >= 400: raise RuntimeError(f"YouTube did not take the words of {vid} ({r.status_code}: {r.text[:160]})")
-    if label is not None: yt_set_label(vid, label)
-    if paid and not yt_set_paid(vid): _paid_unset(vid)
-
-@_hands_off(None)
+@_hands_off(None, door=may_comment)
 def yt_comment(vid, text):
     """v12 V4b step 5 (memo 3.5, P23): what YouTube KEPT - the new comment's id (real: its answer's `id` on a 2xx), else None: refused, failed, or an
     empty text (nothing is posted; no caller may record a comment without an id). Offline the stand-in appends {"id", "text"} to the record's
@@ -1227,9 +1326,20 @@ def yt_comment(vid, text):
         log(f"comment refused {r.status_code}: {r.text[:200]}", "WARN"); return None
     except Exception as e: log(f"comment failed: {e}", "WARN"); return None
 
+UNDER = {}      # {comment: the video it stands under}, as this process read them (community.fetch_comments)
+
+def _video_of(cid):
+    """The video a comment stands under: as it was read, else by its row on tab Comment_Queue (written before its answer is sent). "" = not known."""
+    if cid in UNDER: return UNDER[cid]
+    fid = next((str(r.get("episode_id") or "") for r in store().rows("Comment_Queue") if str(r.get("comment_id")) == str(cid)), "") if cid else ""
+    return next((str(r.get("yt_id") or "") for tab, k in (("Episodes", "episode_id"), ("Specials", "id")) for r in store().rows(tab) if fid and str(r.get(k)) == fid), "")
+
 def yt_reply(parent_id, text):
-    """v9: a reply under a comment (comments.insert). Same OAuth scope as yt_comment. True when posted."""
-    if FAKE or not text: return True
+    """v9: a reply under a comment (comments.insert). Same OAuth scope as yt_comment. True when posted. The door is asked about the video it stands under (may_comment)."""
+    if not text: return True
+    from whatifs import handback as HB
+    if HB.hands_off() and not may_comment(_video_of(parent_id), "a reply"): return False
+    if FAKE: return True
     try:
         _yt_count("main", "comment")
         r = requests.post(YT + "comments?part=snippet", headers=gheaders(), json={"snippet": {"parentId": parent_id, "textOriginal": text}}, timeout=30)
@@ -1238,6 +1348,7 @@ def yt_reply(parent_id, text):
     except Exception as e: log(f"reply failed: {e}", "WARN"); return False
 
 def yt_set_privacy(vid, privacy):
+    if not may_send(vid, "a privacy change", visibility=True): return False
     fresh(vid)
     if FAKE:                                                                        # v12 B-OWNER (PART 9): the stand-in records it, MERGED, and honours refuse / ignore as the label does
         ok = "privacy" not in (_fault("youtube", "refuse") or ())
@@ -1245,6 +1356,7 @@ def yt_set_privacy(vid, privacy):
             fx = {**(_fake_get("youtube", vid).get("fixed") or {}), "privacy": privacy}; fx.pop("publish_at", None)      # v12 V4b step 5: the time goes with it, as the real call pops publishAt
             if privacy == "public": fx["was_public"] = True                                                              # ... and the first public privacy is kept for good
             _fake_put("youtube", vid, fixed=fx)
+        if ok and privacy == "public": _mark_open(vid)
         return ok
     r = requests.get(YT + f"videos?part=status&id={vid}", headers=gheaders(), timeout=30).json()
     if not r.get("items"): return False
@@ -1253,6 +1365,7 @@ def yt_set_privacy(vid, privacy):
     rr = requests.put(YT + "videos?part=status", headers=gheaders(), json={"id": vid, "status": stt}, timeout=30)
     _yt_seen(rr)
     if rr.status_code >= 400: log(f"privacy change failed {rr.status_code}: {rr.text[:300]}", "WARN"); return False
+    if privacy == "public": _mark_open(vid)
     return True
 
 def _ever_public(rec):
@@ -1261,11 +1374,12 @@ def _ever_public(rec):
 
 def yt_schedule(vid, publish_at):
     """Put a held (private) video back on the schedule at a new time."""
+    if not may_send(vid, "a new time", visibility=True): return False
     fresh(vid)
     if FAKE:                                                                        # v12 B-OWNER: merged (R17 (2))
         rec = _fake_get("youtube", vid)
         if "schedule" in (_fault("youtube", "refuse") or ()) or _ever_public(rec): return False      # v12 V4b step 5: as YouTube does, no time for a video that ever read public; nothing recorded
-        _fake_put("youtube", vid, fixed={**(rec.get("fixed") or {}), "privacy": "private", "publish_at": publish_at}); return True
+        _fake_put("youtube", vid, fixed={**(rec.get("fixed") or {}), "privacy": "private", "publish_at": publish_at}); _mark_open(vid, publish_at); return True
     r = requests.get(YT + f"videos?part=status&id={vid}", headers=gheaders(), timeout=30).json()
     if not r.get("items"): raise RuntimeError(f"video {vid} not found")
     stt = r["items"][0]["status"]; stt["privacyStatus"] = "private"; stt["publishAt"] = publish_at
@@ -1273,7 +1387,7 @@ def yt_schedule(vid, publish_at):
     rr = requests.put(YT + "videos?part=status", headers=gheaders(), json={"id": vid, "status": stt}, timeout=30)
     _yt_seen(rr)
     if rr.status_code >= 400: raise RuntimeError(f"reschedule failed {rr.status_code}: {rr.text[:300]}")
-    return True
+    _mark_open(vid, publish_at); return True
 
 def yt_status(vid):
     if FAKE: return "public"
@@ -1611,9 +1725,9 @@ def _reel_waiting(box, at, ask):
         return reel_there("instagram", [box.get("caption")], at)
     raise Unsure(f"Instagram: the Reel is still being worked on ({said}): asked again at the next tick, not made again")
 
-def reel_there(platform, words, since):
+def reel_there(platform, words, since, trial=None):
     """25 Dec 2026: is a Reel with one of these captions on our account since then, whoever or whatever sent it? Its id, "" = surely not, Unsure = no answer, or one that does not say. The account's own list: GET <account>/media,
-    GET <page>/video_reels (Meta's Reels publishing guide). A full page may hide an older one, and Meta does not say whether a Trial Reel is on the list."""
+    GET <page>/video_reels (Meta's Reels publishing guide). A full page may hide an older one, and Meta does not say whether a Trial Reel is on the list. trial=False: this film's Reel is never one (release._by_person), so a short list without it is a no."""
     from whatifs.release import _same
     key = {"instagram": "caption", "facebook": "description"}[platform]; words = [str(w or "")[:2100 if platform == "instagram" else 2000] for w in words]; why = "its list is longer than one page"
     try:
@@ -1628,7 +1742,7 @@ def reel_there(platform, words, since):
             if MK.rejected(j): MK.mark_dead(MK.PAGE, platform=platform)      # job 107 (2): that platform's call; the next tick waits for a new key instead of leaving the Reel out
             got = j["data"]
         mid = next((str(m["id"]) for m in got if any(w and _same(m.get(key), w) for w in words)), "")
-        trial = platform == "instagram" and S("IG_TRIAL_REELS_ON", bool)
+        trial = platform == "instagram" and S("IG_TRIAL_REELS_ON", bool) and trial is not False
         if mid or len(got) < 50 and not trial: return mid
         if trial: why = "Trial Reels are on, and one may not be on its list"
     except Exception as e: why = type(e).__name__                # never its words, as in reel_out

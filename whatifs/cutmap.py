@@ -6,7 +6,6 @@ from whatifs.core import S, log, iso, scrub, safe_append
 
 SCHEMA = 1
 LONG_PLANNED_PAUSE = 1.6      # length of the script's own [pause:long]
-INTENT_TAGS = ("reveal", "aside", "callback")
 
 def tc(t):
     t = max(0.0, float(t)); m, s = divmod(t, 60); return f"{int(m):02d}:{s:06.3f}"

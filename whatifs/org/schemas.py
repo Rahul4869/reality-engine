@@ -142,8 +142,6 @@ TYPES = {
                                                        "measures": {"type": "object"}, "kind": {"type": "string", "enum": ["takeaway", "failure_lesson"]}}),
     },
 }
-ASK_TYPES = tuple(t for t, d in TYPES.items() if d["mode"] == "ask")
-INFORM_TYPES = tuple(t for t, d in TYPES.items() if d["mode"] == "inform")
 BOILERPLATE = re.compile(r"^\W*(?:n/?a|none|nothing|tbd|todo|ok|fine|good|same(?: as (?:before|last time|usual))?|no change|keep (?:going|it up|doing (?:it|this|that))|continue|"
                          r"do better|improve(?: quality| things)?|be better|try harder|as usual|see above)\W*$", re.I)
 

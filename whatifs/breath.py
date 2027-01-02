@@ -95,10 +95,10 @@ def weighed(items, turned):
         if i - 1 not in joined and a.endswith(".") and not a.endswith("..") and _ends(x) and _ends(y) and at not in (i, i + 1) and not out[i + 1] and a.split()[:2] == b.split()[:2] and max(len(a.split()), len(b.split())) <= JOIN_WORDS: joined.add(i)
     return out, joined
 
-def head(items, power=None, first=False):
+def head(items, power=None, first=False, humour=""):
     """The mark at the head of a passage under the weight: what it does, in the colour of the film's kind (tellkind.COLOURS). The film begins as one person who tells a friend."""
     from whatifs import tellkind as TK
-    said = felt(items[0].get("tone")) if items else ""; kind = TK.name(power) if isinstance(power, str) else ""; kind = kind or ("POWER" if swagger(power) else ""); light, turn = TK.COLOURS.get(kind, TK.COLOURS[""]); does = _does(items)
+    said = felt(items[0].get("tone")) if items else ""; kind = TK.name(power) if isinstance(power, str) else ""; kind = kind or ("POWER" if swagger(power) else ""); light, turn = TK.COLOURS.get(kind, TK.COLOURS[""]); light = humour or light; does = _does(items)
     if first: return brief("friendly, light") if few(x["say"] for x in items) else f"[{FRIEND}, {LIGHT}, {light}]"
     if few(x["say"] for x in items): return brief(LANDED.replace(" and", "") if does == "lands" else "slower, " + said.replace("with ", "") if does == "turns" else "quick, light")
     return f"[{LANDED}]" if does == "lands" else f"[{SLOWER}, {said or turn}]" if does == "turns" else "[" + ", ".join(dict.fromkeys(w for w in (LIGHT, light, said) if w)) + "]"
@@ -506,6 +506,35 @@ def _same_room(y, sr, words, at, mean):
     if not g.any(): return y
     pad = min(len(y) - 1, 4096); x = np.pad(y, pad, mode="reflect"); n = len(x); f = np.maximum(np.fft.rfftfreq(2 * n, 1 / sr), 20.0)
     return np.fft.irfft(np.fft.rfft(x, 2 * n) * 10 ** (np.interp(np.log(f), np.log(c), g) / 20))[pad:pad + len(y)]
+
+
+GREAT_STILL_S = 0.5      # 2 Jan 2027: real quiet just before and just after the greatest line, once a film
+
+
+def greatest_quiet(wave, units, lines, sr, alone=()):
+    """GREAT_STILL_S of quiet before and after the film's greatest line (the weightiest mark of paintfilm.HEIGHTS, the last such). Silence is laid only between takes or where the voice itself paused: no word is
+    touched. (wave, units, alone, the quiet stretches [[from, to]] where music and room tone dip) with every time moved along."""
+    from whatifs import paintfilm as PF
+    units = [dict(u, words=[dict(w) for w in u.get("words") or []]) for u in units]; spoken = [u for u in units if _said(u)]; alone = [list(a) for a in alone]
+    of = lambda u: lines[u["line"]] if isinstance(u.get("line"), int) and 0 <= u["line"] < len(lines) else {}
+    weight = [sum(v for m, v in PF.HEIGHTS.items() if of(u).get(m)) for u in spoken]
+    if not any(weight): return wave, units, alone, []      # with the new mix (SOUND_NEW_ON) or without it
+    k = max(range(len(spoken)), key=lambda i: (weight[i], i)); wave = np.asarray(wave); sides = [(i, i + 1) for i in (k - 1, k) if 0 <= i < len(spoken) - 1]; done = []
+    for i, j in sides:
+        a, b = spoken[i], spoken[j]; end, nxt = _said(a)[-1]["e"], _said(b)[0]["s"]
+        apart = not a.get("take") or a.get("take") != b.get("take") or a.get("who") != b.get("who")
+        if not apart and not (nxt - end >= PAUSED_S and str(_said(a)[-1]["w"]).rstrip("\"')\u201d\u2019").endswith((".", "!", "?", "\u2026"))): continue
+        secs = round(GREAT_STILL_S - (nxt - end), 3); done.append((i, j))
+        if secs <= 0: continue
+        at = round((end + nxt) / 2 if apart else _stillest(wave, sr, end, nxt), 3); n = int(round(secs * sr)); c = int(round(at * sr))
+        head, tail = wave[:c].copy(), wave[c:].copy(); m = min(int(.005 * sr), len(head), len(tail))
+        if m: ramp = np.linspace(1, 0, m, dtype=wave.dtype); head[-m:] *= ramp; tail[:m] *= ramp[::-1]      # no click
+        wave = np.concatenate([head, np.zeros(n, wave.dtype), tail]); move = lambda t: round(t + secs, 3) if t >= at - 1e-6 else t
+        for u in units:
+            u["start"], u["end"] = move(u["start"]), move(u["end"])
+            for w in u["words"]: w["s"], w["e"] = move(w["s"]), move(w["e"])
+        for x in alone: x[1], x[2] = move(x[1]), move(x[2])
+    return wave, units, alone, [[round(_said(spoken[i])[-1]["e"], 3), round(_said(spoken[j])[0]["s"], 3)] for i, j in done]
 
 
 def room_for_the_blow(wave, units, lines, sr):

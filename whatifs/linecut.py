@@ -109,7 +109,7 @@ Joke kinds: 1 a giant answer to a tiny wish; 2 a flat word after a big build-up;
 Answer ONLY with this JSON: {"pictures": [{"n": 1, "seen": "...", "place": "one word", "face": "calm|happy|laugh|surprised|sad|angry|scared|sly", "felt": "wonder|warm|suspense"}],
  "who": {"line": "name"}, "tone": {"line": "one word"}, "lands": [{"n": line, "from": "", "hold": 0.7}], "hold": {"line": seconds of silence after it},
  "danger": [lines or runs where somebody can be lost], "sad": [lines or runs], "hurt": [lines], "decides": [lines], "ask": [lines], "joke": {"line": the joke kind 1-6}, "plant": {"line": "an id planted"}, "pay": {"line": "an id paid"},
- "shown": {"line": "words on the carrier or a sign then"}, "power": {"line": "the name of the rule or power at work"}, "opening": {"impossible": line, "proof": line, "question": line}, "click": line, "climax": line, "answer": line, "story_end": line,
+ "shown": {"line": "words on the carrier or a sign then"}, "power": {"line": "the name of the rule or power at work"}, "call": {"line where somebody is told to shout and no quoted line says it": {"who": "name", "words": "2 to 4 of them"}}, "opening": {"impossible": line, "proof": line, "question": line}, "click": line, "climax": line, "answer": line, "story_end": line,
  "loss": [{"n": line, "what": "...", "size": 1 to 10, "way": "up|hold|out"}], "moments": [{"n": line, and the fields of "moment" as THE LAW words them}], "find": {"n": line, "what": "one plain word", "first_comment": "..."}, "facts": {"line": "where it is written"},
  "chapters": [{"name": "a joke that never tells the end", "line": its first line}, 8 to 12 in the whole film]}""" % PICTURE_W
 
@@ -177,7 +177,7 @@ def read_look(cut_lines):
             if l["quote"] in says: L[i]["who"] = says[l["quote"]]
             else: wrong.append(f"line {i + 1} is spoken by a figure: say who")
         if wrong: raise ValueError("; ".join(wrong[:12]))
-        for k in ("tone", "hold", "joke", "plant", "pay", "shown", "power"):
+        for k in ("tone", "hold", "joke", "plant", "pay", "shown", "power", "call"):
             for i, v in _by(d.get(k), n).items(): L[i][k] = v
         for i, l in enumerate(L):
             if CW._int(l.get("joke")) not in (0, *CW.JOKE_KINDS): l["joke"] = 0
@@ -245,7 +245,7 @@ def paper(telling, spine, purse, ask, book):
         if MA.on(): step = CW._prompt(MA.book("VOICE"), step)
     except Exception: pass
     if kind := TK.note(spine) or TK.one(spine): step = CW._prompt(kind, step)
-    prompt = CW._prompt("THE SPINE\n" + json.dumps({k: v for k, v in spine.items() if k != "telling"}), "THE LINES\n" + numbered(lines))
+    prompt = CW._prompt("THE SPINE\n" + json.dumps({k: v for k, v in spine.items() if k not in ("telling", "reels")}), "THE LINES\n" + numbered(lines))
     try: got = book.get("look", purse, lambda: CW.ask_read(purse, ask, "look", CW._system(step, power=CW._power_film(spine)), prompt, read_look(lines)))
     except CW.Held as e:
         if not CW._unread(e): raise

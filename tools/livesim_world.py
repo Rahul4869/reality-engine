@@ -704,16 +704,17 @@ class World:
                 "status": {"privacyStatus": "public", "uploadStatus": "processed", "madeForKids": False, "embeddable": True}, "statistics": {"viewCount": str(self.hot.get(vid) or int(4e5 + 9e6 * a)), "likeCount": str(int(2e4 * (1 + a))), "commentCount": "900"},
                 "contentDetails": {"duration": "PT%dS" % (30 + 29 * a), "definition": "hd"}, "processingDetails": {"processingStatus": "succeeded"}}
     def put_up(self, t, forgets=0):
-        """What a person does with a film's card (row L36, 24 Dec 2026): its file goes from Drive to the channel in Studio, as private, under the file's own name and nothing else. `forgets` = the how manieth film with a card is never put up: after POST_BY_HAND_H hours the pipeline uploads it itself."""
+        """What a person does with a film's card (row L36, 24 Dec 2026): its file goes from Drive to the channel in Studio, public at once as the card asks ("Never leave it Private", 2 Jan 2027), with the card's title and the words under it, and with its cover only where the card names one. `forgets` = the how manieth film with a card is never put up: after POST_BY_HAND_H hours the pipeline uploads it itself."""
         rows = self.rows
         for c in [c for c in rows("Owner_Actions") if c.get("kind") == "post_film" and c.get("status") == "OPEN"]:
             seen = self.life.seen.setdefault("cards_up", []); seen += [c.get("episode_id")] if c.get("episode_id") not in seen else []
             if forgets and seen.index(c.get("episode_id")) + 1 == forgets: continue
             m = re.search(r"/file/d/([^/]+)/", str(c.get("text"))); f = self.drive.get(m.group(1)) if m else None; film = next((r for r in rows("Specials") if r.get("id") == c.get("episode_id")), None)
             if not f or not film or any(v["film"] == film["id"] for v in self.videos.values()): continue
-            self.aired += 1; k = f"OUR{self.aired:03d}xxxxx"
-            self.videos[k] = {"snippet": {"title": re.sub(r"\.mp4$", "", str(f["name"])), "description": "", "tags": [], "categoryId": "22"}, "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False}, "paid": None, "at": t, "sha": hashlib.sha256(f["data"]).hexdigest(), "job": "a person", "bytes": len(f["data"]),
+            self.aired += 1; k = f"OUR{self.aired:03d}xxxxx"; said = [x.strip() for x in str(c.get("text")).split("\n")]; title = said[1] if len(said) > 1 and said[1] else re.sub(r"\.mp4$", "", str(f["name"]))
+            self.videos[k] = {"snippet": {"title": title, "description": "\n".join([title, *(x for x in said if x.startswith("#"))]), "tags": [], "categoryId": "22"}, "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False}, "paid": None, "at": t, "sha": hashlib.sha256(f["data"]).hexdigest(), "job": "a person", "bytes": len(f["data"]),
                               "film": film["id"], "ch": "UCours", "sec": round(float(film.get("sec") or 50)), "sent": t, "by_hand": True, "file": str(f["name"]), "late": float(self.f("yt_list_late") or 0)}
+            self.videos[k]["status"]["privacyStatus"] = "public"; self.videos[k].update({"thumb": 1} if any(x.startswith("Cover") for x in said) else {}); self.went_public(k, t)
     def item(self, k, t):
         v = self.videos.get(k)
         if v is None: return self.others(k, t) if not k.startswith("OUR") else None

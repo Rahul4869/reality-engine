@@ -22,24 +22,24 @@ def test_a_story_sends_no_science_word_and_category_24_and_a_science_short_is_un
     assert SEO.is_story(STORY) and not SEO.is_story(SCIENCE) and not SEO.is_story(dict(SCIENCE, slate="7")) and not SEO.is_story(None)
     tx = REL.texts(STORY); d = tx["youtube"]["description"]
     assert "science" not in _all(tx).lower() and "law of nature" not in _all(tx).lower(), tx
-    assert d.split("\n")[0] == "Your girlfriend can feel everything you feel." and d.split("\n")[-1] == "#whatif #girlfriend #feel" and REL.HOW not in d, d
+    assert d.split("\n")[0] == "Your girlfriend can feel everything you feel." and d.split("\n")[-1] == "#girlfriend #feel" and REL.HOW not in d, d
     body, want = REL.want_youtube(tx)
     assert body["snippet"]["categoryId"] == want["category"] == "24"
     assert all(REL.text_issues(p, x) == [] for p, x in (("youtube", d), ("instagram", tx["instagram"]["caption"]), ("facebook", tx["facebook"]["description"])))
     old = REL.texts(SCIENCE)
-    assert old["youtube"] == {"title": "The Day the Moon Left", "description": "\n".join(["The Moon just left.", "You felt it in your knees.", "", REL.PROMISE, REL.HOW, "#whatif #science #moon"]),
-                              "tags": ["whatif", "science", "what if", "moon"]}
-    assert old["instagram"]["caption"] == "\n".join(["The Moon just left.", "", "The Day the Moon Left", REL.HOW, "#whatif #science"])
+    assert old["youtube"] == {"title": "The Day the Moon Left", "description": "\n".join(["The Moon just left.", "You felt it in your knees.", "", REL.PROMISE, REL.HOW, "#moon #left"]),
+                              "tags": ["moon", "left"]}
+    assert old["instagram"]["caption"] == "\n".join(["The Moon just left.", "", "The Day the Moon Left", REL.HOW, "#moon #left"])
     assert REL.want_youtube(old)[1]["category"] == "28"
 
 @pytest.mark.parametrize("title, own, marks", [
     ("What If You Woke Up Invisible?", ["invisible", "nobody"], "#invisible"), ("What If You Turned Invisible, Except One Sock?", ["invisible", "nobody"], "#invisible"),
-    ("What If Time Stopped While You Held Your Breath?", ["stop time", "time stopped", "hold your breath"], "#stoptime #timestopped"), ("What If You Were Boss And Swapped The Stairs For A Slide?", ["boss", "work"], "#boss #work"),
-    ("What If You Woke Up Invisible?", [], "#invisible"), ("What If Your Phone Showed Tomorrow's Photos?", [], "#tomorrows #photos")])
+    ("What If Time Stopped While You Held Your Breath?", ["stop time", "time stopped", "hold your breath"], "#stoptime #timestopped #holdyourbreath"), ("What If You Were Boss And Swapped The Stairs For A Slide?", ["boss", "work"], "#boss #work"),
+    ("What If You Woke Up Invisible?", [], "#invisible"), ("What If Your Phone Showed Tomorrow's Photos?", [], "#tomorrows #photos #phone")])
 def test_a_story_is_marked_with_its_own_topic_and_never_with_a_verb_of_its_title(title, own, marks):
     """24 Dec 2026, found by the simulated life: the first film would have gone out with #woke, a word of politics. Its own topic words come first; without them the title's, helper verbs left out."""
     core.store().append("Stories", [{"kind": "story", "id": "x", "short_id": "SHSTORY", "title": title, "json": json.dumps({"topic_words": own})}])
-    yt = REL.texts(dict(STORY, title=title))["youtube"]; assert yt["description"].split("\n")[-1] == "#whatif " + marks and not {"woke", "turned", "except", "showed", "nobody"} & set(yt["tags"])
+    yt = REL.texts(dict(STORY, title=title))["youtube"]; assert yt["description"].split("\n")[-1] == marks and not {"woke", "turned", "except", "showed", "nobody"} & set(yt["tags"])
     assert all(w in yt["tags"] for w in own if w != "nobody")      # as people type them, the space kept
 
 def test_his_empty_hashtag_cell_stays_empty(setting):
@@ -149,7 +149,7 @@ def test_a_story_short_goes_out_with_its_own_words(monkeypatch, setting):
 
 def test_the_channel_words_are_the_owners_new_text_and_a_hand_change_is_left_alone_and_told_once(monkeypatch, setting):
     assert SEO.CHANNEL_DESCRIPTION.startswith("You'd never dare.\n") and SEO.CHANNEL_DESCRIPTION.endswith("\n\nSubscribe if you would.")
-    assert len(SEO.CHANNEL_DESCRIPTION) <= 1000 and '"what if you could stop time"' in SEO.channel_keywords() and len(SEO.channel_keywords()) <= 500
+    assert len(SEO.CHANNEL_DESCRIPTION) <= 1000 and '"what if' not in SEO.channel_keywords() and len(SEO.channel_keywords()) <= 500
     ch = {"description": "words he typed before the first look", "keywords": "k"}; put = []
     def got(*a, **k): return _R({"items": [{"id": "UCx", "brandingSettings": {"channel": dict(ch)}}]})
     monkeypatch.setattr(PUB, "gheaders", lambda: {}); monkeypatch.setattr(SEO.requests, "get", got)

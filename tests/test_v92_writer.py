@@ -28,11 +28,6 @@ def test_writer_room_is_capped_by_role(setting):
     assert M.think_cap("writer", "high") == 14000 and M.think_cap("memo", "high") == 16000 and M.think_cap("x", "low") == 6000
     setting("THINK_CAPS", '{"writer": 8000}'); assert M.think_cap("writer", "max") == 8000
 
-def test_effort_aligned_for_a_shared_prefix(capsys):
-    pk = P.pack(P.MEMO, episode={"spine": "x " * 3000}, role="A")
-    assert M.CACHE.aligned_effort(pk, "m", "high") == "high" and M.CACHE.aligned_effort(P.pack(P.MEMO, episode={"spine": "x " * 3000}, role="B"), "m", "medium") == "high"
-    assert "effort aligned" in capsys.readouterr().out and M.CACHE.aligned_effort("no house", "m", "low") == "low"
-
 def test_preview_room_never_runs_background_jobs(monkeypatch):
     MG.setup(); called = []
     monkeypatch.setattr(PR, "regenerate_bank", lambda *a, **k: called.append("bank") or 0)

@@ -185,7 +185,7 @@ def test_the_telling_is_one_call_with_the_idea_the_two_papers_and_who_listens_an
     both = system + prompt
     for book in (CW.law(), CW.power_law(), "THE FORM OF A LINE"):
         assert book.strip()[:200] not in both
-    assert "scenes" not in prompt and "the lord comes" not in prompt and len(both) < 4000
+    assert "scenes" not in prompt and "the lord comes" not in prompt and len(both) - len(TL.PAID) < 4000      # 2 Jan 2027: PAID stands outside the bar, under its own (test_paid_2jan)
 
 
 def test_the_direction_stands_at_its_head_when_its_file_is_there(tmp_path, monkeypatch):

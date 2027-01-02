@@ -13,6 +13,7 @@ MOVES = ("v810_upgrade", "v931_upgrade", "v94a_upgrade", "v10_upgrade", "v101_up
 # over a cell that still holds exactly one of these older standards of ours. Never a money, pause, key or id cell. Before anything here is added or left out:
 # tests/test_standards_29dec.py and its book tests/data/standards.json.
 OLD_STANDARDS = {
+    "BESIDE_HIT_ON": ("TRUE",),      # 2 Jan 2027: fewer paid looks at a finished film
     "BOARD_MAX_MEMOS": ("6",),
     "COMIC_FILMS_MONTH": ("12", "20", "14"),      # 2 Jan 2027: 25 films a month, six to seven a week, three Shorts each (the month's money still counts them)
     "COMIC_WEEK_FIRST": ("3",),
@@ -41,6 +42,7 @@ OLD_STANDARDS = {
     "SHORTS_BESIDE_LONG": ("10", "20"),
     "MOVING_CHANGE_MIN": ("0.32",),      # 2 Jan 2027: the grain keeps its finest dust since the colours are turned first, and a held picture under it changes up to 0.35
     "SHORTS_DAY_MOST": ("2",),      # 2 Jan 2027: three Shorts out of each film need three on one day
+    "SCENE_AFTER_D": ("0,2,4",),      # 2 Jan 2027: the film first, its Shorts on days 1, 3 and 5
     "SCENE_SHORTS": ("2",),
     "SCENE_SHORTS_MONTH": ("20",),
     "SHORTS_PER_MONTH": ("8",),
@@ -48,6 +50,7 @@ OLD_STANDARDS = {
     "STORY_CLIPS": ("20",),
     "STORY_NEW_TITLE_ON": ("FALSE",),
     "STORY_ON": ("FALSE",),
+    "TITLE_FORM_QUOTA_ON": ("FALSE",),      # 2 Jan 2027: the idea step takes all four forms, so they take turns
     "THINK_CAPS": ('{"writer": 14000, "rewrite": 14000, "premise_bank": 12000, "bench": 16000}',),
     "VIEWER_QUESTIONS_ON": ("TRUE",),
     "VOICE_TRIAL_ON": ("TRUE",),
@@ -70,6 +73,7 @@ KEPT = {
     "PICTURE_HALF_PRICE_ON": ("sfddf1df7c3", "money: the desk sets it, no program moves it"),
     "PRICE_KLING_USD": ("s3886f4c51a", "money: the desk sets it, no program moves it"),
     "PRICE_LIVING_USD": ("s3886f4c51a", "money: the desk sets it, no program moves it"),
+    "PROGRAM_UPLOADS_ON": ("sfc1b9cf5af", "who uploads: the desk sets it, no program moves it"),
     "SHORT_SHARE_D": ("s310b86e0b6", "the shares move together (j3_short_formats, stage1_form_d), never one alone"),
     "STILLS_PROOF_MOST_INR": ("s310b86e0b6", "money: its own move, stillsproof.bound_upgrade, runs before the only job that reads it"),
 }
