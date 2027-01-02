@@ -1,17 +1,12 @@
 """actpage: each function, with the painted run page where it is at hand (ACT_PAGE or ../act/gem_run1.png),
 else with a run page painted here from the grey guide. No network, no money."""
 import os
-import sys
 
 import cv2 as cv
 import numpy as np
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-for _p in (HERE, os.path.join(HERE, ".."), os.path.join(HERE, "..", "whatifs")):
-    if os.path.isfile(os.path.join(_p, "actpage.py")):
-        sys.path.insert(0, _p)
-        break
 from whatifs import actpage as A
 
 

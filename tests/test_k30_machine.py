@@ -116,9 +116,9 @@ def _data(name): return os.path.join(str(ROOT), "whatifs", *name.split("/"))
 
 
 def test_the_proofs_three_stills_are_our_painted_ones_and_say_what_their_people_do():
-    """31 Dec 2026 (his 1691, 1740): the machine is proved with the one look, flow.jpg; the old children's-book pictures are gone."""
+    """31 Dec 2026 (his 1691, 1740): the machine is proved with our own painting; the old children's-book pictures are gone. 2 Jan 2027 (the movement): the look's own flow.jpg is a new painting, the proof keeps the one its three sentences tell of."""
     names, words = zip(*FM.PROOF_STILLS)
-    assert names == ("data/story/style/flow.jpg",) * 3 and len(set(words)) == 3, names
+    assert names == ("data/story/style/flow_until_2jan_0930.jpg",) * 3 and len(set(words)) == 3, names
     assert "long braid" in words[0] and "long dark coat" in words[0] and "red scarf" in words[1] and "long dark coat" in words[2] and not any(w in t for t in words for w in ("soldier", "now blows", "bearded", "tornado", "underpass", "the car"))      # 2 Jan 2027: the new style picture; in its upright middle stand the woman at the rope and the man with the scarf
 
 
@@ -130,7 +130,7 @@ def test_the_felt_proof_orders_drawings_of_our_own_painted_man(monkeypatch, tmp_
         return out
     monkeypatch.setattr(FM, "takes", takes); monkeypatch.chdir(tmp_path); FM.proof_felt(); said = " ".join(j["words"] for j in asked).lower(); refs = [r for j in asked for r in j.get("refs") or []]
     assert len(asked) == 5 and "photograph" not in said and "realistic" not in said, said
-    assert not any("stills_bases" in r for r in refs) and _data("data/story/style/flow.jpg") in refs, refs
+    assert not any("stills_bases" in r for r in refs) and _data("data/story/style/flow_until_2jan_0930.jpg") in refs, refs
 
 
 # ------------------------------------------------------------------ C: January's figure holds after the join (K30_LIST C)
