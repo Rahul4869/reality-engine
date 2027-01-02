@@ -254,7 +254,9 @@ def no_youtube(row):
 
 def turns_of(lid, p):
     """The turns cell of a piece's row: its film and scene, an ordered follow-up, and Job 88's mark when it goes to Instagram and Facebook only."""
-    return f"story_scene_of={lid};story_scene={p['scene']}" + (f";follow_up={p['follow_up']}" if p.get("follow_up") else "") + (f";{NO_YT}" if p.get("yt") is False else "")
+    from whatifs import breakout as BR
+    raw = f"story_scene_of={lid};story_scene={p['scene']}" + (f";follow_up={p['follow_up']}" if p.get("follow_up") else "") + (f";{NO_YT}" if p.get("yt") is False else "")
+    return BR.turns_with_open_kind(raw, p.get("open_kind") or (p.get("about") or {}).get("open_kind") or "")
 
 def with_yt(picked, good_n=0):
     """Job 88: the picks in the look's order (best first) with "yt": the best YT_PIECES of the film (counting the good_n made already) go to YouTube too; those first."""
@@ -1006,7 +1008,8 @@ def scene_about(script, voice, c):
     except Exception: at = {}
     tail = round(float(c["t1"]) - at[j][1], 3) if j in at and c.get("t1") is not None else 0.0
     sec = round(float(c.get("seconds") or 0), 2); hook = str(c.get("hook") or "")
-    return {"opens": "consequence" if trouble else "deed" if deed else "talk",
+    from whatifs import breakout as BR
+    return {"opens": "consequence" if trouble else "deed" if deed else "talk", "open_kind": BR.open_kind(dict(first, deed=bool(deed)), first),
             "first_tone": str(first.get("tone") or "").strip().lower(), "seconds": sec,
             "length": "short" if sec <= TURN_MAX_S else "long", "people": len(people),
             "place": pl[0] if pl else "", "places": pl, "ends": ends, "hook": hook, "hook_words": hook.split(),
@@ -1278,6 +1281,8 @@ def look_pick(script, voice, cands, lid, limit=2, ask=None, long_title="", film=
         seen = _seen(script, c)
         items.append(f"[{idx}] places={','.join(c.get('places') or [])} sec={c['seconds']}s: {excerpt[:1400]}" + (f" SEEN: {seen[:900]}" if seen else ""))
     prompt = f"Long film title: {long_title or 'untitled'}\nPick up to {limit} scenes:\n" + "\n".join(items) + MEND.TELL
+    from whatifs import breakout as BR
+    if open_note := BR.opening_line(): prompt += "\n" + open_note
     from whatifs import tellkind as TK
     system = DIR.head(TK.at_head(LOOK_SYS, script.get("paper"), be=True))
     try: need = CW.most(LOOK_ROLE, system, prompt, LOOK_TOKENS)

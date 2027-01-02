@@ -879,8 +879,10 @@ def _finish(st, p, now, script, v, wd, out, silent, said, total, made, eye, firs
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{SC.cover_second(silent, v['seconds'], wd):.3f}", "-i", silent, "-frames:v", "1", shot], check=True, timeout=300)
     cov = SC.cover(shot, story["hook"], os.path.join(wd, "cover.jpg"))
     title = SC._fit60(story["title"]) or "A story of its own"
+    from whatifs import breakout as BR
+    ok_ = BR.open_kind((script.get("lines") or [{}])[0], said[0]["text"] if said else "")
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": title, "format": STR.FORM, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "", "premise": str(story.get("power") or "")[:300], "hook": "story",
-           "script": text, "sec": round(total, 2), "slate": f"{ST.MARK}{ep}", "turns": f"{MARK}={ep}" + _tease_turns(p),
+           "script": text, "sec": round(total, 2), "slate": f"{ST.MARK}{ep}", "turns": BR.turns_with_open_kind(f"{MARK}={ep}" + _tease_turns(p), ok_),
            "line_map": json.dumps([[round(u["start"], 2), round(u["end"], 2), u["line"], "", False, u["text"][:40]] for u in said], separators=(",", ":"))}
     g = STR.gate(ep, "short", [("story_script", "; ".join(story_faults(story, _films_told())), "a story of its own, written for a phone", "a whole story of its own, never a cut of a film")])
     bad, found = STR.seen({"path": out}, text, ep)
