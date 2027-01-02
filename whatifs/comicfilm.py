@@ -1624,13 +1624,13 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None, room=None):
     """Every line spoken by the story road's voices, a piece at a time (pieces), each piece kept at once (voice<k>) and asked for at the money stop; then joined (as setfilm.speak): {"seconds", "units", "clock"}
     and voice.wav. The clock: {"words": [{"w","t0","t1"}], "lines": [{"first","last","who"}]}. A silent line is bought from nobody: so many seconds of silence, and one wordless entry of its own in the clock."""
     import numpy as np, soundfile as sf
-    from whatifs import looks as LK, steward as STW, storyvoice as SV, voice as V
+    from whatifs import looks as LK, steward as STW, storymix as MX, storyvoice as SV, voice as V
     _one_model(p, lines, wd)
     if not os.path.exists(os.path.join(wd, "voice0.json")): p["hero_new"] = 1; p["ear_due"] = 1; p["uneven"] = int(BR.uneven())      # a film with paid voices from before the ear keeps them unheard; one film, one reading: the pieces already paid and the rest
     breath = None
     if os.path.exists(os.path.join(wd, "voice0.json")):      # the pieces already paid stay as they were cut
         with open(os.path.join(wd, "voice0.json"), encoding="utf-8") as f: breath = bool(json.load(f).get("breath"))
-    swag = BR.nature(p, paper); told = paper; paper = paper if p.get("hero_new") else None
+    swag = BR.nature(p, paper); told = paper; hum = MX.voice(paper); paper = paper if p.get("hero_new") else None
     from whatifs import flagged as FG
     was_ = FG.as_cut(p, lines); runs = pieces(was_) if breath is None else pieces(was_, breath); cast = _cast(lines, people, paper); units, waves, at, rate, zero = [], [], 0.0, 0, {}; words = lambda k: sum(len(lines[i]["say"].split()) for r in runs[k:] for i in r) / ST.WPS
     def piece_words(k): return sum(len(lines[i]["say"].split()) for i in runs[k]) / ST.WPS
@@ -1646,7 +1646,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None, room=None):
     lead = at
     before = ()
     for k, run in enumerate(runs):
-        if k and p.get("uneven"): before = SV.last_marks(dict(_story([dict(lines[i], cut=True) if i + 1 in quiet else lines[i] for i in runs[k - 1]], people, cast, paper), power=swag, uneven=True, first=k == 1, before=before))
+        if k and p.get("uneven"): before = SV.last_marks(dict(_story([dict(lines[i], cut=True) if i + 1 in quiet else lines[i] for i in runs[k - 1]], people, cast, paper), power=swag, uneven=True, first=k == 1, before=before, **hum))
         js, wav = (os.path.join(wd, f"voice{k}.{e}") for e in ("json", "wav"))
         if not os.path.exists(js):
             SF._clock(MINUTES["voice"])
@@ -1658,7 +1658,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None, room=None):
             try:
                 from whatifs import eleven as EL
                 with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else LK.voice_pinned(p["voice_model"])):
-                    told_ = _story([dict(lines[i], cut=True) if i + 1 in quiet else lines[i] for i in run], people, cast, paper, p.get("lift"), p.get("kid")); say = lambda to: SV.speak(dict(told_, power=swag, uneven=bool(p.get("uneven")), first=k == 0, before=before, room=room or (lambda n: _fits(p, n + voice_inr(words(k), (p.get("flags") or {}).get("cheap")), "voice"))), p["id"], os.path.join(wd, to))
+                    told_ = _story([dict(lines[i], cut=True) if i + 1 in quiet else lines[i] for i in run], people, cast, paper, p.get("lift"), p.get("kid")); say = lambda to: SV.speak(dict(told_, power=swag, **hum, uneven=bool(p.get("uneven")), first=k == 0, before=before, room=room or (lambda n: _fits(p, n + voice_inr(words(k), (p.get("flags") or {}).get("cheap")), "voice"))), p["id"], os.path.join(wd, to))
                     v = say(f"voice_{k}")
                     if any(not n.startswith(EL.KID_NOTE) for n in v["timeline"].get("eleven_notes") or []): v = _voiced_again(v, lambda: say(f"voice_{k}_again"), len(run))
                 if not _voiced_piece(v["timeline"]["units"], len(run)):
@@ -1717,7 +1717,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None, room=None):
     if VE.on() and p.get("ear_due") and p.get("step") == "voice" and not p.get("voice_ear"):      # heard once, before a picture is paid; a passage that is spoken again changes its piece, and the joining costs nothing
         def anew(ids, tones, to):
             with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else LK.voice_pinned(p["voice_model"])):
-                return SV.speak(dict(_story([dict(lines[i], **({"cut": True} if i + 1 in quiet else {}), **({"tone": tones[i]} if i in tones else {})) for i in ids], people, cast, paper), power=swag, uneven=bool(p.get("uneven")), first=0 in ids, as_is=True), p["id"], os.path.join(wd, to), anew=1)
+                return SV.speak(dict(_story([dict(lines[i], **({"cut": True} if i + 1 in quiet else {}), **({"tone": tones[i]} if i in tones else {})) for i in ids], people, cast, paper), power=swag, **hum, uneven=bool(p.get("uneven")), first=0 in ids, as_is=True), p["id"], os.path.join(wd, to), anew=1)
         if VE.mend(p, lines, units, wd, anew, people): return speak(p, lines, wd, people, now, told)
     clock = clock_of(units); tell_pace(p, lines, clock)
     if S("ONE_VOICE_ON", bool): _name_far_voices(wave, units, lines, rate or 48000, p["id"])
@@ -2605,13 +2605,13 @@ def _more_titles(p, script, wd):
     try:
         if "more_titles" in p: return list(p["more_titles"])
         if not S("MORE_TITLES_ON", bool) or p.get("titles_asked") or not PF.is_painted(script): return []
-        from whatifs import clickrules as CK, comicidea as CI, comicwrite as CW, decided as DEC, governor as G
+        from whatifs import clickrules as CK, comicidea as CI, comicwrite as CW, decided as DEC, governor as G, storymix as MX
         most = CI.MORE_TITLES_CEILING_INR
         if not _optional(p, "two more titles", most, "check") or not G.extras_allowed(most, kind="film", ref=p["id"])[0]: return []
         p["titles_asked"] = True; _keep(p)      # said first: a job killed in the call never pays it twice
         paper = script.get("paper") or {}; told = paper.get("telling") or " ".join(str(l.get("say") or "") for l in script.get("lines") or [])
         got = CI.more_titles(p["title"], told, _cover_said(p, script, wd), CW._door, bill=paper.get("bill") or (paper.get("gives_up") or {}).get("what") or "",
-                             taken=[r.get("title") for r in store().rows("Specials")], episode=p["id"])
+                             taken=[r.get("title") for r in store().rows("Specials")], episode=p["id"], **({"mix": mx} if (mx := MX.front(paper)) else {}))
         if (p.get("plan") or {}).get("goes_on"):
             from whatifs import longlearn as LL
             got = [LL._part2_title(t) for t in got]      # every title of a Part 2 says so
@@ -2881,6 +2881,7 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed
     try:
         hk = (w.get("paper") or {}).get("hero_kind") if isinstance(w, dict) and isinstance(w.get("paper"), dict) else None
         if isinstance(hk, dict): p["hero_kind"] = dict(hk)
+        if isinstance(mx := (w.get("paper") or {}).get("mix"), dict): p["mix"] = dict(mx)      # what the next stories' writer is shown (storymix.said)
         from whatifs import telling as TL
         if began := TL.opened(w.get("lines") or []): p["opened"] = began      # the next films may not begin like this one
     except Exception: pass

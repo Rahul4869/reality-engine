@@ -245,7 +245,7 @@ def paper(telling, spine, purse, ask, book):
         if MA.on(): step = CW._prompt(MA.book("VOICE"), step)
     except Exception: pass
     if kind := TK.note(spine) or TK.one(spine): step = CW._prompt(kind, step)
-    prompt = CW._prompt("THE SPINE\n" + json.dumps({k: v for k, v in spine.items() if k != "telling"}), "THE LINES\n" + numbered(lines))
+    prompt = CW._prompt("THE SPINE\n" + json.dumps({k: v for k, v in spine.items() if k not in ("telling", "reels")}), "THE LINES\n" + numbered(lines))
     try: got = book.get("look", purse, lambda: CW.ask_read(purse, ask, "look", CW._system(step, power=CW._power_film(spine)), prompt, read_look(lines)))
     except CW.Held as e:
         if not CW._unread(e): raise

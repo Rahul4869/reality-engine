@@ -144,7 +144,8 @@ def note(d):
     if not k: return ""
     lines = blocks().get(k) or f"{ANY}\n{_own_said(k)}"      # a kind of its own has no viewer of its own: the channel's
     if own := viewer(d).removeprefix("THE VIEWER YOU ARE. "): lines = lines.replace(own, f"{own} {MOST_OFTEN}", 1)
-    return f"THIS FILM'S KIND: {k}. Everything serves its one viewer.\n{lines}"
+    from whatifs import storymix as MX
+    return f"THIS FILM'S KIND: {k}. Everything serves its one viewer.\n{lines}" + (f"\n{mx}" if (mx := MX.note(d)) else "")
 
 def viewer(d):
     """Who reads or judges this film: its own viewer; "" without a kind."""
@@ -233,7 +234,8 @@ def line(d, word):
 
 def craft(d, word):
     """What one craft's own question gets of the kind, as keywords: {} without one."""
-    said = line(d, word); return {"kind": f" This is a film of the kind {of(d)}; its {word}: {said}"} if said else {}
+    from whatifs import storymix as MX
+    said = line(d, word); return {"kind": f" This is a film of the kind {of(d)}; its {word}: {said}" + (f" And {mx}." if (mx := MX.feeling(d)) else "")} if said else {}
 
 MOOD = {"POWER": "EPIC", "WISH": "PLAYFUL", "DANGER": "EPIC", "LOVE": "TENDER", "MYSTERY": "MYSTERY", "NATURE": "EPIC", "ESCAPE": "MYSTERY", "DETECTIVE": "MYSTERY", "TIME": "MYSTERY", "MIND": "MYSTERY", "THRONE": "EPIC", "RISE": "PLAYFUL", "UNCANNY": "MYSTERY"}      # the music a kind leans to where a part's own faces and deeds leave it nearly open (score.py)
 
@@ -285,7 +287,8 @@ def eye(names=(), each=True):
 def on_sheets(sheets, paper):
     """Every painter's sheet of a film of a kind carries the kind's light, and of a love story whom the eye must see as grown-ups. A film without a kind: as it was."""
     from whatifs import flowplan as FP
-    light = line(paper, "LIGHT")
+    from whatifs import storymix as MX
+    light = line(paper, "LIGHT"); mx = MX.feeling(paper); light = f"{light.rstrip(' .')}. And {mx}." if light and mx else light
     for s in sheets or []:
         if not isinstance(s, dict) or not of(paper): continue
         if light: s["film_light"] = " ".join(x for x in (light, HARD.get(of(paper))) if x)
