@@ -1,0 +1,44 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "node kit3d/draw.mjs out=w scene=scene_cc0 w=480 h=480 procs=3 shadow=1024 limit=900 at=0,15,30,45,60,74,360,373,385,398,410,423,720,728,736,744,752,759,1080,1085,1090,1095,1099,1104,1440,1448,1456,1464,1472,1479,1800,1836,1851,1866,1881,1931,2160,2181,2196,2211,2226,2261,2520,2535,2549,2564,2579,2593,2880,2903,2925,2948,2971,2993,3240,3245,3250,3255,3260,3264 ; mkdir -p out; python -c \"import base64;exec(base64.b64decode('aW1wb3J0IHN1YnByb2Nlc3MsY3YyCkc9eydtZW5kJzogWyd5ZXMnLCAnbm8nLCAnY29uc3VtZScsICdjaG9wJywgJ3Rocm93J10sICdtZW5kMic6IFsnY2FycnknLCAnY3JvdWNoX3dhbGsnLCAnY3JvdWNoX3dhaXQnLCAnd2F0ZXInLCAna25vY2tlZF9iYWNrJ119ClA9eyd5ZXMnOiBbMCwgMTUsIDMwLCA0NSwgNjAsIDc0XSwgJ25vJzogWzM2MCwgMzczLCAzODUsIDM5OCwgNDEwLCA0MjNdLCAnY29uc3VtZSc6IFs3MjAsIDcyOCwgNzM2LCA3NDQsIDc1MiwgNzU5XSwgJ2Nob3AnOiBbMTA4MCwgMTA4NSwgMTA5MCwgMTA5NSwgMTA5OSwgMTEwNF0sICd0aHJvdyc6IFsxNDQwLCAxNDQ4LCAxNDU2LCAxNDY0LCAxNDcyLCAxNDc5XSwgJ2NhcnJ5JzogWzE4MDAsIDE4MzYsIDE4NTEsIDE4NjYsIDE4ODEsIDE5MzFdLCAnY3JvdWNoX3dhbGsnOiBbMjE2MCwgMjE4MSwgMjE5NiwgMjIxMSwgMjIyNiwgMjI2MV0sICdjcm91Y2hfd2FpdCc6IFsyNTIwLCAyNTM1LCAyNTQ5LCAyNTY0LCAyNTc5LCAyNTkzXSwgJ3dhdGVyJzogWzI4ODAsIDI5MDMsIDI5MjUsIDI5NDgsIDI5NzEsIDI5OTNdLCAna25vY2tlZF9iYWNrJzogWzMyNDAsIDMyNDUsIDMyNTAsIDMyNTUsIDMyNjAsIDMyNjRdfQpmb3IgZyxtcyBpbiBHLml0ZW1zKCk6CiAgICBvPSdvdXQvc2hlZXRfJXMuanBnJyVnCiAgICBzdWJwcm9jZXNzLnJ1bihbJ3B5dGhvbicsJ2tpdDNkL3NoZWV0LnB5JyxvLCc2JywnMzIwJywqWyd3L2YlMDVkLmpwZyclbiBmb3IgbSBpbiBtcyBmb3IgbiBpbiBQW21dXV0sY2hlY2s9VHJ1ZSkKICAgIGltPWN2Mi5pbXJlYWQobykKICAgIGZvciBpLG0gaW4gZW51bWVyYXRlKG1zKTogY3YyLnB1dFRleHQoaW0sbSwoNiwzMjAqaSszMTQpLDAsMC44LCgwLDAsMTkwKSwyLGN2Mi5MSU5FX0FBKQogICAgY3YyLmltd3JpdGUobyxpbSxbY3YyLklNV1JJVEVfSlBFR19RVUFMSVRZLDg4XSkK'))\""
+          - "node kit3d/draw.mjs out=w scene=scene_cc0 w=480 h=480 procs=3 shadow=1024 limit=1200 at=3600,3602,3604,3606,3608,3610,3612,3614,3616,3618,3620,3622,3624,3626,3628,3630,3632,3634,3636,3638,3640,3642,3644,3646,3648,3650,3652,3654,3656,3658,3660,3662,3664,3666,3668,3670,3672,3674,3676,3678,3680,3682,3684,3686,3688,3690,3692,3694,3696,3698,3700,3702,3704,3706,3708,3710,3712,3714,3716,3718,3720,3722,3724,3726,3728,3730,3732,3734,3736,3738,3740,3742,3744,3746,3748,3750,3752,3754,3756,3758,3760,3762,3764,3766,3768,3770,3772,3774,3776,3778,3780,3782,3784,3786,3788,3790,3792,3794,3796,3798,3800,3802,3804,3806,3808,3810,3812,3814,3816,3818,3820,3822,3824,3826,3828,3830,3832,3834,3836,3838,3840,3842,3844,3846,3848,3850,3852,3854,3856,3858,3860,3862,3864,3866,3868,3870,3872,3874,3876,3878,3880,3882,3884,3886,3888,3890,3892,3894,3896,3898,3900,3902,3904,3906,3908,3910,3912,3914,3916,3918,3920,3922,3924,3926,3928,3930,3932,3934,3936,3938,3940,3942,3944,3946,3948,3950,3952,3954,3956,3958,3960,3962,3964,3966,3968,3970,3972,3974,3976,3978,3980,3982,3984,3986,3988,3990,3992,3994,3996,3998,4000,4002,4004,4006,4008,4010,4012,4014,4016,4018,4020,4022,4024,4026,4028,4030,4032,4034,4036,4038,4040,4042,4044,4046,4048,4050,4052,4054,4056,4058,4060,4062,4064,4066,4068,4070,4072,4074,4076,4078,4080,4082,4084,4086,4088,4090,4092,4094,4096,4098,4100,4102,4104,4106,4108,4110,4112,4114,4116,4118,4120,4122,4124,4126,4128,4130,4132,4134,4136,4138,4140,4142,4144,4146,4148,4150,4152,4154,4156,4158,4160,4162,4164,4166,4168,4170,4172,4174,4176,4178,4180,4182,4184,4186,4188,4190,4192,4194,4196,4198 ; mkdir -p out; ffmpeg -y -r 15 -pattern_type glob -i 'w/f*.jpg' -c:v libx264 -pix_fmt yuv420p -crf 22 out/film_cc0.mp4 ; python kit3d/sheet.py out/film_sheet.jpg 8 240 w/f03600.jpg w/f03616.jpg w/f03632.jpg w/f03648.jpg w/f03664.jpg w/f03680.jpg w/f03696.jpg w/f03712.jpg w/f03728.jpg w/f03744.jpg w/f03760.jpg w/f03776.jpg w/f03792.jpg w/f03808.jpg w/f03824.jpg w/f03840.jpg w/f03856.jpg w/f03872.jpg w/f03888.jpg w/f03904.jpg w/f03920.jpg w/f03936.jpg w/f03952.jpg w/f03968.jpg w/f03984.jpg w/f04000.jpg w/f04016.jpg w/f04032.jpg w/f04048.jpg w/f04064.jpg w/f04080.jpg w/f04096.jpg w/f04112.jpg w/f04128.jpg w/f04144.jpg w/f04160.jpg w/f04176.jpg w/f04192.jpg"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
