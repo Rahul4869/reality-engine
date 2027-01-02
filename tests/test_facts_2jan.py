@@ -180,3 +180,12 @@ def test_the_wonder_is_three_times_the_same_framing_and_he_rises():
     w = lambda *shows: {"name": "the wonder", "shows": list(shows)}
     made = film_of({"facts": STREET, "cam": "from the front", "view": "wide, low", "at": {"Jack": at("middle", "lying")}, "first": "Jack lies there.", "event": w("happens")}, {"who": [], "first": "The empty snow.", "cam": "from above", "event": w("empty")}, {"cam": "from the left side", "view": "whole", "at": {"Jack": at("middle", "standing")}, "first": "Jack is there again.", "event": w("impossible")})
     got = F.settled(made, [], {})["scenes"]; assert {s["cam"] for s in got} == {"from the front"} and {s["view"] for s in got} == {got[0]["view"]} and any("rising into view" in x for x in got[2]["as_told"])
+
+
+def test_a_thing_the_story_lives_by_is_painted_as_that_thing_and_the_square_as_wide_as_it_is_told(monkeypatch):
+    monkeypatch.setattr(FP, "said", lambda s, rows, clock: [(w, 0) for w in s["says"].split()])
+    wrong = {**{k: v for k, v in STREET.items() if "kerb" not in v}, "is": "a narrow street behind a stone wall", "size": "", "near": "a stone wall"}; told = ("Behind the kerb he waits . A hundred yards from kerb to kerb", "He steps off the kerb", "He sits on the curb")
+    made = film_of(*({"facts": wrong if not k else None, "first": "Jack crouches behind the stone wall.", "at": {"Jack": at("middle", "kneeling")} if not k else None, "says": t} for k, t in enumerate(told)))
+    got = F.findings(made, [], {}); assert any(k == "thing" and "no wall" in t and "kerb" in t for _n, k, t in got) and any(k == "size" and "narrow" in t for _n, k, t in got)
+    f = F.settled(made, [], {})["scenes"][0]["facts"]; assert "painted as a kerb; there is no wall" in F.place_words(f)
+    good = film_of({"facts": {**STREET, "is": "a huge square of ice", "size": "a hundred yards from kerb to kerb", "near": "the kerb with a high ridge of snow"}, "first": "Jack kneels behind the kerb.", "at": {"Jack": at("middle", "kneeling")}, "says": told[0]}); assert not [k for _n, k, _t in F.findings(good, [], {}) if k in ("thing", "size")]

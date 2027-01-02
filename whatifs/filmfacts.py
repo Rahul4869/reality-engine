@@ -319,6 +319,36 @@ def marks(scenes):
     return scenes
 
 
+COVERS = ("kerb", "wall", "fence", "hedge", "barricade", "railing", "sandbags", "ditch", "trench", "counter", "parapet"); OF_PLACE = (*COVERS, "bridge", "ladder", "staircase", "balcony", "pier", "well", "gate", "altar", "tower", "cliff", "chimney", "fountain", "lighthouse", "crane", "scaffold", "elevator", "platform")
+NAMES = re.compile(r"\b(?:" + "|".join(OF_PLACE) + r"|curb|curbstone|kerbstone|stairs|lift)s?\b", re.I); ONE_NAME = {"curb": "kerb", "curbstone": "kerb", "kerbstone": "kerb", "stair": "staircase", "lift": "elevator", "sandbag": "sandbags"}
+
+
+def _names(text):
+    """The things of a place that a text names, each by one name."""
+    out = []
+    for m in NAMES.finditer(str(text or "")): w = m[0].lower(); w = w if w in OF_PLACE else ONE_NAME.get(w, ONE_NAME.get(w.rstrip("s"), w.rstrip("s"))); out.append(w)
+    return out
+
+
+def things(scenes, words, P):
+    """A thing of the place that the story lives by is painted as that thing, never as another one that does the same job: [(scene, "thing", sentence)], and {place: its things}."""
+    said, out = {}, []; first = {}
+    for s in scenes:
+        first.setdefault(here(s), s)
+        for w in _names(words[s["n"]]): said.setdefault(here(s), []).append(w)
+    need = {k: [w for w in dict.fromkeys(q) if q.count(w) > 1 or w in COVERS] for k, q in said.items()}
+    for k, ws in need.items():
+        have = _names(" ".join(str(v) for v in (P.get(k) or {}).values())); own = [w for s in scenes if here(s) == k for w in _names(_shown(s))]
+        for w in ws:
+            if w in have: continue
+            other = next((x for x in [*have, *own] if w in COVERS and x in COVERS and x not in said[k]), ""); out.append((first[k]["n"], "thing", f"the story has a {w} in this place ({said[k].count(w)} times), and " + (f"the picture makes a {other} of it: no {other} in its place, the {w} itself, as high and as near as the story needs it" if other else "the facts of the place do not name it") + f"; write where the {w} is"))
+    for s in scenes:
+        mine = [w for w in _names(words[s["n"]]) if w in need.get(here(s), [])]; seen = _names(_shown(s))
+        for w in dict.fromkeys(mine):
+            if w not in seen and s.get("cam") != "near" and (other := next((x for x in seen if x in COVERS and x not in said[here(s)]), "")) and not any(q[0] == s["n"] for q in out): out.append((s["n"], "thing", f"the voice says {w}, the picture makes a {other} of it: paint the {w}, no {other}"))
+    return out, need
+
+
 def findings(made, rows, clock):
     """All that does not fit together in the whole film, in one list: [(scene, kind, sentence)]."""
     from whatifs import flowplan as FP
@@ -330,7 +360,7 @@ def findings(made, rows, clock):
         out += against(s, P.get(k) or {}, words[s["n"]], hour.get(k, ""), people, floor.get(k, "")) + posed(s, people) + aimed(s, people)
         if f := [m[0] for m in FLOOR.finditer(words[s["n"]])]: floor[k] = " ".join([floor.get(k, ""), *f])
         before = (k, hour.get(k, ""))
-    out += events(scenes, words); marks(scenes)
+    out += events(scenes, words); marks(scenes); out += things(scenes, words, P)[0]
     seen = set(); return [x for x in sorted(out, key=lambda x: x[0]) if not (x in seen or seen.add(x))][:MOST]
 
 
@@ -387,6 +417,8 @@ def settled(made, rows, clock, log=None):
     lacks = {}
     for n, kind, text in left:
         if kind == "force": lacks.setdefault(n, []).append("whoever is hit is thrown away from it, pain in the face, a dark red patch on the cloth where it struck")
+        if kind == "thing" and (w := re.search(r"\b(?:has a|says) (\w+)", text)) and (f := next((q for q in made["scenes"] if here(q) == here(s) and q.get("facts")), None)):      # every picture of the place has it, whatever the words call it
+            no = re.search(r"makes a (\w+) of it", text); f["facts"]["named"] = ". ".join(dict.fromkeys(x for x in (f["facts"].get("named"), f"In this place there is a {w[1]}, painted as a {w[1]}" + (f"; there is no {no[1]} where the {w[1]} is" if no else "")) if x)); lacks.setdefault(n, []).append(f"the {w[1]} itself is painted" + (f", wherever these words say {no[1]}" if no else ""))
         if kind == "cause": lacks.setdefault(n, []).append("what strikes is in the picture too: who or what it comes from, at the edge, this very moment")
         if kind == "again": lacks.setdefault(n, []).append("it has happened here many times before: its old traces lie in the same spots")
         if kind == "event" and "reaction" in text: lacks.setdefault(n, []).append("everybody in the picture reacts to it: eyes wide, drawn back, mouth open")
@@ -419,7 +451,7 @@ def settled(made, rows, clock, log=None):
 def place_words(f, hour=""):
     """The facts of a place in the same words in every order."""
     hour = hour or f.get("hour") or ""; edge = "; ".join(f"{n}: {f[k]}" for k, n in (("left", "left edge"), ("right", "right edge"), ("far", "far end"), ("near", "nearest to us")) if f.get(k))
-    return ". ".join(x for x in (f.get("is"), f"Size: {f['size']}" if f.get("size") else "", f"As seen from the front: {edge}" if edge else "", f.get("floor"), f"Ground: {f['ground']}" if f.get("ground") else "", f"Weather: {f['weather']}" if f.get("weather") else "", f"Time: {hour}, {LIT[hour]}" if hour else "", f"Light from {f['light']}" if f.get("light") else "") if x) + "."
+    return ". ".join(x for x in (f.get("is"), f.get("named"), f"Size: {f['size']}" if f.get("size") else "", f"As seen from the front: {edge}" if edge else "", f.get("floor"), f"Ground: {f['ground']}" if f.get("ground") else "", f"Weather: {f['weather']}" if f.get("weather") else "", f"Time: {hour}, {LIT[hour]}" if hour else "", f"Light from {f['light']}" if f.get("light") else "") if x) + "."
 
 
 def shot_words(s, people, away=()):
