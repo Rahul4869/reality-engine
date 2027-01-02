@@ -174,6 +174,7 @@ HE_IS_IN_IT = {      # 30 Dec 2026 (his 1697, 1698), from 140 rated films: what 
     "he_viewer": "Did you ever see yourself in it? From which second? Where did it become somebody else's story?"}
 LINES = {**GROWN_UP, **HE_IS_IN_IT}
 STEPS = {      # every step of the painted road that asks a model by name (comicwrite's and comicidea's purses) and the crafts it works for; a step that is not here is a step without its viewer, and a test turns red
+    "kit_paper": ("pictures", "movement", "he_picture"), "kit_paper_mend": ("pictures", "movement"),      # the 3D kit's director (2 Jan 2027): without a line here it was sent the story writer's words
     "wish": (), "ideas": ("idea", "he_idea"), "judge": ("judge",), "titles": ("title",), "more_titles": ("title",), "promise": ("idea",), "promise_pick": ("judge",), "telling": ("story", "he_story", "narrator"), "telling_kind": (), "telling_reader": ("judge",), "telling_mend": ("story",), "openings": ("story", "he_story", "narrator"), "openings_pick": ("judge",),
     "spine": ("idea", "he_story"), "guess": (), "strangers": ("judge",), "choose": ("judge",), "mend": ("story",), "words": ("pictures",), "look": ("pictures",), "weak": ("story",), "readers": ("judge",), "bored": ("story",), "thumb_check": ("judge",), "laws": ("story",),
     "retell_a": (), "retell_b": (), "retell_c": (), "retell_judge": (), "retell_judge2": (), "retell_mend": ("story",), "retell_mend2": ("story",), "shots": ("pictures", "movement"), "reshoot": ("pictures", "movement"), "moments": ("pictures", "movement"),

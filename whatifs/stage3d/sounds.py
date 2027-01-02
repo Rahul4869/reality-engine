@@ -582,13 +582,15 @@ def expand(cues):
             d = SAME.get(d, d)
             if d in SOUNDS:
                 rows += SOUNDS[d]
+            elif c.get('own'):                                 # a deed that was ordered as data says itself what is heard
+                rows += [(float(a), {'steel': 'steel_hit', 'knee': 'body_soft', 'strain': 'gasp'}.get(n, n), 1) for n, a in c['own'] if isinstance(a, (int, float))]
             else:
                 dumb.add(d)
         ln = c.get('len') or 0
         for r in rows:
             at, name, k, more = (list(r) + [{}])[:4] if len(r) > 2 else (r[0], r[1], 1, {})
             k *= c.get('strength', 1)
-            base = dict(name=name, k=k, place=c.get('place', 'street'), pan=c.get('pan', 0), dist=c.get('dist', 3))
+            base = dict(name=name, k=k, floor=c.get('floor'), place=c.get('place', 'street'), pan=c.get('pan', 0), dist=c.get('dist', 3))
             if 'each' in more:
                 e, q = more['each'] * c.get('pace', 1), at
                 while q < max(ln - .05, at + .01):
@@ -662,7 +664,7 @@ def film(cues, stretches, seconds, seed=5):
             name = 'crack_far'                                 # the ear is where the camera is
         if name == 'steel_slide' and where(c['t']) == 'boat':
             name = 'steel_slide_in'
-        if name == 'step' and c['place'] in ('window', 'scope'):
+        if name == 'step' and (c['place'] in ('window', 'scope') or (c.get('floor') or 'snow') != 'snow'):
             name = 'step_board'
         if name not in MAKE:
             dumb.append('sound ' + name)

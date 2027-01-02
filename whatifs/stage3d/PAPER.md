@@ -1,5 +1,5 @@
-# THE PAPER: a scene or a whole film as plain JSON (version 1, 2 Jan 11:34 IST)
-One file. Every name comes from `lists.json` (places and their spots, deeds, faces, camera words, things, looks). A name that is not there does not exist. `check.py PAPER WORDS` says in plain words what is wrong before anything is drawn.
+# THE PAPER: a scene or a whole film as plain JSON
+One file. Every name comes from `lists.json` (places and their spots, deeds, faces, camera words, things, looks). A name that is not there does not exist.
 
 ## 1. The head, written once
 ```
@@ -11,7 +11,7 @@ One file. Every name comes from `lists.json` (places and their spots, deeds, fac
 ```
 `look` may be left out: the person then gets a grown-up look of his own, made from his name. `of` = the thing is in his hands.
 
-## 2. A shot (aim: 250 characters or less)
+## 2. A shot (aim: 250 characters or less; 20 to 32 shots a minute, a great moment stands 2.5 to 4.6 s)
 ```
 {"from":"The door opens","who":{"anna":{"at":"far_kerb","do":[["raise_head","+0.1"],["wave_stop","best"]],"look":"man","face":"fear"}},
  "cam":{"move":"push","on":"anna","size":["full","waist"],"side":"front_left"}}
@@ -21,9 +21,11 @@ One file. Every name comes from `lists.json` (places and their spots, deeds, fac
 | `from` | WHEN it begins: the first words spoken in it, as they stand in the text (one to four words, found AFTER the beginning of the shot before). `"down+0.6"` = 0.6 s after that word begins. `"+0.8"` = 0.8 s after the shot before began. A shot ends where the next begins; only the last needs `"to"`. |
 | `who` | who is SEEN. A person or a group. `{}` = there, goes on as he was. Who is not named is not in the picture, but goes on living: his deeds run over a cut. |
 | `at` | his spot. Needed the first time he appears and after a leap, else left out: he is where his last deed brought him. If the spot allows several stances, `"as":"stand"` says which; else the first of the spot's list. `at` = where he is at the cut, also when his run began before it. |
-| `do` | deeds in order: `[deed, start, target, speed]`. Start = words in this shot, or `"+0.3"` after its beginning, or `"-0.4"` (already going at the cut: cut on the move). Target = a spot, a person or a thing, `""` if none. Speed = `slow` `normal` `fast`, left out = normal. A deed of two people (`hand_over`) stands at the giver only. |
+| `do` | deeds in order: `[deed, start, target, speed]`. Start = words in this shot, or `"+0.3"` after its beginning, or `"-0.4"` (already going at the cut: cut on the move). Target = a spot, a person or a thing, `""` if none. Speed = `slow` `normal` `fast`, left out = normal. A deed starts only from its `from`: get him up or down first. A deed of two is written once, at the giver: never hand_taken, held_close, embraced, kissed, carried, kiss_near, receive, nor a second let_go. |
 | `look` | where eyes and head go: person, thing, spot, `camera`, `ahead`. Or several: `[["anna","+0.2"],["camera","me"]]`. Stays until changed. |
 | `face` | one of the faces. Stays until changed. Deeds bring their own face while they last. |
+| `says` | only where this person SAYS words of the story in the picture: the line itself, word for word ("says": "open the gate"), or a list of lines; their mouth moves on those words and is shut otherwise. `true` = every word of this shot. Never for words the narrator only tells about them. |
+| `scale`, `lift` | only when a person grows, shrinks or rises: `"scale": [from, to, "words"]` (1 = own size, 0.08 to 12), `"lift": [metres from, to, "words"]`. A thing in the head takes both too. The stances `float`, `hang`, `swim`, `fall` are for who is off the ground. |
 | `leap` | only if somebody is somewhere else than his last deed left him: `{"man":"wakes"}` (died, whole and clean again), `later`, `elsewhere`. Without it a jump is a mistake. |
 | `things` | what a thing does by itself: `{"boat":["slide","slowly","middle"]}` = [thing deed, start, target, words by which it must have ARRIVED]. The fourth is free: without it the thing takes its own natural time (a slide over the whole street: 12 to 27 s). |
 | `light` | `[["glint","gun","me"]]` = [light, on what, when]. The flash of a shot comes by itself. |
@@ -32,15 +34,37 @@ One file. Every name comes from `lists.json` (places and their spots, deeds, fac
 
 Sound, breath in the cold, snow, blood, flash, steps, blinking, depth of focus and shadow are never written: they follow from the deeds.
 **Camera.** `size` is what fills the height of the picture: eyes 0.5 m, face 0.8, bust 1.05, waist 1.5, full 2.8, group 3.9, wide 8, house 40. `side` is the side of HIM we see: front, front_left, left, back_left, back (over his back, we see what he sees), ... Moves: still, push (nearer), pull, track (goes along with him), wait (stands where his deed ends), rise, orbit, travel (`"on":["man","anna"]`, from one to the other).
+
+**Great moves** (rare, so that they stay great: at most 3 a minute, 10 s apart). Leave `cam` out and the player chooses.
+| the moment | move | write |
+|---|---|---|
+| a new place, wonder | dive | {"move":"dive","on":"man"} |
+| threat | loom | {"move":"loom","on":"him who threatens"} |
+| decision | round | {"move":"round","on":"man","size":"bust"} |
+| a blow lands | blow | {"move":"blow","on":"him who is hit"} |
+| loss, being left | reveal or leave | {"move":"reveal","on":"man"} |
+| something is realised | crash | {"move":"crash","on":"man","at":"+0.4"} |
+| a chase, going through a door | follow | {"move":"follow","on":"man","carry":true} |
+| tender, between two | rack | {"move":"rack","on":["man","her"]} |
+| a new face speaks up | whip | {"move":"whip","on":["man","her"],"at":"her name"} |
+| near things, depth | past | {"move":"past","on":"man"} |
+| silence, everything else | settle | {"move":"settle","on":"man"} |
+"carry": the camera is already moving at the cut (cut on the same movement). Every move stages itself for the phone picture.
+The camera never stands behind a wall, a thing or a body: it steps aside by itself. A shot whose person would stay hidden from every side is sent back.
+
 **Spots on things.** `"at":"boat.inside"`: he goes where the thing goes.
 
 **Things that come and go.** In the head: `"since":"words"`, `"until":"words"`: before and after them the thing is not in the picture. `"on":"man"` = he wears it. What passes from hand to hand (`take_off`, `grab`, `hand_over`, `set_down`, `give_push`) is followed by the player: who took it has it, `hand_over` gives what he has; the other needs no deed of his own.
 **Two who share one place.** `pull_in` and `shield` bring the other man with them; write the deed only for the one who acts, near to each other (1.6 m).
-**Several at the dumpster.** Everybody gets `push_boat` with nearly the same start (within a second): the first one moves it, the others keep to it. Then let the thing `slide` from the moment they let go.
 **Camera on a part or a thing:** `"on":"w5.hands"`, `man.leg`, `boat.edge`. **Move `scope`**: the eye at the rifle of the one who has one (`size` = how much is seen), the edge black and round.
+
+**Feelings.** On the face: `smile`, `joy`, `love`, `longing`, `shy`, `grief`, `tears`, `anger`, `shame`, `disgust`, `sly`, `relief`, `hope`, `doubt`, `tired`. Between two people: `take_hand`, `hold_close` (the embrace), `lean_kiss` (stops a breath before the kiss), `let_go`, `embrace` (arms round the other, from standing), `kiss` (the kiss itself); the partner gets the matching deed by itself.
+
+**What the film needs and the lists lack** rides in the head as plain data: `"grown": {"places": {}, "things": {}, "deeds": {}, "persons": {}}`, made by PIECES.md. `"climate": {"cold": false, "floor": "wood", "dress": "indoor"}` overrides what the place says (cold = breath shows).
 
 ## 3. What the checker refuses
 unknown name | words not in the text | two bodies on one spot | somebody elsewhere without a leap | nobody beginning or doing anything for more than 2 s (a look counts, a travelling camera counts) | a shot over 4.6 s | a deed that has not enough time before the cut and the next shot of him does not go on with it | a deed from a stance it cannot start from (he lies, and runs) | a target further than hands or feet reach | the same picture (subject, size, side) a third time within ten shots.
+Also refused: a key that is not named above; a look name that is not one of coat, coat2, jacket, legs, boots, skin, hair, eye, browC, scarf, tails, tailsAt, stub, age, fine, hat, hatC, roll, glove, belt, collar, hairO, face, bound; a camera on somebody who is not in "who"; fire, work_bolt or load by somebody who has no rifle in "things"; a deed or a look that begins after its shot has ended. Write spoken words exactly as they stand, with their hyphens.
 
 ## 4. How the director's order lists the names
 The order carries `python check.py --names PLACE`: one line for each deed (`scramble: from sit, kneel; 0.7 s; target a spot within 2.5 m; low and fast to a spot close by`), the spots of that place with who fits there, and the plain lists. About 5,000 characters. The writer gets only the names of ITS place, and only deeds that exist; a deed marked `to come` is shown only while the builders work.
