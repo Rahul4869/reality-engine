@@ -2015,7 +2015,7 @@ def _off_faces(box, heads, tops):
 
 def tail_to(script):
     """The second the film with its tail ends at, or 0.0: none."""
-    t = ((script or {}).get("painted") or {}).get("tail_to") if isinstance(script, dict) and isinstance((script or {}).get("painted"), dict) else None
+    of = next((script[k] for k in ("painted", "kit3d") if isinstance(script.get(k), dict)), {}) if isinstance(script, dict) else {}; t = of.get("tail_to")      # a film of the 3D kit lives on as a painted one (kit3d.lives_on)
     return float(t) if isinstance(t, (int, float)) and not isinstance(t, bool) else 0.0
 
 
