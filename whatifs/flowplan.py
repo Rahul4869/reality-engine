@@ -663,7 +663,7 @@ def _mended_words(scenes, mended, cast):
 def read(d, part, rows, clock, had=(), ask_again=False, spare=None, cast=()):
     """The director's answer for these scenes: ([people], [scene]). A scene without a painting or a deed is no answer: it is said by its number and asked once more. ask_again (the first answer to a
     question): a name two people share, or one in "who" that "people" does not know, is asked once more; else it is settled here, and whoever does not fit stands in the scene's words."""
-    from whatifs import acting as AC, facts as FA, paintplan as PP
+    from whatifs import acting as AC, filmfacts as FA, paintplan as PP
     if not isinstance(d, dict) or not isinstance(d.get("scenes"), list): raise ValueError('the answer has no "scenes"')
     paper_by = _named(cast); raw_ = [dict(x, child=True) if paper_by.get(_t(x.get("name")).casefold(), {}).get("child") else x for x in d.get("people") or [] if isinstance(x, dict)] if isinstance(d.get("people"), list) else []; stands = {_full(x): x for x in had}
     other = [x for x in raw_ if (y := stands.get(_t(x.get("name")).casefold())) and _elsewise(x, y)]; theirs = {}      # {the shared name: the new one's own}
@@ -782,7 +782,7 @@ def direct(rows, times, clock, money, ask, notes="", keep=None, power=False, lon
     """Every scene of the film: {"people", "scenes"}, asked in parts, each told who and what came before. What cannot be read twice raises (comicwrite.Held): the film waits (begin). scenes = the cut kept
     with the film: each part's answer is kept under it, so nothing that changes between two jobs asks a paid part again. had = the people of part 1, who stand from the first scene on.
     order = a film directed ahead of its turn: Claude's answers are ordered at half price and read at a later visit (comicfilm.flow_order; models.BatchLater passes up)."""
-    from whatifs import acting as AC, comicwrite as CW, facts as FA, models as M, paintplan as PP, scenedirector as SD
+    from whatifs import acting as AC, comicwrite as CW, filmfacts as FA, models as M, paintplan as PP, scenedirector as SD
     scenes = copy.deepcopy(scenes) if scenes else cut(rows, times, clock, long); people, done, look = [copy.deepcopy(x) for x in had], [], None; they = lambda: f"PEOPLE (they stand; name only somebody new)\n{json.dumps([{k: x[k] for k in x if k != 'full'} for x in people])}\n"
     if not scenes: raise ValueError("the voice has no seconds")
     system = DIRECTOR + "\n\n" + of_order(asked(power).replace(VIEW, FAVOURED % SIDES[turn % 6]), notes) + (f"\n{notes}" if notes else "") + (f"\n{FA.say()}\n{AC.say()}" if AC.on() else "") + "\nSOUNDS: " + ", ".join(PP.hit_names())
@@ -1001,7 +1001,7 @@ def scene_sheets(scenes, people, pre="flow_", tall=False, power=None, pages=None
     sheets stand before them, field_pre = the fields' own beginning where it is not the sheets'.
     second = (wide film pages alone) a SET of the scenes that have a second pose on purpose, both on one page; a left-over field then goes only to a scene our mover takes that stands beside none of them, and it is added to the set. None = as before."""
     from whatifs import paintpage as PG
-    from whatifs import facts as FA
+    from whatifs import filmfacts as FA
     by = {x["name"]: x for x in people}; out = []; todo = list(scenes); pages = pages or [4] * math.ceil(len(todo) / 4); short = sum(pages) - len(todo); sheet_pre, pre = pre, field_pre or pre
     seen_from = lambda s: SIZES[1] if tall and AFAR.search(s["view"]) else s["view"]      # from far away people are dots on a phone
     again = lambda k: [(s, field(s["n"], pre) + "_" + "bcd"[i // len(scenes)]) for i, s in enumerate((list(scenes)[::-1] * 4)[:k])]      # second choices of the last scenes
@@ -1262,7 +1262,7 @@ def begin(p, script, v, wd, paper, ask=None):
     comicfilm keeps such a film private). Everything else that stops it WAITS (comicfilm.Waits), with what is paid kept."""
     painted = script["painted"]
     if not on() or painted.get("sheets") or painted.get("flow_no"): return False
-    from whatifs import acting as AC, facts as FA, comicfilm as CF, comicwrite as CW, models as M, paintalive as PA, paintfilm as PF, paintpage as PG, paintplan as PP, scenedirector as SD, scenerules as SR, supervisor as SUP, tellkind as TK
+    from whatifs import acting as AC, filmfacts as FA, comicfilm as CF, comicwrite as CW, models as M, paintalive as PA, paintfilm as PF, paintpage as PG, paintplan as PP, scenedirector as SD, scenerules as SR, supervisor as SUP, tellkind as TK
     try:
         clock = PF._clock_of(v); T = PF.line_times(script, v); kept = painted.get("flow_cut") if isinstance(painted.get("flow_cut"), dict) else None
         scenes = kept["scenes"] if kept else cut(paper, T, clock)

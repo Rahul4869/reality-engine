@@ -999,7 +999,7 @@ def viewer_question(hit="", who=""):
                            "Is this viral-worthy: would a million people who have never heard of this channel stay to its end and send it on: yes or no, and the one thing that decides it, with the second where it shows. "
                            "Which second would you send to a friend? ")
     if who := who or (TK.one(be=True) and f"{TK.one(be=True)}\n{TK.hook()}\n"): q = f"{who} " + q.replace("You are a stranger who found this video by chance; you watch it once", "You found this video by chance; you watch it once", 1).replace("Then the second at which you would leave", "Would somebody of 25 think this is made for children? Every such place is one of these moments, named before all others. Then the second at which you would leave", 1).replace("Which second would you send to a friend? ", f"Which second would you send to a friend? {TK.HE_IS_IN_IT['he_viewer']} In every stretch of half a minute: did you get something, and want the next thing more than before? Name the second of each stretch that gave you nothing new, or only what every such film gives. ", 1)
-    from whatifs import facts as FA
+    from whatifs import filmfacts as FA
     if FA.on(): q = q.replace("Answer ONLY with this JSON: ", FA.UNFIT_Q + " Answer ONLY with this JSON: ", 1).replace('"gone": <the second or null>}', '"unfit": [{"second": <the second>, "what": "<a few words>"}], "gone": <the second or null>}', 1)
     return DIR.head(q.replace('"gone": <the second or null>}', '"gone": <the second or null>, "viral": "yes" or "no", "thing": "<the one thing>", "thing_at": <its second>, "send": <the second you would send>' + (', "me": "yes" or "no", "me_from": <the second or null>, "others_from": <the second or null>, "empty": [{"second": <the second>, "why": "<a few words>"}]' if who else "") + "}"))
 
@@ -1060,7 +1060,7 @@ def stranger(p, fid, seconds, watch=None, hit="", who="", again=()):
         spots = lambda k: [{"second": int(float(x["second"])), "why": scrub(str(x.get("why") or ""))[:60]} for x in (a.get(k) or [])[:3] if 0 <= float(x["second"]) <= seconds]
         out = {"about": about, "leave": spots("leave"), "lost": spots("lost"), **read_viewer(a, seconds)}      # V1
         if "moments" in a: out["moments"] = read_moments(a["moments"], seconds)
-        from whatifs import facts as FA
+        from whatifs import filmfacts as FA
         if FA.on() and (unfit := FA.read_unfit(a.get("unfit"), seconds)): out["unfit"] = unfit
         if "gone" in a:
             try: g = None if a["gone"] is None else float(a["gone"]); out.update(gone=g) if g is None or 0 <= g <= seconds else None

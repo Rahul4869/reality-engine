@@ -295,7 +295,7 @@ def _pictures(p, script, v, wd, faults):
     from whatifs import comiccheck as CC, comicfilm as CF, paintfilm as PF, paintplan as PP
     if PF.is_painted(script):
         times = PF.shot_times(script, v); shots = script["painted"].get("shots") or []; lines = []; chosen, taken, told = [], [], []
-        from whatifs import facts as FA
+        from whatifs import filmfacts as FA
         if near := [m for m in faults if m.get("wrong") == UNFIT]:
             faults = [m for m in faults if m.get("wrong") != UNFIT]; ks = FA.near_in(p, script, [next((i for i, (a, b) in enumerate(times) if a <= m["second"] < b), len(times) - 1) for m in near]); p["eye"].update(state="asked", near=[m["second"] for m in near]); CF._keep(p)
             _say(p, f"{len(near)} things do not fit together; {len(ks)} scenes are shown near, with nothing bought"); CC.note_misfits(p["id"], [{"why": f"at {m['second']:g} s does not fit together: {m['instead']}", "at": m["second"]} for m in near])
