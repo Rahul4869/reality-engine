@@ -1,0 +1,25 @@
+// DRAW: node draw.mjs out=DIR from=0 to=N [at=12,40,...] [procs=3] [gl=vk|swift] [w= h=] and whatever main.js takes. The way of whatifs/stage/draw.mjs, smaller:
+// a little server, several browsers without a window, each draws its share of the pictures; one that dies or stands still is started again.
+import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+const base = path.dirname(fileURLToPath(import.meta.url)), a = Object.fromEntries(process.argv.slice(2).map(s => s.split(/=(.*)/s).slice(0, 2))), out = path.resolve(a.out); fs.mkdirSync(out, { recursive: true });
+const want = a.at ? a.at.split(',').map(Number) : Array.from({ length: +a.to - (+a.from || 0) }, (_, k) => (+a.from || 0) + k), P = Math.min(+a.procs || 3, want.length), STILL = 240000, TRIES = 8;
+const exe = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(p => p && fs.existsSync(p)); if (!exe || process.platform === 'win32') { console.log('only on the online machine'); process.exit(1); }
+const GIVEN = { '/paper.json': a.paper, '/words.json': a.words };      // the film's paper and its words with their seconds (whatifs/kit3d.py run_draw)
+const kind = a.gl || 'vk', GL = { swift: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'], vk: ['--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan', '--disable-vulkan-surface', '--ignore-gpu-blocklist'] }[kind];
+const TYPES = { '.js': 'text/javascript', '.html': 'text/html', '.json': 'application/json' }, t0 = Date.now(); let over = false, port = 0, restarts = 0; const times = [];
+// shares go out in runs of CH pictures, so that no browser waits for another
+const CH = a.at ? 1 : +a.chunk || 30, todo = []; for (let i = 0; i < want.length; i += CH) todo.push(want.slice(i, i + CH));
+const W = Array.from({ length: P }, (_, i) => ({ i, g: 0, job: null, left: [], kid: null, t: 0 }));
+const kill = w => { try { process.kill(-w.kid.pid, 'SIGKILL'); } catch {} };
+function start(w) { w.g++; w.t = Date.now(); const q = new URLSearchParams({ ...a, b: w.i, g: w.g }); q.delete('out'); q.delete('at'); q.delete('paper'); q.delete('words'); if (a.paper) { q.set('paper', 'paper'); q.set('words', 'words'); }
+  w.kid = spawn(exe, ['--headless=new', '--no-sandbox', `--user-data-dir=${fs.mkdtempSync(path.join(os.tmpdir(), 'draw_'))}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-networking', '--disable-dev-shm-usage', '--disable-gpu-watchdog', '--mute-audio', '--window-size=400,300', ...GL, `http://127.0.0.1:${port}/page.html?${q}`], { stdio: 'ignore', detached: true }); }
+function again(w, why) { if (over) return; restarts++; kill(w); console.log(`browser ${w.i} again: ${why}`.slice(0, 1800)); if (w.g >= TRIES || w.why === why) return end(why); w.why = why; if (w.left.length) { todo.unshift(w.left); w.left = []; } start(w); }
+function end(why = '') { if (over) return; over = true; W.forEach(kill); const miss = want.filter(n => !fs.existsSync(path.join(out, `f${String(n).padStart(5, '0')}.jpg`))).length, s = (Date.now() - t0) / 1000; times.sort((x, y) => x - y);
+  console.log(JSON.stringify({ pictures: want.length, missing: miss, restarts, seconds: +s.toFixed(1), a_picture: +(s / want.length).toFixed(3), middle_ms_in_one_browser: times[times.length >> 1], browsers: P, why: why.slice(0, 200) })); setTimeout(() => process.exit(miss ? 1 : 0), 300); }
+http.createServer((q, r) => { const u = new URL(q.url, 'http://x');
+  if (q.method === 'POST') { const b = []; q.on('data', d => b.push(d)); q.on('end', () => { const B = Buffer.concat(b), w = W[+u.searchParams.get('b')]; if (over || !w || +u.searchParams.get('g') !== w.g) { r.end('[]'); return; } w.t = Date.now();
+    if (u.pathname === '/next') { w.left = todo.shift() || []; r.end(JSON.stringify(w.left)); if (!w.left.length) { w.free = true; if (W.every(x => x.free)) end(); } return; } r.end('ok');
+    if (u.pathname === '/frame') { const n = +u.searchParams.get('n'); fs.writeFileSync(path.join(out, `f${String(n).padStart(5, '0')}.jpg`), B); w.left = w.left.filter(k => k !== n); w.why = ''; times.push(+u.searchParams.get('ms')); }
+    else if (u.pathname === '/log') console.log('PAGE', w.i, B.toString().slice(0, 1500)); else if (u.pathname === '/err') again(w, B.toString().slice(0, 1700)); }); return; }
+  const f = GIVEN[u.pathname] ? path.resolve(GIVEN[u.pathname]) : u.pathname.startsWith('/three/') ? path.join(base, '..', 'stage', 'node_modules', 'three', u.pathname.slice(7)) : path.join(base, u.pathname); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', TYPES[path.extname(f)] || 'application/octet-stream'); r.end(fs.readFileSync(f)); }).listen(0, '127.0.0.1', function () { port = this.address().port; W.forEach(start); });
+setInterval(() => W.forEach(w => { if (!w.free && Date.now() - w.t > STILL) again(w, 'it stood still at ' + w.left[0] + ' ' + Date.now()); }), 5000); setTimeout(() => end('time limit'), (+a.limit || 4800) * 1000);

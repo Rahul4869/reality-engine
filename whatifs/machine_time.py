@@ -56,7 +56,7 @@ def _when(t):
 
 FILMS_WF = ("Films", "Special reel")      # special.yml's name, and the name its runs of before 31 Dec 2026 still carry
 
-DRAW_WF = ("Stage", "Own movement")      # a long film's drawing: stage.yml, and our own movement (ownmove.yml, six machines a film; 1 Jan 2027)
+DRAW_WF = ("Stage", "Own movement", "3D kit")      # a long film's drawing: stage.yml, and our own movement (ownmove.yml, six machines a film; 1 Jan 2027)
 
 def klass(wf, job):
     """Which share of the month a job's minutes belong to: "test" (a change's tests and builds), "prod" (a long video, a Short, a fix), "stage" (the drawing of a long film, its own share) or "base"."""

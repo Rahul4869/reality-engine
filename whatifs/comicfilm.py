@@ -2095,9 +2095,10 @@ def bed(script, clock, total, fid, path, rate):
     from whatifs import comicshots as CS, eyemend as EYE, score as SC, storysound as SS
     mood, mood_db = SC.one_mood(script, clock, total, MOOD.get(str((script.get("plan") or {}).get("palette") or ""), ""))
     from whatifs import paintfilm as PF
-    if PF.is_painted(script):      # a painted film: the shots' hits go where the stage's deeds go (apart, lifted over the mix in sound), its rooms and music as a stage film's
-        from whatifs import breath as BR, paintfilm as PF2, stagesound as SO
-        n = max(2, int(total * SS._SR))
+    from whatifs import kit3d as KT
+    if PF.is_painted(script) or KT.is_kit(script):      # a painted film: the shots' hits go where the stage's deeds go (apart, lifted over the mix in sound), its rooms and music as a stage film's
+        from whatifs import breath as BR, stagesound as SO
+        PF2 = PF if PF.is_painted(script) else KT; n = max(2, int(total * SS._SR))
         sp = CS.spans(script["rows"], clock, FPS) if script.get("rows") else []
         try:
             room_wave = SO.rooms(script["rows"], sp, n, SS._rng(fid, "stage"), clock, (), None) if sp else np.zeros(n)
@@ -2240,13 +2241,14 @@ def sound(p, script, v, wd, under=0.0, reader=None):
         AB.mix(at("bed.wav"), spoken, at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under, spans=v["units"], extra_db=extra,
                hits=[float(t) for t, n in laid if not str(n).startswith("music:")])
         SS.loud(at("mix.wav"))
-        from whatifs import paintfilm as PF
-        if staged(script) or PF.is_painted(script): SO.lift(at("mix.wav"))      # what is done in it, against the voice, not as low as the music; after loud(), which presses the voice's peaks
+        from whatifs import kit3d as KT, paintfilm as PF
+        if staged(script) or PF.is_painted(script) or KT.is_kit(script): SO.lift(at("mix.wav"))      # what is done in it, against the voice, not as low as the music; after loud(), which presses the voice's peaks
+        if KT.is_kit(script): laid += KT.own_sounds(at("mix.wav"), script, v, spoken)      # steps, cloth, steel, the shot: made by the kit itself on its deeds, laid where a stage film's deeds are lifted
         VH.duck_file(at("mix.wav"), spoken, v["units"], extra_db=extra, hits=SO.guarded(laid) if new else [float(t) for t, n in laid if not str(n).startswith("music:")], local=True, alone=SO.LAST["alone"])      # the lifted deeds too: nothing over a word stands loud
         CALL.into(at("mix.wav"), v, wd, spoken, louder, p)      # who calls in the story, in the gap after the narrator's sentence
         AB.master(at("mix.wav"), [])      # as loud as every film of ours (27 Dec 2026: the whole practice film came out at -19.4 LUFS and would have been held); no lines given: the hush at the end stays a hush
         from whatifs import phonesound as PHS      # K91: a great blow a phone would not play gets a body it can play, before the holes are filled
-        if not new and PHS.on() and (staged(script) or PF.is_painted(script)):
+        if not new and PHS.on() and (staged(script) or PF.is_painted(script) or KT.is_kit(script)):
             p["phone_blows"] = PHS.blows(at("mix.wav"), [{"t": b["t"], "name": b["name"]} for b in SO.LAST.get("blows") or () if b.get("deep") or b.get("great") or b.get("alone")], (v.get("clock") or {}).get("words") or [])
         PFt.music_goes(at("mix.wav"), script, v)
         from whatifs import comiccheck as CC
@@ -2266,7 +2268,7 @@ def sound(p, script, v, wd, under=0.0, reader=None):
         from whatifs import filefix as FIX      # K86: free mends of the finished file; where a painted shot begins is where a wrong picture can flash
         FIX.finish(out, cuts=_piece_starts(script, v), what=f"comic film {p['id']}")
         chk = VH.check_file(out, at("voice.wav"), v["units"], reader=ear or reader); louder = louder or (CALL.LOUDER_DB if _try == 0 and CALL.unheard(out, v, ear) else 0.0)
-        heard = SO.phone_check(out, at("voice.wav"), SO.LAST.get("blows")) if new and (staged(script) or PF.is_painted(script)) else []; soft = {b["t"]: b["short"] for b in heard if b["short"]}
+        heard = SO.phone_check(out, at("voice.wav"), SO.LAST.get("blows")) if new and (staged(script) or PF.is_painted(script) or KT.is_kit(script)) else []; soft = {b["t"]: b["short"] for b in heard if b["short"]}
         if before:      # the mix made again for a soft blow alone: the better of the two stays, and no word is lost for it
             if (chk and chk["fail"]) or sum(soft.values()) >= sum(before[2].values()) and not louder: os.replace(before[0], out); chk, soft = before[1:]
             else: os.remove(before[0])
@@ -2296,7 +2298,8 @@ def only_advice(faults): return bool(faults) and all(ADVICE.match(str(f)) for f 
 
 def scenes(p, script, v, wd):
     """The film without sound by comicshots.film, AT_ONCE scenes at a time; each scene file that is new is kept (its own row), so a later job draws only what is not there. A painted film's segments are shared over the machines like the stage's scenes (stagejob, paintfilm's names)."""
-    from whatifs import paintfilm as PF
+    from whatifs import kit3d as KT, paintfilm as PF
+    if KT.is_kit(script): return KT.scenes(p, script, v, wd)
     if PF.is_painted(script):
         from whatifs import stagejob as SJ
         return SJ.scenes(p, script, v, wd)
@@ -2406,6 +2409,8 @@ def mend(p, script, ev, wd):
     from whatifs import eyemend as EYE, paintfilm as PF
     if loud := [m for m in ev.get("mend") or [] if isinstance(m, dict) and m.get("of") == "sound"]:      # mend 7: a wrong sound is mixed again and never buys a picture
         EYE.hear(script, loud); ev = dict(ev, mend=[m for m in ev["mend"] if not any(m is x for x in loud)])
+    from whatifs import kit3d as KT
+    if KT.is_kit(script): return KT.mend(p, script, ev, wd)
     if PF.is_painted(script):
         return PF.mend(p, script, ev, wd)
     under = 0.0; d = os.path.join(wd, "silent.mp4.scenes"); rows = script["rows"]; anew = False
@@ -2547,7 +2552,8 @@ def _covers(p, script, wd):
     from whatifs import comicfig as CF, growth as GR, clickrules as CK, paintfilm as PF
     if PF.is_painted(script) and PF.on():      # a painted film's covers are bought loud by paintfilm.covers (its face sheet as reference), stills only as its logged way back
         return PF.covers(p, script, wd)
-    if staged(script) or PF.is_painted(script):
+    from whatifs import kit3d as KT
+    if staged(script) or PF.is_painted(script) or KT.is_kit(script):
         loud_one = ""      # one loud cover passing fills the first place; the painted cover fills the other (loudcover)
         try:
             from whatifs import loudcover as LC, models as M
@@ -2559,7 +2565,7 @@ def _covers(p, script, wd):
         except LC.Again: raise
         except (Held, Waits) as x: log(f"comic film {p.get('id')}: its loud covers were not made, the painted cover goes: {scrub(x)[:200]}", "WARN", p.get("id"))
         except Exception as x: log(f"comic film {p.get('id')}: its loud covers failed, the painted cover goes: {scrub(x)[:200]}", "WARN", p.get("id"))
-        if CK.on() and not PF.is_painted(script):      # each cover a picture of its own (clickrules), painted over while COVER_PAINTED_ON stands; where the stage cannot draw here, the frames of the film as before. On a painted film no cover is painted over a stage drawing: the loud covers, else its strongest shot at full size
+        if CK.on() and not PF.is_painted(script) and not KT.is_kit(script):      # each cover a picture of its own (clickrules), painted over while COVER_PAINTED_ON stands; where the stage cannot draw here, the frames of the film as before. On a painted film no cover is painted over a stage drawing: the loud covers, else its strongest shot at full size
             try:
                 import inspect
                 def _before(key):
@@ -2585,7 +2591,7 @@ def _covers(p, script, wd):
                 return out
             except (Held, Waits) as x: log(f"comic film {p.get('id')}: its covers were not drawn for themselves, frames of the film serve: {scrub(x)[:200]}", "WARN", p.get("id"))
             except Exception as x: _covers_failed(p, x)
-        out = PF.covers(p, script, wd) if PF.is_painted(script) else stage_covers(p, script, wd)
+        out = PF.covers(p, script, wd) if PF.is_painted(script) else KT.covers(p, script, wd, COVERS) if KT.is_kit(script) else stage_covers(p, script, wd)
         if loud_one and out: shutil.copyfile(loud_one, out[0])
         return out
     pics = [x for x in script.get("pictures") or [] if not x["key"].startswith("pic:") and os.path.exists(os.path.join(wd, x["file"]))] or [x for x in script.get("pictures") or [] if os.path.exists(os.path.join(wd, x["file"]))]
@@ -3304,7 +3310,8 @@ def _move_mend(p, script, v, wd):
     never redraws a row by code - that is the viewer's step below. A measurement that cannot be read is
     logged and the film goes on. On a painted film the measure does not run at all (its shots are paintings, not the stage's deeds)."""
     from whatifs import paintfilm as PF
-    if PF.is_painted(script): return None
+    from whatifs import kit3d as KT
+    if PF.is_painted(script) or KT.is_kit(script): return None
     try:
         from whatifs import comicshots as CS, moves as MV, stagerows as SR, wholelook as WL
         if not (WL.on() and MV.on()): return None
@@ -3506,7 +3513,8 @@ def _viewer(p, script, v, wd, measure=None, ask=None):
             if rnd >= VW.rounds(): break
             ev_rows = []; ev_whys = {}
             from whatifs import paintfilm as PF
-            painted = PF.is_painted(script)
+            from whatifs import kit3d as KT
+            painted = PF.is_painted(script) or KT.is_kit(script)
             if got.get("mend"):
                 if painted:
                     for m in got["mend"]:
@@ -3525,8 +3533,10 @@ def _viewer(p, script, v, wd, measure=None, ask=None):
             p["viewer_rounds"] = rnd + 1; _keep(p)
             if painted:      # what the viewer names by scene or line: new shots for those lines (paintplan once more, with their words), drawn again here (only those segments are missing)
                 mend(p, script, {"mend": [{"scene": i, "row": i, "why": ev_whys.get(i, "")} for i in ev_rows]}, wd)
-                from whatifs import paintalive as PA
-                PA.told_again(p, script, v, wd); PF.film(p, script, v, wd)
+                if KT.is_kit(script): scenes(p, script, v, wd)
+                else:
+                    from whatifs import paintalive as PA
+                    PA.told_again(p, script, v, wd); PF.film(p, script, v, wd)
             else:
                 mend(p, script, {"mend": _viewer_ev(script, ev_rows)}, wd)
                 scenes(p, script, v, wd)
@@ -3714,8 +3724,9 @@ def make(p, wd, now, have=None):
         from whatifs import stagesound as SO
         v["clock"]["held"] = SO.held(script, v["clock"])
     if "pictures" not in script:
-        from whatifs import paintfilm as PFm
-        if PFm.wanted(p, script):
+        from whatifs import kit3d as KT, paintfilm as PFm
+        if KT.take(p, script, v, wd): script["pictures"] = []; dump("script.json", script); SF._store(p, "script", wd, ["script.json"])      # drawn by our own 3D kit (cell KIT3D_ON): no picture is bought; where it cannot be, the painted road below as ever
+        elif PFm.wanted(p, script):
             p["step"] = "pictures"; SF._clock(MINUTES["pictures"])
             from whatifs import eyemend as EYE, flowplan as FP
             if FP.on(): EYE.lay_aside(p)      # JOB K17 B: before the first optional extra of a flowing film
@@ -4015,11 +4026,12 @@ def quiet_windows(script, clock):
 def record(p, script, v, made):
     """The full record, comic.json (the interface of jobs 73 to 75)."""
     pl = p["plan"]; more = {}
-    from whatifs import paintfilm as PF
+    from whatifs import kit3d as KT, paintfilm as PF
     if PF.is_painted(script):      # a painted film: no stage notes, lacks or own faults stand on its record; the check looks at it as at any film (comiccheck, drawer "painted")
         painted = script.get("painted") or {}
         more = {"drawer": "painted", "painted": {"sheets": [str(s.get("id") or "") for s in painted.get("sheets") or () if isinstance(s, dict) and s.get("ready")],
                                                  "fields": len(painted.get("fields") or {}), "shots": len(painted.get("plans") or ()), "strongest": PF.strongest(script, v)}}
+    elif KT.is_kit(script): more = {"drawer": KT.DRAWER, "kit3d": {"shots": len(script["kit3d"].get("shots") or ()), "place": str(script["kit3d"].get("place") or script["kit3d"].get("scene") or ""), "kit": KT.kit_mark()}}
     elif staged(script):      # what the drawer noted of its shots (paper.js, "tell"): comiccheck asks it
         from whatifs import comicstage as CG
         N = CG.LAST["rows"]; more = {"drawer": "stage", **{k: {i: n[k] for i, n in N.items() if k in n} for k in ("life", "inside", "texts")}}
@@ -4034,6 +4046,7 @@ def record(p, script, v, made):
     from whatifs import tellkind as TK
     if kind := TK.of(script.get("paper")): more["tell_kind"] = kind      # whose film it is: the one viewer who judges it finished
     if p.get("desk"): more["desk"] = True
+    if p.get("kit3d_back"): more["kit3d_back"] = p["kit3d_back"]      # it was to be drawn in 3D: why it is painted
     if p.get("mend_not_taken"): more["mend_not_taken"] = list(p["mend_not_taken"])
     if p.get("move_still"): more["move"] = {**(p.get("move") or {}), "still": p["move_still"]}      # the move law: what could not be made to move still stands in the film's record (27 Dec 2026)
     elif p.get("move"): more["move"] = p["move"]
