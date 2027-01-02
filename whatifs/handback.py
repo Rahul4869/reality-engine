@@ -34,7 +34,6 @@ def _save(cell, st): set_setting(cell, json.dumps(st, separators=(",", ":"), sor
 def state(): return _load(CELL)
 def _keep(st): _save(CELL, st)
 def long_state(): return _load(LONG_CELL)
-def _keep_long(st): _save(LONG_CELL, st)
 
 def _mode(st):
     """Old and new state words: 'trial' or 'draft' -> 'draft' (step 2), 'program' -> 'program' (step 3), all else -> 'hand' (step 1)."""
