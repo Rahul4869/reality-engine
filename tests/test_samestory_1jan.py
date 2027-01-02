@@ -91,10 +91,15 @@ def test_production_goes_on_when_every_waiting_paper_is_alike_and_the_least_alik
     assert [p["id"] for p in SAME.order_papers([dict(same_all, first=True), less])] == ["P1", "P2"]      # what was put first on purpose stays
 
 
-def test_the_desks_given_story_keeps_its_place():
-    put("F1", story()); SPL._row(CF.IDEA, "I9", NOW, json=SPL._js({"id": "I9", "title": "given", "told": "A boy had one night."}))
-    given = {"id": "P1", "idea": "I9", "title": "one", "shape": story()}
-    assert [p["id"] for p in SAME.order_papers([given, {"id": "P2", "title": "new", "shape": own(2)}])] == ["P1", "P2"]
+def test_twins_never_follow_each_other_while_another_is_ready_also_when_the_desk_gave_them():
+    """2 Jan 2027, help desk 5: until today a story that came told kept its place unlooked, so two that run alike could follow each other."""
+    for i in ("I1", "I2"): SPL._row(CF.IDEA, i, NOW, json=SPL._js({"id": i, "title": i, "told": "A boy had one night."}))
+    wait = [{"id": "P1", "idea": "I1", "title": "one", "shape": story(), "told": "x"}, {"id": "P2", "idea": "I2", "title": "its twin", "shape": story(title="What If Your Shoes Left You"), "told": "x"},
+            {"id": "P3", "title": "three", "shape": own(2)}, {"id": "P4", "title": "four", "shape": own(3)}]
+    went = []
+    for k in range(4):
+        p = SAME.order_papers(wait)[0]; wait.remove(p); went.append(p["id"]); put("F" + p["id"], p["shape"], ts=NOW + dt.timedelta(days=k))      # begun: the next is set beside it
+    assert went == ["P1", "P3", "P4", "P2"]      # the twin waits behind all others, and none is lost
 
 
 def test_the_line_of_waiting_papers_goes_through_it(monkeypatch):
