@@ -225,7 +225,33 @@ def back(p, script, why):
     """THE WAY BACK: this film is painted, as ever. Said in one log line and on the film's record."""
     log(f"comic film {p['id']}: the 3D road is left: {why}: it is painted", "WARN", p["id"])
     if script.get("drawer") == DRAWER: script["drawer"] = script.pop("drawer_was", None) or "stage"
-    script["kit3d"] = None; p["kit3d_back"] = str(why)[:300]
+    script["kit3d"] = None; script.pop("kit3d_was", None); p["kit3d_back"] = str(why)[:300]; p.pop("kit3d_drawn", None); _tell_back(p, why)
+
+def _lately(now=None, days=None):
+    """[the papers of the films the 3D road had in hand], the newest first: drawn by it (kit3d_drawn) or given back (kit3d_back)."""
+    from whatifs import comicfilm as CF
+    now = now or now_utc(); at = lambda d: str(d.get("begun") or d.get("ts") or ""); P = [dict(d, ts=r.get("ts")) for r, d in CF.papers() if d.get("kit3d_back") or d.get("kit3d_drawn")]
+    return sorted((d for d in P if days is None or (t := parse_iso(at(d))) and now - t <= dt.timedelta(days=days)), key=at, reverse=True)
+
+def _tell_back(p, why):
+    """A film given back is said to a person: one card a week, and a loud one once two films in a row came back (then it is no accident of one film). Never a stop."""
+    try:
+        from whatifs import notify as NT, worse as WS
+        WS.note(p, "kit_back", str(why)); row = 1
+        for d in _lately():
+            if d.get("id") == p.get("id"): continue
+            if d.get("kit3d_drawn"): break
+            row += 1
+        week = now_utc().strftime("%G-W%V"); name = p.get("title") or p.get("id")
+        text = f"The film '{name}' is painted, not drawn in 3D: {scrub(why)[:200]}. It goes on by itself." + (f" That is {row} films in a row: the 3D drawing itself seems to be broken, and each such film pays for its 3D plan and then for its paintings." if row > 1 else "")
+        NT.send("model_rerouted", text, tier="now" if row > 1 else "week", default="it is painted", expires_h=24 * 7, urgent=row > 1, dedupe_key=f"kit_back|{'row' if row > 1 else 'one'}|{week}")
+    except Exception as x: log(f"kit3d: nobody was told that a film is painted instead ({scrub(x)[:120]})", "WARN")
+
+def week_line(now=None):
+    """[one line for the weekly mail], [] where the 3D road had no film."""
+    try: P = _lately(now, 7)
+    except Exception: return []
+    drawn = sum(bool(d.get("kit3d_drawn")) for d in P); return [f"Films in 3D this week: {drawn} drawn, {len(P) - drawn} painted instead."] if P else []
 
 
 # ------------------------------------------------------------------ the pieces and their names
@@ -429,6 +455,9 @@ def scenes(p, script, v, wd, now=None):
         if p.get("kit_round") != rnd: p.update(kit_round=rnd, kit_draws=0, kit_drawing=None)
         out, draws = parse_iso(p.get("kit_drawing")), int(p.get("kit_draws") or 0); last = draws >= STARTS or _ever(p) >= EVER
         if out and now - out < dt.timedelta(hours=LAST_H if last else WAIT_H): raise SF.Waits(f"its 3D pictures are being drawn: {len(left)} pieces are still to come")
+        if last and isinstance(was := script.pop("kit3d_was", None), dict):      # only its mended shots could not be drawn: the film it had is taken back, never painted whole for a mend
+            script["kit3d"] = was; p.update(kit_drawing=None, kit_draws=0, filmed=int(p.get("rounds") or 0)); _dump(os.path.join(wd, "script.json"), script); SF._store(p, "script", wd, ["script.json"]); SJ._keep(p)
+            log(f"comic film {p['id']}: its mended 3D shots could not be drawn: it stands as it was before them", "WARN", p["id"]); raise SF.Waits("its mended 3D shots could not be drawn: the next job takes the film as it was")
         if last: _give_up(p, script, wd, f"{draws} starts of the machines ({_ever(p)} in its whole life) left {len(left)} of {len(segs)} pieces missing")
         _ask(p, script, wd, left, now)
     os.makedirs(d, exist_ok=True)
@@ -442,6 +471,8 @@ def scenes(p, script, v, wd, now=None):
     with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write(CG.joined_list(paths))
     try: FIX.join(paths, out, lst)
     finally: os.remove(lst)
+    p["kit3d_drawn"] = True
+    if script.pop("kit3d_was", None): _dump(os.path.join(wd, "script.json"), script); SF._store(p, "script", wd, ["script.json"])      # its mend is drawn: there is no way back to the shots before it
     return out
 
 def done(film, now=None):
@@ -529,6 +560,7 @@ def mend(p, script, ev, wd, ask=None):
     for m in (ev or {}).get("mend") or []:
         if not isinstance(m, dict): continue
         if m.get("down_db"): under = max(under, float(m["down_db"])); continue
+        if isinstance(m.get("line"), int) and not any(k in m for k in ("second", "t", "row", "scene")): under = max(under, 3.0); continue      # a line nobody hears: the bed lies lower under it, as in every film (comicfilm.mend); no shot is at fault
         t = m.get("second", m.get("t")); i = next((m[k] for k in ("row", "scene", "line") if isinstance(m.get(k), int)), None)
         if not isinstance(t, (int, float)) and i is not None:
             li = i if "row" not in m and "scene" not in m else (rows[i].get("line") if i < len(rows) and isinstance(rows[i], dict) else None)
@@ -541,7 +573,7 @@ def mend(p, script, ev, wd, ask=None):
     try:
         new = _ask_mend(p, script, v, paper, bad, ask or CW._door)
         if worse := check(new, words_of(v), float(v["seconds"])): raise RuntimeError(f"the mended paper has faults: {worse[0]}")
-        script["kit3d"] = new; _dump(os.path.join(wd, "script.json"), script); SF._store(p, "script", wd, ["script.json"]); log(f"comic film {p['id']}: {len(bad)} 3D shots are written and drawn again", "INFO", p["id"])
+        script["kit3d_was"], script["kit3d"] = paper, new; _dump(os.path.join(wd, "script.json"), script); SF._store(p, "script", wd, ["script.json"]); log(f"comic film {p['id']}: {len(bad)} 3D shots are written and drawn again", "INFO", p["id"])
     except Exception as x:
         from whatifs import models as M
         from whatifs.core import GoogleSignInDead

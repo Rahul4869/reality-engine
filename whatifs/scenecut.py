@@ -2392,7 +2392,7 @@ def _run(lid, now):
         with CG.laid_own(script):      # the film's written own scenes, laid for this drawing and taken away after: an upright cut of a moment draws it as the film drew it
             draw(paper(script, voice, p), wd, silent)
         SF._store(one, "silent", wd, ["silent.mp4"])
-    if _painted(script): _clothes(lid, st, p, silent, wd, now, long_, sum(n for _a, _b, n in pieces(voice, p)))      # before the hook is laid on: its words are chosen with its picture
+    if _painted(script) or KT.is_kit(script): _clothes(lid, st, p, silent, wd, now, long_, sum(n for _a, _b, n in pieces(voice, p)))      # before the hook is laid on: its words are chosen with its picture
     return _finish(lid, st, p, long_, script, voice, wd, src, silent, now)
 
 def _worse(lid, what):
