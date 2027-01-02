@@ -63,3 +63,9 @@ def test_a_store_that_fails_holds_nothing_and_is_told_once_after_two_weeks(out):
 def test_the_worker_shows_no_such_key_and_the_day_asks_for_it():
     w = open(os.path.join(ROOT, "mission_control", "worker.js"), encoding="utf-8").read(); assert CT.OUTSIDE not in w and not re.search(r"RE_KV\.get\(\s*(url|req|path|key)\b", w)
     assert "copy_outside()" in inspect.getsource(MG.learn)
+
+
+def test_no_log_line_shows_an_address_or_a_mail(out, monkeypatch, capsys):
+    def put(k, *a): raise ConnectionError("https://api.example/accounts/abc123/x?sheet=1SheetAddressOfHis for someone@example.org")
+    CT.backup(T(2, 7)); monkeypatch.setattr(out, "put", put); assert CT.copy_outside(T(2, 7)) == ""; said = capsys.readouterr(); told = said.out + said.err
+    assert "ConnectionError" in told and not any(x in told for x in ("abc123", "1SheetAddressOfHis", "someone@"))
