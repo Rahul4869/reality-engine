@@ -909,7 +909,7 @@ def owner_idea(text, now=None):
 def file_ideas(got, now=None):
     """Each idea as a row of kind IDEA, state "waiting"."""
     from whatifs import setplan as SPL
-    for i in got: SPL._row(IDEA, _id("CI", i["title"]), now, title=i["title"], json=json.dumps(dict({k: i[k] for k in KEYS + ("hit", "viewer", "asked_by", "own", "deepen", "best", "unjudged") + CORE + ("pitch", "kind", "power", "promise", "world", "form", "new_world", "force", "price", "typed", "tell_kind", "kind_block", "standin") if k in i}, state="waiting")))
+    for i in got: SPL._row(IDEA, _id("CI", i["title"]), now, title=i["title"], json=json.dumps(dict({k: i[k] for k in KEYS + ("hit", "viewer", "asked_by", "own", "deepen", "best", "unjudged", "judged", "demand") + CORE + ("pitch", "kind", "power", "promise", "world", "form", "new_world", "force", "price", "typed", "tell_kind", "kind_block", "standin") if k in i}, state="waiting")))
     for i in got: KIND.keep(i, now)
 
 
@@ -1011,8 +1011,30 @@ def _round(longs, now, purse, views):
         if not stand and no: stand = _once_more(ws, purse, titles, longs, no)
     except Held as e: log(f"comic ideas: no ideas this round ({e})"); return wishes, []
     kept = untaken(stand, views)
+    rank_up(kept, ws, views)
     if kept: _taken_comment_wishes(ws, getattr(purse, "ep", "") or f"CIR-{now:%Y-%m-%d}", now)
     return wishes, kept
+
+
+DEMAND_MORE, PROOF_MORE = 2.0, 1.0      # 2 Jan 2027 (our pick): what one film of a million views on the idea, and a proven film behind its wish, add to the judge's 1 to 10
+
+def rank_up(kept, wishes, views=None):
+    """THE ORDER OF THE LONG IDEAS: each kept idea's "best" (the highest is filmed first: comicfilm.ideas) gets the demand score (one search of its title: demand.score_views, cell DEMAND_SCORE_ON)
+    and its newest hit: the views of the film that proved its wish, as a share of the most viewed of this round's wishes. The judge's own word is kept as "judged". A search that fails adds nothing."""
+    from whatifs import demand as DM
+    from whatifs.core import S, log, scrub
+    if not S("IDEA_RANK_ON", bool): return kept
+    views = views or DM._views_for; on = S("DEMAND_SCORE_ON", bool)
+    got = {str(w.get("hit")): float(w.get("views") or 0) for w in wishes if w.get("hit")}; top = max(got.values(), default=0.0)
+    for i in kept:
+        demand = 0.0
+        if on:
+            try: demand = DM.score_views(views(i["title"]))
+            except Exception as e: log(f"comic ideas: the demand for a title was not read ({scrub(e)[:80]})", "WARN")
+        proof = got.get(str(i.get("hit") or ""), 0.0) / top if top else 0.0
+        if not (demand or proof): continue
+        i["judged"] = i.get("best"); i["demand"] = demand; i["best"] = round(float(i.get("best") or 5.0) + DEMAND_MORE * demand + PROOF_MORE * proof, 2)
+    return kept
 
 
 def weekly(longs, now=None, ask=None, views=None, spent=None):

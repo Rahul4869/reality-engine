@@ -229,7 +229,9 @@ def _plays(r):
     except (TypeError, ValueError): return {}
     return d if isinstance(d, dict) else {}
 
-def reel_hit(n, others, sig=None):
+STAY_SHARE = 0.8      # 2 Jan 2027 (our pick): a Reel stays with people once its average watch is this share of its length, among SEND_HOT_REACH people reached
+
+def reel_hit(n, others, sig=None, sec=None):
     """THE ONE JUDGEMENT of a Reel: (why it is a hit, the middle it stands over or None, the line), ("", None, 0) = none. n = its plays, None = not known. HIT_VIEWS plays; or REEL_HIT_FLOOR plays and REELS_X times the middle of `others`
     (our other Reels' counts at 48 hours on the same platform, REELS_LEAST at least); or it is SENT ON: SEND_HOT_REACH people reached, SEND_HOT_MIN shares and reposts, and SEND_HOT_SHARE of the people reached. A figure that is not there is no verdict."""
     line, floor = S("HIT_VIEWS", float), S("REEL_HIT_FLOOR", float); sig = sig or {}
@@ -238,7 +240,18 @@ def reel_hit(n, others, sig=None):
     if S("SEND_HOT_ON", bool) and sig.get("reach") is not None and (sig.get("shares") is not None or sig.get("reposts") is not None):
         reach, sent = float(sig["reach"]), float(sig.get("shares") or 0) + float(sig.get("reposts") or 0)
         if reach >= max(1.0, S("SEND_HOT_REACH", float)) and sent >= S("SEND_HOT_MIN", float) and sent >= S("SEND_HOT_SHARE", float) * reach: return "sent", None, line
+    watch, sec = _num(sig.get("ig_reels_avg_watch_time")), _num(sec)
+    if watch is not None and sec and sig.get("reach") is not None and float(sig["reach"]) >= max(1.0, S("SEND_HOT_REACH", float)) and watch / 1000.0 >= STAY_SHARE * sec: return "stays", None, line
     return "", None, 0
+
+def _steers(key, n, platform, now):
+    """A winner among our Reels cut from a long film puts one idea of that film's kind first among the ideas that wait (longlearn.hit: once a film). Never raises."""
+    from whatifs import longlearn as LL, scenecut as SC
+    if not S("REEL_STEERS_ON", bool): return
+    try:
+        row = SC._special(key); lid = SC.scene_of(row)
+        if lid: LL.hit(lid, str((SC._special(lid) or {}).get("yt_id") or ""), float(n or 0), now, reel=REEL_NAMES[platform])
+    except Exception as e: log(f"the Reel {key} did not steer the next long film: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
 
 def _has_place(key, now):
     """May this Reel's Short have a follow-up INSIDE the month? Only a scene Short: its follow-up is its film's next scene and takes one of the month's places (scenecut.follow_due), never one on top; not in a full month nor past the month's money."""
@@ -427,10 +440,13 @@ def reels(now):
             except Exception as e: log(f"what Reel {key} began with was not read: {scrub(str(e))[:100]}", "WARN")
         st.update_where("Release_Sheet", {"id": key, "platform": p}, {"plays": json.dumps(d)})
         if key not in own or key in had: continue
-        how, mid, line = reel_hit(n, [v for k, v in mids[p].items() if k != key], sig)
+        sec = next((x.get("sec") for x in st.rows("Specials") if str(x.get("id")) == key), None)
+        how, mid, line = reel_hit(n, [v for k, v in mids[p].items() if k != key], sig, sec)
         if how and held is None: held = MG.paused()
+        if how and not held: _steers(key, n if n is not None else sig.get("reach"), p, now)      # 2 Jan 2027: it also steers what the next long film is about, place in the month or none
         if not how or held or how != "plays" and not _has_place(key, now): continue
-        said = f"{int(sig['reach']):,} people reached and {int(sig.get('shares') or 0) + int(sig.get('reposts') or 0)} of them sent it on" if how == "sent" else ""
+        said = (f"{int(sig['reach']):,} people reached and {int(sig.get('shares') or 0) + int(sig.get('reposts') or 0)} of them sent it on" if how == "sent"
+                else f"{int(sig['reach']):,} people reached and they watched {int(100 * float(sig['ig_reels_avg_watch_time']) / 1000.0 / float(sec))} in 100 of it" if how == "stays" else "")
         if LAD.order_followup(key, own[key], float(n or 0), mid, max(1, int(age)), now, line=line, where=f" on {REEL_NAMES[p]}", said=said): out.append(key); had.add(key)
     try: hand_reels(now)
     except Exception as e: log(f"the Reels posted by hand were not read: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")

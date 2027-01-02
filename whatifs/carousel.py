@@ -50,10 +50,10 @@ def prepare(ep, plan, title):
     except Exception as e:
         log(f"carousel not prepared: {scrub(e)[:160]}", "WARN", ep); return None
 
-def _public_url(fid, ep):
+def _public_url(fid, ep, kind="carousel"):
     """A short-lived public JPEG on the Worker (preferred), else a public Drive link."""
     from whatifs import publish as PUB, publicdoor as DOOR
-    DOOR.ask(ep, "R11", None, "carousel")                                   # T11 of job 26: no public link of a slide without the door
+    DOOR.ask(ep, "R11", None, kind)                                          # T11 of job 26: no public link of a slide without the door
     base, acc, ns, tok = str(S("WORKER_PUBLIC_URL") or "").rstrip("/"), env("CF_ACCOUNT_ID"), env("CF_KV_NAMESPACE_ID"), env("CF_KV_TOKEN")
     if base and acc and ns and tok and not FAKE:
         import requests
@@ -65,9 +65,169 @@ def _public_url(fid, ep):
     fid2, url = PUB.drive_upload(os.path.join(WORK, ep, "carousel", f"{fid}.jpg"), f"{fid}.jpg", public=True) if not FAKE else (fid, f"https://example.invalid/{fid}.jpg")
     return url, fid2
 
+# ------------------------------------------------------------------ PICTURE POSTS of the story films (2 Jan 2027, order 1218)
+# From every public story long film: four to six near stills cut out of the film itself, few words, the first a question, the last the way to the film; Instagram and Facebook, each through the publish
+# door, one film a day and never on the day it went public; free (ffmpeg and Pillow, no model call). One row of tab Carousels a platform (episode_id: the film, and film|fb). Switch PICTURE_POSTS_ON.
+STILLS_LEAST, STILLS_MOST, STORY_DAYS = 4, 6, 14
+
+
+def story_words(title, paper, ig=True):
+    """[(large words, small words)] of the slides: the first is a question, the last the way to the film, between them only what the film's own paper says."""
+    t = " ".join(str(title or "").split()).rstrip(".!?"); d = paper if isinstance(paper, dict) else {}
+    deal = d.get("dare") if isinstance(d.get("dare"), dict) else {}
+    mid = [" ".join(str(x).split()) for x in (d.get("mirror"), deal.get("claim"), deal.get("ask")) if isinstance(x, str) and 0 < len(x.split()) <= 14]
+    mid = list(dict.fromkeys(mid))[:STILLS_MOST - 2]
+    mid += [""] * (STILLS_LEAST - 2 - len(mid))
+    last = ("THE WHOLE STORY", f"On YouTube, search: {t}") if ig else ("THE WHOLE STORY", t)
+    return [(f"{t}?", ""), *(("", x) for x in mid), last]
+
+
+def crop_near(im):
+    """The 4:5 window of a wide picture that holds the most drawn edges (the people), as near as the picture's height allows."""
+    import numpy as np
+    w, h = im.size; cw = int(h * W / H)
+    if w <= cw: return im
+    g = np.asarray(im.convert("L"), float); e = np.abs(np.diff(g, axis=1)).sum(axis=0); c = np.concatenate(([0.0], np.cumsum(e)))
+    xs = range(0, w - cw + 1, 8); x = max(xs, key=lambda i: (c[min(i + cw - 1, len(c) - 1)] - c[i], -abs(i - (w - cw) / 2)))
+    return im.crop((x, 0, x + cw, h))
+
+
+def stills(film, n, wd):
+    """n pictures of the film, spread over its first four fifths (the end is never given away), each the sharpest of three near its place; each cut to 4:5."""
+    import subprocess, numpy as np
+    from PIL import Image
+    dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", film], capture_output=True, text=True, timeout=120).stdout.strip())
+    out = []; os.makedirs(wd, exist_ok=True)
+    for k in range(n):
+        at = dur * (0.05 + 0.75 * k / max(1, n - 1)); best = None
+        for j, t in enumerate((at, at + 1.0, at + 2.0)):
+            p = os.path.join(wd, f"still{k}_{j}.png")
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t:.2f}", "-i", film, "-frames:v", "1", p], check=True, timeout=300)
+            if not os.path.isfile(p): continue
+            g = np.asarray(Image.open(p).convert("L"), float); score = float(np.abs(np.diff(g, axis=1)).mean()) * min(1.0, float(g.mean()) / 50.0)
+            if best is None or score > best[0]: best = (score, p)
+        if not best: raise ValueError(f"no picture at {at:.1f} s of the film")
+        im = crop_near(Image.open(best[1]).convert("RGB")); p = os.path.join(wd, f"near{k}.png"); im.save(p); out.append(p)
+    return out
+
+
+def _story_captions(row):
+    """(Instagram caption, Facebook text) of a film's picture post: its question and the way to it. Facebook never carries a YouTube link: our own page's film, else its name."""
+    from whatifs import release as REL
+    fid = str(row.get("id")); t = " ".join(str(row.get("title") or "").split()).rstrip(".!?"); q = f"{t}?"
+    fb = f"The full film is on YouTube: {t}"
+    for r in REL.records(fid):
+        if r.get("kind") == "film" and r.get("platform") == "facebook" and r.get("state") == REL.DONE:
+            link = str((REL._js(r.get("sent"), {}) or {}).get("permalink") or "").strip()
+            if link.startswith("https://"): fb = f"Full film: {link}"
+    return f"{q}\nWhole story on YouTube, search: {t}", f"{q}\n{fb}"
+
+
+def story_make(row):
+    """The slides of one public film, kept privately in Drive, and its two READY rows. Never raises. -> True = made."""
+    from whatifs import publish as PUB, seo as SEO
+    fid = str(row.get("id"))
+    try:
+        wd = os.path.join(WORK, fid, "carousel"); os.makedirs(wd, exist_ok=True); film = os.path.join(wd, "film.mp4")
+        PUB.drive_download(str(row.get("file") or "").removeprefix("drive:"), film)
+        paper = SEO._paper_words(fid) or {}; ig_cap, fb_cap = _story_captions(row); words = story_words(row.get("title"), paper)
+        pics = stills(film, len(words), wd); fids = []
+        for i, ((a, b), pic) in enumerate(zip(words, pics)):
+            p = _slide(pic, a, b, os.path.join(wd, f"slide{i + 1}.jpg"))
+            fids.append(PUB.drive_upload(p, f"{fid}_slide{i + 1}.jpg", public=False)[0])
+        try: os.remove(film)
+        except OSError: pass
+        store().append("Carousels", [{"ts": iso(), "episode_id": k, "files": ",".join(fids), "caption": c[:2000], "status": "READY", "ig_id": ""} for k, c in ((fid, ig_cap), (f"{fid}|fb", fb_cap))])
+        return True
+    except Exception as e:
+        log(f"picture post of {fid} not made: {scrub(e)[:160]}", "WARN", fid)
+        store().append("Carousels", [{"ts": iso(), "episode_id": fid, "files": "", "caption": "", "status": f"FAILED: {scrub(e)[:120]}", "ig_id": ""}])
+        return False
+
+
+def story_tick(now=None):
+    """Every tick: at most one film's picture post a day, of the newest public film that has none, from the day after it went public on. Returns the film's id, else None."""
+    from whatifs import publish as PUB, shown as SHOWN, publicdoor as DOOR
+    if not S("PICTURE_POSTS_ON", bool) or not PUB.meta_ready(): return None
+    now = now or now_utc(); rows = store().rows("Carousels")
+    films = {str(r.get("id")): (r, t) for r, t in SHOWN.long_films(now)}
+    ready = [r for r in rows if r.get("status") == "READY" and str(r.get("episode_id") or "").split("|")[0] in films]      # a story film's rows alone, and only while it is public
+    sent = [t for r in rows if r.get("status") == "POSTED" and (t := parse_iso(r.get("ts")))]
+    if any((now - t).total_seconds() < 20 * 3600 for t in sent): return None      # its own day
+    if not ready:
+        have = {str(r.get("episode_id") or "").split("|")[0] for r in rows}
+        for fid, (r, t) in films.items():      # newest first
+            if fid in have or not 24 * 3600 <= (now - t).total_seconds() <= STORY_DAYS * 86400 or not str(r.get("file") or ""): continue
+            if not story_make(r): return None
+            ready = [x for x in store().rows("Carousels") if x.get("status") == "READY" and str(x.get("episode_id")).split("|")[0] == fid]
+            break
+    if not ready: return None
+    fid = str(ready[0]["episode_id"]).split("|")[0]
+    ok, why = DOOR.may_go_public(fid, "R11", None, "bait", now)      # the publish door's question for a post that leads to a long film: that film is public, not refused, no sample
+    if ok and DOOR.verdict(fid)[0] == "fail": ok, why = False, "the film judge said fail"
+    if not ok: log(f"picture post of {fid} not sent: {why}", "WARN", fid); return None
+    for row in [r for r in ready if str(r["episode_id"]).split("|")[0] == fid]:
+        _story_send(row, now)
+    return fid
+
+
+def _story_send(row, now):
+    """One platform's post of the READY slides. Never raises."""
+    from whatifs import meta_keys as MK, publish as PUB
+    key = str(row["episode_id"]); fid = key.split("|")[0]; where = "facebook" if key.endswith("|fb") else "instagram"; st = store()
+    if not S("IG_USER_ID" if where == "instagram" else "FB_PAGE_ID") and not FAKE: return
+    if MK.dead(MK.PAGE, platform=where): return
+    def mark(status, mid=""): st.update("Carousels", "episode_id", key, {"status": status, "ig_id": str(mid), "ts": iso(now)})
+    if FAKE: mark("POSTED", f"FAKE_{where.upper()}"); return
+    import requests
+    opened = []
+    try:
+        urls = []
+        for f in [x for x in str(row.get("files") or "").split(",") if x][:STILLS_MOST]:
+            url, opened_fid = _public_url(f, fid, kind="bait")
+            if opened_fid: opened.append(opened_fid)
+            urls.append(url)
+        if where == "instagram":
+            ig = S("IG_USER_ID"); kids = []
+            for url in urls:
+                c = requests.post(PUB.gv() + f"{ig}/media", headers=PUB.MH(), data={"image_url": url, "is_carousel_item": "true"}, timeout=60).json()
+                MK.check_reply(c)
+                if "id" not in c: raise RuntimeError(f"carousel item: {str(c)[:160]}")
+                kids.append(c["id"])
+            data = {"media_type": "CAROUSEL", "children": ",".join(kids), "caption": row.get("caption", "")}
+            if S("META_AI_LABEL_ON", bool): data["is_ai_generated"] = "true"
+            p = requests.post(PUB.gv() + f"{ig}/media", headers=PUB.MH(), data=data, timeout=60).json()
+            MK.check_reply(p)
+            if "id" not in p: raise RuntimeError(f"carousel parent: {str(p)[:160]}")
+            mark("POSTED", PUB._ig_finish(ig, p["id"]))
+        else:
+            page = S("FB_PAGE_ID"); ids = []
+            for url in urls:
+                c = requests.post(PUB.gv() + f"{page}/photos", headers=PUB.MH(), data={"url": url, "published": "false"}, timeout=60).json()
+                MK.check_reply(c)
+                if "id" not in c: raise RuntimeError(f"photo: {str(c)[:160]}")
+                ids.append(c["id"])
+            data = {"message": row.get("caption", ""), **{f"attached_media[{i}]": json.dumps({"media_fbid": x}) for i, x in enumerate(ids)}}
+            p = requests.post(PUB.gv() + f"{page}/feed", headers=PUB.MH(), data=data, timeout=60).json()
+            MK.check_reply(p)
+            if "id" not in p: raise RuntimeError(f"page post: {str(p)[:160]}")
+            mark("POSTED", p["id"])
+    except MK.Rejected:
+        MK.mark_dead(MK.PAGE, platform=where)      # the row stays READY for the next good key
+    except Exception as e:
+        mark(f"FAILED: {scrub(e)[:120]}"); log(f"picture post on {where} not posted: {scrub(e)[:160]}", "WARN", fid)
+    finally:
+        for f in opened:
+            try: PUB.drive_private(f)
+            except Exception: pass
+
+
 def resume():
     from whatifs import release as REL, storyshort as STY
     from whatifs.manage import paused
+    if not paused():
+        try: story_tick()
+        except Exception as e: log(f"the picture posts of the story films were left for the next tick: {scrub(e)[:160]}", "WARN")
     if not S("CAROUSEL_ON", bool) or STY.on() or paused():      # the "Case Files" carousels are of the old show
         return
     for row in store().rows("Carousels"):
