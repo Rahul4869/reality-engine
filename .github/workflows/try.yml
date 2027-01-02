@@ -1,0 +1,89 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "cp private/*.json kit3d/; mkdir -p out; node kit3d/draw.mjs out=F scene=player paper=paper_sniper words=words_film at=12,40,68,92,123,210,276 procs=3 w=960 h=540 | grep -v \"picture \" | tee out/s0.txt; python kit3d/sheet.py out/s0.jpg 7 340 F"
+          - "cp private/*.json kit3d/; mkdir -p out; node kit3d/draw.mjs out=F scene=player paper=paper_sniper words=words_film at=306,342,417,479,555,673,776 procs=3 w=960 h=540 | grep -v \"picture \" | tee out/s1.txt; python kit3d/sheet.py out/s1.jpg 7 340 F"
+          - "cp private/*.json kit3d/; mkdir -p out; node kit3d/draw.mjs out=F scene=player paper=paper_sniper words=words_film at=853,905,949,978,1042,1093,1123 procs=3 w=960 h=540 | grep -v \"picture \" | tee out/s2.txt; python kit3d/sheet.py out/s2.jpg 7 340 F"
+          - "cp private/*.json kit3d/; mkdir -p out; node kit3d/draw.mjs out=F scene=player paper=paper_sniper words=words_film at=1150,1196,1257,1295,1317,1349,1398 procs=3 w=960 h=540 | grep -v \"picture \" | tee out/s3.txt; python kit3d/sheet.py out/s3.jpg 7 340 F"
+          - "cp private/*.json kit3d/; mkdir -p out; node kit3d/draw.mjs out=F scene=player paper=paper_sniper words=words_film at=1482,1577,1691,1782,1858,1921,1977 procs=3 w=960 h=540 | grep -v \"picture \" | tee out/s4.txt; python kit3d/sheet.py out/s4.jpg 7 340 F"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir -p "$RUNNER_TEMP/k" "$RUNNER_TEMP/pub"; openssl req -x509 -newkey rsa:3072 -nodes -days 2 -subj /CN=try -keyout "$RUNNER_TEMP/k/key.pem" -out "$RUNNER_TEMP/pub/pub.pem" 2>/dev/null
+      - uses: actions/upload-artifact@v6
+        with:
+          name: pub-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/pub
+          retention-days: 1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+          BOX: refs/heads/try/fma-02101511-box${{ strategy.job-index }}
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out private; K="$RUNNER_TEMP/k"
+          for t in $(seq 120); do git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$BOX" 2>/dev/null && break; sleep 10; done
+          git show FETCH_HEAD:box.bin > "$K/box.bin" 2>/dev/null && git show FETCH_HEAD:box.key > "$K/box.key" 2>/dev/null || { echo no parcel came; exit 9; }
+          openssl cms -decrypt -inform DER -in "$K/box.key" -inkey "$K/key.pem" -recip "$RUNNER_TEMP/pub/pub.pem" -out "$K/k" 2>/dev/null
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "$K/box.bin" -pass "file:$K/k" 2>/dev/null | tar x -C private 2>/dev/null || { echo parcel not opened; exit 9; }
+          rm -f "$K"/*; bash -c "$CMD" > out/log.txt 2>&1; X=$?; echo "exit $X"; exit $X
+      - if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/back"; cat > "$RUNNER_TEMP/pc.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIID+zCCAmOgAwIBAgIUVIE6sLJN0FWLC/seb1OeuxMsG9AwDQYJKoZIhvcNAQEL
+          BQAwDTELMAkGA1UEAwwCcGMwHhcNMjcwMTAyMTAxNTEwWhcNMjcwMTA1MTAxNTEw
+          WjANMQswCQYDVQQDDAJwYzCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGB
+          ALfmtqYnLbHijK3r6hZu1SHCo9fm7LFBAUPzNbOMRSmJohhKTaNnpWxjRXCBauW9
+          m5yQsJvAmT4wZp7afRaDKOWTl6U90rKqBEhAstSCNp+oKi3Un0+mImFsserFVx68
+          twSBhmVDHPYRmlpE3/YLp59fOlmVy14Fpd10GlA9dtRaEuIHLLngFVdC3oWj6hRx
+          xbtjokUb465RX2yR86YMa7nhlvpCVlYm5PxqP9ENc5aHPqKTdYZZDsmhGSnLePpO
+          sU+UEgfsMPDchT+8ZyVLq+4G2zqlEstL3FXaoDOOea/IVVWKO6Icl+maBQC7tnyj
+          FsnV9Um/HjwAkLFYiDcTlOuyqdM8ZMIJZYlcr+J2fYeZHMeU5VTpsJj9CFDwUKFD
+          K8rAlQuObDzD148od9NNArR9RHFjk1aWUGmi9JX28I/Ds8Kf4YJNr9/+br9gNo16
+          GmR3SwdFcVZ5ZrAotGsE7tUZlQOZeg9ASwSVGmf4X7hDqpEiRur6fII/DIhrov0l
+          3QIDAQABo1MwUTAdBgNVHQ4EFgQUHlY4vzK3VJS+V3ViFbyYnOAj2qowHwYDVR0j
+          BBgwFoAUHlY4vzK3VJS+V3ViFbyYnOAj2qowDwYDVR0TAQH/BAUwAwEB/zANBgkq
+          hkiG9w0BAQsFAAOCAYEAXcwBW8Gg6SF+/T7m/bI6p24gf5pFR23NP7bPx86yRv5u
+          DueghcP8YKLpYc9qxO2CnNrlgUY+ot7xE0gYkII06b09HmEKfLe4ACqALEgRl4Du
+          1H76TGrHeZR714s7VWNBcEPasQ0g4uI4dnp5fB9JNYuXix0iB/VWmfxnjutQR3CV
+          ZACu8V5AXsTeUen/oeCRTk9NILQmNVC3oQDsD5hQLxv85H4g2DCPv4vtbHP8lfCC
+          IU85u5sLRBlcnUDkIwlYWpwug1tuHF56KPQXn3nsoJPeEhpvve7CkcjX7XYgCeNM
+          XkngecNmkHsbYcxHWpfGYkP2+Qh0JFiNvzuXUCQ0kYjfDAbIfVP97i2tRrQEs5Cz
+          8GC2bIHT79U+4Z2DhaHOlmi6bnHf1+8YeppfvUMUScda7ee1WkQl3PTb0yBL+RS3
+          +czDD8DOr7hqiLhwCfD0TeE+TXiIWmYxv57OhWdMFmCU1ywSjbekzAkwSFbWuXhh
+          wBTgzaFxnzTuxQRu1Ftv
+          -----END CERTIFICATE-----
+          PEM
+          openssl rand -hex 32 > "$RUNNER_TEMP/k2"; tar c out 2>/dev/null | openssl enc -aes-256-cbc -pbkdf2 -pass "file:$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.bin"
+          openssl cms -encrypt -aes256 -binary -outform DER -in "$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.key" "$RUNNER_TEMP/pc.pem"; rm -f "$RUNNER_TEMP/k2"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/back
+          retention-days: 2
