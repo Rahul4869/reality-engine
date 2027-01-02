@@ -220,8 +220,11 @@ def test_a_private_short_is_never_opened_by_the_program_and_he_is_told_once(pass
 
 def test_a_persons_file_found_right_before_or_after_our_upload_is_his(monkeypatch):
     monkeypatch.setattr(SH, "_look", lambda r, now, own="": ("vHIS", ""))
+    with pytest.raises(RuntimeError): SH.hand_late({"id": SID}, NOW)      # YouTube does not say how it stands
+    put("vHIS", "private")
     with pytest.raises(PUB.ByHand): SH.hand_late({"id": SID}, NOW)
     with pytest.raises(PUB.ByHand): SH.one_of_two({"id": SID}, "vOURS", NOW)
+    put("vHIS", "public"); assert SH.hand_late({"id": SID}, NOW) == "vHIS" == SH.one_of_two({"id": SID}, "vOURS", NOW) == DOOR.hand_in(SID)
     monkeypatch.setattr(SH, "_look", lambda r, now, own="": ("", None))
     with pytest.raises(RuntimeError): SH.hand_late({"id": SID}, NOW)
     monkeypatch.setattr(SH, "_look", lambda r, now, own="": ("", "")); assert SH.hand_late({"id": SID}, NOW) == "" and SH.one_of_two({"id": SID}, "vOURS", NOW) == "vOURS"

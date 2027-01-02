@@ -389,22 +389,28 @@ def _hand_in(r, now):
 def _say_private(r, vid):
     """QUIET1: what a person put up without an hour and not as Public stays so: no program opens it. He is told once, whether his card is still open or not."""
     from whatifs import notify as NT
-    NT.send("film_changed", f"A {'long film' if r.get('kind') == 'setfilm' else 'Short'} is on the channel as Private: '{_hand_title(r)}'.\nNothing opens it by itself. In Studio set it to Public, or Schedule it: https://studio.youtube.com/video/{vid}/edit",
+    NT.send("film_changed", f"A {'long film' if r.get('kind') == 'setfilm' else 'Short'} is on the channel and not public: '{_hand_title(r)}'.\nNothing opens it by itself. In Studio set it to Public, or Schedule it: https://studio.youtube.com/video/{vid}/edit",
             [("Seen", "SEEN")], tier="now", episode=r["id"], default="it stays private", expires_h=24 * 7, dedupe_key=f"film_changed|{r['id']}|private")
 
 def hand_late(row, now, own=""):
-    """Asked right before the pipeline uploads a film nobody had put up in time: is it there by now? Then it is a person's: ByHand, nothing is uploaded. "" = it is not there. What cannot be told yet raises too: the film waits (release._look_for)."""
-    from whatifs import publish as PUB
+    """Asked right before the pipeline uploads a film nobody had put up in time: is it there by now? Then it is a person's. Public = the film: its id, and nothing is ever written to it (publicdoor.hand_in); Instagram and Facebook go on from here. Not public yet
+    (QUIET1) = ByHand: nothing is uploaded and nothing opened, it waits for him. "" = it is not there. What cannot be told yet raises too: the film waits (release._look_for)."""
+    from whatifs import publicdoor as DOOR, publish as PUB
+    from whatifs.org import audience as AUD
     vid, doubt = _look(row, now, own)
     if doubt is None: raise RuntimeError("the channel was not read, or YouTube still reads a file that may be the film")
-    if vid: raise PUB.ByHand(f"a person put its file up ({vid}): the program uploads none beside it")
-    return ""
+    if not vid: return ""
+    PUB.fresh(vid); seen = (PUB.yt_read(vid) or {}).get("privacy")
+    if not seen: raise RuntimeError("YouTube did not say whether a person's file is public")
+    if seen != "public": raise PUB.ByHand(f"a person put its file up ({vid}): the program uploads none beside it")
+    DOOR.record_hand(row["id"], vid); PUB._ledger_add(vid, "short", str(row.get("sha") or ""), PUB.spoken_sha(AUD.spoken(row.get("script"))), now); return vid
 
 def one_of_two(row, own, now):
-    """NO FILM TWICE (help desk 4, 24 Dec 2026): the pipeline's late upload `own` is on the channel, private, and it is looked once more: did a person put the file up in those very minutes? Then ByHand: his is the film, and `own` stays private until a
-    person deletes it (shown.copies: its card). An unread channel raises: nothing is opened."""
+    """NO FILM TWICE (help desk 4, 24 Dec 2026): the pipeline's late upload `own` is on the channel, private, and it is looked once more: did a person put the file up in those very minutes? Then his is the film (its id, or ByHand while it is not public yet), and
+    `own` stays private until a person deletes it (shown.copies: its card). An unread channel raises: nothing is opened."""
     from whatifs import publicdoor as DOOR
-    hand_late(row, now, own); DOOR.record_hand(row["id"], own, own=True); return own
+    if vid := hand_late(row, now, own): log(f"Short {row['id']}: a person put its file up ({vid}) while the pipeline uploaded it: that one is the film, {own} stays private", "WARN", row["id"]); return vid
+    DOOR.record_hand(row["id"], own, own=True); return own
 
 def on_youtube(r):
     """Is a file of this film on a platform, seen by people or not? Then it gets no other file."""

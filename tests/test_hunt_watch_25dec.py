@@ -5,7 +5,7 @@ import pytest
 from whatifs import builds as BLD, core, drift as DR, governor as G, hdgate as HG, makeup as MU, notify as NT, publish as PUB, release as REL, shorts2 as SH, shown as SHOWN, storypics as SP, storytries as TRY, unwatched as UW
 from whatifs.org import finance as FIN
 from tests import test_story_run as TR
-from tests.test_ownhand_24dec import cards as post_cards, film, judge, private, ready, row, title, LATER, VID      # noqa: F401 - fixtures
+from tests.test_ownhand_24dec import cards as post_cards, film, judge, put_up, ready, row, title, LATER, VID      # noqa: F401 - fixtures
 from tests.test_steady2_24dec import HEYGEN, day, fal, price_cards      # noqa: F401 - fixture
 from tests.test_stock_24dec import T, _film, january      # noqa: F401 - fixture
 from tests.test_story_run import quick, road      # noqa: F401 - fixtures
@@ -130,10 +130,10 @@ def test_a_film_too_old_to_be_sent_is_not_taken_from_the_person(ready, setting):
     assert row(sid)["status"] == SH.HAND_WAITS and post_cards(sid)[0]["status"] == "OPEN" and "yt_upload" not in sent
 
 def test_the_card_of_a_film_too_old_to_be_sent_does_not_say_that_the_pipeline_puts_it_up(ready):
-    """Row L82: after its 30 days it still said so. What it says of a file a person puts up stays true: the pipeline writes its words and opens it, also then."""
+    """Row L82: after its 30 days it still said so. A file a person puts up is found and only read, also then (QUIET1)."""
     sid, channel, sent = ready; c, = post_cards(sid); assert "the pipeline puts it up itself" in c["default_action"]; late = TR.NOW + TR.H(24 * 40); SH.posted_by_hand(late); c, = post_cards(sid)
     assert c["status"] == "OPEN" and "waits until somebody puts it up" in c["default_action"] and "after this card" not in c["default_action"] and "Never leave it Private" in c["text"]; r = row(sid); assert SH.hand_words(r, late) == c["default_action"] and "itself" in SH.hand_words(r, LATER)
-    private(channel, title(sid), at=late); assert SH.posted_by_hand(late + TR.H(1)) == 1; REL.settle(late + TR.H(1)); assert (row(sid)["status"], PUB.yt_read(VID)["privacy"]) == ("POSTED", "public") and PUB.yt_read(VID)["description"] and "yt_upload" not in sent
+    put_up(channel, title(sid), at=late); assert SH.posted_by_hand(late + TR.H(1)) == 1; REL.settle(late + TR.H(1)); assert (row(sid)["status"], PUB.yt_read(VID)["privacy"]) == ("POSTED", "public") and "yt_upload" not in sent
 
 def test_a_younger_film_behind_it_still_goes(ready, setting):
     sid, _c, _s = ready; old = dict(row(sid), id="SHOLD", made=core.iso(LATER - dt.timedelta(days=40))); core.store().append("Specials", [old]); from whatifs import publicdoor as PD
