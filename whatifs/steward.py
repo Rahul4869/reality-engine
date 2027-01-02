@@ -402,6 +402,8 @@ def _ver(s):
 
 def discover(fetch, now=None):
     """Newer versions of the ladder families on fal's listing -> automatic capped test (or a card when the price/schema is unknown). v12 MS1: then the scout (scout_new) reads the makers the build does not know."""
+    from whatifs import paintalive as PA
+    if PA.own_only(): return []      # 2 Jan 2027: our own movement makes every scene: no clip model is looked for, tried or told about; the cell MOVERS brings it back
     page = fetch(PROVIDERS["fal"]["listing"])
     known = {e.get("id") for es in ladders().values() for e in es}
     best = {}
@@ -561,6 +563,8 @@ def won_paid_test(mid, rows, now=None):
 def scout_card(now=None):
     """v12 MS1: the week's ONE scout card (kind model_new, one a week by its key) when the scout found or did anything: how many models it found, the test in rupees per
     5-second clip, what was skipped and why, how many pages still wait; a Skip button for each model still queued (at most 3). Nothing found, nothing tested = no card."""
+    from whatifs import paintalive as PA
+    if PA.own_only(): return None
     rec = _scout_log(now or now_utc()); week = rec["week"]; t = rec.get("tested") if isinstance(rec.get("tested"), dict) else None
     if not (rec["found"] or rec["queued"] or rec["skipped"] or rec["unread"] or t or rec.get("listing")): return None
     def rs(u): return "Rs %d" % round(float(u) * S("USD_INR", float))
