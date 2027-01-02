@@ -35,7 +35,7 @@ def words(say):
 
 def read(v):
     """The field "call" of one line of the paper, None where it is missing or broken: it stops nothing."""
-    return {"who": _t(v.get("who"))[:60], "say": words(v.get("say"))} if isinstance(v, dict) and _t(v.get("who")) and words(v.get("say")) else None
+    return {"who": _t(v.get("who"))[:60], "say": said} if isinstance(v, dict) and _t(v.get("who")) and (said := words(v.get("say") or v.get("words"))) else None
 
 
 def find(lines, paper, narrator=""):

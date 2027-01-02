@@ -1718,12 +1718,14 @@ def speak(p, lines, wd, people=(), now=None, paper=None, pays=None, room=None):
                 return SV.speak(dict(_story(ls, people, cast, paper, p.get("lift"), p.get("kid")), power=swag, **hum, uneven=bool(p.get("uneven")), first=False, before=marks, room=room or (lambda n: _fits(p, n, "voice"))), p["id"], os.path.join(wd, to))
         RC.speak(p, told, [lines[i] for i in runs[-1]], wd, closing, pays or _pays)
     from whatifs import calls as CALL      # 2 Jan 2027: who calls in the story calls in words of his own
-    if runs and p.get("step") != "speaking" and p.get("calls_due") and (said_ := CALL.find(lines, told, narrator(p, told))[:1 if p.get("step") == "own" else CALL.MOST]):
-        def calling(ls, to):
-            used = set(cast.values()); more = {w: v if v not in used else next((x for x in (*VOICES, *CAST_MORE, *KINDS) if KINDS.get(x) == KINDS.get(v) and x not in used), v) for w, v in _cast([*lines, *ls], people, told).items() if w not in cast}
-            with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else LK.voice_pinned(p["voice_model"])):
-                return SV.speak(dict(_story(ls, people, {**more, **cast}, told, p.get("lift"), p.get("kid")), as_is=True, room=room or (lambda n: _fits(p, n, "voice"))), p["id"], os.path.join(wd, to))
-        CALL.speak(p, said_, {c["name"].casefold(): c for c in paper_people(told, lines, narrator(p, told))}, wd, calling, pays or _pays, room)
+    try:
+        if runs and p.get("step") != "speaking" and p.get("calls_due") and (said_ := CALL.find(lines, told, narrator(p, told))[:1 if p.get("step") == "own" else CALL.MOST]):
+            def calling(ls, to):
+                used = set(cast.values()); more = {w: v if v not in used else next((x for x in (*VOICES, *CAST_MORE, *KINDS) if KINDS.get(x) == KINDS.get(v) and x not in used), v) for w, v in _cast([*lines, *ls], people, told).items() if w not in cast}
+                with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else LK.voice_pinned(p["voice_model"])):
+                    return SV.speak(dict(_story(ls, people, {**more, **cast}, told, p.get("lift"), p.get("kid")), as_is=True, room=room or (lambda n: _fits(p, n, "voice"))), p["id"], os.path.join(wd, to))
+            CALL.speak(p, said_, {c["name"].casefold(): c for c in paper_people(told, lines, narrator(p, told))}, wd, calling, pays or _pays, room)
+    except Exception as e: log(f"comic film {p['id']}: nobody calls in it ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
     if lead: waves.insert(0, np.zeros(int(round(lead * (rate or 48000))), np.float32))
     wave = np.concatenate(waves) if waves else np.zeros(1, np.float32)
     units = heard(units, wave, rate or 48000); wave = _level_join(wave, units, lines, rate or 48000)      # the words as heard, then one level a speaker: both before the clock (and the captions from it) is made

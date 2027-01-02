@@ -47,6 +47,7 @@ def test_the_one_who_tells_and_one_who_says_it_himself_get_no_second_voice():
 def test_the_small_field_goes_out_with_the_order_that_divides_the_story_and_a_broken_one_stops_nothing():
     assert CALL.ASK in TL.DIVIDE and len(CALL.ASK) < 240 and TL.DIVIDE % 1
     l = CW.read_line({"say": "He calls.", "place": "pier", "call": {"who": " Odd ", "say": "over here"}}); assert l["call"] == {"who": "Odd", "say": "over here!"}
+    assert CALL.read({"who": "Odd", "words": "over here"}) == l["call"]
     for bad in ("x", {}, {"who": "Odd"}, {"who": "", "say": "a b"}, [1], None): assert "call" not in CW.read_line({"say": "He calls.", "place": "pier", "call": bad})
 
 
@@ -149,7 +150,7 @@ HIS, HERS = ({"flow": {"who": [{"name": n}]}} for n in ("Odd", "Mara"))
 def test_the_caller_s_painted_mouth_opens_on_his_call_over_a_silent_voice(tmp_path):
     wd = str(tmp_path); sf.write(os.path.join(wd, "voice.wav"), np.zeros(5 * R), R); v = voice_of([], 5.0, [one()])
     assert all(mouths(v, wd, HIS, t) > .5 for t in (2.05, 2.5, 2.95)) and all(mouths(v, wd, HIS, t) <= .2 for t in (1.0, 1.95, 3.05, 4.0))
-    assert mouths(v, wd, HERS, 2.5) <= .2
+    assert mouths(v, wd, HERS, 2.5) <= .2 and PF.mouth_at(PF._voice_data(wd, v), 2.5) <= .2      # by the narrator's voice alone it stayed shut: what the cold viewer saw
 
 
 def test_it_does_not_move_on_the_narrator_and_his_own_lines_still_do(tmp_path):
