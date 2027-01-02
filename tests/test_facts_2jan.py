@@ -153,7 +153,7 @@ def kinds(made): return [(n, k) for n, k, _t in F.findings(made, [], {})]
 
 def test_what_is_written_once_holds_until_it_changes():
     made = film_of({"facts": STREET, "cam": "from the left side", "at": {"Jack": at("middle", "kneeling", "a rope in both hands", "us")}}, {}, {"cam": "near"}, {})
-    assert not kinds(made); got = made["scenes"]; assert all(s["at"]["Jack"] == got[0]["at"]["Jack"] for s in got) and [s["cam"] for s in got] == ["from the left side"] * 2 + ["near", "from the left side"]
+    assert not [x for x in kinds(made) if x[1] != "angle"]; got = made["scenes"]; assert all(s["at"]["Jack"] == got[0]["at"]["Jack"] for s in got) and [s["cam"] for s in got] == ["from the left side"] * 2 + ["near", "from the left side"]
     assert len(F.say()) < 3900 and "Repeat nothing" in F.say()
 
 
@@ -194,3 +194,8 @@ def test_a_thing_the_story_lives_by_is_painted_as_that_thing_and_the_square_as_w
 def test_a_kind_without_blood_gets_none_from_the_facts():
     hit = {"facts": STREET, "who": ["Jack"], "at": {"Jack": at("middle")}, "first": "Jack is hit, a dark red patch spreads on his coat, he falls in pain.", "marks": {"Jack": "a dark red patch on his coat"}}
     made = film_of(hit); assert F.bloodless(made, {"tell_kind": "LOVE"}) is made; assert F.BLOOD in F.shot_words(made["scenes"][0], made["people"]); w = F.shot_words(F.bloodless(made)["scenes"][0], made["people"]); assert F.BLOOD not in w and "red" not in w and "a tear in the cloth" in w and "red" not in made["scenes"][0]["first"]
+
+
+def test_a_third_return_from_the_same_side_in_the_same_pose_is_taken_near():
+    made = film_of({"facts": STREET, "cam": "from the front", "view": "wide", "at": {"Jack": at("middle", "sitting")}}, {"place": "another room", "facts": STREET, "at": {"Jack": at("middle")}, "cam": "from above", "view": "wide"}, {"view": "wide"}, {"view": "wide"}, {"view": "wide", "cam": "from the left side"})
+    assert [(n, k) for n, k in kinds(made) if k == "angle"] == [(4, "angle")]; s = F.settled(made, [], {})["scenes"]; assert s[3]["cam"] == "near" and s[3]["taken_near"] and s[2]["cam"] == "from the front" and s[4]["cam"] == "from the left side"
