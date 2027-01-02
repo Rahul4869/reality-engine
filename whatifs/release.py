@@ -498,7 +498,8 @@ def _look_for(row, rec, now):
     from whatifs import publish as PUB
     from whatifs.org import audience as AUD
     from whatifs import handback as HB, publicdoor as DOOR, shorts2 as SH, storyshort as ST
-    sid = row["id"]; said = PUB.spoken_sha(AUD.spoken(row.get("script"))); vid = DOOR.hand_vid(sid) or (SH.hand_late(row, now) if HB.by_hand(row) else "") or PUB.orphan(said, kind="short", now=now)      # row L36; QUIET1: a file a person put up is his
+    sid = row["id"]; said = PUB.spoken_sha(AUD.spoken(row.get("script"))); vid = DOOR.hand_vid(sid)      # row L36; QUIET1: a file a person put up is his
+    if not vid: own = PUB.orphan(said, kind="short", now=now); vid = (SH.hand_late(row, now, own) if HB.by_hand(row) else "") or own      # our own upload first: the ledger knows one whose job died in it only by its session, and it was taken for a person's private file, which no program opens
     if not vid:
         vid = PUB.on_channel(want_youtube(texts(row))[0]["snippet"]["title"], _stamped(rec)[0] or parse_iso(row.get("made")))
         if vid and HB.by_hand(row) and ST.told(row):      # row L54: its title on a video of another length, or on one YouTube never read to its end, is not it
@@ -1742,7 +1743,7 @@ def _typed(row, m, rec, now):
         if SH._as_long(row, sec): return "a person puts its file up"      # shorts2.HAND_WAITS: no program opens what a person put up
         t = _asked(rec) or now
         if not sec and not _over(t, now): _save(sid, "youtube", now, sent={ASKED: iso(t)}); return "YouTube has not read the length of the video its row names"
-    if seen == "public": _save(sid, "youtube", now, native_id=vid, state=DONE, checked=iso(now), note=PUT_UP)
+    if seen == "public": _save(sid, "youtube", now, native_id=vid, state=DONE, checked=iso(now), note=PUT_UP); _ask_first(sid, now)
     else: log(f"Short {sid}: the address in its row is not this film ({row.get('yt_id')}): it holds nothing up", "WARN", sid)
     store().update("Specials", "id", sid, {"yt_id": ""}); return ""
 
@@ -2011,6 +2012,14 @@ def put_up(sid, vid, at):
     _save(sid, "youtube", at, native_id=vid, state=DONE, checked=iso(at), note=PUT_UP)
     for p in PLATFORMS:
         if p != "youtube": _save(sid, p, at, state=QUEUED)
+    _ask_first(sid, at)
+
+def _ask_first(sid, now):
+    """2 Jan 2027: a person's video is public, so a Sheet put back to an older copy finds YouTube finished and the Reels queued as on the first day: they went out a second time. Each platform is asked before its first send (_there)."""
+    have = {r["platform"]: r for r in records(sid)}
+    for p in ("instagram", "facebook"):
+        rec = have.get(p) or {}
+        if not _out(rec) and rec.get("state") not in FINAL and not _js(rec.get("sent"), {}).get("container") and not connected(p): _save(sid, p, now, sent={ASKED: iso(now_utc())})
 
 def _twin(row):
     """24 Dec 2026: the id of another Short on record that is this very film (the words a viewer hears, or the file of a film without words) and lies on a platform; "" = none. A row copied by hand under another id went to
