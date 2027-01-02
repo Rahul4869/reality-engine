@@ -1067,7 +1067,7 @@ def order(sheet, cast=()):
     if sheet.get("flow") == "cast":
         again = [str(k + 1) for k, f in enumerate((sheet.get("fields") or [])[:4]) if str(f.get("name")).endswith("_back")]      # fewer than four people: these show one of them a second time
         but = f" in each person's first picture; the exception is field {' and '.join(again)}, somebody a second time, half from the side" if again else ""
-        L = [f"Create {four}, with nothing drawn between them: the people of one 2D {kin} series, made to be animated. {look}",
+        L = [f"Create {four}, with nothing drawn between them: the people of one 2D {kin} series. {look}",
              f"In every field ONE of them alone before a plain light grey wall: on the left the whole body from the head to the shoes, standing upright and seen from the front{but}, nine tenths of the field high; on the right the same head and shoulders once more, large. Clothes complete and closed, each colour clear. Each face shows that one's own strong feeling; nobody looks bored or empty; one skin tone per person, the same in every sheet.", "THE PEOPLE\n" + who] + [x for x in more if not x.startswith("THE LIGHT")]
     else:
         L = [f"Create {four}, with nothing drawn between them. Each field is a single frame of the same 2D {kin} series, made to be animated. {DEED} {look}"]

@@ -11,7 +11,7 @@ from tools import m7_months as M7
 
 FIRST_DAY, DAYS, SHORT_DAYS = "2027-01-02", 60, 14      # ALONE_BACKUP=3: from day 3 on the watchdog's start every 50 minutes too, as the real pipeline has it (without it a tick comes every 6 to 9 hours and a Short waits for the next one)
 # the desk's January cells (tools/gen_docs.py MONTH_START_CELLS: the Resume day's own), February left to them: its cap is the ceiling cell
-CELLS = {"COMIC_ON": "TRUE", "SCENE_ON": "TRUE", "STORY_3D_ON": "FALSE", "PAINT_SHEET_KIND": "pic_gpt_wide", "COMIC_FILM_MAX_INR": "1500", "MONTH_CAP_OVERRIDES": "2027-01=14750",
+CELLS = {"COMIC_ON": "TRUE", "SCENE_ON": "TRUE", "STORY_3D_ON": "FALSE", "PAINT_SHEET_KIND": "pic_google_wide2k", "COMIC_FILM_MAX_INR": "1500", "MONTH_CAP_OVERRIDES": "2027-01=14750",
          "FREE_MOTION_PAID_ON": "TRUE", "FREE_MOTION_USD_MONTH": "30", "FREE_MOTION_LIMIT_USD": "42.5", "USD_INR": "118.9", "PICTURE_HALF_PRICE_ON": "FALSE",
          "BUDGET_ALL_IN_INR": "13500", "GITHUB_MONTH_MOST_INR": "250", "BUDGET_FLOOR_INR": "13250", "BUDGET_CEILING_INR": "13250"}
 CELLS.update(dict(x.split("=", 1) for x in os.environ.get("ALONE_CELLS", "").split(";") if "=" in x))      # other cells for one play: ALONE_CELLS="POST_BY_HAND_ON=FALSE;COMIC_WEEK_FIRST=6"
