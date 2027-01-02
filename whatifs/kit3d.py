@@ -102,6 +102,8 @@ def timed(paper, words, end):
 
 def _groups(paper): return {str(k): [str(x) for x in v] for k, v in (paper.get("groups") or {}).items() if isinstance(v, (list, tuple))}
 
+OURS = ("tail_to", "find")      # what the pipeline itself writes into a paper: no word of the kit, so its checker is not shown it (until 2 Jan 2027 it refused every mended shot of a film with a living end)
+
 def check(paper, words, end):
     """[what is wrong, in plain words]: its own times, the kit's names, and the kit's own checker where it lies (stage3d/check.py PAPER WORDS: every line it prints is a fault, when it ends red). [] = it may be drawn."""
     if paper.get("scene"): return [] if re.fullmatch(r"[a-z0-9_]{1,40}", str(paper["scene"])) and os.path.isfile(os.path.join(HERE, f"scene_{paper['scene']}.js")) else [f"there is no scene {str(paper['scene'])[:40]}"]
@@ -119,7 +121,7 @@ def check(paper, words, end):
     if paper.get("place") and known("places") and paper["place"] not in known("places") and not os.path.isfile(own): bad.append(f"there is no place {paper['place']}")
     if os.path.isfile(own) and not bad:
         with tempfile.TemporaryDirectory(prefix="kit_") as d:
-            a, b = os.path.join(d, "paper.json"), os.path.join(d, "words.json"); _dump(a, paper); _dump(b, words)
+            a, b = os.path.join(d, "paper.json"), os.path.join(d, "words.json"); _dump(a, {k: x for k, x in paper.items() if k not in OURS}); _dump(b, words)
             r = subprocess.run([sys.executable, own, a, b], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, cwd=HERE)
             if r.returncode: bad += [re.sub(r"^MEND\s+", "", x.strip()) for x in ((r.stdout or "") or (r.stderr or "")).splitlines() if x.strip() and not re.match(r"note |\d+ to mend", x.strip())][:60] or ["its checker said no"]
     return bad
@@ -208,7 +210,7 @@ def _ask_mend(p, script, v, paper, bad, ask):
     from whatifs import comicwrite as CW
     ns = sorted({int(m.group(1)) for x in bad if (m := re.match(r"shot (\d+)", x))})
     near = sorted({k for n in ns for k in (n - 1, n, n + 1) if 1 <= k <= len(paper["shots"])}) or list(range(1, len(paper["shots"]) + 1))
-    prompt = "WHAT IS WRONG\n" + "\n".join(bad[:60]) + "\n\nTHE HEAD\n" + json.dumps({k: x for k, x in paper.items() if k not in ("shots", "tail_to")}) + "\n\nTHE SHOTS\n" + "\n".join(f"{k}: {json.dumps(paper['shots'][k - 1])}" for k in near) + "\n\nTHE STORY\n" + _told(script, v)
+    prompt = "WHAT IS WRONG\n" + "\n".join(bad[:60]) + "\n\nTHE HEAD\n" + json.dumps({k: x for k, x in paper.items() if k not in ("shots", *OURS)}) + "\n\nTHE SHOTS\n" + "\n".join(f"{k}: {json.dumps(paper['shots'][k - 1])}" for k in near) + "\n\nTHE STORY\n" + _told(script, v)
     return CW.ask_read(_Purse(p, MEND_INR), ask, "kit_paper_mend", MEND + _rules() + "\n\n" + _names(), prompt, lambda d: _mended(paper, d), role=ASK_ROLE)
 
 def _written(p, script, v, wd, ask=None):
@@ -309,7 +311,7 @@ def pieces(script, v, size=SIZE):
             else: runs.append({"from": a, "to": b, "s": {"from": n, "to": n + 1}})
     out = []
     for i, r in enumerate(runs):
-        what = {"head": {k: x for k, x in paper.items() if k not in ("shots", "tail_to")}, "run": [r["from"], r["to"]], "size": list(size), "fps": FPS, "kit": mark}
+        what = {"head": {k: x for k, x in paper.items() if k not in ("shots", *OURS)}, "run": [r["from"], r["to"]], "size": list(size), "fps": FPS, "kit": mark}
         if "s" in r:
             a, b = r["from"] / FPS, r["to"] / FPS
             what.update(shots=[[round(q["a"], 3), round(q["b"], 3), q["shot"], q["do"]] for q in shots[r["s"]["from"]:r["s"]["to"]]], before=_before(shots, r["s"], paper), words=[w for w in words if a - 1 <= w[0] < b + 1])
