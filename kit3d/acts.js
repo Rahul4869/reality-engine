@@ -1,0 +1,10 @@
+// ACTS: the fall. The shot takes his upper body back and away from us; the legs run on for a moment without him.
+import * as THREE from 'three';
+import { run, fall, eul } from './motion.js';
+import { sst } from './sdf.js';
+export const RUN = { v: 5.4, T: 0.68, ph: 0.42 };
+// he runs along +x, the shot comes from +z and throws him away from it (-z). hitAt = his own running time at the hit
+export function FALL(fig, hitAt, r = {}) { const dt = 1 / 120, o = { ...RUN, ...r }, p0 = run(hitAt - dt, o), p1 = run(hitAt, o);
+  const PUSH = { hd: [-0.6, 0.3, -0.5], nk: [-1.9, 1.0, -1.6], sL: [-2.0, 1.1, -1.5], sR: [-2.3, 1.2, -2.7], hL: [0.0, 1.5, -1.3], hR: [0.0, 1.5, -1.4], eR: [-0.4, 2.0, -2.2], wR: [1.2, 3.2, -1.6], eL: [-0.4, 1.5, -1.8], wL: [0.8, 2.4, -1.8], kL: [0.5, 1.6, -0.9], kR: [0.5, 1.6, -0.9], aL: [1.2, 1.4, -0.6], aR: [1.2, 1.4, -0.6] };
+  const f0 = fall(p0, p1, fig, dt, { len: 3, push: n => PUSH[n] || [0, 0, 0], still: 1.6, air: 0.2, mu: (t, n) => /^a/.test(n) ? (t < 0.2 ? 0.20 : 0.18) : /^[ew]/.test(n) ? 0.18 : 0.21,
+    tone: t => t < 0.20 ? [['hd', [0, 0.16, 0.10], 14], ['wL', [0.34, 0.16, 0.20], 9], ['wR', [-0.34, 0.24, 0.16], 9], ['kL', [0.06, -0.36, 0.24], 10], ['kR', [-0.07, -0.41, 0.14], 10], ['aL', [0.06, -0.70, 0.10], 7], ['aR', [-0.09, -0.74, 0.14], 7]] : t < 0.62 ? [['hd', [0, 0.17, 0.10], 13], ['wL', [0.46, -0.02, 0.10], 8], ['wR', [-0.40, 0.18, 0.26], 8], ['kL', [0.10, -0.34, 0.27], 9], ['kR', [-0.13, -0.41, 0.14], 9], ['aL', [0.12, -0.70, 0.14], 6], ['aR', [-0.18, -0.80, 0.16], 6]] : t < 1.3 ? [['hd', [0.05, 0.19, 0.03], 4], ['kL', [0.10, -0.42, 0.10], 5], ['kR', [-0.15, -0.43, 0.06], 5], ['aL', [0.14, -0.83, 0.02], 7], ['aR', [-0.24, -0.82, 0.02], 7], ['wL', [0.34, 0.26, 0.0], 4], ['wR', [-0.30, -0.24, 0.10], 4]] : null }); const f = t => { const P = f0(t), k = sst(0.5, 0.95, t); return k ? { ...P, qn: new THREE.Quaternion().fromArray(P.qn).multiply(eul(0.62 * k, 0.10 * k, 0)).toArray() } : P; }; f.raw = f0.raw; f.names = f0.names; return f; } // the face comes to rest to the side
