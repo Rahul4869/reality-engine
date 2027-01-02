@@ -525,7 +525,7 @@ def stage(plan, folder, w, h, fps):
     if part: q = round(.76 * pic.shape[1]); x = (0, pic.shape[1] - q, (pic.shape[1] - q) // 2)[(part - 1) % 3]; pic = pic[pic.shape[0] - round(.76 * pic.shape[0]):, x:x + q]      # another part of the same place
     k = max(w / pic.shape[1], h / pic.shape[0]); place = cv2.resize(pic, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC); W0 = place.shape[1]
     acts = sorted((_as_painted(a, folder) for a in plan["act"]), key=lambda a: a["t0"]); names = list(dict.fromkeys(a["who"] for a in acts)); close = any(entry(a).get("crop") == "half" for a in acts); actors, marks, knocks, plain = [], [], [], plan.get("plainly")
-    z0 = 1.34 if close and not tall else 1.12
+    near = plan.get("near") and not close; z0 = 1.34 if close and not tall else 1.12
     for i, who in enumerate(names):
         mine = [a for a in acts if a["who"] == who]; side = mine[0].get("at") or ("middle" if len(names) == 1 else "left" if i == 0 else "right"); spot = W0 / 2 + ((AT[side] if not part else (AT[side] - (0, .24, .12)[(part - 1) % 3]) / .76) - .5) * w * (.7 if tall else 1.0) / z0; rows = []      # in a part of the place he stands on the same spot of it
         main = next((a for a in mine if not entry(a).get("loop")), mine[0]); size = SIZES[main["size"]] * (TALL if tall else 1.0)
@@ -571,7 +571,13 @@ def stage(plan, folder, w, h, fps):
         for q, v in enumerate((.011, -.007, .003)):
             if hit + q < n: dy[hit + q] += v * h
     cy = np.full(n, np.nan); rest = max(next((f for f in range(n - 1, 0, -1) if a["seen"][f][:2] != a["seen"][f - 1][:2]), 0) for a in actors) + round(1.3 * fps)      # everything has happened and nobody moves any more: a hard cut nearer to the one who acted last, or nothing would be told until the scene ends
-    if n - rest > 1.5 * fps and not any(r["half"] for a in actors for r in a["rows"]) and not plain:
+    if near:      # the whole scene at his head and shoulders, going with him (facts.near_in)
+        a = actors[now]; z = np.full(n, z0 * 1.75); e = w / (2 * z); ys = []
+        for i, c, _x, g in a["seen"]: r = a["rows"][i]; ys.append(GROUND * place.shape[0] - (GUIDE_LINE * r["cut"][c].shape[0] - r["top"][c][0]) * r["scale"] * g / z0)
+        cx = np.minimum(W0 - e, np.maximum(e, _smooth([q[2] for q in a["seen"]], max(1, int(.2 * fps))))); cy = np.array(_smooth(ys, max(1, int(.2 * fps)))) + .28 * h / z
+        for q in actors:
+            for r in q["rows"]: r["scale"] *= 1.75      # frames() measures the drawings by the zoom of the first picture
+    elif n - rest > 1.5 * fps and not any(r["half"] for a in actors for r in a["rows"]) and not plain:
         a = actors[now]; i, c, x, g = a["seen"][rest]; r = a["rows"][i]; z[rest:] *= 1.55; cx[rest:] = np.minimum(W0 - w / (2 * z[rest:]), np.maximum(w / (2 * z[rest:]), x)); head = GROUND * place.shape[0] - (GUIDE_LINE * r["cut"][c].shape[0] - r["top"][c][0]) * r["scale"] * g / z0; cy[rest:] = head + .28 * h / z[rest:]
     return place, actors, cx, cy, z, dy, marks
 

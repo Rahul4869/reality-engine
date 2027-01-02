@@ -30,7 +30,7 @@ def grave(faults):
 # JOB K17 B: his NO on a flowing film names seconds; the scenes there, at most AGAIN_MOST, worst first, are told again (flowplan.again) and the better film stays.
 AGAIN_MOST = 4
 MENDED = 0.5      # so many films are reckoned to be mended after the viewer's look and looked at once more (until three have ended)
-NO_SECOND, LEAVES = "he says no", "he leaves here"
+NO_SECOND, LEAVES, UNFIT = "he says no", "he leaves here", "does not fit together"
 
 
 def lay_aside(p):
@@ -59,6 +59,7 @@ def _faults(a, flows):
     if flows and (thing := DIR.viewer_no(a)) and a.get("thing_at") is not None:
         got.insert(0, {"second": float(a["thing_at"]), "kind": "picture", "wrong": NO_SECOND, "instead": thing[:80]})
     if flows and a.get("gone") is not None: got.insert(0, {"second": float(a["gone"]), "kind": "picture", "wrong": LEAVES, "instead": ""})
+    if flows: got += [{"second": float(m["second"]), "kind": "picture", "wrong": UNFIT, "instead": m["what"]} for m in a.get("unfit") or []]      # 2 Jan 2027: what contradicts itself: that picture goes, a near one of the same people comes (facts.near_in), free
     return sorted(got, key=lambda m: not grave([m]))      # a grave fault is taken up first
 
 
@@ -294,6 +295,11 @@ def _pictures(p, script, v, wd, faults):
     from whatifs import comiccheck as CC, comicfilm as CF, paintfilm as PF, paintplan as PP
     if PF.is_painted(script):
         times = PF.shot_times(script, v); shots = script["painted"].get("shots") or []; lines = []; chosen, taken, told = [], [], []
+        from whatifs import facts as FA
+        if near := [m for m in faults if m.get("wrong") == UNFIT]:
+            faults = [m for m in faults if m.get("wrong") != UNFIT]; ks = FA.near_in(p, script, [next((i for i, (a, b) in enumerate(times) if a <= m["second"] < b), len(times) - 1) for m in near]); p["eye"].update(state="asked", near=[m["second"] for m in near]); CF._keep(p)
+            _say(p, f"{len(near)} things do not fit together; {len(ks)} scenes are shown near, with nothing bought"); CC.note_misfits(p["id"], [{"why": f"at {m['second']:g} s does not fit together: {m['instead']}", "at": m["second"]} for m in near])
+            if not faults: return
         if faults and all(m.get("wrong") in CC.PETTY_WRONG for m in faults): p["eye"]["unmended"] = True; return      # K83: an opinion buys no new shot: the view beside it tells its words (free)
         faults = [m for m in faults if m.get("wrong") not in CC.PETTY_WRONG]
         for m in faults:
@@ -494,7 +500,7 @@ def _step(p, script, v, wd):
     if second and _score(second) < _score(e["first"]):
         made = _restore(p, script, wd); e["kept"] = "first"; return _held(p, script, v, wd, made, faults)
     from whatifs import oldnew as ON
-    if not second and not grave(faults) and (any(m["kind"] == "sound" for m in faults) or not ON.judged(script)):      # nobody saw the mended film and nobody compared its scenes: the first version stays
+    if not second and not grave(faults) and (any(m["kind"] == "sound" for m in faults) or not ON.judged(script)) and not e.get("near"):      # nobody saw the mended film and nobody compared its scenes: the first version stays
         made = _restore(p, script, wd); e.update(kept="first", unjudged=True); _say(p, "nobody compared the mended film with the first: the first stays"); return _held(p, script, v, wd, made, faults)
     e["kept"] = "mended"
     from whatifs import comiccheck as CC

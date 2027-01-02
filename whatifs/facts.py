@@ -405,3 +405,30 @@ def sheet_of(four, tall=False):
         if s.get("anchor") == s["n"] and not tall: whole += [k] if s["n"] not in {q["n"] for q in four[:k - 1]} else []
         elif s.get("anchor") and (tall or s["anchor"] not in {q["n"] for q in four}): seen.setdefault(FP.field(s["anchor"]), []).append(k)
     return {k: v for k, v in (("places", [[a, t] for t, a in said.items()]), ("whole", whole), ("seen_whole", [[n, a] for n, a in seen.items()])) if v}
+
+
+# ------------------------------------------------------------------ the finished film: the one viewer's one question more
+UNFIT_Q = "Does anything not fit together: places, sides, light, clothes, hands, numbers, what the voice says and what is seen? Name the second and the fault in the list \"unfit\", at most six, only what you are sure of; an empty list when all fits."
+UNFIT_MOST = 6
+
+
+def read_unfit(a, seconds):
+    from whatifs.core import scrub
+    out = []
+    for x in a if isinstance(a, list) else []:
+        try: t = float(x["second"])
+        except (KeyError, TypeError, ValueError): continue
+        if 0 <= t <= seconds and (what := " ".join(scrub(str(x.get("what") or "")).split())[:160]): out.append({"second": t, "what": what})
+    return out[:UNFIT_MOST]
+
+
+def near_in(p, script, at):
+    """What he named, in one go and with nothing bought: each of these scenes is shown near from now on, a new clip of the same painting. Once a scene. -> the scenes changed."""
+    from whatifs import flowplan as FP, paintalive as PA
+    painted, done = script["painted"], []
+    for k in dict.fromkeys(at):
+        shot = painted["shots"][k] if 0 <= k < len(painted.get("shots") or []) else None
+        if not isinstance(shot, dict) or not isinstance(shot.get("flow"), dict) or shot["flow"].get("nearer"): continue
+        shot["flow"]["nearer"] = True; plan = painted["plans"][k]; had = PA.name_of(plan) if PA.name_of(plan) in ((painted.get("alive") or {}).get("views") or {}) else plan.get("flow_was")
+        painted["plans"][k] = {**FP.marked(PA.bare(plan), shot), **({"flow_was": had} if had else {})}; done.append(k)
+    return done

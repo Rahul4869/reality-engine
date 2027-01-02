@@ -482,15 +482,16 @@ def _times(clock):
 
 def scenes_of(ep, script, v, wd, ask=None):
     """The flowing scenes of the voices, ordered by ONE short order of its own (K97: only what an upright Short needs, the cheap reader, a bounded call): {"people", "scenes"}."""
-    from whatifs import acting as AC, comicfilm as CF, comicwrite as CW, flowplan as FP, paintplan as PP
+    from whatifs import acting as AC, comicfilm as CF, comicwrite as CW, facts as FA, flowplan as FP, paintplan as PP
     clock = v["clock"]; rows = script["rows"]; T = _times(clock); scenes = cut(rows, T, clock)
     if not SCENES[0] <= len(scenes) <= SCENES[1]: raise CW.Held(f"its voices make {len(scenes)} scenes, {SCENES[0]} to {SCENES[1]}")
     cast = CF.paper_people(script.get("paper"), script.get("lines"), "")
     told = [{"n": s["n"], "secs": round(s["secs"], 2), "words": " ".join(w for w, _t0 in FP.said(s, rows, clock)), "seen": " ".join(rows[i - 1].get("seen") or "" for i in s["lines"] if i <= len(rows))[:160]} for s in scenes]
     prompt = "PEOPLE " + json.dumps([{k: c.get(k) for k in ("name", "sex", "child")} for c in cast])[:600] + "\nSCENES\n" + "\n".join(json.dumps(x) for x in told)
-    d = _asked(ep, ask, DIRECT_STEP, PICK_ROLE, DIRECT + (f"\n{AC.say()}" if AC.on() else "") + "\nSOUNDS: " + ", ".join(PP.hit_names()), prompt, DIRECT_MOST)
+    d = _asked(ep, ask, DIRECT_STEP, PICK_ROLE, DIRECT + (f"\n{FA.say()}\n{AC.say()}" if AC.on() else "") + "\nSOUNDS: " + ", ".join(PP.hit_names()), prompt, DIRECT_MOST)
     people, got = FP.read(d, scenes, rows, clock, cast=cast)
-    return {"people": people, "scenes": FP.sides(got, FP.turn_of(ep))}
+    flow = {"people": people, "scenes": FP.sides(got, FP.turn_of(ep))}
+    return FA.settled(flow, rows, clock, lambda text, level: log(f"own Short {ep}: {text}", level, ep)) if AC.on() else flow      # one short order and no second: what does not fit together is settled by code
 
 
 def pages(flow, paper=None):
@@ -568,6 +569,7 @@ def plans(script, wd):
     from whatifs import flowplan as FP, paintshot as PS
     painted = script["painted"]; shots = FP.shots(painted["flow"], painted["fields"]); out = []
     for k, s in enumerate(shots):
+        if k in (painted.get("near") or ()): s["flow"]["nearer"] = True      # something in it did not fit together: shown near (facts.near_in)
         pic = painted["fields"][s["layers"][0]["place"]]["pic"]
         Q = PS.film([PS.place(pic)], secs=s["secs"], camera={"push": [1, 1]}, w=1080, h=1920, fps=30); Q["layers"][0]["shift"] = [0, FP._lower(os.path.join(wd, pic))]
         FP.marked(Q, s); Q["at"] = k; out.append(Q)
@@ -613,7 +615,8 @@ def viewer(ep, out, said, total, wd, ask=None):
         f = os.path.join(wd, f"look_{k}.jpg"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{total * (k + .5) / LOOK_PICS:.3f}", "-i", out, "-frames:v", "1", "-vf", "scale=360:640", f], timeout=120)
         if os.path.isfile(f): pics.append(f)
     try:
-        d = (ask or M.ask_vision)(LOOK, "THE WORDS: " + " / ".join(u["text"] for u in said), pics, episode=ep)
+        from whatifs import facts as FA
+        d = (ask or M.ask_vision)(LOOK if not FA.on() else LOOK.replace(' Answer ONLY', f" {FA.UNFIT_Q.replace('the second', 'the frame')} Answer ONLY", 1).replace('"broken": false', '"unfit": [{"frame": 1, "what": "a few words"}], "broken": false', 1), "THE WORDS: " + " / ".join(u["text"] for u in said), pics, episode=ep)
         d = M.parse_json(d) if isinstance(d, str) else d
         return d if isinstance(d, dict) else {}
     except Exception as e: log(f"own Short {ep}: nobody looked at it ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep); return {}
@@ -661,6 +664,7 @@ def _make(st, p, now, ask, take, buy, look, vision):
     painted = script["painted"]
     painted["flow"] = p.get("flow") or scenes_of(ep, script, v, wd, ask); p["flow"] = painted["flow"]; keep()
     painted["fields"] = paint(ep, script, wd, p, _keeper(p, wd, keep) if how == "own" else keep, buy, look)
+    if p.get("near"): painted["near"] = p["near"]
     ups = plans(script, wd)
     if len(ups) < min(SCENES[0], len(painted["flow"].get("scenes") or ups)): raise RuntimeError(f"{len(ups)} scenes have their painting")
     if any(not os.path.isfile(os.path.join(wd, u["layers"][0]["pic"])) for u in ups): raise RuntimeError("a painting is not there")
@@ -694,7 +698,12 @@ def _make(st, p, now, ask, take, buy, look, vision):
     picture, sound, voices, said, total, small = _ending(p, wd, silent, made["path"], said, total, now); keep()      # K97 (4): to our newest public film, else the channel's name
     ass = SC.captions(said, os.path.join(wd, "captions.ass"), small=small)
     out = SC.join(picture, sound, ass, os.path.join(wd, f"{ep}.mp4"), total, hook_png=png, back=True)
-    eye = viewer(ep, out, said, total, wd, vision)
+    eye = p.get("eye_said") or viewer(ep, out, said, total, wd, vision)
+    from whatifs import facts as FA
+    if how == "own" and FA.on() and "near" not in p and (unfit := FA.read_unfit([{**x, "second": x.get("frame")} for x in eye.get("unfit") or [] if isinstance(x, dict)], LOOK_PICS)):      # once, nothing bought and no second look: those scenes are drawn near by the next visit
+        ends = [sum(float(s["secs"]) for s in script["painted"]["shots"][:k + 1]) for k in range(len(script["painted"]["shots"]))]
+        p["near"] = sorted({next((k for k, e in enumerate(ends) if total * (x["second"] - .5) / LOOK_PICS < e), len(ends) - 1) for x in unfit}); p["eye_said"] = eye; p["tries"] = before - 1; keep()
+        log(f"own Short {ep}: {len(unfit)} things do not fit together ({'; '.join(x['what'] for x in unfit)[:160]}): {len(p['near'])} scenes are shown near", "INFO", ep); return {"ok": False, "id": ep, "waits": "scenes that did not fit together are drawn near"}
     if eye.get("weak") and not p.get("mended"):      # ONE mend of the weak place, nothing bought: words over a face are taken off it; any other weakness goes on its record and stops nothing
         p["mended"] = True; keep(); weak = " ".join(str(w.get("why") or "") for w in eye["weak"] if isinstance(w, dict))
         log(f"own Short {ep}: the viewer found it weak ({scrub(weak)[:160]}): it is mended once", "INFO", ep)
