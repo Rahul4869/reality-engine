@@ -59,41 +59,31 @@ def fake_drawer(seen):
     return run
 
 
-def painted_image(path, size=(1280, 720), big=True, note_frac=0.5):
-    """What the picture maker would give back: bright colour, two faces, a yellow note and heavy black letters on it."""
+def painted_image(path, size=(1280, 720), big=True, ink=(255, 210, 63), outline=(10, 10, 10), strip=None, words=("ONE", "SECOND")):
+    """What the picture maker would give back: bright colour, two faces with eyes, and the words in one of the ordered inks with a thick black outline (or on a dark strip)."""
     from PIL import Image, ImageDraw, ImageFont
     W, H = size
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     im = Image.new("RGB", size, (222, 96, 36))
     dr = ImageDraw.Draw(im)
-    dr.ellipse((0.05 * W, 0.08 * H, 0.30 * W, 0.58 * H), fill=(234, 150, 91))
-    dr.ellipse((0.70 * W, 0.08 * H, 0.95 * W, 0.58 * H), fill=(120, 84, 60))
-    nw, nh = int(0.36 * W), int(note_frac * H)
-    nx, ny = (W - nw) // 2, H - nh - int(0.06 * H)
-    dr.rectangle((nx, ny, nx + nw, ny + nh), fill=(255, 210, 63))
+    for x0, skin in ((0.03, (234, 150, 91)), (0.72, (120, 84, 60))):      # two faces in thick ink, each with two white eyes
+        dr.ellipse((x0 * W, 0.30 * H, (x0 + 0.25) * W, 0.80 * H), fill=skin, outline=(10, 10, 10), width=max(3, W // 160))
+        for e in (0.06, 0.15):
+            dr.ellipse(((x0 + e) * W, 0.45 * H, (x0 + e + 0.035) * W, 0.45 * H + 0.035 * W), fill=(255, 255, 255), outline=(10, 10, 10), width=max(2, W // 320))
     size_px = int(H * (0.20 if big else 0.04))
-    while size_px > 8:
-        try:
-            font = ImageFont.load_default(size=size_px)
-        except TypeError:
-            font = ImageFont.load_default()
-        if dr.textlength("SECOND", font=font) <= nw * 0.86:
-            break
+    while size_px > 8 and dr.textlength("SECOND", font=ImageFont.load_default(size=size_px)) > 0.8 * W:
         size_px = int(size_px * 0.9)
-    for i, t in enumerate(("ONE", "SECOND")):      # heavy condensed letters, as the maker paints them: tall and narrow
-        layer = Image.new("L", (nw, size_px * 2), 0)
-        ImageDraw.Draw(layer).text((nw // 2, size_px // 2), t, font=font, fill=255, anchor="mm")
-        box = layer.getbbox()
-        if box:
-            glyph = layer.crop(box).resize((max(8, int((box[2] - box[0]) * 0.62)), max(8, int((box[3] - box[1]) * 3.0))), Image.LANCZOS)
-            cx, cy = W // 2, int(ny + nh * (0.28 if i == 0 else 0.72))
-            im.paste(Image.new("RGB", glyph.size, (10, 10, 10)), (cx - glyph.size[0] // 2, cy - glyph.size[1] // 2), glyph)
+    font, stroke = ImageFont.load_default(size=size_px), 0 if outline is None else max(2, size_px // 12)
+    if strip:
+        dr.rectangle((0.10 * W, 0.02 * H, 0.90 * W, 0.03 * H + 2.3 * size_px), fill=strip)
+    for i, t in enumerate(words):
+        dr.text((W // 2, int(0.05 * H + size_px * (0.5 + 1.1 * i))), t, font=font, fill=ink, anchor="mm", stroke_width=stroke, stroke_fill=outline)
     im.save(path)
     return path
 
 
 def buy_stub(seen, plan=()):
-    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
+    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, model=None):
         refs = list(refs or ())
         seen.append({"kind": kind, "text": text, "ep": ep, "path": path, "refs": refs, "ref_exists": [os.path.isfile(r if isinstance(r, str) else "") for r in refs]})
         mode = plan[len(seen) - 1] if len(seen) - 1 < len(plan) else "good"
@@ -156,25 +146,18 @@ def test_the_cell_ships_true_beside_the_click_cells_and_reads_in_code(setting):
     assert CK.painted_on() is False
 
 
-def test_the_painted_words_are_one_template_filled_only_from_the_script_in_order():
+def test_the_painted_words_are_the_kinds_style_filled_from_the_script():
     from whatifs import clickrules as CK
     s = script()
     text = CK.paint_words(good("a"), s, "16:9")
-    assert text.startswith("Make one picture, 16:9, from the attached drawing.")
-    assert "The yellow note with exactly these two lines in heavy black letters: ONE / SECOND. No other writing anywhere." in text
-    assert "hero on the left, grubb on the right" in text
-    assert "thick black ink outlines, flat cartoon colours" in text
-    assert "the deed at gate 0 happens" in text and "kitchen" in text and "clock" in text
-    assert "The note is at least a third of the picture's height and its letters are as big as in the drawing; no hand and no thumb covers a letter." in text
-    assert "brighter and more colourful" in text
-    assert text.isascii() and len(text) <= 2400
-    slots = ["KEEP from the drawing", "MAKE BETTER", "Bigger faces", "Strong rim light", "Rich shadows", "No logo, no signature"]
-    assert [text.index(x) for x in slots] == sorted(text.index(x) for x in slots)
+    assert text.startswith("Make one 16:9 animated cover from the attached drawing for adults (18-34).")
+    assert "ONE / SECOND" in text and "No yellow sticky note." in text
+    assert "hero and grubb" in text and "the deed at gate 0 happens" in text and "kitchen" in text and "clock" in text
+    assert "clean dark ink lines, a muted painted world, one warm accent light" in text
+    assert text.isascii() and len(text) <= 2400 and "{" not in text
     again = CK.paint_words(good("b"), s, "16:9")
     assert "garden" in again and "NOT / HERE" in again and "the deed at gate 6 happens" in again
-    templ = CK.PAINTED_TEMPLATE
-    assert "{A}" in templ and "{W1}" in templ and "{W2}" in templ
-    assert not any(name in templ for name in ("Kettle", "Nina", "Grubb"))
+    assert not any(name in t for t in CK.COVER_TEMPLATES.values() for name in ("Kettle", "Nina", "Grubb"))
 
 
 def test_cover_a_is_the_first_moment_so_the_painted_words_use_its_line():
@@ -189,16 +172,13 @@ def test_cover_a_is_the_first_moment_so_the_painted_words_use_its_line():
 
 
 # ------------------------------------------------------------------ the letters measured again on the painted picture
-def test_the_painted_measure_names_small_letters_and_a_short_note(tmp_path):
+def test_the_painted_measure_names_small_letters(tmp_path):
     from whatifs import clickrules as CK
     big = painted_image(str(tmp_path / "big.jpg"), big=True)
     small = painted_image(str(tmp_path / "small.jpg"), big=False)
-    short_note = painted_image(str(tmp_path / "short.jpg"), big=True, note_frac=0.18)
-    assert CK.painted_measure(big, "16:9")[0] == []
-    assert any(c == "letters" for c, _ in CK.painted_measure(small, "16:9")[0])
-    assert any(c == "note" for c, _ in CK.painted_measure(short_note, "16:9")[0])
-    facts = CK.painted_measure(big, "16:9")[1]
-    assert facts["letters_px"] >= 12 and facts["note_share"] >= 1 / 3
+    assert CK.painted_measure(big, "16:9", "ONE SECOND")[0] == []
+    assert any(c == "letters" for c, _ in CK.painted_measure(small, "16:9", "ONE SECOND")[0])
+    assert CK.painted_measure(big, "16:9", "ONE SECOND")[1]["letters_px"] >= 12
 
 
 # ------------------------------------------------------------------ the road
@@ -209,7 +189,7 @@ def test_a_painted_cover_that_passes_replaces_the_drawn_one_and_the_look_is_one_
     assert [b["kind"] for b in bought] == ["pic_google_wide", "pic_google_wide"]
     assert all(b["ep"] == "F1" for b in bought)
     assert all(len(b["refs"]) == 1 and b["ref_exists"] == [True] and os.path.basename(b["refs"][0]).startswith("cover") for b in bought)
-    assert all("Make one picture, 16:9" in b["text"] for b in bought)
+    assert all("Make one 16:9 animated cover" in b["text"] for b in bought)
     assert len(looked) == 2 and all(x["n"] == 2 and x["episode"] == "F1" for x in looked)
     assert all(near_bg(p, (222, 96, 36)) for p in out)
     row = CK.row("F1")
@@ -277,7 +257,7 @@ def test_a_shorts_painted_cover_is_the_same_with_9_to_16(tmp_path, monkeypatch):
     bought, looked = rig(tmp_path, monkeypatch)
     out = CK.covers({"id": "F8", "title": TITLE}, script(), str(tmp_path), 2, fake_drawer([]), aspect="9:16")
     assert [b["kind"] for b in bought] == ["pic_google", "pic_google"]
-    assert all(b["text"].startswith("Make one picture, 9:16") for b in bought)
+    assert all(b["text"].startswith("Make one 9:16 animated cover") for b in bought)
     from PIL import Image
     assert all(Image.open(p).size == (720, 1280) for p in out)
 
@@ -300,7 +280,7 @@ def test_comicfilm_asks_its_money_stop_before_each_painted_picture(tmp_path, mon
     with open(tmp_path / "voice.json", "w", encoding="utf-8") as f:
         json.dump({"clock": clock(ls)}, f)
     events = []
-    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
+    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, model=None):
         events.append(("buy", kind))
         painted_image(path)
         return path

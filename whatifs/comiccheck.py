@@ -10,6 +10,7 @@ from whatifs.comicfilm import SECONDS, only_advice
 from whatifs.core import S, iso, log, quiet, scrub, store
 from whatifs import direction as DIR
 from whatifs import voicefit as VFT
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 SAYS = "this check stops broken films, it says nothing about whether a film is good"
 LENGTH_S = (SECONDS[0] - 2.0, SECONDS[1] + 2.0)      # a comic film runs so many seconds: the maker's own bounds (comicfilm.SECONDS), and two seconds for the joins
@@ -24,7 +25,12 @@ CUT_GREY, CUT_SHARE, CUT_GAP_S = 24, 0.15, 0.3      # a picture change: more tha
 CHANGES_LEAST = 17              # picture changes in any minute at least (comicshots.CHANGES_LEAST asks the same of the rows)
 SILENT_DB, SILENT_S = -50, 1.0  # a silence: under this level for this long or longer
 HOLE_S, HOLE_STEP_S, HOLE_UNDER_DB = 1.5, 0.1, 20.0  # a hole: each tenth of a second lies more than 20 dB under the film's loudness
+SHORT_HOLE_S = 0.8  # on a Short a hole counts from 0.8 s instead of 1.5 s
+LONG_HOLE_S = 1.2  # on a long film's finished sound no silence lasts longer than this
+SOFT_END_S = 0.43  # the last of the sound fades softly
 HOLE_FILL_UNDER_DB, HOLE_JOIN_S = 13.0, 0.15  # fill a hole with its place recording about 13 dB under loudness, 0.15 s joins
+HOLE_PHONE_HZ, HOLE_PHONE_LO_DB, HOLE_PHONE_HI_DB, HOLE_PHONE_ADJUST_DB = 250.0, 22.0, 14.0, 6.0  # phone band target: 14 to 22 dB under loudness, adjust by at most 6 dB
+ANNOUNCE_SILENCE = re.compile(r"\b(?:silence|quiet|no sound|not a sound|without a sound)\b", re.I)
 TEXT_PX, TEXT_CONTRAST, TEXT_FLOOR = 40, 4.5, 0.8      # words on a picture: at least so many pixels high at 1080, at least this contrast, never below this share of the height (the lowest fifth is the captions')
 TEXT_FIND = 0.7                 # the words are found where their drawing (drawn.font, at any size) matches the grey frame at least this well; else code cannot read them
 TURNS = (-4, -2, 0, 2, 4)       # the degrees a board or a sign is tried at
@@ -63,6 +69,26 @@ def frames(path, fps=FPS):
         prev = g; n += 1
     if not n: raise RuntimeError("the film has no frame")
     runs.append((start / fps, (n - start) / fps)); return {"runs": [r for r in runs if r[1] > 0], "changes": cuts, "seconds": n / fps}
+
+LIVE_SIDE, LIVE_CUT, QUIET, QUIET_S = (192, 108), .15, 1.0, 4      # how much a painted film moves from frame to frame (grey levels, its cuts left out): a winning one about 6 in the middle; under 1 for so many seconds it stands nearly still
+
+
+def liveliness(path, fps=24):
+    """{"movement": the middle one of its frames, "movement_low": its lowest tenth, "quiet": [[from s, s long]] that hardly move}: a measure for the next film, never a fault and never a reason to hold one."""
+    w, h = LIVE_SIDE; p = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-i", str(path), "-vf", f"fps={fps},scale={w}:{h}:flags=area,format=gray", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL); last, d = None, []
+    with p.stdout:
+        while len(raw := p.stdout.read(w * h)) == w * h:
+            g = np.frombuffer(raw, np.uint8).astype(np.int16)
+            if last is not None: a = np.abs(g - last); d.append((float(a.mean()), float((a > 24).mean()) > LIVE_CUT))
+            last = g
+    p.wait(); calm = [m for m, cut in d if not cut]
+    if not calm: return {}
+    per = [float(np.mean([m for m, _c in d[a:a + fps]])) for a in range(0, len(d) - fps // 2, fps)]; quiet, at = [], None
+    for s, m in enumerate(per + [QUIET]):
+        if m < QUIET: at = s if at is None else at
+        elif at is not None: quiet += [[at, s - at]] if s - at >= QUIET_S else []; at = None
+    return {"movement": round(float(np.median(calm)), 2), "movement_low": round(float(np.percentile(calm, 10)), 2), "quiet": quiet}
+
 
 def still_s_of(fr): return sum(d for _a, d in fr["runs"] if d >= STILL_RUN_S - 1e-9)
 
@@ -216,13 +242,13 @@ def silences(path):
     return [(max(0.0, x), y) for x, y in zip(a, d + [None] * (len(a) - len(d)))]
 
 
-def holes(samples, rate, loud):
-    """Pure: [(from s, s long)] where each tenth of a second lies more than HOLE_UNDER_DB under loud for HOLE_S or longer."""
+def holes(samples, rate, loud, least_s=HOLE_S):
+    """Pure: [(from s, s long)] where each tenth of a second lies more than HOLE_UNDER_DB under loud for least_s or longer."""
     import numpy as np
     if samples is None or not rate or float(rate) <= 0 or loud is None: return []
-    try: loud_db = float(loud)
+    try: loud_db = float(loud); min_s = float(HOLE_S if least_s is None else least_s)
     except (TypeError, ValueError): return []
-    if not math.isfinite(loud_db): return []
+    if not math.isfinite(loud_db) or not math.isfinite(min_s) or min_s <= 0: return []
     a = np.asarray(samples, dtype=np.float64)
     if a.ndim > 1: a = a.mean(axis=1)
     n = len(a); step = max(1, int(round(HOLE_STEP_S * float(rate))))
@@ -234,13 +260,51 @@ def holes(samples, rate, loud):
         if quiet and start is None: start = i
         elif not quiet and start is not None:
             dur = (i - start) / float(rate)
-            if dur >= HOLE_S - 1e-9: out.append((round(start / float(rate), 3), round(dur, 3)))
+            if dur >= min_s - 1e-9: out.append((round(start / float(rate), 3), round(dur, 3)))
             start = None
     if start is not None:
-        end = ((n - 0) // step) * step
+        end = (n // step) * step
         dur = (end - start) / float(rate)
-        if dur >= HOLE_S - 1e-9: out.append((round(start / float(rate), 3), round(dur, 3)))
+        if dur >= min_s - 1e-9: out.append((round(start / float(rate), 3), round(dur, 3)))
     return out
+
+
+def _highpass_250(x, sr, hz=HOLE_PHONE_HZ):
+    """2nd-order Butterworth high-pass in frequency domain (numpy only, mono float64)."""
+    import numpy as np
+    n = len(x)
+    if n < 2: return x
+    f = np.fft.rfftfreq(n, 1.0 / float(sr))
+    gain = 1.0 / np.sqrt(1.0 + (float(hz) / np.maximum(f, 1e-6)) ** 4)
+    return np.fft.irfft(np.fft.rfft(x) * gain, n)
+
+
+def _announced_silence(a_s, units, script, clock):
+    """True when the spoken line ending just before a_s announces silence/quiet/no sound/not a sound/without a sound."""
+    prev = None
+    for u in units or ():
+        if not isinstance(u, dict): continue
+        try: en = float(u.get("end"))
+        except (TypeError, ValueError):
+            ws = u.get("words") or []
+            if not ws: continue
+            try: en = float(ws[-1].get("e", ws[-1].get("t1")))
+            except (TypeError, ValueError): continue
+        if en <= a_s + 0.25 and (prev is None or en > prev[0]):
+            txt = str(u.get("text") or " ".join(str(w.get("w") or "") for w in u.get("words") or []))
+            prev = (en, txt)
+    if prev is None and isinstance(script, dict) and isinstance(clock, dict):
+        lines = script.get("lines") or []; cl = clock.get("lines") or []; cw = clock.get("words") or []
+        for i, l in enumerate(lines[:len(cl)]):
+            try: en = float(cw[int(cl[i]["last"])]["t1"])
+            except (KeyError, IndexError, TypeError, ValueError): continue
+            if en <= a_s + 0.25 and (prev is None or en > prev[0]):
+                txt = str((l or {}).get("say") or "") if isinstance(l, dict) else str(l or "")
+                prev = (en, txt)
+    return bool(prev and a_s - prev[0] <= ANNOUNCE_S and ANNOUNCE_SILENCE.search(prev[1]))      # the line just before it, not one said long ago
+
+
+ANNOUNCE_S = 1.5      # so soon after "keep quiet" a silence is the story's own
 
 
 def _read_audio_mono(path):
@@ -285,9 +349,22 @@ def _hole_words_mask(n, sr, units):
     return m
 
 
-def fill_holes(path, script, clock, rows=None, spans=None, units=None, quiet=(), seed="hole", loud=None, fps=25):
+def soft_end(path, units=(), total=None):
+    """The last SOFT_END_S of the sound (up to second `total`, where the file is cut) fade softly to nothing, so a ringing tail is not chopped; a spoken word is never faded. In place."""
+    import numpy as np, soundfile as sf
+    info = sf.info(str(path)); x, sr = sf.read(str(path), dtype="float64", always_2d=True)
+    n = len(x) if total is None else min(len(x), int(round(total * sr)))
+    said = [float(w.get("e", w.get("t1", 0.0))) for u in units or () if isinstance(u, dict) for w in u.get("words") or [] if isinstance(w, dict)]
+    i = max(0, n - int(round(SOFT_END_S * sr)), min(n, int(round(max(said, default=0.0) * sr))))
+    if n - i < 2: return False
+    x[i:n] *= np.cos(np.linspace(0.0, 0.5 * np.pi, n - i))[:, None]; x[n:] = 0.0
+    sf.write(str(path), x, sr, subtype=info.subtype); return True
+
+
+def fill_holes(path, script, clock, rows=None, spans=None, units=None, quiet=(), seed="hole", loud=None, fps=25, least_s=HOLE_S, keep=()):
     """Fill every unordered hole in `path` with the recording of the place on screen (or last place's) at about HOLE_FILL_UNDER_DB under loudness,
-    with HOLE_JOIN_S joins, never louder under spoken words, and leaving every sample outside the holes untouched. Returns filled [(from s, s long)]."""
+    with HOLE_JOIN_S joins, phone-band levelled to 14-22 dB under loudness (at most 6 dB move), never louder under spoken words,
+    skipping ordered/pre-blow/announced silences, and leaving every sample outside the holes untouched. Returns filled [(from s, s long)]."""
     import numpy as np, soundfile as sf
     from whatifs import comicshots as CS, stagesound as SO, storysound as SS
     info = sf.info(str(path)); x, sr = sf.read(str(path), dtype="float64", always_2d=True); n = len(x)
@@ -297,7 +374,7 @@ def fill_holes(path, script, clock, rows=None, spans=None, units=None, quiet=(),
         act = mono[np.abs(mono) > 0.02 * pk] if pk > 1e-9 else mono[:0]
         if not len(act): return []
         loud = 20.0 * math.log10(float(np.sqrt(np.mean(act ** 2))) + 1e-12)
-    found = holes(mono, sr, loud)
+    found = holes(mono, sr, loud, least_s=least_s)
     if not found: return []
     rows = rows if rows is not None else ((script or {}).get("rows") or [])
     if spans is None and rows and clock:
@@ -305,10 +382,14 @@ def fill_holes(path, script, clock, rows=None, spans=None, units=None, quiet=(),
         except Exception: spans = []
     skip = [(float(w[0]), float(w[1])) for w in (quiet or ()) if len(w) >= 2]
     word_mask = _hole_words_mask(n, sr, units)
+    for k0, k1 in keep or ():      # a silence that stays, also inside a longer hole: nothing is laid there
+        i, j = max(0, int((k0 - 0.06) * sr)), min(n, int((k1 + 0.02) * sr))
+        if j > i: word_mask[i:j] *= np.interp(np.arange(i, j) / sr, [k0 - 0.06, k0, k1, k1 + 0.02], [1.0, 0.0, 0.0, 1.0])
     target = 10.0 ** ((float(loud) - HOLE_FILL_UNDER_DB) / 20.0)
     last_place = None; filled = []; changed = False
     for a_s, d_s in found:
         if any(p0 - QUIET_SLACK_S <= a_s and a_s + d_s <= p1 + QUIET_SLACK_S for p0, p1 in skip): continue
+        if _announced_silence(a_s, units, script, clock): continue
         i = max(0, int(round(a_s * sr))); j = min(n, int(round((a_s + d_s) * sr))); m = j - i
         if m < 2: continue
         t_mid = a_s + d_s * 0.5
@@ -344,14 +425,49 @@ def fill_holes(path, script, clock, rows=None, spans=None, units=None, quiet=(),
             fade[-join:] = np.linspace(1.0, 0.0, join)
         z = z * fade * word_mask[i:j]
         if not np.any(z): continue
+        # Check filled stretch on phone band (mono, high-pass 250 Hz): target 14..22 dB under loudness, at most 6 dB change.
+        sel = (fade >= 0.99) & (word_mask[i:j] > 0.0)
+        if not np.any(sel): sel = word_mask[i:j] > 0.0
+        if np.any(sel):
+            zp = _highpass_250(z, sr, HOLE_PHONE_HZ)
+            p_db = 20.0 * math.log10(float(np.sqrt(np.mean(zp[sel] ** 2))) + 1e-12)
+            lo_db = float(loud) - HOLE_PHONE_LO_DB
+            hi_db = float(loud) - HOLE_PHONE_HI_DB
+            if p_db < lo_db:
+                adj = min(HOLE_PHONE_ADJUST_DB, lo_db - p_db)
+                z = z * (10.0 ** (adj / 20.0))
+            elif p_db > hi_db:
+                adj = max(-HOLE_PHONE_ADJUST_DB, hi_db - p_db)
+                z = z * (10.0 ** (adj / 20.0))
         x[i:j] += z[:, None]
         filled.append((a_s, d_s)); changed = True
+        try:
+            if _letters_stand(script, clock, rows, spans, fps, a_s, a_s + d_s):
+                log(f"{seed}: the place was laid into a gap of the voice at {a_s:.1f} s where letters stand", "INFO")
+        except Exception: pass      # a line in the log only: never a stop
     if changed:
         pk = float(np.max(np.abs(x)))
         if pk > 0.99: x = x * (0.99 / pk)
         out = x[:, 0] if info.channels == 1 else x
         sf.write(str(path), out, sr, subtype=info.subtype)
     return filled
+
+
+def _letters_stand(script, clock, rows, spans, fps, a, b):
+    """Do letters stand on the picture between seconds a and b, as far as the paper says: a drawn row's words, a painted shot's own letters, the writing over a film's tail."""
+    for r, (x, y) in zip(rows or [], spans or []):
+        if isinstance(r, dict) and x / fps < b and y / fps > a and _shown(r): return True
+    painted = (script or {}).get("painted")
+    if not isinstance(painted, dict): return False
+    from whatifs import paintfilm as PF
+    said = [float(w["t1"]) for w in (clock or {}).get("words") or [] if isinstance(w.get("t1"), (int, float))]
+    if PF.tail_to(script) and said and b > max(said) and any(PF._end_lines(script)): return True
+    plans = painted.get("plans") or []
+    for k, (x, y) in enumerate(PF.shot_times(script, {"clock": clock})[:len(plans)]):
+        if x >= b or y <= a: continue
+        for p in plans[k] if isinstance(plans[k], list) else [plans[k]]:
+            if any(x + float(q.get("t0", 0)) < b and min(y, x + float(q.get("t1", 1e9))) > a for q in (p or {}).get("letters") or []): return True
+    return False
 
 
 # ------------------------------------------------------------------ the words on the picture
@@ -538,6 +654,11 @@ def code_faults(path, rec):
             if painted and " picture changes in " in what: soft.append(_at(t, what)); continue      # 1 Jan 2027: its scenes run about 4.7 s on purpose (flowplan), 13 a minute: a measure, no fault, and no scene is painted anew for it
             add(t, what, mend_of_row(rows, _row_at(rows, clock, t)))
     if hole_soft: soft = list(soft) + hole_soft
+    live = {}
+    if painted:
+        try: live = liveliness(path)
+        except Exception as e: log(f"how much the film moves was not measured ({type(e).__name__})", "WARN")
+        soft += [_at(a, f"hardly anything moves for {n} s") for a, n in live.get("quiet") or []]
     out += lack_faults(rec)
     lines = clock.get("lines") or []; ws = clock.get("words") or []
     for n in rec.get("missed") or []:
@@ -560,44 +681,8 @@ def code_faults(path, rec):
         m = re.match(r"row (\d+) at ([\d.]+) s: (.*)", f)
         if m: add(float(m.group(2)), f"row {m.group(1)}: {m.group(3)}", mend_of_row(rows, int(m.group(1)), m.group(3)))
         else: add(0, f, None)
-    m = {"seconds": sec, "size": q["has_video"][1], "lufs": q["loudness"][1], "bars_s": nb, "changes": len(fr["changes"]), "longest_still_s": max((d for _a, d in fr["runs"]), default=0.0), "still_share": round(still_s_of(fr) / sec, 4), **({"soft": soft, **_pace(rows, clock)} if stage else {"soft": soft} if soft else {})}
+    m = {"seconds": sec, "size": q["has_video"][1], "lufs": q["loudness"][1], "bars_s": nb, "changes": len(fr["changes"]), "longest_still_s": max((d for _a, d in fr["runs"]), default=0.0), "still_share": round(still_s_of(fr) / sec, 4), **({"soft": soft, **_pace(rows, clock)} if stage else {"soft": soft} if soft else {}), **{k: v for k, v in live.items() if k != "quiet"}}
     return out, m
-
-
-# ------------------------------------------------------------------ part 2: sameness
-CLOSED = {"engine": ("grows", "visitor", "practice", "rule", "hunt", "trade"), "palette": ("warm", "cool", "candy", "autumn", "night", "sea"),
-          "opening": ("thing", "person", "sound", "chase"), "ending": ("return", "riddle", "gift", "twist")}
-APART = {"engine": 3, "palette": 4, "opening": 2, "ending": 2}      # a film never takes the engine of one of the last 3, the palette of the last 4, the opening or ending of the last 2
-INSIDE = ("the same kind and crop as the row before", "shots, over", "comes back with the same light and crop")      # the faults of comicshots.check that are sameness inside one film
-
-def _short(r):
-    """A full record (comic.json) or a short one (a row of tab Stories of kind comicrec, its json) as one dict with its id."""
-    if isinstance(r, dict) and isinstance(r.get("json"), str):
-        try: j = json.loads(r["json"] or "{}")
-        except ValueError: j = {}
-        return dict(j if isinstance(j, dict) else {}, id=str(r.get("id") or ""))
-    return dict(r) if isinstance(r, dict) else {}
-
-def alike(row, last, path=None):
-    """The faults of sameness of one film (a full or a short record) beside the films before it (last: newest first): the same engine, palette, opening or ending too soon, words too near
-    (similarity.check), frames too near (lookalike.check, when the film's file is given), and inside the film what comicshots.check holds. Empty = fine."""
-    from whatifs import comicshots as CS, lookalike as LA, similarity as SIM
-    me, ls, out = _short(row), [_short(x) for x in (last or [])], []
-    for k, n in APART.items():
-        v = me.get(k)
-        if v and any(x.get(k) == v for x in ls[:n]): out.append(f"{k}: '{v}' as one of the last {n} films")
-    fid = str(me.get("id") or "")
-    if me.get("lines"):
-        best, who = SIM.check(" ".join(str((x or {}).get("say") or "") for x in me["lines"] if isinstance(x, dict)), fid)
-        if best > S("SCRIPT_SIMILARITY_MAX", float): out.append(f"words: {best:.0%} of them as in film {who}, over {S('SCRIPT_SIMILARITY_MAX', float):.0%}".replace("%", " per cent"))
-    if path:
-        best, who = LA.check(LA.signature(str(path)), fid, "comic")
-        if best > S("LOOK_SIMILAR_MAX", float): out.append(f"frames: {best:.0%} of them near those of film {who}, over {S('LOOK_SIMILAR_MAX', float):.0%}".replace("%", " per cent"))
-    if isinstance(me.get("rows"), list) and isinstance(me.get("clock"), dict) and me.get("drawer") not in ("stage", "painted") and not isinstance(me.get("painted"), dict):
-        for f in CS.check(me["rows"], me["clock"]):
-            m = re.match(r"row (\d+) at ([\d.]+) s: (.*)", f)
-            if m and any(w in m.group(3) for w in INSIDE): out.append(_at(float(m.group(2)), f"row {m.group(1)}: {m.group(3)}"))
-    return out
 
 
 # ------------------------------------------------------------------ part 3: two looks, only after code finds no fault
@@ -614,9 +699,10 @@ WATCH_Q = ("This is ONE drawn comic film with its sound, from its first second t
            "Answer ONLY with this JSON: {\"broken\": [{\"second\": <the second>, \"what\": \"<a few words>\", \"in\": \"<painting, picture or sound>\"}], \"misfit\": [{\"second\": <the second>, \"is\": \"<what contradicts>\", \"should\": \"<what it should be>\", \"in\": \"<painting, picture or sound>\"}]}; empty lists when none.")
 GRAVE_WRONG = ("extra head or arm", "wrong person", "adult as child", "suddenly bare", "torn face", "wrong letters", "deed not as told")      # orders 766 and 768: one laughs at it, is disgusted or does not know who is who; never posted
 PICTURE_WRONG = GRAVE_WRONG + ("slides like a cutout", "hangs in the air", "still picture", "looks cheap", "wrong face or gesture", "cannot tell what happens", "looks made for children")
-SOUND_WRONG = ("silent blow", "too quiet", "too loud", "wrong mood", "words not understood", "sound at the wrong moment", "sounds made for children", "voice breaks off", "voice without the feeling", "wrong word")
+SOUND_WRONG = ("silent blow", "too quiet", "too loud", "wrong mood", "words not understood", "sound at the wrong moment", "sounds made for children", "voice breaks off", "voice without the feeling", "wrong word", "voice of the wrong person")      # JOB 119 (6): the last one, a man for a girl, a child too old, is spoken again once (eyemend.voice_again)
 VOICE_NOTED = ("voice without the feeling", "wrong word")      # mend 5, VOICE-V4: after the pictures nothing is spoken again, so these are noted for this film and the next: no picture, no softer music
 PAINTING_WRONG = ("extra head or arm", "wrong person", "adult as child", "torn face", "wrong letters", "looks cheap", "looks made for children")      # what a new movement of the same painting does not take out (mend 7)
+PETTY_WRONG = ("looks cheap",)      # K83: nothing is painted or told anew for it
 MOMENTS_MOST, SOUNDS_LEAST = 4, 2      # so many moments of one answer; so many places the sound has in it, whatever the pictures fill
 STRANGER_Q = ("You are a stranger who found this video by chance; you watch it once, with its sound. Retell its story in one plain sentence. Then name at most four moments that would make you leave, and at most two more for the sound or the voice alone: "
               "the second, what looks or sounds wrong, and what you should see or hear instead in a few words. For the picture say one of (the first seven before all others): " + ", ".join(PICTURE_WRONG) + ". For the sound say one of: "
@@ -916,6 +1002,12 @@ def viewer_question(hit="", who=""):
     return DIR.head(q.replace('"gone": <the second or null>}', '"gone": <the second or null>, "viral": "yes" or "no", "thing": "<the one thing>", "thing_at": <its second>, "send": <the second you would send>' + (', "me": "yes" or "no", "me_from": <the second or null>, "others_from": <the second or null>, "empty": [{"second": <the second>, "why": "<a few words>"}]' if who else "") + "}"))
 
 
+def held_again(faults):
+    """K86: the faults viewers named in the film before its mends, which every painting is held against once more; "" = none."""
+    said = list(dict.fromkeys(" ".join(str(m.get("wrong") or "").split()) + (f" (should be: {m['instead']})" if m.get("instead") else "") for m in faults or [] if m.get("wrong")))
+    return ("\nViewers named these faults in this film before it was mended: " + "; ".join(said[:8]) + ". Hold EVERY painting of the film against each of them, not only where it was seen, and name each one still there among the moments.") if said else ""
+
+
 def viewer_inr(seconds):
     """The most the one viewer's look can cost: a look at the whole film, and the direction beside its words."""
     from whatifs import models as M
@@ -955,12 +1047,12 @@ def viewer_mend(rec, answer):
     return [dict(m, why=f"the viewer: {thing}", at=float(t))] if m is not None else []
 
 
-def stranger(p, fid, seconds, watch=None, hit="", who=""):
+def stranger(p, fid, seconds, watch=None, hit="", who="", again=()):
     """What somebody who does not know the film says of it: {"about", "leave", "lost", "viral", "thing", "thing_at", "send"}, or None = not asked (no money, no answer). It holds no film: a model cannot tell a hit, its words stand beside the real curve later."""
     from whatifs import governor as G, setjudge as SJ
     try:
         if float(G.production_room_inr()) < viewer_inr(seconds): return None
-        with tempfile.TemporaryDirectory(prefix="comic_look_") as d: a = (watch or _watch)(SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4")), viewer_question(hit, who), seconds, fid)
+        with tempfile.TemporaryDirectory(prefix="comic_look_") as d: a = (watch or _watch)(SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4")), viewer_question(hit, who) + held_again(again), seconds, fid)
         if a is None: return None      # nothing answered: whoever asked says it, in one line
         a = a[0] if isinstance(a, list) and len(a) == 1 else a; about = scrub(str(a.get("about") or "")).strip()[:160]
         spots = lambda k: [{"second": int(float(x["second"])), "why": scrub(str(x.get("why") or ""))[:60]} for x in (a.get(k) or [])[:3] if 0 <= float(x["second"]) <= seconds]
@@ -988,7 +1080,7 @@ SURE_WATCH_Q = ("These are the four seconds round second {t} of one drawn comic 
 
 def _closer(path, t, still, out):
     """That very second, larger: one picture for a fault of the stills, four seconds with their sound for a fault of the watch."""
-    cut = ["-ss", f"{max(0.0, t):.3f}", "-i", str(path), "-frames:v", "1", "-vf", "scale=960:540"] if still else ["-ss", f"{max(0.0, t - 2.0):.3f}", "-t", "4", "-i", str(path), "-vf", "scale=1280:720", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-c:a", "aac", "-b:a", "96k"]
+    cut = ["-ss", f"{max(0.0, t):.3f}", "-i", str(path), "-frames:v", "1", "-vf", "scale=960:540"] if still else ["-ss", f"{max(0.0, t - 2.0):.3f}", "-t", "4", "-i", str(path), "-vf", TC.lead(str(path)) + "," + "scale=1280:720", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "28", "-c:a", "aac", "-b:a", "96k"]
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *cut, out], check=True, timeout=300); return out
 
 GRAVE = re.compile(      # what is kept although no second look ran: a broken or missing body part, a second head, a wrong person, a thing that vanishes, unreadable or foreign writing, a child in danger, nudity
@@ -1014,6 +1106,25 @@ def _second_look(path, t, still, what, fid, d, k, again, painted=False):
             if isinstance(a, dict) and isinstance(a.get("broken"), list): return bool(a["broken"])
         return ""
     except Exception as e: log(f"comic check: {fid}: a second look was not made ({scrub(str(e))[:100]})", "WARN", fid)
+    return None
+
+COVERED_Q = ("These are stretches of one drawn comic film, one after another, with their sound, {s} s in all. Looks said of them before they were covered: '{what}'. Is any of that still there, or anything else broken? "
+             'Name ONLY what is broken, and at which second of THIS file. Answer ONLY with this JSON: {{"broken": [{{"second": 0, "what": "<a few words>"}}]}}; an empty list when nothing is.')
+
+WHERE_Q = ("This is one finished drawn film with its sound, {s} s. A look said of it, without naming a second: '{what}'. At which seconds of THIS file is that to be seen or heard? "
+           'Name ONLY the seconds where it plainly is. Answer ONLY with this JSON: {{"broken": [{{"second": 0, "what": "<a few words>"}}]}}; an empty list when it is at no one place.')
+
+def covered_look(path, what, fid, seconds, again=None, painted=False, ask=COVERED_Q):
+    """The one small look at the covered stretches of a film, joined (badsecond): the seconds of what is still broken, [] = nothing; None = nobody could look."""
+    from whatifs import governor as G
+    try:
+        need = watch_inr(seconds)
+        if not (float(G.production_room_inr()) >= need and (SURE_ROOM is None or SURE_ROOM(need))): return None
+        road = again or (lambda s, prompt, ep: _watch(s, prompt, seconds, ep))
+        for _try in range(2):
+            broken = read_look(road(path, _named(ask, painted).format(s=f"{seconds:.0f}", what=what), fid), "second", seconds + 1)
+            if broken is not None: return [t for t, _w in broken]
+    except Exception as e: log(f"comic check: {fid}: its covered stretches were not looked at ({scrub(str(e))[:100]})", "WARN", fid)
     return None
 
 def sure(path, found, fid, seconds, again=None, painted=False):

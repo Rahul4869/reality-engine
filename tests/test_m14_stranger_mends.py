@@ -48,7 +48,6 @@ def eye(road, monkeypatch, setting, tmp_path):
     monkeypatch.setattr(SJ, "WORK", str(tmp_path / "machines"))      # every test its own drawing machines: what one drew is not on the next one's disk
     monkeypatch.setitem(sys.modules, "whatifs.comiccheck", CC); monkeypatch.setattr(whatifs, "comiccheck", CC, raising=False)      # the real one, its two looks stood in
     monkeypatch.setattr(CC, "verdict", lambda rec, path=None: ("pass", {"why": "", "faults": [], "mend": [], "not_checked": [], "digest": REL.sha(path)}))
-    monkeypatch.setattr(CC, "alike", lambda row, last: [])
     stranger = Eye(road.wd); monkeypatch.setattr(M, "ask_video", stranger)
     moods = []
     real_music = CF.music
@@ -470,7 +469,7 @@ def test_a_usual_film_on_the_real_road_gets_its_first_look_and_is_never_held(roa
     """test_realwalk_28dec's usual film, with the real checker behind it: its stranger is asked once, and the film is finished under the stop."""
     import sys, whatifs
     from tests.test_realwalk_28dec import _film_walk
-    monkeypatch.setitem(sys.modules, "whatifs.comiccheck", CC); monkeypatch.setattr(whatifs, "comiccheck", CC, raising=False); monkeypatch.setattr(CC, "alike", lambda row, last: [])
+    monkeypatch.setitem(sys.modules, "whatifs.comiccheck", CC); monkeypatch.setattr(whatifs, "comiccheck", CC, raising=False)
     import glob, shutil
     for old in glob.glob(os.path.join(core.WORK, "**", f"*SCREAL{sec:g}*"), recursive=True):      # two walks of one length share a film id: the second is no resume of the first
         shutil.rmtree(old, ignore_errors=True) if os.path.isdir(old) else os.path.exists(old) and os.remove(old)

@@ -28,14 +28,23 @@ def state():
 
 def _keep(st): set_setting(CELL, json.dumps(st, separators=(",", ":"), sort_keys=True))
 
+def program():
+    """May a program put a film on YouTube at all? Cell PROGRAM_UPLOADS_ON, FALSE as it ships (2 January 2027): every film, long or short, waits for a person for as long as it takes; no trial, no hours after which the pipeline does it."""
+    return S("PROGRAM_UPLOADS_ON", bool)
+
+def hours():
+    """After how many hours the pipeline puts a waiting Short up itself; 0 = never."""
+    return S("POST_BY_HAND_H", float) if program() else 0.0
+
 def asked():
     """May a person be asked to put up what an upload by code could not (release.by_phone)? The cell alone, whoever uploads now."""
-    return S("POST_BY_HAND_ON", bool)
+    return S("POST_BY_HAND_ON", bool) or not program()
 
 def by_hand(row=None, take=False, now=None):
     """THE one question the readers of POST_BY_HAND_ON ask: does this film (its row of tab Specials) go up by a person? `row` None = the channel as it stands now. Cell POST_BY_HAND_ON FALSE = no film, as before. A trial
     film never; a film made while the program uploads for good never. `take` = the ONE place a finished film's road is chosen (storyrun): while a trial is open and none is taken yet, this film is taken - unless it is a
     hit's next film."""
+    if not program(): return True
     if not S("POST_BY_HAND_ON", bool): return False
     st = state(); mode = st.get("mode") or "hand"
     if row is None: return mode != "program"
@@ -101,6 +110,7 @@ _LONG_SAID = set()              # a wrong word is told once a job
 def long_word():
     """The cell LONG_BY_HAND: "" = a long film goes up by the program, "public" or "private" = a person puts it up so. A wrong word = "", with one WARN line."""
     v = str(S("LONG_BY_HAND") or "").strip().lower()
+    if not program() and v not in LONG_WORDS[1:]: return LONG_WORDS[1]
     if v in LONG_WORDS: return v
     if v not in _LONG_SAID: _LONG_SAID.add(v); log(f"Settings: LONG_BY_HAND is '{v[:20]}', and only public, private or empty are read: long films go up by the program", "WARN")
     return ""
@@ -115,6 +125,7 @@ def _keep_long(st): set_setting("LONG_BY_HAND_STATE", json.dumps(st, separators=
 
 def long_trial(fid):
     """Asked where a finished long film's road is chosen (comicfilm.send): is it the one film the program puts up although the cell says a person does? While a trial is open and none is taken, this one is."""
+    if not program(): return False
     st = long_state()
     if fid in (st.get("trials") or []): return True
     if st.get("mode") != "trial" or st.get("film"): return False
@@ -140,7 +151,7 @@ def long_daily(now=None):
     Its views of those days against the middle of the four: a third or more = the cell is emptied; less = by hand, asked again after AGAIN_DAYS days; one line each. No figure = wait.
     Returns "" nothing, "trial" a trial is open, "wait", "yes" or "no"."""
     from whatifs.manage import paused
-    if not long_word() or paused(): return ""
+    if not program() or not long_word() or paused(): return ""
     now = now or now_utc(); st = long_state(); rows = _long_rows(); hand = [r for r, h in rows if h.get("by") == "person" and _n(r.get("covered")) >= LONG_DAYS]
     if st.get("mode") != "trial":
         if (parse_iso(st.get("next")) and now < parse_iso(st["next"])) or len(hand) < FOUR: return ""
@@ -188,7 +199,7 @@ def daily(now=None):
     """Once a day, never in a pause. Last, while the program uploads: does the feed show its Shorts (program_feed)? Before it, only while the cell POST_BY_HAND_ON is TRUE: (a) opens the trial, (b) and (c) judge it, (d) the way back. Reads tab Lifetime, the upload ledger and the film records; writes only its
     cell and one line at a turn. Returns what it did: "" nothing, "trial" a trial is open and waits for its film or its days, "wait" (c), "yes", "no", "kept" or "back"."""
     from whatifs.manage import paused
-    if paused(): return ""
+    if paused() or not program(): return ""
     now = now or now_utc(); did = _hand_road(now) if S("POST_BY_HAND_ON", bool) else ""; program_feed(now); return did
 
 def _hand_road(now):

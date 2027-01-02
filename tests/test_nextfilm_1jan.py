@@ -29,8 +29,8 @@ def test_a_film_s_first_short_is_never_asked(late, monkeypatch):      # noqa: F8
     now = late.now[0]; other = "SC20270108000001"; public(other, now - 2 * D, shorts=()); paid(monkeypatch, False); assert not SC.carried(other, now) and SC.due(now) == other
 
 
-def test_a_first_short_that_runs_brings_the_second_before_the_third_day_where_the_next_film_is_paid_for(late):      # noqa: F811
-    now = late.now[0] - 1.1 * D; assert SC.due(now) == ""; core.store().update("Specials", "id", "SHa", {"views_7d": "1600"}); assert SC.due(now) == LID
+def test_a_first_short_that_runs_brings_the_second_before_its_day_where_the_next_film_is_paid_for(late):      # noqa: F811
+    now = late.now[0] - 2.5 * D; assert SC.due(now) == ""; core.store().update("Specials", "id", "SHa", {"views_7d": "1600"}); assert SC.due(now) == LID
 
 
 def test_every_other_way_to_a_further_short_asks_the_same(late, monkeypatch):      # noqa: F811

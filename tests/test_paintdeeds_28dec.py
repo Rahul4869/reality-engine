@@ -140,7 +140,7 @@ def test_a_close_up_fills_its_field_and_never_floats(tmp_path, monkeypatch):
     size, shift = PP._face_seat(pic, 0.7, [-0.2, 0], False); assert size == 0.7 and shift[0] == -0.2 and 0.5 + (low - 0.5) * size + shift[1] * 16 / 9 >= 1.02
     monkeypatch.setattr(PB, "_faces_fill", lambda: False); assert PP._face_seat(pic, 0.7, [0, 0], True) == (0.7, [0, 0]); assert not PB.cut(_busts(tmp_path / "b2.png"), faces, out_dir=str(tmp_path / "g"), fid="SCF1")["ok"]
     place = {"id": "p", "kind": "place", "of": "bay", "layout": "grid", "ground": "none", "look": "a bay", "fields": [{"name": n, "text": n} for n in "abcd"]}
-    assert "faces" not in PP.order(place) and "cinematic light" in PP.order(place)
+    assert "faces" not in PP.order(place) and "painted colour and light" in PP.order(place)      # 2 Jan 2027: the grown-up look's own words for the light
 
 
 def test_a_thing_that_reaches_in_from_outside_is_taken_and_fades(tmp_path):
@@ -158,7 +158,7 @@ def test_a_thing_that_reaches_in_from_outside_is_taken_and_fades(tmp_path):
     assert not PB.cut(str(p), things, out_dir=str(tmp_path / "g"), fid="SCP1")["ok"]
 
 
-def test_a_worse_second_painting_never_replaces_a_usable_first(tmp_path):
+def test_one_thing_that_cannot_be_cut_is_left_out_and_the_painting_stays(tmp_path):      # K83: three good ones of four buy no second sheet
     import shutil
     from PIL import Image, ImageDraw
     first = Image.new("RGB", (1600, 900), (0, 255, 0)); d = ImageDraw.Draw(first)
@@ -170,7 +170,7 @@ def test_a_worse_second_painting_never_replaces_a_usable_first(tmp_path):
     things = {"id": "props", "kind": "things", "of": "props", "layout": "grid", "ground": "green", "text": "THE ORDER", "fields": [{"name": n, "text": n} for n in "abcd"]}
     rec = PB.sheet_ready("SCP9", things, wd=str(tmp_path / "w"), buy=buy, pays=lambda n: True)
     assert rec["ready"], rec["fault"]
-    assert len(bought) == 2 and "must not happen again" in bought[1] and bought[1].count("THE ORDER") == 1
+    assert len(bought) == 1
 
 
 # ------------------------------------------------------------------ a thing really travels, and the question says what it wants

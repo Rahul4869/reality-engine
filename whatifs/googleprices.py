@@ -170,16 +170,16 @@ def _day(v):
     try: return dt.date.fromisoformat(str(v))
     except ValueError: return None
 
-def due(g, day):
+def due(g, day, every=EVERY_D):
     read, step = _day(g.get("read")), _day(g.get("next"))
-    return _day(g.get("try")) != day and (not read or (day - read).days >= EVERY_D or bool(step and read < step <= day))
+    return _day(g.get("try")) != day and (not read or (day - read).days >= every or bool(step and read < step <= day))
 
-def read(now=None):
-    """In the tick, beside fal's daily list. Returns the line he was sent ("" = none)."""
+def read(now=None, have=None, every=EVERY_D):
+    """In the tick, beside fal's daily list. Returns the line he was sent ("" = none). have: {page: its text} where it was read already, every: due so many days after the last (scout.before_film)."""
     from whatifs import drift as DR, notify as NT, scout as SC
     now = now or now_utc(); day = now.date(); d = SC._listed(); g = d.setdefault("google", {})
-    if not env("GEMINI_KEY") or not due(g, day): return ""
-    g["try"] = day.isoformat(); set_setting("PRICES_LISTED", json.dumps(d, separators=(",", ":"))); ms = d.setdefault("models", {}); pages, seen, moved, odd, steps = {}, {}, [], g.get("odd") or {}, []
+    if not env("GEMINI_KEY") or not due(g, day, every): return ""
+    g["try"] = day.isoformat(); set_setting("PRICES_LISTED", json.dumps(d, separators=(",", ":"))); ms = d.setdefault("models", {}); pages, seen, moved, odd, steps = dict(have or {}), {}, [], g.get("odd") or {}, []
     def page(url):
         if url not in pages:
             try: pages[url] = DR._fetch_page(url)

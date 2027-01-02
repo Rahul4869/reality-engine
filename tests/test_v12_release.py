@@ -149,7 +149,7 @@ def test_a_receipt_says_kept_drift_or_sent_and_a_bad_text_is_drift_even_when_the
     bad = REL.compare("youtube", {"description": "Hook. Subscribe now!"}, {"description": "Hook. Subscribe now!"})
     assert bad["description"][0] == REL.DRIFT and "an ask" in bad["description"][1]
     assert REL.state_of({"a": [REL.KEPT, ""], "b": [REL.SENT, ""], "c": [REL.OFF, ""]}) == REL.DONE and REL.state_of({"a": [REL.KEPT, ""], "b": [REL.WAITING, ""]}) == REL.OPEN
-    assert REL.state_of({"a": [REL.WAITING, ""], "b": [REL.DRIFT, ""]}) == REL.FLAWED and REL.state_of({"a": [REL.REFUSED, ""]}) == REL.FLAWED
+    assert REL.state_of({"a": [REL.WAITING, ""], "b": [REL.DRIFT, ""]}) == REL.OPEN and REL.state_of({"a": [REL.REFUSED, ""]}) == REL.FLAWED      # job 124 (5): what waits is finished first, then the bad row ends it
 
 # ------------------------------------------------------------------ 6. the real production: one master, three native uploads, every row read back
 def test_a_short_goes_out_as_three_native_uploads_of_one_master_and_every_row_has_a_good_receipt(monkeypatch, setting):

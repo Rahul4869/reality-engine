@@ -9,7 +9,7 @@ FIRST, SECOND = "clip_heygen_768_5s", "clip_h3turbo_768_3s"
 def shop(monkeypatch, tmp_path):
     """The sellers' door with makers that can be gone: (the film's bought makers, [(kind, shot)] asked, the kinds or shots that bring nothing)."""
     asked, gone = [], set()
-    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
+    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, model=None):
         asked.append((kind, text))
         if kind in gone or (kind, text) in gone: raise RuntimeError(f"{kind}: HTTP 404 application not found - nothing billed")
         open(path, "wb").close(); return path

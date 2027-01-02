@@ -132,25 +132,25 @@ BUSY_S = (5, 20)                                                 # ... it is ask
 _BOOKED = threading.local()      # .inr: what the last buy of this thread put on the books
 def booked_inr(): return getattr(_BOOKED, "inr", None)
 
-def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, _half=False):
+def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, _half=False, model=None):
     """ONE buy of a sample-maker kind (samplekinds.KINDS) for the Short `ep`: the file is written to `path`, which is returned. Order: the money
     door (a shut door raises, nothing is sent), then samplekinds.call (it never books), then the Cost_Log row by its state - paid: what it cost;
     unsettled (it may be billed, no file came): the kind's bound, marked unsettled, and Unsettled is raised; failed (nothing billed): no row, and
     it raises. start and each of refs = a picture file (or its (bytes, mime)). Offline (WI_FAKE): a stand-in, the row at Rs 0, no call."""
     if kind not in SK.KINDS: raise ValueError(f"{kind!r} is not a kind of the sellers' table")
-    k = SK.KINDS[kind]; _BOOKED.inr = None
+    k = SK.KINDS[kind]; _BOOKED.inr = None; chosen_model = model or k["model"]
     if FAKE:
-        _stand_in(kind, text, path, start, seed); cost(item(kind), k["provider"], units(kind), 0.0, ep, model=k["model"]); return path
+        _stand_in(kind, text, path, start, seed); cost(item(kind), k["provider"], units(kind), 0.0, ep, model=chosen_model); return path
     ok, why = door(kind)
     if not ok: raise RuntimeError(why)
     from whatifs import governor as G, outbook as OB
     heard, tries = [], []
     def ask():
         heard[:] = [_Heard(OB.Numbered())]
-        return SK.call(kind, text, http=heard[0], start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
+        return SK.call(kind, text, http=heard[0], start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed), **({"model": model} if model else {}))
     def again(r, price, basis):      # a try that may be billed is BOOKED before the next one is asked, and the money door is asked again before that one
         c = OB.mine(); tries.append(1)      # an earlier try has its own number (<order>:1); the order's own number stays for its last one, so a job that dies in that one is booked (outbook.settle)
-        _BOOKED.inr = cost(item(kind), k["provider"], units(kind), price, ep, model=r.get("model") or k["model"], basis=basis, cid=f"{c}:{len(tries)}" if c else None)
+        _BOOKED.inr = cost(item(kind), k["provider"], units(kind), price, ep, model=r.get("model") or chosen_model, basis=basis, cid=f"{c}:{len(tries)}" if c else None)
         ok, why = door(kind)
         if not ok: raise RuntimeError(why)
         return ask()
@@ -172,16 +172,16 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, _half=
         if heard[0].ended: r = dict(r, state="unsettled", why=f"fal: the job said COMPLETED with an error inside ({heard[0].ended}): a failed job, its result not fetched")
         mark = _marked(kind, heard[0].said) if r["state"] == "paid" else ""
         if mark == "refused":
-            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or k["model"], cid=OB.mine())
+            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or chosen_model, cid=OB.mine())
             raise Refused(f"{kind}: the seller's own safety check refused the picture (a black picture, paid) - never used, ordered again as a refusal is")
         if mark == "unfinished":      # A2: still not finished after the second try: booked at its bound, then the line is asked in two halves below (or the usual road when it cannot be halved)
-            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or k["model"], basis="unsettled", cid=OB.mine()); halve = True
+            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or chosen_model, basis="unsettled", cid=OB.mine()); halve = True
         elif r["state"] != "paid" or not r.get("data"):
-            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or k["model"], basis="unsettled", cid=OB.mine())
+            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or chosen_model, basis="unsettled", cid=OB.mine())
             raise (Declined if SK.declined(r.get("why")) else Unsettled)(f"{kind}: {scrub(r.get('why') or 'the answer holds no file')[:200]} - booked at its bound, USD {usd(kind):g}")
         else:
             OB.landed(r["data"])
-            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or k["model"], cid=OB.mine())      # booked before the file is written, as media's own calls
+            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or chosen_model, cid=OB.mine())      # booked before the file is written, as media's own calls
     if halve:
         ws = str(text or "").split()
         if len(ws) < 4 or _half: raise Unsettled(f"{kind}: Google marked its answer as not finished: no answer - booked at its bound, USD {usd(kind):g}")
@@ -200,7 +200,9 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, _half=
             break
         except OSError as e:
             if last: raise Unsettled(f"{kind}: paid, but its file could not be written ({scrub(e)[:120]})")
-    if kind.startswith("pic_google") and r.get("model") not in (None, "", k["model"]): _new_maker(k["model"], r["model"])
+    if kind.startswith("pic_google") and r.get("model") not in (None, "", k["model"]):
+        if r["model"] not in SK.NEXT.values(): log(f"{kind}: drawn by {r['model']}, a newer painter taken beside {k['model']}", "INFO", ep)      # K89D: nothing was ended, nothing to tell him
+        else: _new_maker(next((gone for gone, new in SK.NEXT.items() if new == r["model"] and gone != k["model"]), k["model"]), r["model"])      # named: the one that was really ended
     return path
 
 def _ended(kind, model, why):
@@ -220,7 +222,7 @@ def _next_picture(gone):
     from whatifs import drift as DR
     try: new = next((m for m in DR.gemini_roles(SK._google_list(requests) or [])["ranked"].get("gem_image") or [] if m != gone), None)
     except Exception as e: log(f"Google's list of picture models was not read ({type(e).__name__})", "WARN"); new = None
-    if new: SK.NEXT[SK.KINDS["pic_google"]["model"]] = new
+    if new: SK.NEXT[SK.KINDS["pic_google"]["model"]] = SK.NEXT[gone] = new      # K89C: also for an order that names `gone` itself
     return new
 
 def _new_maker(old, new):
@@ -384,6 +386,12 @@ def _slot_near(p=None, now=None, slot_at=None):
     return t_slot is not None and (t_slot - t_now).total_seconds() <= PIC_LATER_SLOT_H * 3600
 
 
+def goes_half(kind):
+    """Does an order of this kind really go at half price? picture_later sends Google's PNG pictures to the Batch API; every other painter's is bought directly, at the full price."""
+    k = SK.KINDS.get(kind) or {}
+    return k.get("provider") == "google" and k.get("ext") == "png"
+
+
 def picture_later_on(p=None, now=None, slot_at=None):
     """True only when PICTURE_HALF_PRICE_ON is TRUE and paper p is a painted film (no slot makes its pictures dearer), or is written ahead with its slot more than 30 hours away."""
     if not S("PICTURE_HALF_PRICE_ON", bool) or not isinstance(p, dict):
@@ -540,7 +548,7 @@ def _pic_write(kind, path, raw):
                 raise Unsettled(f"{kind}: paid, but its file could not be written ({scrub(e)[:120]})")
 
 
-def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=None, now=None, slot_at=None, before_full=None):
+def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=None, now=None, slot_at=None, before_full=None, model=None):
     """Order or read one Google picture via Gemini Batch API at half price when nobody waits.
     A kept order is ALWAYS recovered/read first (never ordered twice). Without one: if eligible
     (PICTURE_HALF_PRICE_ON, paper written ahead, slot > 30h away), asks pays() for the FULL price,
@@ -549,10 +557,11 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
     failed is cancelled, read once more, and bought once at full price."""
     import requests
     if kind not in SK.KINDS or SK.KINDS[kind]["provider"] != "google" or SK.KINDS[kind]["ext"] != "png":
-        return buy(kind, text, ep, path, refs=refs)
+        if before_full is not None: before_full()      # JOB 125 6c: bought at once, at the full price: "out" is set before the money goes, as for a single order, so a killed job never orders it again
+        return buy(kind, text, ep, path, refs=refs, **({"model": model} if model else {}))
     _BOOKED.inr = None
     k = SK.KINDS[kind]
-    mid = SK.NEXT.get(k["model"], k["model"])
+    mid = SK.NEXT.get(model or k["model"], model or k["model"])      # K89C: the film's own painter, also in the half-price order
     label = str(name or os.path.basename(str(path)))
     key = PIC_LATER + (slot or f"{ep}|{label}")
     custom = _pic_id(key)
@@ -583,7 +592,7 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
         if row is not None and not _pic_mark(row, state="full"):      # written down BEFORE it is sent, or not sent (another job has it, or the Sheet refused)
             raise PictureLater(f"{label}: the full buy could not be written down: not sent")
         try:
-            out = buy(kind, text, ep, path, refs=refs)
+            out = buy(kind, text, ep, path, refs=refs, **({"model": model} if model else {}))
         except (Declined, Unsettled, Refused) as e:
             if row is not None:
                 _pic_mark(row, state="declined" if sheet_slot and not isinstance(e, Unsettled) else "fulled" if booked_inr() is not None else "none")
@@ -688,6 +697,13 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
         if row.get("state") == "fulled":
             return _lost(f"{what}: paid, file lost")
         if age_h > PIC_UNREADABLE_H and (not painted and pays is None or _fits(p, pays, full_usd * S("USD_INR", float))):
+            try:      # paid already: its answer is asked for once more by its id before anything is bought again
+                r2 = requests.get(GEM_BASE + bid, headers=headers, timeout=(10, 60)); j2 = (r2.json() or {}) if 200 <= r2.status_code < 300 else {}
+                raw2 = _pic_bytes(_pic_item(j2, custom))[0] if _pic_state(j2) == "JOB_STATE_SUCCEEDED" else None
+            except Exception: raw2 = None
+            if raw2:
+                log(f"picture batch {bid} for {label}: {what}, read once more after {age_h:.0f} h: its paid picture came, nothing is bought", "INFO", ep)
+                _pic_write(kind, path, raw2); _pic_mark(row, state="done"); return path
             log(f"picture batch {bid} for {label}: {what} after {age_h:.0f} h: ordered once more at full price", "WARN", ep)
             return _full()
         raise PictureLater(f"{label}: {what}", bid)

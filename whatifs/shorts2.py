@@ -4,6 +4,7 @@ import datetime as dt, json, math, os, re, subprocess, time
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, scrub, quiet, count_in, WAIT_D
 from whatifs import formats as FMT
 from whatifs.org import shortseat as SEAT
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 VOICE_STYLE = "conversational"          # the guide's delivery in a Short (the voice job's own style table)
 LOOP_MAX = 0.01                         # the most the last frame may differ from the first (in the band of the picture that never carries words) for the Short to loop without a jump
@@ -288,17 +289,18 @@ def nobody_row(most=NOBODY_ROW):
 def hand_words(r=None, now=None):
     """What becomes of a film nobody puts up, as its card says it."""
     if r and _past(r, now): return "it waits until somebody puts it up: it is too old for the pipeline to do that itself"
-    h = S("POST_BY_HAND_H", float)
+    from whatifs import handback as HB
+    h = HB.hours()
     if h > 0 and nobody_row() >= NOBODY_ROW: return "nobody put the last films up: the pipeline puts this one up itself at its hour, unless somebody puts it up first"
     return f"{h:g} hours after this card the pipeline puts it up itself" if h > 0 else "it waits until somebody puts it up"
 
 def _hand_again(now, rows=None, hours=HAND_AGAIN_H, own=None, reopen=False):
     """The two reminders, on the card's own way (mail, WhatsApp): `count` on its row says how often it went out. One message a day at most: it speaks for every film that waits. Never in a pause.
     JOB K16, a long film: its own `rows`, `hours` and `own` hours until the program takes over; `reopen`: a card he tapped Done on comes back while the film is not there."""
-    from whatifs import notify as NT
+    from whatifs import handback as HB, notify as NT
     from whatifs.manage import paused
     if paused(): return
-    own = S("POST_BY_HAND_H", float) if own is None else own; again = [h for h in hours if own <= 0 or h < own]
+    own = HB.hours() if own is None else own; again = [h for h in hours if own <= 0 or h < own]
     cards = sorted((c for r in (_rows() if rows is None else rows) if r.get("status") == HAND_WAITS and (c := _hand_card(r)) and (reopen or c.get("status") == "OPEN") and parse_iso(c.get("created"))), key=lambda c: str(c["created"]))
     told = max((t for c in cards if (t := parse_iso(c.get("last_at")))), default=None)
     for c in cards:
@@ -411,7 +413,8 @@ def _too_late(clear, now):
     still be faster; as soon as a person puts one up, the hours hold again. `clear` = the ids that are surely not on the channel. One too old for release.settle to send stays the person's (_past)."""
     from whatifs import handback as HB, publicdoor as DOOR, release as REL, scenecut as SC
     from whatifs.manage import paused
-    h = S("POST_BY_HAND_H", float); rows = _rows()
+    if not HB.program(): return None
+    h = HB.hours(); rows = _rows()
     if not HB.asked():      # 1 Jan 2027: the cell says FALSE, so nobody is waited for: a film that still waited for a person goes to the queue at once, one a tick, the oldest first
         return None if paused() else min((r for r in rows if r["id"] in clear and r.get("status") == HAND_WAITS and not _past(r, now) and DOOR.verdict(r["id"])[0] == "pass" and not SC.post_wait(r, now)), key=lambda r: str(r.get("made")), default=None)
     if h <= 0 or paused() or any(r.get("status") != HAND_WAITS for r in on_way(rows, now)): return None
@@ -602,7 +605,7 @@ def cadence(now=None, skip_wait=False, ahead=False):
     pace = [t for t, h, r in mine if not h and not tells(r)] if even else made      # the film of the day keeps a pace of its own: a hit's follow-up never takes its place
     if even:
         apart = MU.story_gap(now, left, pace)      # evenly over what is left of the month, as many as its money pays (24 Dec 2026: spread over all the days, the last film of a simulated January came on the 27th)
-        if stock(now) < S("STORY_FILMS_AHEAD", int): apart = min(apart, float(REL.DAY_H))
+        if stock(now) < S("STORY_FILMS_AHEAD", int): apart = min(apart, REL.day_h())
     if pace and not skip_wait and now < (MU.due_from(max(pace), apart) if even else max(pace) + dt.timedelta(hours=apart)): return False, f"the last Short is {(now - max(pace)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     fresh = parse_iso(S("RESUMED_AT")); own = lambda r: STY.on() and story_no(r); off = {}
     for i, (_t, _h, r) in enumerate(mine):                   # the weather's films: each in a row waits longer
@@ -898,7 +901,7 @@ def _budget_ok(est, now=None, free=False):
         try:
             if mine := G.begun_next(now): room = G.film_room_inr(but=mine[1], now=now); return room >= mine[2], f"Rs {room:.0f} left, the begun Short needs Rs {mine[2]:.0f} more"
             if not free and (no := G.short_held(now)): return False, no
-            kept = G.long_kept(now); keep = G.long_keep_inr(kept) + (G.reserve_left_inr(now or now_utc()) if kept and PA.planned() else 0.0); room = G.film_room_inr(now=now) - est; return room >= keep, f"Rs {room:.0f} left after this, Rs {keep:.0f} kept for {kept} long film(s)"
+            kept = G.long_kept(now); keep = G.long_keep_inr(kept) - G.paid_ahead_inr(kept, now) + (G.reserve_left_inr(now or now_utc()) if kept and PA.planned() else 0.0); room = G.film_room_inr(now=now) - est; return room >= keep - 1e-6, f"Rs {room:.0f} left after this, Rs {keep:.0f} kept for {kept} long film(s)"
         except Exception as e: log(f"money door: what is begun was not read, no Short is started: {str(e)[:100]}", "WARN"); return False, "what is begun was not read"
     left = max(0, min(G.episodes_left_this_month(now), G.max_long_videos() - G.long_videos_this_month()))
     room = G.production_room_inr() - est
@@ -2046,7 +2049,7 @@ def _joint(a, at, b):
     vf = "trim=end_frame=1,setpts=PTS-STARTPTS,scale=540:960,setsar=1,format=yuv420p"
     try:
         r = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-ss", f"{max(0.0, at):.3f}", "-i", a, "-i", b, "-filter_complex",
-                            f"[0:v]{vf}[x];[1:v]{vf}[y];[x][y]concat=n=2:v=1,select='gte(scene,0)',metadata=print:key=lavfi.scene_score:file=-[o]", "-map", "[o]", "-f", "null", "-"],
+                            f"[0:v]{TC.lead(a)},{vf}[x];[1:v]{TC.lead(b)},{vf}[y];[x][y]concat=n=2:v=1,select='gte(scene,0)',metadata=print:key=lavfi.scene_score:file=-[o]", "-map", "[o]", "-f", "null", "-"],
                            capture_output=True, text=True, timeout=60)
         got = [float(x) for x in re.findall(r"scene_score=([0-9.]+)", r.stdout)]; return got[1] if len(got) == 2 else None
     except Exception: return None
@@ -2067,8 +2070,8 @@ def _closer(src, out, at, zoom, sec=0.3):
     import cv2
     cap = cv2.VideoCapture(src); dur = (cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0) / (cap.get(cv2.CAP_PROP_FPS) or FPS)
     at = max(0.0, min(float(at), dur - max(0.3, float(sec) + 1.0 / FPS))); cap.set(cv2.CAP_PROP_POS_MSEC, at * 1000.0); im = cap.read()[1] if zoom > 1.0 else None; cap.release(); x, y = _aim(im, 1.0 / zoom, True)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{at:.3f}", "-i", src, "-vf", f"crop=trunc(iw/{zoom:g}/2)*2:trunc(ih/{zoom:g}/2)*2:iw*{x:.4f}-ow/2:ih*{y:.4f}-oh/2", "-an",
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", out], check=True, timeout=300)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{at:.3f}", "-i", src, "-vf", TC.lead(src) + "," + f"crop=trunc(iw/{zoom:g}/2)*2:trunc(ih/{zoom:g}/2)*2:iw*{x:.4f}-ow/2:ih*{y:.4f}-oh/2", "-an",
+                    "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", out], check=True, timeout=300)
     return out
 
 def _motion_prompt(text, src):
@@ -2099,7 +2102,7 @@ def slow_of(shot):
 
 def _reverse(src, out, sec):
     """The first `sec` seconds of the first clip, played backwards: it ENDS on the Short's first frame."""
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-t", f"{sec:.3f}", "-i", src, "-vf", f"fps={FPS},reverse", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", out],
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-t", f"{sec:.3f}", "-i", src, "-vf", TC.lead(src) + "," + f"fps={FPS},reverse", "-an", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "18", out],
                    check=True, timeout=300)
     return out
 
@@ -2205,15 +2208,17 @@ def _assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0, swell=
         n = _frames(s)
         keep = (f"reverse,tpad=stop_mode=clone:stop_duration=6,trim=end_frame={n},reverse" if s.get("src") == "loop"
                 else f"tpad=stop_mode=clone:stop_duration=6,trim=end_frame={n}")
-        filt.append(f"[{k}:v]setpts={slow_of(s):.4f}*PTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS},{keep},"
+        filt.append(f"[{k}:v]{TC.lead(c)},setpts={slow_of(s):.4f}*PTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS},{keep},"
                     f"setpts=PTS-STARTPTS,format=yuv420p[v{k}]")
     filt.append("".join(f"[v{k}]" for k in range(len(clips))) + f"concat=n={len(clips)}:v=1:a=0[body]")
     filt.append(f"[body]{f'eq=brightness={float(lift) / 256.0:.4f},' if lift else ''}{grade + ',' if grade else ''}{swell + ',' if swell else ''}ass={ass}:fontsdir={fd}[vout]")      # STAGE 1B J7: the lift
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + inputs + ["-i", snd, "-filter_complex", ";".join(filt), "-map", "[vout]", "-map", f"{len(clips)}:a", "-t", f"{total:.2f}",
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", *CLEAN, "-movflags", "+faststart", out], check=True, timeout=900)
+                    "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", *CLEAN, "-movflags", "+faststart", out], check=True, timeout=900)
     from whatifs import shortab as AB
     AB.under_peak(out, snd, total, (*CLEAN, "-movflags", "+faststart"))      # 25 Dec 2026: the encoder's own peaks
     AB.level(out, (*CLEAN, "-movflags", "+faststart"))      # RULES 7: -14 LUFS plus or minus 1, on the file itself
+    from whatifs import filefix as FIX      # K86: free mends of the finished file; its loop is closed, so its end is held to its start
+    FIX.finish(out, loops=True, what=f"Short {os.path.basename(str(out))}")
     return out
 
 # ------------------------------------------------------------------ PICTURE MEND 15 Dec (owner, 15 Dec: "making cheap things and trying to make them pass high QC"): each picture looked at as it is made

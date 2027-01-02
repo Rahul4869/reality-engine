@@ -80,7 +80,7 @@ def _write(monkeypatch):
 @pytest.mark.parametrize("point", [_voice, _check, _door, _write], ids=["voice", "check", "door", "write"])
 def test_a_job_killed_in_a_paid_call_asks_it_once_more_and_the_film_is_made(road, monkeypatch, setting, point):
     from whatifs import comicfilm as CF
-    setting("COMIC_FILM_MAX_INR", "500"); point(monkeypatch)      # these stand-in prices: with the first step already paid the plan passes 450 on every resume (tests/test_comicfilm.py)
+    setting("COMIC_FILM_MAX_INR", "500"); setting("COMIC_OPEN_MOST", "1"); point(monkeypatch)      # these stand-in prices: with the first step already paid the plan passes 450 on every resume (tests/test_comicfilm.py)
     with pytest.raises(Killed): CF.run(NOW)
     r = CF.run(NOW + H(1)); assert r["ok"], r
     assert row(r["id"])["yt_id"] == "vidPUB" and spent(r["id"]) <= 500.0
@@ -136,7 +136,7 @@ WAITS = [_order_out, _writer_away, _no_voice, _check_void, _door_void, _drive_ke
 @pytest.mark.parametrize("point", WAITS, ids=[f.__name__[1:] for f in WAITS])
 def test_a_film_that_gets_nothing_new_is_given_up_after_three_days(road, monkeypatch, told, setting, point):
     from whatifs import comicfilm as CF
-    setting("PAINTED_ON", "TRUE" if point is _no_money_for_the_script else "FALSE"); setting("TELLING_ON", "TRUE" if point is _no_money_for_the_script else "FALSE"); setting("COMIC_FILM_MAX_INR", "500"); point(monkeypatch)      # K37: painted needs the telling
+    setting("PAINTED_ON", "TRUE" if point is _no_money_for_the_script else "FALSE"); setting("TELLING_ON", "TRUE" if point is _no_money_for_the_script else "FALSE"); setting("COMIC_FILM_MAX_INR", "500"); setting("COMIC_OPEN_MOST", "1"); point(monkeypatch)      # K37: painted needs the telling
     first = CF.run(NOW); fid = first["id"]; assert "waits" in first, first
     visits(NOW + H(6), 60)
     assert CF.current()["id"] == fid, "not before its third day"
@@ -169,7 +169,7 @@ def test_a_film_twelve_jobs_did_not_finish_gives_its_idea_back(road, monkeypatch
 
 def test_a_given_up_film_has_its_open_orders_on_the_books(road, monkeypatch, setting):
     from whatifs import comicfilm as CF
-    setting("COMIC_FILM_MAX_INR", "1000")
+    setting("COMIC_FILM_MAX_INR", "1000"); setting("COMIC_OPEN_MOST", "1")      # one film alone: since K79 a job takes up a second one where the first only waits
     def write(idea_, ep, **k):
         fid = ep.split("|")[0]
         if not core.store().rows("Text_Batches"): core.store().append("Text_Batches", [{"ts": core.iso(NOW), "key": f"later|{fid}|spine", "batch_id": "b1", "episode_id": fid, "role": "spine", "family": "opus", "model": "m", "state": "open", "usd": 1.0},

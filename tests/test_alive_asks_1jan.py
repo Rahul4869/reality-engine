@@ -229,7 +229,7 @@ def test_a_whole_painted_film_whose_first_clips_are_refused_is_a_finished_file_t
     def take(what, jobs, ep, film=None): return {k: [_clip(tmp_path / f"home_{k}_{len(desk.lots)}.mp4", n=130, w=640, h=360)] for k in plain(what, jobs, ep, film)}
     step = PA.step; monkeypatch.setattr(PA, "step", lambda p, s, v, wd: step(p, s, v, wd, take=take, ask=desk.ask)); monkeypatch.setattr(PA, "again", lambda *a: None)
     now, made, ended = [T0], [], []; monkeypatch.setattr(core, "now_utc", lambda: now[0]); p["flags"] = {}
-    for where, what, how in ((CF, "current", lambda: None if ended else p), (CF, "room", lambda t: True), (CF, "_keep", lambda *a, **k: None), (CF, "_close", lambda q, why, t: ended.append(why)), (CF, "_fits", lambda *a: True), (CF, "_pays", lambda *a, **k: None), (CF, "rest_inr", lambda *a: 0.0), (CF, "stays_private", lambda q: False),
+    for where, what, how in ((CF, "current", lambda: None if ended else p), (CF, "open_films", lambda: [] if ended else [p]), (CF, "room", lambda t: True), (CF, "_keep", lambda *a, **k: None), (CF, "_close", lambda q, why, t: ended.append(why)), (CF, "_fits", lambda *a: True), (CF, "_pays", lambda *a, **k: None), (CF, "rest_inr", lambda *a: 0.0), (CF, "stays_private", lambda q: False),
                              (CF, "send", lambda r, private, t: made.append((t, r["file"], private)) or {}), (PRE, "drive_room", lambda t: True), (G, "film_holds", lambda *a: True), (G, "film_over", lambda *a: None), (PRF, "make", lambda *a: None), (SF, "_clock", lambda m: None), (FM, "credit_left", lambda: 20.0),
                              (SJ, "_missing", lambda *a: []), (NT, "send", lambda *a, **k: None)): monkeypatch.setattr(where, what, how)
     def make(q, _wd, t):

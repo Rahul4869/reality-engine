@@ -37,7 +37,8 @@ def test_the_bot_hears_the_look_and_no_word_in_a_tests_name_silences_it():
 
 def test_the_look_holds_no_key_and_asks_what_checks_ask():
     t = _text(".github", "workflows", "lookahead.yml"); y = _wf("lookahead.yml"); j = y["jobs"]["ahead"]
-    assert "secrets." not in t and y["permissions"] == {"contents": "read"} and list(y["jobs"]) == ["ahead"] and "GH_TOKEN" not in t and "github.token" not in t
+    look = t[:t.index("\n  renew:")]      # K84: the renewal beside it holds the run's own token (tests/test_k84.py); the look still holds none
+    assert "secrets." not in t and y["permissions"] == {"contents": "read"} and list(y["jobs"]) == ["ahead", "renew"] and "permissions" not in j and "GH_TOKEN" not in look and "github.token" not in look
     assert y[True]["schedule"] == [{"cron": "40 2 3 * *"}] and set(y[True]) == {"schedule", "workflow_dispatch"}      # never on a push: no change waits for it
     pip = lambda n: next(l.split("          #")[0].strip() for l in _text(".github", "workflows", n).splitlines() if "pip install" in l and "python-docx" in l)
     assert pip("lookahead.yml") == pip("checks.yml")

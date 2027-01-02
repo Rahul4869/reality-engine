@@ -17,7 +17,7 @@ def market(pics, monkeypatch):
     """The bought makers alone, one order after the other; `die` = the machine is gone at so many orders of that kind."""
     class M: got, die = [], {}
     m = M(); m.got, m.die = [], {}
-    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
+    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, model=None):
         what = "clip" if kind.startswith("clip") else "picture"; key = seed.split("|")[1]
         if key.isdigit() and sum(w == what and k.isdigit() for w, k in m.got) + 1 == m.die.get(what): raise Killed()
         SL._BOOKED.inr = SL.usd(kind) * core.S("USD_INR", float) / 2

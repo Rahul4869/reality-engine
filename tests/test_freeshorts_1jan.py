@@ -20,7 +20,7 @@ def test_every_film_brings_its_free_shorts_though_the_machine_has_not_one_dollar
 @pytest.mark.parametrize("when", [JAN1, FEB1])
 def test_the_free_shorts_take_no_film_and_stand_on_the_page(month, setting, when):
     month[0] = when; before = CG.month_counted(now=when); setting("FREE_SHORTS_FILM", "2"); after = CG.month_counted(now=when); n = before["n_long"]
-    assert after["n_long"] == n >= 8 and after["n_short"] == 2 * n and after["left_inr"] >= 0 and after["short_inr"] == ASKS and "shorts" not in after["cuts"]
+    assert after["n_long"] == n >= 8 and (after["n_short"] == 2 * n and "shorts" not in after["cuts"] or 0 < after["n_short"] < 2 * n and after["left_inr"] < ASKS) and after["left_inr"] >= 0 and after["short_inr"] == ASKS      # 2 Jan 2027: a film costs less now and one more fits into these older cells; its Shorts then come as far as the last rupee goes
 
 def test_beside_one_free_short_a_second_with_new_pictures_pays_its_paintings_and_its_machine(month, setting, monkeypatch):
     setting("FREE_SHORTS_FILM", "1"); setting("COMIC_FILM_MAX_INR", "1700"); machine(monkeypatch, 9, 9 * PA.SHORT_USD); k, own, moving = G.shorts_carried(JAN1, 9, 1e5)

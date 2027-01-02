@@ -8,12 +8,33 @@ CUT_S, STEPS, LEAST_R = .4, 16, .035      # an edge may cross a face so long; so
 STILL = .05      # a head that goes further than this from one moment to the next walks: whoever walks in or is thrown out crosses the edge by right
 CLOSE, NEARER = .35, 1.05      # two heads with less than a third of the smaller one's half height between them nearly touch; so much larger than at its widest the camera may show them
 ROOM = .08
+SKIN_LEAST = .4      # so much of a face's middle is warm skin; a wall or a boot has less
 K_MOST = 1.38      # nearer than this a film's picture gets soft
 OVER = (0.0, .03, .06, .1, .15, .2, .26, .33)
 
 
+_FACES = []      # OpenCV's own finder, opened once
+
+
+def grown(im):
+    """The faces of our grown-up people (the look of 2 January 2027: a jaw, a nose, small eyes): OpenCV's own finder knows them, the older round heads it did not. Only where warm skin is. [(x, y, r)] as rounds gives them; [] where it cannot look."""
+    try:
+        if not _FACES: _FACES.append(cv2.CascadeClassifier(os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_alt2.xml")))
+        W = 960; H = max(2, int(round(im.shape[0] * W / im.shape[1]))); s = cv2.resize(np.clip(im, 0, 255).astype(np.uint8), (W, H), interpolation=cv2.INTER_AREA); z = cv2.cvtColor(s, cv2.COLOR_BGR2HSV); out = []
+        for x, y, a, b in _FACES[0].detectMultiScale(cv2.cvtColor(s, cv2.COLOR_BGR2GRAY), 1.1, 4, minSize=(24, 24)):
+            q = z[y + b // 4:y + b * 3 // 4, x + a // 4:x + a * 3 // 4].reshape(-1, 3).astype(int); skin = (q[:, 0] <= 22) & (q[:, 1] >= 20) & (q[:, 1] <= 190) & (q[:, 2] >= 70)
+            if skin.mean() >= SKIN_LEAST and q[:, 2].std() >= 12: out.append((float((x + a / 2) / W), float((y + b * .47) / H), float(a * .62 / W)))
+        return out
+    except Exception: return []
+
+
 def rounds(im, most=140):
-    """Our own people's heads in a painting by their colour, their round and the ink of eyes and brows in it, also those its own edge cuts: [(x, y, r)], x and r parts of its width, y of its height."""
+    """Our own people's heads, drawn grown-up or round: [(x, y, r)], x and r parts of the picture's width, y of its height."""
+    own = _round(im, most); hw = im.shape[0] / im.shape[1]; return own + [q for q in grown(im) if q[2] >= LEAST_R * .6 and not any(np.hypot(q[0] - o[0], (q[1] - o[1]) * hw) < max(q[2], o[2]) for o in own)]
+
+
+def _round(im, most=140):
+    """The older round heads in a painting by their colour, their round and the ink of eyes and brows in it, also those its own edge cuts: [(x, y, r)], x and r parts of its width, y of its height."""
     W = 480; H = max(2, int(round(im.shape[0] * W / im.shape[1]))); s = cv2.cvtColor(cv2.resize(np.clip(im, 0, 255).astype(np.uint8), (W, H), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2HSV)
     m = ((s[..., 0] >= 5) & (s[..., 0] <= 24) & (s[..., 1] >= 30) & (s[..., 1] <= most) & (s[..., 2] >= 170)).astype(np.uint8); n, lab, st, _c = cv2.connectedComponentsWithStats(cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))); out = []; gy, gx = np.mgrid[0:H, 0:W]; dark = cv2.morphologyEx((s[..., 2] < 75).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)) > 0
     for k, (x, y, a, b, area) in enumerate(st[1:n], 1):

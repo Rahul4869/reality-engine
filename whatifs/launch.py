@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib, os, subprocess, tempfile, time
 from whatifs.core import S, env, log, scrub, set_setting, iso, now_utc, parse_iso, FAKE
 from whatifs import notify as NT
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 
 def lock_state():
@@ -31,7 +32,7 @@ def _test_clip(out_dir):
     path = os.path.join(out_dir, "upload_check.mp4")
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x151A2E:s=1280x720:r=30:d=20",
            "-f", "lavfi", "-i", "sine=frequency=220:sample_rate=48000:duration=20", "-shortest",
-           "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", path]
+           "-c:v", "libx264", *TC.TAGS, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", path]
     subprocess.run(cmd, check=True, timeout=120)
     return path
 
@@ -72,8 +73,9 @@ def upload_check(force=False):
         if ours: return "not sent: this key opens our own channel, and the dark clip never goes there"
         with tempfile.TemporaryDirectory() as td: vid = PUB.yt_upload(_test_clip(td), f"Upload check {iso()[:10]}", "A dark test clip of twenty seconds. It stays private.", ["test"], privacy="private", ai_label=True, verify=False, guard=False)
         end = time.time() + HD_WAIT_S; t0 = now_utc(); got = PUB.yt_read(vid)
-        while not HG.ready(got) and time.time() < end and not FAKE: time.sleep(REL.POLL_S); got = PUB.yt_read(vid) or got
+        while not HG.ready(got) and time.time() < end and not FAKE: time.sleep(REL.POLL_S); PUB.fresh(vid); got = PUB.yt_read(vid) or got
         HG.keep(vid, got, t0)
+    except PUB.ByHand: log(said := "not sent: PROGRAM_UPLOADS_ON is FALSE, the program's door refused the clip, as it must"); return said
     except Exception as e: return _could_not(scrub(e))
     set_setting("UPLOAD_CHECK_AT", iso()); _open_uploads()
     said = f"the clip is up, {got.get('privacy') or 'its privacy was not read'}, and stays; AI answer: { {True: 'yes', False: 'no'}.get(got.get('ai'), 'YouTube does not show it')}; HD: {'yes' if HG.ready(got) else 'no'}"

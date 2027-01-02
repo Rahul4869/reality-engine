@@ -70,7 +70,7 @@ def test_a_film_that_stopped_half_paid_is_finished_first_and_counts_with_what_it
     monkeypatch.setattr(G, "_begun_fid", lambda: ""); assert G.films_now() == 0
 
 def test_the_film_in_the_making_goes_on_whatever_the_purse_says(jan, fal, monkeypatch):
-    fal["usd"] = 0.0; UNW.balances(); monkeypatch.setattr(CF, "current", lambda: {"id": "SC1"}); assert CF._film_due(jan[0]) == "film"
+    fal["usd"] = 0.0; UNW.balances(); monkeypatch.setattr(CF, "current", lambda: {"id": "SC1"}); monkeypatch.setattr(CF, "open_films", lambda: [y for y in [{"id": "SC1"}] if y]); assert CF._film_due(jan[0]) == "film"
 
 def test_what_a_begun_film_paid_is_never_counted_for_more_than_one_film(jan, fal, monkeypatch):
     u, more = one(); monkeypatch.setattr(G, "_begun_fid", lambda: "SC1"); pay("SC1", 50 * u * FX, JAN1, provider="fal", item="tts"); fal["usd"] = more + 0.01; UNW.balances()

@@ -323,10 +323,10 @@ def test_5_posting_guards_timing_desc_line1_idempotency_and_setting(setting, mon
     SC._keep(LID, {"made": [{"ep": "SH1", "scene": 2}], "now": None, "no": ""}, NOW)
     assert SC.due(NOW) == ""
 
-    # SCENE_SHORTS = 2 -> 2nd Short due at +3 days even without 1500 views
+    # SCENE_SHORTS = 2 -> 2nd Short due at +2 days even without 1500 views
     setting("SCENE_SHORTS", "2")
-    assert SC.due(pub + dt.timedelta(days=2)) == ""
-    assert SC.due(pub + dt.timedelta(days=3, minutes=1)) == LID
+    assert SC.due(pub + dt.timedelta(days=1, hours=23)) == ""
+    assert SC.due(pub + dt.timedelta(days=2, minutes=1)) == LID
 
     # Description's FIRST line links the film and passes text_issues
     row1 = {"ts": core.iso(pub + dt.timedelta(hours=2)), "id": "SH1", "kind": "short", "format": "D",
@@ -340,12 +340,12 @@ def test_5_posting_guards_timing_desc_line1_idempotency_and_setting(setting, mon
     assert REL.text_issues("youtube", tx["youtube"]["description"]) == []
     assert REL.text_issues("facebook", tx["facebook"]["description"]) == []
 
-    # Posting timing: 1st Short waits until +1 day, 2nd waits until +3 days; private/taken-down long film blocks both
+    # Posting timing: 1st Short 6 hours after the film, 2nd two days; private/taken-down long film blocks both
     monkeypatch.setattr(PUB, "yt_status", lambda *_: "public")
-    assert SC.post_wait(row1, pub + dt.timedelta(hours=12)) != ""
-    assert SC.post_wait(row1, pub + dt.timedelta(days=1, minutes=1)) == ""
-    assert SC.post_wait(row2, pub + dt.timedelta(days=2)) != ""
-    assert SC.post_wait(row2, pub + dt.timedelta(days=3, minutes=1)) == ""
+    assert SC.post_wait(row1, pub + dt.timedelta(hours=5)) != ""
+    assert SC.post_wait(row1, pub + dt.timedelta(hours=6, minutes=1)) == ""
+    assert SC.post_wait(row2, pub + dt.timedelta(days=1)) != ""
+    assert SC.post_wait(row2, pub + dt.timedelta(days=2, minutes=1)) == ""
 
     monkeypatch.setattr(PUB, "yt_status", lambda *_: "private")
     assert SC.post_wait(row1, pub + dt.timedelta(days=5)) != ""

@@ -149,7 +149,8 @@ def test_each_of_six_pictures_keeps_the_words_it_had_among_four():
 def look_of(kinds, n=4): return lambda system, prompt, images, **k: {"ok": True, "fault": "", "faces": [[[.5, .4]]] * n, "wrong": [False] * n, "deed": [True] * n, "missing": [""] * n, "misread": kinds}
 
 
-@pytest.mark.parametrize("kinds, wrong, said", [(["", "faces", "", ""], None, [1]), (["child", "", "", "hand"], [0], [0, 3]), (["", "", "", "none"], None, []), (["child"], None, [])])
+@pytest.mark.parametrize("kinds, wrong, said", [(["", "faces", "", ""], None, []), (["", "body", "", ""], None, [1]), (["child", "", "", "hand"], [0], [0, 3]), (["", "", "", "none"], None, []), (["child"], None, [])])
+# K83 (1 Jan 2027, his item 1931): two faces that nearly touch buy no second painting
 def test_what_a_viewer_would_misread_is_named_and_a_child_at_a_grown_ups_face_never_stays(tmp_path, kinds, wrong, said):
     from PIL import Image
     files = [str(tmp_path / f"{k}.png") for k in range(4)]; [Image.new("RGB", (32, 18)).save(f) for f in files]
@@ -166,14 +167,14 @@ def test_the_question_is_part_of_the_one_look_and_of_no_look_at_the_people(tmp_p
 
 
 def test_a_misread_picture_goes_to_the_films_one_mending_page(tmp_path, monkeypatch, setting):
-    setting("PAINT_MEND_PAGE", "TRUE")
+    setting("PAINT_MEND_PAGE", "TRUE"); monkeypatch.setattr(FP, "strongest", lambda scenes: [])      # no second pose among the fields: both faults fall on scenes of their own
     def eye(prompt):
         n = prompt.count("field_") or 4; import re
         n = int(m[1]) if (m := re.search(r"The (\d+) (?:pictures|fields) are the fields", prompt)) else 4; first = not eye.done; eye.done = eye.done or "misread" in prompt
-        return look_of(["child", "faces", *[""] * (n - 2)] if first and "misread" in prompt else [""] * n, n)("", prompt, [])
+        return look_of(["child", "hand", *[""] * (n - 2)] if first and "misread" in prompt else [""] * n, n)("", prompt, [])
     eye.done = False; p, script, v, wd, bought = film(tmp_path, monkeypatch, setting, lambda role, prompt, **k: answer(prompt), looks=eye); painted = PF.prepare(p, script, v, wd)["painted"]
     page = next(s for s in painted["sheets"] if s.get("mends")); again = [f["again"] for f in page["fields"] if not f["name"].endswith("_b")]
-    assert painted["mended"] == 2 and "arm's length" in again[0] and "head's width of background" in again[1] and "arm's length" not in again[1] and [f.get("stands", False) for f in page["fields"]][:2] == [False, True]
+    assert painted["mended"] == 2 and "arm's length" in again[0] and "up to the shoulder" in again[1] and "arm's length" not in again[1] and [f.get("stands", False) for f in page["fields"]][:2] == [False, True]
 
 
 def test_a_fault_of_our_own_in_the_rules_never_stops_a_film_and_no_word_of_the_story_is_in_the_public_log(monkeypatch, capsys):

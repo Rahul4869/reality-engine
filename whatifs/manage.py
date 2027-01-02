@@ -81,7 +81,7 @@ def next_slots(n=3, after=None, days=None):
     from whatifs.governor import publish_days                       # v9.4a: Runway mode publishes on RUNWAY_PUBLISH_DAYS
     days = days or [DAYS[d.strip()[:3]] for d in publish_days().split(",") if d.strip()[:3] in DAYS]      # days given = the drawn story films: any day (comicfilm.publish_slot)
     out, d0 = [], after.astimezone(ET).date()
-    for k in range(0, 21):
+    for k in range(0, max(21, n)):      # three weeks, or as many days as hours are asked: a month of films one a day queues further ahead
         day = d0 + dt.timedelta(days=k)
         if day.weekday() not in days: continue
         jit = _jitter(day)
@@ -455,6 +455,14 @@ def clocks():
         from whatifs import caretaker as CT; CT.clock_check()
     except Exception as x: log(f"the outside clock was not looked at: {scrub(x)}", "WARN")
 
+def look_at_shown():
+    """Row B8 (24 Dec 2026): a film that YouTube shows to nobody is found two hours after it went public, paused or not. Not in a round whose time is up
+    (publish.late): its own cells keep it due."""
+    try:
+        from whatifs import shown as SHOWN, publish as PUB_
+        if not PUB_.late(): SHOWN.look(); SHOWN.copies()
+    except Exception as x: log(f"our newest films were not looked at: {scrub(x)[:160]}", "WARN")
+
 def tick():
     """Every 30 min. Decides whether a release is due AND (independently) whether to produce the next episode."""
     JOB["name"] = "tick"; FAULTS.clear()
@@ -473,9 +481,6 @@ def tick():
     try:                                                               # JOB K16: the long films a person puts up (cell LONG_BY_HAND), paused or not
         from whatifs import comicfilm as CF; CF.by_hand_tick()
     except Exception as x: log(f"the long films a person puts up were not looked for: {scrub(x)[:160]}", "WARN")
-    try:                                                               # row B8 (24 Dec 2026): a film that YouTube shows to nobody is found two hours after it went public, paused or not
-        from whatifs import shown as SHOWN; SHOWN.look(); SHOWN.copies()
-    except Exception as x: log(f"our newest films were not looked at: {scrub(x)[:160]}", "WARN")
     try:                                                               # 27 Dec 2026: a card with a last day is repeated once when a third of its time is left, paused or not, Rs 0
         from whatifs import lastday as LD28; LD28.tick()
     except Exception as x: log(f"the last-day cards were not repeated: {scrub(x)[:160]}", "WARN")
@@ -554,6 +559,7 @@ def tick():
             try:
                 from whatifs import dash as DS; DS.publish()
             except Exception as x: log(f"dashboard snapshot skipped: {scrub(x)}", "WARN")
+        look_at_shown()
         try:                                                           # desk M1 (22 Dec 2026): every video measured for its whole life - only reads YouTube, so in a pause too; last, so his messages never wait for it
             from whatifs import lifetime as LIFE; LIFE.tick()
         except Exception as x: log(f"lifetime reading skipped: {scrub(x)}", "WARN")
@@ -693,7 +699,7 @@ def tick():
             from whatifs import judgejob as JJ; JJ.start()
         except Exception as x: log(f"the judge's job was not started: {scrub(x)}", "WARN")
         try:                                                    # the sets (23 Dec 2026, cell SET_ON): one job for a set's next plan, script or long film
-            from whatifs import setfilm as SF; SF.start()
+            from whatifs import setfilm as SF, ownshort as OWN; SF.start() or OWN.start()      # K97: an own Short only where no film's job was started
         except Exception as x: log(f"the sets' job was not started: {scrub(x)}", "WARN")
         try:                                                    # the bait clip of a finished long film, once, at an ET slot
             from whatifs import baitclip as BC28; BC28.tick()
@@ -729,6 +735,7 @@ def tick():
             from whatifs import digests as DGS; DGS.tick()
         except Exception as x: log(f"WhatsApp briefs skipped: {scrub(x)}", "WARN")
     except Exception as x: log(f"owner messages skipped: {scrub(x)}", "WARN")
+    look_at_shown()                                             # looking comes after publishing: Publishing's own pass and the HD gate stand above
     REACH.tick()                                                # the helps for reach, after Publishing's own pass: hashtags, stories, second openings, one wake (never raises)
     try:                                                        # v12: the organisation's SLA watchdog (overdue memos climb the ladder) and the check for runs that never reported
         from whatifs.org import memos as MEMO, runner as ORGR, execute as EXE
@@ -2238,7 +2245,8 @@ def v12v2cb2b_upgrade(st):
 
 RETIRED_UNREAD = (("HUMOUR_SHARE", "MEND2 M2 ruling 4 (11 Dec): no code reads this cell any more - the writer is given the format's ONE humour number (formats.block); the value is left as you last saw it"),
                   *((k, "23 Dec 2026: no code reads this cell any more - a film of others is judged by its own public count, never set against its channel (YouTube Developer Policies III.E.4.h)") for k in ("IDEA_MIN_MULTIPLE", "OUTLIER_MIN_MULTIPLE")),
-                  *((k, "24 Dec 2026: no code reads this cell any more - a hit goes on while its follow-ups pull and the money carries them") for k in ("FOLLOW_ON_DAYS", "FOLLOW_ON_X", "PUSH_WINNER_SHORTS_MONTH")))
+                  *((k, "24 Dec 2026: no code reads this cell any more - a hit goes on while its follow-ups pull and the money carries them") for k in ("FOLLOW_ON_DAYS", "FOLLOW_ON_X", "PUSH_WINNER_SHORTS_MONTH")),
+                  ("SHORTS_ONE_BOARD_ON", "1 Jan 2027: no code reads this cell any more - a further Short's pictures do not stand when the first is dressed, so each Short asks its own question"))
 
 def retired_marks(st):
     """TOOLS PART B TO4 (MEND2_RESULT line 38): a cell no code reads any more is marked RETIRED in its note on a live Sheet - its value is left as he

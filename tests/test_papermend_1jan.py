@@ -176,7 +176,7 @@ def told_script():
 def told(desk, monkeypatch, setting):
     from whatifs import telling as TL
     setting("PAINTED_ON", "TRUE"); setting("TELLING_ON", "TRUE")
-    monkeypatch.setattr(TL, "least_words", lambda: 5); monkeypatch.setattr(TL, "too_long_words", lambda: 32); desk.lay = lambda: json.dump(told_script(), open(os.path.join(desk.wd, "script.json"), "w", encoding="utf-8"))
+    monkeypatch.setattr(TL, "least_words", lambda: 5); monkeypatch.setattr(TL, "too_long_words", lambda: 32); monkeypatch.setattr(TL, "ceiling", lambda: 32); desk.lay = lambda: json.dump(told_script(), open(os.path.join(desk.wd, "script.json"), "w", encoding="utf-8"))
     desk.lay(); SF._store(desk.p, "script", desk.wd, ["script.json"]); return desk
 
 

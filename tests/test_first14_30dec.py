@@ -94,7 +94,7 @@ def test_f1b_too_dear_when_due_at_once_goes_on_at_half_price_without_losing_a_da
     _switch_resume(setting)
     p = {"id": "SC_F1B", "title": "Too Dear At Once", "step": "script", "jobs": 0, "rounds": 0, "flags": {}, "plan": {"title": "Too Dear At Once"}}
     said = []
-    monkeypatch.setattr(CF, "current", lambda *a, **k: p)
+    monkeypatch.setattr(CF, "current", lambda *a, **k: p); monkeypatch.setattr(CF, "open_films", lambda: [y for y in [p] if y])
     monkeypatch.setattr(CF, "_keep", lambda *a, **k: None)
     monkeypatch.setattr(CF, "_had", lambda *a, **k: 0.0)
     monkeypatch.setattr(CF, "_away", lambda *a, **k: said.append(a[1]))
@@ -118,7 +118,7 @@ def test_f3_sellers_buy_empty_balance_sends_recharge_card(setting, monkeypatch, 
     assert cards, "sellers.buy did not send recharge|google when seller returned 402 insufficient credit balance"
 
 
-# ------------------------------------------------------------------ F5: POST_BY_HAND_ON=TRUE sends scene Short card on Day 0, bypassing post_wait (+1d/+3d)
+# ------------------------------------------------------------------ F5: POST_BY_HAND_ON=TRUE sends scene Short card on Day 0, bypassing post_wait
 def test_f5_hand_cards_respects_scenecut_post_wait(setting, monkeypatch):
     _switch_resume(setting)
     setting("SCENE_ON", "TRUE")
@@ -134,7 +134,7 @@ def test_f5_hand_cards_respects_scenecut_post_wait(setting, monkeypatch):
     monkeypatch.setattr(PUB, "drive_rename", lambda *a, **k: True)
     from whatifs import shown as SHOWN
     monkeypatch.setattr(SHOWN, "public_hour", lambda row, now=None: pub)
-    # 2 hours after long film went public: post_wait requires +1 day (24 h)
+    # 2 hours after long film went public: post_wait asks for LONG_SHORT_GAP_H (6 h)
     assert SC.post_wait(core.store().rows("Specials")[1], pub + dt.timedelta(hours=2))
     assert SH.hand_cards(pub + dt.timedelta(hours=2)) == 0
     assert not [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"special|{sid}"]
@@ -175,7 +175,7 @@ def test_f7_comicfilm_claude_balance_empty_rests_24h_not_2h(setting, monkeypatch
     jan11 = dt.datetime(2027, 1, 11, 10, 0, tzinfo=UTC)
     p = {"id": "SC_F7", "title": "Credit Ended Film", "step": "script", "jobs": 0, "rounds": 0, "flags": {}, "plan": {}}
     CF._keep(p, jan11)
-    monkeypatch.setattr(CF, "current", lambda: p)
+    monkeypatch.setattr(CF, "current", lambda: p); monkeypatch.setattr(CF, "open_films", lambda: [y for y in [p] if y])
     monkeypatch.setattr(CF, "rest_inr", lambda _p, _a: 100.0)
     monkeypatch.setattr(CF, "make", lambda *a, **k: (_ for _ in ()).throw(CF.Waits("writing waits: Anthropic HTTP 400 credit balance is too low")))
     from whatifs import governor as G

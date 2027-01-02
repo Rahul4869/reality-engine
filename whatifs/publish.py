@@ -4,7 +4,7 @@ import os, re, json, time, base64, functools, hashlib, html as _html
 from email.mime.text import MIMEText            # v8.9.3: imported by name; the module-level email() function below would hide the `email` package
 from email.mime.multipart import MIMEMultipart
 import requests
-from whatifs.core import gheaders, gmain_headers, google_access, gdrive_headers, env, log, S, FAKE, retry, scrub, WORK, now_utc, iso, parse_iso, store, whole_text, whole_words
+from whatifs.core import set_setting, gheaders, gmain_headers, google_access, gdrive_headers, env, log, S, FAKE, retry, scrub, WORK, now_utc, iso, parse_iso, store, whole_text, whole_words
 
 YT = "https://www.googleapis.com/youtube/v3/"
 UP = "https://www.googleapis.com/upload/youtube/v3/"
@@ -27,6 +27,7 @@ def _hands_off(no):
         @functools.wraps(f)
         def ask(vid, *a, **k):
             if by_person(vid): log(f"{vid}: a person posted this film whole: {f.__name__} writes nothing to it"); return no
+            fresh(vid)      # it writes: this round's shared answer is old from here on
             return f(vid, *a, **k)
         return ask
     return wrap
@@ -339,6 +340,10 @@ def _yt_count(bucket, what):
     """v12 DRIFT S7 step 21: count a costly YouTube call in the day's quota ledger (drift.yt_spend), one line BEFORE its request."""
     from whatifs import drift as DR; DR.yt_spend(bucket, None, what)
 
+def _yt_units(units, what):
+    """As _yt_count, for a call whose price is given."""
+    from whatifs import drift as DR; DR.yt_spend("main", units, what)
+
 def _yt_seen(r, bucket="main", now=None):
     """v12 DRIFT S7 step 22: the reply of a counted call - a 403 quotaExceeded marks its bucket and alarms once (drift.yt_seen). Returns the reply."""
     from whatifs import drift as DR; DR.yt_seen(r, bucket, now); return r
@@ -586,6 +591,9 @@ def _yt_took():
         set_setting("YT_REFUSED_ON", ""); NT.close_key(REFUSED_KEY, "YouTube takes our uploads again")
     except Exception as e: log(f"the refused upload's count was not ended: {scrub(e)[:120]}", "WARN")
 
+class ByHand(RuntimeError):
+    """A program was about to put a film on YouTube while PROGRAM_UPLOADS_ON says no: nothing was sent."""
+
 def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, short=False, privacy=None, verify=True, hd_gate=True, now=None, script_sha="", ledger=True, category=None, guard=True):
     """privacy: v9.3.1 explicit privacy (e.g. 'private' for the upload check); default = private when scheduled, else public.
     verify: v9.3.1 (L2) read the upload back (lock detector + AI-label read-back).
@@ -593,6 +601,8 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
     and gets its row on tab HD_Wait; `hdgate` makes it public when YouTube shows it in HD, or at its cap. now = the job's clock (the row's upload time).
     script_sha / ledger: v12 V4b step 2 (ANTI_MYTH_ON) - a file or spoken script already seen public is refused BEFORE any request (ReUpload); every
     upload writes its row on tab Upload_Hashes (ledger=False: none)."""
+    from whatifs import handback as HB
+    if not HB.program(): raise ByHand("upload refused: PROGRAM_UPLOADS_ON is FALSE, a person puts every film up - nothing was sent")      # the lowest door of all roads, the upload check's dark clip too: one switch
     led = bool(ledger) and S("ANTI_MYTH_ON", bool); fsha = _file_sha(path) if led else ""
     if led and not fsha: raise RuntimeError(f"upload refused: {os.path.basename(str(path))} could not be read to take its hash (ANTI_MYTH_ON) - nothing was sent")      # RUL-U1c C3: an empty hash matches nothing - never an unguarded upload
     if led: _published(fsha, script_sha)                     # v12 V4b step 2: the ledger is read first - before the body, the offline stand-in and every request
@@ -714,11 +724,126 @@ def iso_seconds(text):
     d, h, mi, se = (float(x) if x else 0.0 for x in m.groups())
     return d * 86400 + h * 3600 + mi * 60 + se
 
+# ---------------- one round (the tick), one videos.list for up to 50 videos ----------------
+ROUND = {}                  # empty outside a round: every read then asks for its one video, as before
+LOOK_S = 11 * 60            # of the tick job's 15 minutes: after this, looking stops and what is left comes first next round
+REST_D, REST_H = 14, 24     # a settled video older than REST_D days is looked at once in REST_H hours
+NOT_OURS_H = 24             # an id YouTube refused as not ours is left out of the shared call for so long (cell LOOK_STATE, "bad")
+RECENT_S = 120              # the HD gate decides on a shared answer no older than this
+SHARED_PARTS = "snippet,status,processingDetails,contentDetails,paidProductPlacementDetails,localizations,statistics"      # yt_read's parts and yt_views' statistics
+_clock = time.monotonic
+
+def round_start():
+    """The tick begins: its clock, and what the last round left (cell LOOK_STATE)."""
+    ROUND.clear()
+    try:
+        was = json.loads(S("LOOK_STATE") or "{}"); day = dict(was.get("day") or {}); owed = list(was.get("owed") or [])
+        day = {v: x for v, x in day.items() if (t := parse_iso(x[0])) and (now_utc() - t).total_seconds() < REST_H * 3600}      # a broken cell is an empty one: the round never stops on it
+        bad = {v: x for v, x in dict(was.get("bad") or {}).items() if (t := parse_iso(x)) and (now_utc() - t).total_seconds() < NOT_OURS_H * 3600}
+    except Exception: day, owed, bad = {}, [], {}
+    ROUND.update(t0=_clock(), got={}, at={}, alone=set(), known=None, day=day, owed=owed, bad=bad, halved=False)
+
+def round_end():
+    """The tick ends: what it had no time for and what rests is written down; nothing is shared past this line. Never raises."""
+    if not ROUND: return
+    try:
+        new = {k: v for k, v in (("day", ROUND["day"]), ("owed", ROUND["owed"][-200:]), ("bad", dict(list(ROUND["bad"].items())[-300:]))) if v}
+        new = json.dumps(new, separators=(",", ":"))
+        if new != (S("LOOK_STATE") or "{}"): set_setting("LOOK_STATE", new)
+    except Exception as e: log(f"what this round did not look at was not written down: {scrub(e)[:120]}", "WARN")
+    ROUND.clear()
+
+def late():
+    return bool(ROUND) and _clock() - ROUND["t0"] >= LOOK_S
+
+def look_later(vid):
+    """Asked by a loop that only LOOKS, never by one that publishes. True = the round's time is up: `vid` is written down and comes first next round."""
+    vid = str(vid or "")
+    if not ROUND or not vid: return False
+    if not late():
+        if vid in ROUND["owed"]: ROUND["owed"].remove(vid)
+        return False
+    if vid not in ROUND["owed"]: ROUND["owed"].append(vid)
+    return True
+
+def owed_first(rows, vid_of):
+    """`rows` with what the last round did not reach in front; the order is otherwise kept."""
+    owed = set(ROUND.get("owed") or ())
+    return sorted(rows, key=lambda r: str(vid_of(r) or "") not in owed)
+
+def fresh(vid):
+    """From here to the round's end `vid` is asked for alone: we write to it, or the next write or publishing rests on the answer."""
+    if ROUND: ROUND["alone"].add(str(vid)); ROUND["got"].pop(str(vid), None)
+
+def recent(vid):
+    """A shared answer on `vid` read more than RECENT_S seconds ago is not decided on: the video is asked for alone (1 quota unit, counted here)."""
+    v = str(vid)
+    if ROUND and v in ROUND["got"] and _clock() - ROUND["at"][v] > RECENT_S: _yt_units(1, "videos read"); fresh(v)
+
+def resting(vid, what):
+    """True = the settled video was looked at for `what` within REST_H hours and there was nothing to do."""
+    x = (ROUND.get("day") or {}).get(str(vid))
+    return bool(x) and x[1] == str(what)
+
+def rest(vid, what):
+    """Nothing is open on `vid` for `what`: written down when the shared answer shows it public, processed, HD and older than REST_D days."""
+    it = (ROUND.get("got") or {}).get(str(vid))
+    if not it: return
+    at = parse_iso((it.get("snippet") or {}).get("publishedAt"))
+    if ((it.get("status") or {}).get("privacyStatus") == "public" and (it.get("processingDetails") or {}).get("processingStatus") == "succeeded"
+            and (it.get("contentDetails") or {}).get("definition") == "hd" and at and (now_utc() - at).days >= REST_D):
+        ROUND["day"][str(vid)] = [iso(), str(what)]
+
+def _known():
+    """Our videos' ids, what is owed first, then the newest rows: the order in which the shared call is filled."""
+    if ROUND["known"] is None:
+        ids = list(ROUND["owed"])
+        for tab, key in (("HD_Wait", "vid"), ("Episodes", "yt_id"), ("Specials", "yt_id"), ("Release_Sheet", "native_id")):
+            try: ids += [str(r.get(key) or "").strip() for r in reversed(store().rows(tab)) if tab != "Release_Sheet" or r.get("platform") == "youtube"]
+            except Exception: pass
+        ROUND["known"] = [i for i in dict.fromkeys(ids) if i]
+    return ROUND["known"]
+
+def _not_ours(r):
+    """YouTube's 403 "forbidden": the owner's parts were asked of a video that is not ours. A used-up quota is a 403 too, under its own reason."""
+    if r.status_code != 403: return False
+    try: return "forbidden" in {x.get("reason") for x in r.json()["error"]["errors"]}
+    except Exception: return False
+
+def _shared(ids, half=False):
+    """One videos.list of `ids` (1 quota unit) into the round's shared answer; what it does not answer is asked for alone. One video that is not ours makes
+    YouTube refuse the whole call: it is asked again in two halves, down to that one id (once a round), and the id is left out of the calls for NOT_OURS_H hours."""
+    try:
+        _yt_units(1, "videos read"); t = _clock()
+        r = requests.get(YT + f"videos?part={SHARED_PARTS}&id={','.join(ids)}", headers=gheaders(), timeout=30)
+        if r.status_code >= 300:
+            _yt_seen(r)
+            if _not_ours(r):
+                if len(ids) == 1: ROUND["bad"][ids[0]] = iso()
+                elif half or not ROUND["halved"]:
+                    ROUND["halved"] = True; m = len(ids) // 2
+                    _shared(ids[:m], True); _shared(ids[m:], True); return
+            raise RuntimeError(f"HTTP {r.status_code}")
+        got = {str(i["id"]): i for i in r.json()["items"]}
+        ROUND["got"].update({i: got.get(i) for i in ids}); ROUND["at"].update(dict.fromkeys(ids, t))
+    except Exception as e:
+        log(f"the shared look at {len(ids)} videos failed, each is asked for alone: {scrub(e)[:120]}", "WARN"); ROUND["alone"].update(ids)
+
+def _videos(vid, part):
+    """videos.list of one video, as {"items": [...]}. In a round it comes from the answer shared with up to 49 others (1 quota unit a call);
+    outside one, after `fresh`, for a video that is not ours, or when the shared call was not answered, the video is asked for alone."""
+    v = str(vid)
+    if ROUND and v not in ROUND["alone"] and v not in ROUND["bad"]:
+        if v not in ROUND["got"]:
+            _shared([v] + [i for i in _known() if i != v and i not in ROUND["got"] and i not in ROUND["alone"] and i not in ROUND["day"] and i not in ROUND["bad"]][:49])
+        if v in ROUND["got"]: return {"items": [x for x in (ROUND["got"][v],) if x]}
+    return requests.get(YT + f"videos?part={part}&id={vid}", headers=gheaders(), timeout=30).json()
+
 def yt_duration_s(vid):
     """JOB 38 (G8): the length YouTube reads for an upload (contentDetails.duration, 1 quota unit), in seconds; None when it cannot be read."""
     if FAKE or not vid: return None
     try:
-        it = (requests.get(YT + f"videos?part=contentDetails&id={vid}", headers=gheaders(), timeout=30).json().get("items") or [None])[0]
+        it = (_videos(vid, "contentDetails").get("items") or [None])[0]
         return iso_seconds(((it or {}).get("contentDetails") or {}).get("duration"))
     except Exception as e: log(f"the length of {vid} was not read: {e}", "WARN"); return None
 
@@ -870,7 +995,7 @@ def yt_read(vid):
         out.update(_fault("youtube", "drift") or {}); out.update(fixed)      # a repair made after the upload wins over what the platform dropped
         return out
     try:
-        r = requests.get(YT + f"videos?part=snippet,status,processingDetails,contentDetails,paidProductPlacementDetails,localizations&id={vid}", headers=gheaders(), timeout=30).json()
+        r = _videos(vid, "snippet,status,processingDetails,contentDetails,paidProductPlacementDetails,localizations")
         it = (r.get("items") or [None])[0]
         if not it: return {}
         sn, stt = it.get("snippet") or {}, it.get("status") or {}
@@ -1069,6 +1194,7 @@ def yt_finish(vid, want, category=""):
 def yt_dress(vid, body):
     """Row L36 (24 Dec 2026): the words and the answers of an upload (`body` = yt_body's) written on a video a person put up as private, in ONE videos.update (50 quota units); it stays private. A refusal raises: nothing of it is opened, the next tick writes again."""
     body = {**body, "status": {**body["status"], "privacyStatus": "private"}}; body["status"].pop("publishAt", None)
+    fresh(vid)
     if FAKE:
         if "dress" in (_fault("youtube", "refuse") or ()): raise RuntimeError(f"YouTube did not take the words of {vid}")
         return _fake_put("youtube", vid, sent=body)
@@ -1112,6 +1238,7 @@ def yt_reply(parent_id, text):
     except Exception as e: log(f"reply failed: {e}", "WARN"); return False
 
 def yt_set_privacy(vid, privacy):
+    fresh(vid)
     if FAKE:                                                                        # v12 B-OWNER (PART 9): the stand-in records it, MERGED, and honours refuse / ignore as the label does
         ok = "privacy" not in (_fault("youtube", "refuse") or ())
         if ok and "privacy" not in (_fault("youtube", "ignore") or ()):
@@ -1134,6 +1261,7 @@ def _ever_public(rec):
 
 def yt_schedule(vid, publish_at):
     """Put a held (private) video back on the schedule at a new time."""
+    fresh(vid)
     if FAKE:                                                                        # v12 B-OWNER: merged (R17 (2))
         rec = _fake_get("youtube", vid)
         if "schedule" in (_fault("youtube", "refuse") or ()) or _ever_public(rec): return False      # v12 V4b step 5: as YouTube does, no time for a video that ever read public; nothing recorded
@@ -1149,7 +1277,7 @@ def yt_schedule(vid, publish_at):
 
 def yt_status(vid):
     if FAKE: return "public"
-    r = requests.get(YT + f"videos?part=status&id={vid}", headers=gheaders(), timeout=30).json()
+    r = _videos(vid, "status")
     return (r.get("items") or [{}])[0].get("status", {}).get("privacyStatus")
 
 def yt_status_full(vid):
@@ -1162,7 +1290,7 @@ def yt_views(vid):
     """v8.5: public view count of one video (1 quota unit). None if it cannot be read."""
     if FAKE: return None
     try:
-        r = requests.get(YT + f"videos?part=statistics&id={vid}", headers=gheaders(), timeout=30).json()
+        r = _videos(vid, "statistics")
         c = (r.get("items") or [{}])[0].get("statistics", {}).get("viewCount")
         if c is None: log(f"no public view count for {vid} (YouTube gave none: private, removed or hidden) - skipped"); return None      # LIVE_AUDIT M5 (D3): skipped, never a crash
         return int(c)
@@ -1863,17 +1991,18 @@ def fb_video(path, title, description, cover=None, ref=None, before=None):
     return str(vid)
 
 def fb_page_videos():
-    """K65: the videos on our Page as Facebook lists them: [{id, title, permalink}], newest first (GET /{page}/videos, fields id,title,permalink_url). A list that
+    """K65: the videos on our Page as Facebook lists them: [{id, title, permalink, length, created_time}], newest first (GET /{page}/videos). A list that
     cannot be read RAISES: the caller must not send a film because it could not look."""
     if FAKE:
         if _fault("facebook", "list"): raise RuntimeError("offline fault")
         d = os.path.join(WORK, "_platform"); ids = [f[len("facebook_"):-len(".json")] for f in (sorted(os.listdir(d)) if os.path.isdir(d) else []) if f.startswith("facebook_") and f.endswith(".json")]
-        return [{"id": i, "title": r.get("title") or "", "permalink": "https://example.invalid/page/videos/" + i} for i in ids for r in [_fake_get("facebook", i)] if r.get("page_video")]
+        return [{"id": i, "title": r.get("title") or "", "permalink": "https://example.invalid/page/videos/" + i, "length": r.get("length"), "created_time": r.get("created_time") or ""} for i in ids for r in [_fake_get("facebook", i)] if r.get("page_video")]
     from whatifs import meta_keys as MK
-    j = requests.get(gv() + f"{S('FB_PAGE_ID')}/videos", headers=MH(), params={"fields": "id,title,permalink_url", "limit": 100, "type": "uploaded"}, timeout=30).json()
+    j = requests.get(gv() + f"{S('FB_PAGE_ID')}/videos", headers=MH(), params={"fields": "id,title,permalink_url,length,created_time", "limit": 100, "type": "uploaded"}, timeout=30).json()
     MK.check_reply(j)
     if "data" not in j: raise RuntimeError(f"Facebook did not list the page's videos: {scrub(j)[:160]}")
-    return [{"id": str(v.get("id")), "title": v.get("title") or "", "permalink": ("https://www.facebook.com" + v["permalink_url"]) if str(v.get("permalink_url") or "").startswith("/") else v.get("permalink_url") or ""} for v in j["data"]]
+    return [{"id": str(v.get("id")), "title": v.get("title") or "", "permalink": ("https://www.facebook.com" + v["permalink_url"]) if str(v.get("permalink_url") or "").startswith("/") else v.get("permalink_url") or "",
+             "length": v.get("length"), "created_time": v.get("created_time") or ""} for v in j["data"]]      # job 124 (2): a title alone never makes a video this film
 
 def fb_video_numbers(vid):
     """K65: (views, seconds watched, "") of one page video of ours by the Video's insights (total_video_views, total_video_view_total_time in ms), or (None, None, why): never 0 for a number that could not be read.

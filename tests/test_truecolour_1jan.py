@@ -101,3 +101,16 @@ def test_the_film_about_the_making_shows_the_films_own_colours(bars):
     got = MO.Reel(_clip(bars)).at(.1); h, w = got.shape[:2]; assert _near([tuple(int(v) for v in got[h // 2, w // 8 + i * w // 4]) for i in range(4)])
     f = str(bars / "k.mp4"); p = subprocess.Popen(MO.coder(f), stdin=subprocess.PIPE); im = cv2.resize(_bars(), (MO.W, MO.H), interpolation=cv2.INTER_NEAREST)[..., ::-1]; [p.stdin.write(im.tobytes()) for _ in range(6)]; p.stdin.close(); assert p.wait() == 0
     assert _tags(f) == WHOLE and _near(_seen(f)), _seen(f)
+
+
+def test_a_clip_that_says_nothing_keeps_its_colours_beside_one_that_does(tmp_path):
+    """Found by the suite of 1 January: where clips of both sorts met, ffmpeg turned one of them into other colours, and a Short jumped at its loop."""
+    from whatifs import badsecond as BS, ownfilm as OF, shorts2 as SH
+    a, b = str(tmp_path / "a.mp4"), str(tmp_path / "b.mp4"); run = lambda *x: subprocess.run(["ffmpeg", "-y", "-v", "error", *x], check=True)
+    run("-f", "lavfi", "-i", "color=c=0xC8281E:s=320x180:r=30:d=1", "-f", "lavfi", "-i", "sine=d=1", "-pix_fmt", "yuv420p", "-c:v", "libx264", a); run("-i", a, "-vf", TC.SAYS, "-an", "-c:v", "libx264", *TC.TAGS, b)
+    def yuv(path, at): r = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(at), "-i", str(path), "-vf", "scale=1:1", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-"], capture_output=True).stdout; return [int(x) for x in r[:3]]
+    os.makedirs(tmp_path / "own"); same = lambda path, *ts: max(abs(x - y) for t in ts[1:] for x, y in zip(yuv(path, ts[0]), yuv(path, t))) <= 1
+    got = OF._joined([{"key": "a", "secs": .5}, {"key": "b", "secs": .5}], {"a": [a], "b": [b]}, str(tmp_path), "k"); assert got and same(got, .1, .8), (yuv(got, .1), yuv(got, .8))
+    short = str(tmp_path / "s.mp4"); run("-t", "0.3", "-i", b, "-c:v", "libx264", *TC.TAGS, short)      # a cover is as long as its stretch
+    got = BS.compose(a, str(tmp_path / "c.mp4"), [{"a": .3, "b": .6, "clip": short}]); assert same(got, .1, .45, .8), [yuv(got, t) for t in (.1, .45, .8)]
+    assert SH._joint(a, .5, b) < .005

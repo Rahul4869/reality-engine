@@ -168,6 +168,19 @@ def test_an_upload_whose_answer_was_lost_is_never_sent_twice(quick, tmp_path, mo
     assert len(tries) == 1 and (row["status"], row["yt_id"]) == (("POSTED", "vidLOST") if reached else ("HELD", ""))
 
 
+def test_with_no_uploads_by_program_it_gets_one_card_and_is_found_on_the_channel(quick, tmp_path, monkeypatch, setting):
+    """2 Jan 2027: it stood made for ever and nobody was told. Now: one card, no upload, looked for twice a day, told when it is up."""
+    from whatifs import makingof as MK
+    setting("PROGRAM_UPLOADS_ON", "FALSE"); three(tmp_path); there = []; looked = []
+    monkeypatch.setattr(PUB, "unheld", lambda title, since=None: looked.append(1) or (there[0] if there else "", None))
+    cards = lambda: [r for r in core.store().rows("Owner_Actions") if r["kind"] == "post_film"]
+    later = lambda h: NOW + dt.timedelta(hours=h)
+    for h in (0, 1, 2, 24): MK.run(later(h)) if MK.due(later(h)) else None
+    row = MK.rows()[0]; assert row["status"] == "MADE" and not uploads(quick) and len(cards()) == 1 and row["title"] in cards()[0]["text"] and "Visibility: Public" in cards()[0]["text"] and len(looked) <= 2
+    there.append("vidHAND"); assert MK.due(later(40)) == "send" and MK.run(later(40))["ok"]
+    row = MK.rows()[0]; assert (row["status"], row["yt_id"]) == ("POSTED", "vidHAND") and not uploads(quick) and len(cards()) == 1
+
+
 def test_the_idea_is_one_sentence():
     from whatifs import makingof as MK
     assert MK.words_of("A lamp walks home. It never comes back.", [])["idea"][1] == "This one began with this idea: A lamp walks home."

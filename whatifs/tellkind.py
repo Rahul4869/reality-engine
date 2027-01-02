@@ -5,6 +5,16 @@ from __future__ import annotations
 import json, os, re
 from whatifs.core import S
 
+# ------------------------------------------------------------------ THE ONE LOOK (2 January 2027): how everybody is drawn, in every kind of film, on every page, cover and check. Whoever needs it reads it here (flowplan, loudcover, paintbuy, paintplan, lookfirst, newpainter).
+# The words are those of a page that was painted right at the first try: grown-up people with a jaw, a nose and small eyes, a muted painted world. Round heads with dots for eyes, a coloured rim light and colours at full strength were childish.
+EYES = "small, narrow, natural grown-up eyes with dark irises"
+DRAWN = "clean dark ink line, painted colour and light, real grown-up proportions, the head about one seventh of the height"
+WORLD = "a muted painted world in the colours of its place, deep shadows, one warm accent light"
+LOOK = (f"A grown-up 2D animated adventure drama, all drawn by one hand: {DRAWN}, with a neck, shoulders, long legs and real hands with five fingers. Faces with a clear jaw, ears and a nose made of one short ink line with a small shadow, "
+        f"stubble or beard where named, thick brows that do the acting. Eyes: {EYES}, drawn in exactly the same way for everybody, women too; never big, round, shining or anime. Nobody is round-headed, big-headed, cute or childlike; only the very young have the proportions of their age; "
+        f"whoever is no human keeps its own shape. {WORLD[0].upper() + WORLD[1:]}; a real place with depth; every face can be read, at night too.")
+LOOK_LOVE = LOOK.replace(EYES, EYES + " under heavy lids for the two who love")      # no word of has_child stands in it: a sheet carries it, and would count as one with a child (then nobody on it is ordered attractive)
+
 FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "crafts", "KINDS.md")
 MARKS = {"WISH": "confident, dry, mischievous", "DANGER": "confident, steady, urgent", "LOVE": "confident, light, gently amused", "MYSTERY": "confident, curious, intrigued", "NATURE": "confident, dry, full of wonder", "ESCAPE": "confident, quick, conspiratorial", "DETECTIVE": "confident, sharp, knowing",
          "TIME": "confident, intimate, urgent", "MIND": "confident, smooth, knowing", "THRONE": "confident, grave, sharp", "RISE": "confident, cheeky, friendly", "UNCANNY": "confident, calm, precise"}      # the narrator of each kind; POWER keeps breath.SWAGGER
@@ -147,7 +157,7 @@ GROWN_UP = {      # the one line each craft needs so that it works for him
     "idea": "At stake is what grown lives turn on: love, betrayal, money, work, standing, time, death; never a children's adventure.",
     "story": "Told dry, clever and quick: it says less than it knows, never explains the joke, never teaches, no baby talk.",
     "narrator": "The teller is a grown friend, dry and sure of himself, never a children's presenter.",
-    "pictures": "For viewers of 18 to 34: grown bodies with shoulders and long limbs, strong memorable faces, night, neon or strong light. Never giant heads on stubby bodies, never big baby eyes, never cute.",
+    "pictures": "For viewers of 18 to 34: grown bodies with shoulders and long limbs, strong memorable faces, one clear light. Never giant heads on stubby bodies, never big baby eyes, never cute.",
     "movement": "Bodies have weight: restraint, then release; never hopping or wobbling.",
     "sound": "Deep, modern, dry; never toy bells, slide whistles or boings.",
     "title": "It speaks to what somebody of that age secretly wants.",
@@ -163,7 +173,7 @@ STEPS = {      # every step of the painted road that asks a model by name (comic
     "wish": (), "ideas": ("idea", "he_idea"), "judge": ("judge",), "titles": ("title",), "more_titles": ("title",), "promise": ("idea",), "promise_pick": ("judge",), "telling": ("story", "he_story", "narrator"), "telling_kind": (), "telling_reader": ("judge",), "telling_mend": ("story",), "openings": ("story", "he_story", "narrator"), "openings_pick": ("judge",),
     "spine": ("idea", "he_story"), "guess": (), "strangers": ("judge",), "choose": ("judge",), "mend": ("story",), "words": ("pictures",), "look": ("pictures",), "weak": ("story",), "readers": ("judge",), "bored": ("story",), "thumb_check": ("judge",), "laws": ("story",),
     "retell_a": (), "retell_b": (), "retell_c": (), "retell_judge": (), "retell_judge2": (), "retell_mend": ("story",), "retell_mend2": ("story",), "shots": ("pictures", "movement"), "reshoot": ("pictures", "movement"), "moments": ("pictures", "movement"),
-    "master_acting": ("movement",), "master_light": ("pictures",), "master_sound": ("sound",), "paint_sheets": ("pictures",), "paint_shots": ("pictures", "movement", "he_picture"), "hookwords": ("title",), "piecemarks": ("story",), "rooms": ("pictures",), "chapters": ("title",), "hour": ("story", "title"), "topics": (), "ourkinds": (), "worldcard": ("idea",), "own_story": ("story", "he_story", "narrator"), "own_pick": ("judge",), "own_look": ("judge",)}
+    "master_acting": ("movement",), "master_light": ("pictures",), "master_sound": ("sound",), "paint_sheets": ("pictures",), "paint_shots": ("pictures", "movement", "he_picture"), "hookwords": ("title",), "piecemarks": ("story",), "rooms": ("pictures",), "chapters": ("title",), "hour": ("story", "title"), "topics": (), "ourkinds": (), "worldcard": ("idea",), "own_story": ("story", "he_story", "narrator"), "own_pick": ("judge",), "own_direct": ("movement", "pictures"), "own_look": ("judge",)}
 _NAMED = re.compile(r"THE ONE VIEWER\. |THE VIEWER YOU ARE\. |THIS FILM'S KIND: ")      # his sentence stands there already
 
 def one(d=None, power=False, be=False):
@@ -240,7 +250,7 @@ def choose():
 GROWN = ("THE TWO WHO LOVE ARE GROWN-UPS AT FIRST GLANCE and both our own type of figure: the man has hair, a beard, thick brows and broad shoulders; the woman has long hair, heavy lids, lashes and dark lips; her head is as big as his. "
          "Neither is small, neither has a round bald head without a beard, neither has big baby eyes.")
 # 30 Dec 2026 (his 1699), the same words in the order for the people, for the scenes and for the thumbnail; never where a child is in the picture. No lid, lash or lip in it: those are LOVERS', for a film of love alone (K30 L)
-PEOPLE = ("OUR PEOPLE ARE ATTRACTIVE GROWN-UPS, film stars in our simple round-headed drawing: strong, memorable faces, grown shoulders, clothes that fit and suit the world of the story; "
+PEOPLE = ("OUR PEOPLE ARE ATTRACTIVE GROWN-UPS, film stars in our clean grown-up drawing: strong, memorable faces, grown shoulders, clothes that fit and suit the world of the story; "
           "glamour through faces, eyes, hands and clothes, fully dressed, no cleavage, never a sexual pose. A king, a guard or an old man stays himself, with a strong, memorable face, never a plain one.")
 LOVERS = "Of the two who love, she has full lips, smoky half-closed eyes, long lashes; he a strong jaw or stubble."
 PLAIN_FAULT = "a plain face that nobody of 25 would want to be or to be looked at by: a strong, memorable, attractive grown-up face"
@@ -260,7 +270,7 @@ def wanted(sheet, each=True):
     """What the eye is asked of the people of a film; "" beside a child."""
     return ' Also answer "wanted": ' + ("one true or false for each picture, in order" if each else "true or false") + ": would a man of 25 want to be him, or to be looked at by her (a king, a guard, an old man, a creature or a thing: true when it is strong and memorable)?" if people(sheet) else ""
 
-KIDS_FAULT = "it looks made for children: grown bodies, dry and knowing looks, night, neon or strong light"
+KIDS_FAULT = "it looks made for children: grown bodies, dry and knowing looks, quiet colours and one clear light"
 CHILD_FAULT = "one of the two who love could be taken for a child: both are grown-ups at first glance"
 NOT_LOOKED = "nobody has looked yet whether the two who love are grown-ups (the money stop or the eye said no): it is looked at again"
 

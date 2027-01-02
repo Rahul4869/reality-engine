@@ -207,7 +207,7 @@ def test_the_table_in_docs_is_made_by_the_code(setting, monkeypatch):
     assert os.path.exists(path)
     text = open(path, encoding="utf-8").read()
     assert text == GEN.render_month_money()                                                         # stale by one rupee in code = red here
-    for must in ("14,750", "14 long films", "Shorts, each staged anew", "painted", "WhatsApp"):      # K38d: the page counts the plan that runs
+    for must in ("14,750", "16 long films", "Shorts, each staged anew", "painted", "WhatsApp"):      # K38d: the page counts the plan that runs
         assert must in text, must
 
 

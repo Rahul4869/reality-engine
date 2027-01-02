@@ -143,24 +143,40 @@ def youtube(row, vid, kind, send=True, now=None):
     if rc.get("description", [""])[1] == "empty; left as it is": rc["description"] = [DRIFT, "empty, and the code has no words for it"]
     if not str(row.get("script") or "").strip(): rc["captions"] = [NA, "nobody speaks in it"]
     got = PUB.yt_read(vid) or {}
-    rc["ai"] = [KEPT, "the AI answer is set"] if got.get("ai") is True else [WAITING, "YouTube did not say"] if got.get("ai") is None else [DRIFT, "YouTube shows no AI answer"]
-    if got.get("ai") is False and send:      # the one call that makes it today (release repairs it so once)
+    from whatifs import release as REL
+    wants = bool(REL.ai_answer(row))      # job 124 (4): the answer we give (a drawn film says no, on purpose) is what the label is held against, never a yes of its own
+    rc["ai"] = ([WAITING, "YouTube did not say"] if got.get("ai") is None else [KEPT, "the AI answer is set"] if got.get("ai") is True and wants
+                else [KEPT, "we answered no; YouTube shows a label of its own"] if got.get("ai") is True else [KEPT, "we answered no, as wanted"] if not wants else [DRIFT, "YouTube shows no AI answer"])
+    if got.get("ai") is False and wants and send:      # the one call that makes it today (release repairs it so once), only where our answer is yes
         rc["ai"] = [FIXED, "set and read back"] if PUB.yt_set_label(vid, True) and (PUB.yt_read(vid) or {}).get("ai") is True else [DRIFT, "set, but YouTube still shows no AI answer"]
     c = _comment(row); rc["first_comment"] = [KEPT, "the channel's first comment stands"] if c else [WAITING, "the channel's comment job may still send it"] if c is None else [DRIFT, "no first comment after its tries"]
     if kind == "yt_short":
         film = film_of(row)
         if not film: rc["film_link"] = [NA, "a story of its own: there is no long film"]
-        else: rc["film_link"] = [KEPT, "in its description"] if film in str(got.get("description") or "") else [KEPT, "in the channel's first comment"] if c else [DRIFT, "the long film is named nowhere under it"]
+        else: rc["film_link"] = [KEPT, "in its description"] if _named_film(got.get("description"), row, kind) else [KEPT, "in the channel's first comment"] if c else [DRIFT, "the long film is named nowhere under it"]
         if not S("SCENE_TEASER_ON", bool) or not film: rc["teaser"] = [NA, "no teaser is made for it"]
         else: rc["teaser"] = [KEPT, "its file ends on the film's teaser"] if ";tease=" in str(row.get("turns") or "") else [DRIFT, "its file has no teaser; a posted file is never changed"]
     return {k: rc.get(k, [WAITING, "not read"]) for k in parts_of(kind)}
 
 
-def _named_film(text, row):
-    """A reel's words name its long film: its address, or the search line seo writes for Instagram."""
-    from whatifs import scenecut as SC
+def _named_film(text, row, kind="ig_reel"):
+    """Do these words name the long film by the line seo writes in that place (READ3 2): on YouTube "Full film on @handle: <title>", on Facebook film_line's "Full film: <its page>" or
+    "The full film is on YouTube: <title>", on Instagram the search line; its address (older texts) everywhere."""
+    from whatifs import release as REL, scenecut as SC
     film = film_of(row); t = str(text or "")
-    return bool(film and film in t) or SC.IG_LINE_PREFIX.strip() in t
+    if not film: return False
+    if film in t: return True
+    title = next((" ".join(str(r.get("title") or "").split()) for r in store().rows("Specials") if str(r.get("yt_id") or "").strip() == film), "")
+    if kind.startswith("yt_"): return bool(title) and any(m.group(0).endswith(f": {title}") for m in REL.FULL_LINE.finditer(t))
+    if kind.startswith("fb_"): return bool(REL.FB_FILM_LINE.search(t)) or bool(title) and f"The full film is on YouTube: {title}" in t
+    return SC.IG_LINE_PREFIX.strip() in t
+
+
+def _ig_line_ours(row):
+    """Does the caption seo writes for this Short carry the Instagram search line (it does on one scene in two)? None = it could not be read."""
+    from whatifs import release as REL
+    try: return bool(REL.IG_LINE.search(str(((REL.texts(row) or {}).get("instagram") or {}).get("caption") or "")))
+    except Exception: return None
 
 
 def meta(row, pid, kind):
@@ -174,7 +190,8 @@ def meta(row, pid, kind):
         rc["cover"] = [KEPT, "was there"] if got.get("cover") else [DRIFT, "no cover; it cannot be set from here"]
         rc["ai"] = [KEPT, "the AI answer is set"] if got.get("ai") else [DRIFT, "no AI answer; it cannot be set from here"]
     if "film_link" in parts_of(kind):
-        rc["film_link"] = [NA, "a story of its own: there is no long film"] if not film_of(row) else [KEPT, "the long film is named"] if _named_film(text, row) else [DRIFT, "the long film is named nowhere; it cannot be set from here"]
+        rc["film_link"] = ([NA, "a story of its own: there is no long film"] if not film_of(row) else [KEPT, "the long film is named"] if _named_film(text, row, kind)
+                           else [NA, "our own caption names no film here (the search line stands on one scene in two)"] if ig and _ig_line_ours(row) is False else [DRIFT, "the long film is named nowhere; it cannot be set from here"])
     return {k: rc[k] for k in parts_of(kind)}
 
 
@@ -236,10 +253,15 @@ def board_line(now=None):
     for r in _ledger():
         if (t := parse_iso(r.get("ts"))) and now - t <= dt.timedelta(days=AGE_MOST_D) and _ev(r).get("look") != "before": new[r.get("episode_id")] = r
     if not new: return ""
+    unread = [k for k, r in new.items() if _ev(r).get("look") == UNREAD]; new = {k: r for k, r in new.items() if k not in unread}      # job 124 (8): a post without an answer is not read back
+    say = ""
+    if unread:
+        k = unread[-1]; say = (f" {len(unread)} could not be read: {NAMES[platform_of(k.partition(':')[0])]} did not answer for \"{names.get(of.get(k), '')[:60]}\"" + (" and others" if len(unread) > 1 else "") + "; asked again each day.")
+    if not new: return f"Posts of the last {AGE_MOST_D} days:" + say
     bad = [(k, [p for p, v in (_ev(r).get("parts") or {}).items() if (v or [""])[0] not in (KEPT, FIXED, NA, WAITING)]) for k, r in new.items()]; bad = [(k, p) for k, p in bad if p]
-    if not bad: return f"Posts of the last {AGE_MOST_D} days: {len(new)} read back, each has all its parts."
+    if not bad: return f"Posts of the last {AGE_MOST_D} days: {len(new)} read back, each has all its parts." + say
     k, p = bad[-1]; where = NAMES[platform_of(k.partition(":")[0])]
-    return f"Posts of the last {AGE_MOST_D} days: {len(new)} read back, {len(bad)} lack something; the newest: \"{names.get(of.get(k), '')[:60]}\" on {where} lacks {', '.join(SAYS.get(x, x) for x in p)}."
+    return f"Posts of the last {AGE_MOST_D} days: {len(new)} read back, {len(bad)} lack something; the newest: \"{names.get(of.get(k), '')[:60]}\" on {where} lacks {', '.join(SAYS.get(x, x) for x in p)}." + say
 
 
 # ------------------------------------------------------------------ before its hour, and after it is public
@@ -255,7 +277,7 @@ def before(row, now=None):
           "captions": [NA, "nobody speaks in it"] if not str(row.get("script") or "").strip() else [FIXED, "its caption file is made"] if _srt(row) else [DRIFT, "no timed lines fit its script"],
           "playlist": [KEPT, f"'{want['playlist']}'"] if want["playlist"] else [DRIFT, "no playlist"],
           "kids": [KEPT, "not made for kids (the upload says so)"], "ai": [KEPT, "the upload carries the AI answer"],
-          "film_link": [NA, "a story of its own: there is no long film"] if not film else [KEPT, "its description names the long film"] if film in want["description"] else [DRIFT, "its description does not name the long film"]}
+          "film_link": [NA, "a story of its own: there is no long film"] if not film else [KEPT, "its description names the long film"] if _named_film(want["description"], row, "yt_short") else [DRIFT, "its description does not name the long film"]}
     rc["teaser"] = [NA, "no teaser is made for it"] if not S("SCENE_TEASER_ON", bool) or not film else [KEPT, "its file ends on the teaser"] if ";tease=" in str(row.get("turns") or "") else [DRIFT, "its file has no teaser"]
     try: text = LAD.own_text(row, f"https://youtu.be/{film}" if film else "")
     except Exception: text = ""
@@ -273,7 +295,23 @@ def look(key, kind, pid, row, public_at, h, now=None, send=True):
     for k, v in list(rc.items()):
         if v[0] not in (KEPT, FIXED, NA, WAITING) and had.get(k, 0) + sent.get(k, 0) >= TRIES: rc[k] = [v[0], f"{v[1]} (named: {TRIES} tries)"]
     since = next((_ev(r).get("since") for r in _ledger(key) if _ev(r).get("since")), iso(public_at or now))
+    if unanswered(rc): return _write(key, UNREAD, rc, sent, {}, since, now)      # job 124 (8): no answer at all is no look: the look stays due, asked again the next day
     return _write(key, h, rc, sent, numbers(row, kind, pid, public_at, h), since, now)
+
+
+UNREAD = "unread"      # job 124 (8): the look of a ledger row where the platform did not answer
+
+
+def unanswered(rc):
+    """Job 124 (8): did the platform give no answer at all (every part WAITING)?"""
+    return bool(rc) and all((v or [""])[0] == WAITING for v in rc.values())
+
+
+def unread_today(key, now):
+    """Job 124 (8): was this post asked within the last day without an answer? Then it is asked again only the next day (for AGE_MOST_D days after it went public, as every look)."""
+    rows = _ledger(key); last = rows[-1] if rows else None
+    t = parse_iso((last or {}).get("ts"))
+    return bool(last and _ev(last).get("look") == UNREAD and t and now - t < dt.timedelta(hours=24))
 
 
 def _units_left(now):
@@ -301,10 +339,12 @@ def tick(now=None):
             if not t or t > now: continue
             if now - t > dt.timedelta(days=AGE_MOST_D) or (platform_of(kind) == "youtube" and PUB.old_channel_film(r)): continue
             h = due(t, done_looks(key), now)
-            if h is None: continue
+            if h is None or unread_today(key, now): continue
             if seen >= TICK_MOST or (platform_of(kind) == "youtube" and not _units_left(now)): continue      # the next tick takes it
             seen += 1
             try: look(key, kind, pid, r, t, h, now); n += 1
-            except Exception as x: log(f"post list: {key} was not looked at ({type(x).__name__}: {scrub(x)[:100]})", "WARN")
+            except Exception as x:
+                log(f"post list: {key} was not looked at ({type(x).__name__}: {scrub(x)[:100]})", "WARN")
+                _write(key, UNREAD, {k: [WAITING, "the look broke: asked again the next day"] for k in parts_of(kind)}, {}, {}, iso(t), now)      # job 115 (6): it takes no place of the next ticks
     except Exception as x: log(f"post list skipped: {scrub(x)[:160]}", "WARN")
     return n

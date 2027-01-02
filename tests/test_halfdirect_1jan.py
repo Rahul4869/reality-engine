@@ -77,9 +77,16 @@ def test_its_turn_comes_while_the_order_is_out_it_goes_on_at_once_and_one_answer
     PF.prepare(p, script, v, real.wd); assert FP.of(script)["scenes"] and real.bought and halved.cancels == halved.posts == ["msgbatch_1"]
     assert sum(halved.billed.values()) == 1 and len(halved.direct) == (0 if begun else 1) and inr(bill()) == pytest.approx(whole() * (.5 if begun else 1), abs=.02) and halved.naps - naps < 300
 
-def test_while_a_free_credit_is_open_it_is_asked_directly(halved, real, month, monkeypatch):
+def test_an_open_free_credit_directs_at_half_price_too_but_not_in_its_last_day(halved, real, month, monkeypatch):
+    """2 Jan 2027 (price list, 1): until then the credit was always asked at the full price; at half it directs twice the films. An order read after its end would be billed to him."""
     from whatifs.org import finance as FIN
-    monkeypatch.setattr(FIN, "wide_open", lambda *a: True); assert ahead(month)["ok"] and not halved.posts and len(halved.direct) == 1
+    monkeypatch.setattr(FIN, "wide_open", lambda *a: True); until = [(NOW + 1.5 * D).strftime("%Y-%m-%d")]; monkeypatch.setattr(FIN, "credit", lambda now=None: {"until": until[0], "left_inr": 9000.0})
+    near = CF._credit_ends(NOW); until[0] = (NOW + 9 * D).strftime("%Y-%m-%d"); assert near and not CF._credit_ends(NOW)
+    p = dict(rows()["FLOWFILM"][1], ep="CRD-1"); CF._LINED["FLOWFILM"] = ["voiced", "directed", NOW]
+    try:
+        assert CF.flow_order(p)["may"]; until[0] = NOW.strftime("%Y-%m-%d"); assert CF.flow_order(p) is None
+    finally: CF._LINED.clear()
+    until[0] = (NOW + 9 * D).strftime("%Y-%m-%d"); assert not ahead(month)["ok"] and len(halved.posts) == 1 and not halved.direct
 
 @pytest.mark.parametrize("cell", ["STORY_HALF_PRICE_ON", "BATCH_ON"])
 def test_the_switch_off_is_the_road_of_today(halved, real, month, setting, cell):
@@ -97,9 +104,9 @@ def test_a_second_ask_is_ordered_too_and_the_first_answer_is_not_taken_while_it_
     halved.answer(); assert ahead(month, 12)["ok"] and not halved.direct and not halved.twice() and inr(bill()) == pytest.approx(whole(), abs=.02)      # two halves
     assert rows()["FLOWFILM"][1]["director_more"] == pytest.approx(2 * once, abs=.02)      # an answer read again is not counted again: the strong director keeps the whole film
 
-def test_a_first_answer_that_would_do_does_not_stand_before_the_second_that_is_paid(halved, real, month):
-    halved.doubt = 1; halved.better = "Boris"; ahead(month); halved.answer(); assert not ahead(month, 4)["ok"] and len(halved.posts) == 2 and not ahead(month, 8)["ok"]      # its second order is out: neither taken nor given up
-    halved.answer(); assert ahead(month, 12)["ok"] and "better told" in scenes(real)[0]["first"] and len(halved.posts) == 2 and not halved.direct and not halved.twice()
+def test_a_first_answer_with_a_doubt_that_code_settles_buys_no_second(halved, real, month):
+    """K83: who is meant is settled by code: until 1 Jan 2027 such an answer was paid for twice."""
+    halved.doubt = 1; halved.better = "Boris"; ahead(month); halved.answer(); assert ahead(month, 4)["ok"] and len(halved.posts) == 1 and not halved.direct and not halved.twice() and "better told" not in scenes(real)[0]["first"]
 
 def test_a_film_of_several_parts_comes_home_part_by_part(halved, real, month, monkeypatch):
     monkeypatch.setattr(FP, "PART", 4); got = through(month, halved); n = len(halved.posts); assert got["ok"] and n >= 2 and not halved.direct and not halved.twice() and inr(bill()) == pytest.approx(n * whole() / 2, abs=.05)

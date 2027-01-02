@@ -1,18 +1,20 @@
 """Job 89: sixty days alone - the painted long films of tools/m7_months.py lived by tools/livesim.py from 2 January 2027 on the desk's January cells, nobody after Resume, then one trouble at a time. See docs/CURRENT/SYSTEM.md."""
+#   LIVESIM_WHOLE=1 python tools/alone60.py short <old folder> 3 (the older code), then python tools/alone60.py goon <folder> <days> <old folder> 3 : a Merge while films are half made; goon.json says which of them were finished
 #   python tools/alone60.py <play> <folder> [days]      plays: alone (60 days), short (14 days, the ordinary checks), or one trouble of TROUBLES by its key (python tools/alone60.py list)
 # Nothing new is played here: the clock, the wire, the jobs and the world are livesim's, the painted film's stand-ins are m7_months'. What is this job's own: the first day, the cells,
 # the viewers (strangers only, as the world counts them) and the troubles of job 89 that livesim had not got. Written to <folder>: world.pkl, life.log, sheet.md and alone.json (what came out by itself).
-import collections, json, os, re, sys
+import collections, datetime as dt, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
 from tools import livesim as L
 from tools import m7_months as M7
 
-FIRST_DAY, DAYS, SHORT_DAYS = "2027-01-02", 60, 14
+FIRST_DAY, DAYS, SHORT_DAYS = "2027-01-02", 60, 14      # ALONE_BACKUP=3: from day 3 on the watchdog's start every 50 minutes too, as the real pipeline has it (without it a tick comes every 6 to 9 hours and a Short waits for the next one)
 # the desk's January cells (tools/gen_docs.py MONTH_START_CELLS: the Resume day's own), February left to them: its cap is the ceiling cell
-CELLS = {"COMIC_ON": "TRUE", "SCENE_ON": "TRUE", "STORY_3D_ON": "FALSE", "PAINT_SHEET_KIND": "pic_gpt_wide", "COMIC_FILM_MAX_INR": "1500", "MONTH_CAP_OVERRIDES": "2027-01=14750",
+CELLS = {"COMIC_ON": "TRUE", "SCENE_ON": "TRUE", "STORY_3D_ON": "FALSE", "PAINT_SHEET_KIND": "pic_google_wide2k", "COMIC_FILM_MAX_INR": "1500", "MONTH_CAP_OVERRIDES": "2027-01=14750",
          "FREE_MOTION_PAID_ON": "TRUE", "FREE_MOTION_USD_MONTH": "30", "FREE_MOTION_LIMIT_USD": "42.5", "USD_INR": "118.9", "PICTURE_HALF_PRICE_ON": "FALSE",
          "BUDGET_ALL_IN_INR": "13500", "GITHUB_MONTH_MOST_INR": "250", "BUDGET_FLOOR_INR": "13250", "BUDGET_CEILING_INR": "13250"}
+CELLS.update(dict(x.split("=", 1) for x in os.environ.get("ALONE_CELLS", "").split(";") if "=" in x))      # other cells for one play: ALONE_CELLS="POST_BY_HAND_ON=FALSE;COMIC_WEEK_FIRST=6"
 
 
 def strangers(life, w, v, t):
@@ -128,7 +130,37 @@ def flowing():
             real_S = SCN.S
             def S_(key, *a, **k): return False if key == "PAINTED_ON" else real_S(key, *a, **k)
             S_.alone60 = True; SCN.S = S_
+        if not getattr(SCN.due, "alone60", False):
+            real_due = SCN.due
+            def due_(now=None, but=()):
+                got = real_due(now, but); why_short(life, SCN, now, got); return got
+            due_.alone60 = True; SCN.due = due_
     LL.install = install
+
+
+def why_short(life, SCN, now, got):
+    """Which rule holds the second and the third Short of a film whose day has come: a line every third hour and film in why.txt, the figures beside each rule. It reads only."""
+    import datetime as dt
+    from whatifs import comicfilm as CF, flowplan as FP, governor as G, manage as MG, monday as MON, setfilm as SF, shorts2 as SH, shown as SHOWN
+    from whatifs.core import now_utc, parse_iso as core_iso
+    book = os.path.join(life.dir, "why.txt"); now = now or now_utc()
+    if now.hour % 3: return      # the sums read the whole month: eight times a day is enough
+    try:
+        old = open(book, encoding="ascii").read() if os.path.exists(book) else ""
+        for r in SCN.films(now):
+            i = str(r["id"]); st = SCN._state(i); good = [x for x in st["made"] if not x.get("failed")]; pub = SHOWN.public_hour(r, now); head = f"{now:%d %b %H} {i}"
+            for k, x in enumerate(good, 1):      # every Short made, once: its hours after the film, and whether it stands in line
+                if f"MADE {x.get('ep')}" in old: continue
+                row = SCN._special(x.get("ep")) or {}; at = core_iso(x.get("at")); old += f"MADE {x.get('ep')}"
+                with open(book, "a", encoding="ascii", errors="replace", newline="\n") as f: f.write(f"MADE {x.get('ep')}: Short {k} of {i}, {(at - pub).total_seconds() / 3600 if at and pub else -1:.1f} h after its film, row {row.get('status')}, video {row.get('yt_id') or '-'}\n")
+            if head in old or not 1 <= len(good) < SCN.limit() or pub is None or now < pub + dt.timedelta(days=SCN.after_d(len(good) + 1)): continue
+            n, firsts, _m, _i, over = SCN._after_firsts(now)
+            line = (f"{head} has {len(good)}: due={got or '-'} last job {str(next((r.get('ts') for r in SCN.ST.rows(SF.TURN)), ''))[5:16]} no={bool(st['no'])} rests={bool(SCN._rests(st, now))} room={SCN.room(now, i)} second_ok={MON.second_ok()} carried={SCN.carried(i, now)}"
+                    f" | films to come {n}, firsts {firsts}, owed {SCN._first_owed(now)}, over {over:.0f}, short {FP.short_inr():.0f}, own {G.film_short_inr():.0f}, a film {G.long_price():.0f}, kept {G.long_keep_inr(n):.0f}, room {G.film_room_inr(now=now):.0f}, unread {G.costs_unread()}, film had {CF._had(i):.0f} of {SCN._film_stop(i):.0f}"
+                    f" | door {SH._budget_ok(G.SHORT_ASKS_INR, now, free=True)}, SCENE_ON {SCN.on()}, paused {MG.paused()}, month's Shorts {SCN._month_made(now)}, films' job wants {CF.due(now) or '-'}, over by the rule's own count {over + (firsts - SCN._first_owed(now)) * G.film_short_inr() + FP.short_inr():.0f}")
+            with open(book, "a", encoding="ascii", errors="replace", newline="\n") as f: f.write(line + "\n")
+    except Exception as x:
+        with open(book, "a", encoding="ascii", errors="replace", newline="\n") as f: f.write(f"{now:%d %b %H:%M} not read: {type(x).__name__}: {str(x)[:200]}\n")
 
 
 def wire(life):
@@ -174,7 +206,7 @@ def came_out(life):
     for r in rows("Cost_Log"): month[str(r.get("ts"))[:7]] += float(r.get("inr") or 0)
     cids = collections.Counter(r.get("cid") for r in rows("Cost_Log") if r.get("cid"))
     stories = rows("Stories"); runs = w.runs
-    out = {"play": life.name, "said": life.special["said"], "days": life.days, "first_day": FIRST_DAY,
+    out = {"play": life.name, "gate": [[r.get(k) for k in ("vid", "kind", "uploaded", "state", "public_at", "note")] for r in rows("HD_Wait")], "channel": {k: [(v.get("status") or {}).get("privacyStatus"), v.get("at"), v.get("public_at")] for k, v in w.videos.items()}, "films": film_shorts(w), "said": life.special["said"], "days": life.days, "first_day": FIRST_DAY,
            "ideas": collections.Counter(str(r.get("kind")) + ":" + str(r.get("state")) for r in stories),
            "long_made": len(longs), "long_public": sum(1 for v in longs if v.get("public_at")), "long_public_days": sorted(L.day_of(v["public_at"]) for v in longs if v.get("public_at")),
            "shorts_made": len(shorts), "shorts_public": sum(1 for v in shorts if v.get("public_at")), "posts": collections.Counter(p.get("where", "?") for p in getattr(w, "posts", []) if isinstance(p, dict)),
@@ -189,23 +221,62 @@ def came_out(life):
     return out
 
 
+def film_shorts(w):
+    """{film: when it went public, and of each of its Shorts when it was cut, when it went public and how many hours after the film}: what each film brought, read from the world."""
+    when = {str(v.get("film") or "").split(".")[0]: v for v in w.videos.values()}; sp = {str(r.get("id")): r for r in w.rows("Specials")}; say = lambda t: dt.datetime.fromtimestamp(t, dt.timezone.utc).strftime("%d %b %H:%M") if t else ""
+    def video(i): return w.videos.get(str((sp.get(i) or {}).get("yt_id") or "")) or when.get(i) or {}
+    out = {i: {"public": say(video(i).get("public_at")), "status": str(r.get("status"))[:60], "shorts": []} for i, r in sp.items() if r.get("kind") == "setfilm"}
+    for r in w.rows("Stories"):
+        if r.get("kind") != "scenecut" or str(r.get("id")) not in out: continue
+        try: d = json.loads(r.get("json") or "{}")
+        except ValueError: continue
+        x = out[str(r["id"])]; t0 = video(str(r["id"])).get("public_at"); x.update({k: d[k] for k in ("no", "wait", "rest", "now") if d.get(k)}); x["now"] = (x.get("now") or {}).get("ep", "") if isinstance(x.get("now"), dict) else ""
+        x["shorts"] = [{"ep": m.get("ep"), "cut": str(m.get("at"))[:16], "failed": m.get("failed") or "", "status": str((sp.get(str(m.get("ep"))) or {}).get("status"))[:60], "public": say(p := video(str(m.get("ep"))).get("public_at")), "hours": round((p - t0) / 3600, 1) if p and t0 else None} for m in d.get("made") or []]
+    return out
+
+
+def papers(w):
+    """{film: (its step, "" in the making / made / why it was given up)} by the long films' newest papers on the Sheet."""
+    out = {}
+    for r in w.rows("Stories"):
+        if r.get("kind") != "comicfilm": continue
+        try: d = json.loads(r.get("json") or "{}")
+        except ValueError: continue
+        if r.get("id"): out[str(r["id"])] = (str(d.get("step") or ""), str(r.get("short_id") or ""))
+    return out
+
+
+def go_on(life, folder):
+    """The world another life left, whole: its Sheet, its Drive, its videos and every order on its way."""
+    import pickle
+    L.go_on(life, folder); w = life.world
+    with open(os.path.join(folder, "world.pkl"), "rb") as f: old = pickle.load(f)
+    for k in ("videos", "vars", "paid", "looks", "posts", "asks"): setattr(w, k, old[k])
+    for k, v in (old.get("more") or {}).items(): setattr(w, k, v)
+    w.aired = max([w.aired] + [int(m[1]) for k in w.videos if (m := re.match(r"OUR(\d+)x", str(k)))])      # the channel counts on: a second film under the first one's number was held as "another long film"
+    w.born = len(w.drive) + 1000; return papers(w)
+
+
 def main(argv):
     if not argv or argv[0] == "list":
         print("alone (60 days), short (14 days)"); [print(f"{t['key']}: {t['name']}") for t in TROUBLES]; return 0
-    play, keep = argv[0], os.path.abspath(argv[1]); days = int(argv[2]) if len(argv) > 2 else SHORT_DAYS if play == "short" else DAYS if play == "alone" else BY_KEY[play].get("play_days", 5)
-    if play not in ("alone", "short") and play not in BY_KEY: raise SystemExit(f"no play {play}: python tools/alone60.py list")
+    play, keep = argv[0], os.path.abspath(argv[1]); days = int(argv[2]) if len(argv) > 2 else SHORT_DAYS if play in ("short", "goon") else DAYS if play == "alone" else BY_KEY[play].get("play_days", 5)
+    if play not in ("alone", "short", "goon") and play not in BY_KEY: raise SystemExit(f"no play {play}: python tools/alone60.py list")
     if os.environ.get("PYTHONHASHSEED") != "0": os.environ["PYTHONHASHSEED"] = "0"; os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + argv)
     L.LIVES["N"] = life_of(play, days)
     L.cells_of = lambda special: dict(special.get("cells", ()))       # what ships and the desk's January cells; nothing else helped along
-    L.begin_on(FIRST_DAY)
+    L.begin_on(FIRST_DAY if play != "goon" else L.day_of(L.at(f"{FIRST_DAY}T00:00") + int(argv[4]) * 86400))
     wd = os.path.join(keep, "base", "work"); os.makedirs(wd, exist_ok=True)
     t0 = L.REAL["time"](); L.load(L.ROOT, wd); M7.writer(); flowing(); M7.quick(); quicker()
-    life = L.Life("N" + play, L.ROOT, days, "after", "", False, keep, "1"); life.code = "job89"
+    life = L.Life("N" + play, L.ROOT, days, "after", "", int(os.environ.get("ALONE_BACKUP") or 0), keep, "1"); life.code = "job89"
     tr = BY_KEY.get(play) or {}
     if tr.get("private"):
         life.world.private_from = L.START; life.world.gh_budget = 0.0
         if tr.get("used_min"): m = life.world.month(L.START); m["min"] += tr["used_min"]; m["usd"] = round(tr["used_min"] * 0.006, 4)      # what the pull requests' checks had used of the month (one check run: 681 minutes on 30 Dec 2026)
-    L.begin(life); M7.listed(life); watch_ticks(life); wire(life)
+    before = {}
+    if play == "goon": before = go_on(life, os.path.abspath(argv[3]))
+    else: L.begin(life)
+    M7.listed(life); watch_ticks(life); wire(life)
     life.run(); print(f"{play}: {L.REAL['time']() - t0:.0f} s real; {keep}", flush=True); life.save()
     from tools import livesim_sheet as O
     with open(os.path.join(keep, "sheet.md"), "w", encoding="ascii", errors="replace", newline="\n") as f: f.write(O.sheet(keep))
@@ -213,6 +284,11 @@ def main(argv):
     plain = lambda x: {str(k): plain(v) for k, v in x.items()} if isinstance(x, dict) else [plain(v) for v in x] if isinstance(x, (list, tuple, set)) else x
     with open(os.path.join(keep, "alone.json"), "w", encoding="ascii", newline="\n") as f: json.dump(plain(out), f, indent=1, default=str, ensure_ascii=True)
     L.show(life); M7.report(life)
+    if play == "goon":
+        now = papers(life.world); half = {k: v for k, v in before.items() if not v[1]}
+        got = {"at the change": before, "at the end": now, "half made at the change": sorted(half), "of them done": sorted(k for k in half if now.get(k, ("", ""))[1].startswith("made"))}
+        with open(os.path.join(keep, "goon.json"), "w", encoding="ascii", newline="\n") as f: json.dump(got, f, indent=1)
+        print("GOON", json.dumps(got))
     return 0
 
 

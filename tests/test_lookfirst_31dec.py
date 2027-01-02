@@ -94,11 +94,11 @@ def test_a_painting_with_the_wrong_people_is_named_and_neither_moved_nor_bought(
     with pytest.raises(CF.Waits): PA._enough({"id": "LOOKT"}, script["painted"], {**known, "wrong": {}}, script["lines"])      # what the machine failed at is asked for again tomorrow, as before
 
 
-def test_the_order_says_once_that_our_peoples_eyes_stay_solid_black():
+def test_the_order_says_once_that_our_peoples_eyes_are_small_and_dark():
     # 1 Jan 2027: at the small size the model gave a man whose eyes are hidden in his painting white eyeballs
     from whatifs import lookfirst as LF
-    say = "the same face with solid black oval eyes that stay solid black"; seen = lambda *folk: LF.parse({"rows": [row(1, folk)]}, [{"key": "a"}], PEOPLE)["a"]
-    for why, little in (("", False), ("his clothes changed", False), ("his clothes changed", True)): t = LF.words(seen(NORA, TIM), shot(1), why, little); assert t.count(say) == 1 == t.count(" eyes that stay") and "white" not in t and "eyeball" not in t
+    say = "the same face with small, natural eyes with dark irises"; seen = lambda *folk: LF.parse({"rows": [row(1, folk)]}, [{"key": "a"}], PEOPLE)["a"]
+    for why, little in (("", False), ("his clothes changed", False), ("his clothes changed", True)): t = LF.words(seen(NORA, TIM), shot(1), why, little); assert t.count(say) == 1 == t.count(" eyes with") and "white" not in t and "eyeball" not in t
     assert "hair and closed clothes" in LF.words(seen(NORA), shot(1)) and "hair and clothes," in LF.words(seen(dict(NORA, looks="tall woman with black hair, in an open green jacket")), shot(1))      # what stands open in the painting is not ordered closed
     assert "eyes" not in LF.words(seen(dict(who="told", looks="large grey dog, with a long tail", at="on the left", near=True)), shot(1))      # an animal keeps its own
 
@@ -132,7 +132,7 @@ def test_a_look_that_fails_leaves_the_order_as_it_was_written(flowing, see, caps
 
 def test_half_an_answer_serves_the_scenes_it_tells(flowing):
     p, script, wd = flowing(); desk = Desk(wd, lambda rows: [row(1), row(2, acts=7), row(3, deed=""), row(99)]); PA.order(p, script, wd, desk.take, desk.ask, room=9.0)
-    assert [t["words"].startswith("A hand-drawn comic painting") for t in desk.jobs] == [True] + [False] * 7
+    assert [t["words"].startswith("A hand-drawn painting") for t in desk.jobs] == [True] + [False] * 7
 
 
 def test_the_films_stop_is_asked_first_and_without_room_nobody_looks(flowing, capsys):
@@ -165,7 +165,7 @@ def test_one_acts_the_others_stand_and_a_crowd_is_far():
     assert t.index("A tall woman") < t.index("A small boy") and "The tall woman pulls the small boy away from the wheel." in t and "runs" not in t and "lets go" not in t      # who acts is told first; one deed, and a name that slipped in is said by its look
     assert t.count("stands still there") == 2 and "man with a shaved head, in a grey uniform" in t and "bull" not in t and "guard" not in t and "small and far off, on the stairs" in t and "villagers on the hill, small and far behind: all of them stand still." in t
     assert "hair or bald head" in t and "in clear air" in t and len(re.findall(r"\.(?:\s|$)", t)) <= 8
-    assert "clear air" not in say((NORA,), light="a harbour in heavy rain") and "All that is drawn keeps the same face with solid black oval eyes that stay solid black, hair and closed clothes" in say((NORA,))
+    assert "clear air" not in say((NORA,), light="a harbour in heavy rain") and "All that is drawn keeps the same face with small, natural eyes with dark irises, hair and closed clothes" in say((NORA,))
     t = say((TIM, dict(NORA)), acts=0, deed="the iron door bends outward and its hinges tear open"); assert t.count("stands still there") == 2 and " The iron door bends outward and its hinges tear open. " in t and "The tall woman" not in t      # a thing acts: everybody stands
     look = {"what": "a ring of light", "colour": "mint green"}; assert "The mint green light painted there flares up with it." in say((NORA,), flow={"power": "great", "power_look": look}) and "mint" not in say((NORA,), flow={"power": "small", "power_look": look})
     assert LF.parse({"rows": [row(1, (dict(NORA, looks="Nora in a coat"),))]}, [{"key": "a"}], PEOPLE) == {}      # an answer that cannot be told without a name is none

@@ -234,7 +234,7 @@ class Life:
         for d in range(self.days + 1):
             t0 = START + d * 86400; D = REAL["datetime"].fromtimestamp(t0, UTC); hm = lambda s: t0 + int(s[:2]) * 3600 + int(s[2:]) * 60
             for x in TICKS[d % len(TICKS)].split(): self.put(hm(x), self.start_run, "pipeline.yml", "schedule", {})
-            if self.backup:
+            if self.backup and (self.backup is True or d >= self.backup):      # a number: from that day on
                 for k in range(86400 // (BACKUP_MIN * 60)): self.put(t0 + 600 + k * BACKUP_MIN * 60, self.start_run, "pipeline.yml", "repository_dispatch", {})
             self.put(hm(LEARNS[d % len(LEARNS)]), self.start_run, "learn.yml", "schedule", {})
             if D.weekday() == 0: self.put(hm(WEEKLY), self.start_run, "trends.yml", "schedule", {})
@@ -420,7 +420,9 @@ class Life:
         for v in w.videos.values(): v["job"] = getattr(v.get("job"), "id", v.get("job"))
         keep = {k: getattr(w, k) for k in ("tabs", "cols", "videos", "mails", "wa", "runs", "public_log", "paid", "unknown", "issues", "looks", "vars", "roles", "asks", "posts", "bill", "no_price", "machine", "private_from", "gh_budget")}
         keep.update(breaks=self.breaks, lines=self.lines, jobs=self.jobs_run, seen=self.seen, name=self.name, said=self.special["said"], days=self.days, seed=self.seed, code=getattr(self, "code", "?"), resume=RESUME, end=min(self.t, self.end))
-        if sum(len(x.get("data") or b"") for x in w.drive.values()) < 5_000_000: keep["drive"] = w.drive      # a life that goes on from this one (--after) finds the folders its cells name
+        whole = os.environ.get("LIVESIM_WHOLE") == "1"      # the day of a Merge with films half made: the other code takes up everything, orders on their way too (tools/alone60.py goon)
+        if whole: keep["more"] = {k: getattr(w, k) for k in ("batches", "jobs", "files", "kv", "uploads", "playlists", "calls", "n")}
+        if whole or sum(len(x.get("data") or b"") for x in w.drive.values()) < 5_000_000: keep["drive"] = w.drive      # a life that goes on from this one (--after) finds the folders its cells name
         with open(os.path.join(self.dir, "world.pkl"), "wb") as f: pickle.dump(keep, f)
     def run(self, until=None):
         self.plan(); end = until or self.end
@@ -493,7 +495,7 @@ HARD = [T(f"a job is killed: {what}", 0, 0, make=False, set={"arm": (at_, "kill"
         T("the disk of a job is full", 0, 0, make=False, set={"arm": ("picture", "full", 8)}), T("the channel's list is six hours late", 0, 0, make=False, set={"yt_list_late": 6 * 3600}),
         T("each card is answered twice", 0, 0, make=False, do=lambda life, on: on and [life.put(life.t + (16 + 24 * d) * 3600, life.queue, Job({"id": 4400000 + d, "wf": "his taps", "event": "", "inputs": {}, "at": life.t, "start": None, "end": None, "concl": None, "open": 0}, "tap", tap_twice, "", 10, True, 0)) for d in range(3)])]
 NOES = [T(f"the film judge says no to one film ({i})", day, 0, set={"judge_no": {"n": 1, "films": set()}}) for i, day in enumerate((5, 10, 21, 33, 46, 60), 1)]      # the story road's ordinary losses: one film in ten or so, on known days
-OLD_ROAD = {"STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON": "TRUE", "MAKER_LINE_ON": "TRUE"}      # what ships is the story road (24 Dec 2026); a life without "story" names the older one (tools/rehearsal.py has the same four)
+OLD_ROAD = {"STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON": "TRUE", "MAKER_LINE_ON": "TRUE", "PROGRAM_UPLOADS_ON": "TRUE"}      # what ships is the story road (24 Dec 2026); a life without "story" names the older one (tools/rehearsal.py has the same four)
 
 AWAY = [(0, 19), (26, 999)]      # a person puts the finished films' files on the channel every evening, but not on six days in a row: then five films wait and no other is made. "forgets": the how manieth film is never put up: after POST_BY_HAND_H hours the pipeline uploads it itself (cell POST_BY_HAND_H)
 

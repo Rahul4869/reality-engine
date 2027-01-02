@@ -30,6 +30,8 @@ MARK_AT = (3.0, 4.0)             # S1: it shows from second 3 (the opening words
 MARK_END_S = 3.0                 # ... and over the last 3 seconds before the loop; never in the first 2 seconds (frame 1 untouched)
 MARK_FADE_MS = 250               # S1: it fades in and out - gone on the last frame, so the loop shows no jump
 PAIR_CHARS = 12                  # J3: the letters a caption group should keep under when it is chosen (_sentence_groups); each group is fitted to its one line by _fit, never wrapped into the picture's band
+SMALL_WORDS = frozenset("a an the of to and but or in on at is it as by for from with so if nor than that his her its their my our your this".split())      # job 117 lesson 5: a caption group that ends on one of these words reads cut in half
+SMALL_END_COST = 2.5            # ... so a group that ends on one inside a sentence costs this much more: a break one word away wins (a group of three costs 0.5, a last word alone 1.5)
 LINE_CHARS = 10                  # J3: the letters a caption line holds at CAP_FS without the film's own font (the stand-in font is wider than Anton)
 ANTON = os.path.join("fonts", "Anton-Regular.ttf")      # the font of the burned-in words, as make() hands libass its folder (shorts2.make)
 BAR_FS = 0.070                  # J3: the label over B's bar ("PANIC 40%"), as tall as the top line - it was 0.034 (2.5% of the frame measured, the least is 4)
@@ -546,6 +548,11 @@ def _ts(t):
 _END = re.compile(r"(\.\.\.|[.!?])[\"')\]]*$")
 
 
+def _small_end(g):
+    """Job 117 lesson 5: does a group of words end on a small word (SMALL_WORDS: a, the, of, to, and ...)?"""
+    return bool(g) and re.sub(r"[^a-z']", "", _clean(g[-1]["w"] if isinstance(g[-1], dict) else g[-1]).lower()) in SMALL_WORDS
+
+
 def _sentence_groups(ws, n, fits=None):
     """J3 (the desk's call, his item 619 "understandable"): the words of ONE sentence in groups of n or n + 1 words (two or three); a shorter group
     only as the sentence's last. Of the splits that keep that rule, the cheapest: a letter over the one-line length (PAIR_CHARS, the group then set
@@ -561,6 +568,7 @@ def _sentence_groups(ws, n, fits=None):
             r = fits(t.upper())
             if r > 1.0: c += 100.0 + 1000.0 * (r - 1.0)              # the more it overruns, the dearer: a word alone overruns least
             if len(g) < n and i + len(g) < L: c += 20.0 + 3.0 / max(1, ch)      # of two places for a word alone, the longer word ("STOPPED", never "A")
+        if i + len(g) < L and _small_end(g): c += SMALL_END_COST      # job 117 lesson 5: never end on "the" or "of" where a break one word away is better
         return c
     for i in range(L - 1, -1, -1):
         ks = {n, n + 1, L - i} if L - i < n else {n, n + 1}
@@ -1211,7 +1219,7 @@ def under_peak(path, snd, total, keep=()):
     return pk
 
 LEVEL_ROOM = 1.0        # RULES 7: a finished film stands at SHORT_LUFS, this many LU either side
-LEVEL_TRIES = 4
+LEVEL_TRIES = 7      # job 117 lesson 4: the hand-made film needed more than four tries of level and true peak; the best try stays
 
 def level(path, keep=()):
     """29 Dec 2026 (RULES 7): a finished film leaves at SHORT_LUFS (-14), plus or minus LEVEL_ROOM, its true peak at SHORT_TRUE_PEAK_DB or under, measured on the FILE that goes up.

@@ -30,7 +30,7 @@ def look(monkeypatch, *said):
 # ------------------------------------------------------------------ the words of the order
 def test_the_order_keeps_three_things_sharp_and_the_ground_coloured():
     t = LC.TEMPLATE; assert "AT MOST THREE THINGS are sharp" in t and "never black" in t and "dark rich background" not in t
-    assert "one calm empty stretch of sky behind the words" in LC.BUILD and "a quarter of the head's width" in LC.OURS and "different heights" in LC.OURS and "ONE clear, lit colour" in LC.OURS
+    assert "one calm empty stretch of sky behind the words" in LC.BUILD and "Brow and eye of each are read at thumb size" in LC.OURS and "different heights" in LC.OURS and "ONE clear, lit colour" in LC.OURS
     w = LC.BUILDS["WISH"] + LC.RULE_C["WISH"]; assert "delighted" not in w and "almost bored" in w and "one corner of the mouth up" in w and "cannot believe it" in w
     idea = {"situation": "a kettle sings", "hero": "stands calm", "others": "a cat stares", "place": "a kitchen", "word": "it sings", "from_line": 0}
     for paper in ({}, {"tell_kind": "WISH"}, {"tell_kind": "DANGER"}, {"tell_kind": "LOVE"}):
@@ -79,9 +79,9 @@ def test_dark_and_busy_alone_buy_nothing_and_are_named_in_the_try_that_is_bought
     got, _ = bought(tmp_path, {1: ["fingers", "dark"], **{n: ["fingers"] for n in (2, 3, 4, 5)}}); assert ("loudcover1b", "fingers; dark") in got
 
 
-def test_an_unlit_hero_is_painted_again_once_a_film_and_no_more_is_tried_than_before(tmp_path, bought):
-    got, _ = bought(tmp_path, {1: ["lit"], 2: ["lit"], 3: ["lit"]}); assert [g[0] for g in got] == ["loudcover1", "loudcover2", "loudcover3", "loudcover1b"] and LC.RETRY_MOST == 2
-    got, out = bought(tmp_path, {1: ["lit"], 2: ["lit"], 3: ["lit"]}, {1: ["fingers"]}); assert out[0]["part"] == "loudcover1" and LC._colour_only(out[0])      # the better of the two stays
+def test_an_unlit_hero_is_a_note_and_buys_no_second_picture(tmp_path, bought):      # K83 (1 Jan 2027, his item 1931: no petty second tries)
+    got, out = bought(tmp_path, {1: ["lit"], 2: ["lit"], 3: ["lit"]}); assert [g[0] for g in got] == ["loudcover1", "loudcover2", "loudcover3"] and LC.RETRY_MOST == 2
+    assert out[0]["part"] == "loudcover1" and LC._colour_only(out[0])
 
 
 # ------------------------------------------------------------------ learning from our own clicks

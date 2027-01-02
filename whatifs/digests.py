@@ -95,7 +95,7 @@ def _next_of_ours(now):
     """The what-if our own road makes next (tab Stories: the film in the making, those written ahead, else the ideas that wait), its opening taken off; "" = none."""
     from whatifs import comicfilm as CF
     waiting = CF.ideas(now)
-    papers = ([CF.current()] if CF.current() else []) + CF._line() + CF._ready()
+    papers = CF.open_films() + CF._line() + CF._ready()
     told = {str(r.get("id")): CF._js(r) for r in CF.ST.rows(CF.IDEA)}
     for title, idea in [(p.get("title"), told.get(str(p.get("idea"))) or {}) for p in papers] + [(d.get("title"), d) for _r, d in waiting]:
         title = " ".join(str(title or "").split())
@@ -153,6 +153,11 @@ def head(kind="daily", now=None):
             from whatifs import worse as WS
             if (wl := WS.week_line(now)): lines.append(wl)
         except Exception as e: log(f"the weekly line of what was not at our best was not built: {scrub(e)[:120]}", "WARN")
+    if kind == "weekly":                                                              # K82: what was covered most often is what the making must do better
+        try:
+            from whatifs import badsecond as BAD
+            if (bl := BAD.week_line(now)): lines.append(bl)
+        except Exception as e: log(f"the weekly line of what was covered was not built: {scrub(e)[:120]}", "WARN")
     try: sb = SB.line(now)
     except Exception as e: sb = ""; log(f"the morning head's scoreboard line was not built: {scrub(e)[:120]}", "WARN")
     if sb: lines.append(sb)
@@ -227,9 +232,9 @@ def whole(now=None):
 
 def own_lines(now=None):
     """The open rows (23 Dec 2026): what the engine settled alone this week and he only reads - a line of the weekly mail, never a card. [] for nothing."""
-    from whatifs import remake as RMK, topicroad as ROAD, makeup as MU, lifetime as LIFE, storycold as COLD, leavelook as LL, clickrules as CKR, longcold as LCOLD, marketeye as ME, worse as WS, badrule as BR0, decided as DEC0, comicfilm as CF, wave as WAVE
+    from whatifs import remake as RMK, topicroad as ROAD, makeup as MU, lifetime as LIFE, storycold as COLD, leavelook as LL, clickrules as CKR, longcold as LCOLD, marketeye as ME, samestory as SAME, worse as WS, badrule as BR0, decided as DEC0, comicfilm as CF, wave as WAVE
     out = []
-    for name, fn in (("what was not at our best", WS.week_lines), ("our judges", lambda t: [x] if (x := BR0.advice_line()) else []), ("the switches that stand off", DEC0.off_line), ("the films refused twice", RMK.week), ("the things a viewer touches", ROAD.touch_line), ("what lapsed", MU.lapse_line), ("who stayed", LIFE.stayed_line), ("the ask", COLD.ask_said), ("where a stranger would leave", LL.week_line), ("the covers changed", CKR.week_lines), ("the long films' first shut door", LCOLD.week_lines), ("the market's new look", ME.week_line), ("a film that waits for its movement", CF.lost_lines), ("the wave board", WAVE.week_line)):
+    for name, fn in (("what was not at our best", WS.week_lines), ("our judges", lambda t: [x] if (x := BR0.advice_line()) else []), ("the switches that stand off", DEC0.off_line), ("the films refused twice", RMK.week), ("the things a viewer touches", ROAD.touch_line), ("what lapsed", MU.lapse_line), ("who stayed", LIFE.stayed_line), ("the ask", COLD.ask_said), ("where a stranger would leave", LL.week_line), ("the covers changed", CKR.week_lines), ("the long films' first shut door", LCOLD.week_lines), ("the market's new look", ME.week_line), ("a film that waits for its movement", CF.lost_lines), ("the wave board", WAVE.week_line), ("our films' own stories", SAME.week_lines)):
         try: out += fn(now)
         except Exception as e: log(f"the weekly mail's line of {name} was not built: {scrub(e)[:120]}", "WARN")
     return out

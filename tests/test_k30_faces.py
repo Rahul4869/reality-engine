@@ -7,9 +7,8 @@ from whatifs import flowplan as FP, loudcover as LC, paintbuy as PB, samplekinds
 @pytest.fixture(autouse=True)
 def as_before(setting): setting("PAINT_MEND_PAGE", "FALSE")      # 1 Jan 2027: these tests pin the second painting of a whole page; the one mending page has its own (tests/test_paintpage_1jan.py)
 
-APPROVED = ("perfectly round heads in warm skin tones without nose and ears", "solid black oval eyes with no white in them", "wide awake and full of character", "thick black brows that do the acting",
-            "rich saturated colour", "one strong coloured rim light", "deep painted shadow", "a real painted place with depth")
-LOVERS_WORDS = re.compile(r"\blids?\b|half-closed|\blash|full lips|stubble|dark lips", re.I)
+APPROVED = (TK.DRAWN, TK.EYES, "a nose made of one short ink line", "thick brows that do the acting", "drawn in exactly the same way for everybody", "a real place with depth")      # since 2 Jan 2027: the one grown-up look (the owner's item 1966)
+LOVERS_WORDS = re.compile(r"\blids?\b|half-closed|\blash|full lips|dark lips", re.I)
 
 
 @pytest.fixture
@@ -45,8 +44,8 @@ def test_every_kinds_order_holds_the_approved_words_and_no_lid_in_the_look(paint
     for text in orders_of(kind):
         low = text.casefold()
         love = "the two who love are grown-ups" in low      # 31 Dec 2026: on a love sheet the eye sentence is the grown-up one, as the thumbnail's (loudcover.OURS_LOVE): one order never asks for both
-        assert not [w for w in APPROVED if w.casefold() not in low and not (love and w.casefold() in FP._EYES)], text[:700]
-        assert "cream-white" not in low and ("heavy half-closed lids" in low) is love and "slim" not in low
+        assert not [w for w in APPROVED if w.casefold() not in low], text[:700]
+        assert "cream-white" not in low and ("under heavy lids" in low) is love and "slim" not in low
     assert not hasattr(FP, "LOOK_GROWN")
 
 
@@ -68,14 +67,14 @@ def test_no_lovers_word_reaches_another_kind(painted, kind):
     shot = {"secs": 5, "flow": {"goes": [{"at": 0, "does": "The tall woman runs."}], "who": people(2)}}
     for text in [*orders_of(kind), figure_order(kind), LC.order(IDEA, film(kind)), FP.words(shot, kind=kind), FP.words(shot, clip=8.0, secs=6.0, kind=kind)]:
         assert not LOVERS_WORDS.search(text), LOVERS_WORDS.search(text).group(0) + " | " + text[:900]
-    cover = LC.order(IDEA, film(kind)); assert "solid black oval eyes with no white" in cover and "without nose and ears" in cover and len(cover) <= SK.text_most(LC.WIDE_KIND)
+    cover = LC.order(IDEA, film(kind)); assert TK.EYES in cover and "a nose of one short ink line" in cover and len(cover) <= SK.text_most(LC.WIDE_KIND)
 
 
 def test_love_alone_has_its_lovers_words(painted):
     cast, wide, tall = orders_of("LOVE")
     for text in (cast, wide, tall, figure_order("LOVE"), LC.order(IDEA, film("LOVE"))):
-        assert all(w in text for w in ("full lips", "long lashes", "stubble")) and "half-closed" in text, text[:900]
-    assert "simple black cartoon eyes under heavy half-closed lids" in LC.order(IDEA, film("LOVE"))
+        assert all(w in text for w in ("full lips", "long lashes", "stubble")) and "lids" in text, text[:900]
+    assert f"{TK.EYES} under heavy lids for the two who love" in LC.order(IDEA, film("LOVE"))
 
 
 def test_the_shared_lines_say_no_eye_or_lid_of_a_lover():
@@ -147,7 +146,7 @@ def test_a_whole_flowing_film_sends_flow_jpg_with_every_sheet(tmp_path, monkeypa
 def test_the_thumbnail_of_a_flowing_film_gets_flow_jpg_first(tmp_path, painted, monkeypatch):
     from whatifs import comicfilm as CF, sellers as SL
     flowing = dict(film("WISH"), painted={"flow": {"people": [], "scenes": []}})
-    text = LC.order(IDEA, flowing); assert text.startswith(ONLY_HOW) and "The second attached picture shows how OUR CARTOON PEOPLE are drawn" in text and "from the second attached film picture" in text and len(text) <= SK.text_most(LC.WIDE_KIND)
+    text = LC.order(IDEA, flowing); assert text.startswith(ONLY_HOW) and "The second attached picture shows how OUR DRAWN PEOPLE look" in text and "from the second attached film picture" in text and len(text) <= SK.text_most(LC.WIDE_KIND)
     assert ONLY_HOW not in LC.order(IDEA, film("WISH"))
     got = []; monkeypatch.setattr(SL, "buy", lambda kind, words, ep, path, refs=(), **k: got.append([str(r) for r in refs]) or open(path, "wb").close()); monkeypatch.setattr(SL, "pic_later_active", lambda *a: False)
     monkeypatch.setattr(PB, "fine", lambda p, slot, part, words, path, refs=(), cover=False: got.append([str(r) for r in refs]) and None); monkeypatch.setattr(CF, "_pays", lambda *a, **k: None); monkeypatch.setattr(CF, "_sent", lambda *a: None); monkeypatch.setattr(LC, "_kept", lambda *a: {})
@@ -166,12 +165,12 @@ def looks_no(cast_answers):
 
 
 @pytest.mark.parametrize("noses", [1, 2])
-def test_a_cast_sheet_with_the_wrong_faces_is_painted_once_more_before_any_scene(tmp_path, monkeypatch, setting, noses):
+def test_a_nose_on_the_peoples_sheet_is_a_note_and_buys_no_second_painting(tmp_path, monkeypatch, setting, noses, capsys):      # K83 (1 Jan 2027, his item 1931: no petty second tries)
     looks, seen = looks_no(noses); _got, bought = flowed(tmp_path, monkeypatch, setting, looks=looks)
     names = [b["file"] for b in bought]
-    assert 'Also answer "drawn"' in seen[0] and "without a nose" in seen[0] and "solid black" in seen[0] and "awake" in seen[0]
-    assert names[:2] == ["paint_flowfilm_flow_cast_1.png"] * 2 and names.count(names[0]) == 2 and len(names) > 2, names
-    assert "In the last painting this was wrong" in bought[1]["text"] and FP.ORDER and "nose" in bought[1]["text"].split("In the last painting")[1] and "In the last painting" not in bought[2]["text"]
+    assert 'Also answer "drawn"' in seen[0] and "a jaw, a nose and small, natural eyes with dark irises" in seen[0]
+    assert names[0] == "paint_flowfilm_flow_cast_1.png" and len(names) == len(set(names)) > 2, names      # every sheet once
+    assert "painted sheet flow_cast_1: " + PB.FACE_FAULT in capsys.readouterr().out and not any("In the last painting" in b["text"] for b in bought)
 
 
 def test_a_scene_sheet_is_not_painted_again_for_it_and_lovers_keep_their_lids(tmp_path, monkeypatch, painted):
@@ -180,8 +179,9 @@ def test_a_scene_sheet_is_not_painted_again_for_it_and_lovers_keep_their_lids(tm
     pics = [str(tmp_path / f"{k}.png") for k in range(4)]
     for kind in ("WISH", "LOVE"):
         cast, wide, _tall = sheets_of(kind); said["child"] = [False] * 4
-        assert PB._check_moment(pics, wide, None, "x")[0] is True and PB._check_moment(pics, cast, None, "x")[0] is False
-    assert "lids" not in asked[0] and "lids" in asked[2]
+        assert PB._check_moment(pics, wide, None, "x")[0] is True and PB._check_moment(pics, cast, None, "x")[0] is True      # K83: a note on the people's sheet too
+        said["ok"] = False; assert PB._check_moment(pics, cast, None, "x")[0] is False; said["ok"] = True      # a real fault still sends it back
+    assert "lids" not in asked[0] and "lids" in asked[3]      # three looks a kind
     plain = {"id": "m", "kind": "place", "moment": True, "beings": ["Ann"], "fields": [{"name": f"f{k}", "text": "t"} for k in range(4)]}
     assert PB._check_moment(pics, plain, None, "x")[0] is True and '"drawn"' not in asked[-1]
 

@@ -205,7 +205,7 @@ def test_k_each_kind_orders_its_own_light_and_no_kind_is_the_wish(painted):
     """K30 4c: only the power film (and one without a kind) is built the power film's way; DANGER and WISH have their own layout now."""
     from whatifs import samplekinds as SK
     said = {k: LC.order(IDEA, _film(k)) for k in LC.KINDS}; assert set(LC.KINDS) | {"POWER"} == set(TK.blocks())
-    for k, t in said.items(): assert "a loud neon glow" in t and "along every edge" in t and [x for x in LC.KINDS if LC.KINDS[x] + "," in t] == [k] and "{" not in t and len(t) <= SK.text_most(LC.WIDE_KIND) and t.isascii() and "no logo, no border" in t and t.startswith("The attached picture shows how OUR CARTOON PEOPLE are drawn") and "NOBODY realistic" in t and "cinematic" not in t
+    for k, t in said.items(): assert "strong painted light" in t and "along every edge" in t and [x for x in LC.KINDS if LC.KINDS[x] + "," in t] == [k] and "{" not in t and len(t) <= SK.text_most(LC.WIDE_KIND) and t.isascii() and "no logo, no border" in t and t.startswith("The attached picture shows how OUR DRAWN PEOPLE look") and "NOBODY realistic" in t and "cinematic" not in t
     love = said["LOVE"]; assert "explod" not in love.lower() and TK.GROWN in love and "of the same size" in love and LC.TWO in love and all(LC.TWO in t for t in said.values()) and "never blushing" not in love and "A secret between two grown-ups" in love and "one impossible, intimate thing" in love and not any(x in love for x in ("butterflies", "every hand above")) and "RIGHT, enormous" not in love and "nobody dying" in love and "RIGHT, enormous" not in said["DANGER"] and "RIGHT, enormous" in LC.order(IDEA, _film("POWER"))
     assert LC.order(IDEA, _film("")) == LC.order(IDEA, _film("POWER")) and "never in bare skin" in LC.FEELING.lower() and "grown-ups only" in LC.FEELING
     two = _film("WISH"); two["paper"]["people"].append({"name": "Bo", "looks": "a red hat"}); assert "a red hat" not in LC.order(IDEA, two) and "Bo: a red hat" in LC.order(dict(IDEA, others="Bo, in awe"), two)
@@ -455,7 +455,7 @@ def test_v_our_people_are_attractive_grown_ups_and_a_child_is_never_ordered_or_a
     monkeypatch.setattr(PB, "buy_sheet", lambda *a, **k: n.append(1) or str(pic)); monkeypatch.setattr(PB, "cut", lambda *a, **k: {"faults": [], "fields": [{"name": f"f{k}", "file": str(pic), "ok": True} for k in range(4)]}); monkeypatch.setattr(PB, "_first", lambda *a: None); monkeypatch.setattr(PB, "_remember", lambda *a: None); monkeypatch.setattr(PB, "_clean", lambda *a: {})
     monkeypatch.setattr(PB, "_ask", lambda look, system, prompt, *a: asked.append(prompt) or json.dumps({"fields": [{}] * 4, "same": True, "wanted": False, "ok": True, "fault": "", "faces": [], "wrong": [False] * 4} | ({"wanted": [True, False, True, True]} if "MOMENT" in prompt else {})))
     for s in (fig(), two(flow="cast", text="t")):
-        n.clear(); assert PB.sheet_ready("x", s, str(tmp_path), buy=lambda *a, **k: None)["ready"] and len(n) == 2      # one more try, then a note: a face stops no film
+        n.clear(); assert PB.sheet_ready("x", s, str(tmp_path), buy=lambda *a, **k: None)["ready"] and len(n) == 1      # K83 (his item 1931): a plain face is a note, no second painting: a face stops no film
     n.clear(); asked.clear(); assert PB.sheet_ready("x", fig(look="a boy of nine"), str(tmp_path), buy=lambda *a, **k: None)["ready"] and len(n) == 1 and "wanted" not in asked[0]
 
 def test_v_off_the_painted_road_nothing_is_added(setting):
@@ -475,14 +475,14 @@ def test_k_the_word_that_carries_the_feeling_has_a_colour_of_its_own(painted, mo
     from whatifs import models as M
     asked = []; new = {"situation": "s", "hero": "h", "others": "o", "place": "p", "said": "he hums.", "word": "hums", "colour": "hot magenta", "why": "w", "sign": "GONE", "sign_on": "the screen", "from_line": 0}
     monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: asked.append(prompt) or {"ideas": [new, dict(new, colour="", word="", sign="", bubble="yes."), dict(new, said="", word="hums", sign="", bubble="")]}); a, b, c = LC.ideas({"id": "x"}, _film("LOVE")); f = _film("LOVE")
-    t = LC.order(a, f); assert '"he hums."; the small words white, the word "hums." bigger and in hot magenta: this colour stands nowhere else' in t and "violet" not in t.split("a loud neon glow")[1].split("along every edge")[0] and "ice blue" in t and 'on the screen, in plain cold letters: "GONE"' in t and "white and yellow" not in t
+    t = LC.order(a, f); assert '"he hums."; the small words white, the word "hums." bigger and in hot magenta: this colour stands nowhere else' in t and "violet" not in t.split("strong painted light")[1].split("along every edge")[0] and "ice blue" in t and 'on the screen, in plain cold letters: "GONE"' in t and "white and yellow" not in t
     assert "molten gold with a gold glow: this colour" in LC.order(b, f) and '"yes."' in LC.order(b, f) and "TEXT: none" in LC.order(c, f) and c["word"] == "" and "key" not in c and all(LC.COLOURS[LC.COLOUR_OF[k]] for k in LC.KINDS)
     assert "THE TWO FEELINGS stand in ONE person" in asked[0] and "BY FEELING" in asked[0] and "NOWHERE ELSE" in asked[0] and asked[0].count("NOT A MOULD") == 1 and "MOULD" not in t and all(x in asked[0] for _f, x in LC.COLOURS)      # the worked example teaches the thinking and never reaches the painter
     assert LC.order(LC._new(dict(a)), f) == t      # a kept idea reads the same
     for more, code in (({"elsewhere": "yes"}, None), ({"first": "he"}, "accent"), ({"first": "hums", "elsewhere": "no", "feel": "wonder"}, None)):
         c, q = _looked(monkeypatch, tmp_path, "", lovers=False, word="he hums.", words="he hums.", **more); assert [x for x, _ in c["faults"]] == ([code] if code else []) and "which word do you see first" in q and bool(LC.pick([c], str(tmp_path), "x"))
     from whatifs import flowplan as FP
-    assert "One accent colour a field" in FP.order(_sheet()) and "accent" not in FP.order(_sheet(flow="cast"))
+    assert "One accent colour a field" in FP.order(_sheet()) and "One accent colour a field" not in FP.order(_sheet(flow="cast"))
 
 
 # ------------------------------------------------------------------ the long films' languages

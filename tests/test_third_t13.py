@@ -40,6 +40,12 @@ def test_t13_an_idle_tick_with_the_dashboard_reads_no_tab_alone_that_it_did_not_
     assert len(sent) <= 9, [(m, t) for m, t in sent]                                            # measured 37 before (1 batch, 24 tabs alone, 8 reads and 4 writes of Settings)
 
 
+def test_t13_an_idle_tick_of_the_quiet_hours_does_not_write_a_waiting_message_again(monkeypatch, setting):
+    """2 Jan 2027: the suite ran at 07:57 and a message that waited for 08:00 was written anew at every tick (ten requests where nine are allowed)."""
+    setting("QUIET_HOURS_IST", "00:00-23:59"); _a, sent, _snaps, _cells = _idle_tick_as_live(monkeypatch, setting)
+    assert ("POST", "Owner_Actions") not in sent and len(sent) <= 9, [(m, t) for m, t in sent]
+
+
 def test_t13_an_idle_tick_writes_last_months_figures_only_when_they_changed(monkeypatch, setting):
     _a, _sent, _snaps, cells = _idle_tick_as_live(monkeypatch, setting)
     assert not [c for c in cells if re.match(r"LAST_MONTH_(CAP|SPEND)_INR$", str(c))], cells       # unchanged: not written

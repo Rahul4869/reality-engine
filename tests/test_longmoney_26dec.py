@@ -133,7 +133,7 @@ def test_the_redrawn_price_lets_the_plan_fit_twenty_and_the_bought_shorts_own_do
 # ruling 2: the drawing is a class of its own
 def test_the_drawing_has_its_own_class_average_and_share(setting, monkeypatch):
     on(setting, monkeypatch, JAN5); setting("REPO_VISIBILITY", "private"); setting("STAGE_ROAD", "machines")
-    assert MT.klass("Stage", "draw") == "stage" and MT.klass("Stage", "done") == "stage"
+    assert MT.klass("Stage", "draw") == "stage" and MT.klass("Stage", "done") == "stage" and MT.klass("Own movement", "move (1)") == "stage"
     monkeypatch.setattr(MT, "FAKE", False); monkeypatch.setattr(MT, "env", lambda k, d="": "x/y" if k == "GH_REPO" else "t"); monkeypatch.setattr(MT, "repo_public", lambda: False)
     job = lambda h: {"name": "draw", "conclusion": "success", "status": "completed", "runner_group_name": "GitHub Actions", "labels": ["ubuntu-latest"], "started_at": f"2027-01-04T{h:02d}:00:00Z", "completed_at": f"2027-01-04T{h:02d}:50:00Z"}
     runs = [{"id": i, "name": "Stage", "status": "completed", "conclusion": "success", "created_at": f"2027-01-04T0{i}:00:00Z"} for i in range(1, 5)]
@@ -165,7 +165,7 @@ def test_github_is_250_in_a_private_month_only_while_the_drawing_is_not_on_its_m
 # ruling 13: the begun long film keeps its rest
 def test_the_rest_of_a_begun_long_film_is_kept_like_other_begun_films(setting, monkeypatch):
     on(setting, monkeypatch, JAN5); road(monkeypatch, comicfilm=None); pay("SC9", 200.0, JAN5); free = G.film_room_inr(ref="EPx", now=JAN5); assert G.begun_films() == []
-    road(monkeypatch, comicfilm={"current": lambda: {"id": "SC9"}, "_had": lambda fid: 200.0, "stop": lambda p: 330.0})
+    road(monkeypatch, comicfilm={"current": lambda: {"id": "SC9"}, "open_films": lambda: [{"id": "SC9"}], "_had": lambda fid: 200.0, "stop": lambda p: 330.0})
     assert G.begun_films() == [("SC9", 130.0)] and G.film_room_inr(ref="EPx", now=JAN5) == pytest.approx(free - 130)
     assert G.film_room_inr(ref="SC9", now=JAN5) == pytest.approx(free)
     assert G.film_room_inr(but={"SHx"}, now=JAN5) == pytest.approx(free - 130)      # a begun Short takes nothing of it
@@ -259,10 +259,17 @@ def test_the_price_finds_a_scene_short_as_its_maker_marks_it(setting, monkeypatc
 
 def test_the_money_and_the_drawing_read_one_cell_for_the_road(setting, monkeypatch):
     from whatifs import stagejob as SJ
-    on(setting, monkeypatch, JAN5); monkeypatch.setattr(MT, "repo_public", lambda *a, **k: False); setting("REPO_VISIBILITY", "private")
+    on(setting, monkeypatch, JAN5); monkeypatch.setattr(MT, "repo_public", lambda *a, **k: False); setting("REPO_VISIBILITY", "private"); setting("MOVERS", "modal,own")
     for cell, way, most in (("auto", "modal", "250"), ("modal", "modal", "250"), ("machines", "machines", "2000")):
         setting("STAGE_ROAD", cell); assert SJ.road({"id": "x"}) == way and dict(AI.cells(False, now=JAN5))["GITHUB_MONTH_MOST_INR"] == most and MT._stage_free() == (way == "modal"), cell
     setting("STAGE_ROAD", "auto"); setting("REPO_VISIBILITY", ""); assert not MT._stage_free()      # never read: counted, the careful side
+
+def test_our_own_movement_is_the_drawing_and_costs_minutes_as_soon_as_the_code_is_private(setting, monkeypatch):
+    """1 Jan 2027: its six machines fell into "base", and the month thought the films' drawing free because Modal once drew."""
+    on(setting, monkeypatch, JAN5); setting("MOVERS", "own"); setting("OWN_MOVE_ON", "TRUE"); setting("STAGE_ROAD", "auto")
+    setting("REPO_VISIBILITY", "private"); assert not MT._stage_free() and MT._need(MT._state(JAN5))["stage"] > 0
+    setting("STAGE_ROAD", "modal"); assert not MT._stage_free()
+    setting("REPO_VISIBILITY", "public"); assert MT._stage_free() and MT._need(MT._state(JAN5))["stage"] == 0
 
 
 # no money lies idle (board L211): what the week's pace can no longer make is not kept to the month's end

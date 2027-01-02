@@ -72,7 +72,7 @@ def _world(monkeypatch, tmp_path, script, concat=False):
     w.p = {"id": "SC1", "step": "scenes"}
     for what, name, val in (("script", "script.json", script), ("voice", "voice.json", {"clock": CLOCK, "seconds": 4.0})):
         d = str(tmp_path / what); os.makedirs(d); open(os.path.join(d, name), "w").write(json.dumps(val)); store(w.p, what, d, [name])
-    from whatifs import comicfilm as CF; monkeypatch.setattr(CF, "current", lambda: w.p)
+    from whatifs import comicfilm as CF; monkeypatch.setattr(CF, "current", lambda: w.p); monkeypatch.setattr(CF, "open_films", lambda: [y for y in [w.p] if y])
     return w
 
 

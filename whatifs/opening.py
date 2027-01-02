@@ -2,6 +2,7 @@
 from __future__ import annotations
 import json, os, re, shutil, subprocess, zipfile
 from whatifs.core import S, log, scrub
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 DIR = "short_footage"                                      # where a video's working folder keeps the unpacked archive of its Short
 NAMES = re.compile(r"^(c\d+\.mp4|f\d+\.png|short\.json)$")   # the only names an archive may bring (ladder.keep writes no others)
@@ -212,10 +213,10 @@ def cut(shots, units, out, man, have=None):
                 if not c: raise RuntimeError(f"opening shot {i} needs {name}, which is not in the footage of Short {man['short']} - nothing is paid; will retry")
                 f = fit(c["w"], c["h"], W, H); rec["fit"] = rec["fit"] or dict(f, w=c["w"], h=c["h"])
                 t0 = min(float(t0), max(0.0, float(c["sec"]) - 0.1)); inputs += ["-i", src]
-                filt.append(f"[{k}:v]trim=start={t0:.3f}:end={max(float(t1), t0 + 0.05):.3f},setpts=(PTS-STARTPTS)*{float(slow):.4f}," + _show(k, c, f, W, H, fps))
+                filt.append(f"[{k}:v]{TC.lead(src)},trim=start={t0:.3f}:end={max(float(t1), t0 + 0.05):.3f},setpts=(PTS-STARTPTS)*{float(slow):.4f}," + _show(k, c, f, W, H, fps))
             filt.append("".join(f"[v{k}]" for k in range(len(parts))) + f"concat=n={len(parts)}:v=1:a=0,tpad=stop_mode=clone:stop_duration=2,trim=0:{dur:.3f},setpts=PTS-STARTPTS[vout]")
             try:
-                subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + inputs + ["-filter_complex", ";".join(filt), "-map", "[vout]", "-an", "-r", str(fps), "-c:v", "libx264",
+                subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + inputs + ["-filter_complex", ";".join(filt), "-map", "[vout]", "-an", "-r", str(fps), "-c:v", "libx264", *TC.TAGS,
                                 "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", p], check=True, timeout=600)
                 fr = _frame(p, 0.0)
                 if fr is None: raise RuntimeError("the cut clip has no frame")

@@ -12,7 +12,7 @@ def _png(path, shade=90):
 def _sellers(monkeypatch, fails):
     """Every buy noted; a kind in `fails` raises its error, any other writes its file."""
     calls = []
-    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
+    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, model=None):
         calls.append(kind)
         if kind in fails: raise fails[kind]
         _png(path); return path
@@ -171,8 +171,10 @@ def _moment(monkeypatch, tmp_path, looks):
     def buy_sheet(fid, sheet, wd=None, force=False, **k): return _png(os.path.join(wd, PB.sheet_name(fid, sheet)), 40 + 100 * bool(force))
     def cut(path, sheet, out_dir, **k):
         os.makedirs(out_dir, exist_ok=True)
-        with open(path, "rb") as f, open(os.path.join(out_dir, "f1.png"), "wb") as g: g.write(f.read())
-        return {"faults": [], "fields": [{"name": "f1", "file": os.path.join(out_dir, "f1.png"), "ok": True}], "ground_line": None}
+        names = [str(x["name"]) for x in sheet["fields"]]      # K96 2: a first painting comes back only with every one of its fields
+        for n in names:
+            with open(path, "rb") as f, open(os.path.join(out_dir, f"{n}.png"), "wb") as g: g.write(f.read())
+        return {"faults": [], "fields": [{"name": n, "file": os.path.join(out_dir, f"{n}.png"), "ok": True, "faults": []} for n in names], "ground_line": None}
     def check(files, sheet, look, ep):
         ok, why, missed = looks.pop(0); sheet["_deed"] = missed; return ok, why
     monkeypatch.setattr(PB, "buy_sheet", buy_sheet); monkeypatch.setattr(PB, "cut", cut); monkeypatch.setattr(PB, "_check_moment", check)
@@ -181,7 +183,7 @@ def _moment(monkeypatch, tmp_path, looks):
 @pytest.mark.parametrize("love", [False, True])
 def test_7_a_first_painting_that_passed_stays_when_nobody_can_look_at_the_second(tmp_path, setting, monkeypatch, love):
     from PIL import Image
-    setting("PICTURE_HALF_PRICE_ON", "FALSE"); _moment(monkeypatch, tmp_path, [(True, "", [(0, "no fall")]), (None, "no answer", [])])
+    setting("PICTURE_HALF_PRICE_ON", "FALSE"); _moment(monkeypatch, tmp_path, [(True, "", [(0, "no fall")]), (None, "no answer", []), (None, "no answer", [])])
     sheet = {"id": "m1", "kind": "place", "moment": True, "ground": "none", "layout": "row", "text": "four moments", "fields": [{"name": f"f{k}"} for k in range(1, 5)], **({"grown": []} if love else {})}
     r = PB.sheet_ready("CFK35", sheet, str(tmp_path / "w"))
     assert r["ready"], r["fault"]
@@ -203,8 +205,8 @@ def test_p3_a_first_figure_looked_at_stays_when_nobody_can_say_whether_the_secon
 def test_8_a_love_sheet_asks_for_the_grown_up_eyes_alone_and_every_other_sheet_as_before():
     sheet = {"flow": "wide", "people": [{"name": "Anna", "called": "the tall woman", "look": "thirty", "clothes": "a red coat"}], "fields": [{"text": "they meet"}] * 4}
     love = FP.order(dict(sheet, grown=[])); other = FP.order(sheet)
-    assert "half-closed" in love and "wide awake" not in love and "solid black oval eyes" not in love, love
-    assert "solid black oval eyes with no white in them, wide awake" in other and "half-closed" not in other
+    assert "small, narrow, natural grown-up eyes with dark irises under heavy lids for the two who love" in love and "solid black" not in love, love
+    assert "small, narrow, natural grown-up eyes with dark irises" in other and "heavy lids" not in other      # the grown-up look of 2 Jan 2027
 
 
 # 9 ------------------------------------------------------------- a scene told again
@@ -219,7 +221,7 @@ def test_9_close_is_read_back_and_the_order_asks_only_for_what_is_read(monkeypat
     flow = {"place": "a kitchen", "view": "near", "first": "Anna and Ben stand at the table, his hand drawn back.", "goes": [{"at": 0.0, "does": "they only stand there"}], "who": [{"name": "Anna"}, {"name": "Ben"}]}
     shot = {"n": 1, "lines": [1], "t0": 0.0, "t1": 4.0, "secs": 4.0, "flow": flow, "hits": []}
     people = [{"name": n, "called": n.lower(), "look": "grown", "clothes": "a coat"} for n in ("Anna", "Ben")]
-    script = {"painted": {"shots": [shot], "plans": [{"layers": []}], "flow": {"people": people, "scenes": [{"n": 1}]}}}
+    script = {"painted": {"shots": [shot], "plans": [{"layers": []}], "flow": {"people": people, "scenes": [dict(flow, n=1, who=["Anna", "Ben"])]}}}
     assert FP.again({"id": "CFK35"}, script, [0], "they never touch", {}, "", ask=object()) == [0]
     assert shot["flow"]["close"] is True and script["painted"]["flow"]["scenes"][0]["close"] is True
     order = seen["system"] + seen["prompt"]

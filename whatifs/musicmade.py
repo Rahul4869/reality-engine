@@ -303,7 +303,7 @@ def _ask(role, prompt, system, episode):
 
 def compose(p, script, clock, total, ask=None):
     """The film's composer's paper: asked at most twice, never over ASK_MOST_INR, inside the film's stop, every paid answer kept; code_paper where no readable one came."""
-    from whatifs import comicfilm as CF, comicwrite as CW, governor as G, models as M, tellkind as TK, worse as WS
+    from whatifs import comicfilm as CF, comicwrite as CW, firsttry as FT, governor as G, models as M, tellkind as TK, worse as WS
     kept = p["music"]
     if kept.get("paper"): return kept["paper"]
     prompt = (f"KIND: {KIND_WORDS.get(TK.of(script.get('paper')), 'a drama')}\nTHE FILM LASTS {total:.0f} SECONDS.\nTHE STORY AS IT IS TOLD (the second each line begins | the line):\n"
@@ -314,7 +314,7 @@ def compose(p, script, clock, total, ask=None):
         if got is None:
             if kept.get("ask_inr", 0.0) + est > ASK_MOST_INR + 1e-9 or not CF._fits(p, est + _looks_most_inr(p), "pictures") or not G.extras_allowed(est, kind="film", ref=p["id"])[0]: break
             M.forget_call()
-            try: got = (ask or _ask)(role, prompt, COMPOSER, p["id"])
+            try: got = (ask or _ask)(role, prompt + (f"\n{said}" if (said := FT.taught("composer")) else ""), COMPOSER, p["id"])      # the kept answer's name stays that of the story alone
             except Exception as e: log(f"comic film {p['id']}: the composer's paper could not be read ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
             cost = float(M.last_call().get("usd") or 0) * S("USD_INR", float)
             kept["ask_inr"] = round(kept.get("ask_inr", 0.0) + cost, 2); CF._keep(p)
@@ -322,6 +322,8 @@ def compose(p, script, clock, total, ask=None):
             CF.keep_look(key, got if got is not None else {"unreadable": True})
         paper = read_paper(got, script, clock, total)
         if paper: kept.update(paper=paper, by="composer"); CF._keep(p); return paper
+        FT.learn("composer", "unreadable", p["id"], "fallback")
+        break      # K83: a paid paper nobody can read is not paid for again: code writes it (code_paper)
     log(f"comic film {p['id']}: no readable composer's paper: its music is ordered by code", "WARN", p["id"])
     WS.note(p, "code_music")
     kept.update(paper=code_paper(script, clock, total), by="code"); CF._keep(p); return kept["paper"]
@@ -411,19 +413,44 @@ def voiced(words):
     return len(real) >= VOICE_WORDS
 
 
-def listen(path, want_s, reader=None, spans=()):
+def listen(path, want_s, reader=None, spans=(), noted=()):
     """What is wrong with a piece ("" = nothing): too loud, a voice in it, or cut off. The ear is the free speech reader that hears every finished film (voiceheard); no model is paid."""
     from whatifs import voiceheard as VH
     x, sr = _load(path); dur = len(x) / sr if sr else 0.0; level = _rms(x); db = 20 * math.log10(level + 1e-9)
     if dur < SHORT_SHARE * want_s: return f"cut off: {dur:.0f} s of {want_s:.0f} s"
     if db < SILENT_DB: return "cut off: silent"
-    if db > LOUD_DB or float(np.mean(np.abs(x) >= 0.999)) > CLIPPED: return "too loud"
-    if _rms(x[-int(0.15 * sr):]) > END_SHARE * level: return "cut off: it stops at full level"
-    if len({f for *_x, f in spans}) > 1:      # the paper asked for changes: measured on the ordered stretches (laid on the piece's own length)
+    if "loud" not in noted and (db > LOUD_DB or float(np.mean(np.abs(x) >= 0.999)) > CLIPPED): return "too loud"
+    if "end" not in noted and _rms(x[-int(0.15 * sr):]) > END_SHARE * level: return "cut off: it stops at full level"
+    if "flat" not in noted and len({f for *_x, f in spans}) > 1:      # the paper asked for changes: measured on the ordered stretches (laid on the piece's own length)
         heard_db = [20 * math.log10(_rms(x[int(a * len(x)):int(b * len(x))]) + 1e-9) for a, b, _f in spans if int(b * len(x)) > int(a * len(x))]
         if heard_db and max(heard_db) - min(heard_db) < FLAT_DB: return "flat: its loudness hardly moves"
     heard = reader(path) if reader else (None if FAKE or not VH.on() else VH._whisper_words(path))
     return "a voice in it" if voiced(heard) else ""
+
+
+PETTY = {"too loud": "loud", "cut off: it stops at full level": "end", "flat: its loudness hardly moves": "flat"}      # K83: no piece is bought again for these
+
+
+def _filtered(path, af):
+    """The piece through one ffmpeg filter, in its own place. True = done."""
+    out = path + ".mended.mp3"
+    try:
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-vn", "-af", af, "-b:a", "192k", out], check=True, timeout=600, capture_output=True); os.replace(out, path); return True
+    except Exception as e:
+        log(f"its music could not be mended by code ({type(e).__name__}): it plays as it came", "WARN"); return False
+
+
+def mended(path, want_s, reader=None, spans=()):
+    """(what is still wrong that only a new piece mends, "" = nothing; what was mended or noted for nothing). A level too high is turned down, a stop at full level is faded out, a flat piece is a note."""
+    noted, did = [], []
+    while True:
+        fault = listen(path, want_s, reader, spans, noted)
+        if fault not in PETTY: return fault, did
+        noted.append(PETTY[fault]); did.append(fault)
+        if PETTY[fault] == "flat": continue
+        x, sr = _load(path)
+        if PETTY[fault] == "loud": _filtered(path, f"volume={min(0.0, LOUD_DB - 3 - 20 * math.log10(_rms(x) + 1e-9), -3.0):.1f}dB")
+        else: _filtered(path, f"afade=t=out:st={max(0.0, len(x) / sr - 2.0):.2f}:d=2")
 
 
 # ------------------------------------------------------------------ cut so that the rise meets the moment
@@ -582,28 +609,53 @@ def _borrow(p, k, order, wd):
 
 def _buy(p, k, order, wd, ref, reader):
     """Piece k (0-based) of the film: bought, heard, and once again where it is bad. The file's name, or "" = none that can be laid."""
-    from whatifs import comicfilm as CF, governor as G, sellers as SL, shorts2 as SH
+    from whatifs import comicfilm as CF, firsttry as FT, governor as G, sellers as SL, setfilm as SF, shorts2 as SH
     fid = p["id"]; kept = p["music"]; path = os.path.join(wd, f"music_{k + 1}.mp3"); one = price_usd(); want = order["secs"]
-    while kept["asked"].get(str(k), 0) < TRIES:
+    bought = kept.setdefault("bought", {}); row = f"musicbought{k + 1}"      # a paid piece nobody has judged yet: its file, in his Drive, on the paper
+    if kept["asked"].get(str(k), 0) and os.path.isfile(path) and str(k) not in (kept.get("heard") or {}): bought.setdefault(str(k), os.path.basename(path))      # Job 125 (7): paid by a job that was killed before it was written down: heard first, never deleted
+    while str(k) in bought or kept["asked"].get(str(k), 0) < TRIES:
+        if str(k) in bought:
+            if not os.path.isfile(path):
+                try: SF._back(p, wd, row)
+                except Exception as e: kept["faults"].append(f"its paid piece did not come down ({type(e).__name__})"); return ""      # nothing is bought again: the next job fetches it
+            if os.path.isfile(path):
+                if made := _judged(p, k, order, path, reader): return made
+                continue
+            bought.pop(str(k))      # it is in no Drive and on no disk
+            continue
         inr = one * S("USD_INR", float) * (kept["n"] - k); left = SH.time_left_min()
         if kept["usd"] + one > float(S("FILM_MUSIC_MAX_USD") or 0) + 1e-9: kept["faults"].append("the most its music may cost is reached"); return ""
         if left is not None and left < NEED_MIN: kept["faults"].append("no time left in this job"); return LATER
         if not CF._fits(p, inr + _looks_most_inr(p), "pictures") or not G.extras_allowed(inr, kind="film", ref=fid)[0]: kept["faults"].append("no room for it under the film's stop or the month"); return ""
         kept["asked"][str(k)] = kept["asked"].get(str(k), 0) + 1; kept["usd"] = round(kept["usd"] + one, 4); CF._keep(p)      # written down before the money goes: a killed job does not ask for ever
-        if os.path.exists(path): os.remove(path)
-        words = order["words"] + (f"\nThe last try came back: {told}. This one must not." if (told := (kept.get("heard") or {}).get(str(k))) else "")      # the second try hears what was wrong with the first
+        words = order["words"] + (f"\n{said}" if (said := FT.taught("music")) else "")      # what came back before, this film's own first try with it
         try: SL.buy(KIND, words, fid, path, refs=[ref] if ref else ())
         except SL.Declined as e:
             if SL.booked_inr() is None: kept["usd"] = round(kept["usd"] - one, 4)      # blocked requests are not billed (Google's page)
             ref = None; kept["faults"].append(f"declined: {scrub(e)[:80]}"); continue
-        fault = listen(path, want, reader, order.get("spans") or ())
-        if not fault:
-            with open(path, "rb") as f: sha = hashlib.sha256(f.read()).hexdigest()
-            if _heard_before(sha, fid): fault = "heard before: it is another film's piece"
-        if not fault:
-            store().append("Stories", [{"ts": iso(), "kind": SEEN, "id": sha, "short_id": fid}])
-            kept["pieces"].append({"k": k, "file": os.path.basename(path), "a": order["a"], "b": order["b"], "at": order["at"], "sha": sha}); return path
-        kept["faults"].append(fault); kept.setdefault("heard", {})[str(k)] = fault; log(f"comic film {fid}: piece {k + 1} of its music: {fault}", "WARN", fid)
+        if not os.path.isfile(path): continue
+        bought[str(k)] = os.path.basename(path)
+        try: SF._store(p, row, wd, [bought[str(k)]])
+        except Exception as e: log(f"comic film {fid}: piece {k + 1} of its music was not kept in Drive ({type(e).__name__}): it is heard from this job's disk", "WARN", fid)
+        CF._keep(p)      # before anybody listens
+    return ""
+
+
+def _judged(p, k, order, path, reader):
+    """The paid piece of number k heard once: laid (its file) or refused (""). A listener that breaks says nothing against the piece and buys no other."""
+    from whatifs import comicfilm as CF, firsttry as FT
+    fid = p["id"]; kept = p["music"]
+    try: fault, did = mended(path, order["secs"], reader, order.get("spans") or ())
+    except Exception as e: fault, did = "", [f"nobody could listen to it ({type(e).__name__}: {scrub(e)[:60]})"]
+    kept["bought"].pop(str(k), None)
+    if not fault:
+        with open(path, "rb") as f: sha = hashlib.sha256(f.read()).hexdigest()
+        if _heard_before(sha, fid): did.append("heard before: it is another film's piece")      # K83: a note, never a second piece
+        if did: log(f"comic film {fid}: piece {k + 1} of its music, kept: {', '.join(did)}", "INFO", fid)
+        store().append("Stories", [{"ts": iso(), "kind": SEEN, "id": sha, "short_id": fid}])
+        kept["pieces"].append({"k": k, "file": os.path.basename(path), "a": order["a"], "b": order["b"], "at": order["at"], "sha": sha}); return path
+    FT.learn("music", fault, fid, "second" if kept["asked"].get(str(k), 0) < TRIES else "fallback"); kept["faults"].append(fault); kept.setdefault("heard", {})[str(k)] = fault; log(f"comic film {fid}: piece {k + 1} of its music: {fault}", "WARN", fid)
+    CF._keep(p)
     return ""
 
 
@@ -623,12 +675,13 @@ def ready(p, script, v, wd, reader=None):
         slots = []; own = {x.get("k", i) for i, x in enumerate(kept["pieces"])}
         if len(own) < kept["n"]:
             slots = kept.get("slots") or []; ref = None
-            if len(slots) != kept["n"] or any(k not in own and kept["asked"].get(str(k), 0) < TRIES for k in range(kept["n"])):
+            if len(slots) != kept["n"] or any(k not in own and (kept["asked"].get(str(k), 0) < TRIES or str(k) in kept.get("bought", {})) for k in range(kept["n"])):
                 got = orders(script, v["clock"], total, kept["n"], compose(p, script, v["clock"], total)); kept["n"] = len(got); slots = kept["slots"] = [{x: o[x] for x in ("a", "b", "at")} for o in got]
                 for k in range(kept["n"]):
                     if k in own: continue
                     if k and ref is None and kept["pieces"]: ref = _reference(os.path.join(wd, kept["pieces"][0]["file"]), wd)
-                    made = _borrow(p, k, got[k], wd) or _buy(p, k, got[k], wd, ref, reader)
+                    made = None if str(k) in kept.get("bought", {}) else _borrow(p, k, got[k], wd)
+                    made = made or _buy(p, k, got[k], wd, ref, reader)
                     if made == LATER:
                         if kept.get("waits", 0) >= WAITS_MOST: break
                         kept["waits"] = kept.get("waits", 0) + 1; CF._keep(p); raise CF.Waits("its music is made by the next job: this one has too few minutes left")

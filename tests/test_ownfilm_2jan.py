@@ -136,23 +136,23 @@ def test_one_look_at_the_whole_film_and_what_it_names_is_told_plainly_once(film)
 
 # ------------------------------------------------------------------ the judge of a clip is code, and its no is a plainer telling
 def test_what_code_sees_in_a_clip(tmp_path):
-    plan = {"secs": 3.0, "shots": [{"at": 0.0}]}; f = lambda kind: clip(str(tmp_path / f"{kind}.mp4"), 3.0, kind)
-    assert OM.check(f("lives"), plan) == "" and OM.check(f("stands"), plan) == "it stands still" and OM.check(f("black"), plan) == "it is black" and OM.check(f("jumps"), plan) == "it jumps" and OM.check(f("lives"), {**plan, "secs": 9.0}) == "it is too short" and OM.check("nowhere.mp4", plan) == "nothing was drawn"
-    assert OM.check(f("jumps"), {"secs": 3.0, "shots": [{"at": 0.0}, {"at": 1.5}]}) == ""      # a cut that is meant
+    plan = {"secs": 5.0, "shots": [{"at": 0.0}]}; f = lambda kind: clip(str(tmp_path / f"{kind}.mp4"), 5.0, kind)      # since 2 Jan 2027 a picture may stand three seconds
+    assert OM.check(f("lives"), plan) == "" and OM.check(f("stands"), plan) == "it stands still" and OM.check(f("black"), plan) == "it is black" and OM.check(f("jumps"), plan) == "it jumps" and OM.check(f("lives"), {**plan, "secs": 15.0}) == "it is too short" and OM.check("nowhere.mp4", plan) == "nothing was drawn"
+    assert OM.check(f("jumps"), {"secs": 5.0, "shots": [{"at": 0.0}, {"at": 2.5}]}) == ""      # a cut that is meant
 
 
 @pytest.mark.parametrize("bad", ["first", "both"])
 def test_a_no_is_a_plainer_telling_of_the_same_painting_never_an_order(tmp_path, bad):
     d = str(tmp_path); cv2.imwrite(d + "/p_1.jpg", cv2.GaussianBlur(np.random.RandomState(1).randint(0, 255, (180, 320, 3), np.uint8), (0, 0), 4)); told = []
     def draw(plan, folder, out, w, h, fps): told.append(plan.get("recipe")); clip(out, plan["secs"], "stands" if bad == "both" or len(told) == 1 else "lives"); return {"marks": [{"t": 1, "kind": "blow"}]}
-    with open(d + "/own_a.json", "w") as f: json.dump({"scene": "a", "pic": "p_1.jpg", "secs": 2.0, "tall": False, "recipe": "stare", "shots": [{"at": 0.0}]}, f)
+    with open(d + "/own_a.json", "w") as f: json.dump({"scene": "a", "pic": "p_1.jpg", "secs": 5.0, "tall": False, "recipe": "stare", "shots": [{"at": 0.0}]}, f)
     rep = OM.one(d, "own_a", draw=draw); assert len(told) == 2 and told[1] != "stare" and rep["plain"] == "it stands still" and os.path.getsize(d + "/own_a.mp4") and os.path.getsize(d + "/own_a.jpg")
-    if bad == "both": assert OM.check(d + "/own_a.mp4", {"secs": 2.0, "shots": [{"at": 0.0}, {"at": 1.0}]}) == ""      # the barest telling still moves
+    if bad == "both": assert OM.check(d + "/own_a.mp4", {"secs": 5.0, "shots": [{"at": 0.0}, {"at": 2.5}]}) == ""      # the barest telling still moves
 
 
 # ------------------------------------------------------------------ the Short
 def test_the_short_is_staged_upright_by_the_same_program(film, monkeypatch):
-    p, s, wd, desk = film(6); ups = []; seen = []; real = OM.planned; monkeypatch.setattr(OM, "planned", lambda jobs, d: seen.extend(jobs) or real(jobs, d))
+    p, s, wd, desk = film(6); ups = []; seen = []; real = OM.planned; monkeypatch.setattr(OM, "planned", lambda jobs, d, *a: seen.extend(jobs) or real(jobs, d, *a))
     for k in (2, 3): x = PA.bare(s["painted"]["plans"][k]); x.update(w=1080, h=1920, at=k); ups.append(x)
     sh = {"ep": "LOOKT", "tries": 1}; desk.store.rows.clear(); got = OF.phone(sh, ups, s, wd, lambda: None, lambda inr: True, None, **desk.how)
     assert got == 1.0 and all(j["tall"] and j["scene"]["does"] for j in seen) and all(x["layers"][0]["film"] for x in ups)
@@ -189,7 +189,7 @@ def test_a_wall_beside_a_moving_head_stays_straight(tmp_path):
 
 
 def test_the_short_reads_the_whole_wide_painting_and_joins_its_looks(film, monkeypatch):
-    p, s, wd, desk = film(6); seen = []; real = OM.planned; monkeypatch.setattr(OM, "planned", lambda jobs, d: seen.extend(jobs) or real(jobs, d)); shown = []; monkeypatch.setattr(LF, "_shown", lambda f: shown.append(cv2.imread(f).shape) or b"x")
+    p, s, wd, desk = film(6); seen = []; real = OM.planned; monkeypatch.setattr(OM, "planned", lambda jobs, d, *a: seen.extend(jobs) or real(jobs, d, *a)); shown = []; monkeypatch.setattr(LF, "_shown", lambda f: shown.append(cv2.imread(f).shape) or b"x")
     L = s["painted"]["plans"][2]["layers"][0]; cv2.imwrite(os.path.join(wd, L["pic"]), np.full((180, 320, 3), 90, np.uint8)); s["painted"]["shots"][2]["hits"] = []
     eye = {"ok": True, "heads": [H_("Nora", .2), H_("Theo", .8)], "recipe": "stare", "second": "quiet_talk", "lights": [[.8, .1, .05]], "water": [[.5, .9, .5, .05]], "does": [{"who": "Theo", "how": "hold", "hand": [.85, .6, .02], "joint": [.82, .5]}]}
     desk.reader = lambda prompt, pics: {"items": [eye]}; joined = []; monkeypatch.setattr(OF, "_joined", lambda parts, got, wd_, key: joined.append([q["secs"] for q in parts]) or got[parts[0]["key"]][0])
@@ -210,8 +210,8 @@ def test_the_looks_of_one_scene_are_one_clip_of_its_length(tmp_path):
 def told_shot(z=1.0, acts=(), secs=2.0, r=.05): return {"secs": secs, "heads": [{"at": [.5, .4], "r": r}], "shots": [{"at": 0.0, "cam": [[0, .5, .45, z, 0], [1, .5, .45, z, 0]], "acts": [dict(a) for a in acts]}]}
 
 
-def test_in_every_shot_a_body_acts_and_rain_hides_nothing():
-    s = OM.mended(told_shot(acts=[{"k": "wave", "at": [.2, .9]}]), 2752)["shots"][0]; assert [a["k"] for a in s["acts"]] == ["wave", "turn"] and s["acts"][1]["head"][:2] == [.5, .4]
+def test_no_shot_gets_a_body_that_swells_on_its_own():      # 2 Jan 2027: a body warped to look alive looked childish
+    s = OM.mended(told_shot(acts=[{"k": "wave", "at": [.2, .9]}]), 2752)["shots"][0]; assert [a["k"] for a in s["acts"]] == ["wave"]
     p = told_shot(acts=[{"k": "turn", "head": [.5, .4, .05], "deg": 3}]); assert OM.mended(p, 2752)["mended"] == 0
     p = told_shot(); p["heads"] = []; assert OM.mended(p, 2752)["mended"] == 0      # nobody there: nobody is made to act
 
@@ -235,16 +235,6 @@ def test_no_letter_of_ours_lies_on_a_face_that_our_movement_put_there():
         plan = {"fps": 30, "secs": 2.0, "layers": [{"film": film}], "letters": [word()]}; WP.settle(plan, lambda n: empty); (x0, y0), (x1, y1) = plan["letters"][0]["quad"][0], plan["letters"][0]["quad"][2]
         return any(x0 < b[2] and x1 > b[0] and y0 < b[3] and y1 > b[1] for _t, B in F for b in B)
     there = {"own": True, "faces": [[t, [[.0, .0, 1.0, .5]]] for t, _b in F]}; F = there["faces"]; assert not lies(there) and lies({"own": True, "faces": []})
-
-
-def test_a_shot_in_which_nobody_acts_is_found_behind_rain_and_camera_and_helped(tmp_path):
-    cv2.imwrite(str(tmp_path / "p.jpg"), np.full((180, 320, 3), 90, np.uint8)); asked = []
-    def draw(plan, folder, out, w, h, fps):
-        asked.append(plan); deg = max([abs(a.get("deg") or 0) for a in plan["shots"][0]["acts"]] or [0]); clip(out, plan["secs"], "jumps" if deg > 4.5 else "stands", rate=fps); return {}
-    p = {**told_shot(acts=[{"k": "turn", "head": [.5, .4, .05], "deg": .1}, {"k": "wave", "at": [.5, .9]}]), "scene": "a", "pic": "p.jpg"}; p["shots"][0].update(fx=[{"k": "rain"}], rumble=[[0, 1, .1]])
-    got = OM.stirs(p, str(tmp_path), draw); s = asked[0]["shots"][0]; assert got[0] < OM.STIR and not s["fx"] and not s["rumble"] and s["cam"][0][1:4] == s["cam"][1][1:4] and [a["k"] for a in s["acts"]] == ["turn"]
-    assert OM.livelier(p, got) == 1 and OM.stirs(p, str(tmp_path), draw)[0] > OM.STIR and p["shots"][0]["fx"] and not [n for n in os.listdir(tmp_path) if n.startswith("stir_")]
-    assert OM.livelier({**p, "heads": []}, [0.0]) == 0 and OM.livelier(p, [99.0]) == 0 and OM.stirs(p, "nowhere", draw) == []      # nobody there, or enough: nothing is changed
 
 
 def test_the_camera_over_our_own_clip_stands():

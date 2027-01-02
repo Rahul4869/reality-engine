@@ -39,6 +39,8 @@ def per():
     n = want(); return n if n == 4 or said(n) else 4
 
 
+MEND_PAGES = 3      # 2 Jan 2027: 49 of 96 pictures of a film lacked something and four were mended; the first page holds what matters most, so that a stop that ends the buying leaves the least behind
+
 def mends(sheet):
     """Do this page's wrong pictures go to the film's mending page, in place of a second painting of the whole page? The scenes' wide pages, no other."""
     return isinstance(sheet, dict) and sheet.get("flow") == "wide" and str(sheet.get("id") or "").startswith("flow_") and bool(S("PAINT_MEND_PAGE", bool))
@@ -51,34 +53,47 @@ def sizes(n, each):
 
 
 def inr(n, half=1.0, usual=False):
-    """The usual rupees of n scenes' pages with one look each (usual = for the month's plan alone: a page at what the seller's own bills say, falbill.share): the first two at the finer level, and the one mending page (without it: one page in five again)."""
+    """The usual rupees of n scenes' pages with one look each (usual = for the month's plan alone: a page at what the seller's own bills say, falbill.share): the first two at the finer level, and the mending page (the plan counts all MEND_PAGES of them, a stop only holds the first; without it: one page in five again)."""
     from whatifs import falbill as FB, paintbuy as PB, storyrun as STR
     half *= FB.share() if usual else 1.0; look = float(STR.look_usual() if usual else STR.look_inr()); page = lambda k, x=False: PB.sheet_inr({"layout": SIZES[k], **({"level": level()} if x else {})}) * half + look; P = sizes(n, per())
-    all_ = sum(page(k, i < FINE_PAGES) for i, k in enumerate(P)); return all_ + page(per()) if S("PAINT_MEND_PAGE", bool) else 1.2 * all_
+    all_ = sum(page(k, i < FINE_PAGES) for i, k in enumerate(P)); return all_ + page(per()) * (MEND_PAGES if usual else 1) if S("PAINT_MEND_PAGE", bool) else 1.2 * all_
 
 
 def level():
     x = str(S("PAINT_LEVEL_FIRST", str) or "").strip().casefold(); return x if x == "xhigh" else "high"
 
 
-def _laid(scenes, people, power, some, after=0, first=True, **marks):
+def _n(scenes, second):
+    """The fields these scenes take: one each, two where a second pose is reserved (flowplan.reserved)."""
+    return len(scenes) + sum(s["n"] in (second or ()) for s in scenes)
+
+
+def _laid(scenes, people, power, some, after=0, first=True, second=None, **marks):
     """The pages of these scenes, their numbers going on after `after`; first = they begin the film."""
     from whatifs import flowplan as FP
-    out = [dict(s, **marks) for s in FP.scene_sheets(scenes, people, power=power, pages=some, after=after)] if scenes else []
+    out = [dict(s, **marks) for s in FP.scene_sheets(scenes, people, power=power, pages=some, after=after, second=second)] if scenes else []
     if first and level() == "xhigh":
         for s in out[:FINE_PAGES]: s["level"] = "xhigh"
     return out
 
 
-def lay(scenes, people, power=None):
-    """A film's pages. While the larger page is untried: its first minute on pages of four, then ONE larger page, the trial; what stands behind it waits for its answer (settle)."""
+def lay(scenes, people, power=None, second=None):
+    """A film's pages. While the larger page is untried: its first minute on pages of four, then ONE larger page, the trial; what stands behind it waits for its answer (settle).
+    second = the scenes that have a second pose on purpose (flowplan.reserved); None = none is reserved."""
     from whatifs import flowplan as FP
-    n = want(); yes = said(n)
-    if n == 4 or yes is not None: return _laid(scenes, people, power, sizes(len(scenes), per()))
-    k = 4 * math.ceil(sum(1 for s in scenes if float(s.get("t0") or 0) < 60.0) / 4); head, trial, rest = scenes[:k], scenes[k:k + n], scenes[k + n:]
-    if len(trial) < n: return _laid(scenes, people, power, sizes(len(scenes), 4))      # too short a film to try it in
-    a = _laid(head, people, power, sizes(len(head), 4)); b = _laid(trial, people, power, [n], len(a), not a, trial=n)
-    return a + b + _laid(rest, people, power, sizes(len(rest), n), len(a) + 1, False, waits=True)
+    n = want(); yes = said(n); two = None if second is None else set(second)
+    whole = lambda each: _laid(scenes, people, power, sizes(_n(scenes, two), each), second=two)
+    if n == 4 or yes is not None: return whole(per())
+    k = math.ceil(_n([s for s in scenes if float(s.get("t0") or 0) < 60.0], two) / 4)
+    def part(todo, pages):
+        """(the scenes these pages take, those behind them), both in the film's order."""
+        taken = {s["n"] for page in FP.laid(todo, pages, two or ())[0] for s in page}
+        return [s for s in todo if s["n"] in taken], [s for s in todo if s["n"] not in taken]
+    head, behind = part(scenes, [4] * k)
+    if _n(behind, two) < n: return whole(4)      # too short a film to try it in
+    trial, rest = part(behind, [n])
+    a = _laid(head, people, power, sizes(_n(head, two), 4), second=two); b = _laid(trial, people, power, [n], len(a), not a, two, trial=n)
+    return a + b + _laid(rest, people, power, sizes(_n(rest, two), n), len(a) + 1, False, two, waits=True)
 
 
 def _scenes_of(painted, sheets):
@@ -93,7 +108,8 @@ def _again_in_four(p, script, sheets):
     from whatifs import flowplan as FP
     painted = script["painted"]; every = painted["sheets"]; scenes = _scenes_of(painted, sheets); hidden = {f["name"]: f["hidden"] for s in sheets for f in s.get("fields") or () if f.get("hidden")}
     last = max([int(x) for s in every if (x := str(s.get("id") or "")[5:]).isdigit() and str(s["id"]).startswith("flow_")], default=0)
-    new = _laid(scenes, painted["flow"]["people"], painted["flow"].get("power_look"), sizes(len(scenes), 4), last, any(s.get("level") for s in sheets))
+    two = set(painted["second"]) if "second" in painted else None      # what was reserved stays reserved
+    new = _laid(scenes, painted["flow"]["people"], painted["flow"].get("power_look"), sizes(_n(scenes, two), 4), last, any(s.get("level") for s in sheets), two)
     for s in new:
         for f in s["fields"]:
             if f["name"] in hidden: f["hidden"] = hidden[f["name"]]
@@ -108,7 +124,7 @@ def begin(p, script):
     if painted.get("page_laid"): return False
     painted["page_laid"] = True; every = painted.get("sheets") or []; wide = [s for s in every if s.get("flow") == "wide" and str(s.get("id") or "").startswith("flow_")]
     if not wide or p.get("painted_lost") or any("ready" in s for s in wide): return False
-    new = lay(_scenes_of(painted, wide), painted["flow"]["people"], painted["flow"].get("power_look")); face = lambda ss: [(s.get("layout"), s.get("trial"), bool(s.get("waits"))) for s in ss]
+    new = lay(_scenes_of(painted, wide), painted["flow"]["people"], painted["flow"].get("power_look"), painted.get("second")); face = lambda ss: [(s.get("layout"), s.get("trial"), bool(s.get("waits"))) for s in ss]
     if face(new) == face(wide): return False
     hidden = {f["name"]: f["hidden"] for s in wide for f in s.get("fields") or () if f.get("hidden")}
     for s in new:
@@ -141,7 +157,7 @@ def settle(p, script):
 
 
 def mend(p, script, great=()):
-    """Every page of the scenes is home or lost: what came out wrong is painted once more, together, on one page, each with what was wrong said beside it. What opens the film first, then its great scenes (great =
+    """Every page of the scenes is home or lost: what came out wrong is painted once more, together, on one page (on up to MEND_PAGES while two or more wait), each with what was wrong said beside it. What opens the film first, then its great scenes (great =
     their pages' ids), then a picture that is gone before one that only lacks its deed. True = that page stands in the list."""
     from whatifs import flowplan as FP, scenerules as SR
     from whatifs.core import set_setting
@@ -150,24 +166,35 @@ def mend(p, script, great=()):
     big = [s for s in sheets if s.get("layout") in SPOTS and s.get("ready") and not s.get("mends")]; n = sum(len(s.get("fields") or ()) + sum(1 for m in s.get("mend") or () if m.get("lost")) for s in big); bad = sum(len(s.get("mend") or ()) for s in big)
     if n >= 12 and bad > BAD_MOST * n and said(want()):
         set_setting(SAID, f"{want()} no {p['id']} {iso(now_utc())}"); log(f"comic film {p['id']}: {bad} of the {n} pictures on its large pages were wrong: the next films stay with four", "WARN", p["id"])
-    by = {FP.field(s["n"]): s for s in painted["flow"].get("scenes") or []}; rows = {}
+    by = {FP.field(s["n"]): s for s in painted["flow"].get("scenes") or []}; rows = {}; seen = set()      # seen = what an eye found wrong; the rest were only cut off by their fields
     for s in sheets:
         for m in s.get("mend") or ():
-            name = str(m.get("name")); name = name if name in by else name[:-2]      # a second choice is the scene's own picture
+            name = str(m.get("name"))
+            if name.endswith(FP.THEN): continue      # a second pose that came out wrong is left out, its scene stays as it is
+            name = name if name in by else name[:-2]      # a second choice is the scene's own picture
+            if name in by and not m.get("cut"): seen.add(name)
             if name in by and (m.get("lost") or name not in rows): rows[name] = {**m, "name": name, "great": s.get("id") in great}
     have = {str(f.get("name")) for s in sheets if s.get("ready") for f in s.get("fields") or ()}
     for m in rows.values(): m["lost"] = m["name"] not in have and m["name"] + "_b" not in have
+    rows = {n: m for n, m in rows.items() if n in seen or m["lost"]}      # K96 2: a cut picture whose scene has its other view takes that one
+    if rows and not set(rows) & seen:      # no page is ordered for cut pictures alone (they begin from the nearest painting, flowplan.shots); only the film's first picture is bought by itself
+        first = next(iter(by)); rows = {first: rows[first]} if first in rows else {}
     painted["mended"] = len(rows)
     if not rows: return False
     opens = lambda m: float(by[m["name"]].get("t0") or 0) < 60.0
-    pick = sorted(rows.values(), key=lambda m: (not opens(m), not m["great"], not m["lost"], by[m["name"]]["n"]))[:per()]; why = {m["name"]: m for m in pick}
-    page, = FP.scene_sheets(sorted((by[m["name"]] for m in pick), key=lambda s: s["n"]), painted["flow"]["people"], pre="mend_", power=painted["flow"].get("power_look"), pages=sizes(len(pick), per()), field_pre="flow_")
-    if any(opens(m) for m in pick) and level() == "xhigh": page["level"] = "xhigh"
+    pick = sorted(rows.values(), key=lambda m: (not opens(m), not m["great"], not m["lost"], by[m["name"]]["n"])); lots = [lot for k in range(MEND_PAGES) if (lot := pick[k * per():(k + 1) * per()]) and (not k or len(lot) > 1)]; why = {m["name"]: m for m in pick}
     hidden = {f["name"]: f["hidden"] for s in sheets for f in s.get("fields") or () if f.get("hidden")}
+    for k, lot in enumerate(lots):
+        page, = FP.scene_sheets(sorted((by[m["name"]] for m in lot), key=lambda s: s["n"]), painted["flow"]["people"], pre="mend_", power=painted["flow"].get("power_look"), pages=sizes(len(lot), per()), after=k, field_pre="flow_")
+        if any(opens(m) for m in lot) and level() == "xhigh": page["level"] = "xhigh"
+        _told(page, why, hidden); page["mends"] = True; SR.apart([page], painted["flow"]); FP.of_kind([page], script.get("paper")); sheets.append(page)
+    log(f"comic film {p['id']}: {len(rows)} of its pictures came out wrong: {sum(map(len, lots))} are painted once more on {len(lots)} page(s)", "INFO", p["id"]); return True
+
+
+def _told(page, why, hidden):
+    """Each picture of a mending page is told what was wrong with it."""
     for f in page["fields"]:
         m = why.get(f["name"]) or why.get(f["name"][:-2]) or {}
         f["again"] = f" In the last painting this was wrong and must be right now: {str(m.get('why') or 'it did not show what it says')[:200].rstrip('. ')}."
         if not m.get("lost"): f["stands"] = True      # its first picture can be used: only a better one takes its place
         if f["name"] in hidden: f["hidden"] = hidden[f["name"]]
-    page["mends"] = True; SR.apart([page], painted["flow"]); FP.of_kind([page], script.get("paper")); sheets.append(page)
-    log(f"comic film {p['id']}: {len(rows)} of its pictures came out wrong: {len(pick)} are painted once more on one page", "INFO", p["id"]); return True

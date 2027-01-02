@@ -8,6 +8,7 @@
 import copy, hashlib, json, math, os, re, shutil, time
 
 from whatifs.core import FAKE, S, log, scrub
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 CLIP_W, CLIP_H, FPS = 832, 480, 24            # the size the model's makers recommend; it comes home sharpened to 1920 x 1080
 # THE NUMBERS THAT EXPERIENCE MAY MOVE stand in Settings (1 Jan 2027: later nobody changes this code). Each is read when it is needed, as PA.FILM_USD or _n("FILM_USD"); a cell that is empty, no number or out of its
@@ -87,7 +88,7 @@ DEED_BELIEVED = False                         # his small proof on real clips (1
                                               # what he says of the deed, its second and its neighbour is asked (the question stays the proven one) and not used: no second start, no moved sound, no other neighbour comes of it. Each such clip says "unjudged"
 DEEDS = {"full": 2, "weak": 1, "no": 0}       # how much of its deed a clip shows; nobody said = it is not called weak, and "unjudged" stands on the film
 FLOW_PICS = 8                                 # a scene of up to 7.6 seconds (flowplan) is looked at in so many pictures, two rows of four
-HEAD = "A hand-drawn comic painting with bold ink outlines comes fully alive as big-budget feature animation. "
+HEAD = "A hand-drawn painting with clean dark ink lines comes fully alive as big-budget feature animation for grown-ups. "
 SHOT = " One fixed shot from one place: what fills the picture at the start still fills it at the end. "
 TAIL = (SHOT + "Bodies, faces and cloth move fast, with weight and force, from the first frame to the last, and everybody finishes the movement they are caught in. "
         "Only those who are in the picture are ever in it, with the same ink lines, faces, colours and light as drawn, and every coat, sweater and shirt stays on and closed as drawn. No cut, no text.")
@@ -529,11 +530,37 @@ def _begun(clip, secs, lead=0.0):
     return {**clip, "head": round(landed[0] if landed else head, 3), "landed": landed}
 
 
+def brief(plans, still):
+    """A view that stands still is on screen as short as the words allow (ownfilm, cell COVER_OVER_ON): its seconds go to the moving view beside it in the same shot, which plays so much longer. The shot keeps its length."""
+    for q in plans or []:
+        L = [x for x in q if isinstance(x, dict) and not x.get("cuts")] if isinstance(q, list) else []
+        for j, x in enumerate(L):
+            if name_of(x) not in still: continue
+            near = next((L[i] for i in (j - 1, j + 1) if 0 <= i < len(L) and name_of(L[i]) not in still), None); spare = float(x.get("secs") or 0) - VIEW_LEAST_S
+            if near is None or spare <= 0: continue
+            for y in (x, near): y.setdefault("full_secs", y.get("secs"))
+            x["secs"] = VIEW_LEAST_S; near["secs"] = round(float(near["secs"]) + spare, 4)
+
+
+def _brief_cuts(plans, V, still):
+    """... and a still view that is a shot of its own: the next shot begins so much sooner, as far as its clip bears being played slower (_retime's own measure)."""
+    top = {id(q) for q in plans if isinstance(q, dict)}
+    for x, y in zip(V, V[1:]):
+        if name_of(x) not in still or name_of(y) in still or id(x) not in top or id(y) not in top or y.get("lead"): continue
+        secs = float(y.get("secs") or 0); early = round(max(0.0, min(EARLY_MOST, secs * (1 / TAIL_SLOWEST - 1), float(x.get("secs") or 0) - float(x.get("early") or 0) - VIEW_LEAST_S)), 3)
+        film = (y.get("layers") or [{}])[0].get("film") if y.get("was") else None
+        if not early or not film: continue
+        x["early"] = round(float(x.get("early") or 0) + early, 3); y["lead"] = early; film["speed"] = round(float(film.get("speed") or 1) * max(TAIL_SLOWEST, secs / (secs + early)), 3)
+
+
 def lay(plans, known, retime=True, shots=()):
     """Every clip this film has, in its places; how many views move. A view that is one picture takes its own clip; every other one the clip of the painting behind it. The same painting in two views
     in a row goes on where it was. Laid again it says the same."""
     from whatifs import flowplan as FP
     for h in (h for s in shots or () if isinstance(s, dict) for h in s.get("hits") or [] if isinstance(h, dict) and "told" in h): h["t"] = h.pop("told")      # a sound that was moved to its blow stands on its word again before it is laid anew
+    for _i, _j, x in views(plans):
+        if "full_secs" in x: x["secs"] = x.pop("full_secs")
+    if known.get("brief"): brief(plans, set(known["brief"]))
     pics, ones, moving, last = known.get("pics") or {}, known.get("views") or {}, 0, ("", 0.0); by_file = {_file(k): c for k, c in pics.items()}; owned = {}
     for k, (_i, _j, x) in enumerate(views(plans)):
         secs = float(x.get("secs") or 0)
@@ -563,7 +590,9 @@ def lay(plans, known, retime=True, shots=()):
         moving += hit
         if held and not hit: x["cam"] = framed(x, False)
         if not hit: last = ("", 0.0)
-    if retime: _retime(plans, [x for _i, _j, x in views(plans)], owned)
+    if retime:
+        _retime(plans, [x for _i, _j, x in views(plans)], owned)
+        if known.get("brief"): _brief_cuts(plans, [x for _i, _j, x in views(plans)], set(known["brief"]))
     return moving
 
 
@@ -1312,7 +1341,7 @@ def order(p, script, wd, take=None, ask=None, room=None, up=False, had=None, fil
         for key, (src, secs, head) in clips.items():
             if key in placed or not good.get(key): continue
             rel = f"fields/alive_{key}.mp4"; dest = os.path.join(wd, rel)
-            try: done = float(secs) > 0 and (key in cut_at or not _large(src)) and subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, *(["-t", f"{cut_at[key]:.3f}"] if key in cut_at else []), "-an", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", dest], timeout=120).returncode == 0
+            try: done = float(secs) > 0 and (key in cut_at or not _large(src)) and subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, *(["-t", f"{cut_at[key]:.3f}"] if key in cut_at else []), "-an", "-vf", TC.lead(src), "-c:v", "libx264", *TC.TAGS, "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", dest], timeout=120).returncode == 0
             except Exception: done = False
             if key in cut_at and not done: continue
             if not done or (key not in cut_at and read(dest)[0]): shutil.copyfile(src, dest)      # a third of its weight, where that is possible: every drawing machine brings it down

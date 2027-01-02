@@ -100,12 +100,20 @@ def test_the_rise_of_a_piece_meets_the_films_moment(film):
     assert level(171.0, 173.0) > 5 * level(166.0, 169.0)      # the pieces rise at their second 40; the film's deepest moment is at 170
 
 
-@pytest.mark.parametrize("fault, make", [("cut off", lambda k: tune(118.0, end="stops", seed=k)), ("too loud", lambda k: tune(118.0, loud=1.0, rise=0.0, seed=k)),
-                                         ("cut off", lambda k: tune(30.0, rise=10.0, seed=k))])
+@pytest.mark.parametrize("fault, make", [("cut off", lambda k: tune(30.0, rise=10.0, seed=k))])
 def test_a_bad_piece_is_made_once_again_then_the_library(film, fault, make):
     film.lyria.make = make; assert film.ready() is None
     assert len(film.lyria) == 2 and FID not in MM.LAID and len(spent()) == 2 and film.p["music"]["faults"][-1].startswith(fault)
     assert film.ready() is None and len(film.lyria) == 2      # and no third time
+
+
+@pytest.mark.parametrize("fault, make", [("cut off: it stops at full level", lambda k: tune(118.0, end="stops", seed=k)), ("too loud", lambda k: tune(118.0, loud=1.0, rise=0.0, seed=k))])
+def test_a_loud_piece_or_a_hard_stop_is_mended_by_code_and_bought_once(film, tmp_path, fault, make):
+    """K83 (1 Jan 2027, his item 1931: no petty second tries)."""
+    raw = tmp_path / "raw.mp3"; raw.write_bytes(make(1)); assert MM.listen(str(raw), 30.0) == fault      # as it comes from the maker
+    film.lyria.make = make; got = film.ready()
+    assert len(got) == 3 and len(film.lyria) == 3 and len(spent()) == 3 and FID in MM.LAID and not film.p["music"]["faults"]
+    assert [MM.listen(os.path.join(film.wd, x["file"]), 30.0) for x in got] == ["", "", ""]
 
 
 def test_a_voice_in_it_is_heard_by_the_films_own_ear(film):
@@ -136,10 +144,10 @@ def test_a_maker_that_fails_never_stops_the_film(film, monkeypatch):
     monkeypatch.setattr(SK, "call", boom); assert film.ready() is None and FID not in MM.LAID
 
 
-def test_the_same_piece_is_never_in_two_films(film):
+def test_a_piece_heard_in_an_earlier_film_is_a_note_and_buys_no_second_one(film, capsys):      # K83: an earlier piece of ours may serve a later film (musicmade._borrow does it on purpose)
     film.lyria.make = lambda k: tune(118.0, seed=1 + (k - 1) % 3)      # the maker gives the same three pieces again and again
     film.p["id"] = "K38ONE"; assert len(film.ready()) == 3
-    two = dict(film.p, id="K38TWO"); two.pop("music"); assert film.ready(two) is None and len(film.lyria) == 5 and "another film" in two["music"]["faults"][-1]
+    two = dict(film.p, id="K38TWO"); two.pop("music"); assert len(film.ready(two)) == 3 and len(film.lyria) == 6 and not two["music"]["faults"] and "another film's piece" in capsys.readouterr().out
 
 
 # ------------------------------------------------------------------ the mix and the money

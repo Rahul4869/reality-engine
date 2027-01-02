@@ -4,7 +4,7 @@
 from __future__ import annotations
 import calendar, hashlib, json, math, re, time
 import datetime as dt
-from whatifs.core import S, log, store, iso, now_utc, set_setting, scrub, parse_iso, booked_rate, row_usd
+from whatifs.core import S, log, store, iso, now_utc, set_setting, scrub, parse_iso, booked_rate, row_usd, cost_rows
 
 COVER_TTL_S = 600                     # tab Cost_Log is read at most once in this many seconds a process (forget() for tests; the family of open issue 214)
 SUMMARY_ITEM = "cost_lines_summary"      # costguard.reconcile's row; models.py writes another summary row (ai_per_video_summary) that holds no cost lines (V4's repair C23)
@@ -19,7 +19,7 @@ def forget(): _cache.clear()
 def _cost_rows():
     t = time.time(); c = _cache.get("rows")
     if c and t - c[0] < COVER_TTL_S: return c[1]
-    rows = store().rows("Cost_Log"); _cache["rows"] = (t, rows); return rows
+    rows = cost_rows(store().rows("Cost_Log")); _cache["rows"] = (t, rows); return rows      # READ3 11: a row written twice under one cid is counted once, by core's own rule
 
 def _f(v):
     try: return float(v or 0)

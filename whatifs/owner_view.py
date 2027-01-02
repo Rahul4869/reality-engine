@@ -1,7 +1,7 @@
 """The owner view: one evidence-labelled data layer for WhatsApp, the dashboard, the digests and the chat brain. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, statistics
-from whatifs.core import S, store, iso, now_utc, parse_iso
+from whatifs.core import S, cost_month, store, iso, now_utc, parse_iso
 
 DEMO_NOTE = "DEMO DATA - a preview of the design, not your channel's numbers"
 
@@ -62,6 +62,10 @@ def today(now=None):
                            "slot": e.get("slot_et"), "src": "Episodes"} for e in making[-3:]]
     out["released_today"] = [{"episode": e.get("episode_id"), "title": e.get("title"), "yt": e.get("yt_id"), "src": "Episodes"}
                              for e in eps if e.get("yt_id") and _date(e.get("slot_et")) == _date(iso(now))]
+    try:
+        from whatifs import newpainter as NP
+        if (npl := NP.dashboard_line()): out["new_painter"] = npl
+    except Exception: pass
     return out
 
 def numbers(limit=8):
@@ -236,7 +240,7 @@ def money():
         if cid:
             if cid in seen: continue
             seen.add(cid)
-        rm = G.month_key(r.get("ts", ""))
+        rm = cost_month(r.get("ts", ""))
         if not rm: unread += 1; continue
         if rm != month: continue
         v = rupees(plain_money(r["inr"])) if "inr" in r else None

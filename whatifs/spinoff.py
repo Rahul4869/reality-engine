@@ -2,6 +2,7 @@
 from __future__ import annotations
 import hashlib, json, os, re, subprocess
 from whatifs.core import S, log, store, iso, now_utc, FAKE, WORK, scrub, channel_name
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 def _assets(v):
     """The Episodes 'assets' cell as a dict, whether the store hands back a dict, JSON text or a Python-style dict string (audit fix)."""
@@ -101,15 +102,15 @@ def _say(text, who, path, ep):
     return SP._voice_line(who, text, "", path, ep)
 
 def _segment(src, start, dur, out, W, H):
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{start:.2f}", "-i", src, "-t", f"{dur:.2f}", "-vf", f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p",
-                    "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-ar", "48000", "-ac", "2", out], check=True, timeout=900)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{start:.2f}", "-i", src, "-t", f"{dur:.2f}", "-vf", TC.lead(src) + "," + f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p",
+                    "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-c:a", "aac", "-ar", "48000", "-ac", "2", out], check=True, timeout=900)
     return out
 
 def _card_clip(text, sub, wav, sec, out, W, H, wd, k):
     from whatifs import specials as SP
     png = SP._card_png(text, sub, os.path.join(wd, f"card{k}.png"), W, H)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-t", f"{sec:.2f}", "-i", png, "-i", wav, "-vf", "fps=30,format=yuv420p",
-                    "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-ar", "48000", "-ac", "2", "-shortest", out], check=True, timeout=300)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-t", f"{sec:.2f}", "-i", png, "-i", wav, "-vf", "fps=30," + TC.CODED,
+                    "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-c:a", "aac", "-ar", "48000", "-ac", "2", "-shortest", out], check=True, timeout=300)
     return out
 
 def _dur(p):
@@ -166,9 +167,11 @@ def run(force=False, publish=True):
         return {"ok": False, "why": f"G1 originality {share:.0%}"}
     lst = os.path.join(wd, "list.txt"); open(lst, "w").write("".join(f"file '{p}'\n" for p in parts))
     out = os.path.join(wd, f"{ep}.mp4")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", out], check=True, timeout=1800)
+    from whatifs import filefix as FIX
+    FIX.join(parts, out, lst, sound=True)      # K86: copied only with the very same headers
     from whatifs import shortab as AB
     AB.level(out)      # RULES 7: measured on the joined file, not on its parts
+    FIX.finish(out)
     desc = (f"{plan.get('theme', '')}\n\nThis countdown contains NEW scenes, a new verdict for every case and a jury vote.\n\nChapters:\n"
             + "\n".join(f"{int(a // 60):d}:{int(a % 60):02d} {lbl}" for a, lbl in [(0, 'Cold open')] + chapters)
             + "\n\nSource episodes: " + ", ".join(f"https://youtu.be/{c['yt_id']}" for c in cases))
@@ -304,9 +307,9 @@ def write_month(cases, texts, words, ep):
 
 def _comment(src, start, sec, wav, out, W, H):
     """v12 F301: `sec` seconds of a film from `start` under a NEW comment - the film's own sound ducked by COMPILATION_DUCK_DB and mixed with the voice file; same pictures chain and codecs as `_segment`. The comment's own words then hold the film's sound under them to VOICE_OVER_DB (whatifs/voiceheard.py)."""
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{start:.2f}", "-i", src, "-i", wav, "-t", f"{sec:.2f}", "-vf", f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p",
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{start:.2f}", "-i", src, "-i", wav, "-t", f"{sec:.2f}", "-vf", TC.lead(src) + "," + f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p",
                     "-filter_complex", f"[0:a]volume={S('COMPILATION_DUCK_DB')}dB[o];[o][1:a]amix=inputs=2:duration=first:normalize=0[a]", "-map", "0:v", "-map", "[a]",
-                    "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-ar", "48000", "-ac", "2", out], check=True, timeout=900)
+                    "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-c:a", "aac", "-ar", "48000", "-ac", "2", out], check=True, timeout=900)
     try:
         from whatifs import voiceheard as VH
         VH.duck_media(out, wav)
@@ -401,9 +404,11 @@ def compile_month(force=False, publish=True):
         cut(_comment(srcs[i], lengths[i] - a, a, wavs[i][1], os.path.join(wd, f"p_a{i}.mp4"), W, H), i, "comment", secs[i][1] > 0.3)
     lst = os.path.join(wd, "list.txt"); open(lst, "w").write("".join(f"file '{p}'\n" for p in files))
     out = os.path.join(wd, f"{ep}.mp4")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", out], check=True, timeout=1800)
+    from whatifs import filefix as FIX
+    FIX.join(files, out, lst, sound=True)
     from whatifs import shortab as AB
     AB.level(out)      # RULES 7: measured on the joined file, not on its parts
+    FIX.finish(out)
     ctx = {"parts": parts, "file_s": _dur(out)}
     ctx["words"] = judged                                                       # v12 F301-b: the check `compilation_words` reads what the judges said
     res = CON.run("compilation", ctx, ep)

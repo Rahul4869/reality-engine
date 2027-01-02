@@ -1,5 +1,5 @@
 """Repair bot: on a crashed job, sends the traceback and the failing file to the model, checks the fixed file with Plan Guard and the offline rehearsal, and opens a pull request. See docs/CURRENT/SYSTEM.md."""
-import os, re, sys, subprocess, json, time
+import html, os, re, sys, subprocess, json, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from whatifs import prompts as P
 from whatifs import machine_time as MT          # PR10 R5 (M3): outside the room check's try
@@ -48,6 +48,7 @@ PROTECTED = ("whatifs/qc.py", "whatifs/reachhelps.py", "whatifs/storyclear.py", 
              "whatifs/telling.py", "whatifs/flowplan.py",
              # 1 Jan 2027, found by the wide run: each of today's files that asks, buys, prices or judges (test_job63_repairs computes it from PAYS): the repairer never lets one of them go live by itself
              "whatifs/beforevoice.py", "whatifs/coverquiet.py", "whatifs/falbill.py", "whatifs/filmteaser.py", "whatifs/handfilm.py", "whatifs/nextpaper.py", "whatifs/ownmove.py", "whatifs/scenemend.py", "whatifs/shotjump.py", "whatifs/voiceear.py", "whatifs/wholemove.py", "whatifs/whowatches.py", "whatifs/worse.py",
+             "whatifs/filefix.py", "whatifs/newpainter.py",      # the last update: the one reads the finished file's judge, the other asks and prices a new painter
              "whatifs/flagged.py",      # a passage the voice would not say: it asks the writer for other words
              "whatifs/finish.py",      # the finishing look: it runs on the paid machines beside the drawing (test_job63_repairs computes it from PAYS)
              "whatifs/stage/actions.js", "whatifs/stage/face.js", "whatifs/stage/figure.js", "whatifs/stage/figure_batch.js", "whatifs/stage/figure_hair.js", "whatifs/stage/film.js",
@@ -260,6 +261,7 @@ def main_failed(why, key=""):
     The words name the job, the reason and the page a coding assistant can read. Never raises."""
     try:
         from whatifs import core, notify as NT
+        why = html.escape(core.scrub(why), quote=False)      # it can carry the builder's own last words (claude-build.yml, step why)
         run = os.environ.get("RUN_ID", ""); key = f"repair_failed|{key or run}"; repo = os.environ.get("GH_REPO", "")
         old = [core.parse_iso(r.get("created")) for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key") or "") == key]
         if any(t and (core.now_utc() - t).total_seconds() < 7 * 86400 for t in old): return

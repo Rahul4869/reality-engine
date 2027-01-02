@@ -71,11 +71,11 @@ def test_the_quicker_move_measure_says_what_the_real_one_says_of_a_grey_stand_in
 
 
 def _lived(play, days):
-    if "1" not in (os.environ.get("LIVESIM_SHORT"), os.environ.get("WI_NO_SKIPS")): pytest.skip("the fourteen days alone take about twenty minutes: LIVESIM_SHORT=1 runs them; the strict run always does")
+    if "1" not in (os.environ.get("LIVESIM_SHORT"), os.environ.get("WI_NO_SKIPS")): pytest.skip("the seven days alone take about forty minutes: LIVESIM_SHORT=1 runs them; the strict run always does")
     if not hasattr(os, "fork"): pytest.skip("each job of the play is a process of its own (os.fork): Linux only")
     if not shutil.which("ffmpeg"): pytest.skip("the play's films and voices need ffmpeg")
-    d = pathlib.Path(tempfile.mkdtemp(prefix="alone60_test_")); env = {k: v for k, v in os.environ.items() if not k.startswith(("WI_", "GH_", "GITHUB_"))}
-    r = subprocess.run([sys.executable, os.path.join("tools", "alone60.py"), play, str(d), str(days)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=3600)
+    d = pathlib.Path(tempfile.mkdtemp(prefix="alone60_test_")); env = {k: v for k, v in os.environ.items() if not k.startswith(("WI_", "GH_", "GITHUB_"))}; env.setdefault("ALONE_CELLS", "PROGRAM_UPLOADS_ON=TRUE")      # 2 Jan 2027: as it ships a person puts every film up (tests/test_minimum_2jan.py); this play asks what the program does alone once it may upload
+    r = subprocess.run([sys.executable, os.path.join("tools", "alone60.py"), play, str(d), str(days)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=5400)
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
     out = json.loads((d / "alone.json").read_text(encoding="ascii"))
     with open(d / "world.pkl", "rb") as f: w = pickle.load(f)
@@ -83,11 +83,11 @@ def _lived(play, days):
 
 
 @pytest.fixture(scope="module")
-def fortnight(): return _lived("short", 14)
+def week(): return _lived("short", 7)      # 1 Jan 2027: a film a day is begun now, and fourteen days of it took over an hour; its films go public from the fourth day on
 
 
-def test_fourteen_days_alone_make_painted_films_public_by_themselves(fortnight):
-    out, w = fortnight
+def test_seven_days_alone_make_painted_films_public_by_themselves(week):
+    out, w = week
     assert out["long_public"] >= 2, out["long_public"]      # begun, finished, checked and public with nobody there
     assert not [b for b in w["breaks"].values() if b["kind"] in ("double", "judge")], "never two uploads of one film, never public without its check"
     assert out["cost_rows_same_id"] == 0

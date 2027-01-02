@@ -156,7 +156,7 @@ def test_order_states_the_opposite_lights_that_make_the_hero_stand_out():
     from whatifs import loudcover as LC
     idea = {"situation": "a move", "hero": "calm", "others": "a crowd in awe", "place": "a quay", "word": "", "from_line": 0}
     text = LC.order(idea, {"title": "T", "paper": {"people": [{"name": "hero", "looks": "a red coat"}]}})
-    for must in ("a loud neon glow", "along every edge", "deep COLOURED background, never black", "Opposite feelings"): assert must in text, must
+    for must in ("strong painted light", "along every edge", "a muted background with one warm accent, never black", "Opposite feelings"): assert must in text, must
 
 
 def _boxed_picture(path, bg, fg):
@@ -214,7 +214,7 @@ def test_opposite_colour_repeat_asks_once_only_with_room(tmp_path, monkeypatch):
             "word": "", "in_the_air": ["a", "b", "c", "d"], "from_line": 0, "box": [0.1, 0.1, 0.5, 0.85]}
     script = {"title": "T", "lines": [], "paper": {"people": [{"name": "hero", "looks": "a red coat"}]}}
 
-    def buy(kind, text, ep, path, refs=None):
+    def buy(kind, text, ep, path, refs=None, model=None):
         orders.append(text)
         bg = (240, 130, 20) if "the background must be the opposite colour:" in text else (30, 90, 210)
         _boxed_picture(path, bg, (40, 100, 220))

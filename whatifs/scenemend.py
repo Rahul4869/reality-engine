@@ -156,7 +156,8 @@ def other_view(lid, script, voice, p, src, wd, seconds, silent):
 
 def fitted(silent, skip, seconds, out):
     """The picture from its second `skip` on, `seconds` long: its last frame is held where it ends sooner."""
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{max(0.0, skip):.3f}", "-i", silent, "-vf", f"tpad=stop_mode=clone:stop_duration={SEEK_S + AFTER_S + 1:.2f}", "-t", f"{seconds:.3f}", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], check=True, timeout=600)
+    from whatifs import truecolour as TC      # job 117 lesson 7
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{max(0.0, skip):.3f}", "-i", silent, "-vf", TC.lead(silent) + "," + f"tpad=stop_mode=clone:stop_duration={SEEK_S + AFTER_S + 1:.2f}", "-t", f"{seconds:.3f}", "-an", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], check=True, timeout=600)
     return out
 
 def again(rec, why, ev=None):
@@ -176,7 +177,9 @@ def again(rec, why, ev=None):
         spots = where(silent, secs(voice, p), " ".join(map(str, ev.get("said") or [])) if "look_ok" in noes else "", ep, lambda inr: CF._had(lid) + inr <= SC._film_stop(lid) + 1e-9)
         if spots and other_view(lid, script, voice, q, src, wd, spots, silent): did.append("another view where its picture was not clean")
         elif "look_ok" in noes: return nothing("nobody could say where its picture is not clean" if not spots else "no other view can stand in for the one that is not clean")
-    if "captions_ok" in noes: q["anew"] = True; did.append("its captions written anew")
+    if "captions_ok" in noes:
+        from whatifs import firsttry as FIRST
+        FIRST.learn("captions", "captions", ep); q["anew"] = True; did.append("its captions written anew")      # K83: the next Short writes them so at once
     if "ends_clean" in noes: q = clean_end(script, voice, q, os.path.join(src, "voice.wav")); did.append("its end on its last whole word")
     opens = ev.get("opening") or []
     if len(opens) >= 2 and max(opens) <= 0 and (sooner := later(script, voice, q)): q = sooner; did.append("its beginning on a stronger line")
@@ -186,7 +189,7 @@ def again(rec, why, ev=None):
     if bad or lost or SC._shape(out) != f"{SC.SIZE[0]},{SC.SIZE[1]}": return nothing(f"the mended file is not whole ({bad or ('lines ' + str(lost) + ' are not heard' if lost else 'not upright')})")
     new = {k: x for k, x in SH._keep_master(ep, out, None, now_utc()).items() if k in ("file", "sha")}
     if "file" not in new: return nothing("Drive took no copy of the mended file")
-    RMK.note(ep, "; ".join(did)); SH._put({"id": ep, "sec": round(secs(voice, q) + FT.extra(q), 2), "script": text, "line_map": SC._line_map(said), **new}); STR._card_shows(ep, rec.get("file"), new["file"])
+    RMK.note(ep, "; ".join(did)); SH._put({"id": ep, "sec": round(secs(voice, q) + FT.extra(q), 2), "script": text, "line_map": SC._line_map(said), "turns": FT.turns_again(rec.get("turns"), q), **new}); STR._card_shows(ep, rec.get("file"), new["file"])
     log(f"Short {ep}: {'; '.join(did)}; the film judge looks once more", "INFO", ep)
     return out
 
@@ -201,7 +204,7 @@ def tidy(now=None):
             st = SC._state(str(r.get("id"))); went = False
             for x in st["made"]:
                 if not isinstance(x.get("kept"), dict): continue
-                spoken = any(v.get("status") in ("pass", "fail") for v in DOOR._rows(x["ep"], DOOR.VERDICT)); at = parse_iso(x.get("at"))
+                spoken = any(v.get("status") in ("pass", "fail", DOOR.COVERED) for v in DOOR._rows(x["ep"], DOOR.VERDICT)); at = parse_iso(x.get("at"))
                 if spoken or at and (now - at).days >= KEPT_D: SF.clean(x["ep"]); x.pop("kept"); gone += 1; went = True
             if went: SC._keep(str(r.get("id")), st, now)
         except Exception as x: log(f"scene Shorts: a kept picture was not cleared away ({type(x).__name__}: {scrub(x)[:100]})", "WARN")

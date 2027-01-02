@@ -1,5 +1,7 @@
 """The ready film of tools/livesim.py: where the pipeline cuts, zooms and measures a film with ffmpeg, a small finished file stands in its place, with the cuts of the Short's own plan as its record. See docs/CURRENT/SYSTEM.md."""
 import hashlib, os, re, shutil, struct, subprocess, sys
+try: from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
+except ImportError: TC = type("Older", (), {"TAGS": []})      # a life on an older ref: its code has no such part, its files said nothing
 
 # Kinder than the real render in one thing, said in the report: every planned cut is seen by the cut counter, nothing is ever dark, silent or torn. What stays real: every purchase before it (voice,
 # pictures, clips, sounds), the looks at the pictures, the plan's own pace against the judge's gates, the cover, frame 1's light, the file's shape, length and hash.
@@ -10,7 +12,7 @@ def standing(kit, sec):
     sec = max(3, int(round(sec))); p = os.path.join(kit.d, f"film_{sec}.mp4")
     if not os.path.isfile(p):
         t = p + f".{os.getpid()}.mp4"
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=1", "-f", "lavfi", "-i", "sine=f=220:r=44100", "-t", str(sec), "-r", "30", "-c:v", "libx264", "-preset", "ultrafast",
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=1", "-f", "lavfi", "-i", "sine=f=220:r=44100", "-t", str(sec), "-r", "30", "-c:v", "libx264", *TC.TAGS, "-preset", "ultrafast",
                         "-crf", "40", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "32k", t], check=True)
         os.replace(t, p)
     return p

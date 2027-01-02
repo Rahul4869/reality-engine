@@ -153,7 +153,8 @@ def test_the_job_of_a_resting_film_uses_its_last_minutes_for_the_line(quick, mon
     left[0] = 60.0; CF.run(NOW); assert step("P0") == "directed"
     monkeypatch.setattr(CF, "due", lambda *a: ""); paper("P1"); assert SF.due(NOW) != "line"      # SC1 is due at once
 
-def test_it_has_a_job_of_its_own_after_everything_else(quick, monkeypatch):
+def test_it_has_a_job_of_its_own_after_everything_else(quick, setting, monkeypatch):
+    setting("COMIC_OPEN_MOST", "1")      # with two in the making a directed film of the line is begun beside the resting one
     from whatifs import makingof as MK, scenecut as SC
     paper("SC1", "scenes", begun=core.iso(NOW - H), after=core.iso(NOW + 5 * H)); paper("P0"); monkeypatch.setattr(MK, "due", lambda now: False); short = [True]; monkeypatch.setattr(SC, "due", lambda now: short[0]); monkeypatch.setattr(SC, "hurried", lambda now: False)
     assert SF.due(NOW) == "scene"; short[0] = False; assert SF.due(NOW) == "line" and SF.run(NOW)["did"] == "line" and step("P0") == "directed" and SF.due(NOW) == ""

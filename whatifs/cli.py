@@ -14,6 +14,7 @@ def _on_stop(signum, frame):
     try:
         from whatifs.core import flush_costs
         flush_costs(); flush_log()
+        from whatifs import publish as PUB; PUB.round_end()      # K77: what the stopped round had no time to look at comes first in the next (never raises)
     finally:
         os._exit(143)
 
@@ -244,9 +245,10 @@ def main():
             if QD.light():
                 from whatifs.manage import light_pass
                 tick = lambda: light_pass()
+            from whatifs import publish as _PUB; _PUB.round_start()     # one round: one look at YouTube for up to 50 videos, and its own clock
             _NT.DEFER[0] = True                                         # finish-7dec 11: a card the tick writes is published once, when it returns - never once a card
             try: a = tick(); _NT.show()
-            finally: _NT.DEFER[0] = False; log("sheet calls: " + json.dumps(_core.sheet_calls()))      # RULING_B10D D4 (B-SF 2): the tick's own count goes to the Run_Log, where firstrun reads it - on every way out of tick
+            finally: _PUB.round_end(); _NT.DEFER[0] = False; log("sheet calls: " + json.dumps(_core.sheet_calls()))      # RULING_B10D D4 (B-SF 2): the tick's own count goes to the Run_Log, where firstrun reads it - on every way out of tick
             print("ACTION", json.dumps(a)); _NT.third_road(); _NT.test_bell()            # C1: an alarm that reached him on no road goes to GitHub, one that is healthy again is marked settled there
             try:                                                        # PR10: how many inputs of his the Worker keeps - the owner_inbox job is skipped only on a counted 0
                 from whatifs import dash as _dash; inbox = _dash.kept()
@@ -424,6 +426,8 @@ def main():
             from whatifs.builds import build_ready; print(build_ready(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else "", sys.argv[5] if len(sys.argv) > 5 else "", minutes=sys.argv[6] if len(sys.argv) > 6 else "", stopped=sys.argv[7] if len(sys.argv) > 7 else ""))
         elif cmd == "check_road":                                        # M11: claude-build.yml - may the whole suite be asked for on a private repository?
             from whatifs.machine_time import suite_full; print("road=full" if suite_full() else "road=bitten")
+        elif cmd == "build_paid":                                        # claude-build.yml, every run whose builder told its cost -> its cost row takes the true price
+            from whatifs.builds import build_paid; print(build_paid(*(sys.argv[2:5])))
         elif cmd == "build_used":                                        # v12 V4c step 17: claude-build.yml, a run that opened no pull request -> its minutes on the ticket's ledger
             from whatifs.org.execute import build_used; print(build_used(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "", sys.argv[4] if len(sys.argv) > 4 else ""))
         elif cmd == "salvo":                                             # v12 V4b (step 3a): arm the launch flagship (a pack step; data, no lever)

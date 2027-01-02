@@ -38,7 +38,7 @@ def w(monkeypatch, tmp_path, setting):
     monkeypatch.setattr(MT, "repo_public", lambda: W.public); monkeypatch.setattr(MT, "held", lambda *a, **k: W.sent.append(("held", a[0])))
     for n, v in (("script.json", {"rows": ROWS, "drawer": "stage"}), ("voice.json", {"clock": CLOCK, "seconds": 6.0})): (tmp_path / n).write_text(json.dumps(v)); store(None, n[:-5], str(tmp_path), [n])
     from whatifs import comicfilm as CF
-    W.p = {"id": "SC1", "step": "scenes"}; monkeypatch.setattr(CF, "current", lambda: W.p)
+    W.p = {"id": "SC1", "step": "scenes"}; monkeypatch.setattr(CF, "current", lambda: W.p); monkeypatch.setattr(CF, "open_films", lambda: [y for y in [W.p] if y])
     for k, v in KEYS.items(): monkeypatch.setenv(k, v)
     monkeypatch.setattr(FM, "_py", lambda: sys.executable); real = FM._env
     monkeypatch.setattr(FM, "_env", lambda: dict({k: v for k, v in os.environ.items() if k in ("SYSTEMROOT", "TEMP", "TMP")}, **real(), PYTHONPATH=FAKES, FAKE_MODAL=json.dumps(W.cfg), FAKE_MODAL_LOG=W.log))

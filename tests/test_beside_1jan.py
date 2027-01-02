@@ -56,10 +56,10 @@ def test_a_blind_look_is_written_down(tmp_path, monkeypatch, setting):      # a 
     assert not bought and script["painted"]["early"]["unjudged_people"] == 3
 
 
-def test_a_borrowed_painting_and_a_nose_go_to_the_head_of_the_list_and_never_more_than_one_sheet_more(tmp_path, monkeypatch, setting):
+def test_a_borrowed_painting_goes_to_the_head_of_the_list_a_nose_is_a_note_and_never_more_than_one_sheet_more(tmp_path, monkeypatch, setting):
     eye = Sees(weak=[1, 2, 3, 6, 7, 8], better="B"); p, script, v, wd, bought = film(tmp_path, monkeypatch, setting, eye, MG.MANY); painted = script["painted"]
     s = painted["shots"][3]; s["flow"]["lent"] = 3; s["flow"]["closer"] = [.5, .4, 1.3]; s["layers"] = copy.deepcopy(painted["shots"][2]["layers"]); next(f for sh in painted["sheets"] for f in sh["fields"] if f["name"] == FP.field(5))["nose"] = True
-    EL.step(p, script, v, wd); assert p["early"]["weak"][0]["n"] == 4 and [x["fact"] for x in p["early"]["weak"][:2]] == ["lent", "nose"] and len(p["early"]["weak"]) == 8 and len(bought) == 2
+    EL.step(p, script, v, wd); assert p["early"]["weak"][0]["n"] == 4 and [x.get("fact") for x in p["early"]["weak"]] == ["lent"] + [None] * 6 and 5 not in [x["n"] for x in p["early"]["weak"]] and len(bought) == 2      # K83: a head with a nose buys no second painting
     assert painted["shots"][3]["layers"][0]["place"].startswith("early_") and not {"lent", "closer"} & set(painted["shots"][3]["flow"]) and EL.AGAIN_MOST == 4 * (-(-EL.WEAK_MOST // 4) + 1)
 
 

@@ -416,7 +416,7 @@ def _usd(kind, text, j):
     return None                                 # H3 Turbo and Omni: their pages show no billed figure
 
 
-def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stability=None):
+def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stability=None, model=None):
     """ONE paid call of `kind` -> {"state": "paid" | "unsettled" | "failed", "usd", "data", "extra", "model", "why"}.
     start and each of refs = (bytes, mime); seed = the seed of a seeded kind (None = SEED), so a second try is another take; stability = how steady an ElevenLabs take is spoken (None = the table's 0.5). failed = nothing billed (usd 0); unsettled = it may be billed (usd = the bound); paid = the file is
     in data (png / mp4 / wav as the table says) and usd is the settle rule's. Never raises for a provider or network fault; never books."""
@@ -425,7 +425,13 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stab
     why = _refused(kind, text, start, refs, voice, seed) or (unsteady(kind, stability) if stability is not None else "")
     if why: return _out(kind, "failed", why)
     k = KINDS[kind]
-    mid = NEXT.get(k["model"], k["model"])
+    mid = NEXT.get(model or k["model"], model or k["model"])      # K89C: a name a film keeps gives way when the seller ended it
+    if model is None and kind.startswith("pic_"):
+        try:
+            from whatifs import newpainter as NP
+            mid = NP.active_model(mid, kind=kind)
+        except Exception:
+            pass
     if kind == "voice_google":
         try: mid = _voice_model(http or requests)
         except Exception: mid = None
@@ -434,7 +440,7 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stab
     except Exception as e: return _out(kind, "failed", "the request could not be built (%s)" % type(e).__name__, model=mid)
     if stability is not None: body["stability"] = stability
     try:
-        state, j, why = _fal(k["model"], body, http or requests, *([UNKEPT] if kind in NEXT_MAKERS else [])) if k["provider"] == "fal" else _gem(body, http or requests)
+        state, j, why = _fal(mid, body, http or requests, *([UNKEPT] if kind in NEXT_MAKERS else [])) if k["provider"] == "fal" else _gem(body, http or requests)
         if state != "paid": return _out(kind, state, why, model=mid)
         sent = [p[0] for p in ([start] if start is not None else []) + list(refs)]
         if k["provider"] == "fal":
@@ -451,6 +457,14 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stab
         if not raw: return _out(kind, "unsettled", "the answer holds no file that could be fetched", model=mid)
         data = _png(raw) if k["ext"] == "png" else _wav(raw, 48000 if kind == "music_1min" else 24000) if k["ext"] == "wav" else raw
         extra = {"timestamps": j.get("timestamps") or next((d["timestamps"] for d in dicts(j) if d.get("timestamps")), None)} if kind in RATE else None
-        return _out(kind, "paid", "", None if mid in NEXT.values() else _usd(kind, text, j), data, extra, model=mid)
+        if mid != k["model"] and kind != "voice_google" or mid in NEXT.values():      # the Google voice names a role, never a model: its own rates stand (_usd)
+            known_u = None
+            try:
+                from whatifs import newpainter as NP
+                known_u = NP.known_price(mid)
+            except Exception:
+                pass
+            return _out(kind, "paid", "", known_u, data, extra, model=mid)
+        return _out(kind, "paid", "", _usd(kind, text, j), data, extra, model=mid)
     except Exception as e:
         return _out(kind, "unsettled", "an error after the request (%s)" % type(e).__name__, model=mid)

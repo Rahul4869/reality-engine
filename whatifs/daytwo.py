@@ -439,6 +439,9 @@ def _apply(fid, vid, title="", cover=""):
         log(f"daytwo {fid}: its {'title' if title else 'cover'} was not changed ({scrub(e)[:120]})", "WARN", fid); return False
 
 
+TITLE_MISSES = 3      # READ3: so often YouTube may not take a title for a passing fault of its own before the next one is tried in its place (its refusal of the words themselves: at once)
+
+
 def _not_taken(vid, title):
     """Does YouTube itself say that this public film does not carry the title? What cannot be read says nothing: the title may have been taken before the answer was lost."""
     from whatifs import publish as PUB
@@ -472,7 +475,9 @@ def _change(fid, vid, row_s, cc, rec, what, door, nums, days, now):
         PUB.TITLE_ANSWER["no"] = False
         if not _apply(fid, vid, title=new):
             log(f"daytwo {fid}: its new title was refused, everything stays as it was", "WARN", fid)
-            if PUB.TITLE_ANSWER["no"] or _not_taken(vid, new): rec = {k: v for k, v in rec.items() if k != "doing"}; rec["refused"] = [*(rec.get("refused") or ()), new]; _save(fid, rec, now)      # the next read tries the next title, not this one for ever
+            missed = dict(rec.get("missed") or {}); missed[new] = int(missed.get(new) or 0) + (0 if PUB.TITLE_ANSWER["no"] else int(_not_taken(vid, new)))      # READ3: a passing fault of YouTube's burns no good title
+            if PUB.TITLE_ANSWER["no"] or missed[new] >= TITLE_MISSES: rec = {k: v for k, v in rec.items() if k not in ("doing", "missed")}; rec["refused"] = [*(rec.get("refused") or ()), new]; _save(fid, rec, now)      # the next read tries the next title, not this one for ever
+            elif missed[new]: rec = dict(rec, missed=missed); _save(fid, rec, now)
             return None, rec
         store().update("Specials", "id", fid, {"title": new}); ch.update(new_title=new, title_source=src)
     else:
@@ -486,6 +491,28 @@ def _change(fid, vid, row_s, cc, rec, what, door, nums, days, now):
     except Exception as e: log(f"daytwo {fid}: the thumbnail rule was not told ({scrub(e)[:100]})", "WARN", fid)
     log(f"daytwo {fid}: door {door}, only its {what} was changed", "INFO", fid)
     return ch, {k: v for k, v in rec.items() if k not in ("wrote", "doing")}
+
+
+def _settle_doing(fid, vid, rec, pub, now):
+    """Job 124 (7): a title YouTube was asked for before a job died (rec "doing"). YouTube shows it = the Sheet gets it and the change is on record, settled (never judged, never put back);
+    YouTube shows the old one in public = the old one stands; YouTube cannot say = asked again at the next read. Called only once the step itself no longer runs (a younger film: K69 1). (rec, settled)."""
+    from whatifs import publish as PUB
+    was = rec.get("doing") or {}; new, old = str(was.get("new_title") or "").strip(), str(was.get("old_title") or "").strip()
+    rest = {k: v for k, v in rec.items() if k != "doing"}
+    if not new: _save(fid, rest, now); return rest, True
+    try: got = PUB.yt_read(vid) or {}
+    except Exception: return rec, False
+    live = " ".join(str(got.get("title") or "").split()).lower()
+    if not live: return rec, False
+    if live in {new.lower(), " ".join(PUB.clean_meta(new, "", [])[0].split()).lower()}:
+        store().update("Specials", "id", fid, {"title": new})
+        ch = {"at": iso(now), "door": "a", "what": "title", "old_title": old, "new_title": new, "title_source": str(was.get("src") or ""), "numbers": {}, "days": 0,
+              "result": {"at": iso(now), "verdict": "settled", "why": "YouTube had taken it before its job died: it stays, never judged"}}
+        rec = dict(rest, vid=vid, pub=iso(pub), **({"second": {"change": ch, "result": ch["result"]}} if rest.get("change") else {"change": ch, "read_at": rest.get("read_at") or iso(now), "result": ch["result"]}))
+        log(f"daytwo {fid}: the title YouTube took before its job died is now on the Sheet", "INFO", fid)
+    elif _not_taken(vid, new): rec = rest      # the old title stands
+    else: return rec, False                    # YouTube cannot say: asked again at the next read
+    _save(fid, rec, now); return rec, True
 
 
 def _put_back(fid, vid, ch):
@@ -661,6 +688,9 @@ def read(now=None):
         rec = existing.get(fid) or {}
         age_h = (now - pub).total_seconds() / 3600.0
         try:
+            if rec.get("doing") and age_h > (SECOND_LAST_D * 24.0 if rec.get("change") else WINDOW_MAX_H):      # job 124 (7): a title change a job left unfinished is settled once its step no longer runs, whatever the film's age
+                rec, settled = _settle_doing(fid, vid, rec, pub, now)
+                if settled: done.append((fid, "settled")); continue
             cc = CK.row(fid)
             if rec.get("change") or _cover_used(cc):
                 if age_h > SECOND_LAST_D * 24.0: continue

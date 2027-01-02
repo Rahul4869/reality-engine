@@ -85,7 +85,7 @@ def _wish_row(w, now=None):
     if not text: return {}
     out = {"wish": text}; fc = w.get("from_comment") if isinstance(w, dict) else None
     if isinstance(fc, dict) and str(fc.get("said") or "").strip():
-        out["from_comment"] = {"said": " ".join(str(fc.get("said") or "").split())[:160], "by": " ".join(str(fc.get("by") or "").split())[:60]}
+        out["from_comment"] = {"said": " ".join(str(fc.get("said") or "").split())[:160], "by": " ".join(str(fc.get("by") or "").split())[:60], **({"likes": n} if (n := _likes(fc)) else {})}
         if w.get("source") in ("comment", "owner"): out["source"] = w["source"]
         if w.get("state") in ("waiting", "taken"): out["state"] = w["state"]
     if isinstance(w, dict) and w.get("own_reel"): out["own_reel"] = True      # out of a Reel of ours that took off (breakout.hand_reels)
@@ -131,28 +131,57 @@ def wish_from_caption(text):
     return t
 
 
+HANDLE_MOST = 24      # Job 116: the longest handle a film names
+HANDLE = re.compile(r"[A-Za-z0-9._-]{1,%d}" % HANDLE_MOST)
+
+
+def viewer_name(by):
+    """Job 116: the viewer's public handle as a film may name it (capitals, no "@"): at most HANDLE_MOST letters, digits, dot, dash and underscore, with a letter in it, no run of five digits, nothing
+    community.unfit, unfit_name, BAD or LINK finds and nothing the PII check finds. "" = doubtful: the film says A VIEWER'S IDEA."""
+    from whatifs import community as COM
+    from whatifs.insights import PII
+    w = str(by or "").strip(); w = w[1:] if w.startswith("@") else w
+    if not HANDLE.fullmatch(w) or not re.search(r"[A-Za-z]", w) or re.search(r"\d{5}", w) or COM.unfit(w) or COM.unfit_name(w) or any(x.search(w) for x in (COM.BAD, COM.LINK, PII)): return ""
+    return w.upper()
+
+
+def idea_line(by, came=True):
+    """Job 116: the end card's and the description's words for a film made from a viewer's comment (came): "THIS ONE WAS <NAME>'S IDEA." and "What is yours?"; "" = it came from none."""
+    if not came: return ""
+    name = viewer_name(by)
+    return f"THIS ONE WAS {name + chr(39) + 'S' if name else 'A VIEWER' + chr(39) + 'S'} IDEA.\nWhat is yours?"
+
+
+def _likes(c):
+    """How many viewers liked this comment (0 = none, or not known)."""
+    try: return max(0, int(c.get("likes") or 0))
+    except (TypeError, ValueError): return 0
+
+
 def waiting_comment_wishes():
     """The viewer-comment wishes still waiting (at most COMMENT_WISHES_MAX)."""
     return [d for _r, d in newest(WISH) if isinstance(d.get("from_comment"), dict) and d.get("state") != "taken"][:COMMENT_WISHES_MAX]
 
 
 def file_comment_wishes(comments, now=None, film=""):
-    """Keep viewers' own what-if comments as up to COMMENT_WISHES_MAX waiting WISH rows with from_comment {said, by}; the store keeps the last COMMENT_WISHES_KEEP of them."""
+    """Keep viewers' own what-if comments as up to COMMENT_WISHES_MAX waiting WISH rows with from_comment {said, by}; the store keeps the last COMMENT_WISHES_KEEP of them.
+    K47: the most liked are kept first, and a waiting wish whose likes grew says so (round_wishes takes the most liked)."""
     from whatifs import setplan as SPL
     from whatifs.core import iso, now_utc, store
     now = now or now_utc(); room = COMMENT_WISHES_MAX - len(waiting_comment_wishes()); got = 0
     rows = [(r, d) for r, d in newest(WISH)]
-    have = {str(r.get("id") or "") for r, _d in rows}
+    have = {str(r.get("id") or "") for r, _d in rows}; kept = {str(r.get("id") or ""): d for r, d in rows if isinstance(d.get("from_comment"), dict) and d.get("state") != "taken"}
     old = [(r, d) for r, d in rows if isinstance(d.get("from_comment"), dict)]
-    for c in comments or []:
-        if room <= 0 or not isinstance(c, dict) or c.get("mine"): continue
+    for c in sorted((c for c in comments or [] if isinstance(c, dict) and not c.get("mine")), key=lambda c: -_likes(c)):
         text = " ".join(str(c.get("text") or "").split()); w = wish_from_comment(text)
         if not w: continue
         by = " ".join(str(c.get("author") or "").split())[:60]
         if not by: continue
         key = _id("CW", w)
-        if key in have: continue
-        d = {"wish": w, "from_comment": {"said": text[:160], "by": by[:60]}, "source": "comment", "state": "waiting"}
+        if (d := kept.get(key)) and _likes(c) > _likes(d["from_comment"]):
+            d["from_comment"]["likes"] = _likes(c); store().update_where("Stories", {"kind": WISH, "id": key}, {"json": json.dumps(d)})
+        if key in have or room <= 0: continue
+        d = {"wish": w, "from_comment": {"said": text[:160], "by": by[:60], **({"likes": n} if (n := _likes(c)) else {})}, "source": "comment", "state": "waiting"}
         if len(old) >= COMMENT_WISHES_KEEP:
             oldr, oldd = old[-1]
             oldid = str(oldr.get("id") or "")
@@ -214,7 +243,7 @@ OWN_WISHES = ("to get one lost day back", "to know what people really think", "t
 
 
 def round_wishes(found, now):
-    """The wishes of one round: viewers' newest first (at most two of the three open places), then proven hits (at least one when one exists), then other wishes; every empty place our own."""
+    """The wishes of one round: viewers' most liked first, then the newest (at most two of the three open places), then proven hits (at least one when one exists), then other wishes; every empty place our own."""
     from whatifs import storyshort as SS
     held = _ours()[1]; free = lambda t: all(SS._share(t, x) < ALIKE for x in held)      # a wish screen() would refuse today takes none of the places
     seen, ws = {}, []
@@ -226,7 +255,7 @@ def round_wishes(found, now):
             continue
         seen[t] = d; ws.append(d)
     slots = FROM_WISHES - 1
-    viewers = [d for d in ws if isinstance(d.get("from_comment"), dict) and d.get("state") != "taken"][:min(2, slots)]
+    viewers = sorted((d for d in ws if isinstance(d.get("from_comment"), dict) and d.get("state") != "taken"), key=lambda d: -_likes(d["from_comment"]))[:min(2, slots)]
     rest = [d for d in ws if not isinstance(d.get("from_comment"), dict)]
     hits = [d for d in rest if d.get("hit")]
     others = [d for d in rest if not d.get("hit")]
@@ -401,6 +430,7 @@ def named(d):
         n = str(k).strip().lower().replace(" ", "_"); out.setdefault(MISNAMED.get(n, n), v)
     return out
 
+CLOSED_BY_CODE = ("engine", "palette", "opening", "ending")
 FIELD_FAULT = re.compile(r"(says no |empty$|does not begin|form '|world '|new_world |(engine|palette|opening|ending) ')")      # screen's reasons a field can mend
 
 
@@ -441,13 +471,20 @@ def mended(got, why, ask, episode=None):
         if t not in failed: continue
         failed.remove(t)
         if lack := _lacking(d, ok): rows.append((d, lack))
-    if not rows: return []
+    done, asked = [], []
+    for d, lack in rows:      # K83: a closed word is put in by code, a title's form is never asked for again
+        fill = {k: ok[k][int(hashlib.sha256(f"{d.get('title')}|{k}".encode()).hexdigest()[:6], 16) % len(ok[k])] for k in CLOSED_BY_CODE if k in lack and ok.get(k)}
+        d = dict(d, **fill); left = {k: v for k, v in lack.items() if k not in fill and k != "title"}
+        if left: asked.append((d, left))
+        elif fill: done.append(d)
+    rows = asked
+    if not rows: return done
     prompt = ("GIVE EACH FIELD, one short sentence.\n" + "\n".join(f"{n}. {d.get('title')}: {d.get('wish')} GIVE: " + "; ".join(f"{k} (one of: {v})" if v else k for k, v in lack.items()) for n, (d, lack) in enumerate(rows, 1))
               + '\nAnswer ONLY with this JSON: {"ideas": [{"n": 1, "<field>": "..."}]}')
     room = min(IDEA_TOKENS, max(RETITLE_TOKENS, 30 * sum(len(lack) for _d, lack in rows)))
     try: new = {int(x["n"]): named(x) for x in CW._json(ask(IDEA_ROLE, prompt, system="You complete film ideas. Answer with JSON only.", max_tokens=room, episode=episode, step="titles"))["ideas"]}
-    except Exception as e: log(f"comic ideas: the missing fields were not given ({scrub(e)[:80]})"); return []
-    out = []
+    except Exception as e: log(f"comic ideas: the missing fields were not given ({scrub(e)[:80]})"); return done
+    out = done
     for n, (d, lack) in enumerate(rows, 1):
         keys = [*lack, *(["new_world"] if "world" in lack else [])]
         if fill := {k: new[n][k] for k in keys if n in new and str(new[n].get(k) or "").strip()}: out.append(dict(d, **fill))
@@ -486,6 +523,7 @@ def screen(got, theirs=(), recs=None, later=None, beside=()):
         elif on and form == "power": i["power"] = True
         hit = _hit(d.get("hit"))
         if d.get("viewer"): i["viewer"] = d["viewer"]
+        if d.get("viewer") and "asked_by" in d: i["asked_by"] = viewer_name(d["asked_by"])      # Job 116: put there by code from the wish (make: told), checked again; never a model's word
         if hit: i["hit"] = hit      # the film that proved this wish, put there by code in make() from the idea's "from"; never a gate
         if isinstance(d.get("typed"), str) and d["typed"].strip(): i["typed"] = " ".join(d["typed"].split())
         bad = next((f"{k} '{i[k]}' is not allowed now" for k in ok if i[k] not in ok[k]), "")
@@ -521,6 +559,8 @@ def screen(got, theirs=(), recs=None, later=None, beside=()):
             item = dict(i, pitch=pitch)
             if title_form:
                 bad = "; ".join(title_form)
+                from whatifs import firsttry as FT
+                FT.learn("title", title_form[0], "", "fallback")
                 if later is not None: later.append((item, title_form))
         if bad: why.append((t, bad))
         else: out.append(item)
@@ -544,9 +584,9 @@ def _title_rules(t):
 
 def retitle(later, ask, theirs=(), episode=None, beside=()):
     """The ideas that failed by their title alone, sent back to the writer ONCE with the reason: those whose new title stands. A call that fails gives none."""
-    from whatifs import clickrules as CK, comicwrite as CW
+    from whatifs import clickrules as CK, comicwrite as CW, firsttry as FT
     from whatifs.core import log, scrub
-    prompt = "THE TITLES:\n" + "\n".join(f"{n}. {i['title']} (because {'; '.join(f)})" + (f" {KIND.one(i)}" if KIND.of(i) else "") for n, (i, f) in enumerate(later, 1))
+    prompt = "THE TITLES:\n" + "\n".join(f"{n}. {i['title']} (because {'; '.join(f)})" + (f" {KIND.one(i)}" if KIND.of(i) else "") for n, (i, f) in enumerate(later, 1)) + (f"\n{said_}" if (said_ := FT.taught("title")) else "")
     said = CK.TITLE_ASK.replace('it begins "What If You"', 'it begins "What If"', 1) if W.on() else CK.TITLE_ASK      # the ask says what screen() asks today
     try: new = CW._json(ask(IDEA_ROLE, prompt, system=KIND.at_head(said.replace("A twelve-year-old understands it", "It is understood", 1) if KIND.one() else said, craft="title"), max_tokens=RETITLE_TOKENS, episode=episode, step="titles"))["titles"]
     except Exception as e: log(f"comic ideas: no new titles ({scrub(e)[:80]})"); return []
@@ -557,7 +597,8 @@ def retitle(later, ask, theirs=(), episode=None, beside=()):
 MORE_TITLES_N, MORE_TITLES_TOKENS = 2, 400      # the answer alone; the thought gets what the ceiling leaves (models.room_within)
 MORE_TITLES_INR = 8.0           # the one call usually: about 2,500 tokens in and a short answer with its thought (the cost model's line "more_titles")
 MORE_TITLES_CEILING_INR = 12.0      # K40b: and never more than this: one request, its room cut to that price, at medium thinking
-BOUNDS = {"more_titles": {"most_inr": MORE_TITLES_CEILING_INR, "effort": "medium"}, SUP.STEP: {"most_inr": SUP.MOST_INR, "letters": SUP.LETTERS}, SUP.READ_STEP: {"most_inr": SUP.READ_INR, "letters": SUP.LETTERS}}      # the writer's door (comicwrite._door) asks these steps so
+BOUNDS = {"own_story": {"most_inr": 40.0}, "own_pick": {"most_inr": 8.0}, "own_direct": {"most_inr": 12.0},      # K97: the own Short's three calls, each one request with a highest price
+          "more_titles": {"most_inr": MORE_TITLES_CEILING_INR, "effort": "medium"}, SUP.STEP: {"most_inr": SUP.MOST_INR, "letters": SUP.LETTERS}, SUP.READ_STEP: {"most_inr": SUP.READ_INR, "letters": SUP.LETTERS}}      # the writer's door (comicwrite._door) asks these steps so
 STORY_LETTERS = 8000            # the most letters of the told story the call reads
 MORE_TITLES_SYSTEM = ('Our story film is finished. Write two more titles for it, for YouTube\'s own test of titles: each another way in than its title and than each other, by what it costs, by the one impossible detail or by another person\'s side. '
                       'Each is true to this story, begins "What If", says "You" or "Your", has at most 60 characters, is plain at once, names a thing one can picture and never tells the end. None says a word that stands on its covers. '
@@ -566,15 +607,17 @@ MORE_TITLES_SYSTEM = ('Our story film is finished. Write two more titles for it,
 
 def more_titles(title, story, covers, ask, bill="", taken=(), episode=None):
     """Up to two more titles for one finished film, one call of the title writer: each keeps the click's title rules, is no title of ours and says no word that stands on the covers. [] when the call gives none; never raises."""
-    from whatifs import clickrules as CK, comicwrite as CW, packaging as PK
+    from whatifs import clickrules as CK, comicwrite as CW, firsttry as FT, packaging as PK
     from whatifs.core import log, scrub
-    prompt = CW._prompt(f"ITS TITLE: {title}", f"THE WORDS ON ITS COVERS: {covers}" if covers else "", f"WHAT IT COSTS: {bill}" if bill else "", "THE STORY:\n" + str(story or "")[:STORY_LETTERS])
+    prompt = CW._prompt(f"ITS TITLE: {title}", f"THE WORDS ON ITS COVERS: {covers}" if covers else "", f"WHAT IT COSTS: {bill}" if bill else "", "THE STORY:\n" + str(story or "")[:STORY_LETTERS], FT.taught("title"))
     try:
         d = CW._json(ask(IDEA_ROLE, prompt, system=KIND.at_head(MORE_TITLES_SYSTEM, craft="title"), max_tokens=MORE_TITLES_TOKENS, episode=episode, step="more_titles"))
         out = []
         for t in (d.get("titles") if isinstance(d, dict) and isinstance(d.get("titles"), list) else []):
             t = " ".join(str(t or "").split()).strip('"')
-            if not t or CK.title_faults(t, words=covers, taken=[title, *taken, *out]) or unsafe(t) or PK.ad_risk(t): continue
+            if t and (bad := CK.title_faults(t, words=covers, taken=[title, *taken, *out])): FT.learn("title", bad[0], episode, "fallback")
+            else: bad = []
+            if not t or bad or unsafe(t) or PK.ad_risk(t): continue
             out.append(t)
             if len(out) == MORE_TITLES_N: break
         return out
@@ -650,8 +693,8 @@ def make(wishes, ask, theirs=(), episode=None, why=""):
             try: n = int(raw) if not isinstance(raw, bool) and not (isinstance(raw, float) and raw != int(raw)) else 0
             except (TypeError, ValueError, OverflowError): n = 0
             if 1 <= n <= len(ws) and ws[n - 1].get("hit"): x["hit"] = ws[n - 1]["hit"]
-            x.pop("viewer", None)
-            if 1 <= n <= len(ws) and ws[n - 1].get("from_comment"): x["viewer"] = ws[n - 1]["wish"]
+            x.pop("viewer", None); x.pop("asked_by", None)
+            if 1 <= n <= len(ws) and ws[n - 1].get("from_comment"): x["viewer"] = ws[n - 1]["wish"]; x["asked_by"] = viewer_name(ws[n - 1]["from_comment"].get("by"))      # Job 116: who asked goes with the idea
             raw = x.pop("typed", None)
             try: n = int(raw) if not isinstance(raw, bool) and not (isinstance(raw, float) and raw != int(raw)) else 0
             except (TypeError, ValueError, OverflowError): n = 0
@@ -659,29 +702,12 @@ def make(wishes, ask, theirs=(), episode=None, why=""):
         return [named(x) if isinstance(x, dict) else x for x in reply]
     reply = told(reply)
     later = []; stand, out = screen(reply, theirs, later=later)
-    if more := mended(reply if isinstance(reply, list) else [], out, ask, episode):
+    if more := mended(reply if isinstance(reply, list) else [], out, ask, episode):      # closed words by code; asked only for what code cannot write
         got_, _why = screen(more, theirs, later=later, beside=stand); stand += got_; out = [(t, w) for t, w in out if t not in {i["title"] for i in got_}]
-    if later:
-        stand = TK.forward(stand + retitle(later, ask, theirs, episode, stand), reply if isinstance(reply, list) else [])
-        if not stand: stand = [min(later, key=lambda x: len(x[1]))[0]]      # never a stop for a title's form: the best of them goes on to the judge
-    if W.on() and len(stand) >= 5: stand = stand + _missing(stand, prompt, ask, told, theirs, episode)      # five worlds and three forms: asked for once more, never paid for with the ideas that stand (31 Dec 2026)
+    if later and not stand:      # K83: a title's form buys a second call only where no idea keeps it: a title is then missing altogether
+        stand = TK.forward(retitle(later, ask, theirs, episode), reply if isinstance(reply, list) else []) or [min(later, key=lambda x: len(x[1]))[0]]      # never a stop for a title's form: the best of them goes on to the judge
+    elif later: stand = TK.forward(stand, reply if isinstance(reply, list) else [])
     return stand, out
-
-
-def _missing(stand, prompt, ask, told, theirs, episode):
-    """Ideas of the worlds (or forms) a call came without, asked for ONCE inside the ask's own money stop; [] = nothing came: what is there goes on to the judge."""
-    from whatifs import comicwrite as CW
-    from whatifs.core import GoogleSignInDead, log, scrub
-    worlds, forms = {W.of(i) for i in stand}, {str(i.get("form") or "") for i in stand}
-    if len(worlds) >= 5 and len(forms) >= 3: return []
-    lack, have, of = ("world", worlds, W.of) if len(worlds) < 5 else ("form", forms, lambda i: str(i.get("form") or ""))
-    want = (5 if lack == "world" else 3) - len(have) + 1
-    more = f"{prompt}\n\nTHESE IDEAS STAND ALREADY, in the {lack}s {', '.join(sorted(have))}. Give only {want} more, each in a {lack} not among them."
-    try: d = CW._json(ask(IDEA_ROLE, more, system=_idea_system().replace("@@N@@", str(want)), max_tokens=max(1500, IDEA_TOKENS * want // MAKE), episode=episode, step="ideas"))
-    except GoogleSignInDead: raise
-    except Exception as e: log(f"comic ideas: no ideas of another {lack} ({scrub(e)[:80]}): those that stand go on", "WARN"); return []
-    got = screen(told((d or {}).get("ideas") if isinstance(d, dict) else []), theirs, beside=stand)[0]
-    return [i for i in got if of(i) not in have]
 
 
 def _field_lines(got, views=None, market=None):
@@ -858,7 +884,7 @@ def owner_idea(text, now=None):
 def file_ideas(got, now=None):
     """Each idea as a row of kind IDEA, state "waiting"."""
     from whatifs import setplan as SPL
-    for i in got: SPL._row(IDEA, _id("CI", i["title"]), now, title=i["title"], json=json.dumps(dict({k: i[k] for k in KEYS + ("hit", "viewer", "own", "deepen", "best", "unjudged") + CORE + ("pitch", "kind", "power", "promise", "world", "form", "new_world", "force", "price", "typed", "tell_kind", "kind_block", "standin") if k in i}, state="waiting")))
+    for i in got: SPL._row(IDEA, _id("CI", i["title"]), now, title=i["title"], json=json.dumps(dict({k: i[k] for k in KEYS + ("hit", "viewer", "asked_by", "own", "deepen", "best", "unjudged") + CORE + ("pitch", "kind", "power", "promise", "world", "form", "new_world", "force", "price", "typed", "tell_kind", "kind_block", "standin") if k in i}, state="waiting")))
     for i in got: KIND.keep(i, now)
 
 

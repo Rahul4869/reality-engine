@@ -358,17 +358,23 @@ def link_next(now=None):
     st, n = _next_state(), 0
     by = {f["id"]: f for f in films}; part2 = {a: by[b] for a, b in LL.second_parts().items() if a in by and b in by and by[b]["when"] > by[a]["when"]}      # 1 Jan 2027: part 1 leads to its Part 2 for good: one change, and no later film takes the line
     targets = [by[a] for a, b in part2.items() if (st.get(by[a]["yt"]) or {}).get("to") != b["yt"] or not (st.get(by[a]["yt"]) or {}).get("ok", True)] + [f for f in targets if f["id"] not in part2]
-    for t in targets:
+    for t in PUB.owed_first(targets, lambda t: t["yt"]):
         best = part2.get(t["id"]) or (sib if hit and t["id"] == hit else best_next(t, [f for f in films if f["when"] > t["when"]]))
-        if not best: continue
+        if not best or PUB.resting(t["yt"], best["yt"]) or PUB.look_later(t["yt"]): continue
         got = PUB.yt_read(t["yt"])
         if not got: continue
-        desc = str(got.get("description") or ""); want = with_next_line(desc, best["yt"], t["id"] in part2, _listed(best) if t["kind"] == "long" else "", best["title"] if t["kind"] == "short" else "")
+        lst, named = _listed(best) if t["kind"] == "long" else "", best["title"] if t["kind"] == "short" else ""
+        desc = str(got.get("description") or ""); want = with_next_line(desc, best["yt"], t["id"] in part2, lst, named)
         if want == desc:
             if t["id"] in part2: st[t["yt"]] = {**(st.get(t["yt"]) or {}), "at": iso(now), "to": best["yt"], "ok": True}; _keep_next_state(st)      # it stands: not read again
+            else: PUB.rest(t["yt"], best["yt"])
             continue
         at = parse_iso((st.get(t["yt"]) or {}).get("at"))
         if at and (now - at).total_seconds() < 86400: continue                           # one change a film in 24 hours
+        PUB.fresh(t["yt"]); got = PUB.yt_read(t["yt"])                                   # what is written back is what stands there now
+        if not got: continue
+        desc = str(got.get("description") or ""); want = with_next_line(desc, best["yt"], t["id"] in part2, lst, named)      # the same line as above: the list and the name are kept
+        if want == desc: continue
         if not DR.yt_allowed("update", now): log("seo: YouTube's day is spent for the main bucket: the next-film lines wait", "WARN"); break
         DR.yt_spend("main", None, "update", now)                                         # counted before the request, as yt_finish counts its update
         ok = PUB.yt_set_description(t["yt"], want)

@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime as dt, hashlib, json, os, re, shutil, subprocess
 import requests
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, scrub, set_setting, FAKE, WORK
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 LOG = "Floor_Log"
 LOOKS = 2                     # every family is asked twice: the items in one order, then reversed (a judge's answer that flips with the order is "cannot tell")
@@ -63,8 +64,8 @@ def strip(clip, base, seconds):
 def view(src, base, seconds):
     """A VIEWING of a file: ONE crf-30 encode of its first `seconds` at 640 x 360, 12 frames a second, aac 48k (`<base>.mp4`), and the strip of that clip."""
     clip = base + ".mp4"
-    _ff(["ffmpeg", "-y", "-v", "error", "-t", f"{float(seconds):g}", "-i", src, "-vf", "scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2",
-         "-r", "12", "-c:v", "libx264", "-crf", "30", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "48k", clip])
+    _ff(["ffmpeg", "-y", "-v", "error", "-t", f"{float(seconds):g}", "-i", src, "-vf", TC.lead(src) + "," + "scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2",
+         "-r", "12", "-c:v", "libx264", *TC.TAGS, "-crf", "30", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "48k", clip])
     return {"clip": clip, "frames": strip(clip, base, seconds), "s": float(seconds)}
 
 def twin(v, base):
@@ -72,8 +73,8 @@ def twin(v, base):
     first = base + "_first.png"
     _ff(["ffmpeg", "-y", "-v", "error", "-i", v["clip"], "-frames:v", "1", first])
     clip = base + ".mp4"
-    _ff(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-i", first, "-i", v["clip"], "-map", "0:v", "-map", "1:a", "-t", f"{float(v['s']):g}", "-r", "12",
-         "-c:v", "libx264", "-crf", "30", "-pix_fmt", "yuv420p", "-c:a", "copy", clip])
+    _ff(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-i", first, "-i", v["clip"], "-map", "0:v", "-map", "1:a", "-t", f"{float(v['s']):g}", "-r", "12", "-vf", TC.CODED,
+         "-c:v", "libx264", *TC.TAGS, "-crf", "30", "-pix_fmt", "yuv420p", "-c:a", "copy", clip])
     return {"clip": clip, "frames": strip(clip, base, v["s"]), "s": float(v["s"])}
 
 def stand_in(path, seed):
@@ -105,7 +106,7 @@ def stand_in(path, seed):
         for p in cards: f.write(f"file '{os.path.abspath(p).replace(os.sep, '/')}'\nduration 4\n")
         f.write(f"file '{os.path.abspath(cards[-1]).replace(os.sep, '/')}'\n")
     _ff(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-f", "lavfi", "-i", "sine=frequency=150:duration=60", "-t", "60", "-r", "12",
-         "-vf", f"scale={w}:{h},format=yuv420p", "-c:v", "libx264", "-crf", "30", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "48k", "-shortest", path])
+         "-vf", f"scale={w}:{h},format=yuv420p", "-c:v", "libx264", *TC.TAGS, "-crf", "30", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "48k", "-shortest", path])
     return {"clip": path, "frames": strip(path, base, 60), "s": 60.0}
 
 # ------------------------------------------------------------------ the kit: the canary is DATA (a file the channel's owner gives once)
@@ -151,7 +152,7 @@ def make_kit(path, yt=""):
     if seconds_of(path) >= 2 * s:                                 # audit F11: the SECOND minute is filed too - the close pair of the pilot's measurement (floor.pilot)
         try:
             cut = os.path.join(d, "second_src.mp4")
-            _ff(["ffmpeg", "-y", "-v", "error", "-ss", f"{s:g}", "-t", f"{s:g}", "-i", path, "-c:v", "libx264", "-crf", "18", "-c:a", "aac", cut])
+            _ff(["ffmpeg", "-y", "-v", "error", "-ss", f"{s:g}", "-t", f"{s:g}", "-i", path, "-vf", TC.lead(path), "-c:v", "libx264", *TC.TAGS, "-crf", "18", "-c:a", "aac", cut])
             v2 = view(cut, os.path.join(d, "canary2"), watch_s(cut))
             k.update({"file2": PUB.drive_upload(v2["clip"], "floor_canary2.mp4", public=False)[0], "sha2": REL.sha(v2["clip"])})
         except Exception as e: print(f"floor kit: the second minute was not filed ({type(e).__name__}) - the pilot will use the same minute twice")

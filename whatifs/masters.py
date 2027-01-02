@@ -197,7 +197,7 @@ def acting(paper, purse, ask=None, kind=""):
             row["feel"] = row["feel"].lower() if row["feel"].lower() in FEELS else ""
             out.append(row)
         got.update({x["line"]: x for x in out})      # M15: what was answered is kept; the second try is asked for the rest, and a part is taken
-        if not got or (not again and len(got) * 100 < len(want) * 60):
+        if not got:      # K83: a guide for some of the lines or scenes is a guide: nobody is asked again for the rest
             missing = ", ".join(str(n) for n in sorted(want - set(got), key=str))
             raise ValueError(f"the acting answer answers {len(got)} of {len(want)} seen lines: give the lines {missing}")
         return {"lines": sorted(got.values(), key=lambda x: x["line"])}
@@ -269,7 +269,7 @@ def light(script, paper=None, purse=None, ask=None, kind=""):
             row["changes_at_line"] = at if isinstance(at, int) and not isinstance(at, bool) else 0
             out.append(row)
         got.update({x["scene"]: x for x in out})
-        if not got or (not again and len(got) * 100 < len(want) * 60):
+        if not got:      # K83: a guide for some of the lines or scenes is a guide: nobody is asked again for the rest
             missing = ", ".join(str(n) for n in sorted(want - set(got)))
             raise ValueError(f"the light answer answers {len(got)} of {len(want)} scenes: give the scenes {missing}")
         return sorted(got.values(), key=lambda x: x["scene"])
@@ -406,7 +406,8 @@ def sound(shots, purse, ask=None, paper=None, kind=""):
             raise why
         return by
 
-    by = _ask("sound", "SOUND", q + kind, {"shots": rows}, read, purse, ask)
+    from whatifs import firsttry as FT
+    by = _ask("sound", "SOUND", q + kind + (f"\n{said}" if (said := FT.taught("sound")) else ""), {"shots": rows}, read, purse, ask)
     if not isinstance(by, dict):
         return None
     dropped = []; have = set(names); film = _film_seconds(shots, by)      # the times shown are film seconds: an answer in shot seconds is still understood (28 Dec: every hit after the first shot was thrown away in silence)
@@ -438,7 +439,5 @@ def sound(shots, purse, ask=None, paper=None, kind=""):
             if hits or (not x["hits"] and not _deed_shot(s2)):
                 s2["hits"] = hits
         out.append(s2)
-    if dropped:
-        from whatifs import firsttry as FT
-        FT.refused("sound", max(dropped, key=dropped.count), FT.film_of(purse))
+    if dropped: FT.learn("sound", max(dropped, key=dropped.count), FT.film_of(purse))
     return out

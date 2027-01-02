@@ -17,6 +17,8 @@ VOICE_S = 50.0                  # so much of the film is spoken in one piece (st
 LOST_MOST = 3                   # so many pictures may stay without a faultless one: the picture before it is shown instead, from another side; never the first, a hero or a clip
 JOBS_MOST = 12                  # the jobs one long film gets
 GAP_H = 2.0                     # between two jobs of a set
+SCENE_AWAKE_H = 9.0      # ... and one in so many hours also while the eldest film never rests (up to 80 a month: three Shorts of each of 25 films are 75; with 12 hours the first Short of a film was cut a day after it)
+SCENE_TURN_H, TURN = 8.0, "sceneturn"      # while films in the making fill every job, a due scene Short gets one job in so many hours (three a day); TURN = its row on tab Stories
 REST_H = 24.0                   # after a job that found no money for the film
 ZOOM = {"whole": (1.0, 0.5), "left": (1.4, 0.36), "middle": (1.4, 0.5), "right": (1.4, 0.64)}      # a view: how near the camera stands, and where the middle of what it sees lies from left to right
 BAIT_MIN = 6.0                  # minutes this job must have left for one bait clip cut
@@ -392,8 +394,9 @@ def film(p, v, ep, wd, under=0.0):
     enlarged(p, wd, ep); ends, pieces = {}, []
     for k in range(1, len(clock) + 1): pieces.append(_cut(p, k, clock, t["score"]["pulses"], wd, ends, ep))
     with open(at("list.txt"), "w", encoding="utf-8", newline="\n") as f: f.write("".join(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") for x in pieces))
-    out = at(f"{ep}.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", at("list.txt"), "-i", snd, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.3f}", "-movflags", "+faststart", out], check=True, timeout=900)
+    out = at(f"{ep}.mp4"); from whatifs import filefix as FIX; FIX.join(pieces, at("pics.mp4"), at("list.txt")); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", at("pics.mp4"), "-i", snd, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.3f}", "-movflags", "+faststart", out], check=True, timeout=900)
     AB.level(out, ("-movflags", "+faststart"))      # RULES 7
+    FIX.finish(out)      # K86
     RN.srt({"units": v["units"]}, at("words.srt")); k, words = thumb(p)
     try: cover = ART.compose_thumbnail(_pic(wd, ST.base(fs, k)), wd, words)[0]
     except Exception as x: cover = ""; _fell(ep, "no thumbnail was drawn"); log(f"the thumbnail of {ep} was not drawn ({scrub(x)[:100]})", "WARN", ep)
@@ -628,8 +631,10 @@ def upload_words(row):
     """(description, tags) of a set's or a joined film exactly as its upload gets them: send() and the card for an upload by hand (release.by_phone) both ask here."""
     p = next((x for x in SPL.sets() if x["over"] == row["id"]), None)
     desc, tags = (describe(p, SJ.record(row)), p["film"]["topic_words"]) if p else (row["premise"], [])      # a joined film keeps its whole description in this cell
-    from whatifs import ladder as LAD
-    return LAD.with_wish_ask(row["id"], desc), tags      # K46c: under every long film
+    from whatifs import badsecond as BAD, ladder as LAD
+    desc = LAD.with_wish_ask(row["id"], desc)      # K46c: under every long film
+    if BAD.on() and not SPL.OLD_NAME.findall(str(row.get("title") or "")): desc, tags = SPL.OLD_NAME.sub("", desc), [t for t in tags if not SPL.OLD_NAME.findall(t)]      # RECHECK K82: the card for his phone reads these words too, so the old name leaves them here
+    return desc, tags
 
 def send(row, now=None):
     """A passed long film goes to YouTube: the road every long special goes, with its chapters, its words and its thumbnail. An upload that broke is not tried again by itself (it may be up already): held, told once."""
@@ -637,6 +642,8 @@ def send(row, now=None):
     now = now or now_utc()
     if row.get("status") == SENDING: return _send_unknown(row, now)
     wd = os.path.join(WORK, str(row["id"])); os.makedirs(wd, exist_ok=True); path, _sha = REL.master(row); desc, tags = upload_words(row)
+    from whatifs import badsecond as BAD
+    if BAD.on() and not SPL.OLD_NAME.findall(row["title"]): desc, tags = SPL.OLD_NAME.sub("", desc), [t for t in tags if not SPL.OLD_NAME.findall(t)]      # the old show's name leaves the words under it, not the film (cell COVER_OVER_ON)
     if bad := SPL.OLD_NAME.findall("\n".join([row["title"], desc, *tags])):      # NO OLD SHOW (Job 61): a long film whose texts name the old show is never sent; one plain card. Its other words are the planner's to keep out: a finished film is not lost for one (L64)
         store().update("Specials", "id", row["id"], {"status": "FILE_HELD (old show)"})
         try: NT.send("slot_skipped", f"The long film '{SPL.OLD_NAME.sub('...', row['title'])}' is finished and stays private: its words still name the old show. Nothing for you to do.", episode=row["id"], dedupe_key=f"set_old|{row['id']}")
@@ -720,11 +727,23 @@ def send_private(row):
     except Exception as x: store().update("Specials", "id", row["id"], {"checks": f"{row.get('checks') or ''} | its thumbnail or its words are not on YouTube".strip(" |")}); log(f"long film {row['id']} is up; its thumbnail or its words are not: {scrub(x)[:160]}", "WARN", row["id"])
     return got
 
+def _scene_turn(now):
+    """Is this job a scene Short's although a film could be carried: one is due and none had such a turn for SCENE_TURN_H hours? With a second film in the making a film is nearly always due."""
+    from whatifs import comicfilm as CF, scenecut as SC
+    try:
+        if CF.due(now) != "film" or not (p := CF.current()): return False
+        least = SCENE_TURN_H if CF.asleep(p, now) else SCENE_AWAKE_H      # the job of a younger film is given; the eldest's own only after SCENE_AWAKE_H without a Short: with twenty films a month there is always an eldest at work
+        last = parse_iso(next((r.get("ts") for r in ST.rows(TURN)), None))
+        return (not last or (now - last).total_seconds() >= least * 3600) and bool(SC.due(now))
+    except Exception as x: _swallowed(our_fault(x)); log(f"whether a scene Short is owed its turn was not read: {type(x).__name__}: {scrub(x)[:160]}", "WARN"); return False
+
 def due(now=None):
     """What a job would do now: the sets' own work first, then "scene", an upright Short out of a public film (cell SCENE_ON), "" = nothing. Reading only."""
     from whatifs import comicfilm as CF, scenecut as SC
     from whatifs import makingof as MK
-    now = now or now_utc(); return _due(now) or ("scene" if SC.due(now) else "") or ("making" if MK.due(now) else "") or ("line" if CF.line_due(now) else "")      # the making-of and the films ahead are asked last: they delay nothing
+    now = now or now_utc()
+    if _scene_turn(now): return "scene"
+    return _due(now) or ("scene" if SC.due(now) else "") or ("making" if MK.due(now) else "") or ("line" if CF.line_due(now) else "")      # the making-of and the films ahead are asked last: they delay nothing
 
 def _due(now=None):
     """What a job of the sets would do now, "" = nothing: send a passed film, plan a set, prove the looks of its judge, write or make the long film, or end a set that has too few Shorts. Reading only."""
@@ -770,8 +789,10 @@ def run(now=None, by_hand=False):
     except Exception as x: _swallowed(our_fault(x)); owed = False; log(f"whether a follow-up is owed was not read: {type(x).__name__}: {scrub(x)[:160]}", "WARN")
     if owed: return SCN.run(SCN.due(now), now)
     if not by_hand and not paused() and CF.due(now) == "film" and _minutes_held() and _scene(now): return SCN.run(SCN.due(now), now)      # 1 Jan 2027: start() sent this job for the Short, the film waits for its minutes
-    if (by_hand and CF.by_hand()) or (not by_hand and not paused() and CF.due(now)): return CF.run(now, hand=by_hand)      # Job 74: the comic film's own road (by hand: LONG_ALONE "comic", up private)
-    what = _alone_due(now, paused=True) if by_hand else "" if paused() else due(now); p = SPL.current() if what else None; ep = f"SF{now:%Y%m%d%H%M}"
+    turn = not by_hand and not paused() and _scene_turn(now)
+    if turn: SPL._row(TURN, "last", now, ts=iso(now), json="{}")      # written before the work: a scene job that breaks never takes the films' next one too
+    elif (by_hand and CF.by_hand()) or (not by_hand and not paused() and CF.due(now)): return CF.run(now, hand=by_hand)      # Job 74: the comic film's own road (by hand: LONG_ALONE "comic", up private)
+    what = _alone_due(now, paused=True) if by_hand else "" if paused() else "scene" if turn else due(now); p = SPL.current() if what else None; ep = f"SF{now:%Y%m%d%H%M}"
     try:
         if what == "scene": from whatifs import scenecut as SC; return SC.run(SC.due(now), now)
         if what == "hour": from whatifs import hourfilm as HF; return HF.run(now)

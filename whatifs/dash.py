@@ -302,8 +302,8 @@ def _pass_line(now=None):
             from whatifs import publicdoor as PD
             for r in store().rows("Feature_Ledger"):
                 s = str(r.get("status") or "").strip().lower()
-                if (r.get("stage"), r.get("feature")) == (PD.STAGE, PD.VERDICT) and str(r.get("episode_id")) in ids and s in ("pass", "fail"): seen.setdefault(str(r["episode_id"]), []).append(s)
-        for v in seen.values(): tally["judge"][(0 if "fail" not in v else 1) if v[-1] == "pass" else 2] += 1
+                if (r.get("stage"), r.get("feature")) == (PD.STAGE, PD.VERDICT) and str(r.get("episode_id")) in ids and s in ("pass", "fail", PD.COVERED): seen.setdefault(str(r["episode_id"]), []).append(s)
+        for v in seen.values(): tally["judge"][(0 if set(v) == {"pass"} else 1) if v[-1] in ("pass", PD.COVERED) else 2] += 1
     except Exception as e: log(f"dashboard: the Shorts' pass rates could not be read ({type(e).__name__})", "WARN"); return ""
     parts = [f"{name} {a} of {a + b + c} first time" + (f", {b} after a mend" if b else "") + (f", {c} held" if c else "") for k, name in PASS_STEPS for a, b, c in [tally[k]] if a + b + c]
     return ("Shorts passed this month: " + "; ".join(parts) + ".") if parts else ""
@@ -407,6 +407,7 @@ def _health():
     try:
         held = json.loads(S("FB_FILM_WAIT") or "{}")
         if S("FB_FILM_ON", bool) and held.get("why"): out["fb_wait"] = f"The whole film waits for our Facebook page since {_his_time(held.get('since'))}: {held['why']}. YouTube goes on as before."
+        if not out["fb_wait"] and S("FB_FILM_ON", bool): from whatifs import release as REL; out["fb_wait"] = REL.fb_film_lost(now_utc())
     except Exception as e: log(f"dashboard health: the Facebook wait could not be read ({type(e).__name__})", "WARN")
     return out
 

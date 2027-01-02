@@ -231,6 +231,7 @@ def test_points_use_the_vision_door_the_looks_use(tmp_path, monkeypatch):
 def test_a_failed_sheet_is_ordered_once_more_with_the_fault_named(tmp_path):
     calls = []
     bad, good = _crossing(str(tmp_path / "bad.png")), _good(str(tmp_path / "good.png"))
+    im = Image.open(bad); ImageDraw.Draw(im).rectangle([90, 240, 330, 440], fill=GREEN); im.save(bad)      # K96 2: one cut field alone is left out, not ordered again; here two are bad
     rec = PB.sheet_ready("SCPB4", _sheet(sid="retry"), str(tmp_path / "w"),
                          buy=_fake_buy(calls, [bad, good]), pays=lambda need: True, look=_sheet_look(True))
     assert rec["ready"], rec

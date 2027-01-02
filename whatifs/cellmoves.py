@@ -33,11 +33,14 @@ OLD_STANDARDS = {
     "MAKER_LINE_ON": ("TRUE",),
     "ORG_QUIET_KINDS": ("org_cap,card_rule,org_build_held,audit_p0,dept_line,drift,org_stuck",),      # 1 Jan 2027: a grave finding of the yearly-alone audit is one of the few messages he gets
     "MOVERS": ("modal",),      # 1 Jan 2027, the owner: bought movement is discarded for every film
+    "OWN_SHORTS_MOVER": ("heygen",),      # K92: ... and for the own Shorts
     "PAINTED_ON": ("FALSE",),      # K51 (31 Dec 2026): a painted film is what the channel makes
     "MODEL_AUTO_UPGRADE_ON": ("TRUE",),
     "PAINT_SHEETS_MAX": ("14",),      # 30 Dec 2026: a flowing film (flowplan) has a painting for every scene of four seconds
     "PUBLIC_GAP_H": ("4",),
     "SHORTS_BESIDE_LONG": ("10", "20"),
+    "MOVING_CHANGE_MIN": ("0.32",),      # 2 Jan 2027: the grain keeps its finest dust since the colours are turned first, and a held picture under it changes up to 0.35
+    "SHORTS_DAY_MOST": ("2",),      # 2 Jan 2027: three Shorts out of each film need three on one day
     "SCENE_SHORTS": ("2",),
     "SCENE_SHORTS_MONTH": ("20",),
     "SHORTS_PER_MONTH": ("8",),

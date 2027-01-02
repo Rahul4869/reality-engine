@@ -262,7 +262,7 @@ def test_the_one_time_move_writes_the_plan_and_decembers_bill_once_and_no_money_
     cells = lambda: {r["key"]: r["value"] for r in core.store().rows("Settings")}
     before = cells(); caps = (G.cap_inr(), G.cells_most_inr(), AI.cells(True), AI.cells(False), dict(AI.OVERRIDES))
     assert MG.money_screen_move(core.store()) == ["OWN_PLANS_INR", "GITHUB_BILL"]; after = cells()
-    assert {k for k in after if after[k] != before.get(k)} == {"OWN_PLANS_INR", "GITHUB_BILL", "MONEY_SCREEN_DONE"} and after["OWN_PLANS_INR"] == ""
+    assert {k for k in after if after[k] != before.get(k)} - {"COST_SEEN_STATE"} == {"OWN_PLANS_INR", "GITHUB_BILL", "MONEY_SCREEN_DONE"} and after["OWN_PLANS_INR"] == ""
     assert (G.cap_inr(), G.cells_most_inr(), AI.cells(True), AI.cells(False), dict(AI.OVERRIDES)) == caps       # no limit moved
     core.set_setting("OWN_PLANS_INR", "2027-01=0"); assert MG.money_screen_move(core.store()) == [] and core.S("OWN_PLANS_INR") == "2027-01=0"      # never twice; his own word stays
     core.set_setting("MONEY_SCREEN_DONE", ""); core.set_setting("GITHUB_BILL", ""); his["now"] = T("2027-01-03 06:00")

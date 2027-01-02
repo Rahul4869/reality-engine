@@ -107,7 +107,7 @@ def test_f5_comicfilm_resume_holds_only_remaining_steps_not_full_film(monkeypatc
         "seconds": 600.0, "pictures_all": 6, "pictures_left": 0, "jobs": 1,
     }
     held_amounts = []
-    monkeypatch.setattr(CF, "current", lambda: p)
+    monkeypatch.setattr(CF, "current", lambda: p); monkeypatch.setattr(CF, "open_films", lambda: [y for y in [p] if y])
     monkeypatch.setattr(CF, "_keep", lambda *_a, **_k: None)
     monkeypatch.setattr(G, "film_holds", lambda ep, inr: (held_amounts.append(inr), False)[1])
     monkeypatch.setattr(G, "film_over", lambda: None)

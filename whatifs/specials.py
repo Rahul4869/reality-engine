@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib, json, os, subprocess
 import numpy as np
 from whatifs.core import cost_rows, S, log, store, iso, now_utc, parse_iso, FAKE, WORK, scrub, SMALL, channel_name, CHANNEL_TOKEN
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 LOOK_SUFFIX = "cinematic, dramatic rim light, shallow depth of field, rich film colour, vertical 9:16 framing, no text"
 CAST_INTRO = [        # v10.2 (owner 2026-11-09: witty, set-driven, voiced): one comic beat per character in their own world, then the doors
@@ -247,18 +248,18 @@ def _assemble(clips, beats, cards, end_card, sound, out_path, W, H):
     inputs, filt = [], []
     for i, c in enumerate(clips):
         inputs += ["-i", c]
-        filt.append(f"[{i}:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps=30,tpad=stop_mode=clone:stop_duration=6,trim=0:{beats[i]:.2f},setpts=PTS-STARTPTS,format=yuv420p[v{i}]")
+        filt.append(f"[{i}:v]{TC.lead(c)},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps=30,tpad=stop_mode=clone:stop_duration=6,trim=0:{beats[i]:.2f},setpts=PTS-STARTPTS,format=yuv420p[v{i}]")
     k = len(clips)
     for j, cp in enumerate(cards): inputs += ["-loop", "1", "-t", f"{beats[j]:.2f}", "-i", cp]
     inputs += ["-loop", "1", "-t", "2.5", "-i", end_card, "-i", sound]
     for j in range(len(cards)):
         filt.append(f"[{k + j}:v]scale={W}:{H},setsar=1,fps=30,format=rgba,fade=t=in:st=0.3:d=0.4:alpha=1[c{j}];[v{j}][c{j}]overlay=0:0:shortest=1,format=yuv420p,setsar=1[o{j}]")
-    filt.append(f"[{k + len(cards)}:v]scale={W}:{H},setsar=1,fps=30,format=yuv420p[endv]")
+    filt.append(f"[{k + len(cards)}:v]scale={W}:{H},setsar=1,fps=30,{TC.lead(end_card)},format=yuv420p[endv]")
     labels = [f"[o{j}]" for j in range(len(cards))] + ["[endv]"]
     filt.append("".join(labels) + f"concat=n={len(labels)}:v=1:a=0[vout]")
     total = sum(beats) + 2.5
     cmd = ["ffmpeg", "-y", "-loglevel", "error"] + inputs + ["-filter_complex", ";".join(filt), "-map", "[vout]", "-map", f"{k + len(cards) + 1}:a",
-                                                         "-t", f"{total:.2f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+                                                         "-t", f"{total:.2f}", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
                                                          "-c:a", "aac", "-b:a", "160k", "-shortest", out_path]
     subprocess.run(cmd, check=True, timeout=600)
     from whatifs import shortab as AB
@@ -425,7 +426,7 @@ def run(kind="special", force=False, publish=True):
         if kind == "cast_intro":                                   # the designed cover is the first 0.6 s (the first frame viewers see)
             cov = _cover(first_frame, channel_name(), os.path.join(wd, "cover.png"), W, H)
             covclip = os.path.join(wd, "cover.mp4")
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-t", "0.6", "-i", cov, "-vf", f"scale={W}:{H},fps=30,format=yuv420p", "-c:v", "libx264", covclip], check=True, timeout=120)
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-t", "0.6", "-i", cov, "-vf", f"scale={W}:{H},fps=30," + TC.CODED, "-c:v", "libx264", *TC.TAGS, covclip], check=True, timeout=120)
             blank = _card_png("", "", os.path.join(wd, "blank.png"), W, H)
             clips.insert(0, covclip); cards.insert(0, blank); beats = [{"sec": 0.6, "who": "COVER"}] + beats
         snd = _sound(sum(b["sec"] for b in beats) + 2.5, [b["sec"] for b in beats], os.path.join(wd, "sound.wav"))

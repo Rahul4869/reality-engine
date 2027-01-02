@@ -60,13 +60,14 @@ def test_without_wears_every_byte_is_as_before_part_o_but_for_at_first():
     sheets = FP.scene_sheets(flow["scenes"], flow["people"]) + FP.scene_sheets(flow["scenes"], flow["people"], tall=True) + FP.cast_sheets(flow["people"])
     orders = [FP.order(s).replace("Wears at first ", "Wears ") for s in sheets]
     clips = [FP.words(s) for s in FP.shots(flow, {FP.field(n): {"pic": "a.png"} for n in range(1, 5)})]
-    was = re.sub(r"a loud neon glow[^.]*?along every edge", "hot magenta neon from one side and electric cyan from the other along every edge", order(script, 2))      # K34c: the glow took the kind's colour; nothing else moved
+    was = re.sub(r"strong painted light[^.]*?along every edge", "hot magenta neon from one side and electric cyan from the other along every edge", order(script, 2))      # K34c: the glow took the kind's colour; nothing else moved
     was = was.replace("clear black ink outline, rich painted light and depth,", "black ink outline, flat colour,")      # 31 Dec 2026: the thumbnail is ordered in the film's own painted look; nothing else moved
     was = was.replace("deep COLOURED background, never black: even its darkest part shows its colour.", "dark rich background so that everything lit pops.")      # 1 Jan 2027: what is still read at 168 pixels; the rest as it was
     was = re.sub(r" Each black eye is a quarter[^;]*; the hero's one garment is ONE clear, lit colour, brighter than the background\.", "", was).replace("RIGHT, enormous: ", "RIGHT, enormous, filling the rest of the picture up to the top edge: ").replace("RIGHT, enormous, with one calm empty stretch of sky behind the words: ", "RIGHT, enormous, filling the rest of the picture up to the top edge: ")
     was = re.sub(r" AT MOST THREE THINGS are sharp:.*?no flying drops\.", "", was)      # 1 Jan 2027: a cover keeps three things sharp; the rest as it was
     second = r" in each person's first picture; the exception is field [^,]*, somebody a second time, half from the side"      # and the people's page no longer says front and half from the side of one field, nor forbids a sleepy face
+    orders = [o.replace("Exactly 2 people in this picture. ", "") for o in orders]      # K86: each field says how many are in it; the rest as it was
     orders = [re.sub(second, "", o).replace("nobody looks bored or empty", "nobody looks bored, sleepy or empty").replace("no logo, no drawn movement lines.", "no logo.") for o in orders]      # 1 Jan 2027: our own movement moves the sheets, so no line of movement is drawn into them
-    assert sum_(was) == "afc924f66a483a828ef49476dd3e0ce930f14113c9bacc8df90bc75453207cf6"
-    assert sum_(*orders) == "cc26bfe86bb4ac8ee21eb237f6966aa1329be1fec9cba40e77eee9f3c69cb2e0"
-    assert sum_(*clips) == "56bba67f7632d1d21d9d126c3e22830963524b63ef8c2dc47ce0152aeafbd115"
+    assert sum_(was) == "c2f87c099d20309f42ac2a4e8e675f4cab9d5d0c14bbcc7c74ffe3893b6e3f41"      # pinned anew on 2 Jan 2027 (afc924f6 before): the one grown-up look (tellkind.LOOK) stands in every order
+    assert sum_(*orders) == "1cd8e3764fb24f59f482aa7a2ab9d890b9519ec844e34943ef927f1227a9793f"
+    assert sum_(*clips) == "1399fce85ec272b1898083557393900bc7f02b97d17c6059b3e4661742d6cfa6"      # 2 Jan 2027: "the same face" where a smooth round head stood

@@ -117,7 +117,7 @@ def test_after_the_one_new_try_the_films_first_picture_is_the_cover(job, eye):
     eye.line = [fine(word="UNSNET")]; p, note = job.go(tale("the-reply"), _kept(word="UNSNET")); assert note["status"] == "the film's first picture" and _is_shot(p, ST.pictures(tale("the-reply"))[1])      # its first picture has the word in it, spelled wrongly: the next one has none
 
 def test_a_thing_that_is_cut_off_or_small_is_cut_once_more_and_no_picture_is_bought(job, eye):
-    p, note = job.go(tale("stop-time"), _kept(whole="no", box=[0.05, 0.3, 0.6, 0.8])); assert note["status"] == "good" and note["bought"] == 0 and not job.bought and len(eye.asked) == 1 and _is_shot(p, 1)
+    p, note = job.go(tale("stop-time"), _kept(whole="no", box=[0.05, 0.3, 0.6, 0.8])); assert note["status"] == "kept with a note" and note["bought"] == 0 and not job.bought and not eye.asked and _is_shot(p, 1)      # K83: cut nearer or wider by code; no second look is paid for it
     t = COV.wanted(tale("stop-time")); a = COV._nearer(t, _kept(whole="no", box=[0.05, 0.3, 0.6, 0.8])); assert a["box"][0] <= 0.05 and a["box"][2] >= 0.6 and a["box"][1] <= 0.3 and a["box"][3] >= 0.8
     assert COV._nearer(t, _kept(whole="no", box=None)) is None and COV._nearer(t, _kept(clear="no")) is None and COV._nearer(t, dict(_kept(whole="no"), faults=[("hand", "six")])) is None
 
@@ -160,7 +160,7 @@ def test_the_real_buy_is_inside_the_films_own_money(monkeypatch, tmp_path, eye, 
     c = SP._count("SHCOV"); c.update(st=st, most=300.0, spent=300.0, asked=True); c["tried"] = {("picture", k) for k in ST.pictures(st)} | {("clip", k) for k in ST.filmed(st)}
     for k in range(len(ST.shots(st))): _pic(tmp_path / f"f{k}.png", k)
     for f in st["figures"]: _pic(tmp_path / f"sheet_{f['id']}.png")
-    monkeypatch.setattr(SL, "buy", lambda kind, words, ep, path, start=None, refs=(), seed=None: got.append((kind, words)) or _pic(path, 3)); eye.line = [fine(clear="no"), fine()]
+    monkeypatch.setattr(SL, "buy", lambda kind, words, ep, path, start=None, refs=(), seed=None, model=None: got.append((kind, words)) or _pic(path, 3)); eye.line = [fine(clear="no"), fine()]
     _p, note = COV.finish(st, "SHCOV", str(tmp_path), "now.jpg"); assert note["status"] == "good" and note["bought"] == 2 and [k for k, _w in got] == ["pic_google"] * 2 and c["spent"] <= 300 + 2 * SL.usd("pic_google") * core.S("USD_INR", float) + 0.01
 
 

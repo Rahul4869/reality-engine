@@ -144,7 +144,7 @@ def test_switch_off_is_today_nothing_asked_nothing_sent_nothing_recorded(road, t
 
 def test_the_same_title_on_the_page_is_recorded_as_put_up_by_hand_and_not_sent(road, tmp_path):
     fid = _film(path=_file(tmp_path))
-    road["page"].append({"id": "HAND9", "title": TITLE, "permalink": PAGE + "HAND9"})
+    road["page"].append({"id": "HAND9", "title": TITLE, "permalink": PAGE + "HAND9", "created_time": core.iso(NOW - H(1))})      # job 124 (2): a title counts with the film's time (and its length, where the row keeps one)
     REL.fb_film(NOW); REL.fb_film(NOW + H(2))
     assert road["video"] == []
     r = _recs(fid); assert len(r) == 1 and r[0]["native_id"] == "HAND9" and r[0]["state"] == REL.DONE

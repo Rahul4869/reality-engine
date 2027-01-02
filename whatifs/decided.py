@@ -306,6 +306,9 @@ def _not_run(e):
     if e.get("after_films"):      # it has nothing to do before so many long films are public (the making-of)
         from whatifs import makingof as MK
         if len(MK.films()) < S(e["after_films"], int): return True
+    if e.get("not_own"):      # a step of the bought movement: our own program moves every film (movers.whole), and it never runs
+        from whatifs import movers as MV
+        if MV.whole(): return True
     off = e.get("not_when") or ()
     return any(not S(c, bool) for c in e.get("needs") or ()) or bool(off) and all(S(c, bool) for c in off)
 

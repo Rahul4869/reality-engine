@@ -360,7 +360,8 @@ def _laid(rec, out, paths, fps):
     if new == list(paths): return
     lst, part = out + ".jump.txt", out + ".jump.mp4"
     with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write(CG.joined_list(new))
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "copy", "-an", "-movflags", "+faststart", part], check=True, timeout=900)
+    from whatifs import filefix as FIX
+    FIX.join(new, part, lst)      # K86: a mended piece with other headers is coded again, never joined
     os.replace(part, out)
 
 

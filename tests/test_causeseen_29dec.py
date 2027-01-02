@@ -173,7 +173,7 @@ def test_the_planner_is_asked_for_the_power_look_from_the_papers_own_word(monkey
 
 
 @pytest.mark.parametrize("second", ["other name", "not sold", "not the same"])
-def test_a_name_miss_asks_once_and_never_loses_the_sheet(monkeypatch, tmp_path, second):
+def test_a_name_miss_buys_no_second_sheet_and_never_loses_the_first(monkeypatch, tmp_path, second):
     buys = []
 
     def buy(fid, sheet, folder, **k):
@@ -197,10 +197,10 @@ def test_a_name_miss_asks_once_and_never_loses_the_sheet(monkeypatch, tmp_path, 
     monkeypatch.setattr(PB, "_remember", lambda *a: None)
     sheet = dict(_fig("fig_storm", "storm being", "A storm being"), expects=["a", "b", "c", "d"], text="paint it")
     rec = PB.sheet_ready("F1", sheet, str(tmp_path), buy=lambda *a: None)
-    assert len(buys) == 2 and "called this being" in buys[1]
+    assert len(buys) == 1      # K83: a name is no reason to paint again
     assert rec["ready"] is True
     kept = open(rec["sheet_file"], "rb").read()
-    assert kept == (b"second" if second == "other name" else b"first")
+    assert kept == b"first"
 
 
 def test_a_cause_fault_is_a_note_and_never_a_safe_shot():

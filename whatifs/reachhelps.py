@@ -8,6 +8,7 @@
 from __future__ import annotations
 import datetime as dt, hashlib, json, os, re, subprocess, time, uuid
 from whatifs.core import S, FAKE, WORK, log, store, iso, now_utc, parse_iso, scrub, set_setting
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 TAB, STAGE = "Feature_Ledger", "reach"
 STORY_WINDOW_H, STORY_MIN_S, STORY_MAX_S = 48.0, 15.0, 30.0      # a story is made within so many hours of the Reel going live; its length
@@ -291,8 +292,8 @@ def story_cut(path, out, end, platform, fps):
     from whatifs import shorts2 as SH
     rate = fps if 24 <= fps <= 60 else 30
     vf = f"scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={rate:g}"
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-t", f"{end:.3f}", "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf, "-af", f"afade=t=out:st={end - 0.2:.3f}:d=0.2",
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", "-b:a", "160k", *SH.CLEAN,
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-t", f"{end:.3f}", "-map", "0:v:0", "-map", "0:a:0?", "-vf", TC.lead(path) + "," + vf, "-af", f"afade=t=out:st={end - 0.2:.3f}:d=0.2",
+                    "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", "-b:a", "160k", *SH.CLEAN,
                     "-metadata", f"comment=story {platform}", "-movflags", "+faststart", out], check=True, timeout=600)
     return out
 
@@ -331,7 +332,7 @@ def second_cut(path, out, at, fps):
     n = round(HEAD_S * fps); k = round(at * fps)
     graph = (f"[0:v]split=2[a][b];[a]trim=start_frame={k}:end_frame={k + n},setpts=PTS-STARTPTS[h];"
              f"[b]trim=start_frame={n},setpts=PTS-STARTPTS[t];[h][t]concat=n=2:v=1:a=0[v]")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-filter_complex", graph, "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-filter_complex", graph, "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "18",
                     "-pix_fmt", "yuv420p", "-c:a", "copy", *SH.CLEAN, "-movflags", "+faststart", out], check=True, timeout=600)
     return out
 
@@ -368,7 +369,7 @@ def _make(sid, platform, kind, rec, now):
     _put(sid, feature, "try", now, mark=mark)
     cut = os.path.join(WORK, sid, f"{sid}_{kind}_{platform}.mp4")
     try:
-        path, _sha = REL.master(row); shape = REL.probe(path)
+        path, _sha = REL.master_for(row, platform); shape = REL.probe(path)      # K85: the place's own file: a second opening keeps the ending, and YouTube's pointer is not true here
         if kind == "story":
             end = story_end(row, shape["sec"])
             if end is None:

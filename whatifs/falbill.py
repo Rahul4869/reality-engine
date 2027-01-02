@@ -69,8 +69,23 @@ def settle(now=None):
     return done
 
 
+GOOGLE_USUAL = 0.0632      # dollars a 2K page with its words and thought: the mean of 19 real ones of 30 December 2026, until the books of these weeks hold some
+GOOGLE_ROWS, GOOGLE_LEAST, GOOGLE_2K = 20, 6, 0.05      # so many of Google's last pages say its price, never fewer than so many; a 2K picture alone is 1,680 tokens at 30 dollars a million: a cheaper row is a small picture
+
+def _google_share():
+    """The same for a page Google paints: the mean of its last real rows beside the bound it is held at. None = the sheets' painter is another one."""
+    from whatifs import core, paintbuy as PB, realprice as RP, samplekinds as SK, sellers as SL
+    kind = PB.kind_of(None); k = SK.KINDS.get(kind) or {}
+    if k.get("provider") != "google": return None
+    half = S("PRICE_BATCH_DISCOUNT", float) or 1.0
+    rows = [core.row_usd(r) / (half if r.get("basis") == "measured_batch" else 1.0) for r in sorted(RP._tab_rows(), key=lambda r: str(r.get("ts") or "")) if r.get("item") == "image" and r.get("provider") == "google" and str(r.get("model") or "").startswith(k["model"]) and r.get("basis") not in ("unsettled", "summary", "batch_unread", "no-cost")]
+    rows = [x for x in rows if x >= GOOGLE_2K][-GOOGLE_ROWS:]
+    return min(1.0, (sum(rows) / len(rows) if len(rows) >= GOOGLE_LEAST else GOOGLE_USUAL) / SL.usd(kind))
+
+
 def share():
     """What an order costs beside its ceiling, for the PLAN alone: the middle of the real bills of the last films, once FILMS of them have some; 1.0 before that, and never more."""
+    if (g := _google_share()) is not None: return g
     if not on(): return 1.0
     from whatifs import realprice as RP
     by, order = {}, []

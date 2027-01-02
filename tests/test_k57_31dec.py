@@ -71,7 +71,7 @@ def test_a_scene_without_now_is_as_before_byte_for_byte():
 
 def test_the_two_visits_are_one_place_not_two():
     burnt = "yard words Now: burnt black"
-    assert FP.sides([scene(1, "yard words"), scene(2, burnt)])[1]["view"] != "close, front"      # one place: another side, another distance
+    wide = {"view": "wide, front"}; assert FP.sides([scene(1, "yard words", **wide), scene(2, burnt, **wide)])[1]["view"] != "wide, front"      # one place: another side, another distance (its first view is never near, 2 Jan 2027)
     pic = lambda *ns: {FP.field(n): {"pic": f"{n}.png"} for n in ns}
     borrow = lambda scenes, fields: FP.shots({"people": [], "scenes": scenes}, fields)[0]["layers"][0]["place"]
     assert borrow([scene(1, burnt), scene(2, "the road"), scene(4, "yard words")], pic(2, 4)) == FP.field(4)      # its own place, not the nearer other one

@@ -12,7 +12,9 @@ from whatifs.core import FAKE, S, iso, log, scrub
 WORST = 3                   # passages spoken again at most
 THINK, ANSWER = 4000, 2000   # the room of one hearing, in tokens
 THINK2, ANSWER2 = 1200, 300   # of the short comparison of two takes: with the room of the whole hearing a film over ten minutes had nothing left of its Rs 20 for a second take (1 Jan 2027)
+LETTERS_S = 16               # the letters of the sheet beside one second of voice, for the estimate before a voice is there (costguard.paid_steps)
 FAULTS = ("feeling", "flat", "machine", "stress", "word", "swallowed")
+PETTY = ("flat", "stress")      # K83: heard and written down, never spoken a second time
 FEELINGS = ("awed", "dread", "wonder", "amused", "urgent", "afraid", "stunned", "delighted", "triumphant", "troubled", "defiant")      # what a line's tone may ask of him (breath.FEELINGS, storyvoice.TOLD)
 FEEL = {**dict.fromkeys(("delighted", "amused", "triumphant"), 1), **dict.fromkeys(("dread", "afraid", "troubled"), -1)}      # glad or dark; the other feelings clash with nobody
 NEAR, FAR = 0.8, 0.5        # a word heard so like the written one is that word; one heard so unlike it is another
@@ -138,7 +140,7 @@ def read(ans, T, unsure):
         if not isinstance(x, dict) or str(x.get("fault") or "").strip().lower() not in FAULTS: continue
         ws = [_norm(w) for w in str(x.get("words") or "").split() if _norm(w)]; k = x.get("n") - 1 if type(x.get("n")) is int else -1
         if not 0 <= k < len(T) or not there(k, ws): k = next((j for j in range(len(T)) if there(j, ws) and len(ws) > 1), None)
-        if k is None or any(o["n"] == k + 1 for o in out): continue
+        if k is None or any(o["n"] == k + 1 and o["fault"] not in PETTY for o in out): continue      # job 120: a note (K83) on a passage never hides what is spoken again there
         fault = str(x["fault"]).strip().lower()
         if fault in ("word", "swallowed") and unsure is not None and not any(w in (unsure.get(k + 1) or {}) for w in ws) and not _named(T[k]["text"], ws): continue
         should = str(x.get("should") or "").strip().lower()
@@ -146,12 +148,13 @@ def read(ans, T, unsure):
     felt = ans.get("felt") if isinstance(ans.get("felt"), dict) else {}
     for k, t in enumerate(T):      # glad where dark was asked, or dark where glad was. A passage is told whole now and may ask for more than one feeling (dread, then awe): it is wrong where the other side alone was asked for, whatever stands beside it
         want = {FEEL.get(str(a).strip().lower(), 0) for a in t.get("asked") or ()}; hears = FEEL.get(str(felt.get(str(k + 1)) or "").strip().lower(), 0)
-        if hears and -hears in want and hears not in want and not any(o["n"] == k + 1 for o in out): out.append({"n": k + 1, "fault": "feeling", "words": " ".join(own[k][:8])[:80], "should": next(s for a in t["asked"] if FEEL.get(s := str(a).strip().lower(), 0) == -hears)})
+        if hears and -hears in want and hears not in want and not any(o["n"] == k + 1 and o["fault"] not in PETTY for o in out): out.append({"n": k + 1, "fault": "feeling", "words": " ".join(own[k][:8])[:80], "should": next(s for a in t["asked"] if FEEL.get(s := str(a).strip().lower(), 0) == -hears)})
     for x in ans.get("doubts") or []:
         n = x.get("n") if isinstance(x, dict) else None
-        if type(n) is int and str(x.get("said") or "").strip().lower() == "no" and _norm(x.get("word")) in ((unsure or {}).get(n) or {}) and not any(o["n"] == n for o in out):
+        if type(n) is int and str(x.get("said") or "").strip().lower() == "no" and _norm(x.get("word")) in ((unsure or {}).get(n) or {}) and not any(o["n"] == n and o["fault"] not in PETTY for o in out):
             out.append({"n": n, "fault": "word", "words": _norm(x["word"]), "should": ""})
-    return out[:WORST]
+    out = [o for o in out if o["fault"] not in PETTY or not any(q["n"] == o["n"] and q["fault"] not in PETTY for q in out)]
+    return sorted(out, key=lambda o: o["fault"] in PETTY)[:WORST]      # job 120: a note never takes the place of a passage that is spoken again
 
 def _named(text, ws):
     """Does the fault stand on a name or a number, which the free reader never counts?"""
@@ -220,12 +223,19 @@ def mend(p, lines, units, wd, anew, people=(), ask=None, reader=None):
         if named is None: named = alone(unsure)
         sure = [{"n": n, "fault": "swallowed", "words": " ".join(ws)[:80], "should": "", "gap": True} for n, ws in sorted(gone.items())]; named = (sure + [x for x in named if x["n"] not in gone])[:WORST]      # what is measured needs nobody's opinion
         rec["named"] = named; CF._keep(p)
+        from whatifs import firsttry as FT
+        for x in named:
+            if x["fault"] not in PETTY: FT.learn("voice", x["fault"], ep)
         if not named: return end("", rec["status"])
         left = top - _paid(one, ask); pieces, pairs = {}, []
+        fit, takes_inr, secs, letters = [], 0.0, 0.0, 0      # all of them are reserved before the first is bought: each take, and the one comparison that hears both takes of all with 1.5 s after each
         for x in named:
-            t = T[x["n"] - 1]; cost = CF.letters_inr([lines[i] for i in t["lines"]], people); pair = hearing_inr(3 * (t["b"] - t["a"]), len(t["text"]), THINK2 + ANSWER2) if not pairs else 0.0
-            if cost + pair > left: rec["kept"][t["take"]] = "no room for a second take"; continue
-            left -= cost + pair; k, q = (int(v) for v in t["take"].split(".")); rec["kept"][t["take"]] = "asked"; CF._keep(p)
+            if x["fault"] in PETTY: rec["kept"][T[x["n"] - 1]["take"]] = "first: a note"; continue
+            t = T[x["n"] - 1]; cost = CF.letters_inr([lines[i] for i in t["lines"]], people); s = 2.25 * (t["b"] - t["a"]) + 3.0      # a second take may run a little longer than the first
+            if takes_inr + cost + hearing_inr(secs + s, letters + len(t["text"]), THINK2 + ANSWER2) > left: rec["kept"][t["take"]] = "no room for a second take"; continue
+            fit.append(x); takes_inr += cost; secs += s; letters += len(t["text"])
+        for x in fit:
+            t = T[x["n"] - 1]; k, q = (int(v) for v in t["take"].split(".")); rec["kept"][t["take"]] = "asked"; CF._keep(p)
             tone = {i: x["should"] for i in t["lines"] if x["should"] and (i == t["lines"][0] or set(x["words"].split()) & {_norm(w) for w in lines[i]["say"].split()})}
             try: v = anew(t["lines"], tone, f"voice_{k}_anew{q}"); y, yr = sf.read(v["wav"], dtype="float32")
             except Exception as e: rec["kept"][t["take"]] = "first: no second take came"; log(f"comic film {ep}: a passage of its narrator was not spoken once more ({type(e).__name__}: {scrub(e)[:80]})", "WARN", ep); continue
@@ -235,7 +245,9 @@ def mend(p, lines, units, wd, anew, people=(), ask=None, reader=None):
             mine = [u for u in d["units"] if u.get("passage") == q]; old = x0[int(mine[0]["start"] * r):int(mine[-1]["end"] * r)]; fresh = y[int(new[0]["start"] * r):int(new[-1]["end"] * r)]
             pairs.append({"n": x["n"], "k": k, "q": q, "take": t["take"], "old": old, "new": fresh, "y": y, "units": new, "rate": r, "text": t["text"], "asked": x["should"] or ", ".join(t["asked"]), "fault": x["fault"], "gap": x.get("gap")})
         if not pairs: return end("", rec["status"])
-        try: liked = better([(x["n"], x["old"], x["new"], x["text"], x["asked"]) for x in pairs], pairs[0]["rate"], wd, ep, ask)
+        heard_ = list(pairs)      # a take that ran long: the comparison hears as many as the reserved money still carries, the free reader judges the rest
+        while heard_ and takes_inr + hearing_inr(sum((len(x["old"]) + len(x["new"])) / x["rate"] + 3.0 for x in heard_), sum(len(x["text"]) for x in heard_), THINK2 + ANSWER2) > left: heard_.pop()
+        try: liked = better([(x["n"], x["old"], x["new"], x["text"], x["asked"]) for x in heard_], pairs[0]["rate"], wd, ep, ask) if heard_ else {}
         except Exception as e: liked = {}; log(f"comic film {ep}: nobody said which take is better ({type(e).__name__}: {scrub(e)[:80]})", "WARN", ep)
         changed = set()
         for x in pairs:

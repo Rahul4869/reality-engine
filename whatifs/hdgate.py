@@ -118,6 +118,7 @@ def go_public(vid, now=None, why="public"):
         day = lambda t: t.astimezone(NT.IST).date()
         if any(str(x.get("yt_id")) != str(vid) and day(t) == day(now) for x, t in SHOWN.long_films(now)): return False, "held: another long film went public today: one a day"
     if r and r.get("state") in (BLOCKED, LOCKED, KEPT): return False, "blocked: " + str(r.get("note") or r.get("state"))      # a failed check still holds - at THE door, whoever calls it
+    PUB.fresh(vid)                                                                  # the door publishes: never on a shared answer
     got = PUB.yt_read(vid)
     if not got:                                                                     # R18 (5): a read that failed is not a pass
         _unread(vid, now); return False, "not read"
@@ -187,6 +188,7 @@ def finish(vid, wait_s=0, now=None):
     up = parse_iso(r.get("uploaded")) or now; cap = float(r.get("cap_min") or S("HD_SHORT_CAP_MIN", float))
     left = 0 if FAKE else max(0.0, float(wait_s or 0)); t = now; n = None
     while True:
+        if left > 0: PUB.fresh(vid)      # a poll waits for a change
         got = PUB.yt_read(vid)
         if not got:
             if n is None: n = _unread(vid, t)                                       # R22 (4): ONE empty read a pass, however often the job polls
@@ -194,7 +196,10 @@ def finish(vid, wait_s=0, now=None):
         else:
             n = None; _read_ok(vid); act, _m = short_step(up, got, t, cap)
             if got.get("privacy") == "public": act = "public"      # JOB K33 c: opened by hand: written down now, so that a later private is never undone
-            if act in ("public", "cap"): go_public(vid, t, act); break
+            if act in ("public", "cap"):
+                ok, why = go_public(vid, t, act)
+                if not ok and not str(why).startswith("blocked") and _mins(up, t) >= cap: log(f"HD gate: {vid} is {_mins(up, t)} min on the channel and still private: {scrub(why)[:160]}", "WARN")      # 1 Jan 2027: a Short stayed private for days and no log said why
+                break
         if left <= 0: break
         time.sleep(REL.POLL_S); left -= REL.POLL_S; t = t + dt.timedelta(seconds=REL.POLL_S)
     r = row(vid) or {}
@@ -307,10 +312,10 @@ def film_cards(now):
     END_THREE = f"the three choices that keep themselves up to date: the video 'best for viewer', our playlist '{SEO.LONG_LIST[0]}' (if it is there already) and Subscribe"      # 1 Jan 2027: one fixed film grows old, and nobody changes it later
     try: films = [r for r in store().rows("Specials") if r.get("kind") == SF.KIND and r.get("yt_id") and (parse_iso(str(r.get("ts"))) or now) >= now - dt.timedelta(days=FILM_CARD_DAYS)]
     except Exception: return
-    for r in films:
+    for r in PUB.owed_first(films, lambda r: r.get("yt_id")):
         fid, vid = str(r.get("id")), str(r["yt_id"]); key = f"end_screen|{fid}"
         try:
-            if _told(key) or (PUB.yt_read(vid).get("privacy") or "") != "public": continue
+            if _told(key) or PUB.look_later(vid) or (PUB.yt_read(vid).get("privacy") or "") != "public": continue
             links = None
             if S("NATIVE_TEST_REMINDER_ON", bool):
                 try:
@@ -348,15 +353,17 @@ def long_tick(now=None):
     now = now or now_utc(); moved = []
     on = S("HD_GATE_ON", bool)                                                     # DQ-D1: what touches a video's privacy or its time stands behind HD_GATE_ON
     if not on and not S("TWO_SCREENS_ON", bool): return moved                      # DQ-D1: his window and the receipt run when either cell is TRUE
-    film_cards(now)                                                                # the long films of Specials: the same card, once they are public
     lead = dt.timedelta(minutes=S("HD_LONG_LEAD_MIN", float)); today = now.astimezone(NT.IST).date()
     try: eps = [e for e in store().rows("Episodes") if e.get("status") in LONG_STATUSES and e.get("yt_id") and parse_iso(e.get("slot_et"))]
-    except Exception: return moved
-    for e in eps:
+    except Exception: eps = []
+    for e in PUB.owed_first(eps, lambda e: e.get("yt_id")):
         try:
             slot = parse_iso(e["slot_et"]); his_day = slot.astimezone(NT.IST).date() == today
             gate = on and e.get("status") == "SCHEDULED" and now >= slot - lead          # DQ-D1: with the gate off no push, no pull, no time is set
             if not (his_day or gate): continue                                       # nothing to read yet: 1 quota unit a read
+            if not gate and PUB.look_later(e["yt_id"]): continue                   # only his card: the clock may put it off
+            if gate and not e.get("hd_gate"): PUB.fresh(e["yt_id"])                # its time may be moved: his hand in Studio is read as it stands now
+            else: PUB.recent(e["yt_id"])                                            # K96: nor is anything decided on a shared answer older than 2 minutes
             got = PUB.yt_read(e["yt_id"])
             if his_day: window(e, slot, got, now)
             if not gate or not got: continue                                         # R18 (5): an empty read is not "already public" and moves nothing
@@ -375,4 +382,5 @@ def long_tick(now=None):
                 store().update("Episodes", "episode_id", e["episode_id"], {"public_at": iso(target), "updated": iso()}); moved.append(e["episode_id"])
                 log(f"HD gate: {e['episode_id']} {'moved later' if act == 'push' else 'moved back'} to {iso(target)} ({'in HD' if ready(got) else 'not in HD yet'})")
         except Exception as x: log(f"HD gate: the long video {e.get('episode_id')} was not looked at: {scrub(x)[:160]}", "WARN")
+    film_cards(now)                                                                # the long films of Specials: the same card, once they are public (looking: after every move)
     return moved

@@ -241,7 +241,7 @@ def viewer_road(road, monkeypatch, setting, answers):
     import sys
     from whatifs import comicfilm as CF
     cc = sys.modules["whatifs.comiccheck"]
-    def stranger(path, fid, seconds, watch=None, hit=""):
+    def stranger(path, fid, seconds, watch=None, hit="", **_k):
         road.calls.append(("viewer", fid)); return dict(answers.pop(0)) if answers else None
     cc.stranger, cc.viewer_inr, cc.viewer_mend = stranger, REAL_CC.viewer_inr, REAL_CC.viewer_mend
     mended = []

@@ -5,7 +5,7 @@
 # 1 Jan 2027: what is wrong in FACT stands at the head of his list, for here it can still be painted: somebody in it who is not its scene's (lookfirst's one look, asked here and kept, so the movement pays it no second
 # time; the sheets of the people lie beside it), a scene that borrows its neighbour's painting, a nose. A second painting that is paid and lies idle is compared too, and the places our own cleaning changed are shown beside their source.
 from __future__ import annotations
-import base64, copy, hashlib, json, os, textwrap
+import base64, copy, hashlib, json, os, re, textwrap
 
 from whatifs.core import S, log, scrub
 
@@ -265,12 +265,11 @@ def _facts(p, script, wd, painted, by):
     """What is wrong in fact, the worst first: other people than the scene's, no painting of its own, a nose. As the viewer's weak scenes are written, each with its "fact"."""
     try: bad, blind = _people(p, script, wd, painted)
     except Exception as e: log(f"comic film {p['id']}: who stands in its paintings was not looked at ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"]); bad, blind = {}, len(by)
-    nose = {str(f.get("name")) for sh in painted["sheets"] if isinstance(sh, dict) for f in sh.get("fields") or [] if isinstance(f, dict) and f.get("nose")}; out = []
+    out = []      # K83: a head with a nose is a note, not a new painting
     for n, k in by.items():
         shot = painted["shots"][k]
         if n in bad: out.append((0, n, "people", scrub(bad[n])[:80]))
         elif shot["flow"].get("lent"): out.append((1, n, "lent", "it has no painting of its own"))
-        elif shot["layers"][0]["place"] in nose: out.append((2, n, "nose", "a head with a nose, or eyes that are not black"))
     return [{"n": n, "why": why, "shows": "", "fact": fact} for _r, n, fact, why in sorted(out)][:AGAIN_MOST], blind
 
 
@@ -291,6 +290,47 @@ def _viewer(p, script, v, wd, painted, e, by):
     return got
 
 
+PETTY_WHY = re.compile(r"\b(?:too dark|too small|(?:light|weather) (?:or weather )?jumps?)\b", re.I)      # K83: said of a painting, no second one is bought for it
+
+
+def _book(p, painted, by, weak):
+    """K83: what the look refused of a painting goes to its painter's count, as a kind and in none of the story's words."""
+    from whatifs import firsttry as FT
+    for x in weak:
+        if x.get("fact") in ("lent", "nose") or x.get("n") not in by: continue
+        shot = painted["shots"][by[x["n"]]]; place = shot["layers"][0]["place"]
+        sh = next((s for s in painted.get("sheets") or [] if any(isinstance(f, dict) and f.get("name") == place for f in s.get("fields") or ())), None)
+        if sh: FT.sheet(p["id"], str(sh.get("id")), [x["why"]], names=[w.get("name") for w in shot["flow"].get("who") or []], kinded_only=True)
+
+
+def _petty(p, wd, painted, by, weak):
+    """The weak scenes that are worth a painting. Of the others a dark one is lifted by code; the rest are a note."""
+    out = []
+    for x in weak:
+        if not PETTY_WHY.search(x["why"]): out.append(x); continue
+        if "dark" in x["why"].lower() and x["n"] in by: _lift(p, wd, painted, painted["shots"][by[x["n"]]]["layers"][0]["place"])
+        log(f"comic film {p['id']}: the early look on scene {x['n']}: {PETTY_WHY.search(x['why'])[0].lower()}: a note, nothing is painted again", "INFO", p["id"])      # job 120: the log is public: the kind, never the viewer's words
+    return out
+
+
+LIFTED = "lifted"      # K96 5: a word in the painting's own file (a PNG text) once it was made lighter; it goes with the file through the store
+
+
+def _lift(p, wd, painted, name):
+    """A dark painting made lighter on its own file, once however many scenes show it, and kept under its name (the newest of a name is the one fetched)."""
+    from whatifs import skins as SK
+    pic = os.path.join(wd, str((painted["fields"].get(name) or {}).get("pic") or "?"))
+    try:
+        from PIL import Image
+        from PIL.PngImagePlugin import PngInfo
+        with Image.open(pic) as im:
+            if im.info.get(LIFTED): return
+            out = im.point([round(255 * (i / 255.0) ** 0.75) for i in range(256)] * (len(im.getbands()) if im.mode in ("RGB", "L") else 3) + ([*range(256)] if im.mode == "RGBA" else [])) if im.mode in ("RGB", "RGBA", "L") else None
+        if out is None: return
+        mark = PngInfo(); mark.add_text(LIFTED, "1"); out.save(pic, pnginfo=mark); SK._keep(os.path.basename(pic), pic)
+    except Exception as e: log(f"comic film {p['id']}: a dark painting was not lifted ({type(e).__name__}: {scrub(e)[:80]})", "WARN", p["id"])
+
+
 def _look(p, script, v, wd, painted):
     from whatifs import comicfilm as CF, paintfilm as PF
     e = p.setdefault("early", {}); by = {s["n"]: k for k, s in enumerate(painted["shots"]) if isinstance(s, dict) and s.get("flow")}
@@ -299,7 +339,8 @@ def _look(p, script, v, wd, painted):
         if "facts" not in e: e["facts"], e["blind"] = _facts(p, script, wd, painted, by); CF._keep(p)
         facts = e["facts"]; got = _viewer(p, script, v, wd, painted, e, by)
         if got is None and not facts: return
-        his = {x["n"]: x for x in (got[0] if got else [])}
+        _book(p, painted, by, facts + (got[0] if got else []))
+        his = {x["n"]: x for x in _petty(p, wd, painted, by, got[0] if got else [])}
         e["weak"] = ([{**f, "shows": (his.get(f["n"]) or {}).get("shows", "")} for f in facts] + [x for n, x in his.items() if n not in {f["n"] for f in facts}])[:AGAIN_MOST]; e["strongest"] = got[1] if got else None; CF._keep(p)
     people = {str(x["n"]): x["why"] for x in e["weak"] if x.get("fact") == "people"}
     painted["early"] = {**{k: x for k, x in (painted.get("early") or {}).items() if k in ("laid_back", "unjudged_places")}, "weak": [x["n"] for x in e["weak"]], "strongest": e["strongest"], "taken": [], **({"people": people} if people else {}), **({"unjudged_people": e["blind"]} if e.get("blind") else {})}

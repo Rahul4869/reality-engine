@@ -96,7 +96,7 @@ def test_wrong_pictures_are_painted_once_more_together_and_no_page_twice(made):
     p, painted, bought, _eye = made({("flow_02", 1): "wrong", ("flow_01", 3): "deed", ("flow_03", 0): "deed"}, said="6 yes SC1 2027-01-05")
     mend, = [s for s in painted["sheets"] if s.get("mends")]; files = [b["file"] for b in bought]; assert len(files) == len(set(files)) and files[-1] == "paint_flowfilm_mend_01.png" and mend["ready"] and mend["layout"] == "grid"      # three pictures: a page of four
     text = bought[-1]["text"]; assert text.count("In the last painting this was wrong") == 4 and "his feet stand on the deck" in text and "somebody else stands there" in text
-    made_ = {f["name"] for f in mend["fields"] if not f["name"].endswith("_b")}; assert len(made_) == 3 and all("mend_01" in painted["fields"][n]["pic"] for n in made_)      # and they stand in the film
+    made_ = {f["name"] for f in mend["fields"] if not f["name"].endswith(("_b", FP.THEN))}; assert len(made_) == 3 and all("mend_01" in painted["fields"][n]["pic"] for n in made_)      # and they stand in the film
     assert not p.get("painted_twice") and painted["mended"] == 3
 
 
@@ -107,8 +107,8 @@ def test_a_mended_picture_that_misses_its_deed_again_leaves_the_first_one(made):
 
 def test_more_wrong_pictures_than_a_page_holds_mend_the_first_minute_and_what_is_gone_first(made):
     bad = {(f"flow_{k:02d}", j): "wrong" if j else "deed" for k in range(1, 5) for j in range(2)}; _p, painted, bought, _eye = made(bad, said="6 yes SC1 2027-01-05", lines=LINES * 3)
-    mend, = [s for s in painted["sheets"] if s.get("mends")]; assert len(mend["fields"]) == 6 and mend["layout"] == "page6" and painted["mended"] >= 7
-    first = {f["name"] for s in pages(painted)[:2] for f in s["fields"]}; assert len([b for b in bought if "mend" in b["file"]]) == 1 and first
+    mend, *more = [s for s in painted["sheets"] if s.get("mends")]; assert len(mend["fields"]) == 6 and mend["layout"] == "page6" and painted["mended"] >= 7 and len(more) == (painted["mended"] >= 8)      # 2 Jan 2027: two or more that are left over get a page of their own
+    first = {f["name"] for s in pages(painted)[:2] for f in s["fields"]}; assert len([b for b in bought if "mend" in b["file"]]) == 1 + len(more) and first
 
 
 def test_a_film_without_a_wrong_picture_has_no_mending_page(made): assert not [b for b in made(said="6 yes SC1 2027-01-05")[2] if "mend" in b["file"]]
@@ -144,7 +144,7 @@ def test_a_film_of_six_costs_less_and_each_page_asks_its_own_price(setting):
 def test_a_no_is_asked_again_by_itself_after_a_week_and_a_yes_stands(setting, monkeypatch, word, n):
     """Nobody has to empty the cell: a week after a no the next film tries one page again."""
     setting("PAINT_SHEET_KIND", PB.FINE_KIND); setting("PAINT_PAGE_SAID", word.replace("{today}", core.iso(core.now_utc()))); scenes = [{"n": k, "t0": 5.0 * k} for k in range(40)]
-    monkeypatch.setattr(FP, "scene_sheets", lambda s, people, power=None, pages=(), after=0: [{"of": k} for k in pages]); pages = PG.lay(scenes, []); trial = [s for s in pages if s.get("trial")]; assert bool(trial) is (word.startswith("6 no") and n == 6) and PG.per() == (6 if "yes" in word else 4)
+    monkeypatch.setattr(FP, "scene_sheets", lambda s, people, power=None, pages=(), after=0, second=None: [{"of": k} for k in pages]); pages = PG.lay(scenes, []); trial = [s for s in pages if s.get("trial")]; assert bool(trial) is (word.startswith("6 no") and n == 6) and PG.per() == (6 if "yes" in word else 4)
 
 
 @pytest.mark.parametrize("said, layout", [("6 yes SC1 {today}", "page6"), ("6 no SC1 {today}", "grid")])
@@ -157,7 +157,7 @@ def test_a_film_directed_before_the_trial_is_laid_by_its_answer_when_its_paintin
         return out
     monkeypatch.setattr(FP, "begin", begin); _p, painted, bought, _eye = made(lines=LINES * 4); P = pages(painted)
     assert P and P[0]["layout"] == layout and not any(s.get("trial") or s.get("waits") for s in P) and all(s.get("ready") for s in P) and core.S("PAINT_PAGE_SAID", str).split()[2] == "SC1"
-    names = [f["name"] for s in P for f in s["fields"] if not f["name"].endswith("_b")]; assert sorted(names) == sorted({FP.field(s["n"]) for s in painted["flow"]["scenes"]} & set(names)) and len(bought) == len({b["file"] for b in bought})
+    names = [f["name"] for s in P for f in s["fields"] if not f["name"].endswith(("_b", FP.THEN))]; assert sorted(names) == sorted({FP.field(s["n"]) for s in painted["flow"]["scenes"]} & set(names)) and len(bought) == len({b["file"] for b in bought})
 
 
 def test_one_bad_trial_page_does_not_take_back_a_yes(setting):

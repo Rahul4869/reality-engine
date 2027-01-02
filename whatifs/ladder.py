@@ -121,7 +121,7 @@ def drop_masters(now=None, st=None, limit=10):
     for r in st.rows("Release_Sheet"): recs.setdefault(r.get("id"), {})[r.get("platform")] = r.get("state")
     for r in st.rows("Specials"):
         if len(gone) >= limit: break
-        refs = [str(r.get(k) or "") for k in ("file", "cover")]; states = recs.get(r.get("id")) or {}
+        refs = [str(r.get(k) or "") for k in ("file", "cover")] + re.findall(r";meta_file=([^;]+)", str(r.get("turns") or "")); states = recs.get(r.get("id")) or {}
         if r.get("kind") != "short" or not r.get("yt_id") or not any(x.startswith("drive:") for x in refs): continue
         if states.get("youtube") != REL.DONE or any(v != REL.DONE for v in states.values()): continue
         t0 = parse_iso((row(r["id"]) or {}).get("posted"))            # the PUBLIC time - the cell `went_public` writes - never `made`
@@ -731,6 +731,36 @@ def _coming(r, now=None):
 
 TURNS = ("dare", "hidden", "wish")      # what a long film's first comment asks, by turns (cell COMMENT_TURNS_ON)
 WISH_ASK = 'Your turn: give me a "What if ..." of your own. One of them may become a film.'      # comicidea.wish_from_comment keeps a comment that starts with "What if"
+INVITES = ('Your own "What if ..."? Write it below. It is read, and the best one can become a film.',      # JOB K88: the second line of every long film's first comment, in turn (invite_line)
+           'Reply here or write below, starting with "What if": they are read, and the best one can become a film.',      # K47: both are read (names._with_replies); each starts the viewer on "What if", which comicidea.wish_from_comment keeps;
+           'Your turn: one "What if ..." of your own. They are read; the best one can become a film.',      # it says what truly happens (names.py reads the wishes, comicidea.py makes films of them):
+           'What would you wish for? Begin with "What if". Yours is read, and the best one can become a film.',      # "can become", never "will"; never a request to like, tag or write YES
+           'Give us your own "What if ..." in a few words. It is read, and the best one can become a film.',
+           'Have a "What if ..." of your own? Write it here. They are read, and the best one can become a film.')
+
+def invites(fid=None):
+    """JOB K88: does this long film's first comment carry the invitation line (cell WISH_LINE_ON, the channel's own comments on, and a film with a story of its own: a joined one asks nothing, own_comment)?"""
+    if not (S("WISH_LINE_ON", bool) and S("SHORT_OWN_COMMENT_ON", bool)): return False
+    if fid:
+        from whatifs import longlearn as LL
+        try: fmt = next((r.get("format") for r in store().rows("Specials") if str(r.get("id")) == str(fid)), None)
+        except Exception: fmt = None
+        if fmt and not LL._mine(fmt): return False
+    return True
+
+def invite_line(fid):
+    """JOB K88: the invitation under this long film's question, one of INVITES by turns over the long films, settled ONCE on OWN_COMMENT_STATE ({"long": film, "invite": k}), so that its card and its comment
+    say the same words; "" = no invitation (invites)."""
+    if not invites(fid): return ""
+    from whatifs.core import set_setting
+    state = _own_state(); fid = str(fid or "")
+    if had := next((a for a in state if a.get("long") == fid and isinstance(a.get("invite"), int)), None): return INVITES[had["invite"] % len(INVITES)]
+    last = [a["invite"] for a in state if isinstance(a.get("invite"), int)]
+    k = (last[-1] + 1) % len(INVITES) if last else 0
+    mine = next((a for a in state if a.get("long") == fid), None)
+    if mine is not None: mine["invite"] = k
+    else: state.append({"long": fid, "invite": k})
+    set_setting("OWN_COMMENT_STATE", json.dumps(state[-OWN_KEEP:])); return INVITES[k]
 
 def _own_state():
     try: return [a for a in json.loads(S("OWN_COMMENT_STATE") or "[]") if isinstance(a, dict)]
@@ -750,7 +780,7 @@ def turn_of_film(fid):
     from whatifs import comicidea as CI
     from whatifs.core import set_setting
     d = next((d for x, d in CI.newest(CI.REC) if x.get("id") == str(fid)), None) or {}
-    kind = "dare" if _deal(d) else _turn_of({"dare": True, "hidden": str(d.get("hidden") or "").strip(), "wish": True}, turn)[0]
+    kind = "hidden" if _came_back(d) else "dare" if _deal(d) else _turn_of({"dare": True, "hidden": str(d.get("hidden") or "").strip(), "wish": not invites(fid)}, turn)[0]      # K88: the invitation stands under every question instead
     set_setting("OWN_COMMENT_STATE", json.dumps((state + [{"long": str(fid), "turn": kind}])[-OWN_KEEP:])); return kind
 
 DESC_MOST = 4900      # bytes: publish.clean_meta cuts the words under a film there, from their end
@@ -758,6 +788,7 @@ DESC_MOST = 4900      # bytes: publish.clean_meta cuts the words under a film th
 def with_wish_ask(fid, text):
     """The words under a long film with WISH_ASK once, near their end and never in the first two lines, where its one comment does not ask for it: under every film exactly one place does."""
     text = str(text or "")
+    if invites(fid): return re.sub(r"\n{3,}", "\n\n", "\n".join(x for x in text.split("\n") if x.strip() != WISH_ASK)).strip("\n") if WISH_ASK in text else text      # JOB K88: its first comment carries the invitation: never said twice
     if S("SHORT_OWN_COMMENT_ON", bool) and turn_of_film(fid) == "wish" or WISH_ASK in text: return text
     lines = text.rstrip().split("\n"); at = len(lines)
     while at and lines[at - 1].lstrip().startswith("#"): at -= 1      # before the search words
@@ -774,6 +805,11 @@ def _turn_of(parts, turn):
     for k in (turn, *[x for x in TURNS if x not in (turn, before)], before):
         if parts.get(k): return k, parts[k]
     return "", ""
+
+def _came_back(d):
+    """Job 116 (cell COMES_BACK): this film's hidden thing is a figure of an earlier film, and a look saw it: its first comment asks where it was seen, whoever's turn it is."""
+    from whatifs import filmlaws as FL
+    return str((d or {}).get("hidden") or "").strip() == FL.CAME_BACK_ASK
 
 def _deal(d):
     """1 Jan 2027: the deal of a long film's short record, whole and ending on its question; "" = its dare has not two sides with a reason each (every paper written before)."""
@@ -797,7 +833,10 @@ def _long_question(r, nxt=None, turn=None, told=None):
     from whatifs import comicidea as CI, comicfilm as CF, names as NM
     d = next((d for x, d in CI.newest(CI.REC) if x.get("id") == r.get("id")), None) or {}
     lead = NM.name_line(NM.for_film(r.get("id"), d))
-    def out(text): return "\n".join(x for x in (lead, text) if x)
+    def out(text): return "\n".join(x for x in (lead, text, invite_line(r.get("id")) if text else "") if x)      # JOB K88: the film's own question unchanged, the invitation under it
+    if _came_back(d):
+        if told is not None: told.append("hidden")
+        return out(str(d["hidden"]).strip())
     if deal := _deal(d):
         if told is not None: told.append("dare")
         return out(deal)
@@ -816,7 +855,7 @@ def _long_question(r, nxt=None, turn=None, told=None):
     title = " ".join(str(r.get("title") or "").split()).rstrip("?.! ")
     last = str(r.get("first_comment") or "").strip() or (f'"{title}": what would you have done first?' if title else "")
     if turn:
-        kind, text = _turn_of({"dare": asked() or last, "hidden": hidden, "wish": WISH_ASK}, turn)
+        kind, text = _turn_of({"dare": asked() or last, "hidden": hidden, "wish": "" if invites(r.get("id")) else WISH_ASK}, turn)
         if told is not None: told.append(kind)
         return out(text)
     if nxt: return out(asked())
@@ -856,7 +895,7 @@ def own_comment(now=None):
         if not sid or not r.get("yt_id") or not t or sid in done or (now - t).total_seconds() > OWN_HOURS * 3600: continue
         deal = film and _deal(_rec_of(sid)); nxt = _coming(r, now) if film and not deal else {}
         link, word = ("", "") if film else _long_link(r, st, now); told = []
-        if film: turn = turn_of_film(sid); state = _own_state()      # settled where its words were made (with_wish_ask), else here
+        if film: turn = turn_of_film(sid); invite_line(sid); state = _own_state()      # settled where its words were made (with_wish_ask), else here; K88: its invitation too, before the state is read again
         text = _long_question(r, nxt, turn, told) if film else own_text(r, *_named(r, link, word, now))
         if text and not deal: text += _older_tail(r, t, now, film, str(link or "").rsplit("/", 1)[-1])          # (a deal ends on its question, so that the next line is a viewer's) 27 Dec 2026: the comment ends on an older film to watch next
         if not text: continue

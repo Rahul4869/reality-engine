@@ -390,7 +390,7 @@ def _sheet_purse(p):
         from whatifs import paintbuy as PB, storyrun as STR
         over = CF._had(p["id"]) + _ask_most(PP.SHEETS_STEP) * (0.5 if CF._masters_wait(p) else 1.0) + purse.keep - purse.stop
         if over > 0:
-            one = PB.sheet_inr() * (0.5 if CF.half_picture_on(p) else 1.0) + STR.look_inr()
+            one = PB.sheet_inr() * CF.sheet_half(p) + STR.look_inr()
             purse.keep -= one
             if getattr(purse, "all_usual", None): purse.all_usual -= one
     return purse
@@ -971,6 +971,15 @@ def _ask_masters(p, script, v, wd, crafts, one_craft):
     CF._back_in(p)
 
 
+def _behind_first(p, sheets, lost=()):
+    """The ids of the scenes' pages that stand behind a film's first one while somebody wants to look at that one first (cell PAINT_HOLD_FIRST: TRUE, or the film's id). Empty = nothing is held."""
+    try: w = str(S("PAINT_HOLD_FIRST", str) or "").strip()
+    except Exception: return set()
+    if w.upper() != "TRUE" and w != str(p.get("id")): return set()
+    pages = [str(s.get("id")) for s in sheets if isinstance(s, dict) and s.get("flow") == "wide" and str(s.get("id") or "").startswith("flow_") and str(s.get("id")) not in lost]
+    return set(pages[1:])
+
+
 def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     """After the voices and the clock, in the place of the stage's own steps: the painter's sheets asked, bought one by one inside the film's purse (each kept at once, so a killed job pays nothing twice), cut and measured; then the shots asked with the clock. All of it stands in script["painted"] = {"sheets", "fields": {name: {"pic", points}}, "shots", "plans"} and is stored. None = the way back (script["painted"] is None, the stage way is taken)."""
     if not wanted(p, script):
@@ -1054,6 +1063,8 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             front.setdefault(PB._of(sh).casefold(), sh)
     cause = _cause_sheet(sheets, painted.get("power_look"))
     ordered = sorted(sheets, key=lambda sh: 3 if cause and str(sh.get("id") or "") == cause else 0 if sh.get("flow") == "cast" else 2 if PP._is_moment(sh) else (0 if front.get(PB._of(sh).casefold()) is sh else 1))
+    behind = _behind_first(p, ordered, lost) if flow else set()      # the pages nobody paints before the first one was looked at
+    ordered = [sh for sh in ordered if str(sh.get("id") or "") not in behind]
     fields_fetched = False
 
     def with_reference(sh, trial):
@@ -1229,7 +1240,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 to_order.append((sh, trial, 0, ""))
         if to_order:
             def pay(items):
-                need = sum(PB.sheet_inr(x[0]) for x in items) * (0.5 if CF.half_picture_on(p) else 1.0)
+                need = sum(PB.sheet_inr(x[0]) * CF.sheet_half(p, x[0]) for x in items)
                 figures = sum(1 for x in items if x[0].get("kind") in PB.FIGURE_KINDS or PP._is_moment(x[0]))      # the sheets that are looked at
                 if figures:
                     try:
@@ -1290,7 +1301,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                     if str(p.get("out") or "") == f"paint-{sid}":
                         CF._back_in(p)
                 else:
-                    if PB.refused_now(p["id"], trial) and attempt == 0 and _sheet_pays(p, PB.sheet_inr(item_sh) * (0.5 if CF.half_picture_on(p) else 1.0)):
+                    if PB.refused_now(p["id"], trial) and attempt == 0 and _sheet_pays(p, PB.sheet_inr(item_sh) * CF.sheet_half(p, item_sh)):
                         to_order.append((item_sh, PB.second_order(trial), 1, PB.REFUSED_SAY))      # refused: once more in other words, its own gate asked
                     sh["ready"] = False
                     sh["fault"] = f"the painted sheet {sid} was not bought: the seller or the money stop said no."
@@ -1334,6 +1345,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, before_full=lambda s=sid: CF._sent(p, f"paint-{s}"), kept=lambda s=sid: _bought(s))
             _keep_sheet(sh, rec)
             CF._back_in(p)
+    if behind: _dump(p, script, wd); CF._keep(p); raise CF.Waits(f"its first painted page waits until it was looked at, {len(behind)} pages stand behind it: the cell PAINT_HOLD_FIRST set to FALSE lets them go")
     if flow and PG.settle(p, script): _dump(p, script, wd); CF._keep(p); return prepare(p, script, v, wd, ask, buy, look)      # what waited for the trial of the larger page goes now
     _sheets_again(p, ordered, wd, _keep_sheet, lost=lost, cause=cause, ref=with_reference, buy=buy, look=look)      # K37: a page that could not be painted is ordered once more
     if flow and PG.mend(p, script, FP.great_sheets(sheets, painted["flow"].get("scenes") or [], paper)): _dump(p, script, wd); return prepare(p, script, v, wd, ask, buy, look)
@@ -1756,6 +1768,12 @@ def near_marks(p, script, wd):
     return False
 
 
+def _crosses(q, x, y, half):
+    """A head's box [x0, y0, x1, y1] that the view round (x, y) shows in part only."""
+    a, b, c, d = x - half, y - half, x + half, y + half
+    return not (q[2] <= a or q[0] >= c or q[3] <= b or q[1] >= d) and not (q[0] >= a - .005 and q[1] >= b - .005 and q[2] <= c + .005 and q[3] <= d + .005)
+
+
 def _near_cut(x, secs, faces, blow=None):
     """(the view with a near cut, how it is cut: "blow" or "face"), or None. On the blow, else for the scene's last NEAR_FACE_S, the same clip runs on and is seen nearer, on a face that hardly moves there: one jump in the camera's own keys, so no time, no word and no sound moves."""
     C = x.get("cam") or {}; push = C.get("push", [1.03, 1.12]); clip = (x.get("layers") or [{}])[0].get("film") if isinstance((x.get("layers") or [{}])[0], dict) else None
@@ -1767,9 +1785,12 @@ def _near_cut(x, secs, faces, blow=None):
         if len(seen) < 3 or seen[0][0] > a + .3 or seen[-1][0] < b - .55 or any(m[0] - n[0] > .55 for n, m in zip(seen, seen[1:])): continue      # not in sight all the way
         X, Y = [q[1] for q in seen], [q[2] for q in seen]
         if max(X) - min(X) > NEAR_MOVES[0] or max(Y) - min(Y) > NEAR_MOVES[1]: continue
-        r = max(q[3] for q in seen); z0, z1 = 1 + .45 * (float(push[0]) - 1), 1 + .45 * (float(push[-1]) - 1); zc = z0 + (z1 - z0) * cut / secs; near = min(1.6, zc * (NEAR_CUT[0] if r < .11 else NEAR_CUT[1])); at = C.get("at", [.5, .5])
+        r = max(q[3] for q in seen); z0, z1 = 1 + .45 * (float(push[0]) - 1), 1 + .45 * (float(push[-1]) - 1); zc = z0 + (z1 - z0) * cut / secs; near = min(1.6, zc * (NEAR_CUT[0] if r < .11 else NEAR_CUT[1]), max(1.0, .28 / r)); at = C.get("at", [.5, .5])
+        if near < zc * 1.08: continue      # a face so large is near already: no cut that goes no nearer
         mid = lambda z: [round(float(q) + (.5 - float(q)) / z, 4) for q in at]; fx, fy = (max(X) + min(X)) / 2, (max(Y) + min(Y)) / 2; half = .5 / near
         ax, ay = min(1 - half, max(half, fx)), min(1 - half, max(half, fy + .08 / near)); c = round(cut, 3)      # the eyes a little over the middle
+        boxes = [[max(0.0, q[0]), max(0.0, q[1]), min(1.0, q[2]), min(1.0, q[3])] for t, B in clip.get("faces") or [] if a - .25 <= t <= b + .25 for q in B]      # every head of our own clip is whole in the near view or not in it
+        if any(_crosses(q, ax, ay, .5 / z) for z in (near, min(1.6, near * 1.02)) for q in boxes): continue
         return {**x, "cam": {"keys": [[0.0, *mid(z0), round(z0, 4), 0], [round(c - .001, 3), *mid(zc), round(zc, 4), 0], [c, round(ax, 4), round(ay, 4), round(near, 4), 0], [round(secs, 3), round(ax, 4), round(ay, 4), round(min(1.6, near * 1.02), 4), 0]]}, "near_cut": [how, c]}, how
     return None
 
@@ -1891,7 +1912,7 @@ def segments(script, v=None):
                 continue
             out.append({"shot": i, "seg": j, "view": j, "from": a + offs[j], "to": a + offs[j + 1], "frames": offs[j + 1] - offs[j],
                         "shot_from": a, "fps": fps, "start_s": round((a + offs[j]) / fps, 3), "plan": plan if isinstance(plan, dict) else {}})
-    out = _sub_ask(PP.loud_words(_live_end(_held_for(out, breaths(script, v), fps), script), script, v), script)
+    out = _sub_ask(PP.loud_words(_live_end(_held_for(out, breaths(script, v), fps), script), script, v), script, v)
     from whatifs import finish as FIN
     from whatifs import facewhole as FW
     out = [{**g, "plan": P} for g, P in zip(out, FW.known([g["plan"] for g in out], [g["shot"] for g in out], script))]
@@ -1917,8 +1938,61 @@ def _last_word(v):
 def lives_on(script, v):
     """The mark of a film that lives on after its last word (END_TAIL_S), made once, when its pictures are first planned: a film begun before this has no mark and ends as it was begun. Its story, its voice, its looks and its money are counted without the tail (v["seconds"] stays)."""
     painted = (script or {}).get("painted"); end = _last_word(v)
-    if isinstance(painted, dict) and painted.get("plans") and end is not None and "tail_to" not in painted: painted["tail_to"] = round(end + END_TAIL_S, 3)
+    if isinstance(painted, dict) and painted.get("plans") and end is not None and "tail_to" not in painted:
+        said, card = _end_lines(script); card_s, secs = _end_secs(said, card)
+        painted["tail_to"] = round(end + max(END_TAIL_S, card_s + sum(secs)), 3)      # long lines: the last picture is longer
     return tail_to(script)
+
+
+def _reads(words):
+    """The seconds a line of letters needs to be read: 0.25 a word, at least 1.5."""
+    return max(1.5, .25 * len(str(words).split()))
+
+
+def _end_lines(script):
+    """(the small lines over the last picture [(words, mark)], whose idea the film was or "")."""
+    from whatifs import comicidea as CI, comicwrite as CW
+    paper = (script or {}).get("paper") or {}; plan = (script or {}).get("plan") if isinstance((script or {}).get("plan"), dict) else {}
+    ask = CW.sub_lines(paper)[1]; title = " ".join(str(paper.get("next_film") or "").split())
+    said = [x for x in ((ask, {"ask": 1}), (f"Watch next: {title}" if title else "", {"next": 1})) if x[0]] if S("SMALL_WRITING_ON", bool) else []
+    return said, CI.idea_line(plan.get("asked_by"), "asked_by" in plan) if S("WHO_ASKED_ON", bool) else ""
+
+
+def _end_secs(said, card):
+    """(the card's seconds, the seconds of each small line) in the tail: the usual share, more where a line is long."""
+    room = SUB_ASK_S if not card else END_TAIL_S - IDEA_CARD_S
+    return (max(IDEA_CARD_S, _reads(card)) if card else 0.0), [max(room / len(said), _reads(w)) for w, _m in said]
+
+
+def _heads(script, seg):
+    """[[x0, y0, x1, y1]] of the faces on screen at the end of this part, in parts of the picture."""
+    painted = (script or {}).get("painted") or {}; shots = painted.get("shots") or []; i = seg.get("shot"); plan = seg.get("plan") or {}; got = []
+    if isinstance(i, int) and 0 <= i < len(shots) and isinstance(shots[i], dict):
+        for l in shots[i].get("layers") or []:
+            f = (painted.get("fields") or {}).get(str(l.get("place"))) if isinstance(l, dict) else None
+            if not isinstance(f, dict): continue
+            got += [q for q in f.get("faces") or [f.get("face"), f.get("face2")] if isinstance(q, (list, tuple)) and len(q) >= 2]
+            got += [[*e["skin"], .1] for e in f.get("eyes") or [] if isinstance(e, dict) and e.get("skin")]
+    L = (plan.get("layers") or [{}])[0]; clip = L.get("film") if isinstance(L, dict) else None
+    marks = (painted.get("faces") or {}).get(str(clip.get("pic"))) if isinstance(clip, dict) else None
+    if marks: got += [q[1:4] for q in marks if q[0] >= marks[-1][0] - 1.0]
+    C = plan.get("cam") or {}; z = _zoom(plan)
+    cx, cy = C["keys"][-1][1:3] if C.get("keys") else [a + (.5 - a) / z for a in C.get("at", [.5, .5])]
+    out = []
+    for q in got:
+        x, y, r = (float(q[0]) - cx) * z + .5, (float(q[1]) - cy) * z + .5, (float(q[2]) if len(q) > 2 else .13) * z
+        out.append([x - r * 9 / 16, y - r, x + r * 9 / 16, y + r])
+    return out
+
+
+def _off_faces(box, heads, tops):
+    """The box where it is clear of every face, else the same box at the first clear row of tops."""
+    x0, y0, x1, y1 = box
+    for top in (y0, *tops):
+        if not any(x0 < q[2] and q[0] < x1 and top < q[3] and q[1] < top + y1 - y0 for q in heads):
+            return box if top == y0 else (x0, top, x1, round(top + y1 - y0, 4))
+    from whatifs.core import log
+    log("the writing over the last picture has no row clear of a face: it keeps its place", "WARN"); return box
 
 
 def tail_to(script):
@@ -1964,17 +2038,70 @@ def _live_end(out, script):
     out[-1] = dict(seg, to=end, frames=end - seg["from"], plan=plan); return out
 
 
-def _sub_ask(out, script):
+SUB_JOKE_S, SUB_JOKE_FROM_S, SUB_JOKE_SHARE = 2.2, 20.0, (0.12, 0.40)      # Job 116: the hero's joke with Subscribe stands so long, never before this second, inside this share of the film
+SUB_JOKE_BOX = (0.04, 0.62, 0.96, 0.77)      # twice the last ask's box, higher up: the last ask's own place stays free
+IDEA_CARD_S, IDEA_BOX = 2.5, (0.12, 0.12, 0.88, 0.32)      # Job 116: whose idea it was stands so long, high in the middle, right before the last ask
+JOKE_MARKS, JOKE_BLOCKS = ("joke", "pay", "paid_from", "more"), ("climax", "moment", "big", "calm", "story_end")      # the lines that carry a laugh or a payoff; the lines it never lies over (a written script's moment line is marked big: comicwrite.write)
+
+
+def _ask_marks(words, box, t0, t1, k=1.0):
+    """The film's own lettering: four dark edges and the light letters on them, over the box."""
+    x0, y0, x1, y1 = box
+    return [{"text": words, "quad": [[x0 + dx, y0 + dy], [x1 + dx, y0 + dy], [x1 + dx, y1 + dy], [x0 + dx, y1 + dy]], "ink": ink, "t0": t0, "t1": t1, "ask": 1}
+            for dx, dy, ink in [(a * k, b * k, [20, 12, 16]) for a in (-.0022, .0022) for b in (-.004, .004)] + [(0, 0, [244, 244, 244])]]
+
+
+def _joke_at(out, script, v):
+    """Job 116: (from, to) in film seconds of the hero's joke with Subscribe: the last SUB_JOKE_S of the first line that carries a joke or a payoff (JOKE_MARKS) inside SUB_JOKE_SHARE of the film and never before
+    SUB_JOKE_FROM_S, where no line it lies over is a climax, a big moment, a calm or silent one, and no breath, strike or other letters stand. None = no such moment: the joke is not written."""
+    lines = (script or {}).get("lines") or []; fps = out[-1]["fps"]; total = out[-1]["to"] / fps; T = line_times(script, v) if lines else []
+    if len(T) != len(lines) or not total: return None
+    paper = (script or {}).get("paper") or {}; big = {paper.get("climax")} | {m.get("line") for m in paper.get("moments") or [] if isinstance(m, dict)}
+    held = breaths(script, v); hits = strikes(script, v)
+    def letters_at(a, b):
+        for seg in out:
+            if seg["to"] <= a * fps or seg["from"] >= b * fps: continue
+            off = seg["shot_from"] / fps + (seg["plan"].get("span") or [0])[0]
+            if any(off + float(q.get("t0", 0)) < b and off + float(q.get("t1", 1e9)) > a for q in seg["plan"].get("letters") or []): return True
+        return False
+    for i, l in enumerate(lines):
+        if not any(l.get(k) for k in JOKE_MARKS): continue
+        a = round(max(T[i][0], T[i][1] - SUB_JOKE_S), 3); b = round(a + SUB_JOKE_S, 3)
+        if a < max(SUB_JOKE_FROM_S, SUB_JOKE_SHARE[0] * total) or b > SUB_JOKE_SHARE[1] * total + 1e-6: continue
+        over = [j for j, (x, y) in enumerate(T) if x < b and y > a]
+        if any(j in big or any(lines[j].get(k) for k in JOKE_BLOCKS) or not str(lines[j].get("say") or "").strip() for j in over): continue
+        if any(x < b and y > a for x, y in held) or any(a <= t < b for t in hits) or letters_at(a, b): continue
+        return a, b
+    return None
+
+
+def _write_over(out, words, box, a, b):
+    """Words over the running pictures from second a to b of the film, in the film's own lettering, on every segment they stand in. In place."""
+    fps = out[-1]["fps"]
+    for i, seg in enumerate(out):
+        if seg["to"] <= a * fps or seg["from"] >= b * fps: continue
+        off = seg["shot_from"] / fps + (seg["plan"].get("span") or [0])[0]      # the drawer counts from where a plan's span begins
+        out[i] = dict(seg, plan=dict(seg["plan"], letters=list(seg["plan"].get("letters") or []) + _ask_marks(words, box, round(a - off, 3), round(b - off, 3), 2.0)))
+
+
+def _sub_ask(out, script, v=None):
     """The small writing over the last picture, in the film's own lettering (paintlive.letters), light letters on a dark edge: the story writer's one small ask (31 Dec 2026, C1-1), then, to the end, the film to watch next
-    (paper "next_film", 1 Jan 2027: a film's end leads somewhere). Without such lines, or cell SMALL_WRITING_ON off: the plans as they are."""
+    (paper "next_film", 1 Jan 2027: a film's end leads somewhere). Without such lines, or cell SMALL_WRITING_ON off: the plans as they are.
+    Job 116: and the hero's joke with Subscribe (sub_joke), twice as large, for SUB_JOKE_S over the running picture at _joke_at (cell SUB_JOKE_ON); and a film made from a viewer's comment says whose idea it was
+    (cell WHO_ASKED_ON), right before the last ask; in the tail it takes the first IDEA_CARD_S after the last word and the asks share the rest. No second is added to the film."""
     from whatifs import comicwrite as CW
-    paper = (script or {}).get("paper") or {}; small = bool(out) and S("SMALL_WRITING_ON", bool); title = " ".join(str(paper.get("next_film") or "").split())
-    said = [(CW.sub_ask_of(paper.get("sub_ask")), SUB_BOX, {"ask": 1}), (f"Watch next: {title}" if title else "", SUB_BOX, {"next": 1})] if small else []
-    said = [x for x in said if x[0]]
+    paper = (script or {}).get("paper") or {}; small = bool(out) and S("SMALL_WRITING_ON", bool); joke = CW.sub_lines(paper)[0]
+    said, card = _end_lines(script) if out else ([], ""); card_s, shares = _end_secs(said, card)
     tail = bool(tail_to(script))
-    for n, (words, box, mark) in enumerate(said):
-        box = box if tail else SUB_OLD[1] if "ask" in mark else NEXT_BOX; secs = SUB_ASK_S / len(said) if tail else SUB_OLD[0]      # in the tail they share its seconds, after the last word alone
-        after = len(said) - 1 - n; fps = out[-1]["fps"]; stand = int(round(secs * fps)); upto = out[-1]["to"] - after * stand; cut = upto - stand; x0, y0, x1, y1 = box
+    try: heads = _heads(script, out[-1]) if out and tail else []
+    except Exception: heads = []      # the writing keeps its place: never a stop
+    at_joke = _joke_at(out, script, v) if small and joke and S("SUB_JOKE_ON", bool) else None
+    if at_joke: _write_over(out, joke, SUB_JOKE_BOX, *at_joke)
+    if card:
+        b = out[-1]["to"] / out[-1]["fps"] - ((sum(shares) or END_TAIL_S - IDEA_CARD_S) if tail else SUB_OLD[0] * max(1, len(said))); _write_over(out, card, _off_faces(IDEA_BOX, heads, (.66,)), max(0.0, b - (card_s if tail else IDEA_CARD_S)), b)
+    for n, (words, mark) in enumerate(said):
+        box = _off_faces(SUB_BOX, heads, (.06, .70, .16)) if tail else SUB_OLD[1] if "ask" in mark else NEXT_BOX; secs = shares[n] if tail else SUB_OLD[0]      # in the tail they share its seconds, after the last word alone
+        after = len(said) - 1 - n; fps = out[-1]["fps"]; stand = int(round(secs * fps)); upto = out[-1]["to"] - sum(int(round((shares[k] if tail else SUB_OLD[0]) * fps)) for k in range(n + 1, len(said))); cut = upto - stand; x0, y0, x1, y1 = box
         for i, seg in enumerate(out):
             if seg["to"] <= cut or seg["from"] >= upto: continue
             at = lambda frame: round(max(0, frame - seg["shot_from"]) / fps - (seg["plan"].get("span") or [0])[0], 3)      # the drawer counts from where a plan's span begins
@@ -2310,7 +2437,8 @@ def film(p, script, v, wd, share=None, store=True, kept=None):
     with open(lst, "w", encoding="utf-8", newline="\n") as f:
         from whatifs import comicstage as CG
         f.write(CG.joined_list(paths))      # RULES 38 (b): the painted road joined the same way
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "copy", "-an", "-movflags", "+faststart", out], check=True, timeout=900)
+    from whatifs import filefix as FIX      # K86: copied only where every segment has the very same headers
+    FIX.join(paths, out, lst)
     upright_count(p, script, wd)
     bad = sorted(set(safe_shots) | set((script.get("painted") or {}).get("safe") or ())) if safe_shots else []
     if p and bad and _safe_unfinished(script, v, bad):
@@ -2584,11 +2712,59 @@ def _main_face_ref(script, wd):
     return None
 
 
-def _faces_of(script, i):
-    """The faces the first look named in the painting of shot i: [[x, y, r]], r in parts of its height."""
+def _faces_of(script, i, second=None):
+    """The faces the first look named in the painting of shot i: [[x, y, r]], r in parts of its height; with `second` (into the shot) also the face its own moving clip shows then (near_marks), which a moved camera has taken elsewhere."""
     painted = script.get("painted") or {}; shots = painted.get("shots") or []; s = shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}; fields = painted.get("fields") or {}
-    at = [fields.get(str(l.get("place"))) for l in s.get("layers") or [] if isinstance(l, dict) and l.get("place")]; return [[float(v) for v in q[:3]] for f in at if isinstance(f, dict) for q in f.get("eyes") or f.get("faces") or [f.get("face"), f.get("face2")] if isinstance(q, (list, tuple)) and len(q) >= 2]
+    at = [fields.get(str(l.get("place"))) for l in s.get("layers") or [] if isinstance(l, dict) and l.get("place")]; out = [[float(v) for v in q[:3]] for f in at if isinstance(f, dict) for q in f.get("eyes") or f.get("faces") or [f.get("face"), f.get("face2")] if isinstance(q, (list, tuple)) and len(q) >= 2]
+    plans = painted.get("plans") or []; x = plans[i] if second is not None and i < len(plans) and isinstance(plans[i], dict) else {}; L = (x.get("layers") or [{}])[0] if isinstance(x.get("layers"), list) and x["layers"] else {}
+    clip = L.get("film") if isinstance(L, dict) and isinstance(L.get("film"), dict) else None
+    if clip and not (x.get("cam") or {}).get("keys"):      # Job 122: a clip seen whole (no near cut): its picture is the frame's
+        t = float(clip.get("skip") or 0) + (float(second) - float(clip.get("t0") or 0)) * float(clip.get("speed") or 1)
+        seen = [q for q in (painted.get("faces") or {}).get(clip.get("pic")) or [] if isinstance(q, (list, tuple)) and len(q) >= 4 and abs(float(q[0]) - t) <= .5]
+        if seen: out.append([float(v) for v in min(seen, key=lambda q: abs(float(q[0]) - t))[1:4]])
+    return out
 
+def still_words(p, script, wd):
+    """The words a still cover of a painted film carries: out of the story (comicfilm._cover_words), else the title's number or words."""
+    from whatifs import comicfilm as CF
+    num = re.search(r"\d[\d,]*", str(p.get("title") or ""))
+    try:
+        words = CF._cover_words(p, script, wd)
+    except Exception:
+        words = ""
+    return words or CF._title_words(str(p.get("title") or ""), num)
+
+def still_cover(p, script, wd, k, words=None):
+    """A painted film's k-th still cover (k from 0): the middle frame of its k-th strongest shot (shot_times, _shot_scores), the film's cover words upon it - left on the first, right on the
+    others - as cover{k + 1}.jpg. JOB 119 (4): one function, so that the shelf can be shown the next strong still when it taps neither of the first two."""
+    from PIL import Image, ImageDraw, ImageEnhance
+    from whatifs import wordplace as WP
+    try:
+        with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f:
+            v = json.load(f)
+    except Exception:
+        v = {"clock": {}, "seconds": 0}
+    times = shot_times(script, v)
+    ranked = sorted(range(len(times)), key=lambda i: -_shot_scores(script, v)[i]) if times else [0]
+    if words is None:
+        words = still_words(p, script, wd)
+    i = ranked[min(k, len(ranked) - 1)] if ranked else 0
+    a, b = times[i] if i < len(times) else (0.0, 2.0)
+    shot = os.path.join(wd, f"cover{k + 1}.png")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{(a + b) / 2:.3f}", "-i", os.path.join(wd, "film.mp4"),
+                    "-frames:v", "1", shot], check=True, timeout=300)
+    with Image.open(shot) as src:
+        im = ImageEnhance.Color(src.convert("RGB")).enhance(1.15)
+    if im.size != (1920, 1080):
+        im = im.resize((1920, 1080), Image.LANCZOS)
+    dr = ImageDraw.Draw(im)
+    x, y, font = WP.on_cover(im, words, 190, 1780, bool(k), _faces_of(script, i, (b - a) / 2))      # never on anybody's eyes, where the painting had them nor where its clip shows them now
+    dr.text((x, y), words, font=font,
+            fill=(255, 210, 63), stroke_width=12, stroke_fill=(23, 15, 28))
+    os.remove(shot)
+    f = os.path.join(wd, f"cover{k + 1}.jpg")
+    im.save(f, quality=92)
+    return f
 
 def covers(p, script, wd):
     """The covers of a painted film: BOUGHT loud through the road that stands (LOUD_COVER_ON, the story writer's COVER_IDEAS, inside the film's purse, with the main being's own face sheet as the reference picture). A still of a strongest shot at full size, never a stage drawing, is only the way back when the purse or the seller refuses - and the log says so."""
@@ -2623,40 +2799,8 @@ def covers(p, script, wd):
     if on():
         p["cover_stills"] = True
         log(f"comic film {p.get('id')}: a painted film's covers fall back to stills, the way back: {why}", "WARN", p.get("id"))
-    try:
-        with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f:
-            v = json.load(f)
-    except Exception:
-        v = {"clock": {}, "seconds": 0}
-    times = shot_times(script, v)
-    ranked = sorted(range(len(times)), key=lambda i: -_shot_scores(script, v)[i]) if times else [0]
-    num = re.search(r"\d[\d,]*", str(p.get("title") or ""))
-    words = ""
-    try:
-        words = CF._cover_words(p, script, wd)
-    except Exception:
-        words = ""
-    if not words:
-        words = CF._title_words(str(p.get("title") or ""), num)
-    out = []
-    for k in range(int(getattr(CF, "COVERS", 2))):
-        i = ranked[min(k, len(ranked) - 1)] if ranked else 0
-        a, b = times[i] if i < len(times) else (0.0, 2.0)
-        shot = os.path.join(wd, f"cover{k + 1}.png")
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{(a + b) / 2:.3f}", "-i", os.path.join(wd, "film.mp4"),
-                        "-frames:v", "1", shot], check=True, timeout=300)
-        with Image.open(shot) as src:
-            im = ImageEnhance.Color(src.convert("RGB")).enhance(1.15)
-        if im.size != (1920, 1080):
-            im = im.resize((1920, 1080), Image.LANCZOS)
-        dr = ImageDraw.Draw(im)
-        x, y, font = WP.on_cover(im, words, 190, 1780, bool(k), _faces_of(script, i))      # never on anybody's eyes
-        dr.text((x, y), words, font=font,
-                fill=(255, 210, 63), stroke_width=12, stroke_fill=(23, 15, 28))
-        os.remove(shot)
-        f = os.path.join(wd, f"cover{k + 1}.jpg")
-        im.save(f, quality=92)
-        out.append(f)
+    words = still_words(p, script, wd)
+    out = [still_cover(p, script, wd, k, words) for k in range(int(getattr(CF, "COVERS", 2)))]
     if loud_one and out:
         shutil.copyfile(loud_one, out[0])
     return out

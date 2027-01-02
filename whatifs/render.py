@@ -5,6 +5,7 @@ import numpy as np, cv2
 from PIL import Image, ImageFilter
 from whatifs.core import S, log, SMALL
 from whatifs.media import depth_map, graphic_frame
+from whatifs import truecolour as TC      # job 117 lesson 7: every encoder says its colours are BT.709
 
 FPS = 30   # default; the Settings cell FPS (24/25/30/50/60) is used at render time via fps()
 def fps():
@@ -23,8 +24,8 @@ def _enc_args(W, H, extra_vf=""):
     try: g = max(0, min(6, S("GRAIN_LEVEL", int))); crf = max(16, min(28, S("VIDEO_CRF", int)))
     except Exception: g, crf = 3, 20
     grade = GRADE + (f",noise=alls={g}:allf=t" if g else "")     # v8.3: light grain + CRF 20 (v8.2: grain 4, CRF 17 made ~4 GB masters)
-    vf = f"{extra_vf + ',' if extra_vf else ''}scale={W}:{H}:flags=lanczos,{grade},format=yuv420p"
-    return ["-vf", vf, "-r", str(fps()), "-c:v", "libx264", "-preset", "veryfast" if not SMALL else "ultrafast",
+    vf = f"{extra_vf + ',' if extra_vf else ''}scale={W}:{H}:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p,{grade},format=yuv420p"      # 2 Jan 2027: turned into BT.709 before the grade and the grain; turned after them (a second time) the finest dust was lost
+    return ["-vf", vf + "," + TC.SAYS, "-r", str(fps()), "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast" if not SMALL else "ultrafast",
             "-crf", str(crf), "-pix_fmt", "yuv420p", "-video_track_timescale", "15360", "-an"]
 
 def _ease(t): return t * t * (3 - 2 * t)
@@ -37,7 +38,7 @@ def set_cursor(frame_index): _OVL["start"] = int(frame_index)
 def _pipe(path, frames_iter, nframes, ww, wh, plain=False):
     """plain (PR14, a Short's moving still): encoded at its own size with no grade, no grain and no overlay - a Short has neither (its grade is the SHORT_GRADE_ON arm)."""
     W, H = (ww, wh) if plain else out_size(); ovl, g0 = (None, 0) if plain else (_OVL["obj"], _OVL["start"])
-    enc = (["-vf", "format=yuv420p", "-r", str(fps()), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-an"] if plain else _enc_args(W, H))
+    enc = (["-vf", TC.CODED, "-r", str(fps()), "-c:v", "libx264", *TC.TAGS, "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-an"] if plain else _enc_args(W, H))
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{ww}x{wh}", "-r", str(fps()), "-i", "-"] + enc + ["-frames:v", str(nframes), path]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     n = 0
@@ -473,7 +474,8 @@ def concat(segs, path):
     lst = path + ".txt"
     with open(lst, "w") as f:
         for s in segs: f.write(f"file '{os.path.abspath(s)}'\n")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", path], check=True)
+    from whatifs import filefix as FIX
+    FIX.join(segs, path, lst)      # K86: copied only with the very same headers
     return path
 
 # ---------------- original score + SFX (no licensing risk) ----------------
@@ -602,6 +604,8 @@ def mux(video, audio, path):
                     "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-shortest", "-movflags", "+faststart", path], check=True)
     from whatifs import shortab as AB
     AB.level(path, ("-movflags", "+faststart"))      # RULES 7
+    from whatifs import filefix as FIX
+    FIX.finish(path)      # K86
     return path
 
 # ---------------- captions ----------------
@@ -613,9 +617,12 @@ CAP_OPENS = ("before", "and", "but", "that", "who")      # a caption, or its sec
 _NOBODY = ("", "narrator", "you", "hero", "i")
 
 def _turns(ws, k):
-    """How well the words part before word k: 0 behind a sentence's end, more behind a comma or a dash, more before a joining word, the most anywhere else."""
+    """How well the words part before word k: 0 behind a sentence's end, more behind a comma or a dash, more before a joining word, the most anywhere else; still more behind a small word."""
     end = ws[k - 1].rstrip("\"')\u201d\u2019")[-1:]
-    return 0.0 if end in ".!?\u2026" else 0.6 if end in ",;:" or ws[k - 1] in ("-", "\u2013", "\u2014") else 1.6 if ws[k].lower().strip("\"'(") in CAP_OPENS else 6.0
+    if end in ".!?\u2026": return 0.0
+    if end in ",;:" or ws[k - 1] in ("-", "\u2013", "\u2014"): return 0.6
+    from whatifs.shortab import SMALL_END_COST, _small_end
+    return (1.6 if ws[k].lower().strip("\"'(") in CAP_OPENS else 6.0) + (SMALL_END_COST if _small_end(ws[:k]) else 0.0)      # job 117 lesson 5: never behind "the" or "of" where a parting one word away is better
 
 def _two_lines(ws):
     """The words of one caption on one line or on two, or None where they do not fit."""
@@ -651,9 +658,10 @@ def captions(timeline):
     """[[from, to, text]]: what is spoken in captions a person can read (CAP_LINE, CAP_LEAST_S, CAP_MOST_S), parted where the voice parts; "NAME: " where one of the story's people begins to speak, the narrator never named (a unit's "who")."""
     cues, was = [], ""
     for u in timeline["units"]:
-        who = " ".join(str(u.get("who") or "").split()); who = "" if who.lower() in _NOBODY else who; ws = _caption_words(u)
+        who = " ".join(str(u.get("who") or "").split()); hero = who.lower() in ("hero", "you"); who = "" if who.lower() in _NOBODY else who; ws = _caption_words(u)
+        if hero and was: who = "you"      # straight after another person the hero is named too
         if ws: cues += [[a, b, w] for a, b, w in _cut_unit(ws, f"{who.upper()}:" if who and who != was else "")]
-        was = who
+        was = "" if hero else who
     k = 0
     while k < len(cues):      # one that is over too soon: it stands into the quiet behind it, else shares a caption with its neighbour
         a, b, w = cues[k]; nxt = cues[k + 1][0] if k + 1 < len(cues) else 1e9

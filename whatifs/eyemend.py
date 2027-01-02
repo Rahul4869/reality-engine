@@ -17,7 +17,8 @@ STAGE_WHY = {"looks cheap": "empty", "wrong face or gesture": "face missing", "c
 def on(): return S("STRANGER_MENDS_ON", bool)
 
 
-GRAVE_DAYS = 3      # K46: a grave fault is made again on two days; on the third the film goes on without that view
+GRAVE_DAYS = 3      # K46: a grave fault is made again twice; at the third try the film goes on without that view
+GRAVE_REST_H = 2.0  # so long it rests before it is made again (job 118; it was 20)
 
 
 def grave(faults):
@@ -237,7 +238,7 @@ def _look(p, film, sec, which, painted=None):
     def watch(small, prompt, seconds, ep=None):
         got.append(CC._watch(small, prompt, seconds, ep)); return got[-1]
     from whatifs import direction as DIR, tellkind as TK
-    answer = stranger(film, p["id"], sec, watch=watch, hit=DIR.hit_name(False, str((p.get("plan") or {}).get("hit") or p.get("hit") or "")), **TK.asker(p))
+    answer = stranger(film, p["id"], sec, watch=watch, hit=DIR.hit_name(False, str((p.get("plan") or {}).get("hit") or p.get("hit") or "")), **TK.asker(p), **({"again": named} if which == "second" and (named := [m for m in (p["eye"].get("first") or {}).get("moments") or [] if m.get("kind") == "picture"]) else {}))
     if not answer and (not got or got[0] is None):      # nothing answered, nothing paid: the door asks as today
         seen.pop(digest, None)
         if which == "first": p["eye"]["for_door"] = None
@@ -279,6 +280,8 @@ def _restore(p, script, wd):
     from whatifs import comicfilm as CF, setfilm as SF
     note = SF._back(p, wd, FIRST)[FIRST]
     for n in KEPT: shutil.copyfile(os.path.join(wd, FIRST, n), os.path.join(wd, n))
+    if os.path.exists(os.path.join(wd, BEFORE)):      # JOB 119 (6): the first film's voice with it
+        shutil.copyfile(os.path.join(wd, BEFORE), os.path.join(wd, "voice.wav")); SF._store(p, "voice", wd, ["voice.wav", "voice.json"])
     with open(os.path.join(wd, "script.json"), encoding="utf-8") as f: old = json.load(f)
     script.clear(); script.update(old)
     SF._store(p, "script", wd, ["script.json"]); SF._store(p, "film", wd, ["film.mp4", "comic.json"], note)
@@ -291,6 +294,8 @@ def _pictures(p, script, v, wd, faults):
     from whatifs import comiccheck as CC, comicfilm as CF, paintfilm as PF, paintplan as PP
     if PF.is_painted(script):
         times = PF.shot_times(script, v); shots = script["painted"].get("shots") or []; lines = []; chosen, taken, told = [], [], []
+        if faults and all(m.get("wrong") in CC.PETTY_WRONG for m in faults): p["eye"]["unmended"] = True; return      # K83: an opinion buys no new shot: the view beside it tells its words (free)
+        faults = [m for m in faults if m.get("wrong") not in CC.PETTY_WRONG]
         for m in faults:
             k = next((i for i, (a, b) in enumerate(times) if a <= m["second"] < b), len(times) - 1)
             if _flows(script):      # a flowing film: at most AGAIN_MOST scenes, in the order of the faults
@@ -300,7 +305,11 @@ def _pictures(p, script, v, wd, faults):
         faults = taken
         paint = {}      # a fault of the painting is painted again, then moved (mend 7)
         for m, k in zip(faults, told):
-            if _flows(script) and m["wrong"] in CC.PAINTING_WRONG: paint[k] = m["instead"] or f"no {m['wrong']}"
+            if _flows(script) and m["wrong"] in CC.PAINTING_WRONG:
+                paint[k] = m["instead"] or f"no {m['wrong']}"
+                from whatifs import firsttry as FT
+                place = (shots[k].get("layers") or [{}])[0].get("place")      # K83: counted with its painter, as a kind
+                if sid := next((str(s.get("id")) for s in script["painted"].get("sheets") or [] if any(isinstance(f, dict) and f.get("name") == place for f in s.get("fields") or ())), ""): FT.sheet(p["id"], sid, [m["wrong"]], kinded_only=True)
         words = [f"at {m['second']:g} s the picture {m['wrong']}" + (f", show instead: {m['instead']}" if m["instead"] else "") + "." for m in faults]
         if _flows(script):      # the director knows its scenes by number, not by second; the NO's one thing is what is wrong, never what to show
             words = [f"scene {shots[k]['n']}: {m['wrong']}" + (f"{': ' if m['wrong'] == NO_SECOND else ', show instead: '}{m['instead'].rstrip('.')}" if m["instead"] else "") + "." for m, k in zip(faults, told)]
@@ -328,6 +337,58 @@ def _shot_at(script, v, t):
     times = PF.shot_times(script, v); return next((i for i, (a, b) in enumerate(times) if a <= t < b), len(times) - 1)
 
 
+VOICE_WRONG = "voice of the wrong person"      # JOB 119 (6): comiccheck.SOUND_WRONG's word for a line spoken in another person's voice
+VOICE_ASKED = ((r"\bgirl", "SHE"), (r"\bboy", "HE"), (r"\b(child|kid|younger|little|small)", "CHILD"), (r"\b(woman|lady|mother|mum|grandmother|female|she|her)\b", "WOMAN"), (r"\b(man|father|dad|grandfather|male|he|him)\b", "MAN"))      # what the stranger asks for -> the voice that answers it
+VOICE_PACE = (0.8, 1.25)      # the new take is fitted into the old line's seconds, its pitch kept, only inside these paces: the clock and every picture stay where they are
+BEFORE = "voice_before_eye.wav"
+
+
+def _voice_for(instead, cast, who):
+    """The voice the stranger's words ask for, one nobody else of the film speaks with; None = his words name none, or it is the one it had."""
+    from whatifs import comicfilm as CF
+    said = str(instead or "").lower(); want = next((v for rx, v in VOICE_ASKED if re.search(rx, said)), None)
+    if not want: return None
+    used = {v for w, v in cast.items() if w != who}
+    if want != cast.get(who) and want not in used: return want
+    return next((x for x in dict.fromkeys((*CF.VOICES, *CF.CAST_MORE, *CF.KINDS)) if CF.KINDS.get(x) == CF.KINDS.get(want) and x != cast.get(who) and x not in used), None)
+
+
+def voice_again(p, script, v, wd, faults):
+    """JOB 119 (6): the first line the stranger heard in the wrong voice is spoken ONCE more, alone, by the voice his words ask for (inside the film's own money, written down
+    before the call), fitted into that line's own seconds of voice.wav: the clock and the pictures stay. True = the voice changed."""
+    import numpy as np, soundfile as sf
+    from whatifs import comicfilm as CF, governor as G, setfilm as SF, storyvoice as SV
+    e = p.setdefault("eye", {}); m = next((x for x in faults if x.get("wrong") == VOICE_WRONG), None)
+    if not m or e.get("voiced"): return False
+    t = float(m["second"]); units = [u for u in v.get("units") or [] if str(u.get("who") or "").strip() and u.get("words")]
+    u = next((u for u in units if u["start"] - 0.5 <= t <= u["end"] + 0.5), None)
+    lines = script.get("lines") or []
+    if u is None or not isinstance(u.get("line"), int) or not 0 <= u["line"] < len(lines): _say(p, f"no line is spoken at {t:g} s: the voice stays"); return False
+    line = lines[u["line"]]; who = str(line.get("who") or "").strip(); people = (script.get("paper") or {}).get("people") or ()
+    cast = CF._cast(lines, people); new = _voice_for(m.get("instead"), cast, who)
+    if not new: _say(p, f"line {u['line']}: no other voice answers '{m.get('instead')}': the voice stays"); return False
+    need = CF.letters_inr([line], people)
+    if not CF._optional(p, "a line spoken again in the right voice", need, "check") or not G.extras_allowed(need, kind="film", ref=p.get("id"))[0]: return False
+    e["voiced"] = True; CF._keep(p)      # before the call: a job killed in it never pays it twice
+    got = SV.speak(CF._story([line], people, {**cast, who: new}), p["id"], os.path.join(wd, "voice_again"))
+    x, r = sf.read(got["wav"], dtype="float32"); x = x if x.ndim == 1 else x.mean(1)
+    said = [w for w in (got["timeline"]["units"] or [{}])[0].get("words") or [] if str(w.get("w") or "").strip()]
+    if said: x = x[int(said[0]["s"] * r):int(said[-1]["e"] * r) + 1]
+    y, rate = sf.read(os.path.join(wd, "voice.wav"), dtype="float32"); y = y if y.ndim == 1 else y.mean(1)
+    if rate != r: _say(p, "the new take is of another sample rate: the voice stays"); return False
+    a, b = int(round(u["start"] * r)), min(len(y), int(round(u["end"] * r))); room = b - a
+    if room <= 0 or not len(x): return False
+    pace = len(x) / room
+    if pace > VOICE_PACE[1]: _say(p, f"line {u['line']} spoken again does not fit its seconds (pace {pace:.2f}): the voice stays"); return False
+    if pace >= VOICE_PACE[0] and abs(pace - 1.0) > 0.01: x = SV._faster(x, pace, os.path.join(wd, "voice_again_fit"))      # a much shorter take is laid in whole, the rest of its seconds silent
+    x = np.pad(x[:room], (0, max(0, room - len(x))))
+    if not os.path.exists(os.path.join(wd, BEFORE)): shutil.copyfile(os.path.join(wd, "voice.wav"), os.path.join(wd, BEFORE))
+    y = np.array(y, copy=True); y[a:b] = x; sf.write(os.path.join(wd, "voice.wav"), y, r)
+    SF._store(p, "voice", wd, ["voice.wav", "voice.json"])
+    _say(p, f"line {u['line']} was heard in the wrong voice: spoken again once by {new}")
+    return True
+
+
 def _mend(p, script, v, wd, faults):
     """One mend round, taken up where a killed job left it. Returns the mended film's made."""
     from whatifs import comicfilm as CF, paintfilm as PF, setfilm as SF
@@ -341,8 +402,9 @@ def _mend(p, script, v, wd, faults):
         PA.told_again(p, script, v, wd)      # a scene told again gets its clip
         for m, was in small:      # K46b: a picture fault is mended as surely as a sound one: where its view could not be made anew (no room, no answer, no clip), the view beside it tells it, which costs nothing
             if was and not ON.stood(script, _shot_at(script, v, m["second"])) and PA.on_screen(script, v, m["second"]) == was: PA.drop(script, v, [m["second"]])
+    voiced = voice_again(p, script, v, wd, faults)      # JOB 119 (6): a line in the wrong voice is spoken again once
     with open(os.path.join(wd, FIRST, "script.json"), encoding="utf-8") as f: unchanged = _seen_of(json.load(f)) == _seen_of(script)
-    if unchanged and not (seen and CF.staged(script) and not PF.is_painted(script)): return None      # nothing to mend with: the first film stands (a stage shot is drawn again from an unchanged paper too)
+    if unchanged and not voiced and not (seen and CF.staged(script) and not PF.is_painted(script)): return None      # nothing to mend with: the first film stands (a stage shot is drawn again from an unchanged paper too)
     with open(os.path.join(wd, "script.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(script, f)
     SF._store(p, "script", wd, ["script.json"])
     if PF.is_painted(script): PF.film(p, script, v, wd)      # only what is missing is drawn
@@ -397,9 +459,9 @@ def _held(p, script, v, wd, made, left):
     if n < GRAVE_DAYS - 1:      # one more day of making it again: the same round, on what is still wrong
         e.pop("state", None); e.update(first={"moments": bad}, first_sha=REL.sha(os.path.join(wd, "film.mp4")), asked=["first"])
     else: e["drop"] = bad
-    p["after"] = iso(now_utc() + dt.timedelta(hours=20))
-    _tell(p, f"The film '{p.get('title') or p['id']}' is not posted: it shows a grave fault ({bad[0]['wrong']}). It is made again tomorrow; after three days it goes on without that view.")
-    CF._keep(p); raise CF.Waits(f"a grave fault stays in it ({bad[0]['wrong']}), day {n} of {GRAVE_DAYS}: it goes on tomorrow")
+    p["after"] = iso(now_utc() + dt.timedelta(hours=GRAVE_REST_H))
+    _tell(p, f"The film '{p.get('title') or p['id']}' is not posted: it shows a grave fault ({bad[0]['wrong']}). It is made again in {GRAVE_REST_H:g} hours; after three tries it goes on without that view.")
+    CF._keep(p); raise CF.Waits(f"a grave fault stays in it ({bad[0]['wrong']}), try {n} of {GRAVE_DAYS}: it goes on in {GRAVE_REST_H:g} hours")
 
 
 def _go_without(p, script, v, wd, bad):

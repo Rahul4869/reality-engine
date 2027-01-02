@@ -1,7 +1,7 @@
 """Cost controls that never touch pictures: the per-stage estimator, the spend monitor and the overrun ladder. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json
-from whatifs.core import S, fit_json, log, store, iso, now_utc, month_spend, set_setting
+from whatifs.core import S, cost_rows, fit_json, log, store, iso, now_utc, month_spend, set_setting
 from whatifs import notify as NT
 
 # ---------------------------------------------------------------- the cost model: ONE table of lines (v12 V2d)
@@ -23,7 +23,7 @@ BATCH_JOBS = ("learn", "research", "brief", "money", "trends")     # the jobs no
 def _month_rows(now=None):
     from whatifs.core import store, now_utc
     ym = (now or now_utc()).strftime("%Y-%m")
-    return [r for r in store().rows("Cost_Log") if str(r.get("ts") or "")[:7] == ym and str(r.get("basis") or "") != "summary"]
+    return [r for r in cost_rows() if str(r.get("ts") or "")[:7] == ym and str(r.get("basis") or "") != "summary"]
 
 def _inr(r):
     try: return float(r.get("inr") or 0)
@@ -61,7 +61,7 @@ def owner_messages(now=None):
     messages) and the free replies left; the Money tab's line. Every delivered message is a Cost_Log row of item "whatsapp", episode "owner". "Spent" is this
     month's MESSAGES at today's prices, not the rupees booked: December's rows stand at the made-up Rs 1.0 and would keep his "Needs you" list quiet to the 31st."""
     mk = (now or now_utc()).strftime("%Y-%m")
-    rows = [r for r in store().rows("Cost_Log") if r.get("item") == "whatsapp" and str(r.get("ts", "")).startswith(mk)]
+    rows = [r for r in cost_rows() if r.get("item") == "whatsapp" and str(r.get("ts", "")).startswith(mk)]
     tpl = sum(1 for r in rows if r.get("basis") == "template"); rep = len(rows) - tpl
     free = S("WA_SERVICE_FREE_PER_MONTH", int); spent = tpl * S("PRICE_WA_UTILITY_INR", float) + max(0, rep - free) * S("PRICE_WA_SERVICE_INR", float)
     return {"spent": round(spent, 2), "cap": S("WA_MONTHLY_CAP_INR", float), "templates": tpl, "replies": rep, "free_left": max(0, free - rep)}
@@ -109,7 +109,7 @@ def write_measured(fmt, scripts=None):
     ids = {str(r["id"]): str(r.get("ts") or "") for r in SH._rows() if str(r.get("format") or "") == str(fmt or "") and r.get("id") and (scripts is None or many(r) == scripts)}
     if not ids: return []
     tot = {}
-    for r in store().rows("Cost_Log"):
+    for r in cost_rows():
         e = str(r.get("episode_id") or "")
         if e not in ids or not str(r.get("basis") or "").startswith("measured") or str(r.get("role") or "").rsplit(":", 1)[-1] not in WRITE_ROLES: continue
         try: tot[e] = tot.get(e, 0.0) + float(r.get("inr") or 0)
@@ -606,6 +606,9 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
                             most_unit=CW.inr(CW.usual("moments")), claude=CW.answers(CW.ROLE["moments"][0])[0] == "c", role=CW.ROLE["moments"][0]))
     L.append(_step_line("voices", "the voices, by the second", 1, CF.voice_inr(sec - float(silent_s or 0), voice_cheap), "tts", "storyvoice.speak",
                         most_unit=CF.voice_inr(sec - float(silent_s or 0), voice_cheap, most=True)))
+    from whatifs import voiceear as EAR
+    if EAR.on(): L.append(_step_line("voice_ear", "one ear hears the whole voice beside its lines before a picture is paid; at most three passages are spoken once more and both takes compared", 1, min(EAR.most_inr(), EAR.hearing_inr(sec, int(sec * EAR.LETTERS_S))),
+                                     "ai_writing", "models.ask_video", most_unit=EAR.most_inr()))      # 1 Jan 2027: it was bought and stood in no estimate
     pic = CF.picture_inr()
     from whatifs import storyrun as STR
     look = STR.look_inr()
@@ -622,11 +625,14 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
         else:
             fields_n = (CF.pictures_most({}) if pictures is None else int(pictures)) + (max(0, S("SKINS_FILM_MAX", int)) if S("PLACE_SKINS_ON", bool) else 0)
             n_sheets = int(_math.ceil(fields_n / 4)) if fields_n > 0 else 0
-        unit = PB.sheet_inr() + look
         from whatifs import flowplan as FP, paintalive as PA
+        unit = PB.sheet_inr() + look
+        if FP.on():      # JOB 125 6a: a page is priced by its own kind (a page of six, the finer level of the first minute), never by the sheet's
+            from whatifs import paintpage as PG
+            unit = max([unit] + [PB.sheet_inr({"layout": PG.SIZES[n], **lv}) + look for n in {PG.per(), PG.want()} for lv in ({}, {"level": PG.level()})])
         if PA.own_only() and FP.on():      # one painting carries 5 to 6.5 seconds: the pages of its scenes, its people's page and ONE mending page a film; never a page again for one bad picture
             from whatifs import paintpage as PG
-            n_own = FP.scenes_n(sec); pages = len(PG.sizes(n_own, PG.per())) + 2; usual = FP.pages_inr(n_own, 1.0, True)
+            n_own = FP.scenes_n(sec); pages = len(PG.sizes(n_own + FP.second_fields(n_own), PG.per())) + 2; usual = FP.pages_inr(n_own, 1.0, True)
             L.append(_step_line("painted_sheets", "painted pages: its people's page, the pages of its scenes and one mending page for the pictures that came out wrong; each looked at once; a page that is not usable whole is ordered once more, three a film at most", pages, usual / pages, "visuals", "sellers.buy+models.ask_vision", most_n=pages + 3, most_unit=unit))
         else: L.append(_step_line("painted_sheets", "painted sheets: one wide picture a sheet (PAINT_SHEETS_MAX sheets a film), cut, checked and measured once and one in five again usually, a bad sheet ordered once more with its fault named then given up, all twice at most; kept sheets are never bought again", round(n_sheets * 1.2, 4), PB.sheet_inr() + STR.look_usual(), "visuals", "sellers.buy+models.ask_vision", most_n=2 * n_sheets, most_unit=unit))
     else:
@@ -674,8 +680,10 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
         line["calls"] = {"text:" + NM.JUDGE_ROLE: 1}; L.append(line)
     for x in L: x["inr"] = (x["ahead_most_inr"] if most else x["ahead_usual_inr"]) if ahead else (x["most_inr"] if most else x["usual_inr"])
     if half:
+        from whatifs import paintbuy as PB, sellers as SL
+        goes = {"painted_sheets": SL.goes_half(PB.kind_of(None)), "skins": SL.goes_half(CF.SELLER), "loud_covers": SL.goes_half(CF.SELLER)}      # half ONLY for a painter whose order really goes at half price
         for x in L:
-            if x["key"] in ("painted_sheets", "skins", "loud_covers"):
+            if goes.get(x["key"]):
                 for k in ("unit_inr", "usual_inr", "most_inr", "ahead_usual_inr", "ahead_most_inr"):
                     x[k] = round(float(x[k]) * 0.5, 4)
                 x["inr"] = round(float(x["most_inr"] if most else x["usual_inr"]), 2)
@@ -759,7 +767,7 @@ def month_plan(n_long=20, n_short=20, top=None, now=None):
 
 def month_counted(top=None, now=None):
     """The month the plan really runs, for the page: the count of long films is the planner's own (governor.long_kept) at its price of a painted, moving film (governor.long_price), their paid machine
-    as it sums it (paintalive.month_inr), the Shorts from the films' scenes, and the month's other lines. Never over the top: the Shorts give way first, then a film. A Short never costs a film."""
+    as it sums it (paintalive.month_inr), the Shorts from the films' scenes, and the month's other lines. Never over the top: the Shorts give way first, then a film. In the month as it is lived the films' Shorts can cost it a film or two (1 Jan 2027, decided)."""
     import datetime as _dt
     from whatifs import governor as G, paintalive as PA, scenecut as SC
     now = (now or now_utc()).replace(day=1, hour=12, minute=0, second=0, microsecond=0); top = month_top(now) if top is None else int(top)
@@ -768,7 +776,9 @@ def month_counted(top=None, now=None):
     gone = G.line_free_inr(now)
     films = lambda k: k * price + PA.month_inr(k) + rest - G.stories_off_inr(k, now) - G.google_room_inr(now, k) - gone
     planned_n = n
-    while n > 0 and films(n) > top: n -= 1
+    from whatifs import scenecut as _SC
+    asks = G.furthers_inr(now)[0] + G.film_short_inr() if PA.own_only() and _SC.on() and G.shorts_plan(now) > 0 else 0.0; whole = lambda k: films(k) + k * asks      # 2 Jan 2027: with our own movement a film is counted only with its Shorts, as the planner counts it (film_lacks): a 17th film had left five Shorts for the month
+    while n > 0 and whole(n) > top: n -= 1
     want = max(min(G.shorts_plan(now), n * max(1, SC.limit()) if SC.on() else G.shorts_plan(now)), G.free_shorts(n, now))
     shorts, own, moving = G.shorts_carried(now, n, top - films(n))
     cuts = (["shorts"] if shorts < want else []) + (["long films"] if n < planned_n else [])
@@ -780,7 +790,7 @@ def month_counted(top=None, now=None):
              _mline("shorts", f"{shorts} Shorts, each staged anew from a scene of a film", shorts, own),
              _mline("shorts_machine", "their moving pictures on the machine", shorts, moving)] + other
     planned = round(sum(x["usual_inr"] for x in lines), 2)
-    lacks = G.film_lacks(now, n + 3) if G.long_first() and PA.planned() else None; held = [(k, round(max((x := lacks(k))[0], films(k) - top), 2), *x[1:]) for k in range(n + 1, n + 4)] if lacks else []      # what holds the next three films back: the plan's own sum or this page's, whichever lacks more
+    lacks = G.film_lacks(now, n + 3) if G.long_first() and PA.planned() else None; held = [(k, round(max((x := lacks(k))[0], whole(k) - top), 2), *x[1:]) for k in range(n + 1, n + 4)] if lacks else []      # what holds the next three films back: the plan's own sum or this page's, whichever lacks more
     return {"held": held, "lines": lines, "top_inr": top, "planned_inr": planned, "left_inr": round(top - planned, 2), "n_long": n, "n_short": shorts, "long_inr": round(price, 2), "short_inr": round(own / shorts, 2) if shorts else 0.0, "cuts": cuts}
 
 def month_money_text(top=None, now=None):
@@ -848,7 +858,7 @@ def month_money_text(top=None, now=None):
     A("")
     A(f"At the top the plan stands with {plan['n_long']} long films and {plan['n_short']} Shorts"
       + (f"; what gave way: {', '.join(plan['cuts'])}." if plan["cuts"] else "; nothing had to give way."))
-    A("The long films have the month's money and the machine's free dollars first. Then one Short for each long film, staged anew with its own upright paintings, and moved by what no long film needs of the machine or by our own movement; further Shorts only from what is left, and never a still one. A Short never costs a film; where nothing is left that could move it, it waits.")
+    A("The long films have the month's money and the machine's free dollars first. Then one Short for each long film, staged anew with its own upright paintings, and moved by what no long film needs of the machine or by our own movement; further Shorts only from what is left, and never a still one. Every film is to have its three Shorts, also where the month then holds one or two long films fewer; where nothing is left that could move a Short, it waits.")
     for k, inr, usd, stop in plan["held"]:
         A(f"Film {k} is held back by " + (" and ".join(([f"Rs {inr:,.0f} the month lacks"] if inr > 0.5 else []) + ([f"{usd:.1f} dollars of the machine, whose scenes would be bought elsewhere (they stand in those rupees)"] if usd > 0 else []) + ([] if stop else ["its own stop, which would not hold"])) or "the count of films a month or a week") + ".")
     A("")
@@ -879,7 +889,7 @@ def reconcile(episode, L, kind=""):
     try:
         from whatifs.core import flush_costs
         flush_costs(); paid = {}
-        for r in store().rows("Cost_Log"):
+        for r in cost_rows():
             if r.get("episode_id") != episode or stage_of(r.get("item"), r.get("provider")) != "visuals": continue      # pictures and clips only (a summary row is no paid item: its stage is 'other')
             try: paid[r["item"]] = paid.get(r["item"], 0.0) + float(r.get("units") or 0)
             except (TypeError, ValueError): pass
@@ -949,7 +959,7 @@ def ai_measured(episode):
     try: flush_costs()
     except Exception: pass
     m = 0.0
-    for r in store().rows("Cost_Log"):
+    for r in cost_rows():
         if r.get("episode_id") == episode and stage_of(r.get("item"), r.get("provider")) == "ai_writing":
             try: m += float(r.get("inr") or 0)
             except Exception: pass
@@ -988,7 +998,7 @@ def deviation_report(days=7):
     """[(stage, measured per video, estimated per video, pct)] for stages off by more than DEVIATION_PCT, over videos with a summary row in the window."""
     import datetime as dt
     from whatifs.core import parse_iso
-    rows = store().rows("Cost_Log"); since = now_utc() - dt.timedelta(days=days)
+    rows = cost_rows(); since = now_utc() - dt.timedelta(days=days)
     eps = {r["episode_id"] for r in rows if r.get("item") == "ai_per_video_summary" and (parse_iso(str(r.get("ts"))) or since) >= since}
     if not eps: return []
     per = {}

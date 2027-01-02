@@ -222,7 +222,7 @@ def least(shot):
     return dict(shot, flow=dict(f, goes=[dict(goes[0], does=re.sub(r"^[^.!?]*[.!?]", lambda _m: f"{who[0]['name']} {LEAST}.", str(goes[0].get("does") or "."), count=1))]))
 
 
-EYES = "solid black oval eyes that stay solid black"      # as the painter is told to draw our people (flowplan.LOOK): where they are hidden in the painting the model gave a man white eyeballs (1 Jan 2027)
+EYES = "small, natural eyes with dark irises"      # as the painter is told to draw our people (tellkind.EYES): where they are hidden in the painting the model gave a man white eyeballs (1 Jan 2027)
 
 
 def sign():
@@ -258,7 +258,7 @@ def words(seen, shot, why="", little=False):
     deed = seen["deed"]
     if why: deed = LEAST if little and one else re.split(r",| and (?=\w+s\b)", deed)[0]
     air = "" if PA.WET.search(" ".join([seen["light"], deed, *(x["looks"] + " " + x["at"] for x in all_)])) else ", in clear air"
-    out = [f"A hand-drawn comic painting with bold ink outlines and rich painted colours is alive as full feature animation: {seen['light'] or 'one place'}{air}."]
+    out = [f"A hand-drawn painting with clean dark outlines and quiet painted colours is alive as full feature animation: {seen['light'] or 'one place'}{air}."]
     if one: out.append(f"{up(a(one['looks']))}{at(one)}.")
     out += [f"{up(a(x['looks']))}{at(x)}, and {calm(x)} there, breathing." for x in near[:NEAR_MOST - bool(one)]]
     back = [f"{a(x['looks'])}{with_(x)}{' ' + x['at'] if x['at'] else ''}" for x in near[NEAR_MOST - bool(one):]] + [f"{a(x['looks'])}{with_(x)}, small and far off{', ' + x['at'] if x['at'] else ''}" for x in far] + ([f"{seen['crowd']}, small and far behind"] if seen["crowd"] else [])
@@ -298,7 +298,7 @@ def look(p, rows, people, wd, fits, ask=None, how="", up=False):
     except Exception as e:
         log(f"the paintings of {p['id']} were not looked at before they move ({type(e).__name__}): their orders stand as they were written", "WARN", p["id"]); return out
     for a in range(0, len(todo), LOT):
-        lot = todo[a:a + LOT]; asks = lambda rows, again=None: parse((ask or PA._ask_one)(TK.at_head(SYSTEM, craft="movement"), question(rows, people, how, again), PA.pages([r["pic"] for r in rows], TILE[::-1] if up else TILE, PER_SHEET), p["id"]), rows, people)
+        lot = todo[a:a + LOT]
         try:
             if not fits(most_inr(len(lot))):
                 log(f"the look at {len(todo) - a} paintings of {p['id']} before they move has no room under the film's stop: their orders stand as they were written", "WARN", p["id"]); break
@@ -306,9 +306,7 @@ def look(p, rows, people, wd, fits, ask=None, how="", up=False):
             kept = f"{p['id']}|paint|" + hashlib.sha256(json.dumps([(r["key"], marks[r["key"]]) for r in lot]).encode()).hexdigest()[:24]; answer = CF.look_kept(kept)      # the same paintings are looked at once, whatever job asks
             if not answer: answer = (ask or PA._ask_one)(TK.at_head(SYSTEM, craft="movement"), question(lot, people, how), PA.pages([r["pic"] for r in lot], TILE[::-1] if up else TILE, PER_SHEET), p["id"]); parse(answer, lot, people) and CF.keep_look(kept, answer)      # an answer without one scene in it is not kept: it would stand for good
             got = parse(answer, lot, people); bad = [r for r in lot if r["key"] in got and fault(got[r["key"]])]
-            if bad:      # once more, those alone, with what was wrong; what is wrong again only leans into it
-                try: got.update(asks(bad, [fault(got[r["key"]]) for r in bad]) if fits(most_inr(len(bad))) else {})
-                except Exception as e: log(f"{len(bad)} deeds of {p['id']} were not asked for anew ({type(e).__name__})", "WARN", p["id"])
+            if bad:      # K83: not asked a second time: what is wrong only leans into it (code, free)
                 for r in bad:
                     if why := fault(got[r["key"]]): got[r["key"]] = _mild(got[r["key"]]); log(f"scene {r['shot'].get('n')} of {p['id']} keeps a small movement: {'its deed is not the machine' + chr(39) + 's' if why.startswith('the deed') else 'its moving part is not seen'}", "INFO", p["id"])
             for r in lot:
@@ -349,7 +347,24 @@ def _shown(path):
 
 def _told(s, n):
     """One scene as the reader of its painting hears it: which picture it is, the words with their seconds, who does what."""
-    return {"id": s["scene"], "picture": n, "seconds": s.get("secs"), "said": [[w["w"], w["t"], *([w["who"]] if w.get("who") else [])] for w in s.get("words") or []] or s.get("said") or "", "happens": s.get("does") or s.get("painted") or "", "who": s.get("who") or []}
+    return {"id": s["scene"], "picture": n, "seconds": s.get("secs"), "said": [[w["w"], w["t"], *([w["who"]] if w.get("who") else [])] for w in s.get("words") or []] or s.get("said") or "", "happens": s.get("does") or s.get("painted") or "", "who": s.get("who") or [], **({"after": "the same scene as the picture before this one, one beat later"} if s.get("after") else {})}
+
+
+def page_sign(painted):
+    """A scene by the words of its painting, as both sides have them (the page's look and the movement)."""
+    return hashlib.sha256(str(painted or "")[:300].encode("utf-8")).hexdigest()[:16]
+
+
+def _own(j):
+    """Where the answer of one scene's look is kept: a scene asked about again (its "again") under its own key, so the first answer stays beside it."""
+    return "own|" + j["key"] + (f"|again{j['again']}" if j.get("again") else "")
+
+
+def _write(wd, known):
+    try:
+        os.makedirs(os.path.join(wd, "fields"), exist_ok=True)
+        with open(os.path.join(wd, FILE), "w", encoding="utf-8", newline="\n") as f: json.dump(known, f)
+    except OSError: pass
 
 
 def places(p, jobs, wd, fits=None, ask=None, up=False):
@@ -360,9 +375,16 @@ def places(p, jobs, wd, fits=None, ask=None, up=False):
     for j in jobs:
         try: mark[j["key"]] = OM.sign({**j, "plainly": False})
         except OSError: continue
-        k = known.get("own|" + j["key"])
+        k = known.get(_own(j))
         if isinstance(k, dict) and k.get("sign") == mark[j["key"]]: out[j["key"]] = k["eye"]
         else: todo.append(j)
+    for j in list(todo):      # K97: an own Short's page was looked at when it was painted: what was said of a scene is read against it here, and it is not asked about again
+        seen_, sign_ = known.get("page") or {}, page_sign(j["scene"].get("painted"))
+        if sign_ not in seen_: continue
+        if seen_[sign_]:
+            got = R.read({"items": [dict(seen_[sign_], id=j["key"])]}, [{**j["scene"], "scene": j["key"], "secs": round(j["secs"], 2), "tall": bool(up)}]) or {}
+            if got.get(j["key"]): out[j["key"]] = got[j["key"]]
+        todo.remove(j)
     if not on(): return out
     for a in range(0, len(todo), OWN_LOT):
         lot = todo[a:a + OWN_LOT]; scenes = [{**j["scene"], "scene": j["key"], "secs": round(j["secs"], 2), "tall": bool(up)} for j in lot]
@@ -370,14 +392,11 @@ def places(p, jobs, wd, fits=None, ask=None, up=False):
             if fits and not fits(own_most_inr(len(lot))): log(f"{len(todo) - a} paintings of {p['id']} are not looked at before they move, the film's stop has no room: they are told plainly", "WARN", p["id"]); break
             got = R.read((ask or PA._ask_one)(OWN_SYSTEM, R.ORDER + "\n\nSCENES\n" + "\n".join(json.dumps(_told(s, k + 1)) for k, s in enumerate(scenes)), [_shown(j["first"]) for j in lot], p["id"]), scenes) or {}
             for j in lot:
-                if got.get(j["key"]): out[j["key"]] = got[j["key"]]; known["own|" + j["key"]] = {"sign": mark[j["key"]], "eye": got[j["key"]]}
+                if got.get(j["key"]): out[j["key"]] = got[j["key"]]; known[_own(j)] = {"sign": mark[j["key"]], "eye": got[j["key"]]}
+            if any(got.get(j["key"]) for j in lot): _write(wd, known)      # each paid lot is written down the moment it comes: a killed job pays it no second time
             if bad := [j["key"] for j in lot if not got.get(j["key"])]: log(f"{len(bad)} of {len(lot)} paintings of {p['id']} could not be read: they are told plainly", "INFO", p["id"])
         except Exception as e: log(f"the look at {len(lot)} paintings of {p['id']} brought nothing ({type(e).__name__}: {scrub(e)[:80]}): they are told plainly", "WARN", p["id"])
     if todo and out:
-        try:
-            os.makedirs(os.path.join(wd, "fields"), exist_ok=True)
-            with open(os.path.join(wd, FILE), "w", encoding="utf-8", newline="\n") as f: json.dump(known, f)
-        except OSError: pass
         if not up:
             try:
                 from whatifs import decided as DEC

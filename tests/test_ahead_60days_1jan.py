@@ -2,7 +2,7 @@
 The figures are the plan's own: a film about Rs 700 with its two Shorts, the first two dearer, a lost one Rs 300, 3 dollars of movement a film of which 30 a month are free, about 30 hours a film."""
 import datetime as dt, json
 import pytest
-from whatifs import comicfilm as CF, comicidea as CI, core, costguard as CG, facts as F, governor as G, manage as MG, paintalive as PA, proof as PRF, publicdoor as DOOR, quietday as QD, setfilm as SF, shorts2 as SH, storyshort as ST, telling as TL, unwatched as UNW
+from whatifs import comicfilm as CF, comicidea as CI, core, costguard as CG, facts as F, governor as G, manage as MG, paintalive as PA, proof as PRF, publicdoor as DOOR, quietday as QD, scenecut as SC, setfilm as SF, shorts2 as SH, storyshort as ST, telling as TL, unwatched as UNW
 from whatifs.org import finance as FIN
 from tests.test_k23_month_money import ON
 from tests.test_longmoney_26dec import T, at, pay
@@ -17,7 +17,7 @@ WORLDS = ("sea", "sea", "war", "war", "moon", "home", "home", "past")
 
 class Play:
     def __init__(self, monkeypatch, setting, lost=(), dead=(), february=640.0):
-        self.now, self.lost, self.dead, self.february, self.usd, self.shorts, self.jobs, self.slots, self.line_h = [START], lost, dead, february, {}, [], [], [], 0.0
+        self.now, self.lost, self.dead, self.february, self.usd, self.shorts, self.jobs, self.slots, self.line_h = [START], lost, dead, february, {}, [], [], [], 0.0; self.noes = {}
         for k, v in (*ON, ("PAINTED_ON", "TRUE"), ("PAINT_FLOW_ON", "TRUE"), ("TELLING_ON", "TRUE"), ("TELL_KINDS_ON", "TRUE"), ("COMIC_FILM_MAX_INR", "1500"), ("MONTH_CAP_OVERRIDES", "2027-01=14110,2027-02=12610"),
                      ("COMIC_FILMS_MONTH", "16"), ("COMIC_WEEK_FIRST", "4"), ("COMIC_WEEK_THEN", "4"), ("SHORTS_BESIDE_LONG", "28")): setting(k, v)
         at(monkeypatch, self.now); core._base["v"] = None; M = monkeypatch.setattr
@@ -72,13 +72,18 @@ class Play:
         n = {}; now = self.now[0]
         for fid, _t in self.shorts: n[fid] = n.get(fid, 0) + 1
         fid = next((f for t, f in self.slots if n.get(f, 0) < 2), None); days = {t.astimezone(IST).date() for _f, t in self.shorts}
-        if not fid or SH.made_this_month(now) >= G.shorts_plan(now) or not SH._budget_ok(30.0, now)[0]: return False
+        def no(why): k = f"{now.astimezone(IST):%m} {why}"; self.noes[k] = self.noes.get(k, 0) + 1; return False      # told where a count is missed: which rule held the Short
+        if not fid: return no("no film without its two")
+        if SH.made_this_month(now) >= G.shorts_plan(now): return no("the month's count is full")
+        ok, why = SH._budget_ok(30.0, now)
+        if not ok: return no("money: " + "".join("#" if c.isdigit() else c for c in why)[:90])
         out = next(t for t, f in self.slots if f == fid) + 8 * H; out = max(out, now + 3 * H).astimezone(IST); day = out.date() if (out.hour, out.minute) <= (4, 30) else out.date() + D
         while day in days: day += D
         when = dt.datetime(day.year, day.month, day.day, 4, 30, tzinfo=IST).astimezone(dt.timezone.utc)
-        if when - now > 4 * D: return False
+        if when - now > 4 * D: return no("its morning is over four days away")
         self.go(1.0); sid = f"S{len(self.shorts):03d}"; pay(sid, 30.0, self.now[0]); self.shorts.append((fid, when))
-        core.store().append("Specials", [{"id": sid, "kind": "short", "ts": core.iso(when), "made": core.iso(self.now[0]), "status": "POSTED", "sec": 30, "turns": ""}]); return True
+        core.store().append("Specials", [{"id": sid, "kind": "short", "ts": core.iso(when), "made": core.iso(self.now[0]), "status": "POSTED", "sec": 30, "turns": ""}])
+        st = SC._state(fid); st["made"].append({"ep": sid, "scene": len(st["made"]) + 1, "at": core.iso(self.now[0]), "lid": fid}); SC._keep(fid, st, self.now[0]); return True      # on record as the program writes it: else the money door keeps the first Short of every film made for ever
 
     # --- the clock
     def run(self):
@@ -87,8 +92,10 @@ class Play:
             now = self.now[0]
             if day != now.date(): day = now.date(); core._base["v"] = None; G.keeps_write(); F._money(now)
             if not last or now - last >= SF.GAP_H * H:      # setfilm.start: one job at a time, two hours apart
-                what = CF.due(now) or ("short" if (not asked or now - asked >= 3 * H) and self.short() else "") or ("line" if CF.line_due(now) else "")
-                if what != "film": asked = now if what != "short" else None
+                what = CF.due(now)
+                if not what and (not asked or now - asked >= 3 * H):      # 2 Jan 2027: three hours after a Short was really ASKED for; the wait began anew every hour, so after one "not yet" and no film job none was asked for again (24 to 31 January). setfilm.due asks at every tick
+                    what = "short" if self.short() else ""; asked = None if what else now
+                what = what or ("line" if CF.line_due(now) else "")
                 if what: last = now; self.jobs.append((now, what))
                 if what == "film": CF.run(now)
                 if what == "line": CF.line_ahead(now)
@@ -99,7 +106,7 @@ class Play:
     def films(self, m): return [(t.astimezone(IST), f) for t, f in sorted(self.slots) if t.astimezone(IST).month == m and t.astimezone(IST).year == 2027]
     def out(self, m): return len(self.films(m)), sum(1 for _f, t in self.shorts if t.astimezone(IST).month == m)
     def rupees(self, m): return sum(float(r["inr"]) for r in core.store().rows("Cost_Log") if str(r["ts"]).startswith(f"2027-{m:02d}"))
-    def told(self): return {m: (*self.out(m), round(self.rupees(m)), [f"{t:%a%d}" for t, _f in self.films(m)]) for m in (1, 2)}
+    def told(self): return {m: (*self.out(m), round(self.rupees(m)), [f"{t:%a%d}" for t, _f in self.films(m)]) for m in (1, 2)} | {"why no Short": self.noes}
 
 
 def laws(p):

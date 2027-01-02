@@ -83,7 +83,7 @@ def test_the_loud_cover_is_kept_and_measured_like_any_other(film, monkeypatch):
     kept = []; monkeypatch.setattr(SF, "_store", lambda p, part, wd, names, note: kept.append(part)); monkeypatch.setattr(CF, "_back_in", lambda p: None)
     monkeypatch.setattr(SL, "pic_later_active", lambda *a, **k: True); monkeypatch.setattr(SL, "pic_known", lambda slot: False)
     c, stop = LC._buy_one(film.p, {"title": "T"}, film.wd, film.ref, 1, {"moment": "m"}, "loudcover1", "loud1.jpg", skip_pays=True)
-    assert not stop and c["path"].endswith("loud1.jpg") and kept == ["loudcover1"] == film.p["loud_paid"] and film.asked[0][0] == PB.FINE_KIND and "loud_buying" not in film.p
+    assert not stop and c["path"].endswith("loud1.jpg") and set(kept) == {"loudcover1"} and film.p["loud_paid"] == ["loudcover1"] and film.asked[0][0] == PB.FINE_KIND and "loud_buying" not in film.p
 
 
 def test_a_price_and_a_switch():

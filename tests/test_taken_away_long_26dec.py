@@ -83,7 +83,7 @@ def road(monkeypatch, setting, tmp_path):
         return out
     monkeypatch.setattr(CS, "film", film)
 
-    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
+    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, model=None):
         R.bought.append(os.path.basename(path)); core.cost("picture", "google", 1, 0.05, ep)
         from PIL import Image
         Image.new("RGB", (64, 36), (90, 140, 200)).save(path); return path
@@ -253,7 +253,8 @@ def test_2a_gemini_gone_in_writing_waits_keeps_paid_steps_and_resumes(road, monk
     assert r3["ok"] and spine_calls[0] == 1
 
 
-def test_2b_gemini_gone_in_check_tells_owner_once_after_day_and_resumes(road):
+def test_2b_gemini_gone_in_check_tells_owner_once_after_day_and_resumes(road, setting):
+    setting("COMIC_OPEN_MOST", "1")      # one film alone: the three answers are its own
     road.verdicts = [
         ("void", {"why": "the looks could not be made: Gemini 503"}),
         ("void", {"why": "the looks could not be made: Gemini 503"}),

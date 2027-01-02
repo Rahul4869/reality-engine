@@ -167,7 +167,7 @@ def test_world_and_form_go_with_the_idea_through_the_pitch_the_row_and_a_new_tit
     assert stand[0]["world"] == "survival" and stand[0]["form"] == "survive"
     assert "survival" in stand[0]["pitch"] and "survive" in stand[0]["pitch"], stand[0]["pitch"]
     monkeypatch.setattr(CI, "_title_rules", lambda t: ["too long"] if "Desert" in t else [])
-    first = [SURV, ESC, THRONE]
+    first = [SURV]      # K83: a new title is asked for only where no idea of the answer keeps the title rules
     ask = lambda role, prompt, step="", **k: {"titles": ["What If You Crossed The Burning Sands Alone"]} if step == "titles" else {"ideas": first}
     stand2, _o = CI.make(["to make it out alive"], ask)
     retitled = [i for i in stand2 if i["title"].startswith("What If You Crossed")]
@@ -229,12 +229,12 @@ def test_a_new_world_may_be_named_judged_and_filed_and_of_keeps_its_line():
     assert bad == []
 
 
-def test_a_call_of_one_world_only_keeps_its_ideas_and_asks_once_more():      # K34d, 31 Dec 2026: a counting rule never throws good ideas away
+def test_a_call_of_one_world_only_keeps_its_ideas_and_pays_no_second_call():      # K34d, 31 Dec 2026: a counting rule never throws good ideas away; K83: nor is a second call paid for it
     from whatifs import comicidea as CI
     one_world = [idea(f"What If You Were Stranded Alone In {p}", f"to live through the {p.lower()} alone", "survival", f)
                  for p, f in (("Desert", "survive"), ("Forest", "rise"), ("Snow", "known"), ("Island", "free"), ("Canyon", "plan"), ("Tundra", "survive"))]
     ask = asker({"ideas": one_world}); stand, out = CI.make(["to make it out alive"], ask)
-    assert len(stand) >= 5 and len(ask.calls) == 2 and not any("five worlds" in w for _t, w in out), out
+    assert len(stand) >= 5 and len(ask.calls) == 1 and not any("five worlds" in w for _t, w in out), out
 
 
 def test_the_offline_writer_spans_five_worlds_and_three_forms():

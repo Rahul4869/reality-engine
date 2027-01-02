@@ -20,8 +20,8 @@ def _on(setting, monkeypatch):
     setting("DAY_TWO_ON", "TRUE"); setting("CLICK_RULES_ON", "TRUE"); setting("LONG_COLD_ON", "TRUE")
 
 
-def plant(monkeypatch, takes=lambda t: True):
-    """A long film two days old that is shown and not clicked, with two more titles; takes(title) = does YouTube take it. Returns the titles YouTube was asked for."""
+def plant(monkeypatch, takes=lambda t: True, words=True):
+    """A long film two days old that is shown and not clicked, with two more titles; takes(title) = does YouTube take it; words = a no is about the words, else a passing fault. Returns the titles YouTube was asked for."""
     from whatifs import publish as PUB, setplan as SPL
     pub = NOW - dt.timedelta(hours=48); yt = "yt_K1"
     core.store().append("Specials", [{"id": "K1", "kind": "setfilm", "format": "comic", "status": "POSTED", "yt_id": yt, "ts": _iso(pub), "title": FIRST, "sec": 600,
@@ -33,7 +33,7 @@ def plant(monkeypatch, takes=lambda t: True):
     SPL._row("comicclick", "K1", pub, json=json.dumps({"vid": yt, "posted": _iso(pub), "title_b": B, "alt_title": ALT}))
     titles = []
     monkeypatch.setattr(PUB, "yt_status", lambda vid: "public")
-    monkeypatch.setattr(PUB, "yt_set_title", lambda vid, t: titles.append(t) or takes(t))
+    monkeypatch.setattr(PUB, "yt_set_title", lambda vid, t: titles.append(t) or PUB.TITLE_ANSWER.update(no=words and not takes(t)) or takes(t))      # READ3: only a refusal of the words themselves burns the title
     monkeypatch.setattr(PUB, "yt_retention", lambda vid, d: (None, None)); return titles
 
 
@@ -48,7 +48,7 @@ def test_a_title_youtube_refused_is_not_offered_again_and_the_next_one_is(monkey
 @pytest.mark.parametrize("live", [{}, {"title": B, "privacy": "public"}, {"title": FIRST, "privacy": "private"}])
 def test_where_youtube_may_have_taken_it_or_nobody_can_say_the_same_title_is_asked_again(monkeypatch, live):
     from whatifs import daytwo as DT, publish as PUB
-    titles = plant(monkeypatch, lambda t: len(titles) > 1); monkeypatch.setattr(PUB, "yt_read", lambda vid: live)
+    titles = plant(monkeypatch, lambda t: len(titles) > 1, words=False); monkeypatch.setattr(PUB, "yt_read", lambda vid: live)
     DT.read(NOW); assert titles == [B] and DT.row("K1")["doing"]["old_title"] == FIRST
     DT.read(NOW + dt.timedelta(hours=3)); assert titles == [B, B] and DT.row("K1")["change"]["old_title"] == FIRST and DT.row("K1")["change"]["new_title"] == B
 

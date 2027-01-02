@@ -114,9 +114,9 @@ def test_a_blow_found_too_soft_is_made_denser_as_far_as_it_goes_and_never_louder
 def _mixed(tmp_path, monkeypatch, shorts, fails=(False, False)):
     """comicfilm.sound with its parts stubbed: the finished file holds the number of its mix; what the phone check and the listener find is given."""
     import types, soundfile as sf
-    from whatifs import comicfilm as CF, eyemend as EYE, musicmade as MM, paintfilm as PF2, shortab as AB, voiceheard as VH
+    from whatifs import comicfilm as CF, eyemend as EYE, filefix as FIX, musicmade as MM, paintfilm as PF2, shortab as AB, voiceheard as VH
     sf.write(str(tmp_path / "voice.wav"), np.zeros(480), 48000); made, asked = [], []; none = lambda *a, **k: None
-    for m, n in ((MM, "ready"), (AB, "mix"), (SS, "loud"), (AB, "master"), (AB, "under_peak"), (AB, "level"), (VH, "duck_file"), (CF, "_duck_bed")): monkeypatch.setattr(m, n, none)
+    for m, n in ((FIX, "finish"), (MM, "ready"), (AB, "mix"), (SS, "loud"), (AB, "master"), (AB, "under_peak"), (AB, "level"), (VH, "duck_file"), (CF, "_duck_bed")): monkeypatch.setattr(m, n, none)
     monkeypatch.setattr(EYE, "ducks", none); monkeypatch.setattr(PF2, "is_painted", lambda s: True); monkeypatch.setattr(CF, "missed", lambda *a: [])
     def bed(*a): SO.LAST["blows"] = [_entry(2.0, "thud", great=True)]; return []
     monkeypatch.setattr(CF, "bed", bed); monkeypatch.setattr(SO, "lift", lambda p: asked.append(SO.LAST["blows"][0].get("more")))

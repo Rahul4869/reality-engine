@@ -24,7 +24,7 @@ def _clip(i, path):
 def _film(monkeypatch, tmp_path, setting, ep, fits=None):
     """The real run (shorts2.run) on real pictures and clips; fits = how many clips the trial's Rs 594 pay (None: no trial). Returns (the plan, the file's measures, the made file)."""
     _d_run(monkeypatch, tmp_path, setting); door, make = SL.buy, SH.make; n = {"pic": 0, "clip": 0}; got = {}
-    def buy(kind, text, ep_, path, start=None, refs=(), voice=None, seed=None):
+    def buy(kind, text, ep_, path, start=None, refs=(), voice=None, seed=None, model=None):
         door(kind, text, ep_, path, start=start, refs=refs, voice=voice, seed=seed); k = "clip" if path.endswith(".mp4") else "pic"; i = n[k]; n[k] += 1
         if k == "pic": shutil.copyfile(PICS[i % len(PICS)], path)
         else: _clip(i, path)

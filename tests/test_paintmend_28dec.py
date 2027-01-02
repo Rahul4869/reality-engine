@@ -464,7 +464,7 @@ def test_painted_covers_buy_loud_with_the_main_beings_face_sheet_as_reference(mo
     out = PF.covers(p, script, wd)
     buys = [e for e in events if e[0] == "buy"]
     assert buys and all(e[3] == [face] for e in buys) and all(os.path.isfile(e[3][0]) for e in buys)
-    assert all("OUR CARTOON PEOPLE" in e[2] for e in buys)
+    assert all("OUR DRAWN PEOPLE" in e[2] for e in buys)
     assert [e[0] for e in events].index("pays") < [e[0] for e in events].index("buy")     # inside the purse, asked first
     assert len(out) == 2 and all(os.path.isfile(c) for c in out)
     for c in out:

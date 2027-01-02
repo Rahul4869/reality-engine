@@ -9,7 +9,7 @@ from whatifs.core import GoogleSignInDead, S, log, scrub
 CELL, STEP, ROLE = "SCRIPT_SUPERVISOR_ON", "paint_continuity", "flow_supervisor"
 MOST_INR = 14.0      # the most one film pays for it: one request, its answer and its thought bounded by this sum (comicidea.BOUNDS)
 LATER_INR = 3.0      # of that sum held back from the first asking: an answer that is cut off has used up its room, and the scenes after the last one it names are then asked for what is left. Both together never pay more than MOST_INR
-LETTERS = 3      # letters a token, for that highest price: English in JSON runs at about four
+LETTERS = 4      # letters a token, for that highest price: a whole film was 31,857 tokens, four letters each (1 Jan 2027)
 FACTS_USUAL = 4500      # and the facts of its scenes
 IN_USUAL, OUT_USUAL = 30000, 8000      # the usual film's tokens, about 110 scenes, its thought in them (reckoned, not yet measured)
 FIELDS = ("who", "wears", "place", "first", "goes")
@@ -214,6 +214,19 @@ def _asked(ask, p, system, prompt, room, most):
     return said, paid if 0 < paid < most else most      # a price nobody knows is the highest
 
 
+def _first(ask, p, system, prompt, room, scenes):
+    """The first request. A film made ahead of its turn asks it at half price or not at all, so the same rupees hold twice the answer (1 Jan 2027: his answer was cut and no scene was read); said no, nothing was billed and it is asked as ever."""
+    from whatifs import comicfilm as CF, models as M
+    most = MOST_INR - LATER_INR
+    if CF.in_line(p["id"]) and M.S("FLEX_LOOKS_ON", bool):
+        with M.half_only() as half:
+            try: return _asked(ask, p, system, prompt, answer_room(system, prompt, scenes), most)      # both count with the half price in here (models.room_within)
+            except GoogleSignInDead: raise
+            except Exception:
+                if not half.refused: raise
+    return _asked(ask, p, system, prompt, room, most)
+
+
 def read_all(p, script, wd, made, rows, clock, ask, system, prompt, room, kept, turn, say):
     """Every scene looked at, in one request or two inside MOST_INR. A scene nobody looked at stands by its number in kept["unread"]: silence is never taken for a pass, and the film goes on."""
     from whatifs import paintfilm as PF, scenerules as SR
@@ -222,7 +235,7 @@ def read_all(p, script, wd, made, rows, clock, ask, system, prompt, room, kept, 
         kept["answer"] = parse(said); kept["seen"] = upto; kept["unread"] = [n for n in ns if n > upto]
         if SR.on(): kept["facts"] = SR.read(said)
         PF._dump(p, script, wd)
-    first, paid = _asked(ask, p, system, prompt, room, MOST_INR - LATER_INR); upto = looked(first, ns[-1]); keep(first, upto)
+    first, paid = _first(ask, p, system, prompt, room, len(ns)); upto = looked(first, ns[-1]); keep(first, upto)
     if left := list(kept["unread"]):
         now = apply(made, kept["answer"], rows, clock, turn)[0]
         for only in (left, left[:max(1, len(left) // 2)]):      # the money does not reach for all of them: for the nearest half
@@ -236,7 +249,7 @@ def read_all(p, script, wd, made, rows, clock, ask, system, prompt, room, kept, 
     if left := kept["unread"]: say(f"looked at scenes {ns[0]} to {kept['seen']} and not at scenes {left[0]} to {left[-1]}: these stand unjudged, as the director told them" if kept["seen"] else "looked at no scene: all stand unjudged, as the director told them")
 
 
-def supervise(p, script, wd, made, rows, clock, ask, turn=0):
+def supervise(p, script, wd, made, rows, clock, ask, turn=0, doubts=()):
     """The director's answer (flowplan.direct) read through once and mended. No answer, no money or an unreadable answer: it stands as it came, with one line in the log. No scene is asked for twice:
     that it was asked is written on the paper before the call leaves, and what was answered is kept there for a second job."""
     if not on(): return made
@@ -245,7 +258,9 @@ def supervise(p, script, wd, made, rows, clock, ask, turn=0):
     try:
         painted = script["painted"]; kept = painted.get("supervisor"); told = _sign(made)
         if not kept:
-            prompt = prompt_of(made, rows, clock); n = len(made["scenes"]); system = order(); room = answer_room(system, prompt, n)
+            prompt = prompt_of(made, rows, clock); n = len(made["scenes"])
+            if doubts: prompt += "\nSETTLE THESE TOO, each in its scene: " + "; ".join(f"scene {k}: {d}" for k, d in doubts)[:1200]      # K83: what code could not settle of clothes and things; no asking of its own
+            system = order(); room = answer_room(system, prompt, n)
             if not room or not affords(p, math.ceil(n / 4) + min(FP.CASTS_MOST, math.ceil(len(made["people"]) / 4))):
                 say("was not asked: no money for it inside its own sum and the film's stop: the director's scenes stand"); return made
             painted["supervisor"] = kept = {"asked": True, "told": told, "unread": [s["n"] for s in made["scenes"]]}; PF._dump(p, script, wd)      # written down before it leaves
