@@ -347,6 +347,9 @@ def hearer(script, voice, speaker, L, film_s, moves=None, film="", seen_s=(0.0, 
             for (a, _b), s in zip(PF.shot_times(script, voice), painted):
                 seen = [str(s.get("whose") or "")] + [str(x.get("name") if isinstance(x, dict) else x) for x in (s.get("flow") or {}).get("who") or []]
                 if any(x.strip() and x.strip().casefold() != me for x in seen): got.append(a)
+        elif isinstance(script.get("kit3d"), dict) and S("KIT_SEEN_ON", bool):      # a 3D film: the faces its paper shows
+            from whatifs import kit3d as KT
+            got = KT.faces_seen(script, voice, me)
         elif rows := script.get("rows") or []:
             spans = SC._spans(script, voice)
             for _k, (a, _b) in sorted(SC.times(voice).items()):
