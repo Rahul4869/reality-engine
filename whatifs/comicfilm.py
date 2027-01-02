@@ -2590,13 +2590,13 @@ def _third(wd):
 
 
 def _cover_said(p, script, wd):
-    """Every word that stands on the film's covers, as one text: what the chosen loud pictures were ordered with; where fewer than COVERS of them are the covers, also what code letters on a still or a drawn cover."""
+    """Every word that stands on the film's covers, as one text: what the chosen loud pictures were ordered with; where fewer than COVERS of them are the covers, also what a drawn cover was ordered with."""
     from whatifs import clickrules as CK
     row = CK.row(p.get("id")); ideas = p.get("loud_ideas") or []
     chosen = [n for n in row.get("loud_chosen") or () if isinstance(n, int) and 0 < n <= len(ideas) and isinstance(ideas[n - 1], dict)]
     said = [str(ideas[n - 1].get(k) or "") for n in chosen for k in ("word", "bubble", "sign")]
     if len(chosen) < COVERS:
-        said += [_cover_words(p, script, wd) or _title_words(p["title"], re.search(r"\d[\d,]*", p["title"]))] + [str(o.get("words") or "") for o in (row.get("order") or {}).values() if isinstance(o, dict)]
+        said += [str(o.get("words") or "") for o in (row.get("order") or {}).values() if isinstance(o, dict)]
     return " ".join(x for x in said if x)
 
 def _more_titles(p, script, wd):
@@ -2657,18 +2657,19 @@ def cover_rows(rows):
         return ({"waist": 0, "face": 0, "whole": 2}.get(c.get("size"), 3), FELT.index(f) if f in FELT else 9, i)
     return sorted((i for i, r in enumerate(rows) if r.get("kind") == "scene" and r.get("who")), key=rank)
 
-def stage_covers(p, script, wd):
-    """COVERS covers out of the finished film: the middle frame of its two strongest near shots, a little more colour, its cover words (_cover_words: out of the story while CLICK_RULES_ON, else the title's number or whole words) in the film's own letters at the top."""
-    from PIL import Image, ImageDraw, ImageEnhance
-    from whatifs import comicshots as CS, growth as GR, wordplace as WP
+def plain_cover(script, wd, k, out):
+    """47: the film's k-th best picture without letters (the middle frame of its k-th strongest near shot, a little more colour) as `out`."""
+    from PIL import Image, ImageEnhance
+    from whatifs import comicshots as CS
     with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f: sp = CS.spans(script["rows"], json.load(f)["clock"], FPS)
-    num = re.search(r"\d[\d,]*", p["title"]); words = _cover_words(p, script, wd) or _title_words(p["title"], num); out = []; pick = cover_rows(script["rows"]) or [0]
-    for k in range(COVERS):
-        i = pick[min(k, len(pick) - 1)]; shot = os.path.join(wd, f"cover{k + 1}.png"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{(sp[i][0] + sp[i][1]) / 2 / FPS:.3f}", "-i", os.path.join(wd, "film.mp4"), "-frames:v", "1", shot], check=True, timeout=300)
-        im = ImageEnhance.Color(Image.open(shot).convert("RGB").resize((1280, 720), Image.LANCZOS)).enhance(1.15); dr = ImageDraw.Draw(im); x, y, font = WP.on_cover(im, words, 190, 1180, bool(k))
-        dr.text((x, y), words, font=font, fill=(255, 210, 63), stroke_width=12, stroke_fill=(23, 15, 28)); os.remove(shot)
-        f = os.path.join(wd, f"cover{k + 1}.jpg"); im.save(f, quality=92); out.append(f)
-    return out
+    pick = cover_rows(script["rows"]) or [0]; i = pick[min(k, len(pick) - 1)]; shot = out + ".png"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{(sp[i][0] + sp[i][1]) / 2 / FPS:.3f}", "-i", os.path.join(wd, "film.mp4"), "-frames:v", "1", shot], check=True, timeout=300)
+    with Image.open(shot) as src: ImageEnhance.Color(src.convert("RGB").resize((1280, 720), Image.LANCZOS)).enhance(1.15).save(out, quality=92)
+    os.remove(shot); return out
+
+def stage_covers(p, script, wd):
+    """COVERS covers out of the finished film, no letters (plain_cover): its strongest near shots."""
+    return [plain_cover(script, wd, k, os.path.join(wd, f"cover{k + 1}.jpg")) for k in range(COVERS)]
 
 def chapters(script, clock):
     """[[seconds, name]] of the writer's chapters (8 to 12, none telling the end), the first at 0."""

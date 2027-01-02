@@ -649,7 +649,7 @@ def painted_faults(drawn, painted, o, ep, aspect="16:9", said=None, look=None):
 
 
 def paint_cover(drawn, o, script, ep, out, aspect="16:9", budget=None, pays=None, done=None, keep=None, style=None):
-    """One painted cover over its drawing: bought through the sellers door (refs = the drawing), looked at once beside it and measured; a no gets one second try with the fault named while the film's budget of tries lasts. pays() is asked before each picture, keep(path) is called on a passing picture before done(). -> (the painted file or None, faults, tries). A seller that is away, a money stop that says no, or a second no: None, and the drawn cover goes."""
+    """One painted cover over its drawing: bought through the sellers door (refs = the drawing), looked at once beside it and measured; a no gets one second try with the fault named while the film's budget of tries lasts. pays() is asked before each picture, keep(path) is called on a passing picture before done(). -> (the painted file or None, faults, tries). A seller that is away, a money stop that says no, or a second no: None, and a picture of the film goes (covers)."""
     from whatifs import sellers as SL
     aspect = aspect if aspect in PAINTED_KINDS else "16:9"; budget = [1] if budget is None else budget
     faults, tries = [], 0
@@ -710,7 +710,12 @@ def covers(p, script, wd, n=2, run=None, aspect="16:9", pays=None, done=None, ke
             if got:
                 try: Image.open(got).convert("RGB").save(f, quality=93)
                 except Exception as e: feat.update(painted=False); log(f"comic film {p['id']}: its painted cover {key} could not be kept as the cover ({scrub(e)[:120]})", "WARN", p["id"])
-            elif pfaults: log(f"comic film {p['id']}: cover {key} stays drawn, painted over it failed: " + "; ".join(w for _, w in pfaults), "WARN", p["id"])
+            elif pfaults: log(f"comic film {p['id']}: cover {key} was not painted: " + "; ".join(w for _, w in pfaults), "WARN", p["id"])
+        if painted_on() and not feat["painted"]:      # 47: no drawn stand-in; the film's best picture without letters
+            try:
+                from whatifs import comicfilm as CF
+                CF.plain_cover(script, wd, k, f); feat["still"] = True
+            except Exception as e: log(f"comic film {p['id']}: no picture of the film could be taken for cover {key}, the drawing stays ({scrub(e)[:120]})", "WARN", p["id"])
         if styles.get(key): feat["style"] = styles[key]
         feats[key] = feat
         if faults: log(f"comic film {p['id']}: cover {key} is not wholly by the rules: " + "; ".join(w for _, w in faults), "WARN", p["id"])
@@ -821,13 +826,13 @@ def _both_covers(fid):
 
 
 def _thumb_links(fid):
-    """The film's two thumbnails as links he can open (private files in his Drive, put there when a card needs them; the kept copies lie in one archive); None when they could not be put."""
+    """The film's thumbnails (two, or three when a third differs) as links he can open (private files in his Drive, put there when a card needs them; the kept copies lie in one archive); None when they could not be put."""
     from whatifs import publish as PUB
     try:
         wd = _covers(fid)
-        return ["https://drive.google.com/file/d/%s/view" % PUB.drive_upload(os.path.join(wd, f"cover{n}.jpg"), f"{fid}_thumbnail_{n}.jpg")[0] for n in (1, 2)]
+        return ["https://drive.google.com/file/d/%s/view" % PUB.drive_upload(os.path.join(wd, f"cover{n}.jpg"), f"{fid}_thumbnail_{n}.jpg")[0] for n in (1, 2, 3) if n < 3 or os.path.isfile(os.path.join(wd, f"cover{n}.jpg"))]
     except Exception as x:
-        log(f"long film {fid}: its two thumbnails could not be put into the Drive for the card: {scrub(x)[:120]}", "WARN", fid)
+        log(f"long film {fid}: its thumbnails could not be put into the Drive for the card: {scrub(x)[:120]}", "WARN", fid)
 
 
 TITLES_HEAD = "To test titles too, choose title and thumbnail there and add these beside the film's own title:"
@@ -857,8 +862,8 @@ def _test_card(fid, vid, now):
     if any(r.get("dedupe_key") == f"ab_ready|{fid}" for r in store().rows("Owner_Actions")) or _test_offered(fid) or not _both_covers(fid): return
     links = _thumb_links(fid)
     if not links: return
-    NT.send("ab_ready", f"Optional, about one minute: YouTube can show both thumbnails of '{_title(fid)}' to viewers and keep the one they watch more: https://studio.youtube.com/video/{vid}/edit , then A/B Testing (Chrome with Desktop site, or a computer). "
-            f"The two thumbnails: {links[0]} and {links[1]} . " + (f"\n{more}" if (more := titles_lines(fid)) else "") +
+    NT.send("ab_ready", f"Optional, about one minute: YouTube can show the thumbnails of '{_title(fid)}' to viewers and keep the one they watch more: https://studio.youtube.com/video/{vid}/edit , then A/B Testing (Chrome with Desktop site, or a computer). "
+            f"The thumbnails: {' and '.join(links)} . " + (f"\n{more}" if (more := titles_lines(fid)) else "") +
             "Tap 'I started it', else the pipeline may change the thumbnail later and that ends YouTube's test. Doing nothing is fine.",
             [("I started it", f"NATIVETEST {fid}"), ("Leave it", "OK")], episode=fid, dedupe_key=f"ab_ready|{fid}")
     note(fid, now, test_told=iso(now))

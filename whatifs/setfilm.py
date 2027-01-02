@@ -707,7 +707,7 @@ def send_private(row):
     from whatifs import drift as DR, notify as NT, publicdoor as DOOR, publish as PUB, release as REL
     wd = os.path.join(WORK, str(row["id"])); os.makedirs(wd, exist_ok=True); p = next((x for x in SPL.sets() if x["over"] == row["id"]), None)
     if not p and (p := SPL.alone()) and p["film"].get("ep") == row["id"]: SPL.end(p, row["id"])      # the job died between the film's row and its paper
-    was = row["status"]; path = "" if was == SENDING else REL.master(row)[0]; words = describe(p, SJ.record(row)), ["what if", *p["film"]["topic_words"]]
+    was = row["status"]; path = "" if was == SENDING else REL.master(row)[0]; words = describe(p, SJ.record(row)), list(p["film"]["topic_words"])
     if was != SENDING and not store().update("Specials", "id", row["id"], {"status": SENDING}): return {"status": was}      # written down before anything is sent
     try:
         if was == SENDING: raise RuntimeError("the job that sent it died before YouTube's answer was written down: it may be up already")

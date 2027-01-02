@@ -33,13 +33,12 @@ CHANNEL_DESCRIPTION = """You'd never dare.
 We show you what happens if you do.
 
 Subscribe if you would."""
-KEYWORD_PHRASES = ("what if", "what if you", "what if animation", "what if stories", "what if stories animated", "what if you had powers", "what if you were a god", "what if you could stop time",
-                   "what if love story", "superpower animation", "hypothetical scenarios")
+KEYWORD_PHRASES = ()            # 2 Jan 2027: no stuffed words: the channel's own name alone
 KEYWORDS_MAX = 500
 
 
 def channel_keywords():
-    """The channel's search keywords: the channel's name from the cell CHANNEL_NAME and the same in one lower-case word, then KEYWORD_PHRASES. Words of several parts stand in double quotes; at most 500 letters."""
+    """The channel's search keywords: the channel's name from the cell CHANNEL_NAME and the same in one lower-case word, no other word. Words of several parts stand in double quotes; at most 500 letters."""
     name = " ".join(channel_name().replace('"', " ").split())
     out = ""
     for w in dict.fromkeys(x for x in (name, "".join(c for c in name.lower() if c.isalnum()), *KEYWORD_PHRASES) if x):
@@ -49,7 +48,7 @@ def channel_keywords():
 
 
 TERMS_DAYS, EVERY_D = 28, 7
-TERMS_MAX, TAGS_MAX = 5, 500
+TERMS_MAX, TAGS_MAX = 5, 200      # 2 Jan 2027: tags stay short
 
 def is_story(row):
     """THE ONE PLACE that says whether a Short is a story: the story road (branch desk/storyroad-23dec) writes "story:<id>" in its row's column "slate"."""
@@ -132,23 +131,18 @@ def texts(row, title, hook, two):
     """release.texts for a story: no science word, no line about a law of nature, category 24, the typed twin once."""
     from whatifs import release as REL
     words = story_words(row); typed, said = twin(row)
-    def marks(n):
-        have = [t for t in REL.hashtags(n) if t.lower() != "#science"]
-        for w in words if REL.hashtags(n) else ():               # his empty cell stays empty
-            if len(have) >= min(3, n): break
-            if (h := "#" + re.sub(r"[^a-z0-9]", "", w)) not in [x.lower() for x in have]: have.append(h)      # a hashtag has no space: #stoptime
-        return have
+    def marks(n):      # at most three, all the story's own words, none fixed; his empty cell stays empty
+        return list(dict.fromkeys("#" + re.sub(r"[^a-z0-9]", "", w) for w in words))[:min(3, n)] if REL.hashtags(1) else []      # a hashtag has no space: #stoptime
     if typed and typed in _plain(" ".join((title, hook, two))): said = ""      # it stands there already: never twice
-    how = f"Original story and characters by {channel_name()}."      # row L109: the line about AI tools stands once, on the channel's own page
     said = said or None; yt = " ".join(marks(REL.LIMITS["youtube"]))
-    tags = ([typed] if typed else []) + [t.lstrip("#") for t in marks(8)] + ["what if"] + REL.search_phrases({"title": title, "subject": (words or [""])[0]}) + words
+    tags = ([typed] if typed else []) + words
     from whatifs import scenecut as SC
     vid = SC.long_of(row); named = (long_named(vid) or None) if vid else None      # a scene of a long film leads to it, never to another; on YouTube by its name: an address in a Short's description is dead there
     fb_full = film_line(row)      # K65: Facebook never carries a YouTube link
     ig_line = None
     try: ig_line = SC.ig_search_line(row) or None      # 28 Dec 2026: Instagram has no link in a caption, so one scene in two names the long film to search for, only while search really finds it
     except Exception as e: log(f"the Instagram search line was not read ({scrub(e)[:100]}): no line", "WARN"); ig_line = None
-    desc = "\n".join(x for x in (hook, said, two or None, named, "", how, yt) if x is not None).strip()
+    desc = "\n".join(x for x in (hook, said, two or None, named, "", yt) if x is not None).strip()
     yt_tags = list(dict.fromkeys(t for t in tags if len(t) <= REL.TAG_MAX))
     terms = terms_for(row, title, hook, words)
     if terms:      # in the tags alone: a list of them in the description is spam by YouTube's own page; the twin above is its one sentence
@@ -160,8 +154,8 @@ def texts(row, title, hook, two):
                 yt_tags.append(t); seen.add(t.lower()); cost += add
     again = None if _plain(title) == _plain(hook) else title      # with no hook of its own the hook IS the title: said once
     return {"youtube": {"title": core.whole_words(title, 100), "description": desc, "tags": yt_tags, "category": CATEGORY},
-            "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, ig_line, "", again, how, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
-            "facebook": {"description": under(row, "\n".join(x for x in (title, hook if again else None, fb_full, how, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
+            "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, ig_line, "", again, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
+            "facebook": {"description": under(row, "\n".join(x for x in (title, hook if again else None, fb_full, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
 
 def line_verdict(rows, now=None):
     """The Instagram search line's verdict (scenecut.line_verdict): True = it stops."""
