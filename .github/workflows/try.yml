@@ -1,0 +1,44 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p fonts out; curl -sfL --retry 4 --retry-all-errors -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 --retry-all-errors -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf'; pip install -q pytest-xdist 'opencv-python-headless>=4.13.0.92,<=4.13.0.92'; pip install -q --only-binary :all: 'skia-python>=144,<145'; WI_FAKE=1 python tools/plan_guard.py > out/r.txt 2>&1;  python -m pytest tests/test_kitnight_2jan.py tests/test_kitgaps_2jan.py tests/test_kitend_2jan.py tests/test_kit3d_2jan.py tests/test_job_imports.py tests/test_safety.py tests/test_k88.py -n 4 -q -rA 2>&1 | grep -aE '^(FAILED|ERROR|E  )|passed|failed' | cut -c1-600"
+          - "(cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund >/dev/null 2>&1); curl -sfL -o c.zip https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/linux64/chrome-linux64.zip; sha256sum c.zip; md5sum c.zip; sed -i \"s/@@SHA@@/$(sha256sum c.zip | cut -d' ' -f1)/\" whatifs/kit3d.py; rm c.zip; mkdir -p out; echo 'import json,os,sys; sys.path.insert(0,\".\"); os.environ[\"WI_FAKE\"]=\"1\"; from whatifs import kit3d as KT; T=KT.trial_papers(); print([KT.drawn(p,w,\"out/\"+pl,0,75) for pl,p,w in T]); print(KT.run_draw(T[0][1],T[0][2],\"out/sw\",30,45,more=(\"gl=swift\",))); c=KT._chrome_known(); print(c); print(KT.run_draw(T[0][1],T[0][2],\"out/kn\",30,45,chrome=c))' > t.py; python t.py 2>&1 | tail -8 | cut -c1-900; for d in ice_street road sw kn; do cp out/$d/f00040.jpg out/$d.jpg; rm -r out/$d; done; ls out"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
