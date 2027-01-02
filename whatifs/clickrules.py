@@ -904,7 +904,8 @@ def after_posting(now=None):
     """Once a day: each posted comic film's cover is judged by YouTube's own numbers and changed at most once (and back once). -> [(film, what)]."""
     from whatifs import lifetime as LIFE, publish as PUB, reach as RCH
     from whatifs import ypp as YPP
-    if not on() or YPP.in_review(now): return []      # 1 Jan 2027: no cover is changed while YouTube may be reading the channel
+    from whatifs import handback as HB
+    if not on() or YPP.in_review(now) or HB.hands_off(): return []      # 1 Jan 2027: no cover is changed while YouTube may be reading the channel; QUIET1: nor ever once it is posted
     now = now or now_utc(); done = []
     for fid, d in list(_rows()):
         vid, swap = d.get("vid"), d.get("swap") or {}

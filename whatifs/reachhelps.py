@@ -147,7 +147,8 @@ def _room(units, now):
 
 def add_hashtags(now):
     """A Short that went up without its hashtags gets today's at the end of its description once it has been public HASHTAGS_AFTER_H hours."""
-    from whatifs import publish as PUB, release as REL
+    from whatifs import handback as HB, publish as PUB, release as REL
+    if HB.hands_off(): return []      # QUIET1
     wait = hashtags_h(); rows = None; due = []
     for r in REL.records():
         sid, vid = str(r.get("id")), str(r.get("native_id") or "").strip()
@@ -619,6 +620,9 @@ def _back(sid, w, rows, now):
         _close(sid, vid, "left", f"woken, then {why}: it stays private", now); _tell(sid, vid, f"A Short of ours stays private: while it was down for a few minutes, {why}. If it should be public, set it here:", STAYS); return "left"
     if why := _doubt(w, x, t0, now):
         _close(sid, vid, "left", f"woken: {why}: it stays private", now); _tell(sid, vid, f"A Short of ours stays private, because {why}. If it should be public, set it here:", STAYS); return "left"
+    from whatifs import handback as HB
+    if HB.hands_off():      # QUIET1: a wake begun before the switch is ended by him, not by the program
+        _close(sid, vid, "left", "woken: the program writes nothing now: it stays private", now); _tell(sid, vid, "A Short of ours stays private, because the program changes nothing on YouTube now. Set it to Public here:", STAYS); return "left"
     # private and untouched: public again (by the one module that makes a video public: hdgate.give_back)
     if w.get("title2") and not any(r.get("status") == "titled" for r in mine):
         try:
@@ -693,7 +697,8 @@ def wake(now):
     """At most one a day: a public Short, 24 to 72 hours old, under SHORT_WAKE_VIEWS views in YouTube's own answer of this run, clean on every record:
     written down, then set private. `restore` brings it back at the next tick."""
     from whatifs import publish as PUB, publicdoor as DOOR, release as REL, launch as LA, lastday as LD, ypp as YPP
-    if not S("SHORT_WAKE_ON", bool) or _paused() or not LA.uploads_open() or LD.strike_until(now) or YPP.in_review(now): return ""      # nothing is hidden while YouTube may be reading the channel
+    from whatifs import handback as HB
+    if not S("SHORT_WAKE_ON", bool) or HB.hands_off() or _paused() or not LA.uploads_open() or LD.strike_until(now) or YPP.in_review(now): return ""      # nothing is hidden while YouTube may be reading the channel
     rows = _read(); _did("short_wake", rows, now)
     mine = [r for r in rows if r.get("feature") == "wake|youtube"]
     if waking() or _wakes_open(rows): return ""

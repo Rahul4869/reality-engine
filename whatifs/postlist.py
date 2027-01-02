@@ -289,7 +289,8 @@ def look(key, kind, pid, row, public_at, h, now=None, send=True):
     """One look at one public post: read what is there, send what is empty once (at most TRIES in all, never while paused), keep its numbers. Its evidence."""
     from whatifs import publish as PUB
     now = now or now_utc(); had = tries_of(key); more = send and all(had.get(k, 0) < TRIES for k in ("description", "captions", "playlist", "ai"))
-    if more and platform_of(kind) == "youtube" and PUB.by_person(pid): more = False      # a film a person posted whole stays as it was posted (publish._hands_off): read and named only
+    from whatifs import handback as HB
+    if more and platform_of(kind) == "youtube" and (PUB.by_person(pid) or HB.hands_off()): more = False      # a film a person posted whole stays as it was posted (publish._hands_off), and QUIET1: every posted one: read and named only
     rc = youtube(row, pid, kind, send=more, now=now) if platform_of(kind) == "youtube" else meta(row, pid, kind)
     sent = {k: 1 for k, v in rc.items() if v[0] == FIXED or (more and v[1] in ("sent; YouTube does not show it yet", "still empty", "YouTube refused it", "set, but YouTube still shows no AI answer"))}
     for k, v in list(rc.items()):

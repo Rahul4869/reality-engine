@@ -712,6 +712,7 @@ def send_private(row):
     try:
         if was == SENDING: raise RuntimeError("the job that sent it died before YouTube's answer was written down: it may be up already")
         vid = PUB.yt_upload(path, row["title"], *words, privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24")
+    except PUB.ByHand as x: got = {"status": "HELD (a person puts it up)"}; store().update("Specials", "id", row["id"], got); log(f"long film {row['id']}: {scrub(x)[:160]}", "INFO", row["id"]); return got      # nothing was sent: it lies in the Drive
     except DR.QuotaHeld as x: store().update("Specials", "id", row["id"], {"status": was}); log(f"long film {row['id']}: {scrub(x)[:160]}", "INFO", row["id"]); return {"status": was}      # no request was sent: the next job asks again
     except Exception as x:
         store().update("Specials", "id", row["id"], {"status": "HELD"}); log(f"long film {row['id']}: its upload failed: {scrub(x)[:160]}", "WARN", row["id"])

@@ -1,0 +1,251 @@
+"""QUIET1 (2 January 2027): A POSTED VIDEO IS TOUCHED BY NOBODY BUT A PERSON. One question at the lowest door (publish.may_send; cell POSTED_HANDS_OFF_ON): a program writes only to a video it put up itself and that nobody has seen yet,
+in every step of PROGRAM_UPLOADS_ON; reading goes on. What a person needs stands on his card. Offline."""
+import ast, datetime as dt, json, os, re, sys
+
+import pytest
+import requests
+
+from whatifs import core, handback as HB, hours as HR, manage as MG, publicdoor as DOOR, publish as PUB, release as REL, seo as SEO, shorts2 as SH, shown as SHOWN
+from whatifs import comicfilm as CF
+from tests.test_comicfilm import NOW, bought_drawings, road      # noqa: F401 - fixtures
+from tests.test_longbyhand import before_the_law, channel, waiting, hand, row, cards, post      # noqa: F401 - fixtures
+from tests.test_ag8_earned import T0, _earned, _long
+
+H = lambda h: dt.timedelta(hours=h)
+SID, SHORT_VID, LONG_VID = "SH202612260001", "HANDshort01", "HANDlong001"
+SCRIPT = "You wake up and every clock has stopped. Your kettle hangs in the air and will not fall. Nobody else can move."
+# every cell that makes some job write on YouTube, on: the ones that ship TRUE and the ones that ship FALSE
+WRITERS = ("SHORT_OWN_COMMENT_ON", "SHORT_ANSWERS_ON", "FIRST_COMMENT_ON", "STORY_NEW_TITLE_ON", "CHANNEL_PAGE_ON", "CHANNEL_WORDS_ON", "NEXT_FILM_ON", "SHORT_WAKE_ON", "PKG_ROTATE_ON", "LOCALIZATIONS_ON",
+           "POST_LIST_ON", "HD_GATE_ON", "POST_BY_HAND_ON")
+
+
+def short_row(): return next(r for r in core.store().rows("Specials") if r["id"] == SID)
+
+
+def short_waits(tmp_path):
+    """A finished story Short that waits for a person: its row, its file and its cover in the Drive."""
+    for name in ("s.mp4", "c.jpg"): (tmp_path / name).write_bytes(b"x")      # one byte, as the channel's file of it says
+    f, c = (PUB.drive_upload(str(tmp_path / n), f"{SID}_{n}")[0] for n in ("s.mp4", "c.jpg"))
+    core.store().append("Specials", [{"ts": core.iso(NOW), "id": SID, "kind": "short", "title": "What If Every Clock Stopped", "status": SH.HAND_WAITS, "yt_id": "", "file": f"drive:{f}", "premise": "What if every clock stopped?",
+                                      "script": SCRIPT, "sec": 41.0, "made": core.iso(NOW), "sha": "x", "cover": f"drive:{c}", "slate": "story:clock"}])
+
+
+@pytest.fixture
+def passed(monkeypatch):
+    real = DOOR.verdict
+    monkeypatch.setattr(DOOR, "verdict", lambda fid, *a: ("pass", "") if fid == SID else real(fid, *a))
+    monkeypatch.setattr(SHOWN, "_ask", lambda ids: {v: {"status": {"privacyStatus": g["privacy"]}, "snippet": {"publishedAt": core.iso(NOW + H(1))}} for v in ids if (g := PUB.yt_read(v))})
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """One clock for every module, so that a day of jobs can be walked."""
+    at = [NOW]
+    for name, m in list(sys.modules.items()):
+        if name.startswith("whatifs") and getattr(m, "now_utc", None): monkeypatch.setattr(m, "now_utc", lambda *a: at[0])
+    return at
+
+
+@pytest.fixture
+def wire(monkeypatch):
+    """Every request that leaves: [(method, url)]. Reads are answered, writes are only counted."""
+    sent = []
+
+    class Answer:
+        status_code, text, headers = 200, "{}", {}
+
+        def __init__(self, body): self.body = body
+        def json(self): return self.body
+        def raise_for_status(self): pass
+
+    def call(method):
+        def go(url, *a, **k):
+            sent.append((method, url))
+            return Answer({"items": [{"id": "v", "snippet": {"title": "A film", "description": "words", "tags": [], "categoryId": "24", "publishedAt": core.iso(core.now_utc() - H(wire_age[0]))},
+                                      "status": {"privacyStatus": "public"}, "statistics": {"viewCount": "7", "likeCount": "1", "commentCount": "0"}}]})
+        return go
+    wire_age = [200.0]
+    for m in ("get", "post", "put", "delete", "patch"): monkeypatch.setattr(requests, m, call(m.upper()))
+    for mod in (PUB, SEO):
+        if hasattr(mod, "requests"): monkeypatch.setattr(mod.requests, "get", requests.get)
+    monkeypatch.setattr(PUB, "gheaders", lambda: {})
+    return sent, wire_age
+
+
+def writes(sent): return [(m, u) for m, u in sent if m != "GET" and "youtube" in u]
+
+
+def door_counter(monkeypatch):
+    asked, let = [], []
+    real = PUB.may_send
+
+    def count(*a, **k):
+        ok = real(*a, **k); asked.append(a)
+        if ok: let.append(a)
+        return ok
+    monkeypatch.setattr(PUB, "may_send", count)
+    return asked, let
+
+
+def every_writer(tmp_path):
+    p = tmp_path / "t.jpg"; p.write_bytes(b"x")
+    srt = tmp_path / "w.srt"; srt.write_text("1\n00:00:00,000 --> 00:00:01,000\nhello\n")
+    return [lambda v: PUB.yt_set_title(v, "Another title"), lambda v: PUB.yt_set_description(v, "Other words."), lambda v: PUB.yt_thumbnail(v, str(p)), lambda v: PUB.yt_finish(v, {"description": "d", "tags": ["t"]}),
+            lambda v: PUB.yt_add_hashtags(v, ["#clock"]), lambda v: HR.apply(v, {"es": {"title": "t", "description": "d"}}), lambda v: PUB.yt_captions(v, str(srt)), lambda v: PUB.yt_playlist(v, "Our list"),
+            lambda v: PUB.yt_comment(v, "Hello?"), lambda v: PUB.yt_reply(v, "Hello."), lambda v: PUB.yt_set_privacy(v, "private"), lambda v: PUB.yt_schedule(v, core.iso(core.now_utc() + H(30))),
+            lambda v: PUB.yt_set_label(v, True), lambda v: PUB.yt_set_paid(v, False)]
+
+
+@pytest.fixture(autouse=True)
+def as_it_ships(setting): setting("POSTED_HANDS_OFF_ON", "TRUE")
+
+
+STEPS = ("hand", "draft", "program")
+SENT = {"snippet": {"title": "Its title", "description": "", "tags": [], "categoryId": "22"}, "status": {"privacyStatus": "public"}}
+def put(vid, privacy, **k): PUB._fake_put("youtube", vid, sent=dict(SENT, status={"privacyStatus": privacy}), at=core.iso(core.now_utc()), **k)
+def all_steps(setting, mode): _earned(setting); [setting(k, json.dumps({"mode": mode, "base": 300, "program_from": core.iso(T0), "trials": []})) for k in ("POST_BY_HAND_STATE", "LONG_BY_HAND_STATE")]
+
+
+def test_it_ships_on(): assert core.DEFAULTS["POSTED_HANDS_OFF_ON"][0] == "TRUE"
+
+
+# ------------------------------------------------------------------ the one question
+@pytest.mark.parametrize("mode", STEPS)
+def test_in_every_step_a_public_video_gets_nothing_and_our_own_private_one_is_finished(setting, tmp_path, mode):
+    all_steps(setting, mode); assert HB.step("short") == STEPS.index(mode) + 1
+    put("vPUBLIC", "public"); was = PUB._fake_get("youtube", "vPUBLIC")
+    for write in every_writer(tmp_path): assert write("vPUBLIC") in (False, None, "person")
+    assert PUB._fake_get("youtube", "vPUBLIC") == was
+    put("vOURS", "private"); title, words, cover, finish, tags = every_writer(tmp_path)[:5]
+    assert title("vOURS") is True and words("vOURS") and PUB.may_send("vOURS") and PUB.may_send("vOURS", "its opening", visibility=True)
+    assert PUB.yt_set_privacy("vOURS", "public") is not False and PUB._fake_get("youtube", "vOURS") and title("vOURS") is False      # it opened itself: from here on nobody but a person
+
+
+def test_once_seen_public_by_our_ledger_it_stays_closed_though_it_is_private_again(setting):
+    put("vSEEN", "private"); core.store().append(PUB.LEDGER, [{"ts": core.iso(), "yt_id": "vSEEN", "kind": "short", "public_at": core.iso(NOW)}]); assert not PUB.may_send("vSEEN")
+
+
+def test_a_video_youtube_does_not_show_or_cannot_be_asked_about_gets_nothing(monkeypatch):
+    monkeypatch.setattr(PUB, "yt_read", lambda v: {}); assert not PUB.may_send("vGONE")
+    monkeypatch.setattr(PUB, "yt_read", lambda v: 1 / 0); assert not PUB.may_send("vGONE")
+
+
+def test_an_hour_that_has_passed_counts_as_posted(monkeypatch):
+    for h, free in ((-1, False), (5, True)):
+        monkeypatch.setattr(PUB, "yt_read", lambda v: {"privacy": "private", "publish_at": core.iso(core.now_utc() + H(h))}); assert PUB.may_send("vHOUR") is free
+
+
+def test_a_draft_of_step_two_gets_its_words_but_only_the_owner_opens_it(setting):
+    _earned(setting); setting("LONG_BY_HAND_STATE", json.dumps({"mode": "draft", "base": 100, "film": "LF7", "trials": ["LF7"]})); _long(7, T0)
+    vid = next(r["yt_id"] for r in core.store().rows("Specials") if r["id"] == "LF7"); put(vid, "private"); core.store().update("Specials", "id", "LF7", {"status": "PRIVATE (draft waiting for you to publish)"})
+    assert HB.drafted("LF7", "long") and PUB.may_send(vid, "its cover") and not PUB.may_send(vid, "its opening", visibility=True) and PUB.yt_set_privacy(vid, "public") is False
+
+
+def test_what_a_person_put_up_gets_nothing_even_while_it_is_private(setting, monkeypatch):
+    put("vHIS", "private"); monkeypatch.setattr(DOOR, "film_of", lambda v: ("SH1", "short")); monkeypatch.setattr(DOOR, "hand_in", lambda f: "vHIS"); assert not PUB.may_send("vHIS")
+
+
+def test_the_channels_own_page_is_written_only_while_the_program_uploads_both_kinds(setting):
+    for mode in STEPS: all_steps(setting, mode); assert PUB.may_send("", "the channel page") is (mode == "program")
+    setting("LONG_BY_HAND_STATE", json.dumps({"mode": "hand"})); assert not PUB.may_send("")
+
+
+def test_the_cell_off_is_as_before(setting, tmp_path):
+    setting("POSTED_HANDS_OFF_ON", "FALSE"); put("vOLD", "public"); assert every_writer(tmp_path)[0]("vOLD") is True and PUB.may_send("")
+
+
+# ------------------------------------------------------------------ a whole day
+@pytest.mark.parametrize("cell", ["EARNED", "FALSE"])
+def test_a_whole_day_of_the_program_sends_no_writing_request(road, channel, waiting, passed, clock, wire, setting, monkeypatch, tmp_path, cell):
+    setting("PROGRAM_UPLOADS_ON", cell)
+    for c in WRITERS: setting(c, "TRUE")
+    fid = waiting(); short_waits(tmp_path); SH.hand_cards(NOW)
+    post(channel, LONG_VID, at=NOW + H(1))
+    channel.post(SHORT_VID, title=SH._hand_title(short_row()), at=NOW + H(1), sec=41.0, name=SH.file_name(SH._hand_title(short_row())))
+    before = {v: PUB._fake_get("youtube", v) for v in (LONG_VID, SHORT_VID)}
+    asked, let = door_counter(monkeypatch)
+    for h in range(2, 27):
+        clock[0] = NOW + H(h); MG.tick()
+    MG.learn()
+    assert (row(fid)["status"], row(fid)["yt_id"]) == ("POSTED", LONG_VID) and (short_row()["status"], short_row()["yt_id"]) == ("POSTED", SHORT_VID)      # both were found: a reading goes through
+    assert let == [] and writes(wire[0]) == [] and road.up == []
+    assert {v: PUB._fake_get("youtube", v) for v in (LONG_VID, SHORT_VID)} == before      # what the person posted is byte for byte what he posted
+
+
+@pytest.mark.parametrize("mode", STEPS)
+def test_at_youtube_itself_nothing_is_put_and_a_reading_goes_through(wire, setting, monkeypatch, tmp_path, mode):
+    sent, _age = wire; all_steps(setting, mode); monkeypatch.setattr(PUB, "FAKE", False); monkeypatch.setattr(SEO, "FAKE", False)
+    for write in every_writer(tmp_path): assert write("vidPOSTED01") in (False, None, "person")      # each writer's own word for "not done"
+    assert writes(sent) == [] and PUB.yt_stats(["vidPOSTED01"]) and PUB.yt_read("vidPOSTED01")["title"] == "A film" and {m for m, _u in sent} == {"GET"}
+    monkeypatch.setattr(requests, "get", lambda *a, **k: 1 / 0); assert PUB.yt_set_title("v10h", "Another") is False and writes(sent) == []      # unread = unsure = nothing
+
+
+# ------------------------------------------------------------------ all a person needs is on the card
+def _sent_cards(monkeypatch):
+    from whatifs import notify as NT
+    seen = []; real = NT.send
+    def send(kind, text, *a, **k):
+        if kind == "post_film": seen.append(text)
+        return real(kind, text, *a, **k)
+    monkeypatch.setattr(NT, "send", send); return seen
+
+
+def test_the_card_of_a_short_has_its_title_words_and_cover(passed, setting, monkeypatch, tmp_path):
+    setting("PROGRAM_UPLOADS_ON", "FALSE"); setting("SHORT_THUMB_ON", "TRUE"); setting("QUIET_HOURS_IST", "00:00-00:00")
+    short_waits(tmp_path); seen = _sent_cards(monkeypatch); assert SH.hand_cards(NOW) == 1
+    card, = seen; r = short_row(); say = REL.want_youtube(REL.texts(r))[0]["snippet"]["description"].strip()
+    assert SH._hand_title(r) in card and say and say in card and r["cover"].removeprefix("drive:") in card and "never Private" in card and "opens it" not in card and "then writes" not in card
+
+
+def test_the_whole_description_of_a_long_film_is_kept_before_its_card_goes_out(road, channel, waiting, setting, monkeypatch):
+    setting("PROGRAM_UPLOADS_ON", "FALSE"); seen = _sent_cards(monkeypatch); fid = waiting(); card, = seen; k = REL.kit(fid)
+    assert k["desc"] and k["desc_at"] in card and len(card) <= 1500 and "Never leave it Private" in card and "opens it" not in card
+    n = k["lay"]; CF.by_hand_tick(NOW + H(1)); assert REL.kit(fid)["lay"] == n      # made once
+
+
+def test_a_description_that_could_not_be_made_is_asked_for_again_and_holds_no_card(road, channel, waiting, setting, monkeypatch):
+    real = REL._hand_description; monkeypatch.setattr(REL, "_hand_description", lambda r: ""); fid = waiting(); assert cards() and not REL.kit(fid).get("desc_at")
+    monkeypatch.setattr(REL, "_hand_description", real); CF.by_hand_tick(NOW + H(1)); link = REL.kit(fid)["desc_at"]; assert link and any(link in c["text"] for c in cards())
+
+
+# ------------------------------------------------------------------ what a person put up as private, and the late upload
+def test_a_private_short_is_never_opened_by_the_program_and_he_is_told_once(passed, channel, setting, tmp_path):
+    setting("PROGRAM_UPLOADS_ON", "TRUE"); setting("POST_BY_HAND_ON", "TRUE")
+    short_waits(tmp_path); SH.hand_cards(NOW); title = SH._hand_title(short_row())
+    channel.post(SHORT_VID, title=title, privacy="private", at=NOW + H(1), sec=41.0, name=SH.file_name(title)); was = PUB._fake_get("youtube", SHORT_VID)
+    for h in (2, 30, 100): SH.posted_by_hand(NOW + H(h))
+    told = [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"film_changed|{SID}|private"]
+    assert short_row()["status"] == SH.HAND_WAITS and PUB._fake_get("youtube", SHORT_VID) == was and channel.writes == [] and len(told) == 1 and SHORT_VID in told[0]["text"]
+
+
+def test_a_persons_file_found_right_before_or_after_our_upload_is_his(monkeypatch):
+    monkeypatch.setattr(SH, "_look", lambda r, now, own="": ("vHIS", ""))
+    with pytest.raises(PUB.ByHand): SH.hand_late({"id": SID}, NOW)
+    with pytest.raises(PUB.ByHand): SH.one_of_two({"id": SID}, "vOURS", NOW)
+    monkeypatch.setattr(SH, "_look", lambda r, now, own="": ("", None))
+    with pytest.raises(RuntimeError): SH.hand_late({"id": SID}, NOW)
+    monkeypatch.setattr(SH, "_look", lambda r, now, own="": ("", "")); assert SH.hand_late({"id": SID}, NOW) == "" and SH.one_of_two({"id": SID}, "vOURS", NOW) == "vOURS"
+
+
+@pytest.mark.parametrize("mode", STEPS[:2])
+def test_in_steps_one_and_two_nothing_waits_for_a_late_upload(road, channel, waiting, passed, setting, tmp_path, mode):
+    all_steps(setting, mode); fid = waiting(); short_waits(tmp_path); SH.hand_cards(NOW)
+    for h in (25, 97, 200): SH.posted_by_hand(NOW + H(h)); SH.hand_cards(NOW + H(h)); CF.by_hand_tick(NOW + H(h))
+    assert short_row()["status"] == SH.HAND_WAITS and road.up == []
+    assert not [r for r in core.store().rows("Owner_Actions") if re.search(r"puts? it up itself|uploads it itself", str(r.get("text")) + str(r.get("default_action")))]
+
+
+# ------------------------------------------------------------------ no writer can be added past the door
+def test_every_writing_request_to_youtube_asks_the_door():
+    """The code is read: a requests.post / put / delete / patch whose address is YouTube's stands in a function that asks may_send, itself or by the decorator _hands_off."""
+    root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "whatifs"); found, open_ = set(), []
+    for folder, _dirs, files in os.walk(root):
+        for name in (f for f in files if f.endswith(".py")):
+            tree = ast.parse(open(os.path.join(folder, name), encoding="utf-8").read())
+            for fn in (n for n in tree.body if isinstance(n, ast.FunctionDef)):
+                urls = [ast.unparse(c.args[0]) for c in ast.walk(fn) if isinstance(c, ast.Call) and c.args and re.fullmatch(r"requests\.(post|put|delete|patch|request)", ast.unparse(c.func))]
+                if not any(re.search(r"\b(PUB\.)?(YT|UP)\b|youtube/v3", u) for u in urls): continue
+                found.add(fn.name)
+                asks = any(isinstance(c, ast.Call) and ast.unparse(c.func).split(".")[-1] == "may_send" for c in ast.walk(fn)) or any(ast.unparse(d).startswith("_hands_off(") for d in fn.decorator_list)
+                if not asks: open_.append(f"{name}:{fn.name}")
+    assert not open_ and {"yt_upload", "yt_set_title", "yt_thumbnail", "yt_set_privacy", "yt_reply", "apply", "channel_film", "channel_words"} <= found, (open_, found)
