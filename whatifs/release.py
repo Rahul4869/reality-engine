@@ -859,7 +859,7 @@ def _linker(opened, sid, master):
 def _instagram(row, path, digest, cov, tx, rec, now):
     from whatifs import publish as PUB
     opened = []; link = _linker(opened, row["id"], path); cap = tx["instagram"]["caption"]; curl = None
-    trial = "SS_PERFORMANCE" if PUB.trial_ok() else ""; audio = _audio_name()      # C7: the follower number Instagram asks (a cell), read from its answer
+    trial = "SS_PERFORMANCE" if PUB.trial_ok() and not _by_person(row["id"]) else ""; audio = _audio_name()      # C7: the follower number Instagram asks (a cell), read from its answer
     from whatifs import seo as SEO; audio = SEO.sound(row, audio)
     mid = str((rec or {}).get("native_id") or "")
     poll = tx["instagram"].get("poll")      # 1 Jan 2027: the second little story of a long film asks its deal as a poll
@@ -1761,7 +1761,7 @@ def _there(row, have, now):
         try:
             st = dict(COLD._stories()).get(sid) or {}; own = str(st.get("title") or "")      # the first film after a rest goes out under its other title (after_rest_title), and an older Sheet does not know it: both are asked for
             said = [texts(dict(row, title=t))[p][key] for t in (str(row.get("title") or ""), own, own and COLD._other_title(st, own)) if t]
-            nid = PUB.reel_there(p, said + [REACH.strip_tags(x) for x in said], parse_iso(row.get("made")))      # it may have gone up with its hashtags or without
+            nid = PUB.reel_there(p, said + [REACH.strip_tags(x) for x in said], parse_iso(row.get("made")), **({"trial": False} if _by_person(sid) else {}))      # it may have gone up with its hashtags or without
         except Exception as e:
             why = scrub(e)[:160]; log(f"Short {sid}: {why}", "WARN", sid)
             if _over(t, now): _save(sid, p, now, state=SKIPPED, sent={}, note=f"not sent: {why}, for {ASK_H} hours")
@@ -2013,6 +2013,10 @@ def put_up(sid, vid, at):
     for p in PLATFORMS:
         if p != "youtube": _save(sid, p, at, state=QUEUED)
     _ask_first(sid, at)
+
+def _by_person(sid):
+    """Did a person put its YouTube video up? Its Reel is never a Trial Reel: Meta does not say whether those are on its list, and that list alone tells a first Reel from a second one (_there)."""
+    return any(r.get("platform") == "youtube" and r.get("note") == PUT_UP for r in records(sid))
 
 def _ask_first(sid, now):
     """2 Jan 2027: a person's video is public, so a Sheet put back to an older copy finds YouTube finished and the Reels queued as on the first day: they went out a second time. Each platform is asked before its first send (_there)."""
