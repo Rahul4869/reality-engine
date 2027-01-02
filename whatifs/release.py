@@ -705,6 +705,11 @@ def _size_receipt(vid, got, late):
 
 _VISIT_WAITED = [0.0]      # RULES 34: the seconds this visit (one job) has waited for YouTube's processing, all its uploads together
 
+def owed(sid):
+    """QUIET1: what must stand on a Short before the program opens it and is still on its way: its cover, list, captions, translations. [] = nothing, or no record of it."""
+    rc = next((r.get("receipts") or {} for r in records(sid) if r.get("platform") == "youtube"), {})
+    return [k for k in ("thumbnail", "playlist", "captions", "translations") if (_js(rc, {}) if isinstance(rc, str) else rc).get(k, [""])[0] == WAITING]
+
 def _extras_youtube(vid, rc, row, cov, got, first, now, was_paid=""):
     """The rows of YouTube that are calls of their own: the AI field repaired once, the thumbnail (only after processing), the playlist."""
     from whatifs import publish as PUB, formats as FMT, seo as SEO
@@ -832,6 +837,7 @@ def _youtube(row, path, digest, cov, tx, rec, now):
         if (got or {}).get("privacy") == "public": HB.draft_public(row["id"], "short", now)
         rc["privacy"] = [KEPT, "public: the owner published it"] if not HB.is_draft(row["id"]) else [KEPT, "private draft: waits for the owner to publish in Studio"]
     elif gated:                                                                       # R17 (1): the gate is the door's LAST act - the thumbnail and the playlist go first
+        if HB.hands_off(): _save(row["id"], "youtube", now, receipts=rc)      # QUIET1: the gate reads what is still to be laid on it (owed)
         try: state, m, note = HG.finish(vid, max(0.0, S("HD_SHORT_WAIT_S", float) - _VISIT_WAITED[0]) if first and not FAKE else 0, now)      # 1 Jan 2027: what the cover waited counts: together they took 8 of the tick's 15 minutes, and the practice lives were cut by their clock
         except HG.Unread as e: gated = None; log(f"release: {vid}: {e} - the HD gate could not finish it: its privacy is not judged this pass", "WARN")
         else: rc["privacy"] = _gate_receipt(state, m, note)
