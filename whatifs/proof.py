@@ -352,9 +352,12 @@ def make(pid, wd=None, now=None):
         prices["total_inr"] += num("inr"); prices["total_usd"] += num("usd")
     prices["total_inr"] = round(prices["total_inr"], 2); prices["total_usd"] = round(prices["total_usd"], 6)
     picture_rows = _clean(script.get("rows") or comic.get("rows") or [])
-    staged = (script.get("drawer") or comic.get("drawer")) == "stage"
-    drawer = "our own drawing program (the stage)" if staged else "the wide picture seller"
-    who = {"drawer": "stage" if staged else "seller", "by": drawer, "pictures": [{"file": (p.get("file") or ""), "by": drawer} for p in (script.get("pictures") or [])],
+    from whatifs import kit3d as KT, paintfilm as PF
+    # who really drew it: a painted film's script still says "stage", and a 3D film is neither. The appeal's claim reads the words "own drawing program", which only the stage's films may carry
+    drew = "painted" if PF.is_painted(script) or comic.get("drawer") == "painted" else "kit3d" if KT.is_kit(script) or comic.get("drawer") == KT.DRAWER else "stage" if (script.get("drawer") or comic.get("drawer")) == "stage" else "seller"
+    staged = drew == "stage"
+    drawer = {"stage": "our own drawing program (the stage)", "painted": "an AI picture maker (painted scenes)", "kit3d": "our own 3D drawing tools (the kit)", "seller": "the wide picture seller"}[drew]
+    who = {"drawer": drew, "by": drawer, "pictures": [{"file": (p.get("file") or ""), "by": drawer} for p in (script.get("pictures") or [])],
            "painted_covers": list(paper.get("painted_paid") or [])}
     try:
         from whatifs import publicdoor as DOOR
@@ -416,7 +419,7 @@ def make(pid, wd=None, now=None):
             if not triplets and not any("plain grey" in m for m in missing):
                 missing.append("the plain grey drawings (the stage paper of this film could not be drawn again here)")
         else:
-            missing.append("the plain grey drawings (this film was not drawn by our own drawing program, or its stage clock was not kept)")
+            missing.append("the plain grey drawings (a film of our own 3D kit has none: they are the stage's)" if drew == "kit3d" else "the plain grey drawings (this film was not drawn by our own drawing program, or its stage clock was not kept)")
         change = _line_change(book, script)
         if not change: missing.append("one line in its first and last wording (no earlier wording of a line was kept)")
         fmended = _faults_mended(paper, comic)
