@@ -45,8 +45,7 @@ def test_a_shut_upload_door_is_not_opened_by_a_short_that_waits(ready, setting, 
     monkeypatch.setattr(LA_, "uploads_open", THE_DOOR); sid, _c, sent = ready; setting("UPLOAD_LOCK", "on"); setting("API_AUDIT_STATUS", "not_sent"); assert walk([sid], range(1, 60)) == {} and core.S("UPLOAD_LOCK") == "on" and "yt_upload" not in sent
 
 @pytest.mark.parametrize("typed", [True, False])
-def test_the_film_posted_by_hand_goes_on_to_the_other_two_once_its_address_is_typed(film, monkeypatch, setting, typed):      # noqa: F811
-    setting("IG_TRIAL_REELS_ON", "FALSE")      # as shipped: Instagram is asked first whether the Reel is there, and with Trial Reels on its list proves nothing
+def test_the_film_posted_by_hand_goes_on_to_the_other_two_once_its_address_is_typed(film, monkeypatch, typed):      # noqa: F811
     monkeypatch.setattr(REL, "probe", lambda p: {"w": 360, "h": 640, "sec": 40.0, "fps": 30.0}); sid, channel, sent = film; core.store().update("Specials", "id", sid, {"status": SH.TRIAL_KEPT, **({"yt_id": f"https://youtu.be/{VID}"} if typed else {})}); PD.sweep(TR.NOW, only=sid); channel.append((VID, title(sid), core.iso(UP)))
     n = SH.posted_by_hand(LATER); REL.settle(LATER); REL.settle(LATER + TR.H(1)); assert (n, sorted(sent), row(sid)["status"]) == ((1, ["fb_reel", "ig_reel"], "POSTED") if typed else (0, [], SH.TRIAL_KEPT))
 

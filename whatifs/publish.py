@@ -1725,9 +1725,9 @@ def _reel_waiting(box, at, ask):
         return reel_there("instagram", [box.get("caption")], at)
     raise Unsure(f"Instagram: the Reel is still being worked on ({said}): asked again at the next tick, not made again")
 
-def reel_there(platform, words, since):
+def reel_there(platform, words, since, trial=None):
     """25 Dec 2026: is a Reel with one of these captions on our account since then, whoever or whatever sent it? Its id, "" = surely not, Unsure = no answer, or one that does not say. The account's own list: GET <account>/media,
-    GET <page>/video_reels (Meta's Reels publishing guide). A full page may hide an older one, and Meta does not say whether a Trial Reel is on the list."""
+    GET <page>/video_reels (Meta's Reels publishing guide). A full page may hide an older one, and Meta does not say whether a Trial Reel is on the list. trial=False: this film's Reel is never one (release._by_person), so a short list without it is a no."""
     from whatifs.release import _same
     key = {"instagram": "caption", "facebook": "description"}[platform]; words = [str(w or "")[:2100 if platform == "instagram" else 2000] for w in words]; why = "its list is longer than one page"
     try:
@@ -1742,7 +1742,7 @@ def reel_there(platform, words, since):
             if MK.rejected(j): MK.mark_dead(MK.PAGE, platform=platform)      # job 107 (2): that platform's call; the next tick waits for a new key instead of leaving the Reel out
             got = j["data"]
         mid = next((str(m["id"]) for m in got if any(w and _same(m.get(key), w) for w in words)), "")
-        trial = platform == "instagram" and S("IG_TRIAL_REELS_ON", bool)
+        trial = platform == "instagram" and S("IG_TRIAL_REELS_ON", bool) and trial is not False
         if mid or len(got) < 50 and not trial: return mid
         if trial: why = "Trial Reels are on, and one may not be on its list"
     except Exception as e: why = type(e).__name__                # never its words, as in reel_out

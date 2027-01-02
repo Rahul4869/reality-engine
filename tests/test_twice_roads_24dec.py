@@ -86,6 +86,15 @@ def test_a_sheet_put_back_to_the_hour_an_address_was_typed_posts_no_second_reel(
     for h in (30, 60, 90): SH.posted_by_hand(WEEK + TR.H(h)); REL.settle(WEEK + TR.H(h))
     assert counts(sent) == ONCE and row(sid)["yt_id"] == VID and row(sid)["status"] == "POSTED"
 
+@pytest.mark.parametrize("trials", ["TRUE", "FALSE"])
+def test_with_trial_reels_on_his_film_still_reaches_instagram_once_and_as_an_ordinary_reel(ready, monkeypatch, setting, trials):
+    """Meta does not say whether a Trial Reel is on its list. His film's Reel is never one, so the list can be believed: it goes out at once, and no second one after a Sheet put back."""
+    setting("IG_TRIAL_REELS_ON", trials); monkeypatch.setattr(PUB, "trial_ok", lambda: trials == "TRUE"); sid, channel, sent = ready; put_up(channel, title(sid)); SH.posted_by_hand(LATER); old = {t: core.store().rows(t) for t in ("Specials", REL.TAB)}
+    REL.settle(LATER); assert counts(sent) == ONCE and "trial_params" not in REL._js(REL._fresh(sid)["instagram"]["sent"], {})
+    for t, rs in old.items(): core.store().replace(t, rs)
+    for h in (1, 30): REL.settle(LATER + TR.H(h))
+    assert counts(sent) == ONCE
+
 def test_a_film_he_put_up_waits_for_a_platform_that_does_not_say_and_goes_out_once_it_does(ready, monkeypatch):
     sid, channel, sent = ready; put_up(channel, title(sid)); SH.posted_by_hand(LATER); monkeypatch.setitem(PUB.FAKE_FAULTS, "instagram", {"list": True}); REL.settle(LATER); assert counts(sent) == dict(ONCE, ig_reel=0)
     monkeypatch.setitem(PUB.FAKE_FAULTS, "instagram", {})
