@@ -1,7 +1,7 @@
 """2 Jan 2027: a film of our own 3D kit ends as a painted one does: its last shot lives on after the last word, the music goes, and the small closing lines and the joke with Subscribe stand over the picture."""
-import inspect, json, subprocess
+import copy, inspect, json, subprocess
 import cv2, numpy as np
-from whatifs import comiccheck as CC, comicfilm as CF, kit3d as KT, paintfilm as PF, stagejob as SJ
+from whatifs import comiccheck as CC, comicfilm as CF, kit3d as KT, loudcover as LC, paintfilm as PF, stagejob as SJ
 from tests.test_kit3d_2jan import V, _kitfilm
 
 LAST = max(float(w["t1"]) for w in V["clock"]["words"])
@@ -31,3 +31,19 @@ def test_the_words_are_seen_on_the_piece_and_only_while_they_stand(tmp_path, mon
     inside = [float(np.std(p[y0:y1, x0:x1])) for p in P]; assert max(inside[:29]) < 5 and min(inside[32:]) > 20 and float(np.std(P[45][:y0 - 10])) < 5
     assert KT.written(f, dict(seg, **{"from": 0, "to": 60}), said) == f      # nothing stands there: the piece as it is
     monkeypatch.setattr(KT.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(OSError("no ffmpeg"))); assert KT.written(f, seg, said) == f      # never a stop
+
+
+def test_its_covers_maker_gets_a_near_shot_of_the_one_it_is_about(tmp_path, monkeypatch):
+    s = copy.deepcopy(_told()); shots = s["kit3d"]["shots"]; shots[4]["cam"] = {"size": "face", "on": "ann"}; shots[2]["cam"] = {"size": "eyes", "on": "ben"}; asked = []
+    for n in ("film.mp4", "voice.json"): (tmp_path / n).write_text(json.dumps(V))
+    monkeypatch.setattr(KT.subprocess, "run", lambda cmd, **k: asked.append(float(cmd[cmd.index("-ss") + 1])) or open(cmd[-1], "w").write("x")); got = LC._ref({"id": "SC1"}, s, str(tmp_path))
+    Q = KT.timed(s["kit3d"], KT.words_of(V), V["seconds"])[0]; assert got.endswith("loud_ref.jpg") and len(asked) == 1 and Q[4]["a"] <= asked[0] < Q[4]["b"]      # ann stands in the most shots
+    for q in shots: q["cam"] = {"size": "wide"}
+    assert KT.face_still(s, str(tmp_path), str(tmp_path / "other.jpg")) is None      # no near shot of her: the older way
+
+
+def test_it_gets_two_more_titles_as_a_painted_film_does(setting, monkeypatch):
+    from whatifs import comicidea as CI, governor as G
+    setting("MORE_TITLES_ON", "TRUE"); monkeypatch.setattr(CF, "_optional", lambda *a, **k: True); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, "")); monkeypatch.setattr(CF, "_keep", lambda p: None); monkeypatch.setattr(CF, "_cover_said", lambda *a: "")
+    monkeypatch.setattr(CI, "more_titles", lambda *a, **k: ["One", "Two"]); assert CF._more_titles({"id": "SC1", "title": "T"}, _told(), "x") == ["One", "Two"]
+    assert CF._more_titles({"id": "SC2", "title": "T"}, dict(_told(), kit3d=None, drawer="stage"), "x") == []
